@@ -175,3 +175,10 @@ test("removing a widget takes it out of the side panel and out of the side panel
   D.removeWidget(raw, "s2");
   assert.deepEqual(raw.desktopView.sidebar.selectors.map(w => w.id), ["s1"]);
 });
+
+test("an experience filter's selection is its SQL, on whatever it targets, and empty when no filter is on", () => {
+  assert.equal(D.selectionPredicate({ where: "kind = 'park'" }, { fieldMap: [] }, null), "kind = 'park'");
+  assert.equal(D.selectionPredicate({ where: "  " }, { fieldMap: [] }, null), null);
+  assert.equal(D.emptySelection({ where: "kind = 'park'" }), false);
+  assert.equal(D.emptySelection({ where: "" }), true);
+});

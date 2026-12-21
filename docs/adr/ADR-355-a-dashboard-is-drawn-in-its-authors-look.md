@@ -133,7 +133,7 @@ the page caches a fetched theme for as long as it is open.
 
 **Depends on**: [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md), [ADR-354](ADR-354-the-dashboard-designer-takes-arcgis-dashboards-shape.md).
 
-**Depended on by**: —
+**Depended on by**: [ADR-356](ADR-356-the-dashboard-builder-takes-arcgis-dashboards-controls.md).
 
 ## 9. Revisit triggers
 

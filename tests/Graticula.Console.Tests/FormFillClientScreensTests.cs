@@ -276,6 +276,55 @@ public sealed class FormFillClientScreensTests : IClassFixture<FormFillClientTes
     }
 
     [Fact]
+    public async Task Survey123s_other_link_parameters_set_the_width_offer_a_sign_in_and_pack_the_rest_into_code()
+    {
+        // ADR-362 §5.25.
+        string id = _site.Publish(new FormFillClientTests.Form
+        {
+            Root = FormFillClientTests.Form.Repeat("", [FormFillClientTests.Form.Question("ad", "text", "Ad")]),
+        });
+
+        await _site.OpenAsync(id, "?width=900&signIn=show&open=native&version=2&isOrgSignIn=false");
+        Assert.Equal("900px", await _site.EvalAsync<string>("getComputedStyle(document.querySelector('main')).maxWidth"));
+        Assert.True(await _site.EvalAsync<bool>("!!document.getElementById('sign-in')"), "signIn=show offered no sign-in.");
+        Assert.Equal("44px", await _site.EvalAsync<string>("getComputedStyle(document.getElementById('sign-in')).minHeight"));
+        Assert.Equal("open=native", await _site.EvalAsync<string>("[...document.querySelectorAll('#link-notices-list code')].map(c => c.textContent).find(c => c.startsWith('open'))"));
+        string notices = await _site.EvalAsync<string>("document.getElementById('link-notices-list').textContent") ?? "";
+        Assert.Contains("open=native", notices);
+        Assert.Contains("version=2", notices);
+        Assert.DoesNotContain("isOrgSignIn", notices);
+        Assert.DoesNotContain("width", notices);
+
+        await _site.OpenAsync(id, "?width=0.5");
+        Assert.Equal("max(280px, 50vw)", await _site.EvalAsync<string>("document.documentElement.style.getPropertyValue('--form-width')"));
+        await _site.OpenAsync(id, "?width=10&signIn=maybe");
+        notices = await _site.EvalAsync<string>("document.getElementById('link-notices-list').textContent") ?? "";
+        Assert.Contains("width=10", notices);
+        Assert.Contains("signIn=maybe", notices);
+
+        // encodeUrlParams=true hides the others behind code=, and the address it leaves opens the same form.
+        await _site.OpenAsync(id, "?encodeUrlParams=true&field:ad=Ay%C5%9Fe&hide=header");
+        string search = await _site.EvalAsync<string>("location.search") ?? "";
+        Assert.StartsWith("?code=", search);
+        Assert.DoesNotContain("field", search);
+        Assert.Equal("Ayşe", await _site.EvalAsync<string>("document.querySelector('[data-name=ad] input').value"));
+        await _site.OpenAsync(id, search);
+        Assert.Equal("Ayşe", await _site.EvalAsync<string>("document.querySelector('[data-name=ad] input').value"));
+        Assert.True(await _site.EvalAsync<bool>("document.documentElement.classList.contains('hide-header')"));
+
+        await _site.OpenAsync(id, "?code=%25%25%25");
+        Assert.Contains("code", await _site.EvalAsync<string>("document.getElementById('link-notices-list').textContent") ?? "");
+
+        // signIn=require stops before the form for somebody who has not signed in.
+        await _site.OpenAsync(id, "?signIn=require");
+        Assert.True(await _site.EvalAsync<bool>("document.getElementById('form').hidden"));
+        Assert.Contains("sign in first", await _site.EvalAsync<string>("document.getElementById('loading').textContent") ?? "");
+        Assert.Equal("Sign in to fill in this form", await _site.EvalAsync<string>("document.getElementById('form-title').textContent"));
+        Assert.Equal("form-title", await _site.EvalAsync<string>("document.activeElement.id"));
+        Assert.True(await _site.EvalAsync<bool>("document.getElementById('outbox-toggle').hidden"));
+    }
+
+    [Fact]
     public async Task A_link_with_answers_in_it_does_not_reopen_the_draft_beside_it_and_a_plain_link_does()
     {
         string id = _site.Publish(FormFillClientTests.Form.Basic());
@@ -333,6 +382,149 @@ public sealed class FormFillClientScreensTests : IClassFixture<FormFillClientTes
 
         Assert.Equal("Teşekkürler, kaydınız alındı.", await _site.EvalAsync<string>("document.getElementById('done-text').textContent"));
         Assert.True(await _site.EvalAsync<bool>("document.getElementById('redirect').hidden"), "A form with no redirect offered one.");
+    }
+
+    [Fact]
+    public async Task A_link_in_the_thank_you_opens_the_answer_just_sent()
+    {
+        // ADR-362 §5.27: {viewAnswer} is a named link to the record sent, on this page's host, for somebody signed in;
+        // somebody who sent it without signing in is not offered it, and its line goes with it (ux review 60).
+        string id = _site.Publish(new FormFillClientTests.Form
+        {
+            Root = FormFillClientTests.Form.Repeat("", [FormFillClientTests.Form.Question("ad", "text", "Ad")]),
+            Settings = """{"thankYou":"Thank you.\n{viewAnswer}\nMore at https://example.org/more"}""",
+        });
+        _site.SignedIn = true;
+        try
+        {
+            await _site.OpenAsync(id);
+            await _site.SetAsync("ad", "Ali");
+            await _site.EvalAsync<bool>("document.getElementById('submit').click(); true");
+            await _site.WaitAsync("!document.getElementById('done').hidden", "the thank-you");
+            Assert.Equal("Open your answer", await _site.EvalAsync<string>("document.querySelector('#done-text a').textContent"));
+            string href = await _site.EvalAsync<string>("document.querySelector('#done-text a').getAttribute('href')") ?? "";
+            Assert.Matches(@"^/forms/[0-9a-f]+\?mode=view&globalId=%7B[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}%7D$", href);
+            Assert.Equal("_blank", await _site.EvalAsync<string>("document.querySelectorAll('#done-text a')[1].getAttribute('target')"));
+        }
+        finally
+        {
+            _site.SignedIn = false;
+        }
+
+        // Signed in but not the form's: nothing to open the record with, so no link (ux review 61).
+        string other = _site.Publish(new FormFillClientTests.Form
+        {
+            Root = FormFillClientTests.Form.Repeat("", [FormFillClientTests.Form.Question("ad", "text", "Ad")]),
+            Settings = """{"thankYou":"Thank you.\n{viewAnswer}"}""",
+            Manages = false,
+        });
+        _site.SignedIn = true;
+        try
+        {
+            await _site.OpenAsync(other);
+            await _site.SetAsync("ad", "Ali");
+            await _site.EvalAsync<bool>("document.getElementById('submit').click(); true");
+            await _site.WaitAsync("!document.getElementById('done').hidden", "the thank-you");
+            Assert.Equal(0, await _site.EvalAsync<int>("document.querySelectorAll('#done-text a').length"));
+            Assert.Equal("Thank you.", await _site.EvalAsync<string>("document.getElementById('done-text').textContent"));
+        }
+        finally
+        {
+            _site.SignedIn = false;
+        }
+
+        await _site.OpenAsync(id);
+        await _site.SetAsync("ad", "Ayşe");
+        await _site.EvalAsync<bool>("document.getElementById('submit').click(); true");
+        await _site.WaitAsync("!document.getElementById('done').hidden", "the thank-you");
+        Assert.Equal(1, await _site.EvalAsync<int>("document.querySelectorAll('#done-text a').length"));
+        Assert.Equal(1, await _site.EvalAsync<int>("document.querySelectorAll('#done-text br').length"));
+        Assert.DoesNotContain("{viewAnswer}", await _site.EvalAsync<string>("document.getElementById('done-text').textContent") ?? "");
+    }
+
+    [Fact]
+    public async Task The_embed_api_fills_reads_and_submits_a_public_form_and_another_site_is_refused_the_rest()
+    {
+        // ADR-362 §5.29: forms/api.js, Survey123's Survey123WebForm in this server's words. A page of another site
+        // reads and sets the answers of a form shared with everyone and hears it sent; for a form that is not, or for
+        // somebody signed in, it hears only why.
+        FormFillClientTests.Form Shared(string? sharing) => new()
+        {
+            Root = FormFillClientTests.Form.Repeat("", [
+                FormFillClientTests.Form.Question("ad", "text", "Ad"),
+                FormFillClientTests.Form.Question("sayi", "integer", "Sayı"),
+            ]),
+            Sharing = sharing,
+        };
+        string open = _site.Publish(Shared("public"));
+        string closed = _site.Publish(Shared("org"));
+        string api = _site.Address + "/forms/api.js";
+        _site.EmbedHost = "<!DOCTYPE html><title>host</title><div id=box></div><script src=\"" + api + "\"></script><script>"
+            + "window.log = []; window.start = function (id) { window.log = []; document.getElementById('box').textContent = '';"
+            + " window.form = new GraticulaForm({ container: 'box', itemId: id, questionValue: { ad: 'Ali' }, hideElements: ['navbar'],"
+            + " onFormLoaded: function (e) { log.push(['loaded', e.questions.join(',')]); },"
+            + " onFormFailed: function (e) { log.push(['failed', e.reason]); },"
+            + " onQuestionValueChanged: function (e) { log.push(['changed', e.field + '=' + e.value]); },"
+            + " onFormSubmitted: function (e) { log.push(['sent', e.kind + ':' + JSON.stringify(e.values)]); } }); };"
+            + "</script>";
+
+        await _site.Browser.NavigateAsync("about:blank");
+        await _site.Browser.NavigateAsync(_site.OtherOrigin + "/zz-embed-host.html");
+        // A call made before the form is drawn waits for it (ux review 62).
+        await _site.EvalAsync<bool>($"start('{open}'); window.early = form.getQuestionValue().then(JSON.stringify); true");
+        await _site.WaitAsync("log.some(function (x) { return x[0] === 'loaded' || x[0] === 'failed'; })", "the form to say it is loaded");
+        Assert.Equal("loaded:ad,sayi", await _site.EvalAsync<string>("log.map(function (x) { return x.join(':'); }).join('|')"));
+        Assert.Equal("""{"ad":"Ali"}""", await _site.EvalAsync<string>("early"));
+        Assert.Equal("Deneme", await _site.EvalAsync<string>("document.querySelector('iframe').title"));
+        Assert.Equal("""{"errors":{"sayi":"Enter a whole number."}}""",
+            await _site.EvalAsync<string>("form.setQuestionValue({ sayi: 'many' }).then(JSON.stringify)"));
+        Assert.Equal("""{"errors":{}}""", await _site.EvalAsync<string>("form.setQuestionValue({ sayi: '7' }).then(JSON.stringify)"));
+        Assert.Equal("""{"ad":"Ali","sayi":7}""", await _site.EvalAsync<string>("form.getQuestionValue().then(JSON.stringify)"));
+        Assert.Contains("unknownMethod", await _site.EvalAsync<string>("form._call('discard').then(function () { return 'ran'; }, function (e) { return e.message; })") ?? "");
+
+        // What the person types is heard; Submit through the API sends and says so.
+        Assert.True(await _site.EvalAsync<bool>("document.querySelector('iframe').contentDocument === null"), "Another site reached into the form's page.");
+        Assert.Equal("""{"sent":true,"queued":false}""", await _site.EvalAsync<string>("form.submitForm().then(JSON.stringify)"));
+        await _site.WaitAsync("log.some(function (x) { return x[0] === 'sent'; })", "the form to say it was sent");
+        Assert.Contains("sent:new:{\"ad\":\"Ali\",\"sayi\":7}", await _site.EvalAsync<string>("log.map(function (x) { return x.join(':'); }).join('|')") ?? "");
+        Assert.True(await _site.EvalAsync<bool>("parseInt(document.querySelector('iframe').style.height, 10) > 100"), "The frame did not follow the form's height.");
+
+        // Shared with the organization only: another site hears why, and its calls are refused.
+        await _site.EvalAsync<bool>($"form.destroy(); start('{closed}'); true");
+        await _site.WaitAsync("log.some(function (x) { return x[0] === 'failed'; })", "the form to say it failed");
+        Assert.Equal("failed:notPublic", await _site.EvalAsync<string>("log.map(function (x) { return x.join(':'); }).join('|')"));
+        Assert.Equal("notPublic", await _site.EvalAsync<string>("form.getQuestionValue().then(JSON.stringify, function (e) { return e.message; })"));
+
+        // Signed in, even a public form is not read by another site: the answers the sign-in fills in are the member's.
+        _site.SignedIn = true;
+        try
+        {
+            await _site.EvalAsync<bool>($"form.destroy(); start('{open}'); true");
+            await _site.WaitAsync("log.some(function (x) { return x[0] === 'failed'; })", "the form to say it failed");
+            Assert.Equal("failed:signedIn", await _site.EvalAsync<string>("log.map(function (x) { return x.join(':'); }).join('|')"));
+        }
+        finally
+        {
+            _site.SignedIn = false;
+        }
+
+        // A form not found from another site: the reason, the calls refused with it, and the focus left on the host's page.
+        await _site.EvalAsync<bool>("form.destroy(); start('00000000000000000000000000000000'); true");
+        await _site.WaitAsync("log.some(function (x) { return x[0] === 'failed'; })", "the form to say it failed");
+        Assert.Equal("failed:notFound", await _site.EvalAsync<string>("log.map(function (x) { return x.join(':'); }).join('|')"));
+        Assert.Equal("notFound", await _site.EvalAsync<string>("form.getQuestionValue().then(JSON.stringify, function (e) { return e.message; })"));
+        Assert.NotEqual("IFRAME", await _site.EvalAsync<string>("document.activeElement.tagName"));
+
+        // A page of this server's own origin is answered for any form it can open.
+        await _site.Browser.NavigateAsync("about:blank");
+        await _site.Browser.NavigateAsync(_site.Address + "/zz-embed-host.html");
+        await _site.EvalAsync<bool>($"start('{closed}'); true");
+        await _site.WaitAsync("log.some(function (x) { return x[0] === 'loaded' || x[0] === 'failed'; })", "the form to say it is loaded");
+        Assert.Equal("loaded:ad,sayi", await _site.EvalAsync<string>("log.map(function (x) { return x.join(':'); }).join('|')"));
+        await _site.EvalAsync<bool>("(function () { var i = document.querySelector('iframe').contentDocument.querySelector('[data-name=ad] input');"
+            + " i.value = 'Veli'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()");
+        await _site.WaitAsync("log.some(function (x) { return x[0] === 'changed'; })", "the form to say an answer changed");
+        Assert.Contains("changed:ad=Veli", await _site.EvalAsync<string>("log.map(function (x) { return x.join(':'); }).join('|')") ?? "");
     }
 
     [Fact]

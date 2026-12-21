@@ -18,8 +18,8 @@
   --warn-soft: #fdf2e0;
   --alert: #a5342a;
   --alert-soft: #fceceb;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", "IBM Plex Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   color-scheme: light;
 }
 
@@ -44,6 +44,51 @@
     --alert-soft: #331a18;
     color-scheme: dark;
   }
+}
+
+/* scheme=light|dark (ADR-362 §5.3): the page as light or dark as the page that frames it, whatever the device prefers —
+   an experience's Survey123 widget writes it, so a light experience does not hold a dark form (UX review 48). The same
+   two sets as above; the attribute's selector outweighs :root, so it wins inside the media query too. */
+:root[data-scheme="light"] {
+  --paper: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #f1f4f8;
+  --ink: #101826;
+  --muted: #566275;
+  --rule: #d5dce6;
+  --control-edge: #7e889a;
+  --accent: #1565d8;
+  --accent-ink: #1257c2;
+  --accent-soft: #e8f0fe;
+  --on-accent: #ffffff;
+  --ok: #1c7d4d;
+  --ok-soft: #e6f4ec;
+  --warn: #8a5a08;
+  --warn-soft: #fdf2e0;
+  --alert: #a5342a;
+  --alert-soft: #fceceb;
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  --paper: #0f141c;
+  --surface: #171d27;
+  --surface-2: #1e2532;
+  --ink: #e8ecf3;
+  --muted: #a3adbd;
+  --rule: #2f3846;
+  --control-edge: #6f7a8c;
+  --accent: #5b9bff;
+  --accent-ink: #8db8ff;
+  --accent-soft: #1b2a44;
+  --on-accent: #0b1220;
+  --ok: #6fd19c;
+  --ok-soft: #14291e;
+  --warn: #f0c060;
+  --warn-soft: #2d2412;
+  --alert: #ff8f84;
+  --alert-soft: #331a18;
+  color-scheme: dark;
 }
 
 [hidden] { display: none !important; }
@@ -74,6 +119,40 @@ body {
 }
 
 .bar h1 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+/* ADR-362 §5.2: the form's header, as Survey123's — a picture above the title, both in the theme's header colours. */
+/* The header lines up with the form's column (main: 720px less its 16px gutters), and a picture fills the column's
+   width as a banner, cropped rather than shrunk, and shorter on a phone (twenty-fifth review). */
+.bar { padding-inline: max(16px, calc((100% - (var(--form-width, 720px) - 32px)) / 2)); }
+.bar-head { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 16rem; }
+.bar:has(.form-header-image:not([hidden])) .bar-head { flex-basis: 100%; }
+.form-header-image img { display: block; width: 100%; height: auto; max-height: 200px; object-fit: cover; }
+@media (max-width: 480px) { .form-header-image img { max-height: 96px; } }
+.themed .bar { background: var(--header, var(--surface)); color: var(--header-ink, var(--ink)); border-bottom-color: transparent; }
+.themed .bar :focus-visible { outline-color: var(--header-ink, var(--ink)); }
+.themed .bar button.quiet:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.themed .bar .language { color: inherit; }
+.themed .bar button.quiet { background: transparent; color: inherit; border-color: currentColor; }
+/* ADR-362 §5.25: signIn=show's Sign in, drawn as the bar's other tools (Drafts, Outbox) are — ux review 56. */
+.bar-tools a.bar-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; box-sizing: border-box;
+  border: 1px solid var(--control-edge); border-radius: 6px; color: var(--accent-ink); background: var(--surface);
+  font-weight: 600; text-decoration: none; }
+.themed .bar-tools a.bar-link, .sheet .bar-tools a.bar-link { background: transparent; color: inherit; border-color: currentColor; }
+.bar-tools a.bar-link:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.themed .bar .count { color: var(--ink); }
+/* The description above the questions and the footer below Submit: the author's words, paragraphs and links. */
+.form-text { overflow-wrap: anywhere; }
+.form-text p { margin: 0 0 8px; }
+.form-text p:last-child { margin-bottom: 0; }
+.form-text a, #done-text a { color: var(--accent-ink); }
+/* ADR-362 §5.27: the publisher's thank-you wraps a long address rather than widening the page (ux review 60). */
+#done-text { overflow-wrap: anywhere; }
+.form-text a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.form-description { margin: 16px 0; }
+.form-footer { margin: 24px 0 8px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+.done-heading { display: flex; align-items: center; gap: 10px; }
+.done { border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); }
+.done.queued { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.done.queued .done-mark { display: none; }
 .bar-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .language { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 /* On a phone the select already shows a language's name, and the visible word pushed Outbox onto a third header row.
@@ -86,7 +165,8 @@ body {
   background: var(--surface-2); color: var(--ink); font-size: 13px; text-align: center;
 }
 
-main, .outbox, .offline-panel, .connection { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+/* ADR-362 §5.25: width= in the link sets --form-width; 720px is the page's own. */
+main, .outbox, .offline-panel, .connection { max-width: var(--form-width, 720px); margin: 0 auto; padding: 0 16px; }
 main { padding-bottom: 48px; outline: none; }
 
 .connection:empty { display: none; }
@@ -133,8 +213,9 @@ input[type=month], input[type=password], select, textarea {
   min-height: 44px;
   padding: 8px 10px;
   font: inherit;
-  color: var(--ink);
-  background: var(--surface);
+  /* ADR-362 §5.28: the publisher's answer colours, when set (light only). */
+  color: var(--input-ink, var(--ink));
+  background: var(--input, var(--surface));
   border: 1px solid var(--control-edge);
   border-radius: 6px;
 }
@@ -143,14 +224,21 @@ select[multiple] { min-height: 120px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, canvas:focus-visible {
   outline: 3px solid var(--accent); outline-offset: 2px;
 }
-input[readonly], textarea[readonly] { background: var(--surface-2); }
+/* A box the publisher coloured keeps its colours when it cannot be changed: its text was checked against that box, not
+   the page's grey (ux review 61). The edge says the state. */
+input[readonly], textarea[readonly] { background: var(--input, var(--surface-2)); border-style: dotted; cursor: default; }
+input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--input-ink, var(--ink)) 70%, var(--input, var(--surface))); opacity: 1; }
 /* A disabled box looked like an empty one waiting for an answer: a search() list with no connection was tapped and did
    nothing (UX review 2026-11-16). */
-input:disabled:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=range]), select:disabled, textarea:disabled { background: var(--surface-2); border-style: dashed; cursor: not-allowed; }
+input:disabled:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=range]), select:disabled, textarea:disabled { background: var(--input, var(--surface-2)); border-style: dashed; cursor: not-allowed; }
 
 .choices { display: grid; gap: 2px; }
 .choice { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 2px; cursor: pointer; }
 .choice input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
+/* A read-only choice (UX review 41): the chosen one in the accent, as it is drawn when answered; the others recede. */
+.choice:has(input[data-readonly]) { cursor: default; }
+/* Not while it has the focus: the ring was dimmed to 2.58:1 with it (UX review 41, round 2). */
+.choice:has(input[data-readonly]:not(:checked):not(:focus-visible)) { opacity: .6; }
 .likert .choices { grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; }
 .likert .choice { flex-direction: column; justify-content: flex-start; gap: 4px; font-size: 14px; }
 .rating .choices { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -158,6 +246,33 @@ input:disabled:not([type=file]):not([type=checkbox]):not([type=radio]):not([type
 .rating .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .rating .choice.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .rating .choice:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* ADR-362 §5.6: Rating as stars. Each is a 44 px target; the chosen one and those before it are filled. */
+.rating.stars .choices { gap: 2px; }
+.rating.stars .choice, .rating.stars .choice.on { border: 0; background: none; padding: 0; width: 44px; height: 44px; align-items: center; }
+.rating.stars svg { width: 32px; height: 32px; fill: none; stroke: var(--control-edge); stroke-width: 1.5; stroke-linejoin: round; }
+.rating.stars .choice.lit svg { fill: var(--accent); stroke: var(--accent); }
+.rating.stars .choice:hover svg { stroke: var(--accent); }
+@media (forced-colors: active) { .rating.stars svg { stroke: CanvasText; } .rating.stars .choice.lit svg { fill: Highlight; stroke: Highlight; } }
+
+/* ADR-362 §5.15: a rank. Each choice is a row with its place, its label and Move up / Move down, 44 px targets; the
+   handle drags it. Unanswered, the places are drawn muted, so an order nobody chose does not read as an answer. */
+.rank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rank-list:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rank-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 2px; padding-inline: 6px;
+  border: 1px solid var(--control-edge); border-radius: 6px; background: var(--surface); }
+.rank-item.dragging { border-color: var(--accent); box-shadow: 0 2px 8px rgb(0 0 0 / 20%); }
+.rank-place { min-inline-size: 2ch; font-weight: 700; text-align: end; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.rank-list.unanswered .rank-place { color: var(--muted); font-weight: 400; }
+.rank-label { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.rank-handle { display: inline-flex; align-items: center; justify-content: center; inline-size: 28px; block-size: 44px;
+  color: var(--muted); cursor: grab; touch-action: none; user-select: none; }
+.rank-list.locked .rank-handle { display: none; }
+.rank-buttons { display: flex; gap: 4px; flex: none; }
+button.rank-move { min-inline-size: 44px; min-block-size: 44px; padding: 0; font-size: 20px; line-height: 1; }
+button.rank-move[aria-disabled="true"] { opacity: .45; cursor: default; }
+.rank-pending { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+.rank-pending:empty { display: none; }
+@media (forced-colors: active) { .rank-item { border-color: CanvasText; } }
 
 input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); }
 .range-row { display: flex; align-items: center; gap: 12px; }
@@ -297,12 +412,32 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .matrix td { padding: 0 2px; }
 .matrix .cell-hit { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 @media (max-width: 480px) { .matrix tbody th { min-width: 7em; padding-inline-end: 6px; } }
+/* ADR-362 §5.7, review 35: a row's name stays in view while its choices scroll under it on a phone. */
+.matrix tbody th, .matrix thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); max-width: 40vw; }
+/* Its edge shows that the choices pass under it (review 36). */
+.matrix tbody th, .matrix thead th:first-child { box-shadow: inset -1px 0 0 var(--rule); }
+[dir="rtl"] .matrix tbody th, [dir="rtl"] .matrix thead th:first-child { box-shadow: inset 1px 0 0 var(--rule); }
+@media (max-width: 360px) { .matrix th, .matrix td { padding-inline: 4px; } .matrix td { padding: 0 1px; } }
 .matrix .error { font-weight: 400; }
 
 /* Link parameters (ADR-287 §5.10): hide=header|navbar|offline. The title stays for screen readers. */
 .hide-header #form-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hide-navbar .bar-tools { display: none; }
+/* Framed by an experience of this server (ADR-361 §5.34): the widget owns Discard and which record is shown. */
+/* A record opened to change or read offers no new form; a new form whose Drafts button is hidden offers no "start a new
+   form", which would keep a draft nobody can reach. Discard this draft stays: it is the only way to drop a draft that
+   was reopened (UX review 48, round 3). */
+.framed-record #draft-new, .framed-record #new-form, .framed-here.hide-navbar #draft-new { display: none; }
+/* A record opened by its link, framed or not, offers no "Start a new form": it turned an edit page into a new response
+   under a mode=edit address and left the record's draft behind (UX review 48, round 4; ADR-362 §5.11, INFERRED). */
+.link-record #draft-new { display: none; }
 .hide-offline #offline-panel { display: none; }
+/* The parts step 1 added, hidden by an embed's hide= (ADR-362 §5.3). The header's picture goes with its title; with the
+   bar's tools gone too, the bar keeps only the title for screen readers, and takes no room. */
+.hide-header #form-header-image { display: none; }
+.hide-header.hide-navbar .bar { padding-block: 0; min-height: 0; border: 0; background: none; }
+.hide-description #form-description { display: none; }
+.hide-footer #form-footer { display: none; }
 #link-notices ul { margin: 4px 0 8px; padding-inline-start: 20px; overflow-wrap: anywhere; }
 #link-notices p { margin: 0; font-weight: 600; }
 
@@ -346,6 +481,9 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .combo-option:hover { background: var(--accent-soft); color: var(--ink); }
 .combo-option[aria-selected=true]:hover { background: var(--accent); color: var(--on-accent); }
 .combo-status:empty { display: none; }
+/* Address (ADR-362 §5.16): the same combobox; the line saying why it is plain text sits under the box. */
+.geocode .geocode-why { margin-block: 4px 0; }
+.geocode input { min-block-size: 44px; }
 
 /* spinner: a button at each end of the box, each a 44 px target. */
 .spin-row { display: flex; align-items: stretch; gap: 8px; }
@@ -369,6 +507,11 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .outbox-list strong { overflow-wrap: anywhere; }
 .editing-bar { margin-top: 12px; padding: 10px 12px; background: var(--accent-soft); border-radius: 6px; }
 .editing-bar p { margin: 0; overflow-wrap: anywhere; }
+/* mode=view (ADR-362 §5.11): a record being read is not one being changed, so it is not drawn in the accent. */
+.editing-bar.viewing { background: var(--surface-2); border: 1px solid var(--rule); }
+/* Read, not answered (UX review 41): a control that can only be off, and a hint about tapping the map, are not drawn. */
+html.viewing-record #body button:disabled, html.viewing-record #body .map-hint { display: none; }
+.linked-problem h2 { margin-block: 0 8px; }
 .existing-mark { font-size: 14px; color: var(--muted); }
 .existing { margin-top: 8px; }
 .existing-files a { overflow-wrap: anywhere; }
@@ -429,3 +572,79 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
   .grid-group { grid-template-columns: minmax(0, 1fr) !important; }
   .grid-group > * { grid-column: auto !important; }
 }
+
+/* ADR-362 §5.20: the page's own look, as Survey123's — the form's title in a coloured band over one card of questions,
+   on a tinted page, with Submit centred at its end. fill.js sets .sheet on the page unless hide=theme asks for the plain
+   page or another page of this server frames it. A form's own header colours (ADR-362 §5.1) fill the band; without them
+   it takes Graticula's pair, checked at 8.2:1 (light) and 9.5:1 (dark). */
+:root { --band: #1a4f8f; --band-ink: #ffffff; --page-tint: #e4e9f0; }
+@media (prefers-color-scheme: dark) { :root { --band: #23406b; --band-ink: #f2f5fa; --page-tint: #0a0e14; } }
+:root[data-scheme="light"] { --band: #1a4f8f; --band-ink: #ffffff; --page-tint: #e4e9f0; }
+:root[data-scheme="dark"] { --band: #23406b; --band-ink: #f2f5fa; --page-tint: #0a0e14; }
+
+.sheet body { background: var(--page-tint); }
+/* A page colour the author chose (--paper, light only) is the page around the card, as it was before. */
+:root.sheet[style*="--paper"] body { background: var(--paper); }
+/* ADR-362 §5.28: a picture behind the page, over the page colour, covering it and still while the card scrolls. */
+:root[style*="--page-image"] body { background-image: var(--page-image); background-size: cover; background-position: center;
+  background-attachment: fixed; }
+.sheet .bar {
+  max-width: var(--form-width, 720px); margin: 24px auto 0; padding: 16px 24px;
+  background: var(--header, var(--band)); color: var(--header-ink, var(--band-ink));
+  border: 0; border-radius: 8px 8px 0 0;
+}
+.sheet .bar h1 { font-size: 22px; }
+.sheet .bar :focus-visible { outline-color: currentColor; }
+.sheet .bar .language { color: inherit; }
+.sheet .bar button.quiet { background: transparent; color: inherit; border-color: currentColor; }
+.sheet .bar button.quiet:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.sheet .bar .count { color: var(--ink); }
+.sheet.hide-header.hide-navbar .bar { margin-top: 0; padding: 0; }
+/* With the band hidden by hide=header and hide=navbar, the card closes at its top as well. */
+.sheet.hide-header.hide-navbar main { margin-top: 24px; border-top: 1px solid var(--rule); border-radius: 8px; }
+@media (max-width: 720px) { .sheet.hide-header.hide-navbar main { margin-top: 0; border-radius: 0; } }
+/* The panels the header's buttons open, and the connection line, stay in the column between the band and the card. */
+.sheet .outbox, .sheet .connection { margin-top: 0; border-radius: 0; border-top: 0; }
+.sheet .connection { border: 1px solid var(--rule); border-top: 0; }
+.sheet main {
+  margin-bottom: 16px; padding: 8px 24px 32px;
+  background: var(--surface); border: 1px solid var(--rule); border-top: 0; border-radius: 0 0 8px 8px;
+  box-shadow: 0 1px 3px rgb(16 24 38 / 8%);
+}
+/* One card: the questions are its rows, not cards inside it. A question still shows its error's border. */
+.sheet .question { background: transparent; border-color: transparent; margin-inline: -14px; margin-block: 4px; }
+.sheet .question.invalid { border-color: var(--alert); }
+.sheet .question.note { background: var(--surface-2); }
+.sheet .form-description { padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+/* Submit centred at the end, as Survey123's; on a paged form Back keeps its place at the start. */
+.sheet .actions:has(#back[hidden]) { justify-content: center; }
+.sheet .actions #submit { min-width: 10rem; }
+.sheet .offline-panel { margin-top: 0; padding-bottom: 32px; text-align: center; }
+.sheet .offline-panel .note-warn { text-align: start; }
+@media (max-width: 720px) {
+  .sheet .bar { margin-top: 0; border-radius: 0; padding-inline: 16px; }
+  .sheet main { border-inline: 0; border-radius: 0; padding-inline: 16px; box-shadow: none; }
+  .sheet .question { margin-inline: -8px; padding-inline: 8px; }
+}
+
+/* A date and a time side by side (ADR-362 §5.20), one under the other on the narrowest phones. */
+.datetime-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.datetime-pair label { font-size: 14px; color: var(--muted); display: grid; gap: 4px; }
+.datetime-pair input { width: 100%; }
+@media (max-width: 340px) { .datetime-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* UX review 50: the picker's own stop inside a date or time box is not :focus-visible in Chrome; the ring follows focus. */
+/* Chrome matches neither :focus nor :focus-visible on the input there; its label's :focus-within does (round 2). */
+.datetime-pair label:focus-within input { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* A long title on a narrow phone: the band was 249 px of a 640 px screen at 320 (UX review 50, 4). */
+@media (max-width: 400px) { .sheet .bar { padding-block: 12px; } .sheet .bar h1 { font-size: 18px; line-height: 1.3; } }
+/* A choice question's legend sat 2 px inside the other labels: the browser's own legend padding (UX review 50, 6). */
+.question legend { padding-inline: 0; }
+
+/* ADR-362 §5.29: in another site's frame there is nothing to install, and the frame is the form: no skip link, no
+   offline panel (ux review 62). */
+html.framed-elsewhere .skip, html.framed-elsewhere #offline-panel { display: none !important; }
+
+/* ADR-362 §5.27: the links to the answer just sent are each a line of their own; a finger needs room between them
+   (ux review 62). */
+#done-text a[href*="mode="] { display: inline-block; padding-block: 4px; }

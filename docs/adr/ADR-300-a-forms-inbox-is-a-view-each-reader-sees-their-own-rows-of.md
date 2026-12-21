@@ -197,7 +197,7 @@ Q-232 named.
       unless it assigns itself — Survey123's own Inbox does not add top records either.
     - **(i) Who may write through it** (`Authorize.UpdatesThroughView`): a per-reader view offering Update takes updates —
       and an attachment's add — from any **signed-in** member who can read it; adds ride on Create as ADR-287 §5.11 (l)
-      already made them. A plain ADR-113 view keeps ADR-075's rule. Deletes never.
+      already made them. A plain ADR-113 view keeps ADR-075's rule. Deletes never. *(Narrowed 2026-12-19 by owner decision, [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md) §5.24: never from a viewer — the Viewer role or the Viewer user type — who has no Inbox.)*
     - **(j) Settings are an item resource, `graticula/inbox.json`** (`{enabled, filter, limit}`), beside the publication
       rather than in it or in the model, because a form not yet published has no publication and the Inbox may be
       turned on before. **INFERRED** (§5.9 (f) said the model). `PUT` validates the filter against the published top

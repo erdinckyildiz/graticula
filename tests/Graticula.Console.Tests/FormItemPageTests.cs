@@ -38,7 +38,7 @@ public sealed class FormItemPageTests : ConsoleTest
     {
         string formId = NewFormId();
         byte[] book = Workbook(
-            ("survey", [["type", "name", "label"], ["text", "ad", "Ad"], ["rank", "sira", "Sıra"]]),
+            ("survey", [["type", "name", "label"], ["text", "ad", "Ad"], ["audit", "sira", "Sıra"]]),
             ("settings", [["form_title", "form_id"], ["Refused", formId]]));
 
         await OpenUploadAsync();
@@ -219,7 +219,7 @@ public sealed class FormItemPageTests : ConsoleTest
 
             await OpenAsync($"/studio/#/item/{item}?tab=data", token, cookie);
             await WaitForAsync(Shown("#formLatest"), "Results showed no table of submissions.");
-            Assert.StartsWith("1 submission", await Browser.EvaluateAsync<string>("document.getElementById('formResultCount').textContent.trim()"));
+            Assert.StartsWith("Submissions: 1", await Browser.EvaluateAsync<string>("document.getElementById('formResultCount').textContent.trim()"));
             string[] cells = await Browser.EvaluateAsync<string[]>(
                 "[...document.querySelectorAll('#formLatest tbody tr:first-child td')].map(c => c.textContent.trim())") ?? [];
             Assert.Contains(name, cells);
@@ -228,7 +228,9 @@ public sealed class FormItemPageTests : ConsoleTest
                 "[...document.querySelectorAll('#formLatest thead th')].map(c => c.textContent.trim())") ?? [];
             Assert.Contains("Bina adı", heads);
 
-            // The summary: the choice counted, the one nobody chose listed at zero, and the number's range.
+            // The summary: the choice counted, the one nobody chose listed at zero, and the number's range. Analyze reads its
+            // own answers since ADR-362 §5.12, after the table.
+            await WaitForAsync("!!document.querySelector('.formsum[data-question=yas] .formnumbers')", "Analyze drew no card for the number.");
             string[][] choices = await Browser.EvaluateAsync<string[][]>(
                 "[...document.querySelectorAll('.formsum[data-question=hasar] tbody tr')].map(r => [...r.cells].slice(0, 2).map(c => c.textContent.trim()))") ?? [];
             Assert.Contains(choices, r => r[0] == "Ağır" && r[1] == "1");
@@ -254,17 +256,18 @@ public sealed class FormItemPageTests : ConsoleTest
             await WaitForAsync("document.getElementById('formFilterV')?.tagName === 'SELECT'", "Choosing a choice question did not offer its choices.");
             await Browser.EvaluateAsync<bool>("(() => { document.getElementById('formFilterV').value = 'yok';"
                 + " document.getElementById('formFilter').requestSubmit(); return true; })()");
-            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('0 of 1')"
+            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('Submissions the filter keeps: 0 of 1')"
                 + " && document.activeElement?.id === 'formResultCount'",
                 "Filtering for a choice nobody chose did not say 0 of 1 and put focus on the count.");
             // A filtered download takes what the filter shows (ADR-107 §8): nothing here, so there is nothing to download.
             Assert.Equal("Nothing to download", await Browser.EvaluateAsync<string>("document.getElementById('formExportGo').textContent.trim()"));
             Assert.Equal("true", await Browser.EvaluateAsync<string>("document.getElementById('formExportGo').getAttribute('aria-disabled')"));
             await ClickAsync("#formFilterClear");
-            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('1 submission')",
+            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('Submissions: 1')",
                 "Clear did not bring every submission back.");
 
             await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/data-exports'], true)");
+            await ClickAsync("#formExportOpen");   // Export opens under Data's toolbar (ADR-362 §5.10)
             await Browser.EvaluateAsync<bool>("(document.getElementById('formExportFormat').value = 'csv', true)");
             Assert.Equal("Download all 1", await Browser.EvaluateAsync<string>("document.getElementById('formExportGo').textContent.trim()"));
             await ClickAsync("#formExportGo");
@@ -300,8 +303,9 @@ public sealed class FormItemPageTests : ConsoleTest
             await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/check', '/model'], true)");
 
             await ClickAsync("[data-fd-add=select_one]");
-            await WaitForAsync("document.getElementById('fdTab-edit').getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'fdLabel'",
-                "Adding a question did not open Edit with its label ready for typing.");
+            // ADR-362 §5.9: the properties are the right column, always open, and the new question's label is ready.
+            await WaitForAsync("!!document.querySelector('#fdPanel #fdLabel') && document.activeElement?.id === 'fdLabel'",
+                "Adding a question did not open its properties with its label ready for typing.");
             await TypeAsync("#fdLabel", "Hasar var mı");
             Assert.Equal("hasar_var_mi", await Browser.EvaluateAsync<string>("document.getElementById('fdName').value"));
             await TypeAsync("#fdChoiceLabel0", "Evet");
@@ -351,8 +355,8 @@ public sealed class FormItemPageTests : ConsoleTest
             (_, string[][] choices) = SheetOf(sheets, "choices");
             Assert.Equal(["hasar_var_mi_list|evet|Evet", "hasar_var_mi_list|hayir|Hayır"], choices.Select(c => string.Join('|', c)).ToArray());
 
-            // The preview draws the saved form as the phone does, the question behind the rule hidden until it holds.
-            await ClickAsync("#fdTab-preview");
+            // The preview, from the bar, draws the saved form as the phone does, the question behind the rule hidden until it holds.
+            await ClickAsync("#fdPreviewOpen");
             await WaitForAsync("!!document.getElementById('fdPreviewFrame').dataset.drawn"
                 + " && document.getElementById('fdPreviewFrame').contentDocument?.body?.textContent.includes('Hasar var mı')",
                 "The preview did not draw the form.");
@@ -411,10 +415,10 @@ public sealed class FormItemPageTests : ConsoleTest
             await TypeAsync("#fdLabel", "Adı");
 
             // Moving the second question up moves the row, and only the row.
-            await ClickAsync("#fdCanvas > .fdq ~ .fdq [data-fd-act=pick]");
-            await WaitForAsync(Shown("#fdCanvas > .fdq ~ .fdq [data-fd-act=up]"), "The chosen card offers no Move up.");
-            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#fdCanvas > .fdq:not(.on) [data-fd-act=up]').length"));
-            await ClickAsync("#fdCanvas > .fdq ~ .fdq [data-fd-act=up]");
+            await ClickAsync("#fdCanvas .fdsheet > .fdq ~ .fdq [data-fd-act=pick]");
+            await WaitForAsync(Shown("#fdCanvas .fdsheet > .fdq ~ .fdq [data-fd-act=up]"), "The chosen card offers no Move up.");
+            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#fdCanvas .fdsheet > .fdq:not(.on) [data-fd-act=up]').length"));
+            await ClickAsync("#fdCanvas .fdsheet > .fdq ~ .fdq [data-fd-act=up]");
             await ClickAsync("#fdSave");
             await WaitForAsync("document.getElementById('fdSays').textContent.startsWith('Saved')", "Save did not say it saved.");
 
@@ -429,6 +433,85 @@ public sealed class FormItemPageTests : ConsoleTest
         finally
         {
             await RemoveAsync(item, formId);
+        }
+    }
+
+    /// <summary>ADR-362 §5.26: Survey123's theme gallery — a theme writes the four colours, and a colour typed by hand unchecks it.</summary>
+    [Fact]
+    public async Task A_theme_from_the_gallery_writes_the_four_colours_and_is_saved()
+    {
+        string formId = NewFormId();
+        JsonObject model = new()
+        {
+            ["format"] = "xlsform/1",
+            ["sheets"] = new JsonArray(
+                Sheet("survey", ["type", "name", "label"], ["text", "ad", "Ad"]),
+                Sheet("settings", ["form_title", "form_id"], ["Temalı", formId])),
+        };
+        (int added, string addBody) = await AdminAsync(HttpMethod.Post, "/admin/forms",
+            new JsonObject { ["title"] = "Temalı " + formId, ["model"] = model }.ToJsonString());
+        Assert.True(added == 201, $"Adding the form answered {added}: {addBody}");
+        string item = JsonDocument.Parse(addBody).RootElement.GetProperty("id").GetString()!;
+        string sourceId = NewFormId();
+        JsonObject sourceModel = new()
+        {
+            ["format"] = "xlsform/1",
+            ["sheets"] = new JsonArray(
+                Sheet("survey", ["type", "name", "label"], ["text", "ad", "Ad"]),
+                Sheet("settings", ["form_title", "form_id", "graticula:header_color", "graticula:header_text_color", "graticula:accent_color", "graticula:page_color"],
+                    ["Kaynak", sourceId, "#123456", "#ffffff", "#1d5fa8", "#f1f5f9"])),
+        };
+        (int sourced, string sourceBody) = await AdminAsync(HttpMethod.Post, "/admin/forms",
+            new JsonObject { ["title"] = "Kaynak " + sourceId, ["model"] = sourceModel }.ToJsonString());
+        Assert.True(sourced == 201, $"Adding the source form answered {sourced}: {sourceBody}");
+        string source = JsonDocument.Parse(sourceBody).RootElement.GetProperty("id").GetString()!;
+
+        try
+        {
+            (int published, string publication) = await AdminAsync(HttpMethod.Post, $"/admin/forms/{source}/publish", "{}");
+            Assert.True(published == 200, $"Publishing the source form answered {published}: {publication}");
+            await OpenDesignerAsync(item);
+            await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/check', '/model'], true)");
+            await ClickAsync("#fdTab-appearance");
+            await WaitForAsync("!!document.querySelector('[data-fd-theme=forest]')", "Appearance drew no theme gallery.");
+            Assert.True(await Browser.EvaluateAsync<bool>("document.querySelector('[data-fd-theme=default]').checked"),
+                "A form with no colours did not show Default as its theme.");
+
+            await ClickAsync("[data-fd-theme=forest]");
+            Assert.Equal("#2d5a3d", await Browser.EvaluateAsync<string>("document.getElementById('fdSetHeaderColour').value"));
+            Assert.Equal("#f2f6f1", await Browser.EvaluateAsync<string>("document.getElementById('fdSetPage').value"));
+            Assert.Equal("", await Browser.EvaluateAsync<string>("document.getElementById('fdSetContrast').textContent.trim()"));
+
+            // A colour typed by hand is no longer the theme: it is Custom, and Custom brings it back after a theme.
+            await TypeAsync("#fdSetPage", "#ffffff");
+            Assert.Equal("custom", await Browser.EvaluateAsync<string>("document.querySelector('[data-fd-theme]:checked')?.value"));
+            await ClickAsync("[data-fd-theme=sand]");
+            Assert.Equal("#fbf8f1", await Browser.EvaluateAsync<string>("document.getElementById('fdSetPage').value"));
+            await ClickAsync("[data-fd-theme=custom]");
+            Assert.Equal("#ffffff", await Browser.EvaluateAsync<string>("document.getElementById('fdSetPage').value"));
+            Assert.Equal("#2d5a3d", await Browser.EvaluateAsync<string>("document.getElementById('fdSetHeaderColour').value"));
+
+            // Copying takes the colours another form's published page draws (ux review 58: it read the wrong level).
+            await WaitForAsync($"[...document.getElementById('fdThemeFrom').options].some(o => o.value === '{source}')",
+                "The copy list did not offer the published form.");
+            await Browser.EvaluateAsync<bool>($"(document.getElementById('fdThemeFrom').value = '{source}', true)");
+            await ClickAsync("#fdThemeCopy");
+            await WaitForAsync("document.getElementById('fdSetHeaderColour').value === '#123456'", "Copy colours did not copy the header colour.");
+            Assert.Equal("custom", await Browser.EvaluateAsync<string>("document.querySelector('[data-fd-theme]:checked')?.value"));
+            await ClickAsync("[data-fd-theme=forest]");
+
+            await ClickAsync("#fdSave");
+            await WaitForAsync("document.getElementById('fdSays').textContent.startsWith('Saved')", "Save did not say it saved.");
+            (_, string body) = await AdminAsync(HttpMethod.Get, $"/admin/forms/{item}");
+            Assert.Contains("#2f6b45", body, StringComparison.Ordinal);
+            Assert.Contains("graticula:accent_color", body, StringComparison.Ordinal);
+
+            NothingWentWrong(await PageErrorsAsync());
+        }
+        finally
+        {
+            await RemoveAsync(item, formId);
+            await RemoveAsync(source, sourceId);
         }
     }
 

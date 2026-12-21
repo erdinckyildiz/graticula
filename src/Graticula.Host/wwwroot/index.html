@@ -205,9 +205,9 @@
       -->
       <span class="right">
         <!-- ADR-346: Studio's assistant, shown only when the organization has one (assistant-studio.js). -->
-        <button type="button" class="asstopen" id="asstOpen" hidden aria-expanded="false" aria-controls="asstPanel"><svg
+        <button type="button" class="asstopen" id="asstOpen" hidden aria-label="Assistant" title="Assistant" aria-expanded="false" aria-controls="asstPanel"><svg
           viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-          stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Assistant</button>
+          stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span class="asstlabel">Assistant</span></button>
         <details class="menu usermenu" id="userMenu">
           <summary aria-label="Your account"><span class="initial" id="userInitial" aria-hidden="true"></span><span
             id="userName" translate="no"></span><span class="caret" aria-hidden="true">▾</span></summary>
@@ -219,8 +219,6 @@
             <!-- Where the two-step notice's "Not now" leaves it: set up while the account has none (the phone layout fix of 2026-11-02). -->
             <a id="accountTwoStep" href="/studio/" hidden>Set up two-step sign-in</a>
             <button id="themeToggle" type="button">Dark mode</button>
-            <!-- ADR-349: the reader's language, kept in this browser; i18n.js fills and answers every such select. -->
-            <label class="langpick"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select id="menuLanguage" data-language-pick></select></label>
             <button id="signout" style="display:none">Sign out</button>
           </div>
         </details>
@@ -446,7 +444,6 @@
     -->
     <p class="signin-stranger" id="signinStranger">No account? What this server shares publicly is in its
       <a href="/rest/services?f=html">services directory</a>, open without signing in.</p>
-    <label class="langpick signin-lang"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select id="signinLanguage" data-language-pick></select></label>
   </form>
 </div>
 
@@ -702,6 +699,8 @@
         <h1 id="contentTitle" tabindex="-1">Content</h1>
         <p>What you own, and what other people have shared with you.</p>
       </div>
+      <!-- ADR-360: the scopes, in the band. -->
+      <nav class="sidelist scopes" id="contentScopes" aria-label="Content"></nav>
       <!--
         <b>The phone's one scope button — 2026-11-02, the phone layout, after ArcGIS Enterprise.</b> Drawn only at 720
         pixels and below, where the head is the title and this: it says which scope is shown and opens the filter sheet,
@@ -759,7 +758,9 @@
         <button type="button" class="barbtn" id="contentSheetClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none"
           stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <nav class="sidelist scopes" id="contentScopes" aria-label="Content"></nav>
+      <!-- A phone's place for the scopes (phonePark): in the filter sheet, above the folders. On a wider window they are in
+           the page's band, as Portal's Content page carries My content, My favorites, My groups and My organization. -->
+      <div id="contentScopesNarrow"></div>
 
       <!-- ADR-114: the caller's own folders. They are in no URL; a service folder is the other kind. -->
       <div class="folderbar" id="contentFolders" role="group" aria-label="Your folders" hidden></div>
@@ -826,6 +827,17 @@
         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path
         d="M7 4v16M7 20l-3-3M7 20l3-3M14 6h7M14 12h5M14 18h3"/></svg></span>
       </span>
+      <!-- ADR-360: list or cards, as Portal's Content page offers both. The same rows either way (console.css draws a row as a
+           card), so selection, the menus, order and every filter are the list's own; the choice is kept for next time. -->
+      <span class="viewtoggle" role="group" aria-label="Show items as">
+        <button type="button" class="iconbtn" id="contentAsList" aria-pressed="true" title="List" aria-label="List"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+          focusable="false"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+        <button type="button" class="iconbtn" id="contentAsCards" aria-pressed="false" title="Cards" aria-label="Cards"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"
+          focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect
+          x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+      </span>
       <!-- ADR-135: idle is not a type, so it is its own choice and goes with any type. -->
       <label class="check"><input type="checkbox" id="contentIdle"> Only items not used in 30 days</label>
       <span class="val" id="contentCount" role="status"></span>
@@ -845,7 +857,7 @@
     <div class="panel widetable" id="contentTable">
       <table>
         <thead><tr>
-          <th class="tick"><input type="checkbox" id="contentPickAll" aria-label="Select every item of yours shown"></th>
+          <th class="tick"><label><input type="checkbox" id="contentPickAll" aria-label="Select all items of yours shown"><span class="tickword">Select all</span></label></th>
           <th colspan="2">Title</th><th class="col">Type</th><th class="col">Shared with</th><th><span class="sr-only">Actions</span></th>
         </tr></thead>
         <tbody id="contentRows"></tbody>
@@ -1325,14 +1337,15 @@
     </div>
 
     <!--
-      ADR-351, owner 2026-12-14: the language and number format a member sees until they choose their own in My profile,
+      ADR-351, owner 2026-12-14 and 2026-12-16: the language every member sees (a member chooses only when it is left to
+      each browser), and the number format a member sees until they choose their own in My profile,
       as Portal's Organization › Settings › General sets a default language and region. Drawn by locale-settings.js;
       only for whoever holds admin:manageServer.
     -->
     <div class="panel pad settingcard" id="orgLocaleCard" hidden>
       <h4>Language and number format</h4>
-      <p class="hint">What members see until they choose their own in My profile, and what the sign-in page and public
-        forms are shown in.</p>
+      <p class="hint">The language every member sees, and the sign-in page and public forms too. Left to each member's
+        browser, a member may choose their own in My profile. The number format is a default a member may change.</p>
       <label class="q" for="olLanguage">Default language</label>
       <select id="olLanguage"></select>
       <label class="q" for="olNumbers">Default number format</label>
@@ -2240,6 +2253,39 @@
     the design review of 2026-09-24 asked for.
   -->
 
+  <!--
+    <b>Home — ADR-360.</b> Portal opens on a home page: the organization's banner with a search box, then content. This one
+    shows only what exists here — the organization's name and description, the reader's own latest items, what others
+    shared with the organization lately, the reader's groups, and the things the reader may make — and invents no
+    *featured* list nobody can choose.
+  -->
+  <section class="view" id="view-home" aria-labelledby="homeOrg">
+    <div class="homebanner">
+      <div class="homebannerin">
+        <h1 id="homeOrg" translate="no" tabindex="-1"></h1>
+        <p id="homeAbout" translate="no"></p>
+        <form id="homeSearch" role="search">
+          <input type="search" id="homeQ" placeholder="Search for maps, layers, apps and groups" aria-label="Search this organization's content" autocomplete="off">
+          <button type="submit" class="primary">Search</button>
+        </form>
+      </div>
+    </div>
+    <nav class="homecreate" id="homeCreate" aria-label="Create"></nav>
+    <section class="homeshelf" aria-labelledby="homeMineTitle">
+      <div class="homeshelfhead"><h2 id="homeMineTitle">Your recent content</h2><a href="#/content/mine">All your content</a></div>
+      <ul class="homecards" id="homeMine"></ul>
+    </section>
+    <section class="homeshelf" aria-labelledby="homeSharedTitle">
+      <div class="homeshelfhead"><h2 id="homeSharedTitle">Recently shared in your organization</h2><a href="#/content/organization">All organization content</a></div>
+      <ul class="homecards" id="homeShared"></ul>
+    </section>
+    <section class="homeshelf" aria-labelledby="homeGroupsTitle">
+      <div class="homeshelfhead"><h2 id="homeGroupsTitle">Your groups</h2><a href="#/groups">All groups</a></div>
+      <ul class="homegroups" id="homeGroups"></ul>
+    </section>
+    <p class="sr-only" id="homeSays" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="view" id="view-groups">
     <div class="pagehead">
       <div>
@@ -2263,6 +2309,16 @@
       <input type="search" id="groupFilter" placeholder="Search groups by name, title or owner" aria-label="Search groups" autocomplete="off">
       <span class="val" id="groupCount" role="status"></span>
       <span style="flex:1"></span>
+      <!-- ADR-360: list or cards, as Content has them. -->
+      <span class="viewtoggle" role="group" aria-label="Show groups as">
+        <button type="button" class="iconbtn" id="groupsAsList" data-view-of="groups" data-view="list" aria-pressed="true" title="List" aria-label="List"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+          focusable="false"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+        <button type="button" class="iconbtn" id="groupsAsCards" data-view-of="groups" data-view="cards" aria-pressed="false" title="Cards" aria-label="Cards"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"
+          focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect
+          x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+      </span>
       <button class="primary" id="groupNew">New group</button>
     </div>
 
@@ -2323,7 +2379,7 @@
       </footer>
     </dialog>
 
-    <div class="panel">
+    <div class="panel" id="groupsTable">
       <table class="rowblocks">
         <thead><tr>
           <th>Group</th><th>Members may</th><th>You are</th><th>Owner</th>
@@ -2435,6 +2491,8 @@
       <aside class="panel" id="docSide" role="region" aria-label="Item information"></aside>
       <div class="mapmain">
         <!-- ADR-287 §5.7: a form's state and publishing, and the answers it has collected, drawn by drawDocForm. -->
+        <!-- ADR-362 §5.5: Overview's counts of what the form has collected, over a chosen period (console.js drawFormMetrics). -->
+        <div class="panel formpanel" id="docFormMetrics" hidden></div>
         <div class="panel formpanel" id="docForm" hidden></div>
         <div class="panel formpanel" id="docFormResults" hidden></div>
         <!-- ADR-353: a form's Analyze and Collaborate tabs, as Survey123's website has them (console.js drawFormResults, drawFormCollab). -->
@@ -3234,10 +3292,29 @@
     <div class="fdbar">
       <a id="fdBack" class="fdback" href="#">Back to the form's page</a>
       <h1 id="fdTitle" tabindex="-1">Form designer</h1>
+      <!-- ADR-362 §5.21: the form's tabs, as its page has them, with Design the one shown. -->
+      <nav class="formbandtabs" id="fdBandTabs" aria-label="Form"></nav>
       <span class="fill"></span>
-      <span id="fdState" class="fdstate" role="status"></span>
-      <button type="button" class="primary" id="fdSave" disabled>Save</button>
-      <button type="button" id="fdPublish" aria-describedby="fdPublishWhy" hidden>Publish…</button>
+      <!-- ADR-362 §5.8: Undo and Redo over every change, Ctrl+Z and Ctrl+Y outside a text box. -->
+      <span class="fdacts">
+        <span id="fdState" class="fdstate" role="status"></span>
+        <span class="fdhist">
+          <button type="button" class="ghost" id="fdHistUndo" aria-keyshortcuts="Control+Z" title="Ctrl+Z" disabled><svg
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span
+            class="fdhistword">Undo</span></button>
+          <button type="button" class="ghost" id="fdHistRedo" aria-keyshortcuts="Control+Y" title="Ctrl+Y" disabled><svg
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true" focusable="false"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg><span
+            class="fdhistword">Redo</span></button>
+        </span>
+        <button type="button" class="ghost fdpreviewopen" id="fdPreviewOpen" aria-haspopup="dialog" title="Preview"><svg viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+          focusable="false"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span
+          class="fdhistword">Preview</span></button>
+        <button type="button" class="primary" id="fdSave" disabled>Save</button>
+        <button type="button" id="fdPublish" aria-describedby="fdPublishWhy" hidden>Publish…</button>
+      </span>
       <span id="fdPublishWhy" class="sr-only">Opens the form's page with what publishing does, for confirming.</span>
     </div>
     <div id="fdLive" class="fdlive" hidden></div>
@@ -3246,24 +3323,46 @@
       <button type="button" class="tiny" id="fdUndo" hidden>Undo</button></div>
     <div id="fdNotices" class="fdnotices" hidden></div>
     <div class="fdgrid">
+      <!-- ADR-362 §5.9: Survey123's designer in three columns. The tools on the left behind a rail, the form in the
+           middle as it will look, and the chosen question's properties on the right, always open. -->
+      <div class="fdtools">
+        <div id="fdTabs" class="fdrail" role="tablist" aria-label="Designer tools" aria-orientation="vertical">
+          <button type="button" role="tab" id="fdTab-add" aria-controls="fdTools" aria-selected="true"><svg viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle
+            cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
+          <button type="button" role="tab" id="fdTab-settings" aria-controls="fdTools" aria-selected="false" tabindex="-1"><svg
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+            focusable="false"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle
+            cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Settings</span></button>
+          <button type="button" role="tab" id="fdTab-appearance" aria-controls="fdTools" aria-selected="false" tabindex="-1"><svg
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3
+            0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 10c0-3.9-4.5-7-10-7z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7"
+            r="1"/><circle cx="15.5" cy="7.5" r="1"/></svg><span>Appearance</span></button>
+        </div>
+        <div class="fdtoolwrap">
+          <div class="fdtoolhead"><button type="button" class="ghost tiny fdicon" id="fdToolsClose"
+            aria-label="Close the tools" title="Close the tools">✕</button></div>
+          <div id="fdTools" class="fdpanel fdtoolpanel" role="tabpanel" aria-labelledby="fdTab-add"></div>
+        </div>
+      </div>
       <div class="fdmain">
         <div id="fdProblems" class="fdproblems" role="region" aria-label="What needs changing" tabindex="-1" hidden></div>
         <div id="fdCanvas" class="fdcanvas" role="region" aria-label="The form's questions"></div>
+        <button type="button" class="fdjumpadd" id="fdJumpAdd">Add a question</button>
       </div>
-      <aside class="fdside" aria-label="Designer tools">
-        <div id="fdTabs" class="fdtabs" role="tablist" aria-label="Designer tools">
-          <button type="button" role="tab" id="fdTab-add" aria-controls="fdPanel" aria-selected="true">Add</button>
-          <button type="button" role="tab" id="fdTab-edit" aria-controls="fdPanel" aria-selected="false" tabindex="-1">Edit</button>
-          <button type="button" role="tab" id="fdTab-settings" aria-controls="fdPanel" aria-selected="false" tabindex="-1">Settings</button>
-          <button type="button" role="tab" id="fdTab-preview" aria-controls="fdPreviewPane" aria-selected="false" tabindex="-1">Preview</button>
-        </div>
-        <div id="fdPanel" class="fdpanel" role="tabpanel" aria-labelledby="fdTab-add"></div>
-        <div id="fdPreviewPane" class="fdpreview" role="tabpanel" aria-labelledby="fdTab-preview" hidden>
-          <p id="fdPreviewSays" class="hint" role="status" aria-live="polite"></p>
-          <div class="fdphone"><iframe id="fdPreviewFrame" title="The form as a phone draws it"></iframe></div>
-        </div>
+      <aside class="fdside" aria-label="The chosen question">
+        <div id="fdPanel" class="fdpanel"></div>
       </aside>
     </div>
+    <dialog id="fdPreviewDialog" class="fdpreviewdialog" aria-labelledby="fdPreviewHead">
+      <div class="fdpreviewhead"><h2 id="fdPreviewHead">Preview</h2>
+        <button type="button" class="ghost" id="fdPreviewClose">Close</button></div>
+      <div id="fdPreviewPane" class="fdpreview">
+        <p id="fdPreviewSays" class="hint" role="status" aria-live="polite"></p>
+        <div class="fdphone"><iframe id="fdPreviewFrame" title="The form as a phone draws it"></iframe></div>
+      </div>
+    </dialog>
   </section>
 
   <section class="view" id="view-toolbox">
@@ -3290,7 +3389,7 @@
         would take a setup in progress with it.
       -->
       <!--
-        ADR-351: a member's own language and number format, over the organization's default. Kept in this browser, as
+        ADR-351: a member's own language (only when the organization leaves it to each member) and number format. Kept in this browser, as
         the dark mode is; i18n.js fills and answers both selects. Shown on one's own profile only.
       -->
       <section class="profilesec" id="profilePrefs" aria-labelledby="pfPrefsTitle" hidden>
@@ -4377,6 +4476,7 @@
 <script src="raster-save.js" defer></script>
 <script src="dashboard-core.js" defer></script>
 <script src="dashboard-studio.js" defer></script>
+<script src="experience-studio.js" defer></script>
 <script src="network-studio.js" defer></script>
 <script src="locator-studio.js" defer></script>
 <script src="tiles-studio.js" defer></script>

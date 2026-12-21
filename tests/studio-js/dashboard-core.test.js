@@ -649,3 +649,18 @@ test("a field holds years when its name or alias says year, so its whole numbers
   assert.equal(D.formatNumber(1970, { useGrouping: false }, undefined, "en-US"), "1970");
   assert.equal(D.formatNumber(1970, {}, undefined, "en-US"), "1,970");
 });
+
+test("a measurement said in a unit: metric and imperial pick the size, a named unit is kept", () => {
+  assert.equal(D.measureText("length", 850, "metric", "en-US"), "850 m");
+  assert.equal(D.measureText("length", 12345, "metric", "en-US"), "12.35 km");
+  assert.equal(D.measureText("length", 1000, "imperial", "en-US"), "3,281 ft");
+  assert.equal(D.measureText("length", 16093.44, "imperial", "en-US"), "10.00 mi");
+  assert.equal(D.measureText("length", 1609.344, "miles", "en-US"), "1.00 mi");
+  assert.equal(D.measureText("length", 1200, "us-feet", "en-US"), "3,937 US ft");
+  assert.equal(D.measureText("area", 40468.564224, "acres", "en-US"), "10.00 ac");
+  assert.equal(D.measureText("area", 2e6, "metric", "en-US"), "2.00 km²");
+  assert.equal(D.measureText("area", 5000, "metric", "en-US"), "5,000 m²");
+  assert.equal(D.measureText("area", 20000, "hectares", "en-US"), "2.00 ha");
+  assert.equal(D.measureText("area", 300, "nonsense", "en-US"), "300 m²");
+  assert.equal(D.measureText("area", 1234567.8, "square-kilometers", "en-US"), "1.23 km²");
+});

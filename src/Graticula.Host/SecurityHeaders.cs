@@ -186,7 +186,8 @@ internal static class SecurityHeaders
         // occurred while fetching a linked resource" after the server had kept the model. A blob: address names
         // bytes this page already holds; admitting it lets nothing leave the page that could not already.
         + $"connect-src 'self' blob: {mapSdkOrigin} https://tile.openstreetmap.org{extra}; "
-        + $"font-src {mapSdkOrigin}; "
+        // <b>'self', since 2026-12-16 — ADR-359.</b> Studio's own typeface, IBM Plex, is served from /studio/fonts/.
+        + $"font-src 'self' {mapSdkOrigin}; "
         + "worker-src blob:; "
 
         // <b>'self', since 2026-11-09 — ADR-287 §5.8.</b> The form designer shows its preview in a frame of
@@ -238,10 +239,14 @@ internal static class SecurityHeaders
         + "worker-src 'self'; "
         + "manifest-src 'self'; "
 
+        // <b>Since 2026-12-16 — ADR-359.</b> The form is drawn in Studio's typeface, served from /studio/fonts/.
+        + "font-src 'self'; "
+
         // <b>'self', since 2026-11-17 — ADR-287 §5.27.</b> A form's scripts (pulldata("@javascript")) run in a frame of
         // /forms/script-sandbox.html with sandbox="allow-scripts", an opaque origin the page cannot be reached from and
         // that cannot reach the page. 'self' admits only this origin, and every other page here refuses to be framed
-        // (frame-ancestors 'none', X-Frame-Options DENY) — so what can actually load in a frame is that sandbox.
+        // (frame-ancestors 'none', X-Frame-Options DENY) — so what can actually load in a frame is that sandbox, or a
+        // form's own page, which this origin may frame since ADR-361 §5.34.
         + "frame-src 'self'; "
         + "form-action 'self'; "
         + "frame-ancestors 'none'; "
@@ -284,6 +289,34 @@ internal static class SecurityHeaders
         path.StartsWithSegments("/forms", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// A form's own page, <c>/forms/{id}</c> — the second address the operator's sites may frame, since 2026-12-18
+    /// (ADR-362 §5.3): Survey123's <i>Embed in website</i>. Only the page itself: the preview, the script sandbox and
+    /// every other file under <c>/forms/</c> keep their own answer.
+    /// <para>
+    /// <b>And <c>/forms/fill.html</c>, which is the same document.</b> The form's service worker answers a visit to
+    /// <c>/forms/{id}</c> with its stored copy of <c>fill.html</c>, headers and all, so a frame that loaded once was
+    /// refused on its second load while that copy said <c>frame-ancestors 'none'</c> (measured 2026-12-18).
+    /// </para>
+    /// </summary>
+    /// <param name="path">The request path.</param>
+    /// <returns>True for <c>/forms/fill.html</c>, and for <c>/forms/</c> followed by a 32-character item id, with or
+    /// without a closing slash.</returns>
+    internal static bool IsFormPage(PathString path)
+    {
+        string text = path.Value ?? string.Empty;
+        if (text.Equals("/forms/fill.html", StringComparison.OrdinalIgnoreCase)) return true;
+        if (!text.StartsWith("/forms/", StringComparison.OrdinalIgnoreCase)) return false;
+        ReadOnlySpan<char> id = text.AsSpan("/forms/".Length).TrimEnd('/');
+        if (id.Length != 32) return false;
+        foreach (char c in id)
+        {
+            if (!char.IsAsciiHexDigit(c)) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Whether a path belongs to one of the two application surfaces.
     /// </summary>
     /// <remarks>
@@ -304,6 +337,17 @@ internal static class SecurityHeaders
     /// The one address another site may frame: a scene's embed view (ADR-275). Everything else stays unframable.
     /// </summary>
     internal const string EmbedPath = "/studio/scene-embed.html";
+
+    /// <summary>
+    /// A form's own page's policy (<see cref="IsFormPage"/>): the form client's, framable by this origin and by the sites the
+    /// operator names. This origin since 2026-12-18 — ADR-361 §5.34, an experience's Survey123 widget frames the page, and
+    /// a page this server serves gains nothing by refusing a frame of its own origin, which can already do anything the
+    /// page can (INFERRED (vv)).
+    /// </summary>
+    /// <param name="embedOrigins">The operator's sites (<c>Graticula:EmbedOrigins</c>).</param>
+    /// <returns>The policy.</returns>
+    internal static string FormPagePolicy(IReadOnlyList<string> embedOrigins) =>
+        FormsPolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'" + string.Concat((embedOrigins ?? []).Select(o => " " + o)), StringComparison.Ordinal);
 
     /// <summary>A policy's <c>frame-ancestors</c> widened to the operator's list, for the embed address only.</summary>
     internal static string Framable(string policy, IReadOnlyList<string> embedOrigins) =>
@@ -382,13 +426,16 @@ internal static class SecurityHeaders
                 // ten-year-old estate honours the newer one.
                 // ADR-275: the embed address, framed by the operator's sites, says so in frame-ancestors alone —
                 // X-Frame-Options cannot name a list, and a browser that reads both obeys the stricter.
+                bool formPage = IsFormPage(context.Request.Path);
                 bool embed = embedders.Count > 0
-                    && context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase);
+                    && (context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase) || formPage);
 
                 // ADR-287 §5.8: the form designer frames the form page's preview, from this origin and no other.
                 bool preview = context.Request.Path.Equals(FormPreviewPath, StringComparison.OrdinalIgnoreCase);
 
-                if (preview)
+                // ADR-361 §5.34: an experience's Survey123 widget frames a form's own page from this origin, so that page
+                // is framable by this origin whether or not the operator names other sites.
+                if (preview || (formPage && !embed))
                 {
                     Set(headers, "X-Frame-Options", "SAMEORIGIN");
                 }
@@ -411,7 +458,8 @@ internal static class SecurityHeaders
                 bool console = IsSurface(context.Request.Path);
 
                 Set(headers, "Content-Security-Policy",
-                    embed ? Framable(surfacePolicy, embedders) : console ? surfacePolicy
+                    formPage ? FormPagePolicy(embedders)
+                    : embed ? Framable(surfacePolicy, embedders) : console ? surfacePolicy
                     : preview ? FormsPolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal)
                     : IsFormClient(context.Request.Path) ? FormsPolicy : html ? HtmlPolicy : DocumentPolicy);
 

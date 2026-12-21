@@ -68,12 +68,15 @@ internal static class Authorize
     /// <c>Create</c> takes new rows from anybody who can read it, which is what ADR-113 §6 said its add-only views did
     /// and, measured, they did not. Updates and deletes keep the rule above; so does every write to a layer that is not
     /// a view. Reading the view is already settled: <c>ServiceLookup</c> answers 404 for one the caller cannot read.
+    /// <b>Narrowed 2026-12-19, ADR-362 §5.24:</b> anybody, when the view is shared with everyone; otherwise a caller who
+    /// is not a viewer (<see cref="IsViewer"/>), so a viewer adds only to what the public may add to.
     /// </param>
     /// <param name="updatesThroughView">
     /// Whether the request changes features and deletes none, adding only where <see cref="AddsThroughView"/> would let it
     /// — or adds an attachment. <b>ADR-300 §5.1:</b> a per-reader view that offers <c>Update</c> — a form's Inbox — takes
     /// those from any signed-in member who can read it, for the rows it shows them; the writer reads through the view, so a
     /// row past its filter is not there to change. A view whose filter does not name its reader keeps the rule above.
+    /// Since ADR-362 §5.24 the member is also not a viewer (<see cref="IsViewer"/>): a viewer changes nothing.
     /// </param>
     /// <returns>Whether the caller may proceed; a refusal has been written when false.</returns>
     public static async Task<bool> RequireEditAsync(
@@ -94,14 +97,25 @@ internal static class Authorize
             return true;
         }
 
-        if (addsOnly && AddsThroughView(layer))
+        // <b>A viewer only views — owner decision 2026-12-19, ADR-362 §5.24.</b> An add-only view takes rows from anybody
+        // who can read it when it is shared with everyone, signed in or not; otherwise from anybody who can read it and is
+        // not a viewer (see IsViewer). A per-reader view's updates (a form's Inbox) are refused to a viewer too.
+        bool mayEdit = current.Authorization.Allows(privilege) || !IsViewer(current.Authorization);
+
+        if (addsOnly && AddsThroughView(layer) && (layer.Sharing == SharingScope.Public || mayEdit))
         {
             return true;
         }
 
-        if (updatesThroughView && !current.Principal.IsAnonymous && UpdatesThroughView(layer))
+        if (updatesThroughView && !current.Principal.IsAnonymous && UpdatesThroughView(layer) && mayEdit)
         {
             return true;
+        }
+
+        if (!current.Principal.IsAnonymous && !mayEdit
+            && ((addsOnly && AddsThroughView(layer)) || (updatesThroughView && UpdatesThroughView(layer))))
+        {
+            return await RequireAsync(context, privilege).ConfigureAwait(false);
         }
 
         if (current.Principal.IsAnonymous
@@ -123,6 +137,14 @@ internal static class Authorize
 
         return false;
     }
+
+    /// <summary>
+    /// Whether this caller is a viewer — ADR-362 §5.24: holds neither <see cref="Privilege.FeaturesEdit"/> nor
+    /// <see cref="Privilege.ContentCreate"/>. That is the Viewer role, whatever the user type, and the Viewer user type,
+    /// whatever the role; the User role, which creates content and edits no layer, is not one.
+    /// </summary>
+    internal static bool IsViewer(Authorization authorization) =>
+        !authorization.Allows(Privilege.FeaturesEdit) && !authorization.Allows(Privilege.ContentCreate);
 
     /// <summary>
     /// Whether a layer is a view that offers <c>Create</c> — the survey-style add-only view of ADR-113 and ADR-287.

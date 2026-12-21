@@ -395,7 +395,9 @@ public static class SubmissionMatcher
                 continue;
             }
 
-            if (field.Type == FieldType.Text && question.FieldLength is { } length && existing.MaxLength is { } room && room < length)
+            // A rank's planned length is its whole list joined (ADR-362 §5.15), so a choice added since grows what it needs.
+            if (field.Type == FieldType.Text && (question.FieldLength ?? (question.Type == "rank" ? field.Length : null)) is { } length
+                && existing.MaxLength is { } room && room < length)
             {
                 refusals.Add(new FormIssue("survey", question.Row, "bind::esri:fieldLength",
                     $"The question '{field.Question}' allows {length} characters and the field '{existing.Name}' holds {room}."));

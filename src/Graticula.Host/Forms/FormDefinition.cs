@@ -111,6 +111,10 @@ public sealed partial class FormDefinition
     /// <summary>The name of the choice <c>or_other</c> adds, as XLSForm names it.</summary>
     public const string AutomaticOther = "other";
 
+    /// <summary>The characters a rank's answer takes at most: every name of its list, joined by commas (ADR-362 §5.15).</summary>
+    internal static int RankLength(IReadOnlyList<FormChoice> choices) =>
+        choices.Sum(c => c.Name.Length) + Math.Max(0, choices.Count - 1);
+
     private sealed class Checker(FormModel model)
     {
         private readonly List<FormIssue> refusals = [];
@@ -359,9 +363,10 @@ public sealed partial class FormDefinition
                     continue;
                 }
 
-                bool select = type is "select_one" or "select_multiple";
+                // ADR-362 §5.15: a rank takes its list as a select does, and orders it rather than choosing from it.
+                bool listed = FormCatalog.ListTypes.Contains(type);
                 bool fromFile = type is "select_one_from_file" or "select_multiple_from_file";
-                bool known = select || fromFile || FormCatalog.InputTypes.Contains(type)
+                bool known = listed || fromFile || FormCatalog.InputTypes.Contains(type)
                     || FormCatalog.ValueTypes.Contains(type) || FormCatalog.MetadataTypes.Contains(type);
 
                 if (!known)
@@ -370,13 +375,13 @@ public sealed partial class FormDefinition
                     continue;
                 }
 
-                if (argument is not null && !select && !fromFile)
+                if (argument is not null && !listed && !fromFile)
                 {
                     Refuse("survey", at, "type", $"'{type}' takes nothing after it, and this row says '{rawType}'.");
                     continue;
                 }
 
-                if (select && (argument is null || !lists.ContainsKey(argument)))
+                if (listed && (argument is null || !lists.ContainsKey(argument)))
                 {
                     Refuse("survey", at, "type", argument is null
                         ? $"'{type}' needs a choice list name after it."
@@ -390,7 +395,7 @@ public sealed partial class FormDefinition
                         : $"'{argument}' is refused: choices from a file are read from a CSV in the first version, not from XML or GeoJSON.");
                 }
 
-                bool needsLabel = select || fromFile || FormCatalog.InputTypes.Contains(type);
+                bool needsLabel = listed || fromFile || FormCatalog.InputTypes.Contains(type);
 
                 bool hintIsLabel = false;
 
@@ -465,6 +470,11 @@ public sealed partial class FormDefinition
                     };
                 }
 
+                if (type == "rank" && argument is not null && lists.TryGetValue(argument, out IReadOnlyList<FormChoice>? ranked))
+                {
+                    Rank(question, ranked, at);
+                }
+
                 names[name] = question;
 
                 if (question.Search is not null)
@@ -528,6 +538,50 @@ public sealed partial class FormDefinition
             }
 
             lists[list] = [.. choices, new FormChoice(AutomaticOther, Words(languages, "Other", "Diğer"), filters, at) { Automatic = true }];
+        }
+
+        /// <summary>
+        /// What a <c>rank</c> needs beyond a select's checks (ADR-362 §5.15). Its answer is every name of its list in an
+        /// order, joined by commas, so the field must hold them all; a default is such an order, written as names; and a
+        /// name twice in the list would be two rows that store as one, which no order can say.
+        /// </summary>
+        private void Rank(FormQuestion question, IReadOnlyList<FormChoice> choices, int at)
+        {
+            string list = question.Argument!;
+
+            if (choices.GroupBy(c => c.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            {
+                Refuse("choices", twice.Skip(1).First().Row, "name", $"'{twice.Key}' is a second choice of that name in the list '{list}', which the rank '{question.Name}' (row {at}) orders; an order cannot tell two choices of one name apart, so a ranked list's names are all different, whatever allow_choice_duplicates says. Rename one.");
+            }
+
+            // Survey123's multiple choice page: a rank's values are "saved as a comma-separated list", "so avoid using commas
+            // in the name column". The client splits an answer on commas and on spaces, as the evaluator's selected() does.
+            if (choices.FirstOrDefault(c => c.Name.Any(ch => ch == ',' || char.IsWhiteSpace(ch))) is { } split)
+            {
+                Refuse("choices", split.Row, "name", $"'{split.Name}' is in the list '{list}', which the rank '{question.Name}' (row {at}) orders; a ranking is stored as its names joined by commas, so a name holds no comma or space.");
+            }
+
+            int needs = RankLength(choices);
+
+            if (question.FieldLength is { } length && length < needs)
+            {
+                Refuse("survey", at, "bind::esri:fieldLength", $"The rank '{question.Name}' stores every name of '{list}' in order, joined by commas, which is {needs} characters; the field length {length} cannot hold it. Leave bind::esri:fieldLength empty, or give it at least {needs}.");
+            }
+
+            if (question.Default is { } fallback && !IsFormula(fallback))
+            {
+                string[] given = fallback.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                HashSet<string> offered = [.. choices.Select(c => c.Name)];
+
+                if (given.FirstOrDefault(n => !offered.Contains(n)) is { } stranger)
+                {
+                    Refuse("survey", at, "default", $"The default of the rank '{question.Name}' names '{stranger}', which is not a choice of '{list}'. A rank's default is its choices' names in the order wanted, joined by commas.");
+                }
+                else if (given.GroupBy(n => n, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+                {
+                    Refuse("survey", at, "default", $"The default of the rank '{question.Name}' names '{repeated.Key}' twice; each choice has one place in an order.");
+                }
+            }
         }
 
         private static FormQuestion SpecifyOther(string name, int at, List<string> languages) =>
@@ -665,7 +719,7 @@ public sealed partial class FormDefinition
                 Refuse("survey", at, "calculation", $"The calculate '{name}' has no calculation.");
             }
 
-            if (columns.Value(row, "choice_filter") is not null && type is not ("select_one" or "select_multiple" or "select_one_from_file" or "select_multiple_from_file"))
+            if (columns.Value(row, "choice_filter") is not null && type is not ("select_one" or "select_multiple" or "rank" or "select_one_from_file" or "select_multiple_from_file"))
             {
                 Refuse("survey", at, "choice_filter", "A choice_filter belongs on a select question.");
             }
@@ -687,7 +741,7 @@ public sealed partial class FormDefinition
             Dictionary<string, string> parameters = Parameters(columns.Value(row, "parameters"), type, at);
             (string? fieldType, int? length, string? alias) = Esri(row, columns, type, at);
             fieldType = BindType(row, columns, type, fieldType, at);
-            (string? calculationMode, int? maxDuration) = EsriParameters(row, columns, type, at);
+            (string? calculationMode, int? maxDuration, string? locator) = EsriParameters(row, columns, type, at);
             string? inputMask = InputMask(row, columns, type, length, at);
 
             return new FormQuestion(
@@ -720,6 +774,7 @@ public sealed partial class FormDefinition
                 WarningMessages = columns.Translations(row, "bind::esri:warning_message"),
                 Audio = Sounds(columns, row, "survey", at),
                 MaxDuration = maxDuration ?? (type == "audio" ? FormCatalog.DefaultMaxDurationSeconds : null),
+                Locator = locator,
             };
         }
 
@@ -777,7 +832,7 @@ public sealed partial class FormDefinition
             string? own = type switch
             {
                 "text" or "barcode" or "select_one" or "select_one_from_file" or "acknowledge" => "string",
-                "select_multiple" or "select_multiple_from_file" => "string",
+                "select_multiple" or "select_multiple_from_file" or "rank" => "string",
                 "integer" => "int",
                 "decimal" => "decimal",
                 "date" => "date",
@@ -790,7 +845,8 @@ public sealed partial class FormDefinition
                 _ => null,
             };
 
-            if (own == bind || (type is "select_one" or "select_one_from_file" && bind == "select1") || (type.StartsWith("select_multiple", StringComparison.Ordinal) && bind == "select"))
+            if (own == bind || (type is "select_one" or "select_one_from_file" && bind == "select1") || (type.StartsWith("select_multiple", StringComparison.Ordinal) && bind == "select")
+                || (type == "rank" && bind == "odk:rank"))
             {
                 Notice("survey", at, "bind::type", $"bind::type '{written}' is the type a '{type}' question already has, and changes nothing.");
             }
@@ -887,20 +943,45 @@ public sealed partial class FormDefinition
         /// for its field app alone (an image's watermarks, smart attributes and redaction; an audio's codec), accepted with a
         /// notice that they are not applied here, as they are not in Survey123's own web app. Any other key is refused by
         /// name. A value may be written in double quotes, and a watermark's is: its spaces and ampersands are its own.
+        /// <c>geocode</c> on a text question with the <c>geocode</c> appearance names the locator its address is searched
+        /// with, by its item id (ADR-362 §5.16); whether the publisher may use it is checked where the items are, at upload
+        /// and at publish.
         /// </summary>
-        private (string? Mode, int? MaxDuration) EsriParameters(IReadOnlyList<string> row, Columns columns, string type, int at)
+        private (string? Mode, int? MaxDuration, string? Locator) EsriParameters(IReadOnlyList<string> row, Columns columns, string type, int at)
         {
             if (columns.Value(row, "bind::esri:parameters") is not { } written)
             {
-                return (null, null);
+                return (null, null, null);
             }
 
             string? mode = null;
             int? maxDuration = null;
+            string? locator = null;
             List<string> fieldApp = [];
+            bool geocodes = type == "text" && Geocodes(columns.Value(row, "appearance"));
 
             foreach ((string key, string setting) in ParameterPairs(written))
             {
+                if (key.Equals("geocode", StringComparison.OrdinalIgnoreCase))
+                {
+                    string id = setting.Trim().ToLowerInvariant();
+
+                    if (!geocodes)
+                    {
+                        Refuse("survey", at, "bind::esri:parameters", "geocode= names the locator an address question searches with, and belongs on a text question with the appearance 'geocode'; this question has no such appearance.");
+                    }
+                    else if (!Graticula.Platform.Catalog.WebMaps.IsId(id))
+                    {
+                        Refuse("survey", at, "bind::esri:parameters", $"geocode= names a locator by its item id, 32 letters and digits, and '{setting}' is not one. Leave it out to search with the organization's default locator.");
+                    }
+                    else
+                    {
+                        locator = id;
+                    }
+
+                    continue;
+                }
+
                 if (FormCatalog.FieldAppParameters.TryGetValue(type, out var onlyThere) && onlyThere.Contains(key))
                 {
                     fieldApp.Add(key);
@@ -925,6 +1006,8 @@ public sealed partial class FormDefinition
                 {
                     Refuse("survey", at, "bind::esri:parameters", type == "audio"
                         ? $"The parameter '{key}' is refused: on an audio question calculationMode is not allowed, max-duration is built and codec is accepted."
+                        : geocodes
+                        ? $"The parameter '{key}' is refused: an address question takes geocode=, the locator it searches with, and calculationMode."
                         : $"The parameter '{key}' is refused: calculationMode is the only one Survey123 documents for this column{(type == "image" ? " on an image here, beside its field-app parameters (watermarks, smartAttributes, redaction)" : string.Empty)}.");
                     continue;
                 }
@@ -947,7 +1030,7 @@ public sealed partial class FormDefinition
 
             if (mode is null)
             {
-                return (null, maxDuration);
+                return (null, maxDuration, locator);
             }
 
             if (columns.Value(row, "calculation") is null)
@@ -964,8 +1047,12 @@ public sealed partial class FormDefinition
                 Refuse("survey", at, "bind::esri:parameters", "calculationMode=manual is run by a Calculate button on the question, and a question the person does not see has none; it would never be calculated.");
             }
 
-            return (mode, maxDuration);
+            return (mode, maxDuration, locator);
         }
+
+        /// <summary>Whether an appearance cell holds <c>geocode</c>, Survey123's address search (ADR-362 §5.16).</summary>
+        private static bool Geocodes(string? appearance) =>
+            WithoutSearch(appearance).Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("geocode", StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// <c>body::esri:inputMask</c> (§5.19 (5)): on a <c>text</c> question alone, as Survey123's documentation says, and
@@ -1182,6 +1269,29 @@ public sealed partial class FormDefinition
             }
 
             AnnotateCombination(appearance, type, at);
+            GeocodeCombination(appearance, row, columns, type, at);
+        }
+
+        /// <summary>
+        /// <c>geocode</c> (ADR-362 §5.16) makes a text question a search box with one line of answer, so it cannot also be
+        /// several lines, nor typed through an input mask, which would turn an address the locator found into something else.
+        /// </summary>
+        private void GeocodeCombination(string appearance, IReadOnlyList<string> row, Columns columns, string type, int at)
+        {
+            if (type != "text" || !Geocodes(appearance))
+            {
+                return;
+            }
+
+            if (appearance.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("multiline", StringComparer.OrdinalIgnoreCase))
+            {
+                Refuse("survey", at, "appearance", "'geocode' and 'multiline' are two different boxes: an address search answers with one line, the address found. Keep one of them.");
+            }
+
+            if (columns.Value(row, "body::esri:inputMask") is not null)
+            {
+                Refuse("survey", at, "body::esri:inputMask", "An address question answers with the address the locator found, which an input mask would change or refuse. Take the mask off, or the 'geocode' appearance.");
+            }
         }
 
         // annotate (ADR-287 §5.24) draws over one photo. Survey123's media page allows `multiline annotate`; this client
@@ -1227,6 +1337,8 @@ public sealed partial class FormDefinition
             {
                 Refuse("survey", at, "appearance", type is "select_one_from_file" or "select_multiple_from_file"
                     ? $"search() fills a select_one or select_multiple from a CSV or a layer; a '{type}' already takes its choices from its file. Use one or the other."
+                    : type == "rank"
+                    ? "search() fills the choices of a select_one or select_multiple; a rank orders the choices of its own list, and search() is not built for it."
                     : $"search() fills the choices of a select_one or select_multiple, and a '{type}' has none.");
                 return;
             }
@@ -1374,6 +1486,12 @@ public sealed partial class FormDefinition
                 {
                     // ADR-287 §5.22, INFERRED: Survey123's pages do not say; a code is text, and a number would drop its leading zeros.
                     Refuse("survey", at, "bind::esri:fieldType", $"A barcode is stored as text (esriFieldTypeString) or not at all; '{fieldType}' would change a scanned code, such as the leading zeros of an EAN.");
+                }
+
+                if (type == "rank" && stored is not null && !FormCatalog.BarcodeFieldTypes.Contains(fieldType))
+                {
+                    // ADR-362 §5.15: a ranking is names joined by commas, which only a text field holds.
+                    Refuse("survey", at, "bind::esri:fieldType", $"A rank is stored as text (esriFieldTypeString) or not at all: its answer is its choices' names in order, joined by commas, and '{fieldType}' cannot hold that.");
                 }
 
                 if (FormCatalog.AttachmentTypes.Contains(type) && stored is "null" or "esriFieldTypeString")
@@ -1845,6 +1963,8 @@ public sealed partial class FormDefinition
                 Refuse("settings", 2, "submission_url", notAnAddress!);
             }
 
+            FormAppearance appearance = ReadAppearance(columns, row, redirect);
+
             return new FormSettings(
                 columns.Value(row, "form_title"),
                 columns.Value(row, "form_id"),
@@ -1858,6 +1978,116 @@ public sealed partial class FormDefinition
                 ThankYou = thanks,
                 Redirect = redirect,
                 Grid = grid,
+                Appearance = appearance,
+            };
+        }
+
+        /// <summary>
+        /// ADR-362 §5.1: the form's header, description, footer and theme, as Survey123's web designer sets them, and the
+        /// seconds after a submission before a new form starts. A colour is <c>#rrggbb</c>; a pair that would be hard to
+        /// read is a notice, not a refusal, because the author may mean it and the page still works.
+        /// </summary>
+        private FormAppearance ReadAppearance(Columns columns, IReadOnlyList<string> row, string? redirect)
+        {
+            string? Text(string column, int limit)
+            {
+                string? value = columns.Value(row, column);
+
+                if (value is { } v && v.Length > limit)
+                {
+                    Refuse("settings", 2, column, $"This text is longer than {limit:N0} characters.");
+                    return null;
+                }
+
+                return value;
+            }
+
+            string? Colour(string column)
+            {
+                string? value = columns.Value(row, column);
+
+                if (value is null)
+                {
+                    return null;
+                }
+
+                if (!IsColour(value))
+                {
+                    Refuse("settings", 2, column, $"'{value}' is not a colour written as #rrggbb, such as #1565d8.");
+                    return null;
+                }
+
+                return value.ToLowerInvariant();
+            }
+
+            string? image = columns.Value(row, "graticula:header_image");
+
+            if (image is not null && !IsImageFileName(image))
+            {
+                Refuse("settings", 2, "graticula:header_image",
+                    $"'{image}' is not the name of a picture uploaded with the form: a picture file (.png, .jpg, .gif, .webp, .svg or .bmp), named without a folder.");
+                image = null;
+            }
+
+            string? header = Colour("graticula:header_color");
+            string? headerText = Colour("graticula:header_text_color");
+            string? accent = Colour("graticula:accent_color");
+            string? page = Colour("graticula:page_color");
+            // ADR-362 §5.28: Survey123's input colours and web page background picture.
+            string? input = Colour("graticula:input_color");
+            string? inputText = Colour("graticula:input_text_color");
+            string? pageImage = columns.Value(row, "graticula:page_image");
+
+            if (pageImage is not null && !IsImageFileName(pageImage))
+            {
+                Refuse("settings", 2, "graticula:page_image",
+                    $"'{pageImage}' is not the name of a picture uploaded with the form: a picture file (.png, .jpg, .gif, .webp, .svg or .bmp), named without a folder.");
+                pageImage = null;
+            }
+
+            if ((input is not null || inputText is not null) && Contrast(input ?? "#ffffff", inputText ?? "#101826") is < 4.5 and var faint)
+            {
+                Notice("settings", 2, inputText is not null ? "graticula:input_text_color" : "graticula:input_color",
+                    $"Answers are hard to read in their boxes: their contrast is {faint:0.0}:1, and 4.5:1 is the least that reads well.");
+            }
+
+            if (Contrast(header ?? "#ffffff", headerText ?? "#101826") is < 4.5 and var low && (header is not null || headerText is not null))
+            {
+                Notice("settings", 2, headerText is not null ? "graticula:header_text_color" : "graticula:header_color",
+                    $"The header's text is hard to read on its colour: their contrast is {low:0.0}:1, and 4.5:1 is the least that reads well.");
+            }
+
+            if (accent is not null && Contrast(accent, "#ffffff") is < 4.5 and var weak)
+            {
+                Notice("settings", 2, "graticula:accent_color",
+                    $"White text is hard to read on this colour, which the form's buttons use: their contrast is {weak:0.0}:1, and 4.5:1 is the least that reads well.");
+            }
+
+            int? reload = null;
+
+            if (columns.Value(row, "graticula:auto_reload") is { } seconds)
+            {
+                if (int.TryParse(seconds, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n <= 300)
+                {
+                    reload = n;
+
+                    if (redirect is not null)
+                    {
+                        Notice("settings", 2, "graticula:auto_reload", "The form also sends people on to another address after a submission, so it is not reloaded.");
+                        reload = null;
+                    }
+                }
+                else
+                {
+                    Refuse("settings", 2, "graticula:auto_reload", $"'{seconds}' is not a number of seconds from 0 to 300.");
+                }
+            }
+
+            return new FormAppearance(Text("graticula:description", 4000), Text("graticula:footer", 2000), image, header, headerText, accent, page, reload)
+            {
+                PageImage = pageImage,
+                InputColour = input,
+                InputTextColour = inputText,
             };
         }
 
@@ -1977,6 +2207,35 @@ public sealed partial class FormDefinition
         private void Refuse(string sheet, int row, string? column, string message) => refusals.Add(new FormIssue(sheet, row, column, message));
 
         private void Notice(string sheet, int row, string? column, string message) => notices.Add(new FormIssue(sheet, row, column, message));
+    }
+
+    /// <summary>Whether the text is a colour written as <c>#rrggbb</c>.</summary>
+    /// <param name="text">The text.</param>
+    public static bool IsColour(string text) =>
+        text.Length == 7 && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit);
+
+    /// <summary>Whether the text names a picture file uploaded with a form: a plain name with a picture's extension.</summary>
+    /// <param name="text">The text.</param>
+    public static bool IsImageFileName(string text) =>
+        text.Length is > 4 and <= 200 && text.IndexOfAny(['/', '\\', ':', '?', '#', '%']) < 0 && !text.StartsWith('.')
+        && PictureExtensions.Any(e => text.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The WCAG contrast ratio of two <c>#rrggbb</c> colours.</summary>
+    public static double Contrast(string a, string b)
+    {
+        static double Luminance(string colour)
+        {
+            double Channel(int at)
+            {
+                double c = Convert.ToInt32(colour.Substring(at, 2), 16) / 255.0;
+                return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            }
+
+            return 0.2126 * Channel(1) + 0.7152 * Channel(3) + 0.0722 * Channel(5);
+        }
+
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
     /// <summary>A header's base name and language: <c>label::Türkçe (tr)</c> is <c>label</c> and <c>Türkçe (tr)</c>.</summary>
@@ -2167,7 +2426,9 @@ public sealed partial class FormDefinition
 
             if (!select)
             {
-                return (text, null, "'or_other' belongs after the choice list of a select_one or select_multiple, and nowhere else.", false);
+                return (text, null, lower.StartsWith("rank ", StringComparison.Ordinal)
+                    ? "'or_other' is refused on a rank: a rank orders every choice of its list, and a typed answer has no place in that order."
+                    : "'or_other' belongs after the choice list of a select_one or select_multiple, and nowhere else.", false);
             }
         }
 
@@ -2183,7 +2444,7 @@ public sealed partial class FormDefinition
             ("select one from ", "select_one"), ("select all that apply from ", "select_multiple"), ("select multiple from ", "select_multiple"),
             ("select_one ", "select_one"), ("select one ", "select_one"),
             ("select_multiple ", "select_multiple"), ("select multiple ", "select_multiple"),
-            ("select all that apply ", "select_multiple")])
+            ("select all that apply ", "select_multiple"), ("rank ", "rank")])
         {
             if (lower.StartsWith(alias, StringComparison.Ordinal))
             {
@@ -2448,6 +2709,15 @@ public sealed record FormQuestion(
 
     /// <summary>The longest recording an <c>audio</c> question takes, in seconds (<c>max-duration</c>, §5.26); null on other types.</summary>
     public int? MaxDuration { get; init; }
+
+    /// <summary>
+    /// The locator an address question (<c>text</c> with the <c>geocode</c> appearance) searches with, by its item id, from
+    /// <c>geocode=</c> in <c>bind::esri:parameters</c>; null for the organization's default (ADR-362 §5.16).
+    /// </summary>
+    public string? Locator { get; init; }
+
+    /// <summary>Whether this is an address question: a <c>text</c> with the <c>geocode</c> appearance (ADR-362 §5.16).</summary>
+    public bool Geocodes => Type == "text" && Appearance.Contains("geocode", StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>One choice of a list: its name, its labels per language, and the values a choice_filter may read.</summary>
@@ -2487,6 +2757,36 @@ public sealed record FormSettings(
     /// rest move up) — or null for none (ADR-287 §5.26).
     /// </summary>
     public string? Grid { get; init; }
+
+    /// <summary>The form's header, description, footer, theme and reload (ADR-362 §5.1); all empty when none is set.</summary>
+    public FormAppearance Appearance { get; init; } = FormAppearance.None;
+}
+
+/// <summary>
+/// A form's appearance (ADR-362 §5.1): Survey123's header, description and footer, the theme's colours as
+/// <c>#rrggbb</c>, and the seconds after a submission before a new form starts (null: it waits for the person).
+/// </summary>
+public sealed record FormAppearance(
+    string? Description,
+    string? Footer,
+    string? HeaderImage,
+    string? HeaderColour,
+    string? HeaderTextColour,
+    string? AccentColour,
+    string? PageColour,
+    int? AutoReload)
+{
+    /// <summary>No appearance set.</summary>
+    public static FormAppearance None { get; } = new(null, null, null, null, null, null, null, null);
+
+    /// <summary>A picture uploaded with the form, behind the page around it (ADR-362 §5.28).</summary>
+    public string? PageImage { get; init; }
+
+    /// <summary>The answers' boxes' colour, as <c>#rrggbb</c> (ADR-362 §5.28).</summary>
+    public string? InputColour { get; init; }
+
+    /// <summary>The answers' colour in their boxes, as <c>#rrggbb</c> (ADR-362 §5.28).</summary>
+    public string? InputTextColour { get; init; }
 }
 
 /// <summary>One finding, at a sheet, a spreadsheet row (1 is the header; 0 the whole sheet) and a column.</summary>

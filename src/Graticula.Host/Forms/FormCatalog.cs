@@ -19,6 +19,13 @@ public static class FormCatalog
         "integer", "decimal", "range", "text", "note", "geopoint", "geotrace", "geoshape", "date", "time", "dateTime",
         "image", "audio", "video", "file", "acknowledge", "barcode");
 
+    /// <summary>
+    /// Types that take a list from the choices sheet after them (<c>select_one colours</c>). <c>rank</c> is ODK's and
+    /// Survey123's Ranking: every choice of the list put in order, stored as the names in that order joined by commas, as a
+    /// <c>select_multiple</c> is (ADR-362 §5.15).
+    /// </summary>
+    public static readonly FrozenSet<string> ListTypes = Set("select_one", "select_multiple", "rank");
+
     /// <summary>Types with no screen: a value worked out or set.</summary>
     public static readonly FrozenSet<string> ValueTypes = Set("calculate", "hidden");
 
@@ -34,7 +41,6 @@ public static class FormCatalog
     /// <summary>Types refused, each with the reason the upload gives.</summary>
     public static readonly FrozenDictionary<string, string> RefusedTypes = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["rank"] = "ordering a list is not in the first version",
         ["background-audio"] = "recording in the background is not in the first version",
         ["xml-external"] = "external XML data is not in the first version",
         ["csv-external"] = "external CSV data through instance() is not in the first version; use pulldata() or select_one_from_file",
@@ -79,7 +85,12 @@ public static class FormCatalog
     /// <summary>Settings columns supported.</summary>
     public static readonly FrozenSet<string> SettingsColumns = Columns(
         "form_title", "form_id", "version", "instance_name", "default_language", "style", "allow_choice_duplicates",
-        "clean_text_values", "name", "submission_url", "graticula:basemap", "graticula:thank_you", "graticula:redirect");
+        "clean_text_values", "name", "submission_url", "graticula:basemap", "graticula:thank_you", "graticula:redirect",
+        // ADR-362 §5.1: Survey123's header, description, footer and theme, and the reload after a submission.
+        "graticula:description", "graticula:footer", "graticula:header_image", "graticula:header_color",
+        "graticula:header_text_color", "graticula:accent_color", "graticula:page_color", "graticula:auto_reload",
+        // ADR-362 §5.28: the picture behind the page, and the answers' colours.
+        "graticula:page_image", "graticula:input_color", "graticula:input_text_color");
 
     /// <summary>The grounds a publisher may put under a location question's map (§5.15, 2026-11-15).</summary>
     public static readonly FrozenSet<string> Basemaps = Set("osm", "topo", "none");
@@ -118,6 +129,8 @@ public static class FormCatalog
         ["new"] = Set("image", "audio", "video"),
         ["new-front"] = Set("image"),
         ["new-rear"] = Set("image"),
+        // ADR-362 §5.16: Survey123's Address question, a text answer found by a locator's suggestions.
+        ["geocode"] = Set("text"),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
@@ -138,7 +151,6 @@ public static class FormCatalog
     {
         ["map"] = "choosing on a map is not in the first version",
         ["quick map"] = "choosing on a map is not in the first version",
-        ["geocode"] = "geocoding a text answer is not in the first version",
         ["spike"] = "Spike devices are not supported",
         ["spike-full-measure"] = "Spike devices are not supported",
         ["spike-point-to-point"] = "Spike devices are not supported",

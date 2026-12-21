@@ -114,7 +114,7 @@ public sealed record FormLayerPlan(
                     }
                 }
 
-                int? length = type == FieldType.Text ? question.FieldLength ?? DefaultTextLength : null;
+                int? length = type == FieldType.Text ? question.FieldLength ?? RankLength(question, definition) ?? DefaultTextLength : null;
                 string alias = question.FieldAlias ?? Label(question.Labels, language) ?? question.Name;
                 fields.Add(new PlannedField(question.Name, column, type, length, alias, domain));
             }
@@ -213,6 +213,15 @@ public sealed record FormLayerPlan(
 
     private const string Plain =
         "cCgGiIoOsSuUaAiIuUaaaaaAAAAAeeeeEEEEiiiIIIoooooOOOOOuuUUyyYnNaAaAaAcCcCcCcCdDdDeEeEeEeEeEgGgGgGhHhHiIiIiIiIjJkKlLlLlLlLlLnNnNnNoOoOoOrRrRrRsSsSsStTtTtTuUuUuUuUuUuUwWyYzZzZzZ";
+
+    /// <summary>
+    /// A rank's field holds every name of its list in order, joined by commas (ADR-362 §5.15): the usual length, or that
+    /// joined length when it is longer. Null for any other question.
+    /// </summary>
+    private static int? RankLength(FormQuestion question, FormDefinition definition) =>
+        question.Type == "rank" && question.Argument is { } list && definition.ChoiceLists.TryGetValue(list, out IReadOnlyList<FormChoice>? choices)
+            ? Math.Max(DefaultTextLength, FormDefinition.RankLength(choices))
+            : null;
 
     /// <summary>The field a question is stored in, or null when it is stored as something else or not at all.</summary>
     public static FieldType? Stored(FormQuestion question)

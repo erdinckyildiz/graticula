@@ -8,6 +8,8 @@
 > source of a screen, it is the record of the direction before that day. [ADR-187](../adr/ADR-187-primary-navigation-is-a-top-bar.md) carries the build notes.
 
 
+> **Amended 2026-12-16 by [ADR-360](../adr/ADR-360-studio-takes-portals-shape-in-its-own-look.md)**, at the owner's request for more of Portal's shape: Studio opens on *Home*; Content and Groups can show cards; and Content's scopes leave the left column for a band across the page, where Portal carries them. The left column keeps the folders and the filters.
+
 **Status:** Design direction approved by owner in conversation, 2026-10-16. **Not an ADR and not implementation approval for new capabilities.**
 **Scope:** Existing `/studio/` and `/server/` UI only. Preserve accepted ADRs and backend/API behavior.
 

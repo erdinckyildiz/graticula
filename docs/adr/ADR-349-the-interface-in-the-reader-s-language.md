@@ -82,7 +82,9 @@ Item titles and names elsewhere are not yet all marked (condition 3).
    joined with `+` — is `{0}`, `{1}` … in the order written. A translation may move values and may choose a form by a
    number with `{0#one|other}`, using the language's own plural rules (`Intl.PluralRules`).
 2. **`i18n.js` is the first script of every page.** It chooses the language — the reader's choice kept in this browser
-   (`graticula-lang`), else the first of the browser's languages that Graticula has, else English — and loads
+   (`graticula-lang`), else the first of the browser's languages that Graticula has, else English *(since ADR-351 the
+   organization's default sits in that order, and since 2026-12-16 it comes first —
+   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md) §5.3)* — and loads
    `locales/<lang>.js` before the page's own scripts run, so nothing is drawn in English first. It then translates text
    and the read attributes as they are drawn and changed, and the browser's own `alert`, `confirm` and `prompt`.
 3. **Nothing a person wrote is translated.** `translate="no"` leaves an element and its contents alone (a
@@ -92,7 +94,8 @@ Item titles and names elsewhere are not yet all marked (condition 3).
 4. **Languages:** English, Turkish (`tr`), German (`de`), Spanish (`es`), Hindi (`hi`) and Arabic (`ar`). A reader
    chooses one under the account menu or under sign-in, or *Browser's language*. *(Since 2026-12-14 the organization
    may set a default that comes before the browser's, and a member chooses in My profile too —
-   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md).)*
+   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md). Since 2026-12-16 the account menu and
+   the sign-in page no longer ask — [ADR-357](ADR-357-the-language-is-chosen-in-settings-only.md).)*
 4a. **Arabic is drawn right to left.** `i18n.js` sets `dir="rtl"` on the page, and every style sheet says start and end
    rather than left and right (`margin-inline-start`, `text-align: start`, `inset-inline-start`), which in a
    left-to-right page mean exactly what the physical properties meant, so English is drawn as before.

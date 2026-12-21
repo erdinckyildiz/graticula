@@ -38,10 +38,10 @@ public sealed class AppGalleryScreenTests : ConsoleTest
 
             // The card's ways in are the form page's tabs, each an address.
             string card = $"[...document.querySelectorAll('#agGrid > li')].find(li => li.textContent.includes('{formId}'))";
-            string[] ways = await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts a')].map(a => a.textContent.trim())") ?? [];
+            string[] ways = await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts .aglinks > a')].map(a => a.textContent.trim())") ?? [];
             Assert.Equal(["Overview", "Design", "Analyze", "Data", "Collaborate"], ways);
-            Assert.EndsWith($"{item}?tab=analyze", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts a')][2].getAttribute('href')"));
-            Assert.EndsWith($"{item}/design", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts a')][1].getAttribute('href')"));
+            Assert.EndsWith($"{item}?tab=analyze", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts .aglinks > a')][2].getAttribute('href')"));
+            Assert.EndsWith($"{item}/design", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts .aglinks > a')][1].getAttribute('href')"));
             Assert.Contains("Not published", await Browser.EvaluateAsync<string>($"{card}.querySelector('.agstate').textContent"));
 
             // Search narrows the cards and says when nothing matches.
@@ -52,13 +52,15 @@ public sealed class AppGalleryScreenTests : ConsoleTest
             await WaitForAsync("document.querySelectorAll('#agGrid > li').length === 1", "Searching for the form's own id did not find it alone.");
             await TypeAsync("#agFilter", "");
 
-            // Shared with me is an address of its own, and the reader's own form is not in it.
-            await ClickAsync("[data-ag-scope=shared]");
-            await WaitForAsync("location.pathname.endsWith('/studio/forms/shared')"
-                + " && document.querySelector('#agScopes [aria-current=page]')?.dataset.agScope === 'shared'",
-                "Shared with me did not become the address /studio/forms/shared.");
+            // An administrator's second list is the organization's (ADR-362 §5.23), an address of its own, and the
+            // reader's own form is not in it. The old address still reaches it.
+            Assert.Equal("My organization", await Browser.EvaluateAsync<string>("document.querySelectorAll('#agScopes a')[1].textContent"));
+            await ClickAsync("[data-ag-scope=organization]");
+            await WaitForAsync("location.pathname.endsWith('/studio/forms/organization')"
+                + " && document.querySelector('#agScopes [aria-current=page]')?.dataset.agScope === 'organization'",
+                "My organization did not become the address /studio/forms/organization.");
             await WaitForAsync("!!document.getElementById('agGrid').children.length || (document.getElementById('agSays').textContent || '').length > 0",
-                "Shared with me drew nothing at all.");
+                "My organization drew nothing at all.");
             Assert.DoesNotContain(formId, await Browser.EvaluateAsync<string>("document.getElementById('agGrid').textContent"));
             await ClickAsync("[data-ag-scope=mine]");
             await WaitForAsync("location.pathname.endsWith('/studio/forms')", "My forms did not come back to /studio/forms.");
@@ -104,7 +106,7 @@ public sealed class AppGalleryScreenTests : ConsoleTest
 
             await OpenAsync($"/studio/#/item/{item}?tab=analyze", token);
             // No one has answered yet, so Analyze counts none and says so.
-            await WaitForAsync(Shown("#docFormAnalyze") + " && (document.getElementById('docFormAnalyze').textContent || '').includes('0 submissions')",
+            await WaitForAsync(Shown("#docFormAnalyze") + " && (document.getElementById('formAnalyzeCount')?.textContent || '').includes('Submissions: 0')",
                 "?tab=analyze did not open Analyze with its count.");
             Assert.Equal(["Overview", "Design", "Analyze", "Data", "Collaborate", "Settings"],
                 await Browser.EvaluateAsync<string[]>("[...document.querySelectorAll('#docTabs a')].map(a => a.textContent.trim())") ?? []);
@@ -162,8 +164,10 @@ public sealed class AppGalleryScreenTests : ConsoleTest
             await OpenAsync("/studio/#/forms/shared", readerToken);
             string card = $"[...document.querySelectorAll('#agGrid > li')].find(li => li.textContent.includes('{formId}'))";
             await WaitForAsync($"!!{card}", "A form shared with the organization is not under a member's Shared with me.");
+            // A member is shown only what is shared with them, so their second list keeps that name (ADR-362 §5.23).
+            Assert.Equal("Shared with me", await Browser.EvaluateAsync<string>("document.querySelector('#agScopes [aria-current=page]')?.textContent"));
             Assert.Equal(["Overview", "Analyze", "Data"],
-                await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts a')].map(a => a.textContent.trim())") ?? []);
+                await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts .aglinks > a')].map(a => a.textContent.trim())") ?? []);
 
             await OpenAsync($"/studio/#/item/{item}", readerToken);
             await WaitForAsync("document.querySelectorAll('#docTabs a').length > 0", "A reader's form page drew no tabs.");
@@ -189,6 +193,58 @@ public sealed class AppGalleryScreenTests : ConsoleTest
         }
     }
 
+    /// <summary>
+    /// Forms is closed to a viewer — owner decision 2026-12-19, ADR-362 §5.24. The gallery says why and lists nothing,
+    /// the launcher does not offer Forms, and a form shared with the organization is an item's page without Forms' tabs.
+    /// </summary>
+    [Fact]
+    public async Task Forms_is_closed_to_a_viewer()
+    {
+        string run = Guid.NewGuid().ToString("N")[..8];
+        string formId = "zz_fgv_" + run;
+        string viewer = "zz_fgv_" + run;
+        string item = await AddAsync(formId);
+        bool memberMade = false;
+
+        try
+        {
+            (int shared, string sharing) = await AdminAsync(HttpMethod.Put, $"/admin/forms/{item}/sharing", "{\"sharing\":\"organization\"}");
+            Assert.True(shared == 200, $"Sharing answered {shared}: {sharing}");
+            string token = await MemberAsync(viewer, role: "viewer");
+            memberMade = true;
+
+            await OpenAsync("/studio/#/forms", token);
+            await WaitForAsync("(document.getElementById('agSays')?.textContent || '').includes('may only view')",
+                "The Forms gallery did not tell a viewer it is closed to them.");
+            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#agGrid > li').length"));
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#agNew")), "A viewer is offered New form.");
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#agScopes")), "A viewer is offered the gallery's lists.");
+            await WaitForAsync("!!document.querySelector('#aplSheet [data-apl=dashboard]') && !!document.querySelector('#aplSheet [data-apl=form]')?.closest('li')?.hidden",
+                "The launcher still offers Forms to a viewer.");
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#agAbout")), "A viewer is shown the gallery's description of an app closed to them.");
+
+            await OpenAsync($"/studio/#/item/{item}", token);
+            await WaitForAsync("document.querySelectorAll('#docTabs a').length > 0", "A viewer's form page drew no tabs.");
+            Assert.Equal(["Overview"],
+                await Browser.EvaluateAsync<string[]>("[...document.querySelectorAll('#docTabs a')].map(a => a.textContent.trim())") ?? []);
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#docFormResults")), "A viewer is shown the form's results.");
+            // ux review 53: the page offered to open a form the server then refused, and told a reader to write its summary.
+            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#formOpen').length"));
+            Assert.Equal("No summary.", await Browser.EvaluateAsync<string>("document.querySelector('#docAbout p .hint')?.textContent.trim()"));
+
+            NothingWentWrong(await PageErrorsAsync());
+        }
+        finally
+        {
+            await RemoveAsync(item, formId);
+
+            if (memberMade)
+            {
+                await AdminAsync(HttpMethod.Delete, $"/admin/members/{viewer}");
+            }
+        }
+    }
+
     [Fact]
     public async Task The_dashboards_gallery_opens_and_New_dashboard_is_New_items_dashboard_step()
     {
@@ -198,8 +254,8 @@ public sealed class AppGalleryScreenTests : ConsoleTest
             + " && (document.querySelectorAll('#agGrid > li').length > 0)",
             "The Dashboards gallery did not open with its cards or its empty state.");
         Assert.Equal("New dashboard", await Browser.EvaluateAsync<string>("document.getElementById('agNew').textContent"));
-        Assert.EndsWith("/studio/dashboards/shared",
-            await Browser.EvaluateAsync<string>("new URL(document.querySelector('[data-ag-scope=shared]').href).pathname"));
+        Assert.EndsWith("/studio/dashboards/organization",
+            await Browser.EvaluateAsync<string>("new URL(document.querySelector('[data-ag-scope=organization]').href).pathname"));
 
         await ClickAsync("#agNew");
         await WaitForAsync("document.getElementById('addItem').open", "New dashboard did not open New item.");
@@ -278,9 +334,9 @@ public sealed class AppGalleryScreenTests : ConsoleTest
     }
 
     /// <summary>A member with the user role, signed in with the password they chose: a reader who is not the owner.</summary>
-    private async Task<string> MemberAsync(string name)
+    private async Task<string> MemberAsync(string name, string role = "user")
     {
-        (int made, string answer) = await AdminAsync(HttpMethod.Post, "/admin/members", JsonSerializer.Serialize(new { name, role = "user" }));
+        (int made, string answer) = await AdminAsync(HttpMethod.Post, "/admin/members", JsonSerializer.Serialize(new { name, role }));
         Assert.True(made == 201, $"Making {name} answered {made}.");
         string issued = JsonDocument.Parse(answer).RootElement.GetProperty("password").GetString()!;
 

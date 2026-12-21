@@ -2491,6 +2491,13 @@ public static class Program
             ? Results.Redirect($"/studio/dashboard.html?id={Uri.EscapeDataString(id)}")
             : Results.NotFound());
 
+        // <b>An experience's ArcGIS address — ADR-361.</b> ArcGIS Enterprise opens a Web Experience at
+        // `/apps/experiencebuilder/experience/?id={id}`, with `&draft=true` for the builder's draft; a link written in
+        // ArcGIS to an experience moved here lands on Studio's runtime, which reads the same item.
+        app.MapGet("/apps/experiencebuilder/experience", (string? id, string? draft) => id is not null && System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,64}$")
+            ? Results.Redirect($"/studio/experience.html?id={Uri.EscapeDataString(id)}{(string.Equals(draft, "true", StringComparison.OrdinalIgnoreCase) ? "&draft=true" : "")}")
+            : Results.NotFound());
+
         MapEndpoints(app);
 
         // <b>The two siblings, read once at boot — which is what

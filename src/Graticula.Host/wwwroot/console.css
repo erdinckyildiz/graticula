@@ -1,3 +1,6 @@
+/* ADR-359: Studio's typeface, IBM Plex. Imported here rather than linked, so the page still links one stylesheet (ADR-034 condition 2). */
+@import url("fonts/plex.css");
+
 /*
   Graticula's console stylesheet: one token layer, then components built out of it.
 
@@ -187,8 +190,8 @@
   --alert-soft: #fceceb;
   --alert-line: #edc4c0;
 
-  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", "IBM Plex Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /*
     <b>Five sizes and three weights, and that is the hierarchy.</b> The brief asked for strong
@@ -414,7 +417,7 @@ header .right { margin-inline-start: auto; display: flex; align-items: center; g
   padding grows with the viewport instead of being one number, and the ceiling is high enough that a
   wide screen is filled and low enough that a line of prose never runs to 200 characters.
 */
-.wrap { padding: var(--gap-6) clamp(var(--gap-5), 3vw, 44px); max-width: 1720px; }
+.wrap { padding: var(--gap-6) clamp(var(--gap-5), 3vw, 44px); max-width: 1720px; margin-inline: auto; }
 
 /*
   <b>A page says what it is.</b> The brief asked for a strong heading and a secondary line, and the
@@ -1220,6 +1223,23 @@ button:hover .ico { opacity: 1; }
          background: var(--surface);
          box-shadow: 0 0 0 1px var(--rule), 0 1px 2px rgba(16, 24, 38, .05); }
 tr.pick:hover .thumb { box-shadow: 0 0 0 1px var(--rule-strong), 0 2px 6px -2px rgba(16, 24, 38, .12); }
+/* ADR-360: a layer's picture is drawn on nothing (a transparent PNG), so a sparse layer was a few dots on white. It is laid on
+   a map's paper with a faint graticule, as Portal's thumbnails sit on a map: the lines are a grid, not a place, so the
+   picture claims no geography it does not have. A picture with its own ground (a saved map, a photo) covers it. */
+img.thumb[src] { background-color: var(--map-ground);
+  background-image: linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
+  background-size: 14px 14px; background-position: -1px -1px; }
+:root { --map-ground: #eef3f7; --map-grid: rgba(21, 101, 216, .07); }
+:root[data-theme="dark"] { --map-ground: #101a2b; --map-grid: rgba(138, 184, 255, .07); }
+/* ADR-360: a map or a layer with nothing to draw is the same paper with nothing on it, on Home and the cards, rather than a
+   hatched box with a dash in it (the owner's wide screenshot, 2026-12-16). A service that will not draw keeps its word. */
+.homecard .thumb.empty:not([data-note]), #contentTable.cards .thumb.empty:not([data-note]) { background-color: var(--map-ground);
+  background-image: linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
+  background-size: 14px 14px; background-position: -1px -1px; }
+/* Above the workspace's ceiling the page is centred, so the two-step notice no longer reaches the window's edges: it is
+   drawn as a box of its own rather than as a strip cut off at both ends. */
+@media (min-width: 1760px) { :root main#app > .factornotice#factorNotice { margin-top: calc(-1 * var(--gap-6) + 12px); border-width: 1px; border-radius: var(--round); } }
+.homecard .thumb.empty:not([data-note])::after, #contentTable.cards .thumb.empty:not([data-note])::after { content: none; }
 
 /*
   <b>While the picture is being fetched, the slot says so — D-58, from the design review.</b> A
@@ -1883,8 +1903,9 @@ dialog { color: var(--ink); }
      scrolling inside itself when it is tall. */
   .menu[open] .sheet { position: fixed; inset-inline-start: var(--gap-3); inset-inline-end: var(--gap-3);
                        top: auto; bottom: var(--gap-3); width: auto; min-width: 0;
-                       max-height: 60vh; overflow-y: auto; }
-  .menu .sheet button, .menu .sheet a { min-height: 40px; display: flex; align-items: center; }
+                       max-height: 60vh; overflow-y: auto; box-shadow: var(--lift-2); }
+  /* 44 for links and buttons alike: links at 40 beside buttons at 44 made an uneven column (thirtieth review). */
+  .menu .sheet button, .menu .sheet a { min-height: 44px; display: flex; align-items: center; }
 
   /* The note under a destructive item is a sentence; held on one line it read *…never remove‸*. */
   .menu .sheet .note { white-space: normal; }
@@ -5357,11 +5378,11 @@ dialog::backdrop { background: rgba(16, 24, 38, .42); }
   padding: var(--gap-3) 0; border: 1px solid var(--rule); border-radius: var(--round-lg);
   background: var(--surface);
 }
-#contentSide > .sidelist { margin: 0; }
-#contentSide > .sidelist a { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap-2); }
-#contentSide > .sidelist a .count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--t-small); }
-#contentSide > .sidelist a[aria-current="page"] { background: var(--accent-soft); }
-#contentSide > .sidelist a[aria-current="page"] .count { color: var(--accent-ink); }
+#contentSide .sidelist { margin: 0; }
+#contentSide .sidelist a { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap-2); }
+#contentSide .sidelist a .count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--t-small); }
+#contentSide .sidelist a[aria-current="page"] { background: var(--accent-soft); }
+#contentSide .sidelist a[aria-current="page"] .count { color: var(--accent-ink); }
 #contentSide > #contentFolders { margin: 0; padding-top: var(--gap-3); border-top: 1px solid var(--rule); }
 
 .facets { display: flex; flex-direction: column; gap: 2px; padding: var(--gap-3) 0 0; border-top: 1px solid var(--rule); }
@@ -5401,11 +5422,11 @@ dialog::backdrop { background: rgba(16, 24, 38, .42); }
 
   /* The scopes wrap as chips, as the folders and the types beside them do. As a scrolling strip, Organization began
      exactly at the edge of a phone's screen, with no fade or scrollbar to say there was more (UX sweep 2026-10-19). */
-  #contentSide > .sidelist { flex-wrap: wrap; overflow-x: visible; border-bottom: 0; gap: 6px; }
-  #contentSide > .sidelist a {
+  #contentSide .sidelist { flex-wrap: wrap; overflow-x: visible; border-bottom: 0; gap: 6px; }
+  #contentSide .sidelist a {
     padding: 6px 12px; border: 1px solid var(--rule); border-radius: 999px; font-size: 13px; white-space: nowrap;
   }
-  #contentSide > .sidelist a[aria-current="page"] { border-color: var(--accent); }
+  #contentSide .sidelist a[aria-current="page"] { border-color: var(--accent); }
 }
 
 
@@ -6538,6 +6559,27 @@ ol.sfsteps > li > b { margin-inline-start: -30px; }
 :root[data-theme="dark"] .doctile[data-kind="docx"] { background: #1a2a45; color: #a9c6fb; }
 :root[data-theme="dark"] .doctile[data-kind="xlsx"], :root[data-theme="dark"] .doctile[data-kind="csv"] { background: #16301f; color: #a6e0b8; }
 :root[data-theme="dark"] .doctile[data-kind="pptx"] { background: #3a2614; color: #f6c69c; }
+/* ADR-360: an app's or a definition's drawing (DOC_ART), in four shades of its family: a1 the panels, a2 the quiet parts,
+   a3 the middle, a4 the strong marks; s2-s4 are the same shades as strokes. */
+.doctile.art { padding: 0; overflow: hidden; background: var(--art-bg); border-color: transparent; }
+.doctile.art svg { width: 100%; height: 100%; stroke: none; stroke-width: 0; }
+.doctile.art .a1 { fill: var(--art-1); } .doctile.art .a2 { fill: var(--art-2); }
+.doctile.art .a3 { fill: var(--art-3); } .doctile.art .a4 { fill: var(--art-4); }
+.doctile.art :is(.s2, .s3, .s4) { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.doctile.art .s2 { stroke: var(--art-2); } .doctile.art .s3 { stroke: var(--art-3); } .doctile.art .s4 { stroke: var(--art-4); stroke-width: 3; }
+.doctile.art[data-family="app"]   { --art-bg: #e9ecfb; --art-1: #fff; --art-2: #d3d9f6; --art-3: #aab5ee; --art-4: #4a5bd0; }
+.doctile.art[data-family="form"]  { --art-bg: #e3f3ec; --art-1: #fff; --art-2: #cde8dc; --art-3: #9ccfb7; --art-4: #1f7a55; }
+.doctile.art[data-family="scene"] { --art-bg: #fbf0e1; --art-1: #fff; --art-2: #f0dcc0; --art-3: #e3b77c; --art-4: #a4600f; }
+.doctile.art[data-family="live"]  { --art-bg: #fcebec; --art-1: #fff; --art-2: #f3d3d6; --art-3: #e59aa1; --art-4: #b3313d; }
+.doctile.art[data-family="place"] { --art-bg: #e4f1fb; --art-1: #fff; --art-2: #cfe3f5; --art-3: #94c0e8; --art-4: #1565d8; }
+.doctile.art[data-family="link"]  { --art-bg: #eceff3; --art-1: #fff; --art-2: #d9dee6; --art-3: #b3bccb; --art-4: #4d5b70; }
+:root[data-theme="dark"] .doctile.art { --art-1: #1b2537; --art-2: #26344c; }
+:root[data-theme="dark"] .doctile.art[data-family="app"]   { --art-bg: #161d3a; --art-3: #3c4a8f; --art-4: #9aa8ff; }
+:root[data-theme="dark"] .doctile.art[data-family="form"]  { --art-bg: #10281f; --art-3: #2f6b52; --art-4: #7fd6ad; }
+:root[data-theme="dark"] .doctile.art[data-family="scene"] { --art-bg: #2a1f10; --art-3: #7a5524; --art-4: #f0b25e; }
+:root[data-theme="dark"] .doctile.art[data-family="live"]  { --art-bg: #2c1418; --art-3: #7f3540; --art-4: #f49aa4; }
+:root[data-theme="dark"] .doctile.art[data-family="place"] { --art-bg: #0f2036; --art-3: #2c5c96; --art-4: #8ab8ff; }
+:root[data-theme="dark"] .doctile.art[data-family="link"]  { --art-bg: #1a212c; --art-3: #45526a; --art-4: #b8c3d6; }
 #view-document .docfile { overflow-wrap: anywhere; }
 #docSays progress, #docNewSays progress { vertical-align: middle; width: 12rem; max-width: 100%; }
 #docSays:empty { display: none; }
@@ -6797,7 +6839,6 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   }
   #drawerAccount #myProfile[hidden] { display: none; }
   /* The two pickers keep the drawer's inline padding, as its other entries do. */
-  #drawerAccount .langpick { padding-inline: 16px; min-height: 48px; }
   #drawerAccount #signout[style*="display: none"], #drawerAccount #signout[style*="display:none"] { display: none; }
   #drawerAccount #myProfile:hover, #drawerAccount #themeToggle:hover, #drawerAccount #signout:hover { background: var(--surface-2); }
   #utilbar #userMenu { display: none; }
@@ -6961,19 +7002,19 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   .sheetfoot button { flex: 1 1 0; min-height: 48px; font-size: 15px; }
   .sheetfoot .ghost { border: 1px solid var(--control-edge); color: var(--ink); }
   .sheetfoot .primary { flex: 2 1 0; }
-  #contentSide > .sidelist.scopes, #contentSide > .facets, #contentSide > #contentFolders, #contentSide > .sheetidle {
+  #contentSide .sidelist.scopes, #contentSide > .facets, #contentSide > #contentFolders, #contentSide > .sheetidle {
     margin: 0; padding: 8px 0 4px; border: 0;
   }
-  #contentSide > .sidelist.scopes::before, #contentSide > .sheetidle::before {
+  #contentSide .sidelist.scopes::before, #contentSide > .sheetidle::before {
     display: block; padding: 8px 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
   }
-  #contentSide > .sidelist.scopes::before { content: "Show"; }
-  :root #contentSide > .sidelist.scopes { flex-direction: row; flex-wrap: wrap; gap: 8px; overflow: visible; }
-  :root #contentSide > .sidelist.scopes a {
+  #contentSide .sidelist.scopes::before { content: "Show"; }
+  :root #contentSide .sidelist.scopes { flex-direction: row; flex-wrap: wrap; gap: 8px; overflow: visible; }
+  :root #contentSide .sidelist.scopes a {
     display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--control-edge);
     border-radius: 22px; background: var(--surface); color: var(--ink); font-size: 14px; white-space: nowrap;
   }
-  :root #contentSide > .sidelist.scopes a[aria-current="page"] {
+  :root #contentSide .sidelist.scopes a[aria-current="page"] {
     background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600;
   }
   #contentSide > #contentFolders { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -7227,9 +7268,35 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   .pagehead { margin-bottom: var(--gap-4); align-items: center; }
   .pagehead h1 { font-size: 24px; line-height: 1.25; margin: 0; }
 }
+/* ADR-360: Home is a sixth tab, so between 1,000 and 1,400 pixels the search gives up some width, and below 1,240 the
+   Assistant button is its icon (its name stays, as its label). */
+@media (min-width: 1001px) and (max-width: 1400px) { :root header #globalSearch input { width: 220px; max-width: 18vw; } }
+@media (min-width: 721px) and (max-width: 1240px) {
+  header .asstopen .asstlabel { display: none; }
+  :root header #tabs a[data-tab], :root header #tabs a[data-link] { padding: 0 8px; }
+  html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 14px; }
+}
+/* A tablet's width: the search box is narrower, the tabs closer, and below 940 pixels the mark stands for the name (the
+   brand link keeps its label), so the six sections stay readable rather than one of them being cut. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  html:root header #globalSearch input { width: 160px; max-width: 18vw; }
+  :root header #tabs a[data-tab], :root header #tabs a[data-link] { padding: 0 6px; }
+}
+@media (min-width: 721px) and (max-width: 940px) {
+  :root header #brand .name, :root header #brand .badge { display: none; }
+  :root header #tabs { gap: 0; }
+  html:root header #globalSearch input { width: 130px; max-width: 16vw; }
+}
 @media (min-width: 721px) and (max-width: 1000px) {
   :root header #globalSearch input { width: 200px; max-width: 22vw; }
   html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 12px; padding: 0 12px; }
+}
+/* Below 800 pixels the six tabs need about fifty pixels more (ux review: "Organization" was cut at 768): after the rules
+   above, which have the same weight. */
+@media (min-width: 721px) and (max-width: 800px) {
+  html:root header #globalSearch input { width: 86px; max-width: 12vw; }
+  html:root header #tabs a[data-tab], html:root header #tabs a[data-link] { padding: 0 4px; }
+  html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 8px; }
 }
 
 /* ── An item on a wide window (the redesign of 2026-11-02): no breadcrumb, a small thumbnail with a pencil, a title and one
@@ -7354,6 +7421,13 @@ html[data-session="none"]:root #main > header { display: none; }
 .menu .sheet #accountTwoStep { display: block; }
 #itemActions .itemmore, #mapActions .itemmore, #docActions .itemmore { position: relative; }
 #itemActions .itemmore > .sheet, #mapActions .itemmore > .sheet, #docActions .itemmore > .sheet { inset-inline-end: 0; inset-inline-start: auto; top: calc(100% + 4px); }
+/* UX review 49, 2: on a phone the sheet is fixed to the bottom (the 760 px rule), and this offset, read against the
+   window, put it at y 848 of an 844 px screen on every item page. */
+@media (max-width: 760px) {
+  :root #itemActions .itemmore[open] > .sheet, :root #mapActions .itemmore[open] > .sheet, :root #docActions .itemmore[open] > .sheet {
+    top: auto; inset-inline: var(--gap-3);
+  }
+}
 .gtile { display: none; }
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -7904,6 +7978,210 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   #contentRows tr.mediarow td.col, #contentTable th.col { display: none; }
 }
 
+/* ── ADR-360: Content as cards, Portal's grid view. The rows are laid out as cards: the picture across the top, the tick on
+   it, the title and its facts below, the menu beside the title. Type and sharing return to the line under the title, as
+   on a phone. Below 721 pixels the phone's own card wins, so the toggle is not shown there. ── */
+.viewtoggle { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: var(--round); background: var(--surface); }
+.viewtoggle .iconbtn { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: calc(var(--round) - 2px);
+  background: none; color: var(--muted); cursor: pointer; }
+.viewtoggle .iconbtn svg { width: 18px; height: 18px; }
+.viewtoggle .iconbtn:hover { color: var(--ink); background: var(--surface-2); }
+.viewtoggle .iconbtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft, var(--surface-2)); }
+:root[data-theme="dark"] .viewtoggle .iconbtn[aria-pressed="true"] { color: #6aa6ff; }
+th.tick .tickword { display: none; }
+@media (max-width: 720px) { .viewtoggle { display: none; } }
+@media (min-width: 721px) {
+  #view-content #contentTable.cards { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
+  #contentTable.cards table { display: block; min-width: 0; width: 100%; }
+  #contentTable.cards thead { display: block; }
+  #contentTable.cards thead tr { display: flex; align-items: center; min-height: 40px; }
+  #contentTable.cards thead th { display: none; padding: 0; border: 0; }
+  #contentTable.cards thead th.tick { display: flex; align-items: center; width: auto; padding-inline-start: 4px; }
+  #contentTable.cards thead th.tick { background: none; }
+  #contentTable.cards thead th.tick .tickword { display: inline; margin-inline-start: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  #contentTable.cards thead th.tick > label { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; }
+  /* The picture is a link and a tab stop; the list view rings its image, which the card has flattened (ux review). */
+  #contentTable.cards .thumblink:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  #contentTable.cards #contentRows tr.mediarow:has(td.tick input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #contentTable.cards .pill.withicon { display: inline-flex; align-items: center; gap: 5px; }
+  #contentTable.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; }
+  #contentTable.cards #contentRows tr.mediarow {
+    display: grid; grid-template-columns: minmax(0, 1fr) 40px; grid-template-rows: auto 1fr; position: relative;
+    background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); overflow: hidden;
+    transition: box-shadow .15s, border-color .15s;
+  }
+  #contentTable.cards #contentRows tr.mediarow:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
+  #contentTable.cards #contentRows tr.mediarow td { display: block; padding: 0; border: 0; width: auto; max-width: none; min-width: 0; }
+  #contentTable.cards #contentRows tr.mediarow td.col { display: none; }
+  #contentTable.cards #contentRows tr.mediarow td.thumbcell { grid-column: 1 / -1; grid-row: 1; }
+  #contentTable.cards #contentRows tr.mediarow .thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 0; box-shadow: none;
+    border-bottom: 1px solid var(--rule); }
+  #contentTable.cards #contentRows tr.mediarow td.tick { position: absolute; top: 8px; inset-inline-start: 8px; z-index: 1;
+    background: var(--surface); border-radius: var(--round); padding: 4px 6px; box-shadow: 0 0 0 1px var(--rule); }
+  #contentTable.cards #contentRows tr.mediarow td.tick:empty { display: none; }
+  #contentTable.cards #contentRows tr.mediarow td.name { grid-column: 1; grid-row: 2; padding: 12px 0 14px; padding-inline-start: 14px; }
+  #contentTable.cards #contentRows tr.mediarow td.acts { grid-column: 2; grid-row: 2; padding-top: 6px; text-align: center; }
+  #contentTable.cards #contentRows .svctitle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  #contentTable.cards #contentRows .svctitle > a { font-size: 15px; overflow-wrap: anywhere; }
+  #contentTable.cards #contentRows .svcdesc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    white-space: normal; margin: 4px 0 0; }
+  #contentTable.cards #contentRows .svcmeta { display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px 12px; margin-top: 8px; }
+  #contentTable.cards #contentRows .svcmeta > .sep { display: none !important; }
+  #contentTable.cards #contentRows .svcmeta > .dup, #contentTable.cards #contentRows .svctitle > .dup,
+  #contentTable.cards #contentRows .svcmeta > .dup + .sep { display: revert; }
+  #contentTable.cards #contentRows td.empty { grid-column: 1 / -1; display: block; }
+}
+
+/* ── ADR-360: the page band. Portal heads Content and Groups with a band across the page: the page's name on the left, its
+   scopes as tabs on the right, the current one darker; folders and filters stay in the column below it. Studio's band is
+   its accent, so it reads as this product's and not as a copy. On a phone the head is as it was and the scopes are in the
+   filter sheet (phonePark). ── */
+@media (min-width: 721px) {
+  :is(#view-content, #view-groups) > .pagehead {
+    display: flex; align-items: stretch; justify-content: space-between; gap: var(--gap-4); flex-wrap: nowrap;
+    min-height: 60px; margin: 0 0 var(--gap-4); padding: 0; padding-inline-start: 24px; border-radius: var(--round-lg);
+    background: var(--band, #1565d8); color: #fff; overflow: hidden;
+  }
+  :is(#view-content, #view-groups) > .pagehead > div:first-child { display: flex; align-items: center; min-width: 0; }
+  :is(#view-content, #view-groups) > .pagehead h1 { margin: 0; color: #fff; font-size: 22px; font-weight: 600; white-space: nowrap; }
+  :is(#view-content, #view-groups) > .pagehead > div:first-child > p { display: none; }
+  #view-content.on > .pagehead { grid-column: 1 / -1; }
+  #view-content.on > #contentSide { grid-row: 2 / span 20; }
+  #view-content > .pagehead > #contentScopes { display: flex; flex-direction: row; margin: 0; padding: 0; overflow-x: auto;
+    scrollbar-width: thin; }
+  #view-content > .pagehead > #contentScopes a { display: flex; align-items: center; gap: 8px; padding: 0 18px; min-height: 60px;
+    border: 0; border-radius: 0; background: none; color: rgba(255, 255, 255, .94); white-space: nowrap; text-decoration: none; font-size: 14.5px; }
+  #view-content > .pagehead > #contentScopes a:hover { background: rgba(0, 0, 0, .12); }
+  #view-content > .pagehead > #contentScopes a[aria-current="page"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600;
+    box-shadow: inset 0 -3px 0 #fff; }
+  #view-content > .pagehead > #contentScopes a .count { color: rgba(255, 255, 255, .94); font-size: 12.5px; }
+  #view-content > .pagehead > #contentScopes a[aria-current="page"] .count { color: #fff; }
+  #view-content > .pagehead > #contentScopes a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  /* Groups: the scope switch becomes the band's tabs. */
+  #view-groups > .pagehead > #groupScope { display: flex; align-self: stretch; gap: 0; margin: 0; padding: 0; border: 0;
+    border-radius: 0; background: none; box-shadow: none; }
+  #view-groups > .pagehead > #groupScope button { min-height: 60px; padding: 0 18px; border: 0; border-radius: 0; background: none;
+    color: rgba(255, 255, 255, .94); font: inherit; font-size: 14.5px; box-shadow: none; cursor: pointer; }
+  #view-groups > .pagehead > #groupScope button:hover { background: rgba(0, 0, 0, .12); }
+  #view-groups > .pagehead > #groupScope button[aria-pressed="true"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600;
+    box-shadow: inset 0 -3px 0 #fff; }
+  /* Groups: the band is the page's width, as Content's is; the search and New group go under it, at the right. The older
+     rule put the head and the toolbar on one row and left the band the remainder (ux review: 192 pixels at 1,024). */
+  :root #view-groups.on > .pagehead { grid-column: 1 / -1; grid-row: 1; }
+  :root #view-groups.on > .toolbar { grid-column: 1 / -1; grid-row: 2; }
+  :root #view-groups > .pagehead > #groupScope { align-self: stretch; margin-inline-start: 0; flex: 0 1 auto; min-width: 0;
+    overflow-x: auto; scrollbar-width: thin; }
+  /* A dark band is too dark to darken: there the current tab and hover are lighter. */
+  :root[data-theme="dark"] #view-content > .pagehead > #contentScopes a[aria-current="page"],
+  :root[data-theme="dark"] #view-groups > .pagehead > #groupScope button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  :root[data-theme="dark"] #view-content > .pagehead > #contentScopes a:hover,
+  :root[data-theme="dark"] #view-groups > .pagehead > #groupScope button:hover { background: rgba(255, 255, 255, .08); }
+  #view-groups > .pagehead > #groupScope button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+}
+/* Below 1,100 pixels the title and the tabs do not fit one row in every language (Content's five are 755 pixels in English,
+   791 in Turkish): the title takes the band's first row and the tabs its second, wrapping rather than hiding one. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  :root :is(#view-content, #view-groups) > .pagehead { flex-wrap: wrap; padding: 0; min-height: 0; }
+  :root :is(#view-content, #view-groups) > .pagehead > div:first-child { flex: 1 1 100%; padding: 14px 20px 4px; }
+  :root #view-content > .pagehead > #contentScopes, :root #view-groups > .pagehead > #groupScope { flex: 1 1 100%; flex-wrap: wrap;
+    overflow: visible; padding-inline: 6px; }
+  :root #view-content > .pagehead > #contentScopes a, :root #view-groups > .pagehead > #groupScope button { min-height: 44px; padding: 0 14px; }
+}
+:root[data-theme="dark"] { --band: #12305f; }
+/* The phone's place for the scopes lays them out as a child of the sheet. */
+#contentScopesNarrow { display: contents; }
+
+/* ── ADR-360: Groups as cards. Each group's letter tile becomes the card's banner, on the product's graticule ground; the
+   row's cells become the card's facts, each under the label the phone's card already gives it (data-l). ── */
+@media (min-width: 721px) {
+  #view-groups #groupsTable.cards { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
+  #groupsTable.cards table, #groupsTable.cards tbody { display: block; width: 100%; min-width: 0; }
+  #groupsTable.cards thead { display: none; }
+  #groupsTable.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  #groupsTable.cards #groupRows tr.pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 4px;
+    padding: 0 0 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); overflow: hidden;
+    transition: box-shadow .15s, border-color .15s; }
+  #groupsTable.cards #groupRows tr.pick:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
+  #groupsTable.cards #groupRows td { display: block; padding: 0 14px; border: 0; min-width: 0; text-align: start; font-size: 13px; }
+  #groupsTable.cards #groupRows td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--muted); }
+  #groupsTable.cards #groupRows td[data-l-t]::before { content: attr(data-l-t); }
+  #groupsTable.cards #groupRows tr.pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #groupsTable.cards #groupRows td[data-l="Members may"] { grid-column: span 2; }
+  #groupsTable.cards #groupRows td.name { grid-column: 1 / -1; padding: 0 0 4px; }
+  #groupsTable.cards #groupRows td.name > a { display: block; padding: 10px 14px 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  #groupsTable.cards #groupRows td.name > .val { padding: 0 14px; }
+  #groupsTable.cards #groupRows .gtile { display: grid; place-items: center; height: 88px; font-size: 34px; font-weight: 600; color: #fff;
+    background-color: #0d2a5c;
+    background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 22px); }
+  #groupsTable.cards #groupRows td.empty { grid-column: 1 / -1; padding: 16px; }
+  :root[data-theme="dark"] #groupsTable.cards #groupRows .gtile { background-color: #12305f; }
+}
+
+/* ── ADR-360: Home. A banner with the organization's name and a search box, then shelves of cards, as Portal's home page.
+   The banner's ground is the product's own: the accent's navy with a graticule, the net of meridians and parallels the
+   product is named for (ADR-032) — a pattern, not a picture of anywhere. ── */
+#view-home.on { display: block; max-width: 1320px; margin-inline: auto; }
+.homebanner { margin: 8px 0 20px; padding: 56px 24px 48px; border-radius: var(--round-lg);
+  color: #fff; background-color: #0d2a5c;
+  background-image:
+    radial-gradient(ellipse 60% 90% at 85% 10%, rgba(255, 255, 255, .10), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 48px); }
+.homebannerin { max-width: 760px; margin: 0 auto; text-align: center; }
+.homebanner :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.homebanner h1 { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: #fff; }
+.homebanner p { margin: 8px 0 0; font-size: 15px; color: rgba(255, 255, 255, .82); }
+#homeSearch { display: flex; gap: 8px; margin-top: 24px; }
+#homeSearch input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; font: inherit; font-size: 15px; border: 0;
+  border-radius: var(--round); background: #fff; color: #142033; }
+#homeSearch button { height: 44px; padding: 0 20px; }
+.homecreate { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 12px; margin-bottom: 28px; }
+.homecreatetile { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--rule); border-radius: var(--round-lg);
+  background: var(--surface); color: var(--ink); text-decoration: none; }
+.homecreatetile:hover { border-color: var(--accent); }
+.homecreateart { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--round);
+  background: var(--accent-soft); color: var(--accent); }
+.homecreateart svg { width: 20px; height: 20px; }
+.homecreatetext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.homecreatetext b { font-weight: 600; }
+.homecreatetext span { font-size: 12.5px; color: var(--muted); }
+.homeshelf { margin-bottom: 32px; }
+.homeshelfhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.homeshelfhead h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.homecards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.homecard { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface);
+  overflow: hidden; transition: box-shadow .15s, border-color .15s; }
+.homecard:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
+.homecard > a { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
+.homecard > a:focus-visible { outline: none; }
+.homecard:has(> a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.homecardpic .thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--rule); }
+.homecardtitle { padding: 10px 12px 2px; font-weight: 600; color: var(--accent-ink, var(--accent)); overflow-wrap: anywhere; }
+.homecard > a:hover .homecardtitle { text-decoration: underline; }
+.homecardmeta { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 4px 12px 12px; font-size: 12.5px; color: var(--muted); }
+.homegroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.homegroup > a { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--rule); border-radius: var(--round-lg);
+  background: var(--surface); color: inherit; text-decoration: none; }
+.homegroup > a:hover { border-color: var(--accent); }
+.homegroupmark { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--round);
+  background: #0d2a5c; color: #fff; font-weight: 600; letter-spacing: .02em; }
+.homegrouptext { display: flex; flex-direction: column; min-width: 0; }
+.homegrouptitle { font-weight: 600; overflow-wrap: anywhere; }
+.homegroupmeta { font-size: 12.5px; color: var(--muted); }
+.homeempty { grid-column: 1 / -1; padding: 16px; border: 1px dashed var(--rule-strong); border-radius: var(--round-lg); color: var(--muted); }
+:root[data-theme="dark"] .homebanner, :root[data-theme="dark"] .homegroupmark { background-color: #12305f; }
+@media (max-width: 1100px) { .homecards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .homecard:nth-child(n+7) { display: none; } }
+@media (max-width: 720px) {
+  .homebanner { padding: 32px 16px 28px; margin-top: 0; }
+  .homecards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .homebanner h1 { font-size: 24px; }
+  #homeSearch button { padding: 0 14px; }
+  .homecreate { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+  .homecreatetile { padding: 10px; align-items: center; }
+  .homecreatetext span { display: none; }
+}
+
 /* The 44-pixel title link makes a group's or a member's card taller; the card's padding gives the height back, so a row is still two lines. */
 @media (max-width: 720px) {
   :root #view-groups #groupRows tr.pick, :root #members tr { padding-top: 0; padding-bottom: 6px; gap: 0 8px; }
@@ -8021,7 +8299,43 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
 .scenesource code { font-family: var(--mono); font-size: .95em; }
 
 /* ADR-287 §5.7: a form's item page — its state and publishing, and its answers. Padded as the about panel is. */
-#docForm, #docFormResults, #docFormAnalyze, #docFormCollab { padding: var(--gap-3) var(--gap-4); }
+#docFormMetrics, #docForm, #docFormResults, #docFormAnalyze, #docFormCollab { padding: var(--gap-3) var(--gap-4); }
+/* ADR-362 §5.5: four counts, each a label over its value, as Survey123's Overview shows them; two to a row on a phone. */
+.formmetricsrange { display: flex; align-items: center; gap: var(--gap-2); margin: 0 0 var(--gap-3); }
+/* Four to a row or two, never three and one: the panel's own width decides, since it sits beside the item's column. */
+#docFormMetrics { container-type: inline-size; }
+.formmetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-3); margin: 0 0 var(--gap-2); }
+@container (max-width: 560px) { .formmetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.formmetrics > div { border: 1px solid var(--rule); border-radius: var(--round); padding: 10px 12px; min-width: 0; }
+.formmetrics dt { font-size: var(--t-small); color: var(--muted); }
+.formmetrics dd { margin: 4px 0 0; font-size: clamp(20px, 7cqi, 24px); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; }
+.formmetrics dd.formmetricwhen { font-size: 15px; }
+.formmetricday, .formmetrictime { display: block; }
+.formmetrictime { font-size: 13px; font-weight: 400; color: var(--muted); }
+/* ADR-362 §5.22: Survey123's four rings. Each count in a ring of its own colour, its label under it; the colour tells
+   the four apart and says nothing about the numbers. Every pair is 4.5:1 or more on its surface, light and dark. */
+.formmetricshead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  margin: 0 0 var(--gap-3); }
+.formmetricshead h4 { margin: 0; }
+.formmetricshead .formmetricsrange { margin: 0; }
+:root { --ring1: #b8430a; --ring2: #8a5a00; --ring3: #177a3c; --ring4: #1d55c8; }
+:root[data-theme="dark"] { --ring1: #ff9f6b; --ring2: #f0c050; --ring3: #6fd496; --ring4: #8cb6ff; }
+.formrings > div { border: 0; padding: 4px 0; display: flex; flex-direction: column-reverse; align-items: center; gap: 10px;
+  text-align: center; }
+.formrings dd { --ring: var(--ring1); width: clamp(104px, 15cqi, 140px); aspect-ratio: 1; margin: 0; border: 2px solid var(--ring);
+  border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ring);
+  font-size: clamp(26px, 5cqi, 34px); font-weight: 500; line-height: 1.15; }
+.formrings .ring2 dd { --ring: var(--ring2); }
+.formrings .ring3 dd { --ring: var(--ring3); }
+.formrings .ring4 dd { --ring: var(--ring4); }
+.formrings dd.formmetricwhen { font-size: clamp(17px, 3cqi, 21px); }
+.formrings .formmetricyear { display: block; font-size: .85em; }
+.formrings .formmetrictime { color: var(--ring); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.formrings dt { font-size: var(--t-body); color: var(--muted); }
+@media (forced-colors: active) { .formrings dd { border-color: CanvasText; color: CanvasText; } }
+/* A service's or layer's name is one long word: it wraps rather than widen a phone's page (review 31). */
+.formfacts dd { overflow-wrap: anywhere; min-width: 0; }
 .formpanel h5 { margin: 18px 0 8px; font-size: 15px; }
 .formpanel h6 { margin: 14px 0 6px; font-size: 14px; }
 /* Links in running text are told apart by more than colour (WCAG 1.4.1; design review 2026-11-09). */
@@ -8067,6 +8381,17 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
 #fdTitle:focus { outline: none; }
 .fdbar .fill { flex: 1; }
 .fdback { font-size: 13px; width: 100%; }
+/* ADR-362 §5.8: the buttons stay one group in one order; the state line wraps, not Save away from its neighbours. */
+.fdacts { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-inline-start: auto; }
+.fdhist { display: flex; gap: 8px; margin-inline-end: 8px; }
+.fdhist button { display: inline-flex; align-items: center; gap: 6px; }
+.fdhist svg { width: 16px; height: 16px; flex: none; }
+[dir="rtl"] .fdhist svg { transform: scaleX(-1); }
+@media (max-width: 480px) {
+  /* A phone keeps the arrows and reads the word: the name is still the button's. */
+  .fdhistword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fdhist button { min-width: 44px; justify-content: center; }
+}
 .fdstate { font-size: 13px; color: var(--muted); }
 .fdstate.dirty { color: var(--warn); font-weight: 600; }
 .fdsayline { display: flex; align-items: center; gap: 10px; min-height: 30px; margin: 2px 0 8px; }
@@ -8078,20 +8403,18 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
 .fdproblems { border: 1px solid var(--alert-line); background: var(--alert-soft); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
 .fdproblems h3 { margin: 0 0 6px; font-size: 14px; color: var(--alert); }
 .fdproblems ul { margin: 0; padding-inline-start: 18px; }
-.fdgrid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
-.fdcanvas { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; min-height: 320px; }
 .fdformhead { border-bottom: 1px solid var(--rule); margin-bottom: 12px; }
 .fdformtitle { margin: 0 0 10px; font-size: 18px; }
-.fdq { border: 1px solid var(--rule); border-radius: 6px; margin: 0 0 8px; background: var(--surface); }
+.fdq { border: 1px solid transparent; border-radius: 6px; margin: 0 0 6px; position: relative; }
+.fdq:hover { border-color: var(--rule); }
 .fdq.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .fdq.flagged { border-color: var(--alert-line); }
 .fdq.on.flagged { border-color: var(--accent); }
-.fdqhead { display: flex; align-items: stretch; }
-.fdqpick { all: unset; box-sizing: border-box; flex: 1; min-width: 0; padding: 8px 10px; cursor: pointer; display: grid; gap: 2px; border-radius: 6px; }
-.fdqpick:hover { background: var(--surface-2); }
+.fdqhead { display: flex; align-items: flex-start; position: relative; }
+.fdqpick { all: unset; box-sizing: border-box; flex: 1; min-width: 0; padding: 10px 12px; cursor: pointer; display: grid; gap: 6px; border-radius: 6px; }
 .fdqpick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.fdqtype { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.fdqlabel { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.fdqtype { color: var(--muted); }
+.fdqlabel { font-weight: 600; font-size: 16px; color: var(--ink); overflow-wrap: anywhere; }
 .fdqname { font-size: 12px; color: var(--muted); }
 .fdreq { color: var(--alert); }
 .fdrule { color: var(--accent-ink); }
@@ -8112,15 +8435,167 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
 .fdgroup > .fdchildren { border-inline-start: 3px solid var(--rule-strong); margin-inline-start: 8px; }
 .fdrepeat > .fdchildren { border-inline-start: 3px solid var(--violet-line); margin-inline-start: 8px; }
 .fdempty { margin: 6px 0; }
-.fdside { position: sticky; top: 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
-.fdtabs { display: flex; border-bottom: 1px solid var(--rule); }
-.fdtabs [role=tab] { flex: 1; border: 0; border-radius: 0; background: none; padding: 10px 6px; color: var(--muted); border-bottom: 3px solid transparent; }
-.fdtabs [role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
-.fdpanel { padding: 12px 14px; max-height: calc(100vh - 220px); overflow: auto; }
+/* ADR-362 §5.9: Survey123's designer in three columns — the tools behind a rail, the form as it will look, and the
+   chosen question's properties. The page is as wide as the window while the designer is open: three columns in the
+   reading width the other pages keep would leave the form a phone's width. */
+#app:has(> #view-formdesign.on) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+:root[data-assistant="open"] #app:has(> #view-formdesign.on) { margin-inline-end: min(420px, 100vw); }
+.fdgrid { display: grid; gap: 16px; align-items: start;
+  grid-template-columns: minmax(360px, 400px) minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: "tools main side"; }
+.fdtools { grid-area: tools; display: grid; grid-template-columns: 72px minmax(0, 1fr); position: sticky; top: 70px;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.fdmain { grid-area: main; min-width: 0; }
+.fdside { grid-area: side; position: sticky; top: 70px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.fdrail { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-inline-end: 1px solid var(--rule); background: var(--surface-2); }
+.fdrail [role=tab] { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 56px; padding: 8px 2px;
+  border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 11px; line-height: 1.2; text-align: center; }
+.fdrail [role=tab] svg { width: 20px; height: 20px; flex: none; }
+.fdrail [role=tab]:hover { color: var(--ink); background: var(--surface); }
+.fdrail [role=tab][aria-selected=true] { color: var(--accent-ink, var(--accent)); background: var(--surface); font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent); }
+[dir="rtl"] .fdrail [role=tab][aria-selected=true] { box-shadow: inset -3px 0 0 var(--accent); }
+.fdpanel { padding: 12px 14px; max-height: calc(100vh - 82px); overflow: auto; min-width: 0; }
+.fdtoolpanel { max-height: calc(100vh - 118px); }
+.fdtoolwrap { min-width: 0; }
+.fdtoolhead { display: flex; justify-content: flex-end; padding: 4px 4px 0; }
+.fdtoolhead + .fdpanel { padding-top: 0; }
+/* Closed, the tools are the rail alone and the form takes their room. */
+.fdgrid.toolsclosed { grid-template-columns: 72px minmax(0, 1fr) minmax(300px, 360px); }
+.fdgrid.toolsclosed .fdtools { grid-template-columns: 72px; }
+.fdgrid.toolsclosed .fdtoolwrap { display: none; }
+.fdgrid.toolsclosed .fdrail [role=tab][aria-selected=true] { box-shadow: none; background: none; color: var(--muted); font-weight: 400; }
+#fdPanel .fdchoicelist li { flex-wrap: nowrap; }
+/* A fieldset is never narrower than its content by default; in a 300 px column that pushed the arrows off the edge. */
+#fdPanel fieldset, #fdTools fieldset { min-inline-size: 0; }
+#fdPanel .fdchoicelist input { flex: 1 1 0; min-width: 0; }
+#fdPanel .fdchoicelist .fdchoicename { flex: 0 0 104px; }
 .fdtypes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.fdtype { text-align: start; padding: 8px 10px; }
+.fdtype { display: flex; align-items: center; gap: 8px; text-align: start; padding: 8px 10px; min-height: 40px; line-height: 1.25; }
+.fdtype .fdglyph { width: 18px; height: 18px; flex: none; color: var(--accent-ink, var(--accent)); }
+.fdtype span { min-width: 0; overflow-wrap: normal; hyphens: auto; }
+/* The canvas is the page the form sits on, and the sheet the form itself, as wide as the form is drawn. */
+.fdcanvas { background: var(--surface-2); border-radius: 8px; padding: 24px 16px; min-height: 320px; }
+.fdsheet { --fd-gutter: 40px; max-width: 680px; margin: 0 auto; background: var(--surface); border-radius: 6px;
+  padding-block: 0 16px; padding-inline: var(--fd-gutter) 16px; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.fdsheet > .fdformhead { margin-inline: calc(-1 * var(--fd-gutter)) -16px; padding-block: 14px 4px;
+  padding-inline: calc(var(--fd-gutter) + 13px) 16px; border-radius: 6px 6px 0 0; }
+.fdsheet > .fdformdesc { margin-inline: 13px 0; }
+.fdsheet > .fdformhead.themed { padding-block: 14px; padding-inline: calc(var(--fd-gutter) + 13px) 16px; border-bottom: 0; }
+.fdqnum { position: absolute; inset-inline-start: -34px; top: 10px; min-width: 22px; padding: 2px 4px; border-radius: 4px;
+  background: var(--surface-2); color: var(--muted); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.fdq.on > .fdqhead > .fdqnum { background: var(--accent); color: var(--on-accent, #fff); }
+.fdqacts { position: absolute; inset-block-start: -22px; inset-inline-end: 8px; background: var(--surface); border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--rule); z-index: 1; }
+.fdq.on { margin-block-start: 26px; }
+.fdqacts svg { width: 16px; height: 16px; display: block; }
+.fdjumpadd { display: none; }
+/* The answer as the form draws it: lines and boxes, never a control. */
+.fdmk { display: block; color: var(--muted); }
+.fdmk-box { display: flex; align-items: center; justify-content: flex-end; height: 36px; border: 1px solid var(--rule-strong);
+  border-radius: 4px; padding: 0 10px; box-sizing: border-box; background: var(--fd-input, var(--surface)); color: var(--fd-input-ink, inherit); }
+.fdmk-box.tall { height: 72px; }
+.fdmk-box.short { max-width: 220px; }
+.fdmk-box.square { width: 40px; flex: none; justify-content: center; padding: 0; }
+.fdmk-row { display: flex; gap: 8px; }
+.fdmk-row > .fdmk-box:not(.square) { flex: 1; }
+.fdmk .fdglyph { width: 18px; height: 18px; }
+.fdmk-opts { display: grid; gap: 6px; }
+.fdmk-opt { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.fdmk-dot, .fdmk-check { width: 16px; height: 16px; border: 1.5px solid var(--rule-strong); border-radius: 50%; flex: none; box-sizing: border-box; }
+.fdmk-check { border-radius: 3px; }
+/* A Ranking's card: its choices numbered in their order (ADR-362 §5.15). */
+.fdmk-num { min-inline-size: 16px; flex: none; font-size: 12px; font-weight: 700; text-align: center; color: var(--muted); }
+.fdmk-more { font-size: 12px; color: var(--muted); }
+.fdmk-likert { display: grid; grid-template-columns: repeat(var(--fd-cols), minmax(0, 1fr)); gap: 4px; text-align: center; }
+.fdmk-likert > span { display: grid; justify-items: center; gap: 4px; }
+.fdmk-word { font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.fdmk-slider { display: block; position: relative; height: 20px; }
+.fdmk-slider::before { content: ""; position: absolute; inset: 9px 0 auto; height: 3px; border-radius: 2px; background: var(--rule-strong); }
+.fdmk-thumb { position: absolute; top: 2px; inset-inline-start: 30%; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--muted); box-sizing: border-box; }
+.fdmk-stars { display: flex; gap: 6px; }
+.fdmk-stars .fdglyph { width: 26px; height: 26px; }
+.fdmk-map, .fdmk-drop { display: flex; align-items: center; justify-content: center; height: 96px; border-radius: 4px; }
+.fdmk-map { background: repeating-linear-gradient(45deg, var(--surface-2) 0 10px, var(--surface) 10px 20px); border: 1px solid var(--rule); }
+.fdmk-drop { height: 64px; border: 1.5px dashed var(--rule-strong); }
+.fdmk-map .fdglyph, .fdmk-drop .fdglyph { width: 28px; height: 28px; }
+/* A grid's header and its rows share one set of columns: the row's label, then a column per choice (review 39). */
+.fdgroup.fdgridq > .fdchildren { padding-inline: 0; border-inline-start: 0; margin-inline: 0; }
+.fdgridq > .fdchildren > .fdq { margin-inline: -1px; }
+.fdmk-gridhead { display: grid; grid-template-columns: minmax(0, 2fr) repeat(var(--fd-cols), minmax(0, 1fr)); column-gap: 4px;
+  font-size: 12px; color: var(--ink); text-align: center; align-items: end; }
+.fdgridrow > .fdqhead > .fdqpick { grid-template-columns: minmax(0, 2fr) repeat(var(--fd-cols), minmax(0, 1fr)); column-gap: 4px; align-items: center; }
+.fdgridrow > .fdqhead > .fdqpick > * { grid-column: 1 / -1; }
+.fdgridrow > .fdqhead > .fdqpick > .fdqlabel { grid-column: 1; grid-row: 1; }
+.fdgridrow > .fdqhead > .fdqpick > .fdmk-gridline { grid-column: 2 / -1; grid-row: 1; display: grid;
+  grid-template-columns: repeat(var(--fd-cols), minmax(0, 1fr)); column-gap: 4px; justify-items: center; }
+/* Preview is a dialog from the bar now (§5.9). */
+.fdpreviewdialog { padding: 0; border: 1px solid var(--rule); border-radius: 10px; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+.fdpreviewdialog::backdrop { background: rgb(0 0 0 / .45); }
+.fdpreviewhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+.fdpreviewhead h2 { margin: 0; font-size: 16px; }
+.fdpreviewopen { display: inline-flex; align-items: center; gap: 6px; }
+.fdpreviewopen svg { width: 16px; height: 16px; flex: none; }
 .fdedithead { margin: 0 0 8px; font-size: 15px; }
 .fdfield { margin-bottom: 10px; }
+/* ADR-362 §5.1: the form's appearance in the designer's Settings panel. */
+.fdGroup { margin: 0; }
+/* Share this form (ADR-362 §5.3) */
+.formlink h6 { margin: 16px 0 6px; font-size: 1em; }
+.formlinkrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 4px 0 8px; }
+.formlinkrow > * { min-height: 36px; }
+.formlinkrow input { flex: 1 1 22rem; min-width: 0; font-family: var(--mono, ui-monospace, monospace); }
+.formlinkrow a.button { display: inline-flex; align-items: center; align-self: stretch; min-height: 36px; padding-inline: 12px;
+  border: 1px solid var(--rule-strong); border-radius: 4px; text-decoration: none; color: var(--ink); font-weight: 600; }
+.formqr { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; margin: 8px 0; }
+.formqrpic svg { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule-strong); }
+.formqracts { display: flex; flex-wrap: wrap; gap: 8px; }
+.formembedopts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; border: 0; padding: 0; }
+.formembedopts legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+#formEmbedCode { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: .875em; }
+.fdformhead.themed { background: var(--fd-head, transparent); color: var(--fd-head-ink, inherit); padding: 10px 12px; border-radius: 4px; }
+/* ADR-362 §5.22: the canvas is the fill page as it will look, as Survey123's designer draws its survey. A form without
+   colours of its own gets the fill page's (forms/fill.css): its band behind the title and its tint around the sheet. */
+.fdcanvas { --fd-head: #1a4f8f; --fd-head-ink: #ffffff; background: #e4e9f0; }
+:root[data-theme="dark"] .fdcanvas { --fd-head: #23406b; --fd-head-ink: #f2f5fa; background: #0a0e14; }
+.fdformhead.themed .fdformtitle { color: inherit; }
+.fdformdesc { margin: 8px 0 12px; color: var(--muted, #566275); }
+.fdUpload input.fdFileInput { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; opacity: 0; }
+.fdFileInput:focus-visible + label { outline: 2px solid var(--accent, #1565d8); outline-offset: 2px; }
+.fdfield textarea#fdSetDescription, .fdfield textarea#fdSetFooter { font: inherit; }
+.fdColour { display: flex; gap: 8px; align-items: center; }
+/* ADR-362 §5.26: the theme gallery — a swatch per theme, the page around the header and the button. */
+.fdThemes { border: 0; margin: 0 0 12px; padding: 0; min-inline-size: 0; }
+.fdThemes legend { font-weight: 600; padding: 0; margin-block-end: 6px; }
+.fdThemeRow { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.fdTheme { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1px solid var(--rule, #c9d1dc);
+  border-radius: 8px; cursor: pointer; font-size: 13px; min-block-size: 44px; position: relative; }
+.fdTheme input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.fdTheme:has(input:checked) { border-color: var(--accent, #1565d8); box-shadow: 0 0 0 1px var(--accent, #1565d8); }
+/* Checked is said by a tick as well as the border, so it is not the focus ring made thicker (ux review 58). */
+.fdTheme:has(input:checked)::after { content: "✓"; position: absolute; inset-block-start: -7px; inset-inline-end: -7px;
+  inline-size: 18px; block-size: 18px; border-radius: 50%; background: var(--accent, #1565d8); color: #fff;
+  font-size: 12px; line-height: 18px; text-align: center; font-weight: 700; }
+.fdTheme[hidden] { display: none; }
+.fdTheme > span:last-child { text-align: center; overflow-wrap: normal; }
+.fdTheme:has(input:focus-visible) { outline: 2px solid var(--accent, #1565d8); outline-offset: 2px; }
+.fdTheme:has(input:disabled) { cursor: default; opacity: .6; }
+.fdThemeSwatch { display: grid; grid-template-rows: 1fr 8px; gap: 4px; inline-size: 100%; block-size: 44px; padding: 4px;
+  border-radius: 4px; border: 1px solid var(--rule, #c9d1dc); box-sizing: border-box; }
+.fdThemeSwatch span:first-child { outline: 1px solid var(--rule, #c9d1dc); outline-offset: -1px; }
+.fdThemeSwatch span:first-child { display: grid; place-items: center; border-radius: 3px; font-size: 12px; font-weight: 600; }
+.fdThemeSwatch span:last-child { border-radius: 3px; inline-size: 50%; }
+.fdThemeCopy { display: flex; gap: 8px; flex-wrap: wrap; }
+.fdThanksLinks { display: flex; gap: 8px; flex-wrap: wrap; margin-block-start: 6px; }
+.fdThanksLinks + .hint { margin-block-start: 8px; }
+.fdThemeCopy select { flex: 1 1 12rem; min-inline-size: 0; }
+.fdColour input[type="text"] { flex: 1 1 auto; min-width: 0; font-family: var(--mono, monospace); }
+.fdColour input[type="color"] { inline-size: 44px; block-size: 36px; padding: 2px; flex: none; }
+.fdUpload { display: inline-flex; margin-top: 6px; position: relative; }
+.fdUpload label.button { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border: 1px solid var(--rule-strong); border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.fdContrast.warn, .fdfield .hint.warn { color: var(--warn); font-weight: 600; }
+.fdContrast span { display: block; }
+.fdContrast span + span { margin-top: 4px; }
 label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .fdfield textarea, .fdfield input[type=text], .fdfield input[type=url], .fdfield select { width: 100%; box-sizing: border-box; }
 .fdchoices, .fdrules, .fdlimits, .fdrange { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; }
@@ -8140,13 +8615,39 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 /* A device's bezel is the device's colour, not the theme's: it stays dark in both. */
 .fdphone { --device-bezel: #1b2230; margin: 0 auto; width: 360px; max-width: 100%; height: 640px; border: 10px solid var(--device-bezel); border-radius: 26px; overflow: hidden; background: var(--surface); }
 .fdphone iframe { width: 100%; height: 100%; border: 0; display: block; }
+@media (min-width: 961px) and (max-width: 1279px) {
+  .fdgrid, .fdgrid.toolsclosed { grid-template-columns: 72px minmax(0, 1fr) minmax(280px, 340px); }
+  .fdtools { grid-template-columns: 72px; overflow: visible; z-index: 20; }
+  .fdtoolwrap { position: absolute; inset-block-start: -1px; inset-inline-start: 71px; width: 320px; background: var(--surface);
+    border: 1px solid var(--rule); border-radius: 0 8px 8px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+  [dir="rtl"] .fdtoolwrap { border-radius: 8px 0 0 8px; }
+  /* Two types to a row would break their names mid-word in a tools column this narrow. */
+  .fdtoolpanel .fdtypes { grid-template-columns: minmax(0, 1fr); }
+}
+/* One column: the form, then what is chosen, then the tools. */
 @media (max-width: 960px) {
-  .fdgrid { grid-template-columns: minmax(0, 1fr); }
-  .fdside { position: static; scroll-margin-top: 8px; }
-  #fdTabs { scroll-margin-top: 72px; }
+  .fdgrid, .fdgrid.toolsclosed { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "side" "tools"; }
+  .fdtools, .fdgrid.toolsclosed .fdtools { grid-template-columns: minmax(0, 1fr); position: static; }
+  .fdgrid.toolsclosed .fdtoolwrap { display: block; }
+  .fdtoolhead { display: none; }
+  .fdrail { flex-direction: row; border-inline-end: 0; border-bottom: 1px solid var(--rule); padding: 4px; }
+  .fdrail [role=tab] { flex: 1; flex-direction: row; justify-content: center; min-height: 44px; font-size: 13px; }
+  .fdrail [role=tab][aria-selected=true], [dir="rtl"] .fdrail [role=tab][aria-selected=true] { box-shadow: inset 0 -3px 0 var(--accent); }
+  .fdside { position: static; }
   .fdpanel { max-height: none; }
+  .fdside { scroll-margin-top: 8px; }
+  #fdPanel { scroll-margin-top: 72px; }
   .fdtocard { display: inline-block; }
   .fdicon { min-width: 44px; min-height: 44px; }
+  .fdcanvas { padding: 12px 8px; }
+  .fdq.on { margin-block-start: 0; }
+  .fdjumpadd { display: block; position: sticky; bottom: 12px; margin-block: 12px 0; margin-inline-start: auto; z-index: 2; min-height: 44px;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); box-shadow: 0 4px 12px rgb(0 0 0 / .2); }
+  .fdtoolpanel .fdtypes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* On a phone the chosen card's buttons sit above its label, not over it. */
+  .fdqhead { flex-direction: column-reverse; align-items: stretch; }
+  .fdqacts { position: static; align-self: flex-end; margin: 4px 4px 0; }
+  .fdsheet { --fd-gutter: 34px; }
   .fdphone { border: 0; border-radius: 0; height: 70vh; width: 100%; }
 }
 
@@ -8158,7 +8659,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .formexport { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
 .formexport .hint { flex-basis: 100%; margin: 0; }
 /* ADR-301: feature reports, under the results. */
-.formreports { margin-top: 16px; }
+.formreports { margin-top: 16px; max-width: 52rem; }
 .formreporttemplates { list-style: none; padding: 0; margin: 0 0 8px; }
 .formreporttemplates li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--rule); }
 /* The size sat 6px high: a .hint keeps its bottom margin in a centred flex row. */
@@ -8181,9 +8682,85 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .formreportissues { margin: 4px 0 8px; padding-inline-start: 20px; }
 .formreportissues code { overflow-wrap: anywhere; }
 .formpick { width: 2.5em; text-align: center; }
-.formmap { height: 320px; border: 1px solid var(--rule); border-radius: 6px; margin: 0 0 12px; }
-.formmapcard:not(:empty) { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; margin: -4px 0 12px; }
-.formmapcard h6 { margin: 0 0 6px; }
+.formmap { height: var(--formmap-h, 320px); border: 1px solid var(--rule); border-radius: 6px; margin: 0; }
+/*
+  <b>Data as Survey123 lays it out (ADR-362 §5.10)</b>: one toolbar, the map over the table with a splitter between them,
+  a tab per table, and the chosen submission in a panel at the end of both.
+*/
+.formdatabar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 0 8px; margin: 0 0 12px;
+  border-bottom: 1px solid var(--rule); }
+.formbargroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.formdatabar #formResultCount { margin-block: 0; margin-inline-start: auto; color: var(--muted); }
+.formdatabar .ghostlink { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; color: var(--link); }
+.formdisclose::after { /* a down chevron: in RTL its sides swap, so it turns the other way (review 40) */ content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 8px; margin-block-end: 3px;
+  border-inline-end: 1.6px solid currentColor; border-block-end: 1.6px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+.formdisclose[aria-expanded="true"]::after { transform: rotate(-135deg); margin-block-end: -2px; }
+:dir(rtl) .formdisclose::after { transform: rotate(-45deg); }
+:dir(rtl) .formdisclose[aria-expanded="true"]::after { transform: rotate(135deg); }
+.formswitch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.formswitch input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+#formFilterBox .formfilter fieldset { margin-top: 0; }
+.formdata { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.formdata.withrecord { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+#formMapPart { position: relative; }
+/* ADR-362 §5.22: the map runs to the panel's edges, as Survey123's Data map runs across its page; beside an open record
+   it keeps its end edge, so it does not run under the record. */
+#docFormResults #formMap { margin-inline-start: calc(-1 * var(--gap-4)); border-inline-start: 0; border-radius: 0; scroll-margin-top: 72px; }
+.formmapgo { display: inline-flex; align-items: center; gap: 6px; }
+#docFormResults .formdata:not(.withrecord) #formMap { margin-inline-end: calc(-1 * var(--gap-4)); border-inline-end: 0; }
+.formsplit { display: flex; align-items: center; justify-content: center; height: 24px; margin: 2px 0 0; cursor: row-resize;
+  touch-action: none; border-radius: 4px; }
+.formsplitbtns { position: absolute; inset-inline-end: 0; display: flex; gap: 2px; margin-top: -30px; }
+.formsplitbtns .formicon { min-width: 32px; min-height: 32px; }
+.formsplit > span { width: 48px; height: 4px; border-radius: 2px; background: var(--rule-strong); }
+.formsplit:hover > span, .formsplit:focus-visible > span { background: var(--accent); }
+.formsplit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#formMapHow { margin: 2px 0 12px; }
+.formtabs { display: flex; gap: 2px; overflow-x: auto; margin: 0 0 8px; border-bottom: 1px solid var(--rule); }
+.formtabs [role="tab"] { min-height: 40px; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  background: none; color: var(--muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.formtabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.formsort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.formsortmark { min-width: 10px; font-size: 10px; color: var(--muted); }
+.formopen { padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; }
+#formLatest tbody tr[data-form-row] { cursor: pointer; }
+#formLatest tbody tr[data-form-row]:hover { background: var(--surface-2); }
+#formLatest tbody tr.on, :root[data-theme="dark"] #formLatest tbody tr.on td:last-child { background: var(--accent-soft); }
+#formLatest tbody tr.on { box-shadow: inset 3px 0 0 var(--accent); }
+:dir(rtl) #formLatest tbody tr.on { box-shadow: inset -3px 0 0 var(--accent); }
+.formpager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 0; }
+.formrecord { scroll-margin-top: 64px; position: sticky; top: 70px; max-height: calc(100vh - 82px); overflow: auto; padding: 4px 16px 16px;
+  border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+.formrecordbar { display: flex; align-items: center; gap: 2px; margin: 0 -10px 4px; }
+.formrecordbar .hint { margin: 0 6px; }
+.formrecordbar #formRecordClose { margin-inline-start: auto; }
+.formicon { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; padding: 0; }
+.formicon:disabled { opacity: .4; }
+:dir(rtl) .formicon svg.flip { transform: scaleX(-1); }
+#formRecordHead { margin: 4px 0 12px; font-size: 17px; scroll-margin-top: 80px; }
+#formReportsHead { scroll-margin-top: 80px; }
+/* ADR-362 §5.11: Edit and Delete under the submission's title, as Survey123's record panel has them. */
+.formrecordactions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 10px; }
+#formRecordEdit { display: inline-flex; align-items: center; gap: 6px; }
+#formRecordEdit svg { width: 14px; height: 14px; flex: none; }
+.formrecordmeta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0 0 8px; padding: 10px 12px;
+  border-radius: 4px; background: var(--surface-2); font-size: 13px; }
+.formrecordmeta dt { color: var(--muted); }
+.formrecordmeta dd { margin: 0; overflow-wrap: anywhere; }
+.formrecordanswers { margin: 0; }
+.formrecordanswers dt { margin: 14px 0 2px; color: var(--muted); font-size: 13px; }
+.formrecordanswers dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.formrecordanswers dd .hint { font-weight: 400; }
+/* Data keeps one width whether or not a submission is open, as the designer does (review 40). */
+/* Analyze is as wide as Data since ADR-362 §5.21: its questions' list beside the cards, as Survey123 lays it out. */
+#app:has(> .view.on #docOverview:is([data-formtab="data"], [data-formtab="analyze"])) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+:root[data-assistant="open"] #app:has(> .view.on #docOverview:is([data-formtab="data"], [data-formtab="analyze"])) { margin-inline-end: min(420px, 100vw); }
+#formMap .ol-zoom button { width: 28px; height: 28px; }
+@media (max-width: 900px) {
+  .formdata.withrecord { grid-template-columns: minmax(0, 1fr); }
+  .formrecord { position: static; max-height: none; }
+}
 .formbar { background: var(--rule-strong); }
 @media (max-width: 600px) {
   .formfilterrow { flex-direction: column; align-items: stretch; }
@@ -8194,8 +8771,6 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .fdlive p { margin: 0; }
 .fdnew { color: var(--warn); font-weight: 600; }
 .formpct { margin-inline-start: 6px; }
-.formchoices td:has(.formbar) { display: flex; align-items: center; gap: 6px; }
-.formchoices td:has(.formbar) .formbar { flex: 1; }
 .formfilterrow { position: relative; }
 
 /* ADR-300 §5.1: a form's Inbox settings, under its state on the item page. */
@@ -8634,23 +9209,16 @@ button.primary.asstsend { padding: 0; }
   #asstPanel .asstlog { flex: 0 0 auto; min-height: 0; overflow: visible; }
 }
 #asstSetCard .asstset-says { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
-/* ADR-349: the language a reader chose, in the account menu and under sign-in. */
+/* ADR-349: the language a reader chose. Since 2026-12-16 only in My profile, beside the organization's default in
+   Organization › Settings › General: the account menu and the sign-in page no longer ask (owner, ADR-357). */
 .langpick { display: flex; align-items: center; gap: var(--gap-2); min-height: 36px; font-size: 14px; }
-/* The one control a reader who cannot read the page must still find: a globe, and "Language" in English
-   beside the translated word, which says nothing new when the page is English (ADR-349 review finding 11). */
-.langpick .langglobe { width: 16px; height: 16px; flex: none; color: var(--muted); }
 .langpick select { margin-inline-start: auto; inline-size: 12rem; max-inline-size: 60%; }
-/* No icon of its own, so its words start where Language's start after the globe (UX review 2026-12-14). */
-/* ADR-351: the label over its select, as the profile form's are, not beside it as in the account menu. */
+/* ADR-351: the label over its select, as the profile form's are. */
 #view-user #profilePrefs .langpick { display: block; min-height: 0; }
 #view-user #profilePrefs select { display: block; inline-size: 100%; margin: var(--gap-1) 0 0; }
 #orgLocaleCard .row { margin-top: var(--gap-4); }
 #orgLocaleCard select { inline-size: 18rem; max-inline-size: 100%; }
-/* "Organization default (Türkçe)" is longer than the menu's row: the select goes under its label rather than cut it. */
-#userMenu .langpick { flex-wrap: wrap; }
-#userMenu .langpick select { min-inline-size: 13rem; }
-:root[lang="en"] .langen, :root:not([lang]) .langen { display: none; }
-.langen { color: var(--muted); }
+/* "Organization default (Türkçe)" is a long choice: the select goes under its label rather than cut it. */
 
 /* Devanagari's marks sit above and below the line, and Latin leading crowds them (ADR-349 review finding 14). */
 :root:lang(hi) body { line-height: 1.6; }
@@ -8660,7 +9228,6 @@ button.primary.asstsend { padding: 0; }
 [dir="rtl"] :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], textarea) { unicode-bidi: plaintext; }
 [dir="rtl"] [translate="no"] { unicode-bidi: isolate; }
 .langpick select { min-height: 32px; }
-.signin-lang { justify-content: flex-start; margin-top: var(--gap-3); color: var(--muted); font-size: 13.5px; }
 
 /* ═══════════════════════════════════════════ Compact density — ADR-350 §2 (owner, 2026-12-13: "üçünü de yap") */
 /*
@@ -8754,6 +9321,254 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
    account part seven 48-pixel rows, and Sign out ended 28 pixels below an 844-pixel phone — PhoneLayoutTests found it, the
    console suite being off CI. 44 pixels is still the touch target; the rows lose four pixels each, not a control. */
 @media (max-width: 720px) {
-  #drawerAccount #myProfile, #drawerAccount #themeToggle, #drawerAccount #signout, #drawerAccount .langpick { min-height: 44px; }
+  #drawerAccount #myProfile, #drawerAccount #themeToggle, #drawerAccount #signout { min-height: 44px; }
   :root #navDrawer #tabs a[data-tab], :root #navDrawer #tabs a[data-link] { min-height: 44px; }
 }
+
+/* Analyze in Survey123's shape (ADR-362 §5.12): a toolbar, the questions in a panel at the start, a card per question. */
+.formanalyzebar { margin-block: 4px 12px; }
+.formanalyzebar label { color: var(--muted); }
+.formanalyze { display: block; }
+.formanalyze.withnav { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.formanalyzenav { position: sticky; top: 64px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+@media (max-width: 900px) { .formanalyze.withnav { grid-template-columns: minmax(0, 1fr); } .formanalyzenav { position: static; } }
+.formanalyzenav h5 { margin: 0 0 6px; }
+.formanalyzenav ol { margin: 0; padding-inline-start: 1.4em; }
+.formanalyzenavfilter { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.formanalyzenav #formAnalyzeNavShown { margin: 6px 0 0; }
+.formanalyzenav #formAnalyzeNavShown:empty { display: none; }
+@media (min-width: 901px) {
+  .formanalyze.withnav { grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); }
+  .formanalyzenav { max-height: calc(100vh - 88px); overflow-y: auto; }
+}
+/* A card's head in the accent's tint, as Survey123's are in its theme's (ADR-362 §5.21). */
+.formanalyze .formcardhead { background: var(--accent-soft); border-block-end-color: var(--accent-line); }
+.formanalyzenav li { margin-block: 4px; overflow-wrap: anywhere; }
+.formanalyze .formsums { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.formcard { border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); padding: 0 14px 12px; scroll-margin-top: 64px; }
+.formcardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+  margin-inline: -14px; padding: 10px 14px; border-block-end: 1px solid var(--rule); background: var(--surface-2); border-radius: 8px 8px 0 0; }
+.formcardhead h5 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.formcharttabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
+.formcharttabs button { border: 0; background: none; padding: 4px 10px; border-radius: 4px; min-height: 28px; color: var(--muted); }
+.formcharttabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent, #fff); }
+.formchart { padding-block: 12px 4px; }
+.formanswered { margin: 4px 0; color: var(--muted); }
+.formcols { max-width: 900px; }
+.formcolsbars { display: flex; align-items: stretch; gap: 8px; height: 180px; border-block-end: 1px solid var(--rule-strong, var(--rule)); }
+.formcolsnames { display: flex; gap: 8px; padding-block-start: 4px; }
+.formcols.hist .formcolsbars, .formcols.hist .formcolsnames { gap: 1px; }
+.formcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.formcolbar { width: 100%; max-width: 56px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.formcols.hist .formcolbar { max-width: none; border-radius: 2px 2px 0 0; }
+.formcolvalue { font-variant-numeric: tabular-nums; font-size: .85rem; }
+.formcolname { flex: 1 1 0; min-width: 0; font-size: .8rem; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.formcols:not(.hist) .formcolname { white-space: normal; overflow-wrap: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.formcolsub { display: block; font-size: .75rem; }
+/* formThinNames hides the names between the shown ones; a shown one spills into their room (UX review 44). */
+.formcolname.thin { visibility: hidden; }
+.formcolsnames.spill .formcolname:not(.thin) { overflow: visible; text-overflow: clip; }
+.formcardhead .formchartname { align-self: center; }
+.formbars { display: grid; grid-template-columns: minmax(0, max-content) minmax(60px, 1fr) auto; gap: 8px 10px; align-items: center; }
+.formbarsname { overflow-wrap: anywhere; }
+.formbarstrack { height: 14px; }
+.formbarsfill { display: block; height: 100%; background: var(--accent); border-start-end-radius: 4px; border-end-end-radius: 4px; }
+.formbarsvalue { font-variant-numeric: tabular-nums; }
+.formpie { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.formpie svg { flex: none; }
+.formpieslices path, .formpieslices circle { stroke: var(--surface); stroke-width: 1; }
+.formpielegend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.formpieswatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
+.formpieswatch.none { background: none; box-shadow: inset 0 0 0 1px var(--rule-strong, var(--rule)); }
+/* The pie's hues, the dataviz reference's validated palette, light and dark: chosen by the theme, so a change of theme
+   repaints an open pie (UX review 42). */
+:root { --pie-1: #257de0; --pie-2: #f47230; --pie-3: #00b894; --pie-4: #f2a600; --pie-5: #ee7fac; --pie-6: #008a17; --pie-7: #6a4ce2; }
+:root[data-theme="dark"] { --pie-1: #338ced; --pie-2: #e76624; --pie-3: #00a888; --pie-4: #d28e05; --pie-5: #e24d8b; --pie-6: #0aac23; --pie-7: #9887ef; }
+.formcloudn { font-size: .7em; font-weight: 400; color: var(--muted); }
+.formbarcell { display: flex; align-items: center; gap: 6px; }
+.formbarcell .formbar { flex: 1; }
+.printonly { display: none; }
+.formcloud { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+.formcard .formchoices caption { text-align: start; padding-block-end: 4px; }
+@media print {
+  html.printanalyze body * { visibility: hidden; }
+  html.printanalyze #docFormAnalyze, html.printanalyze #docFormAnalyze * { visibility: visible; }
+  html.printanalyze #docFormAnalyze { position: absolute; inset-inline-start: 0; top: 0; width: 100%; }
+  html.printanalyze .formanalyzebar, html.printanalyze .formanalyzenav, html.printanalyze [data-form-table] { display: none; }
+  html.printanalyze .formanalyze.withnav { display: block; }
+  html.printanalyze .formcard { break-inside: avoid; }
+  html.printanalyze .formcharttabs { display: none; }
+  html.printanalyze .printonly { display: block; }
+  html.printanalyze .formcardhead .printonly { display: inline; }
+}
+
+/* Overview's submissions over time (ADR-362 §5.13). The time axis runs left to right in every language, as a calendar's
+   does; the words around it follow the page. */
+.formtimeline { margin-block-start: 16px; }
+.formtimeline h5 { margin: 0 0 2px; }
+.formtimelineplot { position: relative; height: 200px; margin-block: 8px 28px; padding-inline-start: 0; }
+.formtimelineplot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.formtimelinegrid line { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.formtimelineline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.formtimelinecross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.formtimelineaxis span { position: absolute; inset-inline-start: 0; transform: translateY(-50%); font-size: .75rem; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.formtimelinedates span { position: absolute; top: calc(100% + 4px); font-size: .75rem; color: var(--muted); white-space: nowrap;
+  transform: translateX(-50%); unicode-bidi: isolate; }
+.formtimelinedates span.left { transform: none; }
+.formtimelinedates span.right { transform: translateX(-100%); }
+.formtimelinedot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface); transform: translate(-50%, -50%); pointer-events: none; }
+.formtimelinetip { position: absolute; top: -6px; padding: 4px 8px; border-radius: 6px; background: var(--ink, #111); color: var(--surface);
+  font-size: .8rem; white-space: nowrap; pointer-events: none; transform: translateY(-100%); unicode-bidi: isolate; }
+@media (max-width: 400px) { .formtimelinetip { white-space: normal; max-width: 100%; } }
+
+/* Data, a repeat's table: narrowing its rows to the open submission (ADR-362 §5.18). */
+.formonlyopen { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.formonlyopen .formswitch:has(input[aria-disabled="true"]) { color: var(--muted); cursor: default; }
+/* A repeat row's Sent is its submission's time: on a phone the answers have the width instead (UX review 47). */
+@media (max-width: 600px) { .formresults .formrepeatsent { display: none; } }
+
+/* A Location list's layer path in its panel wraps rather than running out of it (review 46). */
+.fdpair .hint, .fdpair code { overflow-wrap: anywhere; }
+
+/* Data's record panel, printed on its own (ADR-362 §5.19): the submission as the panel shows it, the app around it gone. */
+@media print {
+  html.printrecord body * { visibility: hidden; }
+  html.printrecord #formRecord, html.printrecord #formRecord * { visibility: visible; }
+  html.printrecord #formRecord { position: absolute; inset-inline-start: 0; top: 0; width: 100%; border: 0; box-shadow: none; }
+  html.printrecord #formRecord .formrecordbar, html.printrecord #formRecord .formrecordactions { display: none; }
+  html.printrecord .formrecordanswers dt, html.printrecord .formrecordanswers dd { break-inside: avoid; }
+}
+
+/* ---------------------------------------------------------------- a form's band (ADR-362 §5.21)
+   Survey123's website keeps a survey's name and its tabs in one coloured band across the top of every one of its pages;
+   a form's item page and its designer do the same here. The band is Studio's own colour, not the form's theme: the theme
+   is the page people fill in, and the designer's canvas shows it. The pair is 11.4:1 light and 12.0:1 dark; the resting tabs 8.2:1 and 8.6:1. */
+:root { --band: #123a6b; --band-ink: #ffffff; --band-soft: rgba(255, 255, 255, .82); --band-line: rgba(255, 255, 255, .55); }
+:root[data-theme="dark"] { --band: #16305a; --band-ink: #f1f5fb; --band-soft: rgba(241, 245, 251, .82); --band-line: rgba(241, 245, 251, .5); }
+
+#docPagehead.formband, #view-formdesign .fdbar {
+  background: var(--band); color: var(--band-ink); border: 0; border-radius: var(--round-lg); box-shadow: var(--lift);
+}
+#docPagehead.formband {
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "text tabs actions";
+  align-items: center; column-gap: var(--gap-5); row-gap: var(--gap-2); padding: 10px var(--gap-5);
+}
+#docPagehead.formband > #docThumb, #docPagehead.formband > .herotext p { display: none; }
+#docPagehead.formband > .herotext h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--band-ink); line-height: 1.3; }
+#docPagehead.formband > #docTabs { align-self: center; }
+#docPagehead.formband > #docActions { margin-inline-start: 0; }
+
+/* The tabs on the band: its ink, the chosen one ringed — the band has no underline to draw under it. */
+#docPagehead.formband #docTabs.segmented a, .formbandtabs a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; margin: 0; border: 1px solid transparent;
+  border-radius: 999px; color: var(--band-soft); background: none; font-size: var(--t-body); font-weight: 500;
+  text-decoration: none; box-shadow: none;
+}
+#docPagehead.formband #docTabs.segmented a:hover, .formbandtabs a:hover { color: var(--band-ink); background: rgba(255, 255, 255, .1); }
+#docPagehead.formband #docTabs.segmented a[aria-current], .formbandtabs a[aria-current] {
+  color: var(--band-ink); border-color: var(--band-ink); font-weight: 600; background: rgba(255, 255, 255, .06);
+}
+#docPagehead.formband a:focus-visible, #docPagehead.formband button:focus-visible, #docPagehead.formband summary:focus-visible,
+#view-formdesign .fdbar a:focus-visible, #view-formdesign .fdbar button:focus-visible {
+  outline: 2px solid var(--band-ink); outline-offset: 2px;
+}
+.formbandtabs { display: flex; flex-wrap: wrap; gap: 2px; }
+
+/* Buttons on the band: the first act white on the band's colour turned round, the rest outlined in its ink. */
+#docPagehead.formband #docActions > .primary, #docPagehead.formband #docActions > a.btn.primary,
+#view-formdesign .fdbar button.primary {
+  background: var(--band-ink); color: var(--band); border-color: var(--band-ink);
+}
+#docPagehead.formband #docActions > button:not(.primary), #docPagehead.formband #docActions > a.btn:not(.primary),
+#docPagehead.formband #docActions summary, #view-formdesign .fdbar button:not(.primary) {
+  background: transparent; color: var(--band-ink); border-color: var(--band-line);
+}
+#docPagehead.formband #docActions > button:not(.primary):hover, #docPagehead.formband #docActions summary:hover,
+#view-formdesign .fdbar button:not(.primary):not(:disabled):hover { background: rgba(255, 255, 255, .12); }
+#view-formdesign .fdbar button:disabled { opacity: .45; }
+/* More's dots are drawn by ::before in the page's ink (the item page's narrow layouts); on the band they take its ink. */
+:root #docPagehead.formband #docActions .itemmore > summary { color: var(--band-ink); border-color: var(--band-line); background: transparent; }
+:root #docPagehead.formband #docActions .itemmore > summary::before { color: var(--band-ink); }
+:root #docPagehead.formband #docActions .itemmore[open] > summary, :root #docPagehead.formband #docActions .itemmore > summary:hover {
+  background: rgba(255, 255, 255, .12);
+}
+/* Every tab of a form's page is as wide as Data's, so the band keeps one width as the tabs change (ADR-362 §5.21). */
+#app:has(> .view.on #docOverview[data-formtab]) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+:root[data-assistant="open"] #app:has(> .view.on #docOverview[data-formtab]) { margin-inline-end: min(420px, 100vw); }
+/* The designer's band holds its name, six tabs and five buttons in one row at 1440: below 1600 the buttons keep their
+   icons and their names go to the reader, as Survey123's do (the narrow phone rule already does this for Undo and Redo). */
+@media (max-width: 1599px) {
+  #view-formdesign .fdbar .fdhistword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #view-formdesign .fdbar .fdhist button, #view-formdesign .fdbar .fdpreviewopen { min-width: 36px; justify-content: center; padding-inline: 8px; }
+  #view-formdesign .fdbar .fdhist { margin-inline-end: 0; gap: 4px; }
+}
+#view-formdesign .fdbar button.primary:disabled { background: var(--band-line); color: var(--band); border-color: transparent; opacity: 1; }
+
+/* The designer's bar is the band: its name, the form's tabs with Design ringed, then Undo, Redo, Preview, Save and
+   Publish on its right, where Survey123 keeps them. The form's page is the Overview tab, so the Back link goes. */
+#view-formdesign .fdbar { padding: 10px var(--gap-5); gap: var(--gap-4); margin-bottom: var(--gap-3); row-gap: var(--gap-2); }
+#view-formdesign .fdbar h1 { color: var(--band-ink); font-weight: 600; }
+#view-formdesign .fdbar .fdback { display: none; }
+#view-formdesign .fdbar .fdstate { color: var(--band-soft); }
+#view-formdesign .fdbar .fdstate.dirty { color: #ffd48a; }
+
+@media (max-width: 1100px) {
+  #docPagehead.formband { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text actions" "tabs tabs"; }
+  #view-formdesign .fdbar .fill { display: none; }
+}
+@media (max-width: 720px) {
+  #docPagehead.formband { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "actions" "tabs"; border-radius: 0; }
+  #docPagehead.formband > #docActions { justify-content: flex-start; }
+  #docPagehead.formband > .navmenubtn { background: transparent; color: var(--band-ink); border-color: var(--band-line); }
+  .formbandtabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  #view-formdesign .fdbar { border-radius: 0; }
+}
+
+/* A period's own dates, beside its presets (ADR-362 §5.21): one row with them where it fits, and wrapping as a group. */
+.formperiod { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.formperioddates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.formperioddates[hidden] { display: none; }
+.formperioddates input[type="date"] { width: auto; min-width: 9.5rem; }
+.formperioddates .bad-inline:empty { display: none; }
+.formmetricsrange { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* UX review 49, 1 and 4: the band's tabs as a phone's menu are a white sheet in the page's own ink, not the band's. */
+:root #docPagehead.formband #docTabs.menuopen a, :root #view-formdesign .fdbar #fdBandTabs.menuopen a {
+  color: var(--ink); background: none; border: 0; border-radius: var(--round); min-height: 44px; padding: 0 12px;
+}
+:root #docPagehead.formband #docTabs.menuopen a[aria-current], :root #view-formdesign .fdbar #fdBandTabs.menuopen a[aria-current] {
+  background: var(--accent-soft); color: var(--accent-ink); font-weight: 600;
+}
+:root #docPagehead.formband #docTabs.menuopen a:focus-visible, :root #view-formdesign .fdbar #fdBandTabs.menuopen a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+#view-formdesign .fdbar > .navmenubtn { background: transparent; color: var(--band-ink); border-color: var(--band-line); }
+@media (max-width: 720px) {
+  #fdBandTabs[data-navmenu]:not(.menuopen) { display: none; }
+  #fdBandTabs[data-navmenu].menuopen {
+    display: flex; flex-direction: column; position: fixed; z-index: 950; width: 240px; max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 80px); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
+    background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--lift-2);
+  }
+  /* 9: the band keeps its corners on a phone, as the cards under it do, rather than square corners inside a margin. */
+  #docPagehead.formband, #view-formdesign .fdbar { border-radius: var(--round-lg); }
+}
+/* 3: the tabs come before the actions in the page as they do on the band, so the two-row layout reads the same way. */
+@media (max-width: 1100px) {
+  #docPagehead.formband { grid-template-areas: "text text" "tabs actions"; }
+}
+@media (max-width: 720px) {
+  #docPagehead.formband { grid-template-areas: "text" "tabs" "actions"; }
+}
+/* 5: the save state sits with Save inside the button group, so a wrapped band does not part them. */
+#view-formdesign .fdbar .fdacts > .fdstate { margin-inline-end: 4px; white-space: nowrap; }
+/* On a phone the band's actions wrap within it: with a change unsaved, Save and Publish ran 42 px past a 390 screen. */
+@media (max-width: 720px) {
+  #view-formdesign .fdbar .fdacts { flex-wrap: wrap; row-gap: 6px; max-width: 100%; margin-inline-start: 0; }
+  #view-formdesign .fdbar .fdacts > .fdstate { flex-basis: 100%; }
+}
+/* Disabled Undo and Redo on the band read as broken at .45 (UX review 49). */
+.formanalyzenav li.hint { list-style: none; margin-inline-start: -1.4em; }
+#view-formdesign .fdbar button:disabled { opacity: .6; }

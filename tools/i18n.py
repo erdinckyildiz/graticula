@@ -24,7 +24,8 @@ LOCALES = os.path.join(WWW, "locales")
 LANGUAGES = ["tr", "de", "es", "hi", "ar"]
 
 # Scripts that are a library's, not ours, and say nothing a reader sees in our words.
-SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js"}
+# forms/api.js runs on another site's page, which loads no locale: its few words are for that site's developer.
+SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js", "api.js"}
 SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
 ATTRIBUTES = ("title", "placeholder", "aria-label", "alt", "aria-roledescription", "label")
 
@@ -111,6 +112,19 @@ def js_literals(source):
     def regex_allowed():
         return last_sig == "" or last_sig in "(,=:[!&|?{};+-*%<>~^" or last_sig in ("return", "typeof", "case", "do", "else", "in", "of", "void", "new", "delete", "throw")
 
+    def skip_regex(k):
+        """From the / that opens a regular expression, the index just past it and its flags."""
+        k += 1; in_class = False
+        while k < n and source[k] != "\n":
+            if source[k] == "\\": k += 2; continue
+            if source[k] == "[": in_class = True
+            elif source[k] == "]": in_class = False
+            elif source[k] == "/" and not in_class: break
+            k += 1
+        k += 1
+        while k < n and source[k].isalpha(): k += 1
+        return k
+
     def read_template(start):
         nonlocal line
         j = start + 1
@@ -135,27 +149,35 @@ def js_literals(source):
     def read_expression(j):
         """Reads to the } that closes a ${, returning nested literals found inside."""
         nonlocal line
-        depth, inner = 1, []
+        depth, inner, sig = 1, [], ""
         while j < n:
             ch = source[j]
             if ch == "\n":
                 line += 1; j += 1; continue
+            if ch in " \t\r":
+                j += 1; continue
             if ch in "\"'":
-                k, text = read_string(j); inner.append((line, [text])); j = k; continue
+                k, text = read_string(j); inner.append((line, [text])); j = k; sig = "str"; continue
             if ch == "`":
                 start_line = line
-                k, parts = read_template(j); inner.append((start_line, parts)); j = k; continue
+                k, parts = read_template(j); inner.append((start_line, parts)); j = k; sig = "str"; continue
             if ch == "/" and j + 1 < n and source[j + 1] == "/":
                 while j < n and source[j] != "\n": j += 1
                 continue
             if ch == "/" and j + 1 < n and source[j + 1] == "*":
                 k = source.find("*/", j + 2); k = n if k < 0 else k + 2
                 line += source.count("\n", j, k); j = k; continue
+            if ch == "/" and (sig == "" or sig in "(,=:[!&|?{};+-*%<>~^" or sig in ("return", "typeof", "case", "in", "of", "void", "new")):
+                j = skip_regex(j); sig = "re"; continue
+            if ch.isalnum() or ch in "_$":
+                k = j
+                while k < n and (source[k].isalnum() or source[k] in "_$"): k += 1
+                sig = source[j:k]; j = k; continue
             if ch == "{": depth += 1
             elif ch == "}":
                 depth -= 1
                 if depth == 0: return j + 1, inner
-            j += 1
+            sig = ch; j += 1
         return j, inner
 
     def read_string(j):
@@ -191,15 +213,7 @@ def js_literals(source):
             k, parts = read_template(i)
             out.append((start_line, parts, i, k)); i = k; last_sig = "str"; continue
         if ch == "/" and regex_allowed():
-            k = i + 1; in_class = False
-            while k < n and source[k] != "\n":
-                if source[k] == "\\": k += 2; continue
-                if source[k] == "[": in_class = True
-                elif source[k] == "]": in_class = False
-                elif source[k] == "/" and not in_class: break
-                k += 1
-            i = k + 1
-            while i < n and source[i].isalpha(): i += 1
+            i = skip_regex(i)
             last_sig = "re"; continue
         if ch.isalnum() or ch in "_$":
             k = i
@@ -274,6 +288,15 @@ def from_scripts(catalog):
             with open(path, encoding="utf-8") as f:
                 source = f.read()
             literals = js_literals(source)
+            # A literal that holds a line starting a doc comment or a function is this reader lost, not a page. Until
+            # 2026-12-18 the reader of ${...} knew no regular expressions, and `/'/g`, `/"/g` or `/\//g` inside a
+            # template sent it into a string that never closed: the last 2,465 lines of console.js were read as one
+            # template, and 127 sentences — folders, backups, reports, the Inbox — never reached the catalog; three
+            # other files lost smaller runs. Stop rather than drop words quietly.
+            for line, _, start, end in literals:
+                if re.search(r"\n(/\*\*|function |async function )", source[start:end]):
+                    raise SystemExit(f"{rel}:{line}: a literal here runs over a doc comment or a function, so this reader "
+                                     "lost its place — usually a regular expression it took for something else.")
             queue = [(line, parts) for line, parts, _, _ in literals]
             # 'Page ' + n + ' of ' + total is one sentence: literals joined by + around simple values are a pattern too.
             k = 0

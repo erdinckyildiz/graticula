@@ -32,7 +32,8 @@
   var NUMBER_SAMPLES = { comma: "1,234.5", dot: "1.234,5", space: "1 234,5" };
   // The browser's own, kept before numbersInStyle changes it, so the default option can show what it writes.
   var ownNumber = Number.prototype.toLocaleString;
-  var ATTRIBUTES = ["title", "placeholder", "aria-label", "alt", "aria-roledescription", "label"];
+  // aria-valuetext too: a slider's value is said in words, and they are the page's (ADR-361 review 15).
+  var ATTRIBUTES = ["title", "placeholder", "aria-label", "alt", "aria-roledescription", "label", "aria-valuetext"];
   // Drawn by a style sheet's content: attr(…), and matched by its selectors in English: the translation is written
   // to data-…-t beside it, which the sheets prefer when it is there (console.css, 2026-12-13).
   var DRAWN = ["data-l", "data-label", "data-note"];
@@ -49,12 +50,16 @@
     };
   })();
 
-  /** The language this page is in: the stored choice, the organization's, the browser's first one Graticula has, or English. */
+  /**
+   * The language this page is in: the organization's when it has set one, else the reader's choice kept in this browser,
+   * else the browser's first one Graticula has, else English. The organization's comes first by the owner's decision of
+   * 2026-12-16 ("genel ayarlarda dil ne ise o olacak"), which reversed ADR-351's order.
+   */
   function choose() {
+    if (ORG.language) return ORG.language;
     var kept = null;
     try { kept = root.localStorage && root.localStorage.getItem(STORE); } catch (e) { kept = null; }
     if (kept && LANGUAGES[kept]) return kept;
-    if (ORG.language) return ORG.language;
     var said = (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
     for (var i = 0; i < said.length; i++) {
       var code = String(said[i] || "").toLowerCase().split("-")[0];
@@ -377,18 +382,19 @@
     }
     for (var i = 0; i < document.styleSheets.length; i++) {
       var sheet = document.styleSheets[i];
-      if (sheet.ownerNode && sheet.ownerNode.id === "graticula-i18n-sheet") continue;
       try { walk(sheet.cssRules, ""); } catch (e) { /* a sheet from elsewhere does not let us read it */ }
     }
-    var mine = document.getElementById("graticula-i18n-sheet");
-    if (!mine) {
-      mine = document.createElement("style");
-      mine.id = "graticula-i18n-sheet";
-      mine.setAttribute("translate", "no");
-    }
-    mine.textContent = css.join("\n");
-    (document.head || document.documentElement).appendChild(mine);
+    // A constructed sheet, adopted after the page's own. A <style> element written here is inline style, which the
+    // pages' Content-Security-Policy refuses, so in every language but English these words stayed English (UX review
+    // 48). A constructed sheet is not in document.styleSheets, so the walk above never reads its own output back.
+    if (typeof CSSStyleSheet !== "function" || !("adoptedStyleSheets" in document)) return;
+    try {
+      if (!ownSheet) ownSheet = new CSSStyleSheet();
+      ownSheet.replaceSync(css.join("\n"));
+      if (document.adoptedStyleSheets.indexOf(ownSheet) < 0) document.adoptedStyleSheets = document.adoptedStyleSheets.concat([ownSheet]);
+    } catch (e) { /* a browser that cannot build one keeps the sheets' own words */ }
   }
+  var ownSheet = null;
 
   // A dialog the browser draws says the page's words too.
   function wrapDialogs() {
@@ -473,7 +479,12 @@
         select.appendChild(option);
       }
       select.value = chosen();
-      committed(select, setLanguage);
+      // The organization has chosen: the select shows its language and cannot be changed (owner, 2026-12-16).
+      if (ORG.language) {
+        auto.textContent = t("Set by the organization ({0})", LANGUAGES[ORG.language]);
+        select.value = "auto";
+        select.disabled = true;
+      } else committed(select, setLanguage);
     }
     var numberPickers = document.querySelectorAll("select[data-number-pick]");
     for (var n = 0; n < numberPickers.length; n++) {

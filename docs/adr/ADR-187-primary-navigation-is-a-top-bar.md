@@ -9,6 +9,8 @@
 | **Supersedes** | — |
 | **Superseded by** | [ADR-189](ADR-189-studio-holds-the-organization-and-server-the-engine.md) in part, 2026-10-17: Server has three tabs (Security went to Studio's Organization) and Studio's are Content, Map, Groups, Organization; [ADR-221](ADR-221-the-system-administrator-has-a-surface-of-their-own.md) in part, 2026-10-26: the machine's screens leave Server for `/system/` |
 
+> **Amended 2026-12-16 by [ADR-360](ADR-360-studio-takes-portals-shape-in-its-own-look.md).** Studio's bar has a sixth entry, *Home*, first, and Studio opens on it.
+
 > Status values: `DRAFT`, `REQUIRES PROTOTYPE`, `REQUIRES BENCHMARK`,
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.

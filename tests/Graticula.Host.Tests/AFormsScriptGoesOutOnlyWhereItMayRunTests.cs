@@ -160,6 +160,9 @@ public sealed class AFormsScriptGoesOutOnlyWhereItMayRunTests(OneStartedNode sta
 
         using HttpResponseMessage page = await Node.Http.GetAsync("/forms/fill.html");
         Assert.Contains("frame-src 'self';", page.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
-        Assert.Equal("DENY", page.Headers.GetValues("X-Frame-Options").Single());
+        // ADR-361 §5.34: a form's own page is framed by this origin's experiences (a Survey123 widget), and by no other site
+        // the operator has not named.
+        Assert.Equal("SAMEORIGIN", page.Headers.GetValues("X-Frame-Options").Single());
+        Assert.Contains("frame-ancestors 'self';", page.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
     }
 }

@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(156);
+    public static SchemaVersion ComponentSchemaVersion => new(157);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -184,6 +184,7 @@ public static class PlatformMigrations
         ASignInsAccessTokensGoWithItV154,
         TheBuiltInRolesUseTheAssistantV155,
         TheAssistantsTokensAreCountedV156,
+        GraticulaFormsSignsInV157,
     ]);
 
     /// <summary>
@@ -813,6 +814,26 @@ public static class PlatformMigrations
           from role r
          where r.name in ('data_editor', 'user', 'publisher', 'administrator') and r.tenant_id is null
         on conflict do nothing
+        """);
+
+    /// <summary>
+    /// Graticula Forms for Android signs in as a built-in app — ADR-363 §5.3, as Field Maps does through migration 30s' row.
+    /// </summary>
+    /// <remarks>
+    /// One row in the default organisation, which every organisation reads as it reads Pro's and Field Maps' (migration 115),
+    /// whose only redirect is the app's own scheme. Since migration 153 the key is <c>(tenant_id, client_id)</c>, so the
+    /// insert names the default organisation and skips itself when any organisation already holds the id — the trigger of
+    /// 153 would refuse a built-in id that another organisation registered first, and a store that did so keeps its own app.
+    /// <b>Expand</b>: a row an older node lists as one more built-in app.
+    /// </remarks>
+    private static Migration GraticulaFormsSignsInV157 => Migration.Expand(
+        new SchemaVersion(157),
+        "Graticula Forms for Android signs in as a built-in app (ADR-363).",
+
+        """
+        insert into oauth_app (tenant_id, client_id, title, redirect_uris, builtin)
+        select '10000000-0000-0000-0000-000000000001', 'graticula-forms', 'Graticula Forms', array['graticula-forms://auth/'], true
+        where not exists (select 1 from oauth_app where client_id = 'graticula-forms')
         """);
 
     /// <summary>

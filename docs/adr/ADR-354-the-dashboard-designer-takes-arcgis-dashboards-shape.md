@@ -103,10 +103,17 @@ saved JSON.
 4. **A strip on each widget**, in its top far corner. It shows on hover, on focus or when the widget is selected.
    Otherwise it is transparent and takes no clicks, but Tab still reaches it. It is absent while adding or moving. A
    selector's control fills its frame, so its strip goes outside the control: under a header selector, and above a
-   side-panel selector, which is given room for it. It holds Move, Configure, Duplicate and Delete. Move works by
+   side-panel selector, which is given room for it. It holds Move, Configure, Duplicate and Delete. ~~Move works by
    dragging with a mouse, by dragging with a finger (the page scrolls when the finger is near its top or bottom
-   edge), or by Enter and then a + target from the keyboard; Escape cancels. The last delete can be undone from the status message. A double click
-   also opens Configure.
+   edge), or by Enter and then a + target from the keyboard; Escape cancels.~~ **Changed 2026-12-16 by the owner:**
+   *"mantık olarak doğru da böyle olmaz. ben kartları drag drop yapmak, resize etmek istiyorum. o + işi mantıklı değil.
+   anlaşılmıyor da"*. A widget is picked up by its body with a mouse or a pen (not on a control or a map), or by Move
+   with any pointer; while it is dragged, a shade with a sentence covers the half of the widget under the pointer where
+   it will dock, as ArcGIS Dashboards docks a dragged element, and no + is drawn. Move by keyboard opens a dialog —
+   Where (above, below, left of, right of) and Next to (a widget). **The line between two widgets of a row or a column
+   resizes them** by dragging, or by the arrow keys two hundredths at a time (`role=separator`); it is not drawn on a
+   phone, where widgets stack. While adding, a widget's + places show only on the widget under the pointer or holding
+   the focus. The last delete can be undone from the status message. A double click also opens Configure.
 5. **Configure is a dialog.** It has a section nav (Data, Chart or Appearance, Series, General, Actions, Layout), the
    settings, and a live preview of the widget, with Cancel, Done and Delete widget. Cancel restores the dashboard
    exactly as it was before the dialog opened.
@@ -168,7 +175,7 @@ pane, the selected widget and an open dialog's snapshot live in the page and are
 **Depends on**: [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md) (the runtime and the format the designer
 writes), [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) (Dashboards as an app).
 
-**Depended on by**: —
+**Depended on by**: [ADR-356](ADR-356-the-dashboard-builder-takes-arcgis-dashboards-controls.md).
 
 ## 9. Revisit triggers
 

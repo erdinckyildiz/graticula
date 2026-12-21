@@ -24,6 +24,7 @@
 
 <!-- The remembered theme, set before the first paint exactly as the console sets it (ADR-187 step 4). -->
 <script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
 <link rel="stylesheet" href="ol.css">
 <link rel="stylesheet" href="webmap-form.css">
 <link rel="stylesheet" href="webmap-popup.css">
@@ -48,7 +49,7 @@
     --lift: 0 1px 2px rgba(16, 24, 38, .05); --float: 0 8px 24px -12px rgba(16, 24, 38, .35);
     --round: 5px; --round-lg: 8px;
     --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", "IBM Plex Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
     --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink);
     --ol-subtle-foreground-color: var(--muted); --ol-subtle-background-color: transparent;
@@ -224,7 +225,7 @@
     padding-block: 6px; padding-inline: 30px 8px; position: relative; }
   .said.cvwarn:not(.on) { min-height: 0; margin: 0; padding: 0; border: 0; background: none; }
   .said.cvwarn.on::before { content: "!" / ""; position: absolute; inset-inline-start: 8px; top: 7px; width: 16px; height: 16px;
-    border-radius: 50%; background: var(--warn); color: var(--surface); font: 700 11px/16px system-ui, sans-serif;
+    border-radius: 50%; background: var(--warn); color: var(--surface); font: 700 11px/16px var(--sans);
     text-align: center; }
   .said.cvwarn .cvlead b { color: var(--warn); }
   .said.cvwarn .cvmore:not(:empty) { display: block; margin-top: 2px; }
@@ -244,7 +245,7 @@
     padding-inline-end: 20px; }
   #tableGrid td.celledit[data-cv]::after { content: "!" / ""; position: absolute; inset-inline-end: 3px; top: 50%; margin-top: -7px;
     width: 14px; height: 14px; border-radius: 50%; background: var(--warn); color: var(--surface);
-    font: 700 10px/14px system-ui, sans-serif; text-align: center; pointer-events: none; }
+    font: 700 10px/14px var(--sans); text-align: center; pointer-events: none; }
   #tableGrid option[data-cv-state] { color: var(--muted); }
   /* A narrowed cell's list is as wide as its longest value, and the table scrolls rather than clip it (N2). */
   #tableGrid select[data-cell] { min-width: max-content; }

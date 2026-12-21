@@ -1,0 +1,917 @@
+# ADR-361 — Studio runs and builds Web Experience items: its own runtime and builder, whose format is the item's JSON
+
+| | |
+|---|---|
+| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Confidence** | `LOW` — the storage shape was read from nine real items on an ArcGIS Enterprise 2025.2 portal and the layout and widget shapes from two of them and from the seventy app templates Experience Builder Developer Edition 1.17 ships (§4). Nothing has been drawn yet, and no experience made here has been opened by ArcGIS |
+| **Decided** | 2026-12-16, **by owner decision.** Asked why Studio has no Experience Builder, and then how Portal's works, the owner was offered three ways to give Portal's experience here: (1) our own builder and runtime that read and write Experience Builder's format, as ADR-320 did for Dashboards; (2) host the customer-installed Developer Edition next to the server and open it from Studio's app launcher; (3) a simple app builder of our own with no compatibility. The owner answered *"1"*. **That the format is Experience Builder's and that Studio both runs and builds it is the owner's. The recommendation the owner answered under — start with the 10–15 most-used widgets rather than all of them — and every other point in §5 marked `INFERRED`, is this ADR's.** |
+| **Supersedes** | — (amends [ADR-264](ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md) §3.3 for the `Web Experience` type; leaves [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) standing) |
+| **Superseded by** | — |
+
+> Status values: `DRAFT`, `REQUIRES PROTOTYPE`, `REQUIRES BENCHMARK`,
+> `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
+> Confidence: `HIGH`, `MEDIUM`, `LOW`.
+
+---
+
+## 1. Context
+
+[ADR-264](ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md) keeps a `Web Experience` item and its
+resources, and §3.3 says **kept, not run**. [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md)
+then gave a customer Experience Builder by another road: Esri's Developer Edition, downloaded and installed by the
+customer, signs in to this portal and builds on its maps and layers. Its §2 Alternative A named the cost — *"a GIS analyst
+used to Content › Create app › Experience Builder in Portal gets a terminal"* — and its Alternative B, our own runtime,
+was not chosen because Experience Builder has some seventy widgets.
+
+On 2026-12-16 the owner asked why Studio has no Experience Builder. In Portal it is part of the product: a builder served
+by the portal itself, an item written on the first save, a draft and a published configuration kept apart, and an app
+opened at an address under the portal. Studio's app launcher points at a deployment page instead
+([ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1). The owner chose to close that gap the way ADR-320 closed
+it for Dashboards.
+
+The Experience Builder app is Esri's and the copy inside ArcGIS Enterprise is not redistributable; the Developer Edition
+is licensed to the customer who downloads it, not to this project. Its configuration format is not published as a
+specification. What is public is what the builder does, on doc.arcgis.com and developers.arcgis.com, and what is
+observable is the JSON a `Web Experience` item carries. That is the position ADR-288 and ADR-320 were in, and it is
+answered the same way: read real items, write a specification in our own words, build from it, test against the real
+client.
+
+## 2. Alternatives considered
+
+### Alternative A — Our own runtime and builder; the format is the item's JSON *(chosen, by owner decision)*
+
+**Argument for.** An experience made in Portal and moved here opens here, and one made here opens in Portal's Experience
+Builder. The analyst's path is Portal's: Content, Create app, a builder in the browser, Save, Publish. No install.
+
+**Argument against.** The format is large and Esri moves it with every release (`exbVersion` 1.3 to 1.17 in the items
+read, §4). Seventy widgets, five layout kinds, three screen sizes, pages, views, sections, dialogs, a header and footer,
+themes, and a message-and-action system between widgets. Every widget drawn here is a reimplementation that will differ
+from Esri's in details a user sees.
+
+### Alternative B — Host the Developer Edition and open it from Studio
+
+**Argument for.** Esri's own builder, every widget. The server-side work is done (ADR-321).
+
+**Argument against.** The customer still installs Node and the Developer Edition, and the experience it publishes is not
+an item here (ADR-321 §5.4). The owner did not choose it.
+
+### Alternative C — A simple app builder of our own, no compatibility
+
+**Argument for.** Smallest; its format is ours to keep stable.
+
+**Argument against.** An organisation's existing experiences do not open, and the format is one nobody else reads. The
+owner did not choose it.
+
+## 3. Counterarguments to the preferred option
+
+- **"Seventy widgets is the same objection ADR-321 accepted a month ago."** It is, and the answer is a subset rather
+  than a rebuttal: §5.4 starts with the widgets real templates use most, draws the rest as a named box, and keeps their
+  configuration untouched so that a save here does not damage what Portal made. A partial runtime that says what it does
+  not draw is honest; one that drops what it does not understand is not.
+- **"A builder that can write the format can write it wrong, and Portal will open it wrong."** Yes. Condition 3 is that
+  Portal's Experience Builder opens what Studio saved, measured on the QA portal, before this ADR leaves `WITH
+  CONDITIONS`.
+- **"This is Tier 1 work on someone else's format."** It is, as ADR-320 was. Nothing of Esri's is shipped: the
+  templates are read as data, as the Dashboards items were; the builder's JavaScript is not read (§5.8).
+
+## 4. Evidence
+
+| Claim | Evidence | Source |
+|---|---|---|
+| A Web Experience's draft is the item resource `config/config.json`; until it is published the item's data is `{"__not_publish": true}` | Nine `Web Experience` items, eight with `status: Draft` in `typeKeywords`, each with `config/config.json` among its resources and `__not_publish` as the only data key | ArcGIS Enterprise 2025.2 QA portal, read 2026-12-16 |
+| Publishing writes the configuration as the item's data and marks the item | The one published item's data has the full configuration (`pages`, `layouts`, `widgets`, `dataSources` …) and its keywords carry `status: Published` and `publishVersion:1.10.0` | Same |
+| A configuration's top-level keys | `pages`, `layouts`, `exbVersion`, `mainSizeMode`, `theme`, `forBuilderAttributes`, `template`, `widgets`, `widgetsManifest`, `views`, `sections`, `dialogs`, `messageConfigs` in all 70 templates; `pageStructure`, `header`, `footer`, `dataSources`, `screenGroups`, `screens` in some | Developer Edition 1.17 app templates; the two QA items |
+| Layout kinds by frequency | `FIXED` 2,328, `ROW` 1,047, `COLUMN` 688, `FLOW` 107, `GRID` 57, `FLEX_ROW` 12, `ACCORDION` 6 | Same 70 templates |
+| Widgets by frequency | text 1,484; row 1,047; column 673; image 664; fixed 346; button 343; card 189; divider 129; map 67; chart 57; sidebar 47; bookmark, share 40; navigator 40; menu 39; table, list 27; grid 21; controller 18; search 13; legend 13; filter 12; map-layers 12 … | Same |
+| A FIXED layout places by percentages; ROW by a 12-column span; COLUMN stacks | `bbox` with `left/right/top/bottom/width/height` as `%` in FIXED; `{"left":0,"width":9,"height":"400px"}` in a ROW; `width`/`height` in px in a COLUMN | QA item `accd12d4…` (template *monitor*, 1.15.0) |
+| A page keeps one layout per screen size | `"layout": {"LARGE": "layout_0", "MEDIUM": "layout_51", "SMALL": "layout_73"}` | Same |
+| A map's data source names a portal item | `{"type":"WEB_MAP","itemId":"2b48…","portalUrl":"https://…/portal"}`; a layer inside it is addressed as `dataSource_1-<layer id>` | Same |
+
+## 5. Decision
+
+Studio runs and builds `Web Experience` items. The format is the item's JSON as ArcGIS writes it; the specification is
+written in our own words in [web-experience-format.md](../research/web-experience-format.md) from the items and templates
+read in §4, and grows as each widget is built.
+
+1. **Storage is Portal's.** *(Owner's, by choosing the format.)* The builder saves the draft to the item resource
+   `config/config.json`. Publish writes the same configuration as the item's data and sets `status: Published` and
+   `publishVersion:<v>` in `typeKeywords`; an unpublished item's data is `{"__not_publish": true}`. A new item is
+   created by New item › *Experience* with that data and the type keywords ArcGIS gives one (§4); the builder's first
+   Save adds the draft resource and later ones replace it. Publish saves the draft, writes it as the item's data, and
+   replaces only the `status:` and `publishVersion:` keywords, keeping every other one *(INFERRED (k))*.
+2. **The runtime is at `/studio/experience.html?id=<item>`** *(INFERRED (a))* and draws the published configuration;
+   with `draft=true`, to someone who may edit the item, it draws the draft. Sharing is the item's (ADR-264).
+3. **The builder is the same page in edit mode** *(INFERRED (b))*, as the dashboard designer is
+   ([ADR-354](ADR-354-the-dashboard-designer-takes-arcgis-dashboards-shape.md)): a widget panel, the page, and the
+   selected widget's settings. A widget is dragged in and moved by dragging; in a `FIXED` layout it is resized by its
+   corners and edges; in a `ROW` by its span. The owner's words on the dashboard designer the same day — *"ben kartları
+   drag drop yapmak, resize etmek istiyorum. o + işi mantıklı değil"* — are taken as applying here too *(INFERRED (c))*.
+   **The first version is narrower, and says so:** it edited the `LARGE` layout only — medium screens and phones are
+   §5.14 since 2026-12-16 — and places, moves and resizes only
+   on a `FIXED` layout — a widget in a `ROW` or `COLUMN` is chosen and set but not dragged, and a `ROW`'s span is not
+   yet changed by the builder (§8). Pages and windows are §5.13. A widget added by a click goes to the first place on the page it overlaps nothing
+   *(INFERRED (j))*; one dragged in goes where it is dropped. Keys do what the pointer does: arrows move by 1% (Shift,
+   5%), Ctrl and an arrow resize, Delete removes. A new widget's name and first text are written in the author's
+   language, as Portal's builder writes them *(INFERRED (i))*. Where the Embed widget keeps its address was not observed
+   in any item or template; the builder writes it as `staticUrl` *(INFERRED (h))*, and condition 3 is where that is
+   found right or wrong.
+4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
+   §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), the **widget controller** (§5.17) the **basemap gallery** (§5.18), **coordinates** (§5.19) and **feature info** (§5.20); and on 2026-12-18 **Survey123** (§5.34). Every other widget is drawn as a
+   named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
+   — so that Studio's save does not lose what Portal made.
+5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
+   a page has no layout for the size *(INFERRED (e); the widths are measured from Portal before condition 2)*. A phone
+   with no layout of its own is the exception: a `FIXED` layout is read one widget under another, each the full width,
+   rather than shrunk to the phone's width until nothing in it can be read *(INFERRED (g); measured 2026-12-16 on the
+   fixture, where the shrunk layout put a legend in a 120 px column)*. The order cuts the page into columns where a gap
+   runs from top to bottom and into rows where none does, so a column is read to its end before the next: first written
+   as *by top edge, then left*, which put a side column's filter and Select between a map and the table under it, 570 px
+   from the rows they changed (second ux review, 2026-12-16). A widget holding text or a control is as tall as what it
+   holds; any other keeps its height.
+6. **Data.** The map, table, list and chart are drawn by the dashboard runtime ([ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md)), from a dashboard written in memory of
+   the experience's widgets, each keeping its id; the legend, layer list, bookmarks and search are that map's own panels.
+   One copy of that code, not a second. A `WEB_MAP` data source opens through Studio's map code; a layer in it is addressed by
+   `<dataSource>-<layer id>` as §4 shows. A data source whose `portalUrl` is another portal is read from this one by item
+   id *(INFERRED (f): an experience moved here usually brought its maps with it)*.
+7. **ADR-321 stands.** The Developer Edition remains the road to every widget this runtime does not draw.
+8. **Clean room.** The templates and items are read as data. The builder's and widgets' JavaScript — in Portal and in
+   the Developer Edition — is not read, and no template is shipped.
+9. **The app launcher's *Experience Builder* opens this builder** instead of the deployment page, and
+   [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1 is amended with it: it opens `/studio/experiences`, a
+   third gallery beside Forms and Dashboards (*My experiences*, *Shared with me*, *New experience*), whose cards open the
+   runtime and the builder. New item has an *Experience* tile, and an experience's item page has *Open experience* and,
+   for someone who may edit it, *Edit experience*. The deployment page (ADR-321) is reached from `docs/deployment.md`
+   §9; the builder does not link to it yet (§8).
+10. **Choosing in one widget changes another.** *(Added 2026-12-16.)* A table, list or chart's selection is written as
+    the format writes it — one `DATA_RECORDS_SELECTION_CHANGE` message of that widget in `messageConfigs`, with one
+    action per target (format §6) — and the runtime reads it into the dashboard runtime's own `selectionChanged` events,
+    so the zoom, pan, flash and filter are ADR-320's, not a second copy. The builder offers it in the widget's settings
+    under *When something is chosen in it*: for each map, *stays where it is*, *zooms to it*, *pans to it* or *flashes
+    it*, and *shows only what is chosen*; for each other table, list or chart, *filters it* *(INFERRED (l): one choice of
+    movement per map, because Portal's builder lets an author add several and the runtime can do only one at a time)*.
+    Actions of other names in the same message — Portal's *show on map*, a sidebar's open and toggle — are kept as they
+    came and not offered. **What is not done:** a map's own selection (clicking a feature) as a message, `BUTTON_CLICK`
+    and `VIEW_CHANGE` messages, a filter's own SQL on the action (`sqlExprObj` is written `null`), and Portal's implicit
+    behaviour, if it has one, when an experience has no message at all — Studio's runtime then does nothing
+    *(INFERRED (m): only what the configuration says; nothing in the nine QA items or the templates shows the implicit
+    case either way)*.
+11. **Filter widget.** *(Added 2026-12-16.)* Drawn as a switch for each filter (`triggerType: TOGGLE`, the default);
+    a filter that is on narrows every map layer, table, list and chart reading its layer, through the dashboard runtime's
+    filter actions, as a selection does (§5.10) — the filter becomes a source of the runtime that nothing draws. Filters
+    on one layer join as the widget's `logicalOperator` says. The builder adds the widget and its filters: a name, a
+    layer, one condition on one text or number field (*is equal to*, *is not*, *contains the text*; *is at least*, *is at
+    most*), and whether it is on when the experience opens. **The filter item's shape is INFERRED (n):** no item or
+    template read had one (format §5.3), so the builder writes the public API reference's SQL expression, and Portal's
+    builder reading Studio's filter is condition 3's to measure. **Not done:** a filter the reader fills in (a value asked
+    when it is turned on), dates, more than one clause from Studio's builder, the other trigger types and arrangements
+    (drawn as switches), and a filter on a layer that no widget on the page reads, which filters nothing.
+12. **Select widget.** *(Added 2026-12-16.)* Drawn beside the map it follows, with its layers and how many features of
+    each are selected: *Select by rectangle* draws on the map, *Select what is in view* selects what the map shows —
+    the way without a drag (WCAG 2.5.7) — and *Clear selection* lets go. The selection is outlined on the map and shared
+    with every table and list reading the same layer, which shows the rows as selected, as Experience Builder shares a
+    selection across the widgets of one data source. It does **not** do what its own selection does (§5.10): a table
+    set to zoom to its selection zoomed the map after every Select, so *Select what is in view* pressed twice selected 14
+    and then 11 (second ux review). A row picked in the table still does. It narrows nothing
+    by itself. Every layer of the map is selectable while `mapInfo` is empty *(INFERRED (o); format §5.4)*. **Not done:**
+    selecting by attributes, by another layer's shapes (`spatialSelection`), shapes other than the rectangle, and
+    features the map has not drawn — the selection is of what the map holds, not a query of the whole layer.
+13. **Pages, windows and the menu.** *(Added 2026-12-16.)* The builder lists the pages and the windows under Insert, and
+    edits one at a time: a page as before, a window at its own size in the middle of the canvas. *Add a page* and *Add a
+    window* make one with its own empty `FIXED` layout (format §3, §3.1); with nothing chosen, Settings is the page's —
+    its name, whether it is the one the experience opens on, whether a menu lists it, Remove — or the window's — its
+    name, width and height, whether it opens with the experience, whether it covers the page, Remove. A page or a window
+    removed takes its widgets with it; a link to it is left, and the reader's page draws it as no link. A button opens a
+    web address, a page or a window. The reader's page opens a window as a dialog — modal when it covers the page, beside
+    what opened it when it is anchored — closed by ×, Escape or, when it says so, a click outside it, the focus going back
+    to what opened it; the first window that opens with the experience opens once a visit. The Menu widget lists the
+    pages a menu lists, the one shown marked current. Two shapes are Studio's own: the menu's `type` *(INFERRED (p): every
+    menu is drawn as a row of links; the one template menu was a drawer)* and a window's `label` *(INFERRED (q): no window
+    read had a name)*. **Not done:** views and sections, a page in a folder of `pageStructure`, anchoring a window from the
+    builder, a window's position other than the middle, its `MEDIUM` and `SMALL` sizes, *confirm before closing*, and an
+    image or text that opens a window.
+14. **Medium screens and phones.** *(Added 2026-12-16.)* The builder's bar chooses the size edited — *Large*, *Medium*,
+    *Phone* — and the canvas takes that width (820 and 390 px). A size with no layout of its own shows the one it follows,
+    as the reader's page would (a phone's read top to bottom, §5.5), and its widgets can be chosen and set but not moved;
+    the page's settings say so and offer *Give this size its own layout*, which copies the layout it follows into the
+    page's `layout[<size>]`, the same widgets where they were. From then on the size is placed on its own: a move there
+    moves nothing at another size, and a widget added there is placed only there *(INFERRED (r): Portal's builder was not
+    watched doing either)*. *Follow the larger layout again* removes the size's layout and every widget placed only in
+    it. Removing a widget removes it at every size. **Not done:** a layout of its own for a widget that holds others (a
+    row, a column, a sidebar, which keep their large layout at every size), a window's sizes, and putting back at one
+    size a widget removed there only — the builder has no *remove at this size*.
+15. **Sections, views and the navigator.** *(Added 2026-12-17, the first of the widgets the owner asked for that night:
+    *"eksik bileşenleri de koymaya başla"*, in the order of how many templates use them — format §5.) A section is a
+    place on a page that shows one of its views, each a layout of its own (format §3.2). The reader's page draws every
+    view of it once and shows one, so a map or a selection in a view keeps its state when the reader comes back; arrows
+    at its sides and dots along its bottom change the view when the section says so, round from the last to the first,
+    and so do a **Navigator** — a button for each view, or Previous and Next with where the section is (format §5.6) — and
+    a link to a view, which is an address (`#page=…&view=…`) so that it is a link and not a script. Every change is
+    announced (WCAG 4.1.3). Sections and views carry no name in any template; Studio writes `label` on both and names one
+    without it by its place *(INFERRED (s))*. A navigator shows its section's views in order; one that lists fewer
+    under a `type` other than `AUTO` shows those *(INFERRED (t): every observed one is `AUTO`)*. In the builder a
+    section is chosen, moved, resized, stacked and removed as a widget is, though it is not one: its settings list its
+    views, each opened to edit what is in it — the canvas shows that view alone at the section's size, as a window is
+    edited — and *Add a view* adds one; removing a section removes its views and what was in them, and a section no
+    layout places any more goes the same way. A button may open a view of a section on its page. **Not done:**
+    `transition` and `autoPlay` (a view that changes by itself needs a pause the format does not carry, WCAG 2.2.2), a
+    view's own `MEDIUM` and `SMALL` layouts in the builder (the reader's page uses them when they exist), a view's
+    background image, and a navigator's icons and `variant` styles.
+16. **Card and Share, and what a widget holds.** *(Added 2026-12-17.)* A **Card** (format §5.7) is a frame with a layout
+    of its own; when its pointed-at state is on, a second layout replaces the first while it is pointed at **or has the
+    focus**, so a keyboard reaches what a pointer does. Its link — a page, a view, a window, an address — makes the whole
+    card one link, unless the card holds a control or a link of its own, which a link cannot hold: then the link is kept
+    in the configuration and not drawn. **Share** (format §5.8) copies the reader's address (into a box to copy by hand
+    where the browser refuses), writes an email, opens the four sites' public share addresses in a new tab, and gives a
+    QR code — drawn by the encoder the console already vendors — and an embed code, each in a small window when the
+    tools are in a row, since a row is a strip; behind one Share button they open inside its window. Brand icons are
+    not drawn: every tool is named in words. A new Share widget offers the link, email and a QR code, with the social
+    sites and the embed code off until the author turns them on *(INFERRED (u): the templates' own defaults differ
+    from widget to widget, and sending a reader to a third party is the author's choice)*. **What a widget holds** is
+    edited on its own: a card's two faces, a sidebar's two panes, and a fixed, row or column layout widget's contents
+    open alone on the canvas at the widget's size, as a window and a view are, and widgets added go into them — which is
+    how an experience made in Portal, with its widgets inside such layouts, becomes editable here. A new card's
+    pointed-at layout starts empty: a copy would put the same widgets in two layouts. **Not done:** a card's background
+    image, its `itemStyle` presets and its transition; Share's `hideLabel`, colours and sizes; moving a widget inside a
+    row or a column (adding and removing work).
+17. **The Widget Controller.** *(Added 2026-12-17.)* A **Widget Controller** (format §5.9) is a row of buttons, or a
+    column of them, each opening one widget — a legend, a layer list, a search, whatever the author put in it — in a
+    panel beside the row. The panel is a non-modal window: the reader can go on using the map while a legend is open.
+    Each button is named for its widget and says whether its panel is open (`aria-expanded`); the panel has its
+    widget's name, a close button that the focus goes to when it opens, and Escape, which closes it and gives the
+    focus back to its button. One panel at a time unless the controller says `onlyOpenOne: false`, and those named in
+    `openStarts` open with the page. The widgets in it are listed in the controller's own layout, so their order is
+    the buttons' order, and in the builder that list is edited as a card's faces are (§5.16): alone on the canvas,
+    with widgets added from the panel. A panel is as large as `behavior.size` says for its widget and, where it says
+    nothing, 320 × 420 pixels *(INFERRED (v): 16 of the 18 controllers in the templates carry an empty `size`, and
+    what Portal then uses was not measured)*. Its buttons show the widget's name in words when
+    `appearance.card.showLabel` is on and otherwise carry it as the button's accessible name, with the icon alone
+    seen. **Not done:** a panel dragged or resized by the reader, `displayType` other than `STACK` (every one
+    observed is), `alignment`, `arrangement`, `overflownStyle` and `appearance.space`, and the widget icons the
+    templates carry — a widget's icon is drawn from Studio's own set by its kind.
+18. **The Basemap Gallery.** *(Added 2026-12-17.)* A **Basemap Gallery** (format §5.10) follows a map as a legend
+    does and lists the basemaps the reader may put under it: the organisation's basemap gallery — the group the
+    portal's settings name (ADR-184), read as Map Viewer and the dashboard runtime read it — then OpenStreetMap and
+    no basemap. It is the dashboard runtime's own basemap panel, so a basemap chosen in either looks and behaves the
+    same. A new one is written as `basemapsType: ORGANIZATION`, as Portal's are. **Not done:** `CUSTOM`, a list of
+    basemaps the author picks, which is kept as it came and drawn as the organisation's gallery; and thumbnails.
+19. **Coordinates.** *(Added 2026-12-17.)* **Coordinates** (format §5.11) follows a map and shows where the pointer is
+    over it and, when no pointer is, the map's centre — so a reader who pans with the keyboard has a position too, and
+    the line says which of the two it is. It is not announced as it changes: a pointer moves too often for a live
+    region. The systems are those of its list that Studio draws — WGS 84 in degrees with a hemisphere, Web Mercator
+    in metres — with a choice between them where there are two, and latitude and longitude where the list names
+    neither or is empty *(INFERRED (w): both templates list Web Mercator alone; a reader is likelier to want degrees,
+    and a new widget Studio writes lists nothing, since Portal's entries carry a WKT Studio would have to make up)*.
+    **Not done:** other systems (a system Studio does not draw is passed over), elevation, `displayUnit`, and the
+    click-to-pin mode.
+20. **Feature Info.** *(Added 2026-12-17.)* **Feature Info** (format §5.12) shows the records of one layer one at a
+    time, with Previous and Next and where it is among them; it is the dashboard runtime's details widget, so it looks
+    and reads as that does (ADR-320). A row picked in a table or a list reading the same layer narrows it to that row,
+    and letting the row go gives them all back; a Select widget's selection on the layer does the same *(INFERRED (x):
+    in Portal a selection belongs to the data source and every widget using it shows it — read from what the widget
+    is for, not measured; Studio writes it as the filter a dashboard's table puts on its details, which makes such a
+    table's rows pickable even where the experience names no action)*. `title` shows the layer's name and the
+    record's display value above it, and `noDataMessage` replaces *No data.* A Feature Info following a map alone,
+    with no layer of its own, is drawn as its box. **Not done:** the web map's pop-up — its field list, expressions,
+    media and attachments (`styleType: usePopupDefined`) — for which every field is listed instead; `lastEditInfo`;
+    `limitGraphics`; its style.
+21. **Grid, flow row and accordion.** *(Added 2026-12-17.)* The three layouts an imported experience most often
+    holds that Studio did not draw (format §4.1–4.3). A **grid** is a tree: its splits share their place by the
+    per cent each part carries, `splitSize` apart in `splitColor`, and its tabs are a tab list — arrow keys, Home
+    and End, as the ARIA tabs pattern has it — over one panel at a time, opening on `activeTab` and keeping the
+    reader's choice through a redraw *(INFERRED (y): `gridType` 0 is side by side and 1 is one above the other —
+    measured from shares, not stated anywhere read)*. A place with no widget (`isPending`) is drawn empty, and says
+    *Empty* only to the author. A **flow row** wraps its elements left to right at their size, stretched, or square
+    by `aspectRatio`. An **accordion** gives each widget a heading — a button inside an `h3`, with `aria-expanded`
+    and a labelled region — opens the widgets of `expandedItems`, one at a time under `singleMode`, and offers
+    *Expand all* under `showToggleAll` *(INFERRED (z): an accordion whose `expandedItems` is absent opens with
+    every panel closed — 79 of the 146 carry none, and the alternative, all open, would make `singleMode` mean
+    nothing at first sight)*. While designing, every panel is open so each widget can be chosen.
+    In the builder, what each holds is edited on its own, as a row's is (§5.16): its widgets are chosen and
+    their settings changed, and a widget removed from a grid leaves its place empty, as the format keeps one, so
+    the other parts keep their shares. **Not done:** adding a widget into any of the three — where it would go is
+    not decided, and the builder says so rather than placing it where the reader would not find it; dragging a
+    split (`resizable`); a grid's `style`, `expandable` and `paddingColor`; an accordion's header colours,
+    icons and widget icons; the `FLOW` layout, still drawn stacked.
+22. **Measurement.** *(Added 2026-12-17.)* **Measurement** (format §5.13) follows a map and is the dashboard
+    runtime's measure panel (ADR-320), which an experience now configures: distance, area or both, each in the unit
+    the widget names — `metric` and `imperial` choose the smaller or larger unit by the size measured — and the
+    reader can change the unit, the last result said again in it. A widget switching both off offers both, as one
+    offering nothing would be a box; the builder keeps one of the two on. Measuring needs no pointer: while a
+    measurement is on, the map's centre is marked, the map is panned with the arrow keys, and Enter on the map adds
+    its centre and Shift+Enter finishes — *Add a point at the map's centre* and *Finish* do the same from the
+    panel (WCAG 2.1.1). **Not done:** `arrangement` (both are drawn as the panel), snapping, and units the survey
+    did not show (a unit Studio does not know starts as metric).
+23. **Query.** *(Added 2026-12-17.)* **Query** (format §5.14), read from 104 widgets of the public survey — none of the
+    templates or QA items had one, which is why it waited. Each query asks what its clauses ask: a text, one of the
+    layer's own values, several, a predefined list, or a range of numbers or days, each labelled by the author's
+    words and described by the author's hint. Apply runs the clauses it always carries with those answered — a
+    clause left blank is left out, so a query asking three things runs with the one the reader gave — and lists what
+    matches a page at a time (`defaultPageSize`, else 25), titled by `resultTitleExpression`, with up to three of its
+    display fields, outlined on every map drawn here that shows the layer; choosing a result zooms to it and
+    flashes it. Text is compared without case unless the clause says `caseSensitive`. More than one query is a list
+    to choose from first, and *All queries* returns to it. A set's asking clauses are read as the query's own
+    *(INFERRED (aa): how a set joins inside itself is not kept; 18 of 468 parts are sets)*. The builder keeps a
+    query as it came and says so. **Not done:** writing or editing a query in the builder; the spatial filter
+    (`useSpatialFilter`, buffers, drawing); `cascade` between asking clauses; sort options; the result's own data
+    source (`outputDataSourceId`), so other widgets cannot act on a query's results; `arrangeType` `INLINE`; and
+    the date-and-time editor, read as days.
+24. **Print.** *(Added 2026-12-17.)* **Print** (format §5.15) follows a map and asks for a title, a layout and a file
+    format; Print sends what the map shows — its extent, the layers switched on, each with the condition it is drawn
+    with (its own definition and any filter on it), and the basemap in use — to this server's print service
+    (`Utilities/PrintingTools`, ADR-265) as the `Web_Map_as_JSON` of ArcGIS's Export Web Map task, and lists each
+    file as a link, newest first. The layouts are the widget's own templates where it lists them and the server
+    composes them, else the server's nine; the formats are those the widget allows of the four the server writes.
+    The server's layouts are said in the reader's language; an author's template keeps its name. The print service
+    is always this server's *(INFERRED (bb): a widget's `useUtility` names a portal utility, and the experience has
+    no other print service to reach; a new widget names none)*. The builder sets the title, the layout the reader
+    starts on — written as the widget's templates with that one first, as Portal lists them — the formats offered
+    and the one it starts on. Each print's link carries the time it was made, and the list can be cleared.
+    **Not done:** the template's own options (author, copyright, legend, scale bar units, north arrow, output
+    spatial reference, DPI and size per print), `printExtentType` other than the current extent, the preview and
+    `modeType`, and a basemap from outside this server, which the print service leaves out with a note.
+25. **Draw.** *(Added 2026-12-17.)* **Draw** (format §5.16) follows a map and offers a button for each shape it
+    lists that Studio draws — point, line, polygon, rectangle, circle, in that order, and all five when it lists
+    none of them. A line and a polygon are drawn point by point, a rectangle and a circle by dragging; without a
+    pointer, as Measurement's, the map's centre is marked and Enter on the map adds it — Shift+Enter finishes a line
+    or a polygon, and a rectangle or a circle takes two Enters, corner to corner or centre to edge — and Escape
+    cancels what is being drawn, or lets the shape go when nothing is begun. Each point added by key is said, a
+    point on the last one is refused, and a line or an area with no size is not drawn. Undo takes back the last
+    point while a line or an area is being drawn, and otherwise the last drawing; Clear takes all of them, and the
+    count is said after each. With `measurementsInfo.enableMeasurements`, each drawing's length or area is said in metric units. A shape
+    stays chosen after a drawing in `continuous` mode — the only one the survey showed — and in any other mode lets
+    go after one *(INFERRED (cc))*. The drawings are the reader's, for that visit: nothing is saved, and a print
+    does not carry them. The builder chooses the shapes (one is always kept), the mode and whether measurements are
+    said. **Not done:** `text`, symbols and colours, editing a drawing once made, the measurement labels on the map
+    and their decimal places, snapping and the other `drawOptions`, `arrangement` `Toolbar`, redo, freehand, and
+    3D. In Arabic an area's unit stays the symbol (`km²`) where a length's is translated, as in Measurement.
+26. **Near Me.** *(Added 2026-12-17.)* **Near Me** (format §5.17) follows a map and searches the layers it names for
+    the map's data source from a location — a point chosen on the map, or the map's centre — within a distance the
+    reader can change, or, where the widget says `searchByActiveMapArea`, in the map's area. Each layer lists what it
+    found in a section of its own with its count, nearest first with how far each is; `closest` keeps only the
+    nearest. The area searched, the location and what was found are drawn on the map in the layer's colour, and
+    choosing a result zooms to it. The location is sent in the layer's own spatial reference, as the server does not
+    reproject a geometry it is given; the distance is the server's (`distance`, `units`) and the one shown is
+    measured on the sphere. A distance with no unit named is in kilometres *(INFERRED (dd): 80 of 126 searches name
+    none, and Portal's default follows the organisation's units, which Studio does not keep)*. While a point is being
+    chosen, a click on the map is not also a request for its popup — and the same now holds while Measurement or
+    Draw is in use; without a pointer, Enter on the map searches from its centre and Escape stops choosing. A
+    distance of nothing, or past half the earth, is refused at its field, in the reader and in the builder. A layer
+    that cannot be searched says so in its own section and in the status, beside what the others found, and the
+    status counts each analysis by itself, since one feature can answer two. The builder sets the heading, the
+    prompt, the text said when nothing is found, the distance and its unit, whether the reader may change it, whether
+    the map's area can be searched, and the analyses — a row each, `proximity` or `closest`, added and removed one at
+    a time, so a layer searched twice keeps both. **Not done:** an address typed in to search from, the reader's own
+    location, a line or an area drawn as the location, the display field and highlight colour in the builder,
+    grouping and sorting by a field, the feature's details or popup in the list, directions, exporting, saving the
+    features, the author's text styles, and `includeFeaturesOutsideMapArea`.
+27. **Swipe.** *(Added 2026-12-17.)* **Swipe** (format §5.18) follows a map and draws the layers it names left of a
+    divider only on the left, and those it names right of it only on the right; the others are drawn whole. Each is
+    clipped as it is drawn — a canvas clip, or a scissor for a layer drawn with WebGL — so nothing is drawn twice. The
+    divider is dragged by its handle on the map, and the slider in the panel moves it without dragging (WCAG 2.5.7)
+    and says where it is, in the reader's language; a button turns the swipe off and on. The handle sits a third of
+    the way down, clear of a location marked in the map's middle. Left and right are the map's: a map is not mirrored
+    in Arabic, so neither is the slider nor the two lists beside it *(INFERRED (ee))*. The divider's and handle's colours are the author's where
+    they are a colour or a theme variable. The builder puts each layer of the map on the left, the right or neither,
+    and sets where the divider starts and whether the swipe is on when the page opens. **Not done:** a swipe between
+    two maps (`SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES`, 1 in 29) and the scroll mode, which are said rather than drawn;
+    a vertical divider; and turning layers off from the panel (`isAllowDeactivateLayers`).
+28. **My Location.** *(Added 2026-12-17.)* **My Location** (format §5.19) follows a map. Its button asks the browser
+    where the reader is, marks it with a circle as wide as the browser says it is accurate, goes there at the
+    widget's scale; pressed again, it takes the mark away. How accurate it is is written beside the status and kept
+    current, not announced with every fix. Where the widget follows the reader, the mark moves as they do and the map
+    with it; a fix that is late or lost for a moment does not stop it, only a refusal does. A reader who moves the map
+    is looking elsewhere: following pauses, says so, and *Follow me again* goes back. Where the reader refuses, the
+    status says how to allow it;
+    a page that is not secure, or a browser with no location, is said too. The location stays in the browser — it is
+    not sent to the server — and nothing is kept. Where the widget says so, it asks on opening, as the author chose.
+    The builder sets the scale, following, the accuracy circle and asking on opening. **Not done:** the compass
+    heading, the track kept while following (`watchLocationSettings`), `highlightLocation`'s features near the
+    reader, and the toolbar arrangement.
+29. **Coordinate Conversion.** *(Added 2026-12-18.)* **Coordinate Conversion** (format §5.20) follows a map. A place
+    is typed — latitude and longitude in decimal degrees, degrees and minutes, or degrees, minutes and seconds, with
+    hemisphere letters or signs; UTM; MGRS or USNG — chosen on the map, or the map's centre, and is written in each
+    notation the widget shows, each with a button that copies it. A typed place is marked and gone to at the widget's
+    scale. UTM is the transverse Mercator on WGS 84 by Krüger's series to the third order, as Karney (2011) sets it
+    out, and MGRS and USNG name its 100 km squares by the published lettering; both are written here, as Tier 1 text
+    rather than a projection library, because they are a few formulas and a lettering table and a library's types
+    would reach the widget *(INFERRED (ff))*. An MGRS reference read back is the middle of the square it names. The
+    status says what was read and whether the map moved, so a place read the wrong way round is heard even with the
+    map out of sight. What cannot be read — two latitudes among it — is refused at the field, with the forms it reads
+    beside it, and the earlier result is taken away. The builder chooses the notations
+    shown, at least one, and the scale. **Not done:** `address`, which needs a geocoder (the format names Esri's);
+    the author's own patterns (`currentPattern`) and custom notations; the polar caps, which are UPS; and the point
+    symbol, which is drawn as Studio's own mark.
+30. **Add Data.** *(Added 2026-12-18.)* **Add Data** (format §5.21) lets a reader add layers to the page's map for the
+    visit: found by a search of this portal, given by an address, or read from a file on their computer. The ways are
+    tabs. The search looks for the layer types Studio draws — feature services, GeoJSON, CSV and KML items — in the
+    scopes the widget lists (My content, My groups, My organization, Public, and the author's curated searches, each
+    under its own label); the three of them that need a reader are said to need one when nobody is signed in. An
+    address may name a feature layer, a feature or map service (each of its feature layers, up to ten), or a GeoJSON,
+    CSV, KML or GPX file, **on this server only**: the experience page may only fetch from its own origin, and an
+    address elsewhere is refused at the field and says why. A file — GeoJSON, CSV with latitude and longitude columns
+    (English or Turkish names, comma or semicolon, decimal point or comma), KML or GPX, up to 20 MB — is read in the
+    browser and never uploaded; a CSV's rows with no location are counted and said. A layer of this server is read a
+    page at a time up to 10,000 features and drawn by its own renderer, through the dashboard runtime's renderer code;
+    a file in the next of six colours *(INFERRED (hh): the 10,000 and 20 MB limits)*. Each added layer is listed with
+    *Zoom to* and *Remove*, its features open the map's pop-up, and nothing is saved. The widget names no map
+    (`useMapWidgetIds` is absent in the survey's instances); it adds to the page's map, and with more than one map the
+    reader chooses which *(INFERRED (gg))*. The builder chooses the ways (at least one), the four portal scopes (at
+    least one; Living Atlas and curated searches are kept as they came), and the text shown before anything is added.
+    **Not done:** Living Atlas, which is Esri's content; addresses on other servers, which the page's content policy
+    forbids; shapefile zips; renaming an added layer (`disableRenaming`) and exporting it (`disableExport`,
+    `notAllowedExportFormat`); and `displayedItemTypeCategories`.
+31. **Directions.** *(Added 2026-12-18.)* **Directions** (format §5.22) follows a map. A reader gives two stops or
+    more — typed as a coordinate in any form Coordinate Conversion reads, typed as the name of something drawn on the
+    map, or chosen on the map by a click or by Enter on it for its centre — and the route is solved by this
+    organisation's route service ([ADR-322](ADR-322-a-network-analysis-service-over-a-line-layer.md)'s `NAServer`,
+    found as `helperServices.route`). The experience's route utility names a role rather than a server: one of this
+    server's own route layers is used as named, and any other — Esri's world route, which every surveyed utility
+    names — is answered by the organisation's *(INFERRED (ii))*. The route is drawn with its stops numbered, its length
+    and time said, and its steps listed; a step marks and goes to its part. The steps are asked for in English and
+    each is a sentence the page translates, its street set apart so a Latin name reads whole in Arabic. A name
+    matched by several things asks which; a missing or unknown stop is refused at its field. Stops are added (up to
+    ten), removed and reversed; the route is cleared. Names are looked up among the features drawn on the map, not
+    by a geocoder, which this server does not have, nor by the widget's own search sources *(INFERRED (jj))*. The
+    builder sets the units and says which route service the page will use, or that the organisation has none. Where
+    it has none, the reader is told so. **Not done:** the widget's search sources (`searchConfig`), saving a route
+    (`enableRouteSaving`), travel modes and barriers, preset stops chosen in the builder (they are read when the
+    experience has them), and printing the directions.
+32. **Edit.** *(Added 2026-12-18.)* **Edit** (format §5.23) follows a map and lists the layers it edits. For each,
+    the experience says whether a reader may add features, change their attributes, change their shapes and delete
+    them; a flag it does not write — every surveyed layer writes all of them but one — is read as adding and changing
+    on and deleting off *(INFERRED (kk))*. The layer's
+    own answer for the reader decides as well: a flag the server does not grant (`capabilities`,
+    `allowGeometryUpdates`) is not offered, so the widget never offers what the server would refuse. A reader adds a
+    feature by choosing its layer and drawing it — clicks, or Enter on the map for its centre and Shift+Enter to
+    finish a line or an area — then fills in its fields and saves; or chooses a feature on the map, by a click or by
+    Enter for what is under the centre, and changes its fields, drags its shape's points or moves it to the map's
+    centre, saves, or deletes it after a confirmation. Saving is one `applyEdits` on the layer; the map is asked again
+    afterwards. The form shows the fields the widget lists, in its order, and every field the layer lets be edited
+    where it lists none — whichever `layerHonorMode` it names, as the web map's form is not read on this page
+    *(INFERRED (ll))*; never the object id, the global id, editor tracking or the shape's length and area. A field is
+    typed by its kind — text, whole number, number, date, or a list for a coded domain — and a wrong value is refused
+    at its field, with a range domain and a text length kept. Attribute mode (`editMode: "ATTRIBUTE"`), which edits
+    the records other widgets select without a map, is drawn as a box *(INFERRED (mm))* — none of the six surveyed
+    uses it. The builder lists the map's layers to add, and for each one its four choices. **Not done:** snapping
+    (`featureSnapping`, `selfSnapping`, `defaultSnapLayers`, `snapSettingMode`), related records, attachments,
+    templates and their filter, grouped fields shown as groups — no surveyed widget has one, and an entry with
+    `children` is read as its fields in its place *(INFERRED (nn))* — the
+    web map's form, `liveDataEditing`, `initialReshapeMode`, and a keyboard way to move one point of a line or area —
+    a shape is moved whole to the map's centre instead.
+33. **Elevation profile.** *(Added 2026-12-18.)* **Elevation profile** (format §5.24) follows a map. A reader draws
+    a line — clicks, or Enter on the map for its centre and Shift+Enter to finish — and the line is sampled at two
+    hundred evenly spaced points by `getSamples` on an elevation image service of this server
+    ([ADR-182](ADR-182-an-image-service-can-be-an-elevation-surface.md)). The profile is drawn as a chart with the distance along
+    the bottom and the elevation up the side; the chart is a slider, walked by the arrow keys, Page Up and Page Down,
+    Home and End or the pointer, and the point it is on is marked on the line on the map. The widget says the line's
+    length and the range of its elevation, lists the statistics the experience chooses — of the ten it names, under
+    this page's own names rather than the labels in the configuration *(INFERRED (pp))* — downloads the profile as
+    CSV where `allowExport` is not off, and clears it. The ground the experience names is a role rather than a server:
+    an image service of this server is used as named, and any other — Esri's world elevation, which 49 of the 51
+    surveyed grounds name — is answered by the organisation's own surface, the image service marked as elevation
+    that a search finds *(INFERRED (oo))*. Where it has none, the reader is told so. A line partly off the surface keeps
+    its whole length; the statistics are read from the stretches on it, and the widget says how much that is. Units are metric unless the
+    experience names feet, yards or miles; 50 of 51 name none. The widget opens ready to draw only when the reader
+    asks — `isDrawToolActive`, true in 11 of 38, is not read *(INFERRED (qq))*, as a tool that takes the map's
+    clicks as soon as the page opens takes them from every other widget on it. The builder chooses the ground among
+    the organisation's surfaces, and sets the units, export and axis titles. **Not done:** choosing a line already
+    on the map (`isSelectToolActive`, `profileSettings.layers`, `selectionModeOptions`), more than one ground drawn
+    at once, the legend, assets (`assetSettings`), volumetric objects, `keepResultsWhenClosed`, and the configuration
+    of a 3D scene's map.
+34. **The Survey123 widget (2026-12-18).** *(Added 2026-12-18, after [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md)
+    as the owner ordered.)* **Survey123** (format §5.25) shows a survey in an experience; here the survey is a Graticula
+    form and the widget is a frame of the form's own page, `/forms/{id}`, addressed with the link parameters that page
+    already reads (ADR-362 §5.3, §5.11). The shape was derived from the configuration of 20 Survey123 widgets in 13 of
+    600 public experiences, read as data and nothing else: every one names `surveyItemId`, an empty `portalUrl`,
+    `embeds: ["fullScreen", "onSubmitted"]` and `hides`; 18 say `mode: "new"` and 2 no mode; 3, in one experience,
+    map two fields of a map layer to two questions (`fieldQuestionMapping`, `activeLinkData: true`, the layer in
+    `layerViewInfo`); and no message action targets the widget. No widget surveyed opens a record, so the other modes
+    are the survey link's own, `edit` and `view`. Esri's widget source was not read.
+
+    The widget reads the form's id from `surveyItemId`, else from the older `selectedSurvey`; the mode, `new` where it
+    names none or one the page does not know; `hides`, which become `hide=`; and the layer whose selected record it
+    follows — its data source, else the map layer `layerViewInfo` names. A form with no id says so. One whose portal is
+    another site's, or whose id is not an item id of this server's kind, says it is not on this server, without asking;
+    any other is asked for by its `form.json`, and a 404 there says it is not on this server or not shared with the
+    reader, since the server's answer does not tell the two apart *(INFERRED (tt))*. The frame is titled with the form's
+    title, fills the widget's box, and is in the Tab order as any frame is; the page in it does not take the focus when
+    it opens (ADR-362 §5.3).
+
+    **New** opens an empty response. Where the widget maps fields to questions and has a layer, the record selected in
+    that layer — in a table or a list reading it, or by a Select widget — is read, and each mapped field's
+    value goes in as `field:<question>=<value>`; selecting another record opens the form again with its values, and
+    clearing the selection opens it empty *(INFERRED (rr): a mapping fills a new response only; a record opened to change
+    keeps its own answers)*. **Edit** and **View** open the selected record with `mode=edit` or `mode=view` and its
+    object id; with nothing selected the widget says *Select a record in {layer} to change it here* (or *to read it
+    here*), in the middle of its box under the form's title, instead of a frame. The layer must be the form's own — the published top layer, the Inbox's view of it or the layer
+    it submits through — and a widget following another layer says so rather than opening an unrelated record by its
+    number *(INFERRED (ss))*; the reader is told *This survey can't open records here. The app's author needs to connect it
+    to the survey's own layer*, and the builder's canvas keeps the author's sentence. Where several records are selected
+    the first is opened and the widget says how many there are and which it shows, by its layer's display field *(INFERRED
+    (ww))*. The selection is heard from the dashboard runtime, which now says on the window when a source's selection
+    changes (`graticula-selection`). A table or a list reading the layer the widget opens records of, or fills a new
+    response from, lets its rows be picked even with no action of its own: the experience writes `selectable: true` on it
+    for the runtime, which until now made rows pickable only in the source of an action, so that a table beside the
+    widget was a list nobody could pick from.
+
+    **What the frame and the experience say to each other.** The frame's address carries `scheme=light` or `dark`, the
+    experience's own, read from the first background behind the widget that is not transparent *(INFERRED (xx): an
+    experience has no scheme setting of its own to read; its background is what the reader sees)*, so a device in dark
+    mode no longer draws a dark form inside a light experience (ADR-362 §5.3). When a record is sent in the frame, the
+    form's page says so to this origin (`graticula-form-sent`), and every widget of the experience reading the form's
+    layer is drawn again and every map asked again; the selection stays, so a record changed stays selected. Before
+    another record replaces the form, the widget asks the form's page whether it holds answers the reader entered and has
+    not sent; if it does, the form stays and a line above it says *You have unsent answers. Send or discard them to open
+    {record}.*, with **Discard answers** and **Keep answers**. The line takes the focus when it appears, which also
+    brings it into view on a phone, and is announced; Escape on it keeps the answers. Either button puts the focus in
+    the form without scrolling the page. While the line is up, and after Keep, the table's selection is put back on the
+    record the form shows, so the two never disagree; Discard selects the record asked for and opens it. Discard
+    throws the answers away for good: the form's page deletes its saved draft of them
+    (`GraticulaFormFill.discard()`, ADR-362 §5.3), which otherwise came back the next time the record was opened.
+    The line says what the answers stand before: *…to open {record}*, in New *…to start a new response from {record}*,
+    and for a selection cleared *You have unsent answers to {record}. Send or discard them to clear the selection.* It
+    is a labelled group that takes the focus, and is not also put in the live region, which is emptied when the line
+    goes. Beside Discard and Keep it offers **Send answers**, which runs the form's own Submit
+    (`GraticulaFormFill.submit()`), because the line can push the form's Submit below the column's visible bottom.
+    Sending the answers while the line is up says *Changes to {record} were sent. Showing {record}.* — or, with no record
+    waiting, *Changes to {record} were sent.* — and then opens the record that was held back *(INFERRED (yy): "unsent"
+    is an answer the person entered, not one a link filled in; a record opened to read and a form already sent hold
+    none)*. A reader is never given the author's sentences: with no
+    form, no layer, an unpublished form or a layer that cannot be read, the reader is told what it means for them and
+    the builder's canvas keeps the author's sentence. On a dark experience the widget's own title and sentence are drawn
+    light. Inside the frame, a record opened to change or read offers no *Start a new form* and no *Fill in a new form*
+    on its done screen, and a new form whose Drafts button is hidden offers no *Start a new form*, which would keep a
+    draft nobody could reach. *Discard this draft* stays wherever a draft was reopened: in a record it discards the
+    draft and opens the record again as stored.
+
+    **A form's page may now be framed by this origin.** Until today `/forms/{id}` refused every frame unless the
+    operator named sites in `Graticula:EmbedOrigins` (ADR-362 §5.3), and then admitted only those — so a frame of it in
+    this server's own experience was refused. It now says `frame-ancestors 'self'`, with the operator's sites after
+    it, and `X-Frame-Options: SAMEORIGIN` where no site is named. The frame is not sandboxed: it is this server's page,
+    and a sandbox without `allow-same-origin` would cut it from the reader's session and its service worker, while one
+    with it is no sandbox *(INFERRED (vv): a page of this origin gains nothing by refusing a frame of its own origin,
+    which can already do whatever the page can)*. It is allowed the camera, location and microphone, as the form's
+    own embed code allows them.
+
+    The builder offers **Survey123** among the data widgets. A new one opens a new response with the five parts every
+    surveyed widget may hide hidden — the commonest single choice, 6 of 20 — and the fill page's offer to keep the form on
+    the device, which inside an experience would offer to keep the form and not the experience; it writes `embeds` as all
+    twenty do *(INFERRED (uu))*. Its settings choose the form among the forms of this server the author can see (a
+    search for `type:"Form"`), with one that is not on this server kept and named as such — and the widget takes the
+    form's title as its name while its name is still the one it was added with; *What it opens* (*A new response*, *The
+    selected record, to change it*, *to read it*); the layer its records come from, among the layers and the tables of
+    the experience's web maps (a form with no location question publishes a table); for a new response, the field of
+    that layer that fills each of the form's questions (the questions outside a repeat, read from `form.json`, a note
+    left out; the object id, the GlobalID and the editor-tracking fields never offered, and the fields whose type holds
+    the question's answer first); and the six parts it may hide. For *Edit* and *View*, a layer that is not the form's
+    own is said under the layer's select, tied to it by `aria-describedby`, with the select marked invalid. Choosing another form clears the mapping and removes
+    `selectedSurvey`, which would go on naming the form before; choosing a layer clears the mapping and
+    `layerViewInfo`. **Not done:** `embeds` is kept and not read (the reader's full-screen button and what happens on
+    submit are the form page's own); `selectedSurveyQuestionFields` and `dsType`, empty or null in every surveyed
+    widget, are kept and not read; a mapping into a repeat's questions; a selection made by a map click in an
+    experience, which the map widget makes only where the dashboard runtime gives its layers events; opening a record
+    by its GlobalID, which `surveyUrl` writes when it has one but the selection does not carry; and a survey on another
+    portal, which is said rather than framed — to a reader as *This survey is on another site and can't be shown here*,
+    the remark that its settings are kept as they came only on the builder's canvas.
+
+    **Reviews.** UX review 48 (ux-designer, 2026-12-18) returned *rework*: one critical and five majors, everything
+    else minor. **Critical:** a Table or a List on the form's layer drew no pick buttons, so *Edit* and *View* could not
+    be reached from the widgets an author would put beside them — repaired with `selectable` above. **Major:** *Records
+    from* listed no web map table; a record sent in the frame left the experience's tables stale; picking another record
+    threw away typed answers without a word; a dark device drew the form dark inside a light experience; and the builder
+    took a layer that is not the form's for *Edit* without a word. Each is repaired as written above. **Minor**, all
+    taken: the reader's sentences written for the author; the empty state as a bare line at the top with no name, now
+    centred under the form's title and naming where to select; Turkish *Opens* read as an address (*Açılacak adres*),
+    now its own sentence, *What it opens* — *Ne açılacak*; `offline` hidden by default; the mapping listing the system
+    fields; the several-selected note, now *2 records are selected. Showing {record}.*; an English question on an Arabic
+    form page reading "?How many trees", now `dir="auto"` on each question's label (ADR-362's page); and the language
+    file's translated `content:` words written in a `<style>` element that the pages' Content-Security-Policy refuses, so
+    in Turkish and Arabic they had stayed English on every page — now a constructed sheet in `document.adoptedStyleSheets`,
+    which the policy does not govern, measured on the home page in Turkish and Arabic with no refusal logged. No finding
+    is disputed. The first round recorded one choice — the focus did not move to the unsent-answers line, so as not to
+    take the reader's place in the table — and the second round reversed it, below.
+
+    The second round of UX review 48 (2026-12-18) found twelve of the fourteen fixed and returned new findings, all
+    taken. **Critical:** *Discard answers* did not discard — the page's saved draft brought the typed answers back with
+    *Your unsent changes to this record were reopened*, and Submit wrote them; the page now deletes that draft when the
+    widget discards. **Major:** the table highlighted the record picked while the form showed the one before, both while
+    the line asked and after Keep (the selection is now put back); the line was ten Shift+Tabs from the table and 43 px
+    above the top of a phone's screen, so the reader's place was already lost and the first round's choice protected
+    nothing (the line now takes the focus, Escape keeps, and focus returns to the form with `preventScroll`, which also
+    stops the 126 px jump a plain `focus()` on the frame caused); the empty state on a dark experience read at 1.08:1
+    and 1.22:1; and an Edit frame offered *Start a new form*, which turned the widget into a new response and spoke of
+    Drafts that `hide=navbar` had hidden. **Minor:** sending while a record waited moved to it without a word; the pick
+    button was an 8 by 28 px digit (now at least 24 px wide, padded); in Arabic the selected row's bar sat mid-row (now
+    at the row's start); the fixed Edit button covered Submit (a page holding a form now keeps its bottom 56 px clear
+    of it, for the people who see it); and three reader states still carried the author's sentences (finding 7, now
+    finished). Checked by
+    `exb_survey_check.py` in English and Arabic, which now also reopens a discarded record, follows the selection through
+    the line, its focus and Escape, measures the dark empty state's contrast and looks for the frame's hidden actions.
+
+    The third round (2026-12-18) found every second-round fix holding, and one new major: round 2 had hidden the
+    page's own *Discard this draft* in every framed page, so a draft reopened in a plain New widget, or in an Edit frame
+    (999 trees against a stored 42), could not be thrown away unless the widget was switching records. It is shown again;
+    in a record it confirms, discards and reopens the record as stored, and in a New frame with Drafts hidden the
+    *Start a new form* that would have kept an unreachable draft is hidden instead. Its minors, all taken: an empty name
+    in *Showing .* after a selection was cleared; the cleared-selection wording, which did not say first before what;
+    the New-mode wording, which said *open*; the line announced twice, as a focused group and from the live region; the
+    line pushing Submit out of view at 1280 by 900 (now **Send answers** on the line); and the focus outline cut at the
+    top at 390 px (`scroll-margin-top`). The script now also discards a reopened draft in a New and an Edit frame and
+    checks the stored record comes back.
+
+    The fourth round (2026-12-18) was a verification round: every third-round item held, and with its first finding
+    fixed the reviewer's verdict is *accept with minors*. That finding was older than the widget: in a record, emptying a
+    stored answer was not a change, so the page kept no draft and said nothing was unsent, and picking another row threw
+    the edit away without the line. A record's answers are now compared with the ones loaded (ADR-362 §5.11). Its
+    minors, all taken: the after-send sentence named the record by the value it was opened with, not the one just sent
+    (now read after the layer is asked again; a new response is not "changes to" its source); after *Discard this
+    draft* the record page said only *Record opened.* with the focus on the page's body (now *Draft discarded. The
+    record is shown as stored.*, and the focus on its first field); a missing answer found by *Send answers* at 390 px
+    scrolled the summary under the frame's top edge (the summary now comes into view at the top first); and a record
+    page offered *Start a new form*, which is no longer offered there (ADR-362 §5.11, INFERRED). Checked by
+    `exb_survey_check.py` (English and Arabic) and `forms_edit_check.py`, both passing.
+
+## 6. Consequences
+
+**Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
+experiences open here.
+
+**Negative.** It is the largest client this project has taken on. It will trail Esri's widget list for as long as it
+exists, and each release of Experience Builder may add keys this runtime has not seen; §5.4's box is the answer for
+widgets, not for a changed layout kind. Two roads to Experience Builder (this and ADR-321) have to be explained.
+
+**State.** None new. The experience is the item, data and resources ADR-264 already stores, in the catalogue; nothing
+is held at runtime on the server, and no migration.
+
+## 7. Conditions
+
+1. The format specification exists and covers every key the runtime reads.
+2. The runtime draws the nine QA items and ten of the Developer Edition's templates without an error, each widget of §5.4
+   drawn and every other one shown as its box.
+3. An experience saved and published by Studio opens in Portal's Experience Builder on the QA portal, and one made there
+   opens in Studio; measured, both ways. **PARTLY DISCHARGED 2026-12-16.** An experience Studio's builder made and
+   published on the fixture — text, map, legend, pie chart — was added to the QA portal (Enterprise 2025.2) as its data
+   and its draft resource, its web map data source pointed at a web map there, and Portal's own viewer drew every widget
+   where Studio had placed it: the text, the map with its basemap, the legend's frame and the chart's frame, with no
+   widget refused. What is not shown: the chart's and legend's data, because QA's federated server answered 500 to every
+   request that day, `/server/rest/info` included, so no layer on QA could be read by anyone; and Portal's builder,
+   which opened the item but whose own panels had not drawn after 25 s, so it is not counted. Measuring it found one
+   difference, now written: Portal lists the fields a chart reads on its data source use (`fields`), and Studio's
+   builder did not (format §5.1). The other direction is condition 2's: the nine QA items drawn in Studio.
+4. The builder adds, moves, resizes and removes each widget of §5.4 by pointer and by keyboard; ux-designer review
+   passes. *(2026-12-16: the first review answered **rework**, with one critical and eight major findings: no way to move
+   or resize without a drag (WCAG 2.5.7), focus lost after Save and Publish, the wrong state after Publish, Settings
+   fifteen Tabs from the page, widgets unreachable on a crowded page, the dark theme ignored, the status cut at 1024 px,
+   misleading wording, and a scrolling text box. All were taken and fixed — position and size fields, Bring to front and
+   Send to back, the page's widgets listed under Insert, Enter to Settings and Escape back, Insert before the page in the
+   document, the console's colour tokens, the sentence on its own line below 1200 px — and checked on the fixture
+   (`exb_build_check.py`, 33 checks). The checking found one more, now fixed: the position fields were not refreshed after
+   a drag. Two were left, because the Forms and Dashboards galleries share them: an empty gallery shows New twice, and
+   New item's Back leads to New item's first step when it was opened from a gallery. Open until a second review passes.)*
+   *(2026-12-16, second review, after the night's filter, Select, pages, windows and sizes: **rework** from both, with
+   no critical finding. The builder's eight — the pressed size button's focus ring invisible, the medium canvas
+   narrower than 820 px in a 1280 px window, every new filter named *Filter*, each map's action choice unnamed, focus
+   lost after removing a page, `aria-pressed` on the page and window lists where `aria-current` is meant, and Turkish
+   wording twice — were all taken. Of the reader page's twelve, eight were taken: a filter's result never announced,
+   the selection's live region absent until its first sentence, Select moving the map (§5.12), focus left on the
+   document after the splash and after a page change with the title unchanged, a phone reading the side column between
+   a map and its table (§5.5), a selected row marked by a 1.15:1 tint alone, English author text flipping its full stop
+   in an Arabic page, and the Edit button over the page's last control. Four were not: the row toggles' underline and
+   the map's region named twice are the Dashboards app's and passed its reviews; the layer names were the fixture's,
+   whose web map gives its layers no titles; and the splash's size is its author's. Checked on the fixture by
+   `exb_ux2_check.py` (19 checks) and every earlier script. Open until a third review passes.)*
+   *(2026-12-17, third review, of §5.15–5.17's sections, navigator, card, share and widget controller: **rework** from
+   both, with no critical finding. Of the reader page's eight, all were taken: text in a linked card was a scrolling box
+   that took the focus inside the link and then vanished with its face; the card's link took its name from the face it
+   shows when focused, so a screen reader never heard what it says at rest — it is now named by its rest face and the
+   other is hidden from it; its focus ring was clipped by the widget's frame; the controller's panel ran off a phone's
+   window and covered what it was opened beside — it is now cut to the room there, flips above its button, and is a
+   sheet on a phone; in a right-to-left page it was pinned to the window's edge; Tab from it went to the end of the
+   page; open and current buttons were lost in forced colours; and the QR window did not say what it was for. Of the
+   builder's ten, seven were taken: what a widget holds is now opened by pressing its shield twice too, and a shield
+   says so; the controller's widgets were 35 px columns of a waiting legend and are now a list, ordered by buttons in
+   its settings; card, controller, share, navigator and layout widgets have a 3.5:1 edge while designing; Escape
+   leaves a view or a held layout; the chosen size survives forced colours; Share starts tall enough for its row; a
+   view's row shows it opens; plainer wording. Three were not: focus goes to a view's Name field on purpose, since it
+   is the first thing a view is given; a card under a section is the fixture's layout, and the page's widget list
+   reaches it; and the top-left Back is every Studio builder's. Checked on the fixture by `exb_controller_check.py`
+   (19 checks, English and Arabic), `exb_card_share_check.py` and every earlier script. Open until a fourth review
+   passes.)*
+   *(2026-12-17, fourth review, of the third's fixes and of §5.18–5.20: every earlier fix verified by both, and
+   **rework** from both on what was new. The builder's six were taken, one by changing the code rather than the words:
+   entering a controller's widgets put the focus on its disabled first ↑ and so on the page; Escape did nothing from a
+   shield inside a held layout or a view, where the keyboard is; a view opened by pressing twice put the focus in a
+   field Escape cannot leave; *double-click* described a second press that also works by touch; Feature Info offered
+   actions for a choice nothing makes in it; Coordinates broke its hemisphere onto a hidden line. Of the reader's
+   eight, seven were taken: a controller's panel left open under the control the keyboard moved to — it now closes
+   when the keyboard leaves it, though not when the pointer goes to the map — and as tall as asked for two rows;
+   Coordinates was a status region by being an `<output>`; Feature Info lost the focus at its last record, said
+   nothing on paging and read its counter and dates backwards in Arabic; the basemap list pressed nothing at first —
+   it now starts with the web map's own basemap, pressed — had no name, and lost its pressed state in forced colours.
+   The details and basemap panels are the dashboard runtime's, so Dashboards gain the same. Not taken: a card whose
+   pointed-at face says something else than its rest face, which is what its author wrote. Checked by
+   `exb_controller_check.py` (22 checks), `exb_basemap_coords_check.py`, `exb_feature_info_check.py` (English and
+   Arabic) and every earlier script. Open until a fifth review passes.)*
+   *(2026-12-17, fifth review, a narrow one of the fourth's seventeen fixes: fifteen verified and **rework** on two,
+   both mine and both fixed. Making the controller's panel as tall as its content had left its body 0 px tall, so
+   every panel opened as an empty title bar with its controls unseen behind it — a critical the fixture checks had
+   not caught, because they counted the widget in the panel without measuring it; they now measure it. And the
+   record announced on paging was dropped by the experience page, which takes only the runtime's errors: the runtime
+   now marks the sentences meant for the reader, and the page says them in its own language. One more was taken: the
+   map's own basemap and a gallery entry of the same name were two rows saying the same thing. Open until a sixth
+   review passes.)*
+   *(2026-12-17, sixth review, of those three: the announcement and the basemap list verified; the panel verified at
+   1440 px and **rework** on a phone, where the sheet ran 31 px off the bottom with its last control focused out of
+   sight (WCAG 2.4.11). Its place was computed from its height before its widget had drawn — hidden while the body was
+   empty. The sheet is now held to the bottom edge, and on a wide window the panel is placed by the most it may be
+   rather than by its height at that moment, growing upward from its button when it opens above it. The fixture
+   check now opens it on a phone and low on a page. Open until a seventh review passes.)*
+   *(2026-12-17, seventh review, of the panel's placement alone: **pass**, both panels in English and Arabic at
+   390, 768 and 1440 px and low on a page, every focused control inside the window and unobscured. With it every
+   finding of the third to sixth reviews is verified fixed or recorded above as declined. The seventh was narrow by
+   design, so this condition is not marked discharged here: whether a full review of the builder is still owed is the
+   owner's call.)*
+   *(2026-12-17, eighth review, of §5.21's grid, flow row and accordion, reader and builder in two parts: **rework**
+   both. Fixed: a grid of text alone was 0 px tall on a phone (WCAG 1.4.10) — a phone now reads a grid top to bottom;
+   the selected tab was hard to tell in forced colours; the tab list had no name; an accordion panel was a region
+   inside its widget's own; Arabic lacked the new words because the language scripts were not rebuilt; the
+   builder's hint promised what it then refused, its tiles looked open inside these layouts, a widget chosen in a
+   hidden tab stayed hidden, focus after a delete landed on a closed tile, an empty place and a flow row's elements
+   had no visible edge, and an accordion's headings looked live while designing. An empty tab is no longer offered
+   to the reader. Declined: one widget's two names in the outline and on its shield, from the third review's rule
+   that a name inside its kind is said once. The measure panel's results were never in the catalog and so never
+   translated, in dashboards either; found while checking §5.22, and fixed for both.)*
+   *(2026-12-17, ninth review, verifying the eighth and reviewing §5.22: ten of the eleven fixes **pass**; the
+   eleventh — accordion headings still Tab stops while designing — is fixed by making them inert. Measurement was
+   **rework**: a point by keyboard cost sixteen key presses, the instruction spoke of the mouse alone, nothing
+   marked the centre being added, and an old result stayed when a new measurement began. Now the map's centre is
+   marked while measuring, Enter on the map adds it and Shift+Enter finishes, the instruction says so, and starting
+   again replaces the result. An author's names are no longer translated where they matched one of Studio's words.
+   Declined: panning in steps finer than the map's own keyboard pan, and the panel's height on a phone, which is the
+   experience's layout rather than the widget's.)*
+   *(2026-12-17, tenth review, §5.23 Query: **rework**. Opening a query from the list left focus on a button that
+   was gone; a hint was shown but not tied to its input; a number or date the browser could not read was sent as
+   empty and quietly matched everything; a range whose From was after its To was asked and found nothing; the
+   chosen result was marked only by a shadow, which forced colours removes; the text was smaller than the rest of
+   the page; and an author's Arabic or Hebrew names were laid out left to right. Now focus goes to the query's
+   heading, each input names its hint, both of those wrong answers are refused before anything is asked, saying
+   which question is wrong, the chosen result carries an outline, the text is the page's size, and author strings
+   take their own direction. The count of results was reworded so it reads in Arabic without a plural form.
+   Declined: `%` and `_` typed into a *contains* answer stay wildcards, as they are in the SQL the answer becomes,
+   because the server's WHERE grammar has no `ESCAPE` to make them literal — adding one is a query-path change, not
+   a widget fix.)*
+   *(2026-12-17, eleventh review, §5.24 Print: **rework**, nothing critical. A request that never reached the
+   server said the browser's own English *Failed to fetch*; two prints with the same settings were two links with
+   one name; the builder could not choose the starting layout or narrow the formats; the success did not name the
+   print; a settings hint was not tied to its field — in every widget's settings, not only Print's; the filled
+   button did not change on hover; and it was 36 px high on a phone. All fixed: the failure is said in the reader's
+   words, in Query too; each link ends with its time and says it opens a new tab; the builder has both settings;
+   the success names the title; every hint describes its field; and printed files can be cleared. Declined: the
+   comma and dash between the link's parts stay ASCII in Arabic, as punctuation alone cannot be a catalogue key and
+   the reading order is right; and the empty space under the button on a phone, which is the experience's layout.)*
+   *(2026-12-17, twelfth review: the eleventh's fixes **pass**; one more — the last format box stays ticked with
+   no reason given — is fixed with a hint, and the same for Draw's shapes. §5.25 Draw: **rework**. A point added by
+   key was not said; a line or polygon with no size was drawn; Undo during a line took away a finished drawing;
+   Escape with nothing begun said *cancelled*; the buttons were 34 px on a phone; and *pressed* was a border alone in
+   forced colours. All fixed as §5.25 says. Left: area units are not translated in Arabic, which is the shared
+   measurement text Measurement uses too, and is for both or neither; redo, freehand, symbols, editing a drawing and
+   labels on the map, recorded as not done.)*
+   *(2026-12-17, thirteenth review, verifying the twelfth: every fix **passes**, nothing new at Major or worse. Its
+   one minor point — focus after the last point is undone went to the first shape rather than the chosen one — is
+   fixed.)*
+   *(2026-12-17, fourteenth review, §5.26 Near Me: **rework**. Critical: the builder kept one analysis per layer, so
+   ticking a second layer silently took away the item's `closest` search of the first. Major: a layer whose search
+   failed vanished, its error overwritten by the others' count; choosing a point had no keyboard path; and the
+   distance error was not tied to its field, while the builder stored 0. Minor: one station counted twice in the
+   total; a name and its distance ran together, with trailing zeros; the `closest` section started folded; and the
+   fields were 34 px on a phone. All fixed as §5.26 says, and the builder gained the heading, prompt, empty text,
+   area search and changeable-distance settings it lacked. Left, as §5.26's *not done*: the display field and colour
+   in the builder, an address, the reader's location, a drawn line or area, popups, directions and export.)*
+   *(2026-12-17, fifteenth review, §5.27 Swipe and §5.28 My Location: **rework** for both. Major: any error from the
+   position watch ended following, though the browser goes on looking; every fix undid a reader's pan; the location
+   was hidden under the swipe handle; and the slider's spoken value and the located status were English or garbled in
+   Turkish and Arabic — the page's translator did not read `aria-valuetext`, and a second sentence appended to the
+   status was swallowed by the first one's placeholder. Minor: the side lists were mirrored in Arabic; the accuracy
+   went stale; the handle lost its grip lines in forced colours and was 32 px wide; and two builder hints were not
+   tied to their fields. All fixed as §5.27–28 say; `aria-valuetext` is now translated on every page, and each
+   sentence of a status is its own node. Declined: scrolling the map into view on a phone when the location is
+   found, which would take the focused button off the screen — the status says the location is on the map instead;
+   and renaming the pressed button, as *Show my location, pressed* is how Near Me's *Choose a point* reads too.)*
+   *(2026-12-18, sixteenth review, verifying the fifteenth: seven of eight fixes **pass**; the eighth passed as asked
+   but made a new Major — a location never found left *Still looking* standing for ever. Fixed: before the first fix
+   an error ends the search and says so; after it, following goes on and the accuracy line says when the location
+   was last found. The accuracy line now sits above the status, so a long status cannot push it out of a short
+   widget. Left: the Latin unit in Arabic, the shared measurement text again.)*
+   *(2026-12-18, seventeenth review, §5.29 Coordinate Conversion: **rework**, small. Major: a refused entry left the
+   earlier result and *Converted* standing; the status never said what was read, though on a phone the map is off
+   screen and a longitude-first paste reads as a wrong place; and the owner's floating *Edit* link covered the last
+   Copy. Minor: an example broke inside itself; *39 N 32 N* was read; stopping a pick said nothing in two of three
+   places; the builder's hint was heard once per box, and was wrong; the last box gave no sign it could not be
+   unticked; Turkish wording; and *Map X and Y* named no units. All fixed: the Edit link's room is now kept under
+   every scrolling panel (Near Me, Swipe, My Location, Print too), and Draw's and Print's groups take the same
+   one-hint, last-box-disabled form. The parser read every real-world form the review tried, ASCII quotes, `geo:`
+   and Google's paste among them. It also confirmed the sixteenth's fix: a location never found now ends.)*
+   *(2026-12-18, eighteenth review, verifying the seventeenth: seven of nine **pass**. Two Major: in Arabic the
+   coordinate said back in the status was turned round, as it was set into a right-to-left sentence unisolated —
+   it is now isolated left to right; and a COLUMN whose widgets are taller than its frame cut off what was below, so
+   at 1440 and 1280 a mouse could not reach the last Copy — such a column now scrolls, for every widget in it.)*
+   *(2026-12-18, nineteenth review, §5.30 Add Data: **rework**. Its Critical — the widget's foot out of reach at
+   1280×800 — was measured on the widget's own scroll box only; the column around it scrolls since the eighteenth
+   (744 px shown of 870), so it is not taken. Taken, all fixed: the search said *20 layers found* of 27 — it now says
+   how many there are and offers *Show more*; the results pushed the tabs and the added list out of sight — they
+   now scroll on their own, under the status, and the heading counts what was added; one layer could be added twice
+   — an added item's button says *Added*, and adding it again by address or file says it is on the map and goes to
+   it; a message from one tab stayed under another — a tab change clears it; in the builder the scopes stayed
+   changeable with the search off, a curated scope went unnamed and did not count toward the one kept — all three
+   fixed. Minor, fixed: a file named two ways while read, the item type untranslated, Arabic counts in the status
+   without their plural forms, the empty-text hint. Left: 34 px targets, as every widget on the page has.)*
+   *(2026-12-18, twentieth review, §5.31 Directions: **rework**. Six Major, all fixed: a stop's name was put into a
+   translated sentence as an English word (*From girin…*), and *Stop {0}* was the verb's key — every sentence about a
+   stop is now written whole, and a stop between is *Stop no. {0}*; after Reverse or any change to the stops the old
+   route stayed on show — it is now taken away and the status says to get directions again; *Get directions* lost
+   its label on hover (1.23:1) — it joins the filled buttons the page's hover rule spares; focus fell to the page
+   while solving — the button stays focusable and focus goes to the steps; a failure quoted the service in English —
+   it now says to move the stop nearer a street or choose it on the map; and *Choose on map* was named otherwise than
+   it reads (WCAG 2.5.3) — it is named by its words and described by its stop's label. Minor, fixed: stops between
+   read *Finish at* and *Start at* (now *Arrive at*, *Leave*); the summary was shown twice; *Which one?* sat against
+   its first choice; the marked step's band left out its number; the builder named the service by its path and
+   mixed spellings; and the form showed buttons before the map was drawn. Left: the widget's own scroll box inside a
+   scrolling column, as every widget on the page has, and the route's colours, which are drawn on the map's canvas
+   where the theme's tokens do not reach.)*
+   *(2026-12-18, twenty-first review, §5.32 Edit: **rework**. Its Critical, taken and fixed: after a save or a delete
+   only the map was asked again, so a table on the same layer still counted the old rows — the page now draws again
+   every widget that reads the edited layer. Major, fixed: the delete question was not tied to its answers — it now
+   describes both and is said in the status; Delete and *Delete it* turned the accent's blue on hover — they keep the
+   danger colour, and *Delete it* is filled; an area with no size was refused in a sentence overwritten at once — the
+   refusal now stands; on a phone the map was out of sight while the widget asked for it — it is brought into view;
+   the add buttons looked like boxes to type in and were named by their layer alone — they are drawn as actions,
+   described by their heading; choosing a feature by keyboard meant going back to the map — *Use the map's centre*
+   is offered while choosing, and Escape on the widget stops drawing, choosing or the question; the Turkish answers
+   *Sil* / *Silme* and the choosing sentence are rewritten. Part of M5 taken: the status line is moved above the
+   form, where a long form does not push it out of sight; the owner's floating *Edit* link covering a field is not
+   taken — only the owner sees it and the widget's end padding lets anything under it be scrolled clear. Minor,
+   fixed: the chosen feature is named by the layer's display field; a text without a real limit is a single line;
+   no empty hint; hover on Save and the pressed button; read-only fields dashed; 44 px controls on a phone; a
+   sentence said twice is said again; key names set apart in Arabic; in the builder a layer with every choice off
+   says so and Remove names its layer; *Remove the last point* (and Backspace on the map) while drawing. Left: the
+   builder's canvas shows the widget's instruction only until a map is drawn.)*
+   *(2026-12-18, twenty-second review, §5.32 Edit, round two: eighteen fixes verified in the render, the table's
+   among them; **rework (small)**. Fixed: *Remove the last point* counted only points added from the keyboard, so a
+   clicked one could not be taken back and the next was numbered wrong — points are now counted from the drawing
+   itself; on a phone the sentence and the drawing buttons were still below the screen — a bar on the map repeats
+   them while the map is used, its buttons pressing the widget's own; the delete question stayed in the status after
+   *Keep it* — it leaves with its box, and while open it is heard rather than shown twice. Minor, fixed: hover on the
+   add buttons, the empty status's gap, and the builder's warning, now tied to the layer's choices and announced.
+   Left: a point placed in a shape with no size is dropped with the shape.)*
+   *(2026-12-18, twenty-third review, §5.33 Elevation profile: **rework**. Its Critical, taken and fixed: a line
+   running partly off the surface was reported as only the part on it — length, axis and statistics — and nothing
+   said so, because samples with no value were dropped; every sample is now kept, the line keeps its whole length,
+   the statistics are read from the stretches on the surface, the chart is empty where the surface is not, and a
+   sentence says how much of the line the profile covers. Majors fixed: the elevation numbers crossed the axis in
+   Arabic (the chart inherited the page's direction); on a phone the drawing buttons were below the screen — a bar on
+   the map repeats them, as Edit's does, the hint says tap, and a tap on the chart sets its place; the builder said
+   nothing when the organisation has no surface — it now warns that readers cannot draw a profile. A *Show on map*
+   button was not added: at a phone's size the map and the chart cannot both be in view, and a button that scrolls
+   to one takes the other away. Minor, fixed: points clicked are said, as keyed ones are; the sketch is drawn in the
+   profile's colour; a larger marker; an explanatory line before drawing; the reader's no-surface sentence no longer
+   describes an administrator's procedure; the read failure gives a next step; 12 px chart text. Left: the Arabic
+   symbol for metres, which is the shared measurement formatter's and already the owner's to decide.)*
+   *(2026-12-18, twenty-fourth review, §5.33 Elevation profile, round two: the Critical and the three Majors
+   verified in English, Turkish and Arabic; **accept**, with ten Minor. Fixed: the default ground's name was cut off
+   in the closed list — it is now *Default: name*, with the full text as its title; the phone's status and chart hint
+   still named keys — a touch phone is told to tap; the access failure gives a next step; a gap shorter than 2 % of
+   the line went unsaid — any sample off the surface is now said, and *the parts* when there are two. Left: the bar
+   covering the map's attribution while drawing, a hatched band for the uncovered stretch, choosing the touch wording
+   and 44 px targets by the pointer rather than the width (the rule every widget here shares), and an icon and a link
+   in the builder's warning.)*
+5. Every string is in the five locales.
+
+## 8. Open points
+
+- ~~INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation.~~ All confirmed 2026-12-18 (below). (rr)–(yy) are §5.34's: a mapping fills a new
+  response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
+  server or not shared with you" (tt); a new widget's defaults — since UX review 48 with `offline` hidden too — and
+  `selectedSurvey` removed on a change of form (uu); a form's page framable by this origin, and the frame not sandboxed
+  (vv); the first of several selected records opened, and named (ww); the frame's scheme read from the background
+  behind the widget (xx); "unsent" answers are those the person entered, and the record held back opens once they are
+  sent — said first, since UX review 48's second round (yy).
+  **(rr)–(yy) confirmed by the owner 2026-12-18, all as written** (*"(vv) onaylandı, INFERRED'lerin hepsini kabul
+  ediyorum"*), (vv) by name: a form's own page may be framed by this origin. (a)–(qq) **confirmed by the owner the same day, all as
+  written**, in answer to a question that named them. The text that marks them `INFERRED` is kept as the record of how
+  each was reached.
+- The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
+  §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
+  is a step of condition 4, not a new decision.
+- Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
+  Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
+  widgets are §5.10, as far as a selection goes.
+
+## 9. Dependencies
+
+- Amends [ADR-264](ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md) §3.3 for `Web Experience`.
+- Amends [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1 (the launcher).
+- Amends [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md) §5.3 (§5.34): a form's own page may be framed by
+  this origin as well as by the operator's sites.
+- Follows [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md)'s method; leaves
+  [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) standing.

@@ -133,7 +133,7 @@ Graticula's browser code is classic scripts with no bundler. Both bring their ow
 language inside Studio. And both go through XForms XML as an intermediate step, which a server that reads the
 spreadsheet itself does not need.
 
-### Alternative G — A native mobile app — not chosen
+### Alternative G — A native mobile app — not chosen *(reversed in part 2026-12-19 by owner decision, [ADR-363](ADR-363-graticula-forms-has-a-native-android-app.md): an Android app, fully native, beside the web form)*
 
 **Argument for.** Native apps have unrestricted storage, background sync, and camera and GPS access without browser
 prompts.
@@ -322,9 +322,9 @@ measurable question. The two device claims are, so they are conditions and not a
 
     | | Types |
     |---|---|
-    | Supported | `integer`, `decimal`, `range`, `text`, `select_one`, `select_multiple`, `note`, `geopoint`, `geotrace`, `geoshape`, `date`, `time`, `dateTime`, `image`, `audio`, `video`, `file`, `calculate`, `hidden`, `acknowledge`, **`barcode` (since 2026-11-16, §5.22)**; `select_one_from_file` and `select_multiple_from_file` **from a CSV** uploaded with the form |
+    | Supported | `integer`, `decimal`, `range`, `text`, `select_one`, `select_multiple`, `note`, `geopoint`, `geotrace`, `geoshape`, `date`, `time`, `dateTime`, `image`, `audio`, `video`, `file`, `calculate`, `hidden`, `acknowledge`, **`barcode` (since 2026-11-16, §5.22)**, **`rank` (since 2026-12-18, ADR-362 §5.15)**; `select_one_from_file` and `select_multiple_from_file` **from a CSV** uploaded with the form |
     | Supported metadata | `start`, `end`, `today`, `username` and `email` (from the signed-in member, empty for an anonymous form), `deviceid` (a random id kept by the installed client, not a hardware id) |
-    | Refused | `rank`, ~~`barcode` (Safari has no barcode reader)~~ *(lifted 2026-11-16 by owner decision: the answer is always typeable and the camera scans where the browser can read a code, §5.22)*, `background-audio`, `xml-external`, `csv-external`, `select_one_external`, `select_multiple_external`, `*_from_file` from XML or GeoJSON, `phonenumber`, `audit` (`or_other` was on this list until 2026-11-15 and is supported: §5.19 (1)) |
+    | Refused | ~~`rank`~~ *(lifted 2026-12-18, ADR-362 §5.15)*, ~~`barcode` (Safari has no barcode reader)~~ *(lifted 2026-11-16 by owner decision: the answer is always typeable and the camera scans where the browser can read a code, §5.22)*, `background-audio`, `xml-external`, `csv-external`, `select_one_external`, `select_multiple_external`, `*_from_file` from XML or GeoJSON, `phonenumber`, `audit` (`or_other` was on this list until 2026-11-15 and is supported: §5.19 (1)) |
 
     **Groups and repeats.** `begin group` / `end group` with `relevant`, nested to any depth. `begin repeat` /
     `end repeat` with `relevant`, `repeat_count` (a number or an expression) and a label. ~~A repeat inside a repeat
@@ -360,7 +360,7 @@ measurable question. The two device claims are, so they are conditions and not a
     `quickcompact`, `label`, `list-nolabel`, `counter`, `no-calendar`, the grid widths `w1`–`w4`, and every presentation
     appearance on Esri's list (`predictivetext`, `nopredictivetext`, `calculator`, `numbers`, `press-to-locate`,
     `hide-input`), and ODK's `tabular`, `columns`, `columns-pack` and `no-buttons`; and `minimal` on a type it means nothing on, where Survey123 ignores it too (§5.19 (2)). Refused because they capture something this client cannot: ~~`annotate`~~ (**built 2026-11-16, §5.24**), `map` and
-    `quick map`, ~~`search()`~~ (**supported since 2026-11-16, §5.23**), `autocomplete` on `select_multiple` (§5.19 (3)), `geocode`, ~~`distress`~~, `spike` and its variants, `rangefinder`,
+    `quick map`, ~~`search()`~~ (**supported since 2026-11-16, §5.23**), `autocomplete` on `select_multiple` (§5.19 (3)), ~~`geocode`~~ *(lifted 2026-12-18, ADR-362 §5.16)*, ~~`distress`~~, `spike` and its variants, `rangefinder`,
     `image-map`, `inframarker`, `getinframarkerid`, ~~`new-front`, `new-rear`~~ (**`distress`, `new-front` and `new-rear`
     are built since 2026-11-17, §5.26, as are ODK's `new` and the grid widths under a grid style**).
 
@@ -395,6 +395,7 @@ measurable question. The two device claims are, so they are conditions and not a
     | `text`, `calculate`, `hidden`, `time`, `acknowledge`, `username`, `email`, `deviceid` | String, 255 unless `bind::esri:fieldLength` says otherwise |
     | `select_one` | String, with the choice list as a shared coded-value domain |
     | `select_multiple` | String, the chosen names **comma-separated, as Survey123 stores them** (XForms itself uses spaces; confirmed 2026-11-09) |
+| `rank` | String, every name of its list in the order given, comma-separated as `select_multiple`'s; 255, or the whole list joined when that is longer (ADR-362 §5.15) |
     | `date`, `dateTime`, `start`, `end`, `today` | Date |
     | `note` | no field, unless it has a `calculation` |
     | `geopoint`, `geotrace`, `geoshape` | the geometry of its table, which is then a layer (one per table, §5.2) |
@@ -447,7 +448,7 @@ measurable question. The two device claims are, so they are conditions and not a
       and gives each layer of the publication its `submitUrl`; going back to private takes the view back to private.
       **And a view whose capabilities include `Create` now takes new rows from anybody who can read it** — adds only,
       through `applyEdits` and `addAttachment`; updates and deletes keep [ADR-075](ADR-075-a-layer-is-edited-by-its-owner.md)'s
-      rule, and so does every write to a layer that is not a view. This is a change to who may write, made overnight and **confirmed by the owner the next morning** (*"Kalsın"*).
+      rule, and so does every write to a layer that is not a view. *(Narrowed 2026-12-19 by owner decision, [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md) §5.24: a viewer — the Viewer role or the Viewer user type — adds only through a view shared with everyone.)* This is a change to who may write, made overnight and **confirmed by the owner the next morning** (*"Kalsın"*).
       [ADR-113](ADR-113-a-hosted-layer-has-views.md) §6 said *"Survey-style add only public views work"*; measured
       2026-11-09, an anonymous add through such a view was refused with 401, because ADR-075's owner rule was asked
       first and views were never excepted. Without the exception no public survey can exist. A form is shared to `private`, `organization` or `public` only: sharing it to groups or to all organizations would need the submit view shared the same way, which is not built, so those are refused.

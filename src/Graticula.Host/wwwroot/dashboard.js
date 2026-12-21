@@ -14,6 +14,13 @@
   const QUERY = new URLSearchParams(location.search);
   const ITEM_ID = (QUERY.get("id") || "").trim();
   const PHONE = window.matchMedia("(max-width: 760px)");
+  /**
+   * <b>Embedded, for the Experience runtime (ADR-361).</b> A page that marks its root `data-dashboard-embed` has no
+   * dashboard of its own: nothing starts, and the page asks for widgets one at a time through `embed` and `drawInto`,
+   * written in this runtime's own JSON. An experience's map, table, list and chart are drawn by the code that draws a
+   * dashboard's, rather than by a second copy of it.
+   */
+  const EMBEDDED = document.documentElement.hasAttribute("data-dashboard-embed");
 
   // --------------------------------------------------------------------------------------------- the session
 
@@ -165,7 +172,9 @@
       const mapId = source.itemId || (state.model.widgets.get(source.ownerId) || { raw: {} }).raw.itemId;
       if (!mapId) throw new Error("This widget reads a map layer, but no map names it.");
       const webmap = await webmapOf(mapId);
-      const op = operationalLayers(webmap).find(l => l.id === source.layerId);
+      // A web map's table (`tables`) is read as its layers are: a form with no location question publishes one (UX review 48).
+      const op = operationalLayers(webmap).find(l => l.id === source.layerId)
+        || ((webmap && Array.isArray(webmap.tables)) ? webmap.tables : []).find(l => l && l.id === source.layerId);
       if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
       const url = layerUrl(op.url, op.layerId);
       return { url, info: await layerInfoOf(url), definitionExpression: (op.layerDefinition || {}).definitionExpression || "",
@@ -359,8 +368,10 @@
 
   // --------------------------------------------------------------------------------------------- saying things
 
-  function say(text, bad = false) {
+  /** `own`: a sentence a page embedding this runtime should say too — the answer to its reader's own key (ADR-361 §5.20). */
+  function say(text, bad = false, own = false) {
     const p = $("dbSays");
+    if (!p) { if (EMBEDDED && typeof state.onSay === "function") state.onSay(text, bad, own); return; }
     p.textContent = text;
     p.classList.toggle("bad", !!bad);
   }
@@ -498,6 +509,9 @@
     if (m.theme) document.documentElement.dataset.theme = m.theme;
     const context = itemContext();
     const title = (m.header && m.header.title ? m.header.title : state.item.title || "Dashboard").replace(/\{((?:item|app)\/[A-Za-z]+)\}/g, (all, k) => (k in context ? String(context[k]) : all));
+    // The author's title and subtitle, not the page's words (ADR-349 §3); marked before the text is put in.
+    $("dbTitle").setAttribute("translate", "no");
+    $("dbSubtitle").setAttribute("translate", "no");
     $("dbTitle").textContent = D.stripTags(title) || state.item.title || "Dashboard";
     document.title = `${$("dbTitle").textContent} · Graticula`;
     const sub = m.header && m.header.subtitle ? D.stripTags(m.header.subtitle) : "";
@@ -689,7 +703,7 @@
   // A phone and a desktop are different views of a dashboard that has a mobile one: crossing the line redraws it. The
   // selections belong to the view's own widgets, so they start again.
   PHONE.addEventListener("change", () => {
-    if (!state.raw || state.designing) return;
+    if (!state.raw || state.designing || EMBEDDED) return;
     // A side panel moves between the side and the Filters button; its selections stay.
     if (!state.raw.mobileView) { if (state.model && state.model.side) render(); return; }
     state.selections = {};
@@ -726,6 +740,8 @@
     if (node.kind === "tabs") return drawTabs(node);
     const stack = document.createElement("div");
     stack.className = `dbStack ${node.dir}`;
+    // The designer resizes by the elements themselves (ADR-354 §5, 2026-12-16); the page draws, it does not edit.
+    stack.dbElement = node.raw;
     for (const child of node.children) {
       const share = node.dir === "row" ? child.height : child.width;
       stack.appendChild(cell(drawLayout(child), share, child));
@@ -740,6 +756,7 @@
   function cell(content, share, node) {
     const c = document.createElement("div");
     c.className = "dbCell";
+    c.dbElement = node && node.raw;
     c.style.flex = `${Math.max(0.01, Number(share) || 1)} 1 0px`;
     const type = node && node.kind === "item" ? (state.model.widgets.get(node.id) || {}).type : null;
     const tall = type in PHONE_HEIGHT ? PHONE_HEIGHT[type] : 240;
@@ -844,10 +861,10 @@
     const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
     f.setAttribute("aria-label", label);
     f.setAttribute("aria-busy", "true");
-    f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}">${caption}</div>` : ""}
+    f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}" translate="no">${caption}</div>` : ""}
       <p class="dbFilterNote" hidden></p>
       <div class="dbBody"><p class="dbState">Loading…</p></div>
-      ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
+      ${widget.description && !inHeader ? `<div class="dbDescription" translate="no">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
     paintFrame(f, widget);
     // The downloads its dataset allows (ArcGIS writes them per dataset): the data, the summary, or both.
@@ -966,6 +983,7 @@
     for (const id of sources) {
       if (defaults[id]) state.selections[id] = JSON.parse(JSON.stringify(defaults[id]));
       else delete state.selections[id];
+      heardSelection(id);
     }
     updateClear();
     const frame = state.drawn.get(widgetId) && state.drawn.get(widgetId).frame;
@@ -1050,6 +1068,14 @@
   }
 
   /**
+   * Says on the window that a source's selection changed, for what follows it without being one of this runtime's
+   * widgets: an experience's Survey123 widget opens the record selected in its layer (ADR-361 §5.34).
+   */
+  function heardSelection(sourceId) {
+    window.dispatchEvent(new CustomEvent("graticula-selection", { detail: { sourceId } }));
+  }
+
+  /**
    * A source's selection changed (ADR-320 §5.5): kept, its filter targets redrawn, and its zoom, pan and flash actions
    * done on their maps. `geometries` are the selected features' shapes in WGS84, for the map actions.
    */
@@ -1058,12 +1084,15 @@
     if (!source) return;
     const empty = D.emptySelection(selection);
     if (empty) delete state.selections[sourceId]; else state.selections[sourceId] = selection;
+    heardSelection(sourceId);
     updateClear();
     const count = await redrawTargets(sourceId);
     // A chart, a list or a table shows what is selected in it, so it is drawn again too; a selector's own control
     // already shows it.
-    if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(source.type)) await drawWidget(source);
-    for (const e of source.events) for (const a of e.actions) {
+    if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget", "detailsWidget"].includes(source.type)) await drawWidget(source);
+    // A selection made elsewhere and only shared here (an experience's Select widget) does not move the map: the
+    // reader's own zoom, pan and flash are for a row picked in it (ADR-361 §5.12, UX review 2).
+    for (const e of options.act === false ? [] : source.events) for (const a of e.actions) {
       if (e.type === "extentChanged") continue;
       // `identify` and `showPopup` open the map's pop-up on the selection (39 items); `panTo` is an older `pan`.
       // `setExtent` from a URL parameter's extent (1 item) is the map going there: a zoom.
@@ -1082,8 +1111,12 @@
     return count;
   }
 
-  /** Whether a widget is the source of any action — only then are its items selectable. */
-  const isSource = widget => widget.events.some(e => e.actions.some(a => a.targets.length));
+  /**
+   * Whether a widget's items are selectable: it is the source of an action, or it says `selectable` — Graticula's key,
+   * written by an experience for a table or a list on the layer its Survey123 widget follows, whose pick is what opens
+   * a record there (ADR-361 §5.34, UX review 48).
+   */
+  const isSource = widget => (!!widget.raw && widget.raw.selectable === true) || widget.events.some(e => e.actions.some(a => a.targets.length));
 
   /** The extent of WGS84 Esri geometries, for a geometry filter. */
   function extentOf(geometries) {
@@ -1150,7 +1183,7 @@
       }
     }
   }
-  window.addEventListener("hashchange", () => { if (!state.designing) followAddress(false); });
+  window.addEventListener("hashchange", () => { if (!state.designing && !EMBEDDED) followAddress(false); });
 
   /** Takes the URL parameters this dashboard reads out of the address, without a reload or a history entry. */
   function dropAddressFilters() {
@@ -1177,6 +1210,76 @@
   }
 
   /**
+   * The rows behind a widget: what it draws (`summary`), or the features under every filter on it now (`data`),
+   * at most `cap` of them. The CSV download and the designer's data table under the preview both read this.
+   */
+  // Each drawing's clip path gets its own id: the configure dialog's preview draws a widget the canvas also draws,
+  // and url(#id) finds the first element with that id in the document (ux review of ADR-356, finding 1).
+  let clipSeq = 0;
+
+  async function widgetRows(widget, kind, cap) {
+    const plan = D.plan(widget);
+    const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
+    if (!entry) throw new Error("this widget reads no data");
+    let columns, rows, capped = false;
+    if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
+      const got = await answer(widget, entry);
+      if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
+      const info = got.layer && got.layer.info;
+      rows = (got.rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cellValue(info, k, v)])));
+      columns = Object.keys(rows[0] || {}).map(k => ({ name: k, label: (fieldOf(info, k) || {}).alias || k }));
+    } else {
+      const ds = entry.dataset;
+      const layer = await layerFor(ds.source);
+      const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
+      if (condition.waiting) throw new Error(`choose something in ${condition.waiting} first`);
+      const where = D.and(layer.definitionExpression, condition.where);
+      const fields = ((layer.info && layer.info.fields) || []).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
+      const features = [];
+      for (let offset = 0; offset < cap;) {
+        const params = { f: "json", where, outFields: fields.map(f => f.name).join(",") || "*", returnGeometry: "false",
+          resultOffset: String(offset), resultRecordCount: String(Math.min(2000, cap - offset)),
+          orderByFields: (layer.info && layer.info.objectIdField) || "" };
+        Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
+        const page = await api(`${layer.url}/query`, params);
+        const got = page.features || [];
+        features.push(...got);
+        offset += got.length;
+        if (!page.exceededTransferLimit || !got.length) break;
+        if (offset >= cap) capped = true;
+      }
+      columns = fields.map(f => ({ name: f.name, label: f.alias || f.name }));
+      rows = features.map(x => Object.fromEntries(fields.map(f => [f.name, cellValue(layer.info, f.name, valueOf(x.attributes || {}, f.name))])));
+    }
+    return { columns, rows, capped };
+  }
+
+  /** The designer's data table (ADR-356): the rows a widget draws, as a table under its preview. */
+  async function dataTable(id, host, cap = 100) {
+    const widget = state.model && state.model.widgets.get(id);
+    host.innerHTML = "";
+    if (!widget || !D.plan(widget).length) { host.innerHTML = `<p class="dbTableNote">This widget reads no data.</p>`; return; }
+    try {
+      const { columns, rows } = await widgetRows(widget, "summary", cap);
+      if (!rows.length) { host.innerHTML = `<p class="dbTableNote">No rows.</p>`; return; }
+      const shown = rows.slice(0, cap);
+      const stats = ((widget.datasets || []).find(d => d.name === "main") || {}).statisticDefinitions || [];
+      const STAT = { count: "Count", sum: "Sum", avg: "Average", min: "Minimum", max: "Maximum", stddev: "Standard deviation", var: "Variance" };
+      for (const c of columns) {
+        const st = stats.find(x => x.outStatisticFieldName === c.name);
+        if (st) c.label = `${STAT[st.statisticType] || st.statisticType} of ${st.onStatisticField}`;
+        c.num = shown.every(r => r[c.name] === null || r[c.name] === undefined || r[c.name] === "" || typeof r[c.name] === "number" || /^[-+−]?[\d.,\s\u00a0\u202f]+%?$/.test(String(r[c.name])));
+      }
+      const esc = v => String(v === null || v === undefined ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      host.innerHTML = `<table class="dbDataTable"><thead><tr>${columns.map(c => `<th scope="col"${c.num ? ' class="num"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead>
+        <tbody translate="no">${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(r[c.name])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        <p class="dbTableNote">${rows.length > cap ? `The first ${cap.toLocaleString(LOCALE)} of ${rows.length.toLocaleString(LOCALE)} rows.` : `${rows.length.toLocaleString(LOCALE)} row${rows.length === 1 ? "" : "s"}.`}</p>`;
+    } catch (e) {
+      host.innerHTML = `<p class="dbTableNote">${String((e && e.message) || e).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</p>`;
+    }
+  }
+
+  /**
    * Downloads a widget's data as CSV (the dataset's `allowSourceDownload`, 57 datasets of the corpus) or its summary
    * (`allowSummaryDownload`, 65): the features under every filter on it now, or the rows the widget draws.
    */
@@ -1186,39 +1289,7 @@
     button.disabled = true;
     button.textContent = "Preparing…";
     try {
-      const plan = D.plan(widget);
-      const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
-      if (!entry) throw new Error("this widget reads no data");
-      let columns, rows, capped = false;
-      if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
-        const got = await answer(widget, entry);
-        if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
-        const info = got.layer && got.layer.info;
-        rows = (got.rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cellValue(info, k, v)])));
-        columns = Object.keys(rows[0] || {}).map(k => ({ name: k, label: (fieldOf(info, k) || {}).alias || k }));
-      } else {
-        const ds = entry.dataset;
-        const layer = await layerFor(ds.source);
-        const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
-        if (condition.waiting) throw new Error(`choose something in ${condition.waiting} first`);
-        const where = D.and(layer.definitionExpression, condition.where);
-        const fields = ((layer.info && layer.info.fields) || []).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
-        const features = [];
-        for (let offset = 0; offset < DOWNLOAD_CAP;) {
-          const params = { f: "json", where, outFields: fields.map(f => f.name).join(",") || "*", returnGeometry: "false",
-            resultOffset: String(offset), resultRecordCount: String(Math.min(2000, DOWNLOAD_CAP - offset)),
-            orderByFields: (layer.info && layer.info.objectIdField) || "" };
-          Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
-          const page = await api(`${layer.url}/query`, params);
-          const got = page.features || [];
-          features.push(...got);
-          offset += got.length;
-          if (!page.exceededTransferLimit || !got.length) break;
-          if (offset >= DOWNLOAD_CAP) capped = true;
-        }
-        columns = fields.map(f => ({ name: f.name, label: f.alias || f.name }));
-        rows = features.map(x => Object.fromEntries(fields.map(f => [f.name, cellValue(layer.info, f.name, valueOf(x.attributes || {}, f.name))])));
-      }
+      const { columns, rows, capped } = await widgetRows(widget, kind, DOWNLOAD_CAP);
       // A byte-order mark, so a spreadsheet opens the file as UTF-8.
       const blob = new Blob(["\ufeff", D.csv(columns, rows)], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
@@ -1321,7 +1392,7 @@
       return;
     }
     fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label><select id="${h(id)}">${items.map(o =>
-      `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""}>${h(o.label)}</option>`).join("")}</select></div>`);
+      `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
     body.onchange = e => { if (e.target.id === id) pick(e.target.value); };
   }
 
@@ -1440,7 +1511,7 @@
     const style = (sec, c, minimum = 4.5, extra = 0) => `--s:${sec.size};--len:${length(sec.html) + extra};${c && ink(c, minimum) ? `color:${ink(c, minimum)};` : plain ? `color:${plain};` : ""}`;
     const iconColour = icon ? (icon.colour ? ink(icon.colour, 3) : "currentColor") : "";
     const iconHtml = icon ? `<span class="dbIcon" aria-hidden="true" style="--icon:url('data:image/svg+xml,${encodeURIComponent(icon.svg).replace(/'/g, "%27")}');${iconColour !== "currentColor" ? `background:${iconColour};` : ""}"></span>` : "";
-    fill(body, `<div class="dbIndicator" style="--t:${total}">
+    fill(body, `<div class="dbIndicator" style="--t:${total}" translate="no">
       ${spec.top.html ? `<div class="top" style="${style(spec.top, spec.top.colour)}">${spec.top.html}</div>` : ""}
       <div class="middle${icon ? ` withIcon ${icon.align}` : ""}" style="${style(spec.middle, colour, 3, icon ? 2 : 0)}">${icon && icon.align === "left" ? iconHtml : ""}<span>${spec.middle.html}</span>${icon && icon.align === "right" ? iconHtml : ""}</div>
       ${spec.bottom.html ? `<div class="bottom" style="${style(spec.bottom, spec.bottom.colour)}">${spec.bottom.html}</div>` : ""}
@@ -1577,6 +1648,9 @@
       ? new Set(sel.min !== undefined && sel.min !== null && sel.min !== "" ? [D.periodKey(Number(sel.min), spec.dateAxis.period, timeZone)] : [])
       : selectedValues(widget);
     const showLegend = spec.legend || series.length > 1;
+    // The author's axes (ADR-356): titles, bounds, whole numbers, labels and grid lines, as ArcGIS draws them.
+    const axes = D.chartAxes(widget.raw);
+    const clipId = `dbClip-${String(widget.id).replace(/[^A-Za-z0-9_-]/g, "")}-${++clipSeq}`;
     const legend = showLegend ? `<ul class="dbLegend" aria-label="Series">${series.map(x => `<li><span><span class="dbSwatch${x.kind === "bar" ? "" : " line"}" style="background:${x.colour}"></span> ${h(x.name)}</span></li>`).join("")}</ul>` : "";
 
     sized(body, (W, Hall) => {
@@ -1592,11 +1666,18 @@
         for (const l of lines) if (l.key in c.values) all.push(c.values[l.key]);
       }
       for (const g of spec.guides) all.push(g.from, g.to);
-      const whole = !hundred && (all.every(v => Number.isInteger(v)) || statType === "count");
-      const scaleTicks = D.ticks(Math.min(0, ...all), Math.max(hundred ? 100 : 0, ...all), flat ? 3 : 4, whole);
+      const whole = !hundred && (all.every(v => Number.isInteger(v)) || statType === "count" || axes.value.integers);
+      const bounded = D.boundedTicks(Math.min(0, ...all), Math.max(hundred ? 100 : 0, ...all), flat ? 3 : 4, whole, hundred ? null : axes.value);
+      const scaleTicks = bounded.ticks;
       const tickText = scaleTicks.map(v => (hundred ? `${Math.round(v)} %` : fmt(v)));
-      const padL = flat ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8);
-      const padB = flat ? 22 : 34, padT = flat ? 10 : 20, padR = flat ? 40 : 14;
+      // An axis title takes a line of its own beside or under the plot; hidden labels give their room back.
+      const valueTitle = axes.value.title.trim(), categoryTitle = axes.category.title.trim();
+      const titleRoom = size => Math.max(14, Number(size) || 12) + 6;
+      const tickRoom = axes.value.labels ? Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8) : 10;
+      const catRoom = axes.category.labels ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : 10;
+      const padL = (flat ? catRoom : tickRoom) + ((flat ? categoryTitle : valueTitle) ? titleRoom(flat ? axes.category.titleSize : axes.value.titleSize) : 0);
+      const padB = (flat ? (axes.value.labels ? 22 : 8) : (axes.category.labels ? 34 : 10)) + ((flat ? valueTitle : categoryTitle) ? titleRoom(flat ? axes.value.titleSize : axes.category.titleSize) : 0);
+      const padT = flat ? 10 : 20, padR = flat ? 40 : 14;
       const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
       const lo = scaleTicks[0], hi = scaleTicks[scaleTicks.length - 1];
       const span = hi - lo || 1;
@@ -1607,12 +1688,29 @@
       const scale = v => ((v - lo) / span) * (flat ? iw : ih);
       const yOf = v => padT + ih - scale(v);
       let grid = "";
+      const gridStroke = axes.value.gridColour ? safeColour(axes.value.gridColour) : "var(--rule)";
+      const tickY = flat ? H - padB + 16 : 0;
       scaleTicks.forEach((t, i) => {
         const at = scale(t);
+        // The zero line is drawn even with the grid off: it is where the bars stand.
+        const line = axes.value.grid || t === 0;
+        const stroke = t === 0 ? "var(--rule-strong)" : gridStroke;
+        const label = axes.value.labels ? tickText[i] : "";
         grid += flat
-          ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${(padL + at).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h(tickText[i])}</text>`
-          : `<line x1="${padL}" x2="${padL + iw}" y1="${yOf(t).toFixed(1)}" y2="${yOf(t).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(yOf(t) + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
+          ? `${line ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${stroke}"/>` : ""}${label ? `<text x="${(padL + at).toFixed(1)}" y="${tickY}" text-anchor="middle">${h(label)}</text>` : ""}`
+          : `${line ? `<line x1="${padL}" x2="${padL + iw}" y1="${yOf(t).toFixed(1)}" y2="${yOf(t).toFixed(1)}" stroke="${stroke}"/>` : ""}${label ? `<text x="${(tickRoom ? padL - 6 : padL).toFixed(1)}" y="${(yOf(t) + 4).toFixed(1)}" text-anchor="end">${h(label)}</text>` : ""}`;
       });
+      // The category axis's grid: a line between categories, when the author asked for one.
+      if (axes.category.grid && !flat && axes.category.gridColour) {
+        for (let ci = 1; ci < categories.length; ci++) grid += `<line x1="${(padL + ci * band).toFixed(1)}" x2="${(padL + ci * band).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(axes.category.gridColour)}"/>`;
+      }
+      const sizeOf = v => (Number(v) > 0 ? ` font-size="${Math.min(40, Number(v))}"` : "");
+      const vTitle = valueTitle ? (flat
+        ? `<text class="axisTitle" x="${(padL + iw / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle"${sizeOf(axes.value.titleSize)}>${h(valueTitle)}</text>`
+        : `<text class="axisTitle" transform="translate(${(titleRoom(axes.value.titleSize) - 6).toFixed(1)} ${(padT + ih / 2).toFixed(1)}) rotate(${axes.value.titleAngle === 90 ? 90 : -90})" text-anchor="middle"${sizeOf(axes.value.titleSize)}>${h(valueTitle)}</text>`) : "";
+      const cTitle = categoryTitle ? (flat
+        ? `<text class="axisTitle" transform="translate(${(titleRoom(axes.category.titleSize) - 6).toFixed(1)} ${(padT + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`
+        : `<text class="axisTitle" x="${(padL + iw / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`) : "";
       // Guides: a line at a value or a band between two, under the marks, with its label at the left.
       let guides = "";
       for (const g of spec.guides) {
@@ -1623,8 +1721,8 @@
         } else {
           const a = yOf(Math.max(g.from, g.to)), b = yOf(Math.min(g.from, g.to));
           guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}"/>`
-            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-          if (g.label) guides += `<text x="${padL + 4}" y="${(a - 3).toFixed(1)}">${h(g.label)}</text>`;
+            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${g.hover ? `<title>${h(g.hover)}</title>` : ""}</line>`;
+          if (g.label) guides += g.right ? `<text x="${padL + iw - 4}" y="${(a - 4).toFixed(1)}" text-anchor="end">${h(g.label)}</text>` : `<text x="${padL + 4}" y="${(a - 4).toFixed(1)}">${h(g.label)}</text>`;
         }
       }
       let marks = "";
@@ -1674,7 +1772,7 @@
         }
       });
       const step = flat ? D.labelStep(categories.length, ih, 1, 14) : D.labelStep(categories.length, iw, longest);
-      const labels = categories.map((c, ci) => {
+      const labels = !axes.category.labels ? "" : categories.map((c, ci) => {
         if (ci % step) return "";
         const mid = ci * band + band / 2;
         const room = flat ? Math.floor((padL - 10) / 6.5) : Math.max(4, Math.floor((band * step - 8) / 6.5));
@@ -1683,7 +1781,10 @@
           ? `<text x="${padL - 6}" y="${(padT + mid + 4).toFixed(1)}" text-anchor="end"><title>${h(c.label)}</title>${h(text)}</text>`
           : `<text x="${(padL + mid).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle"><title>${h(c.label)}</title>${h(text)}</text>`;
       }).join("");
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${guides}${marks}${labels}</svg>${legend}</div>`);
+      // Marks outside an author's bounds are cut at the plot's edge, as ArcGIS cuts them.
+      const clip = `<clipPath id="${clipId}"><rect x="${padL}" y="${padT}" width="${iw}" height="${ih}"/></clipPath>`;
+      const name = (typeof widget.raw.accessibleName === "string" && widget.raw.accessibleName.trim()) || D.stripTags(widget.caption) || widget.name || "Serial chart";
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${guides}${marks}</g><g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
     });
 
     if (pickable) {
@@ -1812,8 +1913,8 @@
     const name = h(D.stripTags(widget.caption) || widget.name || "List");
     const search = searchBox(widget, D.stripTags(widget.caption) || widget.name || "list");
     fill(body, search + (pickable
-      ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""}>${rows.join("")}</ul>`
-      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`));
+      ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""} translate="no">${rows.join("")}</ul>`
+      : `<ul class="dbList" aria-label="${name}" translate="no">${rows.join("")}</ul>`));
     // A row the search hides gives its tab stop to the first one shown.
     wireSearch(widget, body, ".dbList > li", items => {
       if (!pickable) return;
@@ -1867,11 +1968,13 @@
     const bodyRows = order.map(i => {
       const row = result.rows[i];
       const id = String(valueOf(row, result.idField));
-      const on = pickable && chosen.has(id);
+      // A selection made elsewhere — an experience's Select widget (ADR-361 §5.12) — shows even where rows cannot be picked.
+      const on = chosen.has(id);
       return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
         const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format, c.label));
+        // dir="auto" on the cell below: a date or a number keeps its own order in a right-to-left page.
         const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" tabindex="${i === stopAt ? 0 : -1}" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
-        return `<td${numeric(c.name) ? ' class="num"' : ""}>${cell}</td>`;
+        return `<td${numeric(c.name) ? ' class="num"' : ""} translate="no" dir="auto">${cell}</td>`;
       }).join("")}</tr>`;
     }).join("");
     const count = result.rows.length;
@@ -1901,7 +2004,10 @@
     const main = got.main || Object.values(got)[0];
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
-    const result = main.result;
+    // A selection shared to it — an experience's Select widget (ADR-361 §5.20) — narrows it to the rows selected.
+    const chosen = selectedIds(widget);
+    const only = chosen.size ? main.result.rows.filter(r => chosen.has(String(valueOf(r, main.result.idField)))) : [];
+    const result = only.length ? { ...main.result, rows: only } : main.result;
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const held = state.drawn.get(widget.id);
@@ -1913,22 +2019,27 @@
       ? `<div class="dbRich">${D.fillTemplate(widget.raw.text, values, undefined, itemContext())}</div>`
       : `<dl>${Object.keys(row).filter(k => k !== result.idField && !((fieldOf(info, k) || {}).type === "esriFieldTypeGlobalID")).map(k => {
         const f = fieldOf(info, k);
-        return `<dt>${h((f && f.alias) || k)}</dt><dd>${h(values[k])}</dd>`;
+        return `<dt translate="no" dir="auto">${h((f && f.alias) || k)}</dt><dd translate="no" dir="auto">${h(values[k])}</dd>`;
       }).join("")}</dl>`;
     // The current family's details widget has no template: the app titled it "layer: display field value" and left the
     // object id and global id out (observed, 4.33.0, ADR-320 condition 3).
     const display = info && info.displayField && row[info.displayField] !== undefined ? values[info.displayField] : null;
     const title = widget.raw.showTitle === true && !(typeof widget.raw.text === "string" && widget.raw.text.trim())
-      ? `<p class="dbDetailsTitle">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
+      ? `<p class="dbDetailsTitle" translate="no">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
     fill(body, `<div class="dbDetails">${title}${content}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
-        <span>${at + 1} of ${result.rows.length}</span>
+        <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
         <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
-    body.onclick = e => {
+    body.onclick = async e => {
       const b = e.target.closest("[data-step]");
       if (!b) return;
-      held.at = Math.max(0, Math.min(result.rows.length - 1, at + Number(b.dataset.step)));
-      DRAW.detailsWidget(widget, body, plan);
+      const step = Number(b.dataset.step);
+      held.at = Math.max(0, Math.min(result.rows.length - 1, at + step));
+      await DRAW.detailsWidget(widget, body, plan);
+      // The button pressed is disabled at either end: the focus goes to the other, not to the page (fourth ux review).
+      const same = body.querySelector(`[data-step="${step}"]`), other = body.querySelector(`[data-step="${-step}"]`);
+      if (same && same.disabled && other) other.focus();
+      say(`Record ${held.at + 1} of ${result.rows.length}.`, false, true);
     };
   };
 
@@ -1950,7 +2061,7 @@
   DRAW.richTextWidget = async (widget, body, plan) => {
     const values = await firstRowValues(widget, plan);
     const text = typeof widget.raw.text === "string" ? widget.raw.text : "";
-    fill(body, text.trim() ? `<div class="dbRich">${D.fillTemplate(text, values, undefined, itemContext())}</div>` : stateLine("This rich text is empty."));
+    fill(body, text.trim() ? `<div class="dbRich" translate="no">${D.fillTemplate(text, values, undefined, itemContext())}</div>` : stateLine("This rich text is empty."));
   };
 
   DRAW.embeddedContentWidget = async (widget, body, plan) => {
@@ -2031,7 +2142,7 @@
     if (display === "dropdown" && !multiple) {
       fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label>
         <select id="${h(id)}">${allowNone ? `<option value="">All</option>` : ""}${options.map((o, i) =>
-          `<option value="${i}"${chosen.has(valueKey(o.value)) ? " selected" : ""}>${h(o.label)}</option>`).join("")}</select></div>`);
+          `<option value="${i}"${chosen.has(valueKey(o.value)) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
       body.onchange = e => {
         if (e.target.id !== id) return;
         const i = e.target.value;
@@ -2367,8 +2478,8 @@
           card.className = "dbPopup";
           card.setAttribute("role", "dialog");
           card.setAttribute("aria-label", held ? held.op.title || "Feature" : "Feature");
-          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><b>${h(held ? held.op.title || "" : "")}</b>
-            <div class="dbDetails"><dl>${Object.entries(props).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(held && held.info, k) || {}).alias || k)}</dt><dd>${h(displayValue(held && held.info, k, v))}</dd>`).join("")}</dl></div>`;
+          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><b translate="no">${h(held ? held.op.title || "" : "")}</b>
+            <div class="dbDetails"><dl translate="no">${Object.entries(props).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(held && held.info, k) || {}).alias || k)}</dt><dd>${h(displayValue(held && held.info, k, v))}</dd>`).join("")}</dl></div>`;
           card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
           target.appendChild(card);
           card.querySelector(".close").focus({ preventScroll: true });
@@ -2388,7 +2499,8 @@
         } else show();
       };
       if (widget.raw.showPopup !== false) {
-        map.on("singleclick", e => ctx.popup(map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 })));
+        // A tool holding the map's clicks (measuring, drawing, choosing a point) is not also a request for a popup.
+        map.on("singleclick", e => { if (!ctx.claimed) ctx.popup(map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 })); });
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;
       if (problems) {
@@ -2459,6 +2571,7 @@
       stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.12)" }) }) });
     ctx.map.addLayer(ctx.selectedLayer);
     ctx.map.on("singleclick", async e => {
+      if (ctx.claimed) return;
       let hit = null;
       ctx.map.forEachFeatureAtPixel(e.pixel, (f, layer) => {
         const held = [...ctx.layers.values()].find(l => l.layer === layer);
@@ -2605,15 +2718,22 @@
   async function basemapPanel(ctx, panel) {
     panel.innerHTML = `<p class="dbToolNote">Loading the basemaps…</p>`;
     const gallery = await loadGallery();
-    const choices = [...gallery, { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }];
-    panel.innerHTML = `<ul class="dbList">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="false">${h(c.title)}</button></li>`).join("")}</ul>`;
+    // The map's own basemap first and pressed, so the list says what is drawn now (fourth ux review).
+    if (!ctx.baseFirst) ctx.baseFirst = [...ctx.baseNow];
+    const own = (ctx.webmap && ctx.webmap.baseMap && ctx.webmap.baseMap.title) || "The map's own basemap";
+    // One row a name: the map's own basemap stands for a gallery entry or OpenStreetMap of the same name (fifth ux review).
+    const choices = [{ id: "map", title: own }, ...gallery, { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }]
+      .filter((c, i, all) => all.findIndex(x => x.title === c.title) === i);
+    const on = ctx.baseChoice || "map";
+    panel.innerHTML = `<ul class="dbList" aria-label="Basemap">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="${c.id === on}">${h(c.title)}</button></li>`).join("")}</ul>`;
     panel.addEventListener("click", e => {
       const b = e.target.closest("[data-base]");
       if (!b) return;
       const choice = choices[Number(b.dataset.base)];
       for (const l of ctx.baseNow) ctx.map.removeLayer(l);
       let fresh = [];
-      if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      if (choice.id === "map") fresh = [...ctx.baseFirst];
+      else if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
       else if (choice.baseMap) {
         const VT = window.GraticulaVectorTiles;
         fresh = VT ? VT.basemapLayers(ol, choice.baseMap.baseMapLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
@@ -2621,6 +2741,9 @@
       }
       fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
       ctx.baseNow = fresh;
+      ctx.baseChoice = choice.id;
+      ctx.baseMap = choice.id === "map" ? null : choice.baseMap
+        || { title: "OpenStreetMap", baseMapLayers: [{ id: "osm", layerType: "OpenStreetMap", visibility: true, opacity: 1 }] };
       for (const other of panel.querySelectorAll("[data-base]")) other.setAttribute("aria-pressed", String(other === b));
       say(`Basemap: ${choice.title}.`);
     });
@@ -2691,41 +2814,101 @@
   }
 
   /** Measure a distance or an area on the map, drawn and read on the sphere. */
-  function measurePanel(ctx, panel) {
+  /**
+   * Distance and area drawn on the map. `options` is an experience's Measurement (ADR-361 §5.22): which of the two
+   * it offers, and the unit each starts in; the reader can change the unit, and the last result is said again in it.
+   */
+  function measurePanel(ctx, panel, options = {}) {
+    const offers = [["LineString", "Distance", options.distance !== false], ["Polygon", "Area", options.area !== false]].filter(o => o[2]);
+    const units = { LineString: options.distanceUnit || "metric", Polygon: options.areaUnit || "metric" };
+    const choices = {
+      LineString: [["metric", "Metric"], ["imperial", "Imperial"], ["meters", "Meters"], ["kilometers", "Kilometers"], ["feet", "Feet"],
+        ["us-feet", "US survey feet"], ["yards", "Yards"], ["miles", "Miles"], ["nautical-miles", "Nautical miles"]],
+      Polygon: [["metric", "Metric"], ["imperial", "Imperial"], ["square-meters", "Square meters"], ["square-kilometers", "Square kilometers"],
+        ["hectares", "Hectares"], ["acres", "Acres"], ["square-feet", "Square feet"], ["square-us-feet", "Square US survey feet"],
+        ["square-yards", "Square yards"], ["square-miles", "Square miles"]],
+    };
+    // A unit the widget names that is not in the list is shown as metric rather than lost from the choice.
+    for (const k of Object.keys(units)) if (!choices[k].some(c => c[0] === units[k])) units[k] = "metric";
+    let mode = offers[0] ? offers[0][0] : "LineString";
+    const uid = `dbUnit${Math.random().toString(36).slice(2, 8)}`;
     panel.innerHTML = `<div class="dbMeasure" role="group" aria-label="Measure">
-      <button type="button" data-measure="LineString" aria-pressed="false">Distance</button>
-      <button type="button" data-measure="Polygon" aria-pressed="false">Area</button>
+      ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false">${o[1]}</button>`).join("")}
       <button type="button" data-measure="clear">Clear</button></div>
-      <p class="dbToolNote" role="status" aria-live="polite">Choose Distance or Area, then click on the map; double-click to finish.</p>`;
+      <p class="dbMeasureUnit"><label for="${uid}">Unit</label> <select id="${uid}"></select></p>
+      <p class="dbMeasureKeys" hidden><button type="button" data-measure-key="add">Add a point at the map's centre</button>
+      <button type="button" data-measure-key="finish">Finish</button></p>
+      <p class="dbToolNote" role="status" aria-live="polite">${offers.length > 1 ? "Choose Distance or Area, then click on the map; double-click to finish." : offers.length && offers[0][0] === "Polygon" ? "Choose Area, then click on the map; double-click to finish." : offers.length ? "Choose Distance, then click on the map; double-click to finish." : ""}</p>`;
     const note = panel.querySelector(".dbToolNote");
+    const unitSel = panel.querySelector("select");
+    const fillUnits = () => { unitSel.innerHTML = choices[mode].map(([v, n]) => `<option value="${v}"${v === units[mode] ? " selected" : ""}>${n}</option>`).join(""); };
+    fillUnits();
+    let last = null;
+    const said = (geom, done) => {
+      const area = geom.getType() === "Polygon";
+      const text = D.measureText(area ? "area" : "length", area ? ol.sphere.getArea(geom) : ol.sphere.getLength(geom), units[area ? "Polygon" : "LineString"], LOCALE);
+      // Each sentence whole, so the translator finds its words (the template built from a variable was never in the catalog).
+      if (area) return done ? `Area: ${text}.` : `Area ${text}`;
+      return done ? `Distance: ${text}.` : `Distance ${text}`;
+    };
+    unitSel.addEventListener("change", () => {
+      units[mode] = unitSel.value;
+      if (last && (last.getType() === "Polygon") === (mode === "Polygon")) note.textContent = said(last, true);
+    });
     const source = new ol.source.Vector();
     const layer = new ol.layer.Vector({ source, zIndex: 60, style: new ol.style.Style({
       stroke: new ol.style.Stroke({ color: "#d4002b", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(212,0,43,.12)" }),
       image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: "#d4002b" }) }) }) });
     ctx.map.addLayer(layer);
     let draw = null;
-    const nf = (v, digits) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
-    const sayLength = m => (m >= 1000 ? `${nf(m / 1000, 2)} km` : `${nf(m, 0)} m`);
-    const sayArea = m2 => (m2 >= 1e6 ? `${nf(m2 / 1e6, 2)} km²` : `${nf(m2, 0)} m²`);
-    const stop = () => { if (draw) { ctx.map.removeInteraction(draw); draw = null; } for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false"); };
+    const keys = panel.querySelector(".dbMeasureKeys");
+    // While measuring, the map's centre is marked, and Enter on the map adds it — Shift+Enter finishes — so a point
+    // costs a key press rather than a walk to the buttons and back (ninth ux review, 2.1.1).
+    const target = ctx.map.getTargetElement();
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+    target.addEventListener("keydown", e => {
+      if (!draw || e.key !== "Enter" || e.target.closest("button, a, input, select")) return;
+      e.preventDefault();
+      if (e.shiftKey) draw.finishDrawing(); else draw.appendCoordinates([ctx.map.getView().getCenter()]);
+    });
+    const stop = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
+      cross.hidden = true;
+      for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false");
+      if (keys.contains(document.activeElement)) panel.querySelector(`[data-measure="${mode}"]`)?.focus();
+      keys.hidden = true;
+    };
+    // Without a pointer: the map is panned with the arrow keys, and each press adds its centre (WCAG 2.1.1).
+    keys.addEventListener("click", e => {
+      const k = e.target.closest("[data-measure-key]");
+      if (!k || !draw) return;
+      if (k.dataset.measureKey === "add") draw.appendCoordinates([ctx.map.getView().getCenter()]);
+      else draw.finishDrawing();
+    });
     panel._onClose = stop;
     panel.addEventListener("click", e => {
       const b = e.target.closest("[data-measure]");
       if (!b) return;
       stop();
-      if (b.dataset.measure === "clear") { source.clear(); note.textContent = "Cleared."; return; }
+      if (b.dataset.measure === "clear") { source.clear(); last = null; note.textContent = "Cleared."; return; }
       source.clear();
+      last = null;
+      if (mode !== b.dataset.measure) { mode = b.dataset.measure; fillUnits(); }
       b.setAttribute("aria-pressed", "true");
       draw = new ol.interaction.Draw({ source, type: b.dataset.measure });
+      ctx.claimed = true;
+      keys.hidden = false;
+      cross.hidden = false;
+      note.textContent = "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
       draw.on("drawstart", ev => {
         ev.feature.getGeometry().on("change", g => {
-          const geom = g.target;
-          note.textContent = geom.getType() === "Polygon" ? `Area ${sayArea(ol.sphere.getArea(geom))}` : `Distance ${sayLength(ol.sphere.getLength(geom))}`;
+          note.textContent = said(g.target, false);
         });
       });
       draw.on("drawend", ev => {
-        const geom = ev.feature.getGeometry();
-        note.textContent = geom.getType() === "Polygon" ? `Area: ${sayArea(ol.sphere.getArea(geom))}.` : `Distance: ${sayLength(ol.sphere.getLength(geom))}.`;
+        last = ev.feature.getGeometry();
+        note.textContent = said(last, true);
         stop();
       });
       ctx.map.addInteraction(draw);
@@ -2797,7 +2980,7 @@
     }
   }
 
-  $("dbRefresh").addEventListener("click", async () => {
+  $("dbRefresh")?.addEventListener("click", async () => {
     say("Refreshing…");
     layerInfos.clear();
     const results = await loadAll([...state.model.widgets.values()].filter(w => w.type !== "mapWidget"));
@@ -2828,12 +3011,12 @@
     button.tabIndex = extra ? 0 : -1;
   }
 
-  $("dbFiltersToggle").addEventListener("click", () => {
+  $("dbFiltersToggle")?.addEventListener("click", () => {
     const toggle = $("dbFiltersToggle");
     toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
   });
 
-  $("dbClear").addEventListener("click", async () => {
+  $("dbClear")?.addEventListener("click", async () => {
     const sources = new Set([...Object.keys(state.selections), ...Object.keys(state.defaults || {})]);
     const defaults = state.defaults || {};
     // Back to where the dashboard opened: the selectors' defaults are chosen again, everything else cleared.
@@ -2866,11 +3049,78 @@
     return frame;
   }
 
+  /**
+   * The embedded page's start (ADR-361): the host's item and a dashboard JSON made from its widgets, read as `render`
+   * would read them, and nothing drawn until `drawInto` asks.
+   */
+  function embed({ item, raw, me = null, manages = false, onSay = null }) {
+    for (const t of state.timers) clearInterval(t);
+    state.timers = [];
+    state.drawn.clear();
+    state.maps.clear();
+    state.item = item;
+    state.raw = raw;
+    state.me = me;
+    state.manages = manages;
+    state.onSay = onSay;
+    state.selections = {};
+    state.model = D.read(state.raw, { mobile: false });
+    state.wiring = D.wiring(state.model);
+  }
+
+  /** One widget of the embedded dashboard drawn into `host`, filling it; the frame is answered. */
+  function drawInto(id, host) {
+    const frame = preview(id, host);
+    if (frame) frame.classList.add("dbEmbedded");
+    return frame;
+  }
+
+  /** A map tool's panel drawn into `host` for a map drawn here: legend, layers, bookmarks or search (ADR-361 §5.4). */
+  async function drawPanel(kind, mapId, host, options = {}) {
+    const ctx = await state.maps.get(mapId);
+    if (!ctx) return false;
+    const draw = { legend: legendPanel, layers: layersPanel, bookmarks: bookmarksPanel, search: searchPanel, basemap: basemapPanel, measure: measurePanel }[kind];
+    if (!draw) return false;
+    if (kind === "measure") { measurePanel(ctx, host, options.measure || {}); return true; }
+    // An experience's bookmark widget keeps its own bookmarks rather than the web map's (web-experience-format.md §5.1).
+    draw(kind === "bookmarks" && Array.isArray(options.bookmarks) ? { ...ctx, webmap: { ...ctx.webmap, bookmarks: options.bookmarks } } : ctx, host);
+    return true;
+  }
+
+  /** A map drawn here framed on an extent in its own spatial reference: an experience's initial map state. */
+  async function fitMap(mapId, extent) {
+    const ctx = await state.maps.get(mapId);
+    const box = ctx && extentInMap(extent);
+    if (box) ctx.map.getView().fit(box);
+    return !!box;
+  }
+
+  /**
+   * Draws again every widget that reads the layer at `url`, and asks every map again: after an edit, so a table or a
+   * chart on the layer does not go on showing what was there before (ADR-361 §5.32, twenty-first review).
+   */
+  async function refreshLayer(url) {
+    const bare = u => String(u || "").replace(/\/+$/, "").toLowerCase();
+    const want = bare(url);
+    const again = [];
+    for (const widget of state.model.widgets.values()) {
+      if (!widget.drawn || widget.type === "mapWidget" || !state.drawn.has(widget.id)) continue;
+      for (const d of widget.datasets || []) {
+        if (!d.source) continue;
+        try { if (bare((await layerFor(d.source)).url) === want) { again.push(widget); break; } } catch { /* said in the widget */ }
+      }
+    }
+    await Promise.all(again.map(w => drawWidget(w)));
+    for (const ctx of state.maps.values()) { const c = await ctx; if (c) await c.refilter(); }
+    return again.length;
+  }
+
   const page = {
-    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview,
+    state, api, render, say, layerFor, refreshLayer, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
+    embed, drawInto, drawPanel, fitMap, select, rendererStyle,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;
 
-  start();
+  if (!EMBEDDED) start();
 })();

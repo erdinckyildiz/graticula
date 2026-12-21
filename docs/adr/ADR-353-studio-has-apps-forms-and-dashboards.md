@@ -84,7 +84,9 @@ form now has Survey123's tabs. Nothing is drawn twice and no id exists twice.
 1. **App launcher** (`app-launcher.js`), a 3×3 button at the top right of Content, Map, Scene and Dashboard pages, on
    Studio only: Map Viewer, Dashboards, Forms, Field Maps, Experience Builder. Field Maps takes the reader to Content
    with the Web map filter on and says that a map's Settings holds its tasks and offline areas; Experience Builder opens
-   [deployment section 9](../deployment.md) in a new tab.
+   [deployment section 9](../deployment.md) in a new tab. *(2026-12-16: [ADR-361](ADR-361-studio-runs-and-builds-web-experiences.md)
+   §5.9 — it opens Studio's own Experience Builder, the gallery `/studio/experiences`, a third beside the two below; the
+   deployment page is reached from `docs/deployment.md` §9.)*
 2. **Galleries** (`app-galleries.js`) at `/studio/forms` and `/studio/dashboards`, with `/shared` for what is shared with
    the reader: cards with the picture, title, owner when it is not the reader's, last change, sharing and (for a form)
    whether it is published; search, sort, *Show more* by 24. A form's card links to its tabs; a dashboard's to Open, Edit

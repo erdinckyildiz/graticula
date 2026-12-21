@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en" data-dashboard-embed>
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experience · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's Experience Builder — ADR-361, by owner decision ("1": our own runtime and builder, in Experience Builder's
+  own format).
+
+  <b>A Web Experience item, drawn from its own configuration.</b> `?id=` names the item. The page reads the published
+  configuration (the item's data) or, with `draft=true` and to someone who may change the item, the draft the builder
+  keeps in the resource `config/config.json` (docs/research/web-experience-format.md §1). Layouts are placed as the format
+  places them; the widgets of ADR-361 §5.4 are drawn, and every other one is a named box whose configuration is kept.
+
+  <b>No inline script</b>, because the console's policy has no `'unsafe-inline'` and
+  `No_console_page_carries_an_inline_script` enforces it. The style block is allowed.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<!-- The dashboard runtime draws an experience's map, table, list and chart (ADR-361 §5.4), in its own styles. -->
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="experience-builder.css">
+
+<style>
+  html, body { margin: 0; height: 100%; background: var(--light, #fff); }
+  body { font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 14px; color: var(--dark-800, #2b313a); }
+  /* The theme variables an experience writes its colours with (experience-core.js THEME_NAMES), as Studio's colours:
+     500 is the colour, lower steps mixed toward white, higher toward black. The light scale runs from white to grey. */
+  #xbApp {
+    --primary: #1565d8; --secondary: #f2b82e; --dark: #3b4450; --light: #ffffff; --black: #000000; --white: #ffffff;
+    --primary-100: color-mix(in srgb, var(--primary) 20%, white); --primary-200: color-mix(in srgb, var(--primary) 40%, white); --primary-300: color-mix(in srgb, var(--primary) 60%, white); --primary-400: color-mix(in srgb, var(--primary) 80%, white); --primary-500: var(--primary);
+    --primary-600: color-mix(in srgb, var(--primary) 80%, black); --primary-700: color-mix(in srgb, var(--primary) 60%, black); --primary-800: color-mix(in srgb, var(--primary) 40%, black); --primary-900: color-mix(in srgb, var(--primary) 20%, black);
+    --secondary-100: color-mix(in srgb, var(--secondary) 20%, white); --secondary-200: color-mix(in srgb, var(--secondary) 40%, white); --secondary-300: color-mix(in srgb, var(--secondary) 60%, white); --secondary-400: color-mix(in srgb, var(--secondary) 80%, white); --secondary-500: var(--secondary);
+    --secondary-600: color-mix(in srgb, var(--secondary) 80%, black); --secondary-700: color-mix(in srgb, var(--secondary) 60%, black); --secondary-800: color-mix(in srgb, var(--secondary) 40%, black); --secondary-900: color-mix(in srgb, var(--secondary) 20%, black);
+    --dark-100: color-mix(in srgb, var(--dark) 20%, white); --dark-200: color-mix(in srgb, var(--dark) 40%, white); --dark-300: color-mix(in srgb, var(--dark) 60%, white); --dark-400: color-mix(in srgb, var(--dark) 80%, white); --dark-500: var(--dark);
+    --dark-600: color-mix(in srgb, var(--dark) 80%, black); --dark-700: color-mix(in srgb, var(--dark) 60%, black); --dark-800: color-mix(in srgb, var(--dark) 40%, black); --dark-900: color-mix(in srgb, var(--dark) 20%, black);
+    --light-100: color-mix(in srgb, var(--light) 97%, var(--dark)); --light-200: color-mix(in srgb, var(--light) 93%, var(--dark)); --light-300: color-mix(in srgb, var(--light) 90%, var(--dark)); --light-400: color-mix(in srgb, var(--light) 87%, var(--dark)); --light-500: color-mix(in srgb, var(--light) 83%, var(--dark));
+    --light-600: color-mix(in srgb, var(--light) 80%, var(--dark)); --light-700: color-mix(in srgb, var(--light) 77%, var(--dark)); --light-800: color-mix(in srgb, var(--light) 73%, var(--dark)); --light-900: color-mix(in srgb, var(--light) 70%, var(--dark));
+    --ref-palette-white: var(--white); --ref-palette-neutral-200: var(--light-300);
+    --sys-color-primary-main: var(--primary); --sys-color-primary-dark: var(--primary-700);
+  }
+  /* An experience has its own theme, not Studio's: with Studio dark, the data widgets the dashboard runtime draws inside it
+     keep the light console values (dashboard.css :root), or their text is dark on dark on the experience's light page. */
+  :root[data-theme="dark"] #xbApp {
+    color-scheme: light; color: #101826;
+    --paper: #f4f6f9; --surface: #ffffff; --surface-2: #f1f4f8; --surface-3: #e7ecf3;
+    --ink: #101826; --muted: #566275; --faint: #616b7a;
+    --rule: #e3e8ef; --rule-strong: #cfd7e3; --control-edge: #7e889a;
+    --accent: #1565d8; --accent-soft: #e8f0fe; --accent-ink: #1257c2; --accent-line: #bcd2fa;
+    --alert: #a5342a; --alert-soft: #fceceb; --alert-line: #edc4c0;
+    --warn: #8a5a08; --warn-soft: #fdf2e0; --warn-line: #e8d3a8;
+    --veil: rgba(255, 255, 255, .94); --map-bg: #dce7ec;
+    --c1: #1f5fa8; --c2: #b8422e; --c3: #2f7a55; --c4: #92620d; --c5: #6b3fa0; --c6: #0b6157; --c7: #a63a6b; --c8: #4d5b70;
+    --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
+    --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink); --ol-subtle-foreground-color: var(--muted);
+  }
+  /* The app fills the window: header, page, footer. A page in FIT_WINDOW mode fits; another scrolls. */
+  #xbApp { display: flex; flex-direction: column; min-height: 100%; height: 100%; }
+  #xbApp.scrolls { height: auto; }
+  .xbHeader, .xbFooter { flex: 0 0 auto; position: relative; }
+  .xbHeader > .xbLayout, .xbFooter > .xbLayout { height: 100%; }
+  .xbPage { flex: 1 1 auto; position: relative; min-height: 0; }
+  .xbPage > .xbLayout { position: absolute; inset: 0; }
+  #xbApp.scrolls .xbPage > .xbLayout { position: relative; min-height: 100vh; }
+  /* A phone reading a larger layout top to bottom scrolls. */
+  #xbApp.stacked { height: auto; }
+  #xbApp.stacked .xbPage > .xbLayout { position: relative; }
+  .xbStacked { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+  .xbStacked > .xbCell { flex: 0 0 auto; }
+
+  /* Layouts (format §4). */
+  .xbLayout { box-sizing: border-box; }
+  .xbFixed { position: relative; width: 100%; height: 100%; }
+  .xbRow { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; width: 100%; height: 100%; }
+  .xbColumn { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .xbFlow, .xbGrid, .xbFlex_row, .xbAccordion { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .xbCell { box-sizing: border-box; min-width: 0; min-height: 0; }
+  .xbCell > .xbWidget { width: 100%; height: 100%; }
+  /* ADR-361 §5.23: the Query widget */
+  .xbQuery { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbQHead:focus { outline: none; }
+  .xbQHead:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbQField [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbQHead { margin: 0; font-size: 1rem; }
+  .xbQLabel { margin: 0; }
+  .xbQList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbQList button, .xbQResults button { font: inherit; text-align: start; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--light-500);
+    border-radius: 4px; background: var(--light); color: var(--dark-900); cursor: pointer; }
+  .xbQResults button[aria-current=true] { border-color: var(--primary); outline: 1px solid var(--primary); outline-offset: -2px; background: var(--light-200); font-weight: 600; }
+  .xbQBack { align-self: flex-start; font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbQForm { display: flex; flex-direction: column; gap: 10px; }
+  .xbQField { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .xbQField > label, .xbQField > legend { font-weight: 600; padding: 0; }
+  .xbQField input, .xbQField select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
+  .xbQRange { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .xbQRange > legend { width: 100%; margin-bottom: 4px; }
+  .xbQRange label { display: flex; flex-direction: column; gap: 2px; }
+  .xbQChecks { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+  .xbQChecks label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+  .xbQActions { display: flex; gap: 8px; }
+  .xbQActions button { font: inherit; min-height: 34px; padding: 4px 14px; border-radius: 4px; border: 1px solid var(--light-500); background: var(--light); cursor: pointer; }
+  .xbQActions button.primary { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbQSays { margin: 0; color: var(--dark-800); }
+  .xbQResults { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbQMore { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 10px 4px; color: var(--dark-700); font-size: 13px; }
+  .xbQMore .k { color: var(--dark-600); }
+  .xbQPager { display: flex; align-items: center; gap: 8px; }
+  .xbQPager button { font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbQuery :is(button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (forced-colors: active) { .xbQResults button[aria-current=true] { border: 2px solid Highlight; } }
+  .xbPrint { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .xbPrint > label { font-weight: 600; margin-top: 6px; }
+  .xbPrint input, .xbPrint select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
+  .xbPActions { margin-top: 10px; }
+  .xbPGo { font: inherit; min-height: 36px; padding: 4px 18px; border-radius: 4px; border: 1px solid var(--primary); background: var(--primary); color: var(--white, #fff); cursor: pointer; }
+  .xbPGo[aria-disabled=true] { opacity: .6; cursor: progress; }
+  .xbPGo:hover:not([aria-disabled=true]) { background: var(--primary-600); border-color: var(--primary-600); }
+  .xbPClear { align-self: flex-start; font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbPClear[hidden], .xbPResults[hidden] { display: none; }
+  @media (max-width: 599px) { .xbPGo { width: 100%; min-height: 44px; } }
+  /* The dashboard's button:hover turns text to the accent's ink, which on a filled accent button reads as nothing. */
+  :is(.xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"]):hover:not(:disabled) {
+    color: var(--white, #fff); }
+  .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
+  .xbPHead { margin: 8px 0 0; font-size: 1rem; }
+  .xbPResults { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .xbPrint :is(button, input, select, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbDraw { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .xbDrawTools, .xbDrawEdit, .xbDrawKeys { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .xbDrawKeys[hidden] { display: none; }
+  .xbDraw button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbDraw button[hidden] { display: none; }
+  .xbDraw button:disabled { opacity: .55; cursor: default; }
+  .xbDraw button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbDraw button[aria-pressed="true"]:hover:not(:disabled) { color: var(--white, #fff); }
+  .xbDrawSays { margin: 0; color: var(--dark-800); }
+  .xbDraw button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (forced-colors: active) { .xbDraw button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 2px solid Highlight; } }
+  @media (max-width: 599px) { .xbDraw button { min-height: 44px; } }
+  .xbNear { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .xbNearHead { margin: 0; font-size: 1rem; }
+  .xbConv { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbConv form { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+  .xbConvRow { display: flex; gap: 6px; }
+  .xbConvRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
+  .xbConvRow input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbConv button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbConv button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbConv button[aria-pressed="true"]:hover { color: var(--white, #fff); }
+  .xbConv .xbHint { margin: 0; }
+  .xbConvEx { display: block; unicode-bidi: isolate; text-align: start; }
+  .xbConvEx1 { white-space: nowrap; }
+  /* The owner's floating Edit link sits over the page's bottom corner: a panel that scrolls leaves room under its last control. */
+  .xbAdd { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbAdd p, .xbAdd form, .xbAdd ul { margin: 0; }
+  .xbAdd form, .xbAddPanel { display: flex; flex-direction: column; gap: 6px; }
+  .xbAddPanel[hidden] { display: none; }
+  .xbAddTabs { display: flex; gap: 2px; border-block-end: 1px solid var(--light-500); }
+  .xbAddTabs [role=tab] { font: inherit; min-height: 34px; padding: 4px 12px; border: 0; border-block-end: 3px solid transparent; background: none; cursor: pointer; color: inherit; }
+  .xbAddTabs [role=tab][aria-selected=true] { border-block-end-color: var(--primary); font-weight: 600; }
+  .xbAddRow { display: flex; gap: 6px; }
+  .xbAdd input[type=search], .xbAdd input[type=url], .xbAdd select { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
+  .xbAdd input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbAdd button:not([role=tab]) { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbAdd .xbHint { margin: 0; }
+  .xbAdd .xbFieldError { margin: 0; }
+  .xbAddFound, .xbAddList { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbAddFound { max-height: min(240px, 45vh); overflow-y: auto; flex-shrink: 0; }
+  .xbAddFound[hidden], .xbAddMore[hidden] { display: none; }
+  .xbAddFound li, .xbAddList li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; border-block-end: 1px solid var(--light-300, #e5e7eb); }
+  .xbAddName { font-weight: 600; overflow-wrap: anywhere; }
+  .xbAddFound button, .xbAddActs { margin-inline-start: auto; }
+  .xbAddFound button:disabled { cursor: default; opacity: .7; }
+  .xbAddActs { display: flex; gap: 6px; }
+  .xbAddHead { font-size: 14px; margin: 8px 0 0; }
+  .xbAddNone[hidden] { display: none; }
+  .xbAddDrop { outline: 2px dashed var(--primary); outline-offset: 2px; }
+  .xbAdd .xbFieldError { color: var(--danger, #a5342a); }
+  .xbAdd .xbFieldError[hidden] { display: none; }
+  .xbDir { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbDir p, .xbDir form, .xbDir ol { margin: 0; }
+  .xbDirForm { display: flex; flex-direction: column; gap: 6px; }
+  .xbDirStops { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .xbDirStops li { display: flex; flex-direction: column; gap: 2px; }
+  .xbDirRow { display: flex; gap: 6px; }
+  .xbDirRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
+  .xbDir input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbDir button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbDir button[aria-pressed="true"], .xbDir .xbDirGo { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbDir button:disabled { cursor: default; opacity: .7; }
+  .xbDirActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbDirGo { margin-inline-start: auto; }
+  .xbDir .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
+  .xbDir .xbFieldError[hidden], .xbDirChoices[hidden], .xbDirOut[hidden] { display: none; }
+  .xbDirChoices { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .xbDirChoices > .xbHint { flex-basis: 100%; }
+  .xbDirForm[hidden] { display: none; }
+  .xbDir .xbDirGo[aria-disabled="true"] { opacity: .7; cursor: progress; }
+  .xbDirHead { font-size: 14px; margin: 4px 0; }
+  .xbDirSteps { padding-inline-start: 22px; display: flex; flex-direction: column; gap: 2px; }
+  .xbDir .xbDirStep { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 4px; color: inherit; }
+  .xbDirStep > span { unicode-bidi: isolate; }
+  .xbDirSteps li:has(> [aria-current]) { background: var(--light-300, #eef2f6); }
+  .xbDir .xbDirStep[aria-current] { font-weight: 600; }
+  .xbDir .xbHint { margin: 0; }
+  .xbEdit { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbEdit p, .xbEdit form, .xbEdit ul { margin: 0; }
+  .xbEdit [hidden] { display: none !important; }
+  .xbEditHome, .xbEditDraw, .xbEditForm { display: flex; flex-direction: column; gap: 8px; }
+  .xbEditH, .xbEditTitle { font-size: 14px; margin: 4px 0 0; }
+  .xbEditAdd { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbEditAdd button { width: 100%; text-align: start; }
+  .xbEdit button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbEdit button[aria-pressed="true"], .xbEdit .xbEditSave { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbEdit .xbEditSave[aria-disabled="true"] { opacity: .7; cursor: progress; }
+  .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .xbEdit .xbEditDel { margin-inline-start: auto; color: var(--danger, #a5342a); border-color: var(--danger, #a5342a); }
+  /* A destructive button keeps its colour on hover, which the dashboard's button:hover would turn to the accent's. */
+  .xbEdit .xbEditActs .xbEditDel:hover:not(:disabled) { color: var(--danger, #a5342a); border-color: var(--danger, #a5342a); background: #fbeceb; }
+  .xbEdit .xbEditSure .xbEditYes { background: var(--danger, #a5342a); border-color: var(--danger, #a5342a); color: var(--white, #fff); }
+  .xbEdit .xbEditSure .xbEditYes:hover:not(:disabled) { background: #8a2b22; border-color: #8a2b22; color: var(--white, #fff); }
+  .xbEdit :is(.xbEditSave, button[aria-pressed="true"]):hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); }
+  .xbEdit .xbEditAdd .xbEditAddOne { display: flex; align-items: center; gap: 8px; color: var(--primary); border-color: var(--primary); font-weight: 600; }
+  .xbEditAddOne svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .xbEditName { font-weight: 600; overflow-wrap: anywhere; }
+  .xbEdit .xbEditAdd .xbEditAddOne:hover:not(:disabled) { background: var(--light-300, #eef2f6); color: var(--primary); border-color: var(--primary); }
+  .xbEditSays:empty { margin-block-end: -8px; }
+  .xbEditBar { position: absolute; inset-inline: 8px; inset-block-end: 8px; z-index: 5; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    background: var(--white, #fff); border: 1px solid var(--light-500); border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: 14px; }
+  .xbEditBar[hidden] { display: none; }
+  .xbEditBar p { margin: 0; }
+  .xbEditBar .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbEditBar button { font: inherit; min-height: 44px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbEditSure { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--danger, #a5342a); border-radius: 4px; }
+  .xbEditSure > span { flex-basis: 100%; }
+  .xbEditField { display: flex; flex-direction: column; gap: 2px; }
+  .xbEditField :is(input, select, textarea) { font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; width: 100%; }
+  .xbEditField :is(input, textarea)[readonly] { background: var(--light-300, #eef2f6); border-style: dashed; }
+  @media (max-width: 599px) { .xbEdit button, .xbEditField :is(input, select) { min-height: 44px; } }
+  .xbEdit [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbEditReq { color: var(--dark-600, #4a5560); font-size: 13px; }
+  .xbEdit .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
+  .xbEdit .xbHint { margin: 0; }
+  .xbEditSays > span, .xbEditTitle { unicode-bidi: plaintext; }
+  .xbElev { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbElev p, .xbElev dl { margin: 0; }
+  .xbElev [hidden] { display: none !important; }
+  .xbElevDraw, .xbElevOut { display: flex; flex-direction: column; gap: 8px; }
+  .xbElevActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbElev button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbElev .xbElevHome button { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbElev .xbElevHome button:hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); color: var(--white, #fff); }
+  .xbElevHead { font-size: 14px; margin: 4px 0 0; }
+  .xbElevChart { border-radius: 4px; touch-action: pan-y; }
+  .xbElevChart svg { display: block; max-width: 100%; direction: ltr; }
+  .xbElevChart:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbElevStats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 12px; }
+  .xbElevStats dt { font-size: 12px; color: var(--dark-600, #4a5560); }
+  .xbElevStats dd { margin: 0; font-weight: 600; }
+  .xbElevSays:empty { margin-block-end: -8px; }
+  @media (max-width: 599px) { .xbElev button { min-height: 44px; } }
+  body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint, .xbAdd, .xbDir, .xbEdit, .xbElev) { padding-block-end: 64px; }
+  .xbConvSays { margin: 0; color: var(--dark-800); }
+  .xbConvOut { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .xbConvOut[hidden] { display: none; }
+  .xbConvOut dt { font-weight: 600; font-size: .8125rem; }
+  .xbConvOut dd { margin: 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .xbConvVal { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .xbConv :is(button, input):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (max-width: 599px) { .xbConv button, .xbConvRow input { min-height: 44px; } }
+  @media (forced-colors: active) { .xbConv button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+  .xbSwipe, .xbLoc { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbSwipe button, .xbLoc button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; align-self: flex-start; }
+  .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbSwipe button[aria-pressed="true"]:hover, .xbLoc button[aria-pressed="true"]:hover { color: var(--white, #fff); }
+  .xbSwipe input[type=range] { width: 100%; min-height: 24px; }
+  .xbSwipeSides { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .xbSwipeSides h3 { margin: 0 0 4px; font-size: .875rem; }
+  .xbSwipeSides ul { margin: 0; padding-inline-start: 18px; }
+  .xbSwipeSays, .xbLocSays { margin: 0; color: var(--dark-800); }
+  .xbSwipe :is(button, input):focus-visible, .xbLoc button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbSwipeBar { position: absolute; top: 0; bottom: 0; width: 3px; z-index: 5; background: var(--xb-swipe-line, #fff); box-shadow: 0 0 0 1px rgba(0,0,0,.45); transform: translateX(-50%); pointer-events: none; }
+  .xbSwipeBar[hidden] { display: none; }
+  .xbSwipeHandle { position: absolute; top: 33%; left: 50%; width: 32px; height: 44px; transform: translate(-50%, -50%); border-radius: 6px; background: var(--xb-swipe-handle, var(--primary, #076fe5)); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: ew-resize; pointer-events: auto; touch-action: none; }
+  .xbSwipeHandle::before { content: ""; position: absolute; inset: 12px 10px; border-inline: 2px solid #fff; }
+  .xbSwipeHandle::after { content: ""; position: absolute; inset: 0 -8px; }
+  .xbLocActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbLoc button[hidden] { display: none; }
+  .xbLocAcc { margin: 0; color: var(--dark-700); }
+  .xbLocAcc:empty { display: none; }
+  @media (max-width: 599px) { .xbSwipe button, .xbLoc button { min-height: 44px; } .xbSwipe input[type=range] { min-height: 44px; } }
+  @media (forced-colors: active) { .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .xbSwipeBar { forced-color-adjust: none; background: CanvasText; } .xbSwipeHandle { forced-color-adjust: none; background: ButtonText; border-color: ButtonFace; } .xbSwipeHandle::before { border-color: ButtonFace; } }
+  .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
+  .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbNear button[aria-pressed="true"]:hover { color: var(--white, #fff); }
+  .xbNear button[hidden] { display: none; }
+  .xbNearDist { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+  .xbNearDist input, .xbNearDist select { font: inherit; min-height: 34px; box-sizing: border-box; min-width: 0; }
+  .xbNearDist .xbNearError { grid-column: 2; }
+  .xbNearError { margin: 0; color: var(--danger, #a5342a); }
+  .xbNearError[hidden] { display: none; }
+  .xbNearDist [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbNearSays { margin: 0; color: var(--dark-800); }
+  .xbNearResults { display: flex; flex-direction: column; gap: 6px; }
+  .xbNearLayer summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+  .xbNearLayer ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbNearLayer li button { width: 100%; display: flex; justify-content: space-between; gap: 8px; }
+  .xbNearLayer li button[aria-current=true] { border-color: var(--primary); outline: 1px solid var(--primary); outline-offset: -2px; background: var(--light-200); font-weight: 600; }
+  .xbNearDistance { color: var(--dark-700); white-space: nowrap; }
+  .xbNear :is(button, input, select, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (max-width: 599px) { .xbNear button, .xbNearDist input, .xbNearDist select { min-height: 44px; } .xbNear { padding-block-end: 64px; } }
+  @media (forced-colors: active) { .xbNear button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .xbNearLayer li button[aria-current=true] { border: 2px solid Highlight; } }
+  /* ADR-361 §5.21: grid splits and tabs, the flow row, the accordion */
+  .xbGrid, .xbGridPart { width: 100%; height: 100%; display: flex; }
+  .xbSplit { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .xbSplit.across { flex-direction: row; }
+  .xbSplit.down { flex-direction: column; }
+  .xbGrid > .xbSplit, .xbGridPart > .xbSplit, .xbGrid > .xbCell, .xbGrid > .xbGridTabs { width: 100%; height: 100%; }
+  .xbSplit > * { min-width: 0; min-height: 0; background: var(--light); }
+  .xbGridLeaf { position: relative; }
+  .xbGridLeaf.empty { display: grid; place-items: center; }
+  .xbGridEmpty { color: var(--dark-600); font-size: .8125rem; }
+  .xbGridTabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .xbTabList { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--light-500); flex: 0 0 auto; }
+  .xbTab { font: inherit; font-size: .875rem; padding: 8px 14px; min-height: 36px; border: 0; background: none; color: var(--dark-700);
+    border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
+  .xbTab[aria-selected=true] { color: var(--dark-900); border-bottom-color: var(--primary); font-weight: 600; }
+  .xbTab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbTabPanel { flex: 1 1 0; min-height: 0; position: relative; display: flex; }
+  .xbTabPanel[hidden] { display: none; }
+  .xbTabPanel > * { flex: 1 1 0; min-width: 0; }
+  .xbFlex_row { display: flex; flex-wrap: wrap; align-content: flex-start; width: 100%; height: 100%; }
+  .xbAccordion { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: auto; }
+  .xbAccAll { align-self: flex-end; font: inherit; font-size: .8125rem; padding: 6px 10px; min-height: 32px; border: 1px solid var(--light-500);
+    border-radius: 4px; background: var(--light); color: var(--dark-800); cursor: pointer; }
+  .xbAccItem { flex: 0 0 auto; border: 1px solid var(--light-500); border-radius: 4px; overflow: hidden; }
+  .xbAccHead { margin: 0; font: inherit; }
+  .xbAccHead > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; font: inherit;
+    font-weight: 600; text-align: start; background: var(--light-200); color: var(--dark-900); cursor: pointer; }
+  .xbAccHead > button.lead { flex-direction: row-reverse; justify-content: flex-end; }
+  .xbAccHead > button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbAccName { flex: 1 1 auto; min-width: 0; }
+  .xbAccHead > button.lead .xbAccName { flex: 0 1 auto; }
+  .xbAccMark { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
+  .xbAccHead > button[aria-expanded=true] .xbAccMark { transform: rotate(180deg); }
+  .xbAccPanel { position: relative; }
+  .xbAccPanel.auto > .xbWidget { height: auto; min-height: 120px; }
+  @media (prefers-reduced-motion: reduce) { .xbAccMark { transition: none; } }
+  @media (forced-colors: active) { .xbTab { border-bottom-color: Canvas; } .xbTab[aria-selected=true] { border-bottom-color: Highlight; }
+    .xbAccHead > button { border-bottom: 1px solid CanvasText; } }
+  /* A phone reads a grid top to bottom: each part as tall as it needs, a map as tall as a map (eighth ux review, 1.4.10). */
+  @media (max-width: 599px) {
+    .xbGrid, .xbGridPart { height: auto; min-height: 100%; }
+    .xbSplit, .xbSplit.across { flex-direction: column; height: auto; }
+    .xbSplit > * { flex: 0 0 auto !important; }
+    .xbGridLeaf > .xbWidget { height: auto; min-height: 48px; }
+    .xbGridLeaf > .xbWidget[data-kind="arcgis/arcgis-map"], .xbGridLeaf > .xbWidget[data-kind="common/table"],
+    .xbGridLeaf > .xbWidget[data-kind="common/chart"] { height: 320px; }
+    .xbGridLeaf.empty { display: none; }
+    .xbGridTabs { height: auto; }
+    .xbTabPanel { min-height: 240px; }
+  }
+  .xbGridEmpty { font-size: .8125rem; }
+  body.xbDesigning .xbGridLeaf.empty { outline: 1px dashed var(--dark-500); outline-offset: -6px; }
+  body.xbDesigning .xbFlex_row > .xbCell { outline: 1px dashed var(--dark-400); outline-offset: 1px; }
+  .xbAccHead > button[aria-disabled=true] { cursor: default; }
+  .xbWidget { box-sizing: border-box; position: relative; overflow: hidden; }
+  /* A column whose widgets are taller than its frame scrolls, rather than cutting off what is below (ADR-361 review 18). */
+  .xbWidget:has(> .xbColumn) { overflow-y: auto; overflow-x: hidden; }
+  .xbInner { width: 100%; height: 100%; }
+
+  /* Widgets. */
+  .xbSr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  main.xbPage:focus { outline: none; }
+  /* The fixed Edit button covers nothing at the page's end (WCAG 2.4.11). */
+  body.hasEdit #xbApp.stacked, body.hasEdit #xbApp.scrolls { padding-block-end: 56px; }
+  .xbText { display: flex; flex-direction: column; height: 100%; overflow: auto; overflow-wrap: anywhere; }
+  .xbText p { margin: 0; }
+  .xbImage { display: block; width: 100%; height: 100%; }
+  .xbImage.empty { background: var(--light-300); }
+  .xbButton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: 100%; height: 100%;
+    min-height: 32px; padding: 4px 12px; border: 1px solid var(--primary); border-radius: 4px; background: var(--primary); color: var(--white);
+    font: inherit; text-decoration: none; cursor: pointer; }
+  .xbButton:hover { background: var(--primary-600); }
+  .xbButton:focus-visible { outline: 2px solid var(--dark-800); outline-offset: 2px; }
+  button.xbButton:disabled { cursor: default; opacity: .85; }
+  .xbIcon { width: 16px; height: 16px; }
+  .xbDivider.h { position: absolute; inset: 50% 0 auto 0; border-top: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
+  .xbDivider.v { position: absolute; inset-block: 0; inset-inline-start: 50%; border-inline-start: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
+  .xbEmbed { border: 0; width: 100%; height: 100%; }
+  /* A Survey123: the form's page fills the widget's box; what it is waiting for is said in its place (ADR-361 §5.34). */
+  .xbSurvey { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; }
+  .xbSurveySays { margin: 0; padding: 12px; font-size: 14px; }
+  .xbSurveySays[hidden] { display: none; }
+  .xbSurveyFrame { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; display: block; }
+  /* With no form drawn, the sentence stands in the middle of the box under the form's title (UX review 48). */
+  .xbSurvey.idle { justify-content: center; align-items: center; text-align: center; padding: 16px; gap: 4px; }
+  .xbSurvey.idle .xbSurveySays { padding: 0; max-width: 40ch; color: var(--dark-700); }
+  .xbSurveyTitle { margin: 0; font-size: 16px; font-weight: 600; color: var(--dark-900); overflow-wrap: anywhere; }
+  .xbSurveyTitle[hidden] { display: none; }
+  /* Answers not sent hold the form where it is: the line above it asks (UX review 48). */
+  .xbSurveyHold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-block-end: 1px solid var(--light-500);
+    background: #fdf2e0; color: #5c3c05; }
+  .xbSurveyHold p { margin: 0; flex: 1 1 24ch; font-size: 14px; }
+  .xbSurveyHold:focus-visible, .xbSurveyHold:focus { outline: 2px solid #5c3c05; outline-offset: -2px; }
+  .xbSurveyHold { scroll-margin-top: 8px; }
+  /* On a dark experience the widget's own words are light (UX review 48, round 2: 1.08:1 before). */
+  .xbSurvey[data-scheme="dark"] .xbSurveyTitle { color: #f1f4f8; }
+  .xbSurvey[data-scheme="dark"] .xbSurveySays, .xbSurvey[data-scheme="dark"].idle .xbSurveySays { color: #d5dce6; }
+  /* Edit sits fixed at the bottom corner: a page holding a form keeps its bottom clear of it, so Submit is never under
+     it however the layout places the widget or scrolls it (UX review 48, round 2). */
+  body.hasEdit #xbApp:has(.xbSurveyFrame) { box-sizing: border-box; padding-block-end: 56px; }
+  .xbSurveyHoldActions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .xbSurveyHold button { font: inherit; min-height: 36px; padding: 4px 12px; border: 1px solid #8a5a08; border-radius: 4px; background: #fff; color: #3d2903; cursor: pointer; }
+  .xbSurveyHold button:focus-visible { outline: 2px solid var(--dark-800); outline-offset: 2px; }
+  @media (forced-colors: active) { .xbSurveyHold { border: 1px solid CanvasText; } }
+  .xbMenu ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; height: 100%; align-items: center; flex-wrap: wrap; }
+  .xbMenu.down ul { flex-direction: column; align-items: stretch; }
+  .xbMenu a { display: block; padding: 6px 12px; border-radius: 4px; color: var(--dark-800); text-decoration: none; }
+  .xbMenu a:hover { background: var(--light-300); }
+  .xbMenu a[aria-current="page"] { color: var(--primary-700); box-shadow: inset 0 -2px 0 var(--primary); font-weight: 600; }
+  .xbMenu a:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  /* Sections and their views (ADR-361 §5.15). */
+  .xbSection { position: relative; width: 100%; height: 100%; }
+  .xbView { width: 100%; height: 100%; }
+  .xbView > .xbLayout { width: 100%; height: 100%; }
+  .xbArrow { position: absolute; inset-block-start: 50%; translate: 0 -50%; z-index: 5; width: 32px; height: 32px; padding: 0;
+    border: 1px solid var(--light-400); border-radius: 50%; background: var(--light); color: var(--dark-800); font-size: 20px; line-height: 1; cursor: pointer; }
+  .xbArrow.prev { inset-inline-start: 8px; }
+  .xbArrow.next { inset-inline-end: 8px; }
+  .xbDots { position: absolute; inset-block-end: 6px; inset-inline: 0; z-index: 5; display: flex; justify-content: center; gap: 2px; }
+  .xbDots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+  .xbDots button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--dark-800); background: var(--light); }
+  .xbDots button[aria-current="true"]::before { background: var(--dark-800); }
+  .xbArrow:focus-visible, .xbDots button:focus-visible, .xbNav button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbNav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; height: 100%; align-items: center; flex-wrap: wrap; }
+  .xbNav.down ul { flex-direction: column; align-items: stretch; }
+  .xbNav button { min-height: 32px; padding: 4px 12px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--dark-800); font: inherit; cursor: pointer; }
+  .xbNav button:hover { background: var(--light-300); }
+  .xbNav button[aria-current="true"] { color: var(--primary-700); box-shadow: inset 0 -2px 0 var(--primary); font-weight: 600; }
+  .xbNav.pills button[aria-current="true"] { background: var(--primary); color: #fff; box-shadow: none; }
+  .xbNav.steps { display: flex; align-items: center; gap: 8px; height: 100%; }
+  .xbNav.steps button { border-color: var(--light-400); }
+  .xbStepAt { flex: 1 1 auto; text-align: center; }
+  /* Cards (ADR-361 §5.16): their look as variables, so the pointed-at state falls back to the resting one. */
+  .xbCard { box-sizing: border-box; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: 4px;
+    background: var(--xb-bg, transparent); border: var(--xb-border, 0 solid transparent); box-shadow: var(--xb-shadow, none); }
+  .xbCard.lit:hover, .xbCard.lit:focus-within, a:focus-visible > .xbCard.lit { background: var(--xb-hbg, var(--xb-bg, transparent));
+    border: var(--xb-hborder, var(--xb-border, 0 solid transparent)); box-shadow: var(--xb-hshadow, var(--xb-shadow, none)); }
+  .xbCardFace, .xbCardFace > .xbLayout { width: 100%; height: 100%; }
+  .xbCard.swaps > .hover { display: none; }
+  /* Text in a linked card is cut, not scrolled: a scrolling box takes the focus, inside a link (third ux review). */
+  :is(a, button) > .xbCard .xbText { overflow: hidden; }
+  /* The widget's frame clips: the ring of a link that fills it is drawn inside it. */
+  .xbWidget > :is(a, button.xbOpens):focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbCard.swaps:hover > .rest, .xbCard.swaps:focus-within > .rest, a:focus-visible > .xbCard.swaps > .rest { display: none; }
+  .xbCard.swaps:hover > .hover, .xbCard.swaps:focus-within > .hover, a:focus-visible > .xbCard.swaps > .hover { display: block; }
+  .xbWidget > a, .xbWidget > button.xbOpens { display: block; width: 100%; height: 100%; color: inherit; text-decoration: none; }
+  /* Widget Controller (ADR-361 §5.17). */
+  .xbController { box-sizing: border-box; width: 100%; height: 100%; display: flex; gap: 4px; align-items: center; padding: 4px; overflow: auto; }
+  .xbController.down { flex-direction: column; }
+  .xbController > button { min-width: 36px; min-height: 36px; padding: 6px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--light-400);
+    border-radius: 18px; background: var(--white); color: var(--dark-800); font: inherit; cursor: pointer; }
+  .xbController > button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .xbController > button:hover { background: var(--light-300); }
+  .xbController > button[aria-expanded="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .xbController > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbCtlHeld { min-height: 160px; }
+  .xbCtlList { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .xbCtlList > li > .xbWidget { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px;
+    border: 1px solid var(--dark-300); border-radius: 4px; background: var(--light); }
+  .xbCtlList svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
+  dialog.xbCtlPanel.sheet { border-radius: 8px 8px 0 0; max-width: none; }
+  dialog.xbCtlPanel { position: fixed; margin: 0; display: flex; flex-direction: column; box-shadow: 0 4px 16px rgba(16,24,38,.2); }
+  .xbCtlHead { margin: 0; padding-block: 10px 8px; padding-inline: 12px 44px; font-weight: 600; border-block-end: 1px solid var(--light-300); }
+  /* The panel is as tall as what it holds, up to its limit: the widget flows, and the body scrolls (fifth ux review). */
+  .xbCtlBody { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .xbCtlBody > .xbWidget { position: relative; height: auto; }
+  .xbCtlBody .xbPanel { height: auto; overflow: visible; }
+  /* Share (ADR-361 §5.16). */
+  .xbShare { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 4px; display: flex; flex-direction: column; gap: 6px; }
+  .xbShareTools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .xbShareTools > button, .xbShareTools > a, .xbShareOpen, .xbSharePanel button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--dark-300);
+    border-radius: 4px; background: var(--white); color: var(--dark-800); font: inherit; text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; }
+  .xbShareTools > a:hover, .xbShareTools > button:hover { background: var(--light-300); }
+  .xbShareTools > *:focus-visible, .xbShareOpen:focus-visible, .xbSharePanel button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbSharePanel { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .xbShareBox { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; }
+  .xbShareSays { margin: 0; }
+  .xbShareDialog { width: min(420px, 96vw); }
+  .xbSharePanel.qr { align-items: center; text-align: center; }
+  .xbQrHint { margin: 0; }
+  .xbQrUrl { margin: 0; font-size: 0.86em; overflow-wrap: anywhere; color: var(--dark-600, #4a5361); }
+  .xbShareDialog .xbDialogBody { box-sizing: border-box; height: auto; padding: 44px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .xbOpens { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; }
+  .xbOpens:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  dialog.xbDialog { position: fixed; padding: 0; border: 1px solid var(--light-300); border-radius: 6px; background: var(--light);
+    color: var(--dark-800); box-shadow: 0 8px 28px rgba(0,0,0,.28); overflow: hidden; }
+  dialog.xbDialog.anchored { margin: 0; z-index: 70; }
+  dialog.xbDialog::backdrop { background: rgba(16,24,38,.45); }
+  .xbDialogBody { position: relative; width: 100%; height: 100%; }
+  .xbDialogBody > .xbLayout { position: absolute; inset: 0; }
+  .xbDialogClose { position: absolute; z-index: 5; inset-block-start: 4px; inset-inline-end: 4px; width: 32px; height: 32px; border: 0;
+    border-radius: 4px; background: transparent; color: var(--dark-800); font-size: 20px; line-height: 1; cursor: pointer; }
+  .xbDialogClose:hover { background: var(--light-300); }
+  .xbDialogClose:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  /* The builder editing a window: the window's size, in the middle of the canvas. */
+  .xbPage.xbAsWindow { flex: 0 0 auto; margin: 32px auto; border: 1px solid var(--light-500, #c5c5c5); border-radius: 6px; background: var(--light);
+    box-shadow: 0 8px 28px rgba(0,0,0,.18); }
+  .xbSelect { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px;
+    background: var(--white); color: var(--dark-800); font-size: 13px; }
+  .xbSelectTools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbSelectTools button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--dark-300); border-radius: 4px; background: var(--white);
+    color: var(--dark-800); font: inherit; cursor: pointer; }
+  .xbSelectTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white); }
+  .xbSelectTools button:disabled { cursor: default; opacity: .6; }
+  .xbSelectTools button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbSelectLayers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbSelectLayers li { display: flex; justify-content: space-between; gap: 8px; }
+  .xbSelectLayers .n { color: var(--dark-800); font-variant-numeric: tabular-nums; }
+  .xbSelectSays { margin: 0; }
+  .xbBoxing { cursor: crosshair; }
+  .xbFilter { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px;
+    background: var(--white); color: var(--dark-800); }
+  .xbFilterItem { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+  .xbFilterItem input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .xbFilterItem:has(input:disabled) { cursor: default; opacity: .7; }
+  /* A data widget the dashboard runtime draws fills its cell; its own frame keeps its padding and title line. */
+  .xbDash { width: 100%; height: 100%; }
+  .xbDash > .dbWidget { width: 100%; height: 100%; box-sizing: border-box; }
+  .xbCoords { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-variant-numeric: tabular-nums; container-type: inline-size; }
+  /* A position is read whole: it does not break between its number and its hemisphere (fourth ux review). */
+  .xbCoordsAt { white-space: nowrap; }
+  @container (max-width: 220px) { .xbCoordsAt { font-size: 0.86em; } }
+  .xbCoordsWhere { color: var(--muted, #5b6472); font-size: 0.86em; }
+  .xbCoords select { min-height: 24px; }
+  .xbPanel { width: 100%; height: 100%; overflow: auto; background: var(--surface, #fff); padding: 8px; box-sizing: border-box; }
+  .xbSidebar { display: flex; width: 100%; height: 100%; position: relative; }
+  .xbSidebar.down { flex-direction: column; }
+  .xbPane { position: relative; min-width: 0; min-height: 0; overflow: auto; }
+  .xbPane.fills { flex: 1 1 auto; }
+  .xbPane > .xbLayout { min-height: 100%; }
+  .xbSidebar.across > .xbPane.folds { border-inline-end: 1px solid var(--light-500); }
+  .xbSidebar.down > .xbPane.folds { border-bottom: 1px solid var(--light-500); }
+  .xbToggle { position: absolute; z-index: 2; inset-block-start: 50%; inset-inline-start: 0; translate: 0 -50%; width: 20px; height: 48px;
+    border: 1px solid var(--light-500); border-radius: 0 4px 4px 0; background: var(--white); color: var(--dark-800); cursor: pointer; padding: 0; }
+  .xbSidebar.down > .xbToggle { inset-block-start: 0; inset-inline-start: 50%; translate: -50% 0; width: 48px; height: 20px; border-radius: 0 0 4px 4px; }
+  .xbToggle::before { content: "‹"; }
+  .xbToggle[aria-expanded="false"]::before { content: "›"; }
+  .xbToggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+  /* A widget not drawn here yet (ADR-361 §5.4): named, outlined, never mistaken for content. */
+  .xbBox { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; height: 100%; margin: 0;
+    padding: 8px; border: 1px dashed var(--dark-300); border-radius: 4px; background: color-mix(in srgb, var(--light-200) 70%, transparent);
+    color: var(--dark-800); font-size: 12px; overflow: hidden; }
+  .xbBox strong { font-size: 13px; }
+  /* A box too small for its sentence keeps its name. */
+  .xbUnknown { container-type: size; }
+  @container (max-height: 64px) { .xbBox span { display: none; } .xbBox { padding: 2px 6px; } .xbBox strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  .xbBox a { color: var(--primary-700); }
+
+  #xbSays { position: fixed; z-index: 50; inset-block-end: 12px; inset-inline-start: 50%; translate: -50% 0; margin: 0; padding: 8px 14px;
+    border-radius: 6px; background: #22272e; color: #fff; font-size: 13px; max-width: min(640px, 92vw); }
+  #xbSays.bad { background: #8a1c1c; }
+  /* Edit, for someone who may change the experience: out of the way, above everything the author placed. */
+  #xbEdit { position: fixed; z-index: 60; inset-block-end: 12px; inset-inline-end: 12px; padding: 6px 14px; border-radius: 4px;
+    background: #1565d8; color: #fff; font-size: 13px; text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
+  @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; }
+    .xbController > button[aria-expanded="true"], .xbNav button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+</style>
+</head>
+<body>
+<div id="xbApp"></div>
+<p id="xbSays" role="status" aria-live="polite" hidden></p>
+<p id="xbHeard" class="xbSr" aria-live="polite"></p>
+<script src="arcade.js" defer></script>
+<script src="arcade-featureset.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
+<script src="dashboard.js" defer></script>
+<script src="experience-core.js" defer></script>
+<script src="experience-builder.js" defer></script>
+<script src="experience.js" defer></script>
+</body>
+</html>

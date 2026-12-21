@@ -229,12 +229,19 @@
     var TR = {
         "This answer is required.": "Bu soru zorunlu.",
         "This answer is not allowed.": "Bu cevap kabul edilmiyor.",
+        "Enter an email address, such as name@example.com.": "name@example.com gibi bir e-posta adresi girin.",
+        "Enter a web address, such as example.com.": "example.com gibi bir web adresi girin.",
+        "Clear": "Temizle",
         "Enter a whole number.": "Tam sayı girin.",
         "Enter a number.": "Sayı girin.",
         "Enter a latitude between -90 and 90 and a longitude between -180 and 180.": "-90 ile 90 arasında bir enlem ve -180 ile 180 arasında bir boylam girin.",
         "Type a latitude between -90 and 90 and a longitude between -180 and 180.": "-90 ile 90 arasında bir enlem ve -180 ile 180 arasında bir boylam yazın.",
         "One answer needs attention": "Bir cevaba bakmanız gerekiyor",
         "Latitude": "Enlem",
+        "Date": "Tarih",
+        "Time": "Saat",
+        "Enter the date as well.": "Tarihi de girin.",
+        "The form is on this device.": "Form bu cihazda.",
         "Longitude": "Boylam",
         "Use my location": "Konumumu kullan",
         "Finding your location…": "Konumunuz bulunuyor…",
@@ -307,10 +314,12 @@
         "Resume": "Devam et",
         "Discard this draft? It cannot be recovered.": "Bu taslak silinsin mi? Geri getirilemez.",
         "Draft discarded.": "Taslak silindi.",
+        "Draft discarded. The record is shown as stored.": "Taslak silindi. Kayıt saklandığı hâliyle gösteriliyor.",
         "That draft is no longer on this device.": "Bu taslak artık bu cihazda yok.",
         "Draft resumed.": "Taslağa devam ediliyor.",
         "It was started in an earlier version of the form; answers to questions that no longer exist were left out.": "Formun önceki bir sürümünde başlanmıştı; artık olmayan sorulara verilen cevaplar dışarıda bırakıldı.",
         "New form started. The earlier draft is kept under Drafts.": "Yeni form başlatıldı. Önceki taslak Taslaklar'da duruyor.",
+        "New form started. The earlier draft is kept on this device.": "Yeni form başlatıldı. Önceki taslak bu cihazda duruyor.",
         "More help": "Daha fazla yardım",
         "Question": "Soru",
         "A field parameter needs a question name after field:.": "field: parametresinden sonra bir soru adı gerekir.",
@@ -370,7 +379,25 @@
         "0 is none at all and 10 is the most.": "0 hiç, 10 en çok anlamına gelir.",
         "Check this answer.": "Bu cevabı bir daha kontrol edin.",
         "Warning:": "Uyarı:",
-        "Remove: ": "Kaldır: "
+        "Remove: ": "Kaldır: ",
+        "Write mode as new, edit or view.": "mode değerini new, edit ya da view olarak yazın.",
+        "Write scheme as light or dark.": "scheme değerini light ya da dark olarak yazın.",
+        "A copy of a record is not made by this page; open it with mode=edit or mode=view.": "Bu sayfa bir kaydın kopyasını açmaz; mode=edit ya da mode=view ile açın.",
+        "Write objectId as a whole number.": "objectId değerini tam sayı olarak yazın.",
+        "Write globalId as a GlobalID: 32 letters and digits in five groups joined by hyphens.": "globalId değerini GlobalID olarak yazın: kısa çizgiyle ayrılmış beş grupta 32 harf ve rakam.",
+        "Opening a record needs objectId= or globalId= beside it.": "Bir kaydı açmak için yanına objectId= ya da globalId= gerekir.",
+        "A record is opened only with mode=edit or mode=view beside it.": "Bir kayıt ancak yanında mode=edit ya da mode=view varsa açılır.",
+        "Answers from a link fill in a new form only; the record opened keeps its own.": "Bağlantıdaki cevaplar yalnız yeni bir formu doldurur; açılan kayıt kendi cevaplarını korur.",
+        "This form is not published, so it has no records to open.": "Bu form yayımlanmadı, bu yüzden açılacak kaydı yok.",
+        "A record is opened by its link only online.": "Bir kayıt bağlantısıyla yalnız çevrimiçiyken açılır.",
+        "There is no submission with that number, or you cannot open it. It may have been deleted, or it is not shared with you.": "Bu numarada bir gönderim yok ya da onu açamıyorsunuz. Silinmiş olabilir ya da sizinle paylaşılmamış.",
+        "The record could not be read: ": "Kayıt okunamadı: ",
+        "If this record is shared with your organization, sign in and open this link again.": "Bu kayıt kuruluşunuzla paylaşıldıysa oturum açıp bu bağlantıyı yeniden açın.",
+        "Record opened.": "Kayıt açıldı.",
+        "Record opened to read. Nothing can be changed.": "Kayıt okumak için açıldı. Hiçbir şey değiştirilemez.",
+        "Fill in a new form": "Yeni form doldur",
+        "This submission cannot be opened": "Bu gönderim açılamıyor",
+        "Read this submission": "Bu gönderimi oku"
     };
     var STATIC_TEXT = {"back": ["Back", "Geri"], "next": ["Next", "İleri"], "submit": ["Submit", "Gönder"], "new-form": ["Fill in a new form", "Yeni form doldur"], "send-now": ["Send now", "Şimdi gönder"], "download-offline": ["Download for offline use", "Çevrimdışı kullanım için indir"], "outbox-heading": ["Outbox", "Giden kutusu"], "drafts-heading": ["Drafts", "Taslaklar"], "link-notices-title": ["Some settings in this link were not used", "Bu bağlantıdaki bazı ayarlar kullanılmadı"], "link-notices-dismiss": ["Dismiss", "Kapat"], "redirect-go": ["Go now", "Şimdi git"], "redirect-stay": ["Stay on this page", "Bu sayfada kal"], "draft-new": ["Start a new form", "Yeni form başlat"], "draft-discard": ["Discard this draft", "Bu taslağı sil"], "drafts-hint": ["Answers are kept on this device as you fill in the form. A draft is removed when its record is queued to be sent.", "Cevaplar, formu doldurdukça bu cihazda tutulur. Bir taslak, kaydı gönderilmek üzere kuyruğa alınınca silinir."], "done-heading": ["Submitted", "Gönderildi"], "ios-note": ["Offline on iPhone is not yet verified. Install this page to the Home Screen before relying on it without signal.", "iPhone’da çevrimdışı çalışma henüz doğrulanmadı. Sinyalsiz kullanmadan önce bu sayfayı Ana Ekran’a ekleyin."]};
     // Words of the 2026-11-15 compatibility work (ADR-287 §5.19), kept together so they stay apart from the list above.
@@ -471,6 +498,10 @@
     // owner decision 2026-11-16 (ADR-300 §5.12). A form that names its language keeps it, whatever the browser says.
     function namesLanguage(l) { return /\([a-z]{2,3}\)|türkçe|turkish|english|ingilizce/i.test(l || ''); }
     function browserIsTurkish() {
+        // The reader's choice in Studio first (i18n.js), then the browser's: a Turkish choice made in Studio left this
+        // page's own sentences English while the page around them was translated a fragment at a time (ux review 56).
+        var chosen = window.GraticulaI18n && window.GraticulaI18n.lang;
+        if (chosen) { return chosen === 'tr'; }
         var said = (navigator.languages && navigator.languages[0]) || navigator.language || '';
         return /^tr\b/i.test(said);
     }
@@ -944,6 +975,9 @@
         // INFERRED: a point's geometry into a geopoint question is the point a geopoint holds, "latitude longitude".
         if (typeof value === 'object') {
             if (q.type === 'geopoint' && isFinite(value.x) && isFinite(value.y)) { return value.y + ' ' + value.x; }
+            // A line into a geotrace and an area into a geoshape are their first path or ring, as a record read back from
+            // the layer is drawn (ADR-362 §5.17: a Location list over a line or polygon layer).
+            if ((q.type === 'geotrace' && value.paths) || (q.type === 'geoshape' && value.rings)) { return answerFromGeometry(q, value) || ''; }
             return JSON.stringify(value);
         }
         return value;
@@ -1270,6 +1304,9 @@
 
     function mediaNamesOf(formIn) {
         var names = [];
+        // The header's picture is kept on the device with the rest (ADR-362 §5.2).
+        if (formIn.appearance && formIn.appearance.headerImage) { names.push(formIn.appearance.headerImage); }
+        if (formIn.appearance && formIn.appearance.pageImage) { names.push(formIn.appearance.pageImage); }
         function add(map) { Object.keys(map || {}).forEach(function (k) { if (map[k] && names.indexOf(map[k]) < 0) { names.push(map[k]); } }); }
         (function walk(node) {
             (node.body || []).forEach(function (n) { if (n.kind === 'question') { add(n.images); add(n.audio); } else { walk(n); } });
@@ -1331,7 +1368,7 @@
         if (/[()]|\$\{/.test(d)) {
             try { d = X.evaluateString(d, contextFor(inst, q)); } catch (e) { return null; }
         }
-        if (q.type === 'select_multiple' || q.type === 'select_multiple_from_file') { d = d.split(/[\s,]+/).filter(Boolean).join(','); }
+        if (q.type === 'select_multiple' || q.type === 'select_multiple_from_file' || q.type === 'rank') { d = d.split(/[\s,]+/).filter(Boolean).join(','); }
         return d;
     }
 
@@ -1430,7 +1467,7 @@
             case 'portalUrl': return me.name ? location.origin + location.pathname.replace(/\/forms(\/.*)?$/i, '') : '';
             case 'language': return lang || (form && form.defaultLanguage) || '';
             case 'surveyName': return (form && form.title) || '';
-            case 'mode': return editing ? 'edit' : 'new';   // a record opened from the Inbox is being edited (ADR-300)
+            case 'mode': return editing ? (editing.mode === 'view' ? 'view' : 'edit') : 'new';   // ADR-300; view since ADR-362 §5.11
             case 'status': return '';           // Survey123: empty for a new response
         }
         return '';
@@ -1606,6 +1643,8 @@
         if (q.kind !== 'question' || inst.relevant === false || inst.rel[q.name] === false) { return ''; }
         if (q.type === 'note') { return ''; }
         var empty = isEmpty(inst, q);
+        // A time waiting for its date is an answer begun: the date is what is missing (UX review 50).
+        if (empty && q.type === 'dateTime' && inst.looseTime && inst.looseTime[q.name]) { return t('Enter the date as well.'); }
         if (empty) {
             // INFERRED (section 5.23): a choice list that needs the network and has none does not hold the record back; the
             // question says so, and the record can be completed from the Inbox later.
@@ -1639,7 +1678,10 @@
             return t('Use the pattern ') + maskExample(parseMask(q.inputMask)) + '.';
         }
         if (q.constraint && !evalBool(q.constraint, inst, q, true, v)) {
-            return text(q.constraintMessages) || t('This answer is not allowed.');
+            // The designer leaves an Email's and a Website's message empty, so it is said in the reader's language.
+            var kind = q.type === 'text' ? addressKind(q) : null;
+            return text(q.constraintMessages) || (kind === 'email' ? t('Enter an email address, such as name@example.com.')
+                : kind === 'url' ? t('Enter a web address, such as example.com.') : t('This answer is not allowed.'));
         }
         return '';
     }
@@ -1898,9 +1940,9 @@
             var multiple = q.type === 'select_multiple';
             var rid = tid + '-r' + r;
             var labelTemplate = text(q.labels, q.name);
-            var labelText = el('span', { text: interpolate(labelTemplate, inst) });
+            var labelText = el('span', { text: interpolate(labelTemplate, inst), dir: 'auto' });
             var star = el('span', { class: 'required-mark', 'aria-hidden': 'true', text: '*', hidden: true });
-            var error = el('p', { class: 'error', id: rid + '-error' });
+            var error = el('p', { class: 'error', id: rid + '-error', translate: 'yes' });
             var th = el('th', { scope: 'row', id: rid + '-label' }, [labelText, star, error]);
             var tr = el('tr', { 'data-key': key, 'data-name': q.name, class: 'matrix-row type-' + q.type }, [th]);
             var controls = [];
@@ -1962,7 +2004,9 @@
             var inner = foldable ? el('div', { class: 'collapse-panel', id: 'r' + (++seq) }) : item;
             var toggle = foldable ? collapseHeading(level + 1, label + ' ' + (i + 1), inner, 'item:' + child.id) : null;
             var head = el('div', { class: 'instance-head' }, [toggle || heading(level + 1, label + ' ' + (i + 1))]);
-            if (child.existing) {
+            if (child.existing && viewing()) {
+                // Read, not changed (ADR-362 §5.11): every row is the server's, and the page's bar already says so.
+            } else if (child.existing) {
                 // A row the server holds, opened from the Inbox: never removed here, and changed only where the repeat allows it.
                 head.appendChild(el('span', { class: 'existing-mark', text: child.existing.locked ? t('On the server; cannot be changed here') : t('On the server') }));
             } else if (!r.repeatCount) {
@@ -1989,7 +2033,7 @@
             if (toggle) { views.push({ update: toggle.flagUpdate }); }
             box.appendChild(item);
         });
-        if (!r.repeatCount && !(editing && repeatParameter(r, 'allowAdds') === false)) {
+        if (!r.repeatCount && !viewing() && !(editing && repeatParameter(r, 'allowAdds') === false)) {
             var add = el('button', { type: 'button', class: 'quiet', 'data-focus': 'add', text: isTurkish() ? label + ' ekle' : 'Add ' + label });
             add.addEventListener('click', function () {
                 var made = newInstance(r, inst);
@@ -2012,6 +2056,8 @@
         inst.touched[q.name] = true;
         refresh(structural);
         scheduleDraft();
+        // ADR-362 §5.29: the embed API's onQuestionValueChanged, for an answer on the form's first level.
+        if (inst === root && embedValue(value) !== null) { embedTell('questionValueChanged', { field: q.name, value: value }); }
     }
 
     function renderQuestion(inst, q, container) {
@@ -2021,12 +2067,14 @@
         var labelTemplate = text(q.labels, q.name);
         var hintText = text(q.hints);
         var group = q.type === 'select_one' || q.type === 'select_multiple' || q.type === 'select_one_from_file'
-            || q.type === 'select_multiple_from_file' || (q.type === 'range' && has(q.appearance, 'rating'));
+            || q.type === 'select_multiple_from_file' || q.type === 'rank' || (q.type === 'range' && has(q.appearance, 'rating'));
         // A drop-down and a type-ahead box are one control with one label; the rest of the selects are a set of them.
         var minimal = has(q.appearance, 'minimal') || isCombo(q);
         var useFieldset = group && !minimal;
 
-        var labelText = el('span', { text: interpolate(labelTemplate, inst) });
+        // dir=auto: a label in another script than the page's keeps its own direction, so an English question on an
+        // Arabic page reads "How many trees?" and not "?How many trees" (UX review 48). The matrix's rows likewise.
+        var labelText = el('span', { text: interpolate(labelTemplate, inst), dir: 'auto' });
         var star = el('span', { class: 'required-mark', 'aria-hidden': 'true', text: '*', hidden: true });
         var labelNode = useFieldset || q.type === 'note' || q.type === 'geopoint' || q.type === 'geotrace' || q.type === 'geoshape'
             || isMedia(q)
@@ -2040,7 +2088,7 @@
         var warning = q.warning ? el('p', { class: 'warning', id: id + '-warning', role: 'status' }) : null;
         var guidance = guidanceNodes(q, id, key);
         // No live region per question: the summary is the one alert, and two announcements per error was noise (UX review).
-        var error = el('p', { class: 'error', id: id + '-error' });
+        var error = el('p', { class: 'error', id: id + '-error', translate: 'yes' });
         var describedBy = (hint ? id + '-hint ' : '') + id + '-error' + (warning ? ' ' + id + '-warning' : '');
 
         var shell = useFieldset ? el('fieldset', { 'aria-describedby': describedBy }) : wrap;
@@ -2184,6 +2232,7 @@
             case 'range': return has(q.appearance, 'rating') ? ratingWidget(inst, q, id) : rangeWidget(inst, q, id, describedBy);
             case 'select_one': case 'select_multiple': case 'select_one_from_file': case 'select_multiple_from_file':
                 return selectWidget(inst, q, id, describedBy);
+            case 'rank': return rankWidget(inst, q, id, describedBy);
             case 'acknowledge': return acknowledgeWidget(inst, q, id, describedBy);
             case 'barcode': return barcodeWidget(inst, q, id, describedBy);
             case 'date': return dateWidget(inst, q, id, describedBy);
@@ -2208,14 +2257,244 @@
         };
     }
 
+    // An Email or a Website of the designer's, known by the rule it wrote (ADR-362 §5.6), or null.
+    function addressKind(q) {
+        var rule = String(q.constraint || '');
+        return rule.indexOf("regex(., '^[^@") === 0 ? 'email' : rule.indexOf("regex(., '^(https?://)?") === 0 ? 'url' : null;
+    }
+
     function textWidget(inst, q, id, describedBy) {
+        if (has(q.appearance, 'geocode')) { return geocodeWidget(inst, q, id, describedBy); }
         if (q.inputMask && parseMask(q.inputMask)) { return maskedTextWidget(inst, q, id, describedBy); }
         var multi = has(q.appearance, 'multiline');
+        // The designer's Email and Website are text with a rule (ADR-362 §5.6); the rule asks the phone for the keyboard
+        // an address is typed on. The type stays text, so what was typed is kept as typed, not as the browser reads it.
+        var mode = addressKind(q);
         var input = multi ? el('textarea', { id: id, 'aria-describedby': describedBy, 'data-focus': 'input' })
-            : el('input', { type: 'text', id: id, 'aria-describedby': describedBy, 'data-focus': 'input' });
+            : el('input', { type: 'text', id: id, 'aria-describedby': describedBy, 'data-focus': 'input', inputmode: mode,
+                autocapitalize: mode ? 'off' : null, spellcheck: mode ? 'false' : null });
         input.value = current(inst, q);
         input.addEventListener('input', function () { setValue(inst, q, input.value); });
         return { node: input, controls: function () { return [input]; }, sync: function (ro) { syncInput(input, current(inst, q), ro); } };
+    }
+
+    Object.assign(TR, {
+        "Address search needs a connection. Type the address; it is kept as you type it.": "Adres araması için bağlantı gerekiyor. Adresi yazın; yazdığınız gibi kaydedilir.",
+        "Address search is not available for this form. Type the address; it is kept as you type it.": "Bu formda adres araması yok. Adresi yazın; yazdığınız gibi kaydedilir.",
+        "Type at least 3 characters to search for an address.": "Adres aramak için en az 3 karakter yazın.",
+        "Searching…": "Aranıyor…",
+        "No addresses match. What you typed is kept as the answer.": "Eşleşen adres yok. Yazdığınız cevap olarak kaydedilir.",
+        "One address found.": "Tek bir adres bulundu.",
+        "{0} addresses found.": "Bulunan adres sayısı: {0}.",
+        "The address search did not answer. What you typed is kept as the answer.": "Adres araması cevap vermedi. Yazdığınız cevap olarak kaydedilir.",
+        "{0} is chosen.": "{0} seçildi.",
+        "One choice.": "Tek seçenek.",
+        "Choices: {0}.": "Seçenek sayısı: {0}.",
+        "{0} chosen. The location is set from this address.": "{0} seçildi. Konum bu adresten alındı.",
+        "{0} chosen. The location is moved to this address.": "{0} seçildi. Konum bu adrese taşındı."
+    });
+
+    // ----- Address (ADR-362 §5.16): Survey123's Address, a text question with the geocode appearance. A WAI-ARIA 1.2
+    // combobox over the locator the server named for this person (q.geocoder): from the third character, a quarter of a
+    // second after the last key, its suggest is asked, and findAddressCandidates with SingleLine where suggest is refused.
+    // Choosing a suggestion resolves it by its magicKey and stores the address found. What is typed is an answer too, as
+    // Survey123 keeps typed text, so the box never refuses a word. With no locator, or offline, it is a plain text box and
+    // says why. Same-origin only: the address is the server's own (FormEndpoints.GeocodersAsync), checked again here.
+    var GEOCODE_MIN = 3, GEOCODE_WAIT_MS = 250, GEOCODE_LIMIT = 6;
+    var geocodeSuggests = {};   // GeocodeServer address -> false once its suggest was refused, true once it answered
+
+    // The connection went: an address box says search needs it, at once rather than at the next key.
+    window.addEventListener('offline', function () { if (form && root) { setTimeout(function () { refresh(false); }, 0); } });
+
+    function geocodeWidget(inst, q, id, describedBy) {
+        var service = q.geocoder && ownOrigin(q.geocoder) ? String(q.geocoder).replace(/\/+$/, '') : '';
+        var input = el('input', {
+            type: 'text', id: id, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': id + '-list',
+            'aria-describedby': describedBy + ' ' + id + '-geo', 'data-focus': 'input', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search',
+            dir: 'auto'
+        });
+        var list = el('ul', { id: id + '-list', role: 'listbox', class: 'combo-list', hidden: true, 'aria-label': text(q.labels, q.name) });
+        var why = el('p', { class: 'hint geocode-why', id: id + '-geo', hidden: true });
+        var status = el('p', { class: 'hint combo-status', role: 'status', 'aria-live': 'polite' });
+        var matches = [];   // { text, magicKey } from suggest, or { text, location } from findAddressCandidates
+        var active = -1;
+        var asked = 0;      // the latest request; an answer to an older one is dropped
+        var timer = 0;
+        var locked = false;
+
+        function say(words) { if (status.textContent !== words) { status.textContent = words; } }
+
+        function searchable() { return !!service && !locked && navigator.onLine !== false; }
+
+        function setOpen(open) {
+            list.hidden = !open;
+            input.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (!open) { active = -1; input.removeAttribute('aria-activedescendant'); }
+        }
+
+        function setActive(i) {
+            active = i;
+            Array.prototype.forEach.call(list.children, function (li, n) { li.setAttribute('aria-selected', n === i ? 'true' : 'false'); });
+            if (i >= 0 && list.children[i]) {
+                input.setAttribute('aria-activedescendant', list.children[i].id);
+                if (list.children[i].scrollIntoView) { list.children[i].scrollIntoView({ block: 'nearest' }); }
+            } else {
+                input.removeAttribute('aria-activedescendant');
+            }
+        }
+
+        function draw() {
+            list.textContent = '';
+            matches.forEach(function (m, n) {
+                var li = el('li', { id: id + '-o' + n, role: 'option', class: 'combo-option', 'aria-selected': 'false', text: m.text, dir: 'auto' });
+                li.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the focus in the box
+                li.addEventListener('click', function () { choose(m); input.focus(); });
+                list.appendChild(li);
+            });
+            setOpen(matches.length > 0);
+        }
+
+        function ask(words) {
+            var mine = ++asked;
+            var suggesting = geocodeSuggests[service] !== false;
+            var params = suggesting ? { f: 'json', text: words, maxSuggestions: GEOCODE_LIMIT }
+                : { f: 'json', SingleLine: words, maxLocations: GEOCODE_LIMIT, outSR: '4326' };
+            say(t('Searching…'));
+            api(service + (suggesting ? '/suggest' : '/findAddressCandidates') + '?' + encodeForm(params)).then(function (body) {
+                if (mine !== asked) { return; }
+                if (suggesting) { geocodeSuggests[service] = true; }
+                matches = suggesting
+                    ? ((body && body.suggestions) || []).filter(function (s) { return s && s.text && !s.isCollection; })
+                        .map(function (s) { return { text: String(s.text), magicKey: s.magicKey ? String(s.magicKey) : null }; })
+                    : ((body && body.candidates) || []).filter(function (c) { return c && c.address; })
+                        .map(function (c) { return { text: String(c.address), location: c.location || null }; });
+                matches = matches.slice(0, GEOCODE_LIMIT);
+                draw();
+                say(matches.length === 0 ? t('No addresses match. What you typed is kept as the answer.')
+                    : matches.length === 1 ? t('One address found.') : t('{0} addresses found.').replace('{0}', String(matches.length)));
+            }, function (e) {
+                if (mine !== asked) { return; }
+                // A locator whose suggest is refused is asked for candidates instead, once and from then on.
+                if (suggesting && !e.network && geocodeSuggests[service] !== true) { geocodeSuggests[service] = false; ask(words); return; }
+                matches = [];
+                draw();
+                say(e.network ? t('Address search needs a connection. Type the address; it is kept as you type it.')
+                    : t('The address search did not answer. What you typed is kept as the answer.'));
+            });
+        }
+
+        // The form's location, from the address chosen: the first geopoint of this record's own table (not of a repeat in
+        // it), while it is empty or still holds the point an earlier address put there, worked out by nothing and not
+        // read-only (INFERRED (ag)). A point the person placed is theirs and is never moved (review 46).
+        // Answers 'set', 'moved' or '' (left alone).
+        function placeFrom(location) {
+            if (!location || !isFinite(location.x) || !isFinite(location.y)) { return ''; }
+            var target = null;
+            (function walk(body) {
+                (body || []).forEach(function (n) {
+                    if (target) { return; }
+                    if (n.kind === 'group') { walk(n.body); return; }
+                    if (n.kind === 'question' && n.type === 'geopoint') { target = n; }
+                });
+            })(inst.node && inst.node.body);
+            if (!target) { return ''; }
+            inst.geoFromAddress = inst.geoFromAddress || {};
+            var now = current(inst, target);
+            var ours = now !== '' && inst.geoFromAddress[target.name] === now;
+            if (target.calculation || (now !== '' && !ours) || inst.rel[target.name] === false
+                || evalBool(target.readOnly, inst, target, false) || lockedRow(inst)) { return ''; }
+            var point = answerFromGeometry(target, { x: Number(location.x), y: Number(location.y) });
+            if (ours && point === now) { return ''; }
+            inst.values[target.name] = point;
+            inst.touched[target.name] = true;
+            inst.geoFromAddress[target.name] = current(inst, target);
+            return ours ? 'moved' : 'set';
+        }
+
+        function finish(words, location) {
+            var placed = placeFrom(location);
+            if (placed) { refresh(false); }
+            say((placed === 'moved' ? t('{0} chosen. The location is moved to this address.')
+                : placed ? t('{0} chosen. The location is set from this address.') : t('{0} is chosen.')).replace('{0}', '\u2068' + words + '\u2069'));
+        }
+
+        function choose(m) {
+            var mine = ++asked;
+            clearTimeout(timer);
+            input.value = m.text;
+            setOpen(false);
+            setValue(inst, q, m.text);
+            if (m.location || !m.magicKey) { finish(m.text, m.location); return; }
+            say(t('Searching…'));
+            // A suggestion is a name; the address and its place are the candidate its magicKey resolves to.
+            api(service + '/findAddressCandidates?' + encodeForm({ f: 'json', SingleLine: m.text, magicKey: m.magicKey, maxLocations: 1, outSR: '4326' }))
+                .then(function (body) {
+                    if (mine !== asked) { return; }
+                    var best = ((body && body.candidates) || [])[0];
+                    var words = best && best.address ? String(best.address) : m.text;
+                    if (words !== m.text) {
+                        if (document.activeElement !== input || input.value === m.text) { input.value = words; }
+                        setValue(inst, q, words);
+                    }
+                    finish(words, best && best.location);
+                }, function () {
+                    if (mine === asked) { finish(m.text, null); }
+                });
+        }
+
+        input.addEventListener('input', function () {
+            asked++;
+            clearTimeout(timer);
+            setValue(inst, q, input.value);
+            var words = input.value.trim();
+            if (!searchable()) { setOpen(false); return; }
+            if (words.length < GEOCODE_MIN) {
+                matches = [];
+                draw();
+                say(words.length ? t('Type at least 3 characters to search for an address.') : '');
+                return;
+            }
+            timer = setTimeout(function () { ask(words); }, GEOCODE_WAIT_MS);
+        });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (!matches.length) { return; }
+                e.preventDefault();
+                if (list.hidden) { setOpen(true); }
+                setActive(e.key === 'ArrowDown' ? (active + 1) % matches.length : (active <= 0 ? matches.length - 1 : active - 1));
+            } else if (e.key === 'Enter') {
+                if (!list.hidden && active >= 0 && matches[active]) { e.preventDefault(); choose(matches[active]); return; }
+                // Enter here is a search, as its key says, never the form's sending (review 46).
+                // Where it cannot search, Enter does nothing here either: sending is the Submit button's (UX review 47).
+                e.preventDefault();
+                if (searchable()) {
+                    clearTimeout(timer);
+                    var words = input.value.trim();
+                    if (words.length >= GEOCODE_MIN) { ask(words); } else { say(t('Type at least 3 characters to search for an address.')); }
+                }
+            } else if (e.key === 'Escape') {
+                if (!list.hidden) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+            }
+        });
+        input.addEventListener('blur', function () { setOpen(false); });
+
+        return {
+            node: el('div', { class: 'combo geocode' }, [input, why, list, status]),
+            controls: function () { return [input]; },
+            sync: function (ro) {
+                locked = !!ro;
+                syncInput(input, current(inst, q), ro);
+                if (ro) { clearTimeout(timer); setOpen(false); }
+                // The phone's Enter key is labelled for what it does: a search where there is one.
+                var hint = searchable() ? 'search' : 'done';
+                if (input.getAttribute('enterkeyhint') !== hint) { input.setAttribute('enterkeyhint', hint); }
+                // Read-only, in mode=view among them, the address is the text alone: no search to explain.
+                var said = ro ? '' : !service ? t('Address search is not available for this form. Type the address; it is kept as you type it.')
+                    : navigator.onLine === false ? t('Address search needs a connection. Type the address; it is kept as you type it.') : '';
+                if (why.textContent !== said) { why.textContent = said; }
+                why.hidden = !said;
+            }
+        };
     }
 
     // ----- Barcode (ADR-287 §5.22). The answer is always a text box, so it can be typed on every browser; where the page
@@ -2437,25 +2716,44 @@
         };
     }
 
+    // A star outline, filled by the label's lit class; drawn, so it needs no font.
+    function starMark() {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+        var path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z');
+        svg.appendChild(path);
+        return svg;
+    }
+
     function ratingWidget(inst, q, id) {
         var r = rangeParams(q);
-        var box = el('div', { class: 'choices', role: 'radiogroup' });
+        var box = el('div', { class: 'choices', role: 'radiogroup', 'aria-labelledby': id + '-label' });
         var radios = [];
         var lo = Math.min(r.start, r.end), hi = Math.max(r.start, r.end), step = Math.abs(r.step);
+        // Stars, as Survey123's Rating draws them, when the scale is ten whole steps or fewer; a longer or finer one keeps
+        // its numbers, which a row of stars could not be read from (ADR-362 §5.6). A star's value is its name, unseen.
+        var stars = step === 1 && lo === Math.round(lo) && hi - lo < 10;
         for (var v = lo; v <= hi + 1e-9; v += step) {
             var value = String(Math.round(v * 1e6) / 1e6);
             var radio = el('input', { type: 'radio', name: id, value: value, 'data-focus': 'opt-' + value });
             radio.addEventListener('change', (function (val) { return function () { setValue(inst, q, val); }; })(value));
             radios.push(radio);
-            box.appendChild(el('label', { class: 'choice' }, [radio, el('span', { text: value })]));
+            box.appendChild(el('label', { class: 'choice' }, stars
+                ? [radio, starMark(), el('span', { class: 'sr-only', text: value })] : [radio, el('span', { text: value })]));
         }
-        var wrap = el('div', { class: 'rating' }, [box]);
+        var wrap = el('div', { class: stars ? 'rating stars' : 'rating' }, [box]);
         return {
             node: wrap,
             controls: function () { return radios; },
             sync: function (ro) {
                 var cur = current(inst, q);
-                radios.forEach(function (rd) { rd.checked = rd.value === cur; rd.disabled = !!ro; rd.parentNode.classList.toggle('on', rd.checked); });
+                radios.forEach(function (rd) {
+                    rd.checked = rd.value === cur; lockChoice(rd, ro); rd.parentNode.classList.toggle('on', rd.checked);
+                    // Every star up to the chosen one is filled, so the row reads as the score.
+                    rd.parentNode.classList.toggle('lit', cur !== '' && Number(rd.value) <= Number(cur));
+                });
             }
         };
     }
@@ -2587,8 +2885,259 @@
                         if (checked) { seenValue[c.value] = true; }
                         c.checked = checked;
                     }
-                    c.disabled = !!ro;
+                    if (c.tagName === 'SELECT') { c.disabled = !!ro; } else { lockChoice(c, ro); }
                 });
+            }
+        };
+    }
+
+
+    Object.assign(TR, {
+        "Write width as pixels, from 280 to 4000, or as a share of the window between 0 and 1.": "width değerini 280 ile 4000 arasında piksel olarak ya da 0 ile 1 arasında pencerenin bir payı olarak yazın.",
+        "Write signIn as show or require.": "signIn değerini show ya da require olarak yazın.",
+        "This form asks you to sign in first. Sign in, then open this link again.": "Bu form önce giriş yapmanızı istiyor. Giriş yapın, sonra bu bağlantıyı yeniden açın.",
+        "The form opens on this page; this server does not hand a link to an app on the device.": "Form bu sayfada açılır; bu sunucu cihazdaki bir uygulamaya bağlantı vermez.",
+        "Write open as web, native or menu.": "open değerini web, native ya da menu olarak yazın.",
+        "Write version as latest. This page always opens the form as last published.": "version değerini latest olarak yazın. Bu sayfa formu her zaman son yayımlandığı haliyle açar.",
+        "The parameters in code could not be read; the link may have been cut short.": "code içindeki parametreler okunamadı; bağlantı kısalmış olabilir.",
+        "This form is not open to your account": "Bu form hesabınıza açık değil",
+        "Open your answer": "Cevabınızı açın",
+        "Change your answer": "Cevabınızı değiştirin",
+        "Sign in to fill in this form": "Bu formu doldurmak için giriş yapın",
+        "The form could not be opened": "Form açılamadı",
+        "{0} answers need attention": "{0} cevaba bakmanız gerekiyor",
+        "This form is not available here": "Bu form burada kullanılamıyor",
+        "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.": "Hesabınız yalnızca görüntüleyebilir; bu yüzden yalnızca herkesle paylaşılan formları doldurabilir. Bu formu doldurmak için bir yöneticiden hesabınızın rolünü ya da kullanıcı türünü değiştirmesini isteyin.",
+        "Go to Studio": "Studio sayfasına git",
+        "The form could not be loaded:": "Form şu sebeple yüklenemedi:",
+        "Keep this order": "Bu sırayı koru",
+        "Clear the order": "Sıralamayı temizle",
+        "Move {0} up": "{0} seçeneğini yukarı taşı",
+        "Move {0} down": "{0} seçeneğini aşağı taşı",
+        "Not answered yet. Move a choice, or press Keep this order.": "Henüz cevaplanmadı. Bir seçeneği taşıyın ya da Bu sırayı koru'ya basın.",
+        "{0}, position {1} of {2}.": "{0}: {2} seçenekten {1}. sırada.",
+        "The order is kept as your answer.": "Bu sıra cevabınız olarak alındı.",
+        "The order is cleared. This question is not answered.": "Sıralama temizlendi. Bu soru cevapsız."
+    });
+
+    // rank (ADR-362 §5.15): Survey123's Ranking, ODK's odk:rank. Every choice of the list is drawn in an order, each with
+    // its place, and the answer is the names in that order joined by commas, as a select_multiple's are, so selected(),
+    // selected-at() and count-selected() read it unchanged. An order nobody touched is not an answer (INFERRED (z)): the
+    // person moves a choice, or says Keep this order. Move up and Move down are the keyboard's way and every reader's; a
+    // drag by the handle is a pointer's shortcut to the same thing.
+    function rankOrder(stored, names) {
+        var given = [];
+        String(stored || '').split(',').forEach(function (n) {
+            n = n.trim();
+            if (n && names.indexOf(n) >= 0 && given.indexOf(n) < 0) { given.push(n); }
+        });
+        return given.concat(names.filter(function (n) { return given.indexOf(n) < 0; }));
+    }
+
+    function rankWidget(inst, q, id, describedBy) {
+        var unavailable = el('p', { class: 'note-warn', role: 'status', hidden: true });
+        // The list is what an error's link goes to (focusProblem): it is named by the question and described by its
+        // hint, its error and, when it is required, by saying so, since the fieldset's star is not read.
+        var needed = el('span', { class: 'sr-only', id: id + '-needed' });
+        // Unanswered it says so (UX review 45: drawn 1 to 4 it looked answered, and Submit sent nothing).
+        // Not .hint: Studio's catalogue translates a .hint even inside the form, and its "Not {0}" garbled this in Arabic
+        // (UX review 45); the page's own table (t) is its only translator here.
+        var pending = el('p', { class: 'rank-pending', id: id + '-pending' });
+        var list = el('ol', { class: 'rank-list', id: id, role: 'list', tabindex: '-1', 'data-problem-focus': '',
+            'aria-labelledby': id + '-label', 'aria-describedby': [describedBy, id + '-needed', id + '-pending'].join(' ') });
+        var keep = el('button', { type: 'button', class: 'quiet', 'data-focus': 'rank-keep', text: t('Keep this order') });
+        var clear = el('button', { type: 'button', class: 'quiet', 'data-focus': 'rank-clear', text: t('Clear the order') });
+        var tools = el('div', { class: 'inline rank-tools' }, [keep, clear]);
+        var said = el('p', { class: 'sr-only', 'aria-live': 'polite' });
+        var items = {};      // name -> { li, place, label, up, down }
+        var order = [];      // the names as drawn
+        var shown = null;    // the names offered and the language, to know when to draw again
+        var locked = false;
+        var dragging = null;
+
+        function answered() { return current(inst, q) !== ''; }
+
+        function say(words) {
+            // Emptied first, so the same words after a second move are announced again.
+            said.textContent = '';
+            setTimeout(function () { said.textContent = words; }, 50);
+        }
+
+        function sayPlace(name) {
+            var at = order.indexOf(name);
+            say(t('{0}, position {1} of {2}.').replace('{0}', items[name].text).replace('{1}', String(at + 1)).replace('{2}', String(order.length)));
+        }
+
+        function commit(next) {
+            // The rows are put in the new order here: sync compares the answer with this order, and once they agree it
+            // moves nothing, so a button's move that set only the order left the rows where they were.
+            order = next.slice();
+            order.forEach(function (name) { list.appendChild(items[name].li); });
+            places();
+            setValue(inst, q, order.join(','));
+        }
+
+        function move(name, by, which) {
+            var at = order.indexOf(name), to = at + by;
+            if (locked || at < 0 || to < 0 || to >= order.length) { sayPlace(name); return; }
+            var next = order.slice();
+            next.splice(at, 1);
+            next.splice(to, 0, name);
+            commit(next);
+            // The pressed button keeps the focus, at an end too, where it is aria-disabled rather than disabled (UX review
+            // 45: focus moved to the other button, and the next Enter took the choice straight back).
+            var item = items[name];
+            var target = which === 'up' ? item.up : item.down;
+            if (target) { target.focus(); }
+            sayPlace(name);
+        }
+
+        function draw(rows) {
+            list.textContent = '';
+            items = {};
+            rows.forEach(function (row, i) {
+                var name = String(row.name);
+                if (items[name]) { return; }   // a name twice is refused by the server; drawn once if it comes
+                var labelId = id + '-r' + i;
+                var words = choiceLabel(row);
+                var place = el('span', { class: 'rank-place' });
+                var handle = el('span', { class: 'rank-handle', 'aria-hidden': 'true', text: '⠿' });
+                var picture = choicePicture(row);
+                var label = el('span', { class: 'rank-label', id: labelId, text: words });
+                // Named with the choice, so a list of buttons tells them apart (UX review 45).
+                var up = el('button', { type: 'button', class: 'quiet rank-move', 'data-focus': 'up-' + name },
+                    [el('span', { 'aria-hidden': 'true', text: '↑' }), el('span', { class: 'sr-only', text: t('Move {0} up').replace('{0}', words) })]);
+                var down = el('button', { type: 'button', class: 'quiet rank-move', 'data-focus': 'down-' + name },
+                    [el('span', { 'aria-hidden': 'true', text: '↓' }), el('span', { class: 'sr-only', text: t('Move {0} down').replace('{0}', words) })]);
+                up.addEventListener('click', function () { move(name, -1, 'up'); });
+                down.addEventListener('click', function () { move(name, 1, 'down'); });
+                var heard = choiceSound(row);
+                var li = el('li', { class: 'rank-item', 'data-name': name }, [handle, place,
+                    picture ? pictureNode('span', picture, 'choice-picture') : null, label,
+                    heard ? soundNode(heard, words, 'choice-sound') : null,
+                    el('span', { class: 'rank-buttons' }, [up, down])]);
+                handle.addEventListener('pointerdown', function (e) { startDrag(e, name); });
+                items[name] = { li: li, place: place, up: up, down: down, text: words };
+            });
+        }
+
+        // A drag by the handle: the item follows the pointer among the others and the order is kept when it is let go.
+        function startDrag(e, name) {
+            if (locked || (e.pointerType === 'mouse' && e.button !== 0)) { return; }
+            e.preventDefault();
+            // The document follows the drag, not the handle: moving the row moves the handle and drops its pointer capture,
+            // and the handle then heard neither the moves nor the release (UX review 45: one place, never saved, and sync
+            // frozen by a drag that never ended).
+            var pointer = e.pointerId;
+            dragging = { name: name, before: order.slice() };
+            items[name].li.classList.add('dragging');
+            function over(ev) {
+                var li = items[name].li;
+                var others = order.filter(function (n) { return n !== name; });
+                var to = others.length;
+                for (var i = 0; i < others.length; i++) {
+                    var box = items[others[i]].li.getBoundingClientRect();
+                    if (ev.clientY < box.top + box.height / 2) { to = i; break; }
+                }
+                others.splice(to, 0, name);
+                if (others.join(',') !== order.join(',')) {
+                    order = others;
+                    list.insertBefore(li, to + 1 < order.length ? items[order[to + 1]].li : null);
+                    places();
+                }
+            }
+            function moved(ev) { if (ev.pointerId === pointer) { ev.preventDefault(); over(ev); } }
+            function done(ev) {
+                if (ev.pointerId !== pointer) { return; }
+                document.removeEventListener('pointermove', moved);
+                document.removeEventListener('pointerup', done);
+                document.removeEventListener('pointercancel', done);
+                var before = dragging ? dragging.before : order.slice();
+                dragging = null;
+                if (items[name]) { items[name].li.classList.remove('dragging'); }
+                if (ev.type === 'pointercancel') { order = before; refresh(false); return; }
+                if (order.join(',') !== before.join(',')) { commit(order); sayPlace(name); }
+            }
+            document.addEventListener('pointermove', moved, { passive: false });
+            document.addEventListener('pointerup', done);
+            document.addEventListener('pointercancel', done);
+        }
+
+        // Each item's place written, and the buttons that would move it past an end turned off.
+        function places() {
+            order.forEach(function (name, i) {
+                var item = items[name];
+                item.place.textContent = String(i + 1);
+                item.up.setAttribute('aria-disabled', String(i === 0));
+                item.down.setAttribute('aria-disabled', String(i === order.length - 1));
+            });
+        }
+
+        keep.addEventListener('click', function () {
+            if (locked) { return; }
+            commit(order);
+            // Keep goes once it is pressed; the focus goes to the first item's Move down rather than to the page.
+            var first = order[0] && items[order[0]];
+            if (first) { first.down.focus(); }
+            say(t('The order is kept as your answer.'));
+        });
+        clear.addEventListener('click', function () {
+            if (locked) { return; }
+            setValue(inst, q, null);
+            keep.focus();
+            say(t('The order is cleared. This question is not answered.'));
+        });
+
+        return {
+            node: el('div', { class: 'rank' }, [unavailable, needed, list, pending, tools, said]),
+            sync: function (ro, required) {
+                // Emptied rather than hidden: a description reads a node it names even when the node is hidden.
+                var need = required ? t('This answer is required.') : '';
+                if (needed.textContent !== need) { needed.textContent = need; }
+                locked = !!ro;
+                var rows = availableChoices(inst, q);
+                if (!rows) {
+                    unavailable.hidden = false;
+                    var unsaid = listUnavailableText(inst, q);
+                    if (unavailable.textContent !== unsaid) { unavailable.textContent = unsaid; }
+                    list.textContent = '';
+                    items = {};
+                    order = [];
+                    shown = null;
+                    tools.hidden = true;
+                    return;
+                }
+                unavailable.hidden = true;
+                var names = [];
+                rows.forEach(function (r) { var n = String(r.name); if (names.indexOf(n) < 0) { names.push(n); } });
+                var signature = names.join('\u0001') + '|' + lang;
+                if (signature !== shown) { shown = signature; draw(rows); }
+                if (dragging) { return; }
+                var stored = current(inst, q);
+                var next = rankOrder(stored, names);
+                // A filter that offers other choices now changes an answer given, as a select's is changed.
+                if (stored !== '' && next.join(',') !== stored) {
+                    inst.values[q.name] = next.join(',');
+                    setTimeout(function () { refresh(false); }, 0);
+                }
+                var focused = document.activeElement && list.contains(document.activeElement) ? document.activeElement : null;
+                if (next.join(',') !== order.join(',') || list.children.length !== next.length) {
+                    order = next;
+                    order.forEach(function (name) { list.appendChild(items[name].li); });
+                    // Moving a node out of its place takes the focus from it; it is given back.
+                    if (focused && document.activeElement !== focused && !focused.disabled) { focused.focus(); }
+                }
+                places();
+                var empty = stored === '';
+                list.classList.toggle('unanswered', empty);
+                var waiting = empty && !locked ? t('Not answered yet. Move a choice, or press Keep this order.') : '';
+                if (pending.textContent !== waiting) { pending.textContent = waiting; }
+                // Read-only, in view or by the form: the order is shown, and nothing that would change it is drawn.
+                list.classList.toggle('locked', locked);
+                order.forEach(function (name) { var item = items[name]; item.up.hidden = locked; item.down.hidden = locked; });
+                tools.hidden = locked;
+                keep.hidden = !empty;
+                clear.hidden = empty;
             }
         };
     }
@@ -2613,7 +3162,8 @@
     function autocompleteWidget(inst, q, id, describedBy) {
         var input = el('input', {
             type: 'text', id: id, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': id + '-list',
-            'aria-describedby': describedBy, 'data-focus': 'input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done'
+            'aria-describedby': describedBy, 'data-focus': 'input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done',
+            dir: 'auto'
         });
         var list = el('ul', { id: id + '-list', role: 'listbox', class: 'combo-list', hidden: true, 'aria-label': text(q.labels, q.name) });
         var status = el('p', { class: 'hint combo-status', role: 'status', 'aria-live': 'polite' });
@@ -2650,7 +3200,7 @@
             input.value = choiceLabel(row);
             typed = false;
             setOpen(false);
-            status.textContent = choiceLabel(row) + ' — ' + t('selected');
+            status.textContent = t('{0} is chosen.').replace('{0}', '\u2068' + choiceLabel(row) + '\u2069');
             setValue(inst, q, name);
         }
 
@@ -2659,7 +3209,7 @@
             matches = rows.filter(function (row) { return !needle || fold(choiceLabel(row)).indexOf(needle) >= 0; });
             list.textContent = '';
             matches.slice(0, COMBO_LIMIT).forEach(function (row, n) {
-                var li = el('li', { id: id + '-o' + n, role: 'option', class: 'combo-option', 'aria-selected': 'false', text: choiceLabel(row) });
+                var li = el('li', { id: id + '-o' + n, role: 'option', class: 'combo-option', 'aria-selected': 'false', text: choiceLabel(row), dir: 'auto' });
                 li.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the focus in the box
                 li.addEventListener('click', function () { choose(row); input.focus(); });
                 list.appendChild(li);
@@ -2669,7 +3219,7 @@
             input.removeAttribute('aria-activedescendant');
             if (announce) {
                 status.textContent = matches.length === 0 ? t('No choices match.')
-                    : (isTurkish() ? matches.length + ' seçenek. ' : matches.length + (matches.length === 1 ? ' choice. ' : ' choices. '))
+                    : (matches.length === 1 ? t('One choice.') : t('Choices: {0}.').replace('{0}', String(matches.length))) + ' '
                         + (matches.length > COMBO_LIMIT ? t('Only the first 100 are listed; keep typing to narrow them.') : '');
             }
         }
@@ -2993,7 +3543,7 @@
         var node = el('label', { class: 'choice', for: id + '-ok' }, [box, el('span', { text: t('OK') })]);
         return {
             node: node, controls: function () { return [box]; },
-            sync: function (ro) { box.checked = current(inst, q) === t('OK'); box.disabled = !!ro; }
+            sync: function (ro) { box.checked = current(inst, q) === t('OK'); lockChoice(box, ro); }
         };
     }
 
@@ -3030,21 +3580,48 @@
         return { node: input, controls: function () { return [input]; }, sync: function (ro) { syncInput(input, shown(), ro); } };
     }
 
+    // ADR-362 §5.20: a date and a time side by side, as Survey123 draws dateTime, still one stored answer. The question's
+    // label names the date box, and each box also names itself, so a screen reader hears "Date and time, Date". A date
+    // alone is kept at midnight until a time is typed (INFERRED (ar)); a time alone waits in its box for a date.
     function dateTimeWidget(inst, q, id, describedBy) {
-        var input = el('input', { type: 'datetime-local', id: id, 'aria-describedby': describedBy, 'data-focus': 'input' });
-        function shown() {
+        var labelId = id + '-label';
+        var day = el('input', { type: 'date', id: id, 'aria-describedby': describedBy, 'data-focus': 'input' });
+        var clock = el('input', { type: 'time', id: id + '-time', 'aria-describedby': describedBy, 'data-focus': 'time' });
+        day.setAttribute('aria-labelledby', labelId + ' ' + id + '-datel');
+        clock.setAttribute('aria-labelledby', labelId + ' ' + id + '-timel');
+        function parts() {
             var v = current(inst, q);
-            if (!v) { return ''; }
+            if (!v) { return ['', '']; }
             var d = new Date(v);
-            return isNaN(d.getTime()) ? v.slice(0, 16) : localDate(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+            if (isNaN(d.getTime())) { return [v.slice(0, 10), v.slice(11, 16)]; }
+            return [localDate(d), pad(d.getHours()) + ':' + pad(d.getMinutes())];
         }
-        input.value = shown();
-        input.addEventListener('input', function () {
-            if (!input.value) { setValue(inst, q, ''); return; }
-            var d = new Date(input.value);
-            setValue(inst, q, isNaN(d.getTime()) ? input.value : localDateTime(d));
-        });
-        return { node: input, controls: function () { return [input]; }, sync: function (ro) { syncInput(input, shown(), ro); } };
+        var shown = parts();
+        day.value = shown[0];
+        clock.value = shown[1];
+        function changed() {
+            if (!day.value) { setValue(inst, q, ''); return; }
+            var d = new Date(day.value + 'T' + (clock.value || '00:00'));
+            setValue(inst, q, isNaN(d.getTime()) ? day.value + 'T' + (clock.value || '00:00') : localDateTime(d));
+        }
+        var loose = false;
+        function noteLoose() { (inst.looseTime = inst.looseTime || {})[q.name] = loose; }
+        day.addEventListener('input', function () { loose = false; noteLoose(); changed(); });
+        clock.addEventListener('input', function () { loose = !day.value && !!clock.value; noteLoose(); changed(); });
+        var node = el('div', { class: 'datetime-pair' }, [
+            el('label', { for: id }, [el('span', { id: id + '-datel', text: t('Date') }), day]),
+            el('label', { for: id + '-time' }, [el('span', { id: id + '-timel', text: t('Time') }), clock])
+        ]);
+        return {
+            node: node,
+            controls: function () { return [day, clock]; },
+            sync: function (ro) {
+                var now = parts();
+                syncInput(day, now[0], ro);
+                // A time typed before its date is not wiped by the redraw that follows it.
+                if (!now[0] && loose) { clock.readOnly = !!ro; } else { syncInput(clock, now[1], ro); }
+            }
+        };
     }
 
     // ----- Location. No map in this version: the device's position, and coordinates typed by hand.
@@ -3186,7 +3763,7 @@
         // graticula:basemap none: a point tapped on a blank ground is a place nobody could see, so the map only shows
         // what was typed or found, and the hint says how to answer (decision 2026-11-15).
         var plain = groundKind() === 'none';
-        var hint = el('p', { class: 'hint', text: plain
+        var hint = el('p', { class: 'hint map-hint', text: plain
             ? (kind === 'geopoint' ? t('There is no map to tap here. Type the latitude and longitude below, or use your location.')
                 : t('There is no map to tap here. Type each point below, or add your position.'))
             : kind === 'geopoint'
@@ -3660,7 +4237,7 @@
             controls: function () { return radios; },
             sync: function (ro) {
                 var cur = current(inst, q);
-                radios.forEach(function (rd) { rd.checked = rd.value === cur; rd.disabled = !!ro; rd.parentNode.classList.toggle('on', rd.checked); });
+                radios.forEach(function (rd) { rd.checked = rd.value === cur; lockChoice(rd, ro); rd.parentNode.classList.toggle('on', rd.checked); });
                 clear.disabled = !!ro || cur === '';
             }
         };
@@ -4118,6 +4695,19 @@
     function update() {
         views.forEach(function (v) { v.update(); });
         drawPageControls();
+        lockForView();
+    }
+
+    /**
+     * mode=view (ADR-362 §5.11): the form drawn with its answers, every question read-only, as Survey123 draws it, and no
+     * Submit. Back and Next stay, since they move through the record rather than change it.
+     */
+    function viewing() { return !!editing && editing.mode === 'view'; }
+
+    function lockForView() {
+        var on = viewing();
+        document.documentElement.classList.toggle('viewing-record', on);
+        if (on) { $('submit').hidden = true; }
     }
 
     function relevantPages() {
@@ -4179,13 +4769,15 @@
         var summary = $('summary');
         summary.textContent = '';
         summary.appendChild(el('h2', { text: found.length === 1 ? t('One answer needs attention')
-            : (isTurkish() ? found.length + ' cevaba bakmanız gerekiyor' : found.length + ' answers need attention') }));
+            : t('{0} answers need attention').replace('{0}', String(found.length)) }));
         var ul = el('ul');
         found.forEach(function (p) {
             // Which item of which repeat, so three "Floor number" messages say which floors (UX review 2026-11-09).
             var where = chainOf(p.inst).slice(1).map(function (i) { return text(i.node.labels, i.node.name) + ' ' + positionOf(i); });
             where.push(text(p.q.labels, p.q.name));
-            var a = el('a', { href: '#', text: where.join(' › ') + ': ' + p.message });
+            // The labels are the form's and kept from translation; the message is the page's (ux review 63).
+            var a = el('a', { href: '#' }, [el('bdi', { translate: 'no', text: where.join(' › ') }), document.createTextNode(': '),
+                el('span', { translate: 'yes', text: p.message })]);
             a.addEventListener('click', function (e) { e.preventDefault(); focusProblem(p); });
             ul.appendChild(el('li', null, [a]));
         });
@@ -4200,8 +4792,16 @@
         }
         var node = $('body').querySelector('[data-key="' + cssEscape(p.key) + '"]');
         expandAround(node);
-        var control = node && (node.querySelector('[aria-invalid=true]') || node.querySelector('input:not([type=hidden]):not([type=file]), select, textarea')
+        var control = node && (node.querySelector('[aria-invalid=true]') || node.querySelector('[data-problem-focus]') || node.querySelector('input:not([type=hidden]):not([type=file]), select, textarea')
             || node.querySelector('input[type=file], canvas, button'));
+        // The summary is brought into view at the top first, and the control focused without moving the page again: in a
+        // short frame, centring the control put the summary's heading under the frame's top edge (UX review 48, round 4).
+        var summary = $('summary');
+        if (summary && !summary.hidden && summary.scrollIntoView) {
+            summary.scrollIntoView({ block: 'start' });
+            if (control) { control.focus({ preventScroll: true }); }
+            return;
+        }
         if (control) { control.focus(); if (control.scrollIntoView) { control.scrollIntoView({ block: 'center' }); } }
     }
 
@@ -4257,8 +4857,13 @@
     function answered(inst) {
         // Something the person entered: a question they changed that still holds a value or a file, here or in any item
         // below. Defaults, calculations and start/today do not count, because nobody entered them. Being marked by a
-        // failed Next does not count either unless a value followed.
+        // failed Next does not count either unless a value followed. In a record opened from the server, a question
+        // the person changed counts when its answer differs from the one loaded — emptying a stored answer included,
+        // which before was no change at all: no draft and no question before another record replaced it (UX review
+        // 48, round 4).
         var found = false;
+        var loaded = null;
+        if (inst.existing) { try { loaded = JSON.parse(inst.existing.original || '{}'); } catch (e) { loaded = {}; } }
         (function walk(body) {
             body.forEach(function (n) {
                 if (found || inst.rel[n.name] === false) { return; }
@@ -4269,6 +4874,11 @@
                 }
                 if (n.kind !== 'question' || !inst.touched[n.name]) { return; }
                 var v = inst.values[n.name];
+                if (loaded) {
+                    var was = loaded[n.name];
+                    if (String(v === undefined || v === null ? '' : v) !== String(was === undefined || was === null ? '' : was)) { found = true; }
+                    return;
+                }
                 if (filesOf(inst, n.name).length || (v !== undefined && v !== null && String(v) !== '')) { found = true; }
             });
         })(inst.node.body || []);
@@ -4290,9 +4900,11 @@
         function emit(inst, repeatName, parent) {
             var layer = layerFor(repeatName);
             if (!layer) { problemsFound.push('No layer for ' + (repeatName || 'the form') + ' in the publication.'); return; }
-            if (edit && !layer.inboxUrl) { problemsFound.push('No Inbox layer for ' + (repeatName || 'the form') + ' in the publication.'); return; }
-            var url = edit ? layer.inboxUrl : layer.url;
-            var submitTo = edit ? layer.inboxUrl : (layer.submitUrl || layer.url);
+            // A record opened by its link (ADR-362 §5.11) is sent back to the layer it was read from; one from the Inbox to the Inbox's.
+            var via = edit ? (editing.via || 'inboxUrl') : 'url';
+            if (edit && !layer[via]) { problemsFound.push((via === 'inboxUrl' ? 'No Inbox layer for ' : 'No layer for ') + (repeatName || 'the form') + ' in the publication.'); return; }
+            var url = edit ? layer[via] : layer.url;
+            var submitTo = edit ? layer[via] : (layer.submitUrl || layer.url);
             var existing = edit ? inst.existing : null;
             // Decided before the answers are read, so `end` moves only on a row that is sent for another reason.
             var sendRow = !existing || !parent || (!existing.locked && changedSince(inst));
@@ -4376,7 +4988,7 @@
             leftForConnection: leftForConnection()
         };
         if (edit) {
-            record.inbox = { key: editing.key, globalId: root.id, objectId: editing.objectId, label: editing.label };
+            record.inbox = { key: editing.key, globalId: root.id, objectId: editing.objectId, label: editing.label, link: !!editing.link };
             record.answers = answersSummary(root);
         }
         return record;
@@ -4749,8 +5361,9 @@
         if (bar) { bar.hidden = !draftId; }
     }
 
+    var discarded = false;   // the framing page threw these answers away (discardHere): nothing more is saved
     function scheduleDraft() {
-        if (!draftsOn() || !root) { return; }
+        if (!draftsOn() || !root || discarded) { return; }
         clearTimeout(draftTimer);
         draftTimer = setTimeout(function () { saveDraft(); }, DRAFT_DELAY);
     }
@@ -4765,7 +5378,7 @@
 
     function saveDraft() {
         draftTimer = null;
-        if (!draftsOn() || !root) { return draftChain; }
+        if (!draftsOn() || !root || viewing() || discarded) { return draftChain; }
         var target = root;
         draftChain = draftChain.then(async function () {
             if (target !== root) { return; }
@@ -4953,7 +5566,37 @@
     }
 
     /** A row of a repeat whose existing rows may not be changed (Survey123: allowUpdates is false unless the form says true). */
-    function lockedRow(inst) { return !!(inst && inst.existing && inst.existing.locked); }
+    // A record opened with mode=view (ADR-362 §5.11) is locked through, row by row, as an Inbox repeat row that takes no
+    // updates is: each control draws its own read-only state, and stays in the Tab order to be read.
+    /**
+     * A read-only radio button or tick box (UX review 41, 2026-12-18). Disabled, the chosen answer was drawn at 1.44:1 and
+     * left the Tab order, so a record opened to read could not be read from the keyboard while its text answers could.
+     * It stays enabled and focusable, says aria-readonly — on the box itself, or on a radio's group, where ARIA puts it —
+     * and a change is refused by the listener below.
+     */
+    function lockChoice(c, ro) {
+        c.disabled = false;
+        if (ro) { c.setAttribute('data-readonly', ''); } else { c.removeAttribute('data-readonly'); }
+        var holder = c.type === 'radio' ? (c.closest('[role="radiogroup"]') || c.closest('fieldset')) : c;
+        if (!holder) { return; }
+        // A fieldset is a group, where ARIA has no aria-readonly (UX review 41, round 2: axe called it critical and
+        // screen readers ignored it). While read-only it is a radiogroup, still named by its legend.
+        if (holder.tagName === 'FIELDSET') { if (ro) { holder.setAttribute('role', 'radiogroup'); } else { holder.removeAttribute('role'); } }
+        if (ro) { holder.setAttribute('aria-readonly', 'true'); } else { holder.removeAttribute('aria-readonly'); }
+    }
+
+    // A click on a read-only choice, by pointer or by the arrow keys that check the next radio, is cancelled, which puts
+    // the checked state back as it was.
+    document.addEventListener('click', function (e) {
+        var c = e.target && e.target.closest ? e.target.closest('input[data-readonly]') : null;
+        if (!c) {
+            var label = e.target && e.target.closest ? e.target.closest('label') : null;
+            c = label && label.querySelector('input[data-readonly]');
+        }
+        if (c) { e.preventDefault(); }
+    }, true);
+
+    function lockedRow(inst) { return viewing() || !!(inst && inst.existing && inst.existing.locked); }
 
     function existingFilesOf(inst, name) { return (inst.existingFiles && inst.existingFiles[name]) || []; }
 
@@ -4994,7 +5637,7 @@
             case 'dateTime': case 'start': case 'end':
                 d = typeof v === 'number' || /^-?\d+$/.test(String(v)) ? new Date(Number(v)) : new Date(String(v));
                 return isNaN(d.getTime()) ? null : localDateTime(d);
-            case 'select_multiple': case 'select_multiple_from_file':
+            case 'select_multiple': case 'select_multiple_from_file': case 'rank':
                 return String(v).split(/[\s,]+/).filter(Boolean).join(',');
             default:
                 return String(v);
@@ -5040,7 +5683,7 @@
             if (!mine.length) { return; }
             inst.existingFiles[n.name] = mine.map(function (a) {
                 return { id: a.id, name: a.name, contentType: a.contentType, size: a.size,
-                    url: layer.inboxUrl ? layer.inboxUrl + '/' + row.objectId + '/attachments/' + a.id : '' };
+                    url: layer[entry.via || 'inboxUrl'] ? layer[entry.via || 'inboxUrl'] + '/' + row.objectId + '/attachments/' + a.id : '' };
             });
             inst.values[n.name] = mine.map(function (a) { return a.name; }).join(' ');
         });
@@ -5364,10 +6007,19 @@
         var bar = $('inbox-editing');
         if (!bar) { return; }
         bar.hidden = !editing || $('form').hidden;
-        $('inbox-editing-text').textContent = editing
-            ? (isTurkish() ? 'Gelen kutusundan bir kaydı değiştiriyorsunuz: ' + editing.label + '. Gönder’e basınca değişiklikler bu kayda yazılır.'
-                : 'Changing a record from the Inbox: ' + editing.label + '. Submit sends your changes to it.')
-            : '';
+        // The record's name is isolated (FSI…PDI, the text form of <bdi>): in Arabic "tree 0 · 3" came out as "3 · tree 0"
+        // (UX review 41). The sentence stays one text, so the catalogue's pattern still translates it.
+        var named = editing ? '\u2068' + editing.label + '\u2069' : '';
+        $('inbox-editing-text').textContent = !editing ? ''
+            : editing.mode === 'view'
+                ? (isTurkish() ? 'Şu gönderimi okuyorsunuz: ' + named + '. Cevaplar burada değiştirilemez.'
+                    : 'Reading a submission: ' + named + '. Its answers cannot be changed here.')
+            : editing.link
+                ? (isTurkish() ? 'Bir gönderimi değiştiriyorsunuz: ' + named + '. Gönder’e basınca değişiklikler bu kayda yazılır.'
+                    : 'Changing a submission: ' + named + '. Submit sends your changes to it.')
+            : (isTurkish() ? 'Gelen kutusundan bir kaydı değiştiriyorsunuz: ' + named + '. Gönder’e basınca değişiklikler bu kayda yazılır.'
+                : 'Changing a record from the Inbox: ' + named + '. Submit sends your changes to it.');
+        bar.classList.toggle('viewing', !!editing && editing.mode === 'view');
     }
 
     async function inboxOpen(entry) {
@@ -5403,7 +6055,7 @@
     // After a change was accepted: the record is read again, so the next change is made against the new EditDate.
     async function inboxAfterSent(record) {
         var top = layerFor('');
-        if (!top || !top.inboxUrl || !record.inbox) { return; }
+        if (!top || !top.inboxUrl || !record.inbox || !record.inbox.key) { return; }
         var body = await inboxQuery(top.inboxUrl, { where: "globalid = '" + String(record.inbox.globalId).replace(/'/g, '') + "'" });
         var f = (body.features || [])[0];
         var all = await dbGet('inbox', record.inbox.key).catch(function () { return null; });
@@ -5427,14 +6079,14 @@
     }
 
     async function inboxMarkGone(record) {
-        if (!record.inbox) { return; }
+        if (!record.inbox || !record.inbox.key) { return; }
         var entry = await dbGet('inbox', record.inbox.key).catch(function () { return null; });
         if (entry) { entry.gone = true; await dbPut('inbox', entry); }
         inboxCache = null;
     }
 
     async function inboxForget(record) {
-        if (!record.inbox) { return; }
+        if (!record.inbox || !record.inbox.key) { return; }
         var entry = await dbGet('inbox', record.inbox.key).catch(function () { return null; });
         if (entry && entry.gone) { await dbDelete('inbox', record.inbox.key); }
         inboxCache = null;
@@ -5848,6 +6500,7 @@
     // INFERRED: Survey123 opens a blank form and keeps drafts in its Drafts folder; the ADR asks for drafts to survive
     // a reload, so the latest is reopened, said aloud, with Start a new form beside it.
     async function openInitial() {
+        if (link.record) { await openLinked(link.record); return; }
         var mine = draftsOn() ? await listDrafts() : [];
         if (mine.length && !prefillRequested()) {
             restoreFrom(mine[0]);
@@ -5859,6 +6512,124 @@
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    // A submission opened by its link (ADR-362 §5.11): mode=edit or mode=view, with objectId= or globalId=. It is read
+    // from the form's layer, or through the Inbox's view when the form has one and the layer refuses this reader, with
+    // its repeat rows and the names of its files, and drawn as the Inbox draws a record it opens; a change is sent back
+    // to the layer it was read from, with the EditDate it was read at, so the Inbox's conflict screen serves it too.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    // Said as an outcome, in the box the Submitted screen uses, with a heading and a way on (UX review 41: a muted line
+    // under Download for offline use read as a loading hint).
+    function linkedProblem(message) {
+        var box = $('loading');
+        box.hidden = false;
+        box.className = 'done queued linked-problem';
+        box.textContent = '';
+        box.appendChild(el('h2', { class: 'done-heading', text: t('This submission cannot be opened') }));
+        box.appendChild(el('p', { text: message }));
+        if (!me.name) { box.appendChild(el('p', { text: t('If this record is shared with your organization, sign in and open this link again.') })); }
+        var ways = el('div', { class: 'inline' });
+        ways.appendChild(el('a', { class: 'button-link', href: location.pathname, text: t('Fill in a new form') }));
+        if (!me.name) { ways.appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') })); }
+        box.appendChild(ways);
+        $('form').hidden = true;
+        $('offline-panel').hidden = true;
+    }
+
+    async function openLinked(want) {
+        var top = layerFor('');
+        // A submission opened by its link is read online only (INFERRED (p)): keeping the form for offline use does not lead.
+        $('offline-panel').hidden = true;
+        if (!doc.publication || !top) { linkedProblem(t('This form is not published, so it has no records to open.')); return; }
+        if (loadedFrom === 'device' || !navigator.onLine) { linkedProblem(t('A record is opened by its link only online.')); return; }
+        // INFERRED: to change a record, the Inbox's view first when there is one, since it is the view members may change
+        // through; to read one, the layer first. Either way the other is tried when the first refuses or does not hold it.
+        var order = want.mode === 'edit' ? ['inboxUrl', 'url'] : ['url', 'inboxUrl'];
+        var params = want.globalId ? { where: "globalid = '" + want.globalId + "'" } : { objectIds: String(want.objectId), where: '1=1' };
+        var found = null, failed = null;
+        for (var i = 0; i < order.length && !found; i++) {
+            var via = order[i];
+            if (!top[via] || (via === 'inboxUrl' && !inboxOn())) { continue; }
+            try {
+                var body = await inboxQuery(top[via], params);
+                var f = (body.features || [])[0];
+                if (f) { found = { via: via, row: rowOf(f, body.objectIdFieldName || 'objectid', body.globalIdFieldName || 'globalid'), oidField: body.objectIdFieldName || 'objectid' }; }
+            } catch (e) {
+                if (e.network) { linkedProblem(t('A record is opened by its link only online.')); return; }
+                failed = e;
+            }
+        }
+        if (!found) {
+            var gone = !failed || [401, 403, 404, 498, 499].indexOf(Number(failed.status)) >= 0;
+            linkedProblem(gone ? t('There is no submission with that number, or you cannot open it. It may have been deleted, or it is not shared with you.')
+                : t('The record could not be read: ') + (failed && failed.message ? failed.message : ''));
+            return;
+        }
+
+        // The rows below it, layer by layer, and the names of its files, read the way the Inbox reads them.
+        var row = found.row;
+        var entry = { key: null, via: found.via, globalId: row.globalId, objectId: row.objectId, attributes: row.attributes, geometry: row.geometry,
+            editDate: row.editDate, repeats: {}, attachments: {}, oidFields: { '': found.oidField } };
+        var pub = doc.publication;
+        var below = (pub.layers || []).filter(function (l) { return (l.repeat || '') !== '' && l[found.via]; }).sort(function (a, b) { return depthOf(a) - depthOf(b); });
+        var ids = { '': [row.globalId] }, rowsOf = { '': [row] };
+        try {
+            for (var j = 0; j < below.length; j++) {
+                var above = ids[below[j].parentRepeat || ''] || [];
+                var got = above.length ? await inboxChildren(below[j][found.via], above) : { rows: [], oidField: 'objectid' };
+                entry.repeats[below[j].repeat] = got.rows;
+                entry.oidFields[below[j].repeat] = got.oidField;
+                ids[below[j].repeat] = got.rows.map(function (r) { return r.globalId; });
+                rowsOf[below[j].repeat] = got.rows;
+            }
+            var withFiles = (pub.layers || []).filter(function (l) { return l[found.via] && (l.attachments || []).length; });
+            for (var k = 0; k < withFiles.length; k++) {
+                var rowsHere = rowsOf[withFiles[k].repeat || ''] || [];
+                if (!rowsHere.length) { continue; }
+                try { Object.assign(entry.attachments, await inboxAttachments(withFiles[k][found.via], rowsHere)); } catch (e) { /* the names only */ }
+            }
+        } catch (e) {
+            linkedProblem(t('The record could not be read: ') + (e && e.message ? e.message : ''));
+            return;
+        }
+
+        // Named as the Data table names its row, by the first answer, unless the form names its records: "tree 0 · 3"
+        // read the height as a count (UX review 41).
+        var label = inboxLabelOf(Object.assign({}, entry, { key: 'link|' + entry.globalId })).label;
+        if (!form.instanceName) { label = label.split(' · ')[0]; }
+        // A change to this record begun and not sent is a draft under its GlobalID, as an Inbox record's is: reopened.
+        var draft = want.mode === 'edit' ? await dbGet('drafts', entry.globalId).catch(function () { return null; }) : null;
+        if (draft && draft.formId === itemId && draft.inbox) {
+            restoreFrom(draft);
+            if (editing) { editing.via = found.via; editing.link = true; editing.mode = 'edit'; }
+            drawEditingBar();
+            sayDraft(t('Your unsent changes to this record were reopened.'));
+            return;
+        }
+        editing = { key: null, link: true, mode: want.mode, via: found.via, globalId: entry.globalId, objectId: entry.objectId, editDate: entry.editDate, label: label };
+        showAll = false;
+        pageIndex = 0;
+        draftId = null;
+        sayReopened('');
+        root = instanceFromRow(form.root, null, row, entry, '');
+        $('done').hidden = true;
+        $('summary').hidden = true;
+        $('form').hidden = false;
+        drawDraftBar();
+        drawEditingBar();
+        refresh(true);
+        var discardedNow = false;
+        try { discardedNow = sessionStorage.getItem('graticula-draft-discarded') === itemId; sessionStorage.removeItem('graticula-draft-discarded'); } catch (e) { discardedNow = false; }
+        if (discardedNow && want.mode === 'edit') {
+            sayDraft(t('Draft discarded. The record is shown as stored.'));
+            var first = $('body').querySelector('#form input:not([type=hidden]):not([type=file]), #form select, #form textarea');
+            if (first) { first.focus({ preventScroll: window.self !== window.top }); }
+            return;
+        }
+        sayDraft(want.mode === 'view' ? t('Record opened to read. Nothing can be changed.') : t('Record opened.'));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
     // Link parameters, as Survey123's web app reads them (ADR-287 §5.10, 2026-11-15): field:<question>=<answer> fills a
     // new form in, hide=<part>,<part> takes parts of the page away, center=<lat>,<lon> opens the location maps there.
     // Each value is checked against what it is for. One that does not fit is left out and SAID, in a panel above the
@@ -5867,11 +6638,15 @@
     // device); Survey123's own list is longer and names parts this page does not have.
     // ---------------------------------------------------------------------------------------------------------------
 
-    var HIDE_PARTS = ['header', 'navbar', 'offline'];
-    var link = { fields: {}, hide: [], center: null, notices: [], prefillNotices: [] };
+    // description, footer and theme since 2026-12-18 (ADR-362 §5.3), the parts step 1 added, so an embed can hide them.
+    var HIDE_PARTS = ['header', 'navbar', 'offline', 'description', 'footer', 'theme'];
+    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null, width: null, signIn: null };
 
     function parseLink(search) {
-        var out = { fields: {}, hide: [], center: null, notices: [], prefillNotices: [] };
+        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null, width: null, signIn: null };
+        // ADR-362 §5.11: mode=edit or mode=view with objectId= or globalId= opens a submission already sent, as Survey123's
+        // web app does. mode=new is the default and says nothing. mode=copy is Survey123's too, and not this page's.
+        var mode = '', modeGiven = false, objectId = null, globalId = null;
         new URLSearchParams(search).forEach(function (value, key) {
             if (key.indexOf('field:') === 0) {
                 if (key.length === 6) { out.notices.push('field: — ' + t('A field parameter needs a question name after field:.')); return; }
@@ -5887,14 +6662,102 @@
                 var la = m ? Number(m[1]) : NaN, lo = m ? Number(m[2]) : NaN;
                 if (!m || Math.abs(la) > 90 || Math.abs(lo) > 180) { out.notices.push('center=' + value + ' — ' + t('Write it as latitude,longitude: a latitude between -90 and 90, then a longitude between -180 and 180.')); }
                 else { out.center = [la, lo]; }
+            } else if (key === 'autoReload' || key === 'autoRefresh') {
+                // Survey123's link parameter, autoRefresh its older name: the link's delay wins over the form's.
+                if (/^\d{1,3}$/.test(value.trim()) && Number(value) <= 300) { out.autoReload = Number(value); }
+                else { out.notices.push(key + '=' + value + ' — ' + t('Write the seconds before a new form starts, from 0 to 300.')); }
+            } else if (key === 'scheme') {
+                // ADR-362 §5.3: the page light or dark as the page framing it is, not as the device is. Graticula's own
+                // parameter, not Survey123's: an experience's Survey123 widget writes it (UX review 48).
+                var sc = value.trim().toLowerCase();
+                if (sc === 'light' || sc === 'dark') { out.scheme = sc; }
+                else { out.notices.push('scheme=' + shorten(value) + ' — ' + t('Write scheme as light or dark.')); }
+            } else if (key === 'width') {
+                // ADR-362 §5.25: Survey123's form width, in pixels (with or without px) or as a share of the window.
+                var wm = /^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/i.exec(value);
+                var wn = wm ? Number(wm[1]) : NaN;
+                if (wm && !wm[2] && wn > 0 && wn <= 1) { out.width = 'max(280px, ' + (wn * 100) + 'vw)'; }
+                else if (wm && wn >= 280 && wn <= 4000) { out.width = wn + 'px'; }
+                else { out.notices.push('width=' + shorten(value) + ' — ' + t('Write width as pixels, from 280 to 4000, or as a share of the window between 0 and 1.')); }
+            } else if (key === 'signIn') {
+                var si = value.trim().toLowerCase();
+                if (si === 'show' || si === 'require') { out.signIn = si; }
+                else { out.notices.push('signIn=' + shorten(value) + ' — ' + t('Write signIn as show or require.')); }
+            } else if (key === 'open') {
+                // web is this page. native and menu hand the form to Survey123's field app; this server has none to hand it to.
+                var op = value.trim().toLowerCase();
+                if (op === 'native' || op === 'menu') { out.notices.push('open=' + shorten(value) + ' — ' + t('The form opens on this page; this server does not hand a link to an app on the device.')); }
+                else if (op !== 'web') { out.notices.push('open=' + shorten(value) + ' — ' + t('Write open as web, native or menu.')); }
+            } else if (key === 'version') {
+                // Survey123's cached copy is what version=latest skips; this page asks the server first whenever it can.
+                if (value.trim().toLowerCase() !== 'latest') { out.notices.push('version=' + shorten(value) + ' — ' + t('Write version as latest. This page always opens the form as last published.')); }
             } else if (key === 'redirect') {
                 out.notices.push('redirect=' + value + ' — ' + t('Where people are sent after submitting is set in the form by its publisher, not by a link.'));
+            } else if (key === 'mode') {
+                modeGiven = true;
+                var m2 = value.trim().toLowerCase();
+                if (m2 === 'new' || m2 === 'edit' || m2 === 'view') { mode = m2; }
+                else if (m2 === 'copy') { out.notices.push('mode=' + value + ' — ' + t('A copy of a record is not made by this page; open it with mode=edit or mode=view.')); }
+                else { out.notices.push('mode=' + value + ' — ' + t('Write mode as new, edit or view.')); }
+            } else if (key === 'objectId' || key === 'objectid') {
+                if (/^\s*\d{1,15}\s*$/.test(value)) { objectId = Number(value); }
+                else { out.notices.push(key + '=' + shorten(value) + ' — ' + t('Write objectId as a whole number.')); }
+            } else if (key === 'globalId' || key === 'globalid') {
+                var g = /^\s*\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?\s*$/i.exec(value);
+                if (g) { globalId = '{' + g[1].toUpperCase() + '}'; }
+                else { out.notices.push(key + '=' + shorten(value) + ' — ' + t('Write globalId as a GlobalID: 32 letters and digits in five groups joined by hyphens.')); }
             }
         });
+        if (mode === 'edit' || mode === 'view') {
+            if (objectId === null && globalId === null) { out.notices.push('mode=' + mode + ' — ' + t('Opening a record needs objectId= or globalId= beside it.')); }
+            else {
+                out.record = { mode: mode, objectId: globalId ? null : objectId, globalId: globalId };
+                // INFERRED: a record opened keeps its own answers; field: is for a new form (ADR-362 §5.11).
+                Object.keys(out.fields).forEach(function (name) {
+                    out.notices.push('field:' + name + '=' + shorten(out.fields[name]) + ' — ' + t('Answers from a link fill in a new form only; the record opened keeps its own.'));
+                });
+                out.fields = {};
+            }
+        } else if ((objectId !== null || globalId !== null) && (!modeGiven || mode === 'new')) {
+            out.notices.push((globalId ? 'globalId' : 'objectId') + ' — ' + t('A record is opened only with mode=edit or mode=view beside it.'));
+        }
         return out;
     }
 
     function shorten(v) { v = String(v); return v.length > 40 ? v.slice(0, 40) + '…' : v; }
+
+    // ADR-362 §5.25: encodeUrlParams=true packs the link's other parameters into one, code, as base64url of their query
+    // string, and puts that address in place of the one typed; a link with code= is read as the parameters it packs.
+    // The packing hides them from a casual reader; it is not a secret, and anything the page refuses is refused the same.
+    var LINK_KEEP = ['id', 'preview'];
+    function unpackLink(search) {
+        var params = new URLSearchParams(search);
+        var notices = [];
+        var code = params.get('code');
+        if (code !== null) {
+            params.delete('code');
+            try {
+                var b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) { b64 += '='; }
+                var bytes = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+                new URLSearchParams(new TextDecoder('utf-8', { fatal: true }).decode(bytes)).forEach(function (v, k) { params.append(k, v); });
+            } catch (e) { notices.push('code — ' + t('The parameters in code could not be read; the link may have been cut short.')); }
+        } else if ((params.get('encodeUrlParams') || '').trim().toLowerCase() === 'true') {
+            params.delete('encodeUrlParams');
+            var kept = new URLSearchParams(), packed = new URLSearchParams();
+            params.forEach(function (v, k) { (LINK_KEEP.indexOf(k) >= 0 ? kept : packed).append(k, v); });
+            if (String(packed)) {
+                var text = new TextEncoder().encode(String(packed));
+                var bin = '';
+                text.forEach(function (b) { bin += String.fromCharCode(b); });
+                kept.set('code', btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+            }
+            try { history.replaceState(history.state, '', location.pathname + (String(kept) ? '?' + kept : '') + location.hash); } catch (e) { /* a sandboxed frame */ }
+        }
+        params.delete('encodeUrlParams');
+        params.delete('isOrgSignIn');
+        return { search: '?' + params, notices: notices };
+    }
 
     function drawLinkNotices() {
         var box = $('link-notices');
@@ -5902,7 +6765,17 @@
         var all = link.notices.concat(link.prefillNotices);
         var ul = $('link-notices-list');
         ul.textContent = '';
-        all.forEach(function (n) { ul.appendChild(el('li', { text: n })); });
+        // The parameter as typed, kept from translation, apart from the sentence, which the page's translator then sees
+        // whole; one text node of both came out in fragments, and in Arabic as a different sentence (ux review 56).
+        all.forEach(function (n) {
+            var at = String(n).indexOf(' — ');
+            if (at < 0) { ul.appendChild(el('li', { text: n })); return; }
+            var li = el('li', {});
+            li.appendChild(el('code', { translate: 'no', dir: 'ltr', text: n.slice(0, at) }));
+            li.appendChild(document.createTextNode(' — '));
+            li.appendChild(el('span', { text: n.slice(at + 3) }));
+            ul.appendChild(li);
+        });
         box.hidden = all.length === 0;
     }
 
@@ -5940,6 +6813,15 @@
                 if (!wanted.length || wanted.some(function (w) { return names.indexOf(w) < 0; })) { return { error: t('Not one of this question’s choices: ') + names.join(', ') + '.' }; }
                 wanted.sort(function (a, b) { return names.indexOf(a) - names.indexOf(b); });
                 return { value: wanted.filter(function (w, i) { return wanted.indexOf(w) === i; }).join(',') };
+            }
+            case 'rank': {
+                // The names in the order wanted; any the link leaves out follow in the list's order (ADR-362 §5.15).
+                var ranked = choiceRows(q.list);
+                if (!ranked) { return { error: t('The choices of this question are not available.') }; }
+                var offered = ranked.map(function (row) { return String(row.name); });
+                var asked = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+                if (!asked.length || asked.some(function (w) { return offered.indexOf(w) < 0; })) { return { error: t('Not one of this question’s choices: ') + offered.join(', ') + '.' }; }
+                return { value: rankOrder(asked.join(','), offered).join(',') };
             }
             case 'date': {
                 var text = v.trim();
@@ -5982,6 +6864,201 @@
 
     function applyHide() {
         link.hide.forEach(function (part) { document.documentElement.classList.add('hide-' + part); });
+        // scheme= (ADR-362 §5.3): fill.css holds both sets of colours under :root[data-scheme], over the device's.
+        if (link.scheme) { document.documentElement.setAttribute('data-scheme', link.scheme); }
+        if (link.record) { document.documentElement.classList.add('link-record'); }
+        // Framed by a page of this server (an experience's Survey123 widget, ADR-361 §5.34): the widget decides which
+        // record the frame shows and offers the one Discard, so the page's own way to a new form and its own Discard
+        // are not offered there; in a record opened to change or read, neither is the done screen's new form (UX
+        // review 48, round 2: "Start a new form" turned an Edit widget into a new response).
+        if (framedElsewhere()) { document.documentElement.classList.add('framed-elsewhere'); }
+        if (framedHere()) {
+            document.documentElement.classList.add('framed-here');
+            if (link.record) { document.documentElement.classList.add('framed-record'); }
+        }
+    }
+
+    /** Whether another site's page frames this one (ADR-362 §5.29). */
+    function framedElsewhere() { return window.self !== window.top && !framedHere(); }
+
+    /** Whether a page of this origin frames this one. Another site's frame reads as not framed here. */
+    function framedHere() {
+        if (window.self === window.top) { return false; }
+        try { return window.parent.location.origin === location.origin; } catch (e) { return false; }
+    }
+
+    /**
+     * Whether the page holds answers the person entered and has not sent: what a page framing this one asks before it
+     * opens another record in its place (ADR-362 §5.3, UX review 48). A record opened to read, a form already sent and
+     * answers only a link filled in are not unsent.
+     */
+    function unsent() {
+        if (previewing || !root || discarded || viewing() || $('form').hidden) { return false; }
+        return answered(root);
+    }
+
+    /**
+     * Says to the page framing this one, when it is this server's, that a record was sent: an experience draws again
+     * what reads the form's layer (ADR-362 §5.3, ADR-361 §5.34). postMessage to this origin only, so another site's
+     * frame is never told; the receiver checks the origin and the frame too.
+     */
+    /**
+     * Throws away the answers on the page and their saved draft, without asking: the framing page has asked (ADR-362
+     * §5.3, UX review 48 round 2 — before this the draft came back as "Your unsent changes to this record were reopened"
+     * and Submit wrote them). Nothing more is saved until the frame is given another address.
+     */
+    async function discardHere() {
+        if (previewing || !root) { return false; }
+        var id = draftId || root.id;
+        discarded = true;
+        await discardDraftRecord(id);
+        return true;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // ADR-362 §5.29: the embed API, forms/api.js — Survey123's Survey123WebForm, in this server's words. The page that
+    // frames this one says hello by postMessage; this page answers that window only, at the origin it said hello from.
+    // A page of another origin is answered only for a form shared with everyone, a new answer — never a record opened
+    // to read or change — and nobody signed in on this page: what a visitor types into a public form is what the site
+    // that framed it may read, and a member's records and the answers their sign-in fills in are not (INFERRED (bv)).
+    // A page of this origin can already do anything this page can, and is answered as it is.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    var embed = { origin: null, loaded: false, failure: null, height: 0, heightTimer: null };
+
+    /** Why the page that said hello is not answered, or null. Known once the form is loaded. */
+    function embedRefusal() {
+        if (embed.origin === location.origin) { return null; }
+        if (!doc || doc.sharing !== 'public') { return 'notPublic'; }
+        if (link.record) { return 'notNew'; }
+        if (me.name) { return 'signedIn'; }
+        return null;
+    }
+
+    function embedPost(event, data) {
+        if (!embed.origin || window.parent === window) { return; }
+        try { window.parent.postMessage({ type: 'graticula-embed', event: event, data: data || {} }, embed.origin); }
+        catch (e) { /* a parent that cannot be told is not told */ }
+    }
+
+    /** Tells the framing page something, when it said hello and may be told. */
+    function embedTell(event, data) {
+        if (!embed.origin || !embed.loaded || embedRefusal()) { return; }
+        embedPost(event, data);
+    }
+
+    /** Says loaded or failed, once both the hello and the form's outcome are known. */
+    function embedAnnounce() {
+        if (!embed.origin) { return; }
+        if (embed.failure) { embedPost('formFailed', { reason: embed.failure, contentHeight: contentHeight() }); return; }
+        if (!embed.loaded) { return; }
+        var refusal = embedRefusal();
+        if (refusal) { embedPost('formFailed', { reason: refusal, contentHeight: contentHeight() }); return; }
+        embed.height = contentHeight();
+        embedPost('formLoaded', { itemId: itemId, title: doc.title || (form && form.title) || '', questions: embedQuestions(), contentHeight: embed.height });
+    }
+
+    /** The questions a host page may read: on the form's first level. Setting one refuses what a link may not fill. */
+    function embedQuestions() {
+        return Object.keys(defs).filter(function (name) {
+            var d = defs[name];
+            return d.node.kind === 'question' && !d.repeats.length && d.node.type !== 'note';
+        });
+    }
+
+    function embedValue(v) {
+        return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null;
+    }
+
+    function embedValues() {
+        var out = {};
+        if (!root) { return out; }
+        embedQuestions().forEach(function (name) {
+            var v = embedValue(root.values[name]);
+            var type = defs[name].node.type;
+            if ((type === 'integer' || type === 'decimal' || type === 'range') && typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) { v = Number(v); }
+            if (v !== null && v !== '') { out[name] = v; }
+        });
+        return out;
+    }
+
+    /** The page's height, for a host that sizes the frame to it; said again when it changes. */
+    function contentHeight() {
+        // The html box, which has no height of its own, holds the margins that collapse through the body (ux review 63).
+        return Math.ceil(document.documentElement.getBoundingClientRect().height);
+    }
+
+    function embedSize() {
+        var h = contentHeight();
+        if (h !== embed.height) { embed.height = h; embedTell('formResized', { contentHeight: h }); }
+    }
+
+    var embedCalls = {
+        setQuestionValue: function (values) {
+            if (viewing() || $('form').hidden) { return { errors: { '': 'formNotOpen' } }; }
+            var errors = {}, changed = false;
+            Object.keys(values && typeof values === 'object' ? values : {}).forEach(function (name) {
+                var result = prefillValue(name, values[name] === null || values[name] === undefined ? '' : values[name]);
+                if (result.error) { errors[name] = result.error; return; }
+                root.values[name] = result.value;
+                root.touched[name] = true;
+                changed = true;
+            });
+            if (changed) { refresh(true); scheduleDraft(); }
+            return { errors: errors };
+        },
+        getQuestionValue: function () { return embedValues(); },
+        submitForm: async function () {
+            lastFinish = null;
+            await submit();
+            if (!$('done').hidden && lastFinish) {
+                // Kept on the device to send later is not sent: the host hears formSubmitted only for a record sent.
+                return { sent: !!lastFinish.sent, queued: !!lastFinish.queued };
+            }
+            var errors = {};
+            problems().forEach(function (p) { if (errors[p.q.name] === undefined) { errors[p.q.name] = p.message; } });
+            // Nothing wrong with an answer: the form is not published, or the server refused the record (ux review 63).
+            if (!Object.keys(errors).length) { errors[''] = !doc.publication ? 'notPublished' : 'refused'; }
+            return { sent: false, queued: false, errors: errors };
+        }
+    };
+
+    function wireEmbed() {
+        if (window.parent === window) { return; }
+        window.addEventListener('message', function (event) {
+            if (event.source !== window.parent) { return; }
+            var sent = event.data || {};
+            if (sent.type === 'graticula-embed-hello') {
+                embed.origin = event.origin;
+                embed.height = 0;
+                embedPost('connected', {});
+                embedAnnounce();
+                return;
+            }
+            if (sent.type !== 'graticula-embed-call' || event.origin !== embed.origin) { return; }
+            var reply = function (result, error) {
+                embedPost('reply', { id: sent.id, result: result === undefined ? null : result, error: error || null });
+            };
+            var refusal = embed.failure || (!embed.loaded ? 'notLoaded' : embedRefusal());
+            if (refusal) { reply(null, refusal); return; }
+            var call = Object.prototype.hasOwnProperty.call(embedCalls, sent.method) ? embedCalls[sent.method] : null;
+            if (!call) { reply(null, 'unknownMethod'); return; }
+            Promise.resolve().then(function () { return call(sent.args); })
+                .then(function (result) { reply(result); }, function (e) { reply(null, String(e && e.message || e)); });
+        });
+        var schedule = function () {
+            clearTimeout(embed.heightTimer);
+            embed.heightTimer = setTimeout(embedSize, 100);
+        };
+        if (window.ResizeObserver) { new ResizeObserver(schedule).observe(document.body); }
+        window.addEventListener('resize', schedule);
+    }
+
+    function tellFramer(kind) {
+        embedTell('formSubmitted', { kind: kind === 'edit' ? 'edit' : 'new', values: embedValues() });
+        if (previewing || window.parent === window) { return; }
+        try { window.parent.postMessage({ type: 'graticula-form-sent', form: itemId, kind: kind === 'edit' ? 'edit' : 'new' }, location.origin); }
+        catch (e) { /* a parent that cannot be told is not told */ }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -5990,6 +7067,7 @@
 
     async function submit(e) {
         if (e) { e.preventDefault(); }
+        if (viewing()) { return; }
         showAll = true;
         refresh(false);
         var found = problems();
@@ -6017,6 +7095,7 @@
                 try {
                     await sendRecord(record, function () { return Promise.resolve(); });
                     finish('Your answers were sent.', false, true);
+                    tellFramer(record.kind);
                 } catch (err) {
                     showMessage(err.network ? t('The server could not be reached, and this browser cannot keep the record for later. Try again when you are online.') : 'The server refused the answers: ' + err.message);
                 }
@@ -6034,6 +7113,8 @@
             await drawOutbox();
             if (outcome === 'sent') {
                 finish(record.kind === 'edit' ? 'Your changes were sent.' : 'Your answers were sent.', false, true);
+                tellFramer(record.kind);
+                if (record.inbox && record.inbox.link) { offerReading(record.inbox.globalId); }
             } else if (outcome === 'conflict') {
                 // Refused as stale (ADR-300 §5.5): both versions, at once, for the person to choose.
                 finish('Not sent yet: the record was changed on the server since you downloaded it. Your changes are kept in the Outbox.', true);
@@ -6084,6 +7165,182 @@
         }
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // ADR-362 §5.2: the form's appearance — Survey123's header picture, description, footer and theme. The theme's
+    // colours apply to the light page; a dark page keeps its own, except the header, whose pair was checked together.
+    // The description and footer are the author's plain text: paragraphs at blank lines, and http(s) addresses as links.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    // The thank-you is one paragraph (#done-text, a live region): its lines and links are drawn inside it. An address of
+    // this page opens here, as the answer it names belongs to this form; another site's opens in a new tab.
+    // ADR-362 §5.27: {viewAnswer} and {editAnswer}, which the designer's buttons write, are links to the answer just sent,
+    // named in the reader's language and addressed on this page's own host (ux review 60: a raw address was read out
+    // whole, and the designer's host was baked into it). Somebody who has not signed in is not offered them: an add-only
+    // view gives nobody's rows back to an anonymous caller, so the link could only open to a refusal.
+    function answerLinks(gid) {
+        // Only for somebody who can open it: the form's owner or an administrator, who reads every record, or a member
+        // whose Inbox holds their own (ux review 61). Anybody else signed in would be led to a refusal.
+        if (!me.name || !itemId || !(doc && doc.manages === true || inboxOn())) { return {}; }
+        var at = location.pathname + '?';
+        return {
+            '{viewAnswer}': { href: at + new URLSearchParams({ mode: 'view', globalId: gid }), text: t('Open your answer') },
+            '{editAnswer}': { href: at + new URLSearchParams({ mode: 'edit', globalId: gid }), text: t('Change your answer') },
+        };
+    }
+
+    function inlineText(box, words, tokens) {
+        tokens = tokens || {};
+        box.textContent = '';
+        var lines = String(words).replace(/\r\n?/g, '\n').split('\n');
+        // A line that held only a token nobody may follow goes with it, so no empty line is left.
+        lines = lines.filter(function (line) {
+            var bare = line.replace(/\{(viewAnswer|editAnswer)\}/g, function (k) { return tokens[k] ? k : ''; });
+            return bare.trim() !== '' || line.trim() === '';
+        });
+        lines.forEach(function (line, i) {
+            if (i) { box.appendChild(el('br')); }
+            var at = 0, m, re = /\{(?:viewAnswer|editAnswer)\}|https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
+            while ((m = re.exec(line))) {
+                if (m.index > at) { box.appendChild(document.createTextNode(line.slice(at, m.index))); }
+                if (m[0].charAt(0) === '{') {
+                    var tok = tokens[m[0]];
+                    if (tok) { box.appendChild(el('a', { href: tok.href, text: tok.text, translate: 'yes', dir: 'auto' })); }
+                    at = m.index + m[0].length;
+                    continue;
+                }
+                var here = false;
+                try { here = new URL(m[0]).origin === location.origin; } catch (e) { here = false; }
+                box.appendChild(here ? el('a', { href: m[0], text: m[0] })
+                    : el('a', { href: m[0], target: '_blank', rel: 'noopener noreferrer', text: m[0] }));
+                at = m.index + m[0].length;
+            }
+            if (at < line.length) { box.appendChild(document.createTextNode(line.slice(at))); }
+        });
+    }
+
+    function formText(box, words) {
+        box.textContent = '';
+        box.hidden = !words;
+        if (!words) { return; }
+        String(words).replace(/\r\n?/g, '\n').split(/\n\s*\n/).forEach(function (para) {
+            var p = el('p', { dir: 'auto' });
+            para.split('\n').forEach(function (line, i) {
+                if (i) { p.appendChild(el('br')); }
+                var at = 0, m, re = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
+                while ((m = re.exec(line))) {
+                    if (m.index > at) { p.appendChild(document.createTextNode(line.slice(at, m.index))); }
+                    p.appendChild(el('a', { href: m[0], target: '_blank', rel: 'noopener noreferrer', text: m[0] }));
+                    at = m.index + m[0].length;
+                }
+                if (at < line.length) { p.appendChild(document.createTextNode(line.slice(at))); }
+            });
+            box.appendChild(p);
+        });
+    }
+
+    var appearanceDrawn = null, schemeWatched = false;
+
+    function drawAppearance(a) {
+        a = a || {};
+        // A phone turns dark at sunset with the form open: the colours chosen for a light page are taken off then, and
+        // put back at sunrise (ux review 61).
+        appearanceDrawn = a;
+        if (!schemeWatched && window.matchMedia) {
+            schemeWatched = true;
+            var query = window.matchMedia('(prefers-color-scheme: dark)');
+            var again = function () { if (appearanceDrawn) { drawAppearance(appearanceDrawn); } };
+            if (query.addEventListener) { query.addEventListener('change', again); } else if (query.addListener) { query.addListener(again); }
+        }
+        formText($('form-description'), a.description);
+        formText($('form-footer'), a.footer);
+        var holder = $('form-header-image');
+        holder.textContent = '';
+        holder.hidden = true;
+        if (a.headerImage) {
+            loadMedia(a.headerImage).then(function (blob) {
+                if (!blob) { return; }
+                if (!mediaUrls[a.headerImage]) { mediaUrls[a.headerImage] = URL.createObjectURL(blob); }
+                holder.appendChild(el('img', { src: mediaUrls[a.headerImage], alt: '' }));
+                holder.hidden = false;
+            });
+        }
+        var root = document.documentElement.style;
+        var dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+        // hide=theme (ADR-362 §5.3): the page in its own colours, for a site that frames it in its own.
+        if (link.hide.indexOf('theme') >= 0) { a = { }; }
+        [['--header', a.headerColor], ['--header-ink', a.headerTextColor]].forEach(function (pair) {
+            if (pair[1]) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
+        });
+        [['--accent', a.accentColor], ['--accent-ink', a.accentColor], ['--paper', a.pageColor]].forEach(function (pair) {
+            if (pair[1] && !dark) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
+        });
+        if (a.accentColor && !dark) { root.setProperty('--on-accent', '#ffffff'); } else { root.removeProperty('--on-accent'); }
+        // ADR-362 §5.28: the answers' colours and the picture behind the page, light only, as the page colour is: a dark
+        // page keeps its own, because colours chosen for a light one were checked against nothing dark.
+        [['--input', a.inputColor], ['--input-ink', a.inputTextColor]].forEach(function (pair) {
+            if (pair[1] && !dark) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
+        });
+        root.removeProperty('--page-image');
+        if (a.pageImage && !dark) {
+            loadMedia(a.pageImage).then(function (blob) {
+                if (!blob || appearanceDrawn !== a || getComputedStyle(document.documentElement).colorScheme === 'dark') { return; }
+                if (!mediaUrls[a.pageImage]) { mediaUrls[a.pageImage] = URL.createObjectURL(blob); }
+                root.setProperty('--page-image', 'url("' + mediaUrls[a.pageImage] + '")');
+            });
+        }
+        document.body.classList.toggle('themed', !!(a.headerColor || a.headerTextColor));
+        // ADR-362 §5.20: the page's own look is a sheet — the title in a coloured band over one card of questions — on a
+        // page of its own and in the designer's preview. hide=theme keeps the plain page, and so does a frame on another
+        // page of this server, which draws its own chrome around the form (INFERRED (aq)).
+        var sheet = link.hide.indexOf('theme') < 0 && (!framedHere() || document.documentElement.classList.contains('previewing'));
+        document.documentElement.classList.toggle('sheet', sheet);
+    }
+
+    // After a submission the form can start again by itself, as Survey123's auto reload does: after the seconds the
+    // author set, counted on screen and said once, with a way to stay. Zero starts the new form at once, and says so.
+    var reloadTimer = null;
+    var startedOnce = false;
+    function clearReload() {
+        clearInterval(reloadTimer);
+        reloadTimer = null;
+        $('reload-text').textContent = '';
+        $('reload-count').textContent = '';
+        $('reload-stay').hidden = true;
+    }
+    // Someone reaching for the screen — focus, a click, a key inside it — is staying: the countdown stops then, as it
+    // does for Stay (twenty-fifth review: the form changed under a pointer resting on Stay).
+    function holdReload(e) {
+        if (!reloadTimer) { return; }
+        // The two buttons act on their own click; stopping here first would hide Stay before its click arrives. A key that
+        // reaches them by Tab is caught where it was pressed.
+        if (e && e.target && e.target.closest && e.target.closest('#reload-stay, #new-form')) { return; }
+        clearReload();
+        $('reload-text').textContent = t('The new form waits until you start it.');
+        $('reload-count').textContent = t('The new form waits until you start it.');
+    }
+    function startReload(seconds) {
+        clearReload();
+        if (seconds <= 0) {
+            startBlank();
+            $('draft-status').textContent = t('Submitted. A new form is ready.');
+            return;
+        }
+        var left = seconds;
+        // This page's t() has no placeholders: the number goes into the sentence, which the page's translator matches
+        // whole against its key.
+        var inSeconds = function (n) { return n === 1 ? t('A new form starts in 1 second.') : t('A new form starts in {0} seconds.').replace('{0}', String(n)); };
+        $('reload-text').textContent = inSeconds(seconds);
+        function tick() { $('reload-count').textContent = inSeconds(left); }
+        tick();
+        $('reload-stay').hidden = false;
+        reloadTimer = setInterval(function () {
+            left -= 1;
+            if (left > 0) { tick(); return; }
+            clearReload();
+            startBlank();
+        }, 1000);
+    }
+
     function clearRedirect() {
         clearInterval(redirectTimer);
         redirectTimer = null;
@@ -6103,7 +7360,10 @@
     // INFERRED: neither is an XLSForm column and neither is in the ADR; they are the form's own settings
     // (graticula:thank_you, graticula:redirect), and a link cannot set a redirect, which would make every form an open
     // redirect for anyone able to write a URL.
+    var lastFinish = null;   // ADR-362 §5.29: how the last Submit ended, for the embed API's submitForm
+
     function finish(message, queued, sent) {
+        lastFinish = { queued: !!queued, sent: !!sent };
         $('form').hidden = true;
         // "Submit sends your changes" means nothing once the form has gone; a new form or the next record redraws it.
         drawEditingBar();
@@ -6112,12 +7372,20 @@
         $('done-heading').textContent = queued ? t('Saved on this device') : STATIC_TEXT['done-heading'][isTurkish() ? 1 : 0];
         // Kept, not sent, is not a success: it is not drawn in the success green (UX review 2026-11-16).
         $('done').classList.toggle('queued', !!queued);
-        $('done-text').textContent = thanks || t(message);
+        // ADR-362 §5.27: {globalId} in the publisher's thank-you is the record just sent, so a link written there (the
+        // designer's Insert a link) opens it; its addresses become links, as the description's do.
+        if (thanks) { thanks = thanks.replace(/\{globalId\}/g, encodeURIComponent(normalGid(root.id))); }
+        if (thanks) { inlineText($('done-text'), thanks, answerLinks(normalGid(root.id))); } else { $('done-text').textContent = t(message); }
+        // The author's words are not translated; the page's own sentence is (twenty-fifth review).
+        if (thanks) { $('done-text').setAttribute('translate', 'no'); } else { $('done-text').removeAttribute('translate'); }
+        $('done-text').setAttribute('dir', 'auto');
         // The draft this answer came from is gone (it was queued or sent): its "saved" line would now say the opposite.
         sayDraft('');
         $('done').hidden = false;
         $('done').focus();
         var target = sent && !previewing ? safeRedirect(form && form.redirect) : null;
+        var reload = link.autoReload !== null ? link.autoReload : form && form.appearance ? form.appearance.autoReload : null;
+        if (!target && sent && !previewing && typeof reload === 'number') { startReload(reload); return; }
         if (!target) { return; }
         // Ten seconds, counted down on screen. A screen reader hears the sentence once, from the live region, which is
         // kept off screen while the visible count (hidden from assistive technology) ticks (decision 2026-11-15).
@@ -6144,7 +7412,17 @@
         }, 1000);
     }
 
+    /** After a change to a submission opened by its link: Read this submission leads, a new form follows (UX review 41). */
+    function offerReading(globalId) {
+        var read = $('done-view');
+        if (!read || !globalId) { return; }
+        read.href = location.pathname + '?' + new URLSearchParams({ mode: 'view', globalId: globalId });
+        read.hidden = false;
+        $('new-form').classList.add('quiet');
+    }
+
     function startBlank(quiet) {
+        if ($('done-view')) { $('done-view').hidden = true; }
         clearTimeout(draftTimer);
         draftTimer = null;
         showAll = false;
@@ -6156,6 +7434,7 @@
         drawDraftBar();
         root = newInstance(form.root, null);
         clearRedirect();
+        clearReload();
         applyPrefill();
         $('done').hidden = true;
         $('summary').hidden = true;
@@ -6163,10 +7442,15 @@
         refresh(true);
         // Not in the designer's preview: focus there belongs to the designer, and a field taking it trapped the keyboard
         // inside the frame (the UX review of 2026-11-09).
-        var first = previewing || quiet === true ? null : $('body').querySelector('input, select, textarea');
+        // Nor in another site's frame when the page opens: the host page's reader is reading the host page, and a field
+        // taking focus scrolled it 1,317 px down to the frame (twenty-seventh review). After a submission they are in
+        // the form, so the new one takes focus, without scrolling the host.
+        var framed = window.self !== window.top;
+        var first = previewing || quiet === true || (framed && !startedOnce) ? null : $('body').querySelector('input, select, textarea');
+        startedOnce = true;
         // A place's first box is a coordinate nobody types first; focus stays at the top of the page then.
         if (first && first.closest('.type-geopoint, .type-geotrace, .type-geoshape')) { first = null; }
-        if (first) { first.focus(); }
+        if (first) { first.focus(framed ? { preventScroll: true } : undefined); }
         drawDrafts();
     }
 
@@ -6283,8 +7567,13 @@
             return;
         }
 
-        link = parseLink(location.search);
+        var unpacked = unpackLink(location.search);
+        link = parseLink(unpacked.search);
+        link.notices = unpacked.notices.concat(link.notices);
         applyHide();
+        // ADR-362 §5.25: width= sets the form's column; the header follows it (fill.css --form-width).
+        if (link.width) { document.documentElement.style.setProperty('--form-width', link.width); }
+        wireEmbed();
         registerWorker();
         drawConnection();
         window.addEventListener('online', function () { drawConnection(); exchanged = false; sendOutbox(); });
@@ -6324,21 +7613,82 @@
         var loaded;
         try {
             await whoAmI();
+            // ADR-362 §5.25: signIn=require asks for a sign-in before the form; show offers one beside the bar's tools.
+            if (!me.name && link.signIn === 'require' && navigator.onLine) {
+                // As the refusals below: the heading says it, in the page's language, and takes focus.
+                $('form-title').removeAttribute('translate');
+                $('form-title').removeAttribute('dir');
+                $('form-title').setAttribute('tabindex', '-1');
+                $('form-title').textContent = t('Sign in to fill in this form');
+                document.title = $('form-title').textContent;
+                if ($('outbox-count').textContent === '0') { $('outbox-toggle').hidden = true; }
+                $('loading').textContent = t('This form asks you to sign in first. Sign in, then open this link again.') + ' ';
+                $('loading').appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
+                drawLinkNotices();
+                if (!framedElsewhere()) { $('form-title').focus(); }
+                embed.failure = 'signInRequired';
+                embedAnnounce();
+                return;
+            }
+            if (!me.name && link.signIn === 'show') {
+                $('outbox-toggle').parentNode.appendChild(el('a', { id: 'sign-in', class: 'bar-link', href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
+            }
             loaded = await loadDoc();
         } catch (e) {
-            $('loading').textContent = e.network
-                ? t('The form could not be loaded: you are offline and it has not been downloaded to this device.')
-                : 'The form could not be loaded: ' + e.message;
+            // ADR-362 §5.24: a viewer opening a form not shared with everyone. The server says why with a reason, and the
+            // page says it in the reader's language; the server's English joined to a translated prefix came out garbled
+            // in Turkish and Arabic (ux review 53).
+            var viewOnly = e.status === 403 && e.body && e.body.error && e.body.error.reason === 'viewOnly';
+            embed.failure = viewOnly ? 'viewOnly' : e.status === 404 ? 'notFound' : e.network ? 'offline' : 'notOpened';
+            embedAnnounce();
+            if (framedElsewhere()) {
+                // Another site's page: its visitor is not this server's member, and the page they are reading is the
+                // host's. One neutral line, no item id, no sign-in, and the focus left where it is (ux review 62).
+                $('form-title').removeAttribute('translate');
+                $('form-title').removeAttribute('dir');
+                $('form-title').textContent = t('This form is not available here');
+                $('loading').textContent = '';
+                $('outbox-toggle').hidden = true;
+                $('form-main').hidden = true;   // nothing below the line, not an empty band (ux review 64)
+                setTimeout(embedAnnounce, 0);
+                return;
+            }
+            // The heading carries the form's own title, kept from translation; here it carries the page's words, so the
+            // page's translation reaches it, in the document's direction (ux review 54).
+            $('form-title').removeAttribute('translate');
+            $('form-title').removeAttribute('dir');
+            $('form-title').setAttribute('tabindex', '-1');
+            if ($('outbox-count').textContent === '0') { $('outbox-toggle').hidden = true; }
+            if (viewOnly) {
+                $('form-title').textContent = t('This form is not open to your account');
+                $('loading').textContent = t("Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.") + ' ';
+                $('loading').appendChild(el('a', { href: '/studio/', text: t('Go to Studio') }));
+                $('form-title').focus();
+                return;
+            }
+            $('form-title').textContent = t('The form could not be opened');
+            $('loading').textContent = '';
+            if (e.network) {
+                $('loading').textContent = t('The form could not be loaded: you are offline and it has not been downloaded to this device.');
+            } else {
+                // The server's words are its own: kept apart from the translated prefix, so a translator does not read the
+                // two as one sentence.
+                $('loading').appendChild(el('span', { text: t('The form could not be loaded:') + ' ' }));
+                $('loading').appendChild(el('span', { translate: 'no', text: e.message }));
+            }
             // Nobody signed in, and the form not found: it may be one shared with the organization, which this page has
             // no way to sign in to — a dead end for the member the Inbox is for (UX review 2026-11-16).
             if (!e.network && !me.name) {
                 $('loading').appendChild(document.createTextNode(' ' + t('If this form is shared with your organization, sign in and open this link again.') + ' '));
                 $('loading').appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
             }
+            $('form-title').focus();
             return;
         }
         await begin(loaded);
         if (navigator.onLine) { sendOutbox(); }
+        embed.loaded = true;
+        embedAnnounce();
         readyResolve();
     }
 
@@ -6352,11 +7702,20 @@
         $('draft-new').addEventListener('click', async function () {
             await flushDraft();
             startBlank(true);
-            sayDraft(t('New form started. The earlier draft is kept under Drafts.'));
+            // Drafts is not named where hide=navbar has taken its button away (UX review 48, round 2).
+            sayDraft(t(link.hide.indexOf('navbar') >= 0 ? 'New form started. The earlier draft is kept on this device.' : 'New form started. The earlier draft is kept under Drafts.'));
             focusFormTop();
         });
         $('draft-discard').addEventListener('click', async function () {
             if (!draftId || !window.confirm(t('Discard this draft? It cannot be recovered.'))) { return; }
+            // A record opened by its link comes back as it is stored, not as a new form (UX review 48, round 3).
+            if (link.record) {
+                // Said after the reload, once (UX review 48, round 4): the page that comes back says only "Record opened."
+                try { sessionStorage.setItem('graticula-draft-discarded', itemId); } catch (e) { /* said nowhere, then */ }
+                await discardHere();
+                location.replace(location.href);
+                return;
+            }
             await discardDraftRecord(draftId);
             startBlank(true);
             sayDraft(t('Draft discarded.'));
@@ -6370,6 +7729,13 @@
     function wireForm() {
         $('form').addEventListener('submit', submit);
         $('new-form').addEventListener('click', function () { startBlank(); });
+        $('reload-stay').addEventListener('click', function () {
+            clearReload();
+            $('reload-text').textContent = t('The new form waits until you start it.');
+            $('reload-count').textContent = t('The new form waits until you start it.');
+            $('new-form').focus();
+        });
+        ['focusin', 'pointerdown', 'keydown'].forEach(function (type) { $('done').addEventListener(type, holdReload); });
         $('next').addEventListener('click', function () {
             showAll = false;
             var found = pageProblems();
@@ -6437,11 +7803,17 @@
         var title = doc.title || form.title || 'Form';
         document.title = title;
         $('form-title').textContent = title;
+        drawAppearance(form.appearance);
         $('loading').hidden = true;
         if (loaded.from !== 'preview') { $('drafts-toggle').hidden = false; }
         if (loaded.from === 'device') {
+            // Said once, above the questions (UX review 50, 2): the panel at the foot says only that the form is here, and
+            // does not offer to download what is already on the device. Offline, the connection bar says the rest.
             $('offline-panel').hidden = false;
-            $('offline-status').textContent = t('Opened from this device; the server could not be reached.');
+            $('download-offline').hidden = true;
+            $('offline-status').textContent = t('The form is on this device.');
+            $('from-device').textContent = t('Opened from this device; the server could not be reached.');
+            $('from-device').hidden = !navigator.onLine;
         } else if (loaded.from === 'server') {
             $('offline-panel').hidden = false;
             // A form already downloaded is refreshed with what the server serves now.
@@ -6517,7 +7889,13 @@
         /** The CSV lists the form names that the item does not hold. */
         missingFiles: function () { return missingFiles.slice(); },
         /** The scripts the form names that the item does not hold (section 5.27). */
-        missingScripts: function () { return missingScripts.slice(); }
+        missingScripts: function () { return missingScripts.slice(); },
+        /** Whether answers the person entered are on the page and not sent (ADR-362 §5.3): a framing page asks first. */
+        unsent: function () { return unsent(); },
+        /** Throws the unsent answers and their draft away without asking (ADR-362 §5.3): a framing page has asked. */
+        discard: function () { return discardHere(); },
+        /** Submits the form as its own Submit does (ADR-362 §5.3): a framing page offers it beside Discard and Keep. */
+        submit: function () { return submit(); }
     });
 
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }

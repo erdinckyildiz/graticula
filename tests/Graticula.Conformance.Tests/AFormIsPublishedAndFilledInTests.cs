@@ -166,6 +166,9 @@ public sealed class AFormIsPublishedAndFilledInTests : ArcGisClient
             (HttpStatusCode clientStatus, string client) = await RequestAsync(HttpMethod.Get, $"{root}/forms/{item}/form.json", token!, null);
             Assert.True(clientStatus == HttpStatusCode.OK, $"The client's form answered {(int)clientStatus}: {client}");
             JsonElement form = JsonDocument.Parse(client).RootElement.GetProperty("form");
+            // ADR-362 §5.29 and §5.27: who it is shared with, and that its owner manages it.
+            Assert.Equal("private", JsonDocument.Parse(client).RootElement.GetProperty("sharing").GetString());
+            Assert.True(JsonDocument.Parse(client).RootElement.GetProperty("manages").GetBoolean(), "The owner was not told they manage the form.");
             JsonElement body = form.GetProperty("root").GetProperty("body");
             JsonElement floorsNode = body.EnumerateArray().First(n => n.GetProperty("name").GetString() == "katlar");
             Assert.Equal("repeat", floorsNode.GetProperty("kind").GetString());
@@ -237,6 +240,8 @@ public sealed class AFormIsPublishedAndFilledInTests : ArcGisClient
             using HttpResponseMessage opened = await Http.SendAsync(open);
             string client = await opened.Content.ReadAsStringAsync();
             Assert.True(opened.StatusCode == HttpStatusCode.OK, $"An anonymous read of a public form answered {(int)opened.StatusCode}: {client}");
+            Assert.Equal("public", JsonDocument.Parse(client).RootElement.GetProperty("sharing").GetString());
+            Assert.False(JsonDocument.Parse(client).RootElement.GetProperty("manages").GetBoolean(), "An anonymous caller was told they manage the form.");
             JsonElement layers = JsonDocument.Parse(client).RootElement.GetProperty("publication").GetProperty("layers");
             string top = layers[0].GetProperty("submitUrl").GetString()!;
             string floors = layers.EnumerateArray().First(l => l.GetProperty("repeat").GetString() == "katlar").GetProperty("submitUrl").GetString()!;
@@ -727,11 +732,93 @@ public sealed class AFormIsPublishedAndFilledInTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// A viewer only views — owner decision 2026-12-19, ADR-362 §5.24. An account whose user type is Viewer, and one whose
+    /// role is Viewer, cannot open a form shared with the organization nor add through its view; once the form is shared
+    /// with everyone, both fill it in, as anybody may, and neither is told of an Inbox.
+    /// </summary>
+    [Fact]
+    public async Task A_viewer_fills_in_only_a_form_shared_with_everyone()
+    {
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+        Assert.False(token is null, "No administrator credential.");
+
+        string formId = "zz_form_" + Guid.NewGuid().ToString("N")[..8];
+        const string ByType = "zz_form_viewer_type";
+        const string ByRole = "zz_form_viewer_role";
+        const string Password = "Zz-form-viewer-9!";
+        string? item = null;
+
+        await RequestAsync(HttpMethod.Delete, $"{root}/admin/members/{ByType}?deleteOwned=true", token!, null);
+        await RequestAsync(HttpMethod.Delete, $"{root}/admin/members/{ByRole}?deleteOwned=true", token!, null);
+
+        try
+        {
+            string[] viewers =
+            [
+                await NewMemberAsync(root, token!, ByType, Password, role: "user", userType: "viewer"),
+                await NewMemberAsync(root, token!, ByRole, Password, role: "viewer", userType: "creator"),
+            ];
+
+            (_, string addBody) = await RequestAsync(HttpMethod.Post, $"{root}/admin/forms", token!,
+                new JsonObject { ["title"] = "Görüntüleyici anketi " + formId, ["model"] = Model(formId) }.ToJsonString());
+            item = JsonDocument.Parse(addBody).RootElement.GetProperty("id").GetString()!;
+            (HttpStatusCode published, string publishBody) = await RequestAsync(HttpMethod.Post, $"{root}/admin/forms/{item}/publish", token!, "{}");
+            Assert.True(published == HttpStatusCode.OK, $"Publishing answered {(int)published}: {publishBody}");
+            (HttpStatusCode shared, string sharedBody) = await RequestAsync(HttpMethod.Put, $"{root}/admin/forms/{item}/sharing", token!, """{"sharing":"organization"}""");
+            Assert.True(shared == HttpStatusCode.OK, $"Sharing with the organization answered {(int)shared}: {sharedBody}");
+
+            (_, string own) = await RequestAsync(HttpMethod.Get, $"{root}/forms/{item}/form.json", token!, null);
+            string top = JsonDocument.Parse(own).RootElement.GetProperty("publication").GetProperty("layers")[0].GetProperty("submitUrl").GetString()!;
+            string Adds(string who) =>
+                $$$"""[{"geometry":{"x":32.8,"y":39.9,"spatialReference":{"wkid":4326}},"attributes":{"globalid":"{{{Guid.NewGuid().ToString("B").ToUpperInvariant()}}}","bina_adi":"{{{who}}}"}}]""";
+
+            foreach (string viewer in viewers)
+            {
+                (HttpStatusCode opened, string why) = await RequestAsync(HttpMethod.Get, $"{root}/forms/{item}/form.json", viewer, null);
+                Assert.True(opened == HttpStatusCode.Forbidden && why.Contains("may only view", StringComparison.Ordinal)
+                    && why.Contains("\"reason\":\"viewOnly\"", StringComparison.Ordinal),
+                    $"A viewer opening a form shared with the organization answered {(int)opened}: {why}");
+                (HttpStatusCode added, string addedBody) = await AddAsAsync(root, viewer, top, Adds("Görüntüleyici"));
+                Assert.False(added == HttpStatusCode.OK && addedBody.Contains("\"success\":true", StringComparison.Ordinal),
+                    $"A viewer sent an answer to a form shared with the organization: {addedBody}");
+            }
+
+            (HttpStatusCode open, string openBody) = await RequestAsync(HttpMethod.Put, $"{root}/admin/forms/{item}/sharing", token!, """{"sharing":"public"}""");
+            Assert.True(open == HttpStatusCode.OK, $"Sharing with everyone answered {(int)open}: {openBody}");
+
+            foreach (string viewer in viewers)
+            {
+                (HttpStatusCode opened, string client) = await RequestAsync(HttpMethod.Get, $"{root}/forms/{item}/form.json", viewer, null);
+                Assert.True(opened == HttpStatusCode.OK, $"A viewer could not open a form shared with everyone: {(int)opened} {client}");
+                Assert.DoesNotContain("inboxUrl", client, StringComparison.Ordinal);
+                (HttpStatusCode added, string addedBody) = await AddAsAsync(root, viewer, top, Adds("Herkes"));
+                Assert.True(added == HttpStatusCode.OK && addedBody.Contains("\"success\":true", StringComparison.Ordinal),
+                    $"A viewer could not answer a form shared with everyone: {(int)added} {addedBody}");
+            }
+        }
+        finally
+        {
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{formId}_submit?folder=hosted&drop=true", token!, null);
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{formId}?folder=hosted&drop=true", token!, null);
+            await DeleteDomainsAsync(root, token!, formId);
+
+            if (item is not null)
+            {
+                await RequestAsync(HttpMethod.Delete, $"{root}/content/documents/{item}", token!, null);
+            }
+
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/members/{ByType}?deleteOwned=true", token!, null);
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/members/{ByRole}?deleteOwned=true", token!, null);
+        }
+    }
+
     /// <summary>A member made for a test, signed in with a password of the test's choosing; its token.</summary>
-    private async Task<string> NewMemberAsync(string root, string token, string name, string password)
+    private async Task<string> NewMemberAsync(string root, string token, string name, string password, string role = "user", string userType = "creator")
     {
         (HttpStatusCode status, string body) = await RequestAsync(HttpMethod.Post, $"{root}/admin/members", token,
-            JsonSerializer.Serialize(new { name, role = "user", userType = "creator" }));
+            JsonSerializer.Serialize(new { name, role, userType }));
         Assert.True((int)status is >= 200 and < 300, $"Making the member '{name}' answered {(int)status}: {body}");
         string generated = JsonDocument.Parse(body).RootElement.GetProperty("password").GetString()!;
         string first = await LoginAsync(root, name, generated);

@@ -1,7 +1,8 @@
 /*
   Organization › Settings › General › Language and number format — ADR-351.
 
-  The language and number format a member sees until they choose their own in My profile, and what the sign-in page
+  The language every member sees (owner, 2026-12-16), the number format a member sees until they choose their own in
+  My profile, and what the sign-in page
   and public forms are shown in. Stored by PUT /admin/settings/locale; every page reads it from org-locale.js before
   i18n.js. Classic script beside console.js, so every name here starts with "ol" (one namespace for all of them).
 */
@@ -97,7 +98,7 @@
         body: JSON.stringify(olRequest(olDraft())),
       });
       olSaved = { language: r.language || "auto", numbers: r.numbers || "auto" };
-      olSay(say("Saved. Members who have not chosen their own see it the next time they open a page."));
+      olSay(say("Saved. Every member sees it the next time they open a page."));
       // Save turns itself off; the cursor goes to the sentence that says what happened.
       $("olSays").focus();
     } catch (e) {

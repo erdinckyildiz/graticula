@@ -84,12 +84,18 @@ internal static partial class McpCatalog
             c => !c.Anonymous, UpdateFormAsync),
 
         new("update_dashboard", "Change a dashboard",
-            "Changes a dashboard you may edit: add widgets ('addWidgets', each {type: indicator, list, chart, map or details, ...}), remove widgets by id ('removeWidgets'), or 'document' replaces the whole dashboard JSON (alone). "
-            + "A widget is written in the shape Studio's dashboard designer writes; its layer is named as folder/name/{layer id}. The dashboard is saved through the item's update, as the designer saves it." + UndoSentence + " Restore: update_dashboard with {id, document: before.document}.",
+            "Changes a dashboard you may edit: add widgets ('addWidgets', each {type: " + McpCatalog.WidgetKinds + ", ...}), remove widgets by id ('removeWidgets'), or 'document' replaces the whole dashboard JSON (alone). "
+            + "A widget is written in the shape Studio's dashboard designer writes; its layer is named as folder/name/{layer id}. Without 'nextTo' widgets are laid out in rows: figures and controls (indicator, gauge, text, selectors) four to a short row, the rest three to a row, a map taking two places. "
+            + "A selector filters every other widget, and every map layer, that reads its layer; a legend shows the first map. A chart or category selector without 'groupBy' gets a field with 2 to 25 values that is mostly filled. Read 'notes' in the answer before you report. "
+            + "The dashboard is saved through the item's update, as the designer saves it." + UndoSentence + " Restore: update_dashboard with {id, document: before.document}.",
             McpTiers.Edit, new McpAnnotations(false, false, false),
             new Schema()
                 .Text("id", "The dashboard's item id.", required: true)
-                .Json("addWidgets", "Widgets to add, each {type: \"indicator\"|\"list\"|\"chart\"|\"map\"|\"details\", name?, caption?, layer?: \"folder/name/{layer id}\" (the data of an indicator, list, chart or details), statistic?: count|sum|avg|min|max, field?: the field a sum, average, minimum or maximum is of, groupBy?: a chart's category field, chart?: \"bar\"|\"pie\", fields?: [field names] a list shows, mapItemId?: the web map a map widget shows, nextTo?: a widget's id, side?: left|right|above|below}.", "array")
+                .Json("addWidgets", "Widgets to add, each {type: indicator|gauge|chart|list|table|details|map|legend|text|embed|categorySelector|numberSelector|dateSelector, name?, caption?, "
+                    + "layer?: \"folder/name/{layer id}\" (the data of every kind but map, legend, text and embed), statistic?: count|sum|avg|min|max (indicator, gauge, chart), "
+                    + "field?: the field a sum, average, minimum or maximum is of, or the field a number or date selector filters by, groupBy?: a chart's or category selector's field, chart?: \"bar\"|\"pie\", "
+                    + "fields?: [field names] a list or table shows (a list's first is its bold line), max?: a gauge's end (else the statistic over the whole layer), mapItemId?: the web map a map widget shows, "
+                    + "text?: what a text widget says, url?: an embed's https address, content?: image|document|video, nextTo?: a widget's id, side?: left|right|above|below}.", "array")
                 .Texts("removeWidgets", "Ids of the widgets to remove (they are in the dashboard's document).")
                 .Json("document", "The whole dashboard document, replacing what is there; send it alone.", "object")
                 .Build(),

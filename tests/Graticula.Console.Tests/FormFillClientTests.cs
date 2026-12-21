@@ -193,6 +193,12 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
         /// <summary>What the server says of the form's scripts (ADR-287 §5.27): <c>allowed</c>, <c>refused</c> or <c>none</c>.</summary>
         public string Scripts { get; init; } = "none";
 
+        /// <summary>Who the form is shared with, as form.json says it (ADR-362 §5.29): <c>public</c>, <c>org</c>, or unsaid.</summary>
+        public string? Sharing { get; init; }
+
+        /// <summary>Whether a signed-in caller manages the form, as form.json says it (ADR-362 §5.27): its owner or an administrator.</summary>
+        public bool Manages { get; init; } = true;
+
         /// <summary>A text, a number and a photo.</summary>
         public static Form Basic() => new()
         {
@@ -286,6 +292,8 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
                 ["title"] = "Deneme",
                 ["form"] = form,
                 ["scripts"] = Scripts,
+                ["sharing"] = Sharing,
+                ["manages"] = signedIn && Manages,
                 ["publication"] = new JsonObject
                 {
                     ["featureServer"] = "/fs",
@@ -546,6 +554,12 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
         /// <summary>True when the stand-in server says somebody is signed in (a member called ada, with a portal record).</summary>
         public bool SignedIn { get; set; }
 
+        /// <summary>A page of a site that puts a form on itself with the embed API (ADR-362 §5.29), at /zz-embed-host.html.</summary>
+        public string EmbedHost { get; set; } = "<!DOCTYPE html><title>host</title>";
+
+        /// <summary>The same server under another origin, as a page of another site sees it.</summary>
+        public string OtherOrigin => $"http://localhost:{_port}";
+
         /// <summary>Where the stand-in server listens, without a trailing slash.</summary>
         public string Address => $"http://127.0.0.1:{_port}";
 
@@ -602,6 +616,8 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
 
             _listener = new HttpListener();
             _listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
+            // A second origin on the same listener, for a page of another site framing the form (ADR-362 §5.29).
+            _listener.Prefixes.Add($"http://localhost:{_port}/");
             _listener.Start();
             HttpListener listener = _listener;
             _ = Task.Run(async () =>
@@ -733,6 +749,12 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
             {
                 string path = context.Request.Url!.AbsolutePath;
                 string method = context.Request.HttpMethod;
+
+                if (method == "GET" && path == "/zz-embed-host.html")
+                {
+                    Send(context, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(EmbedHost), "no-cache");
+                    return;
+                }
 
                 if (method == "GET" && TryStatic(path, out string? file, out string? type))
                 {
@@ -1083,7 +1105,7 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
             string? found = name switch
             {
                 "ol.js" or "ol.css" => Path.Combine(FormsFolder(), "..", name),
-                "fill.html" or "fill.js" or "fill.css" or "xlsform-eval.js" or "barcode-reader.js" or "zxing.min.js" or "sw.js" or "manifest.webmanifest" or "icon.svg" or "script-sandbox.html" => Path.Combine(FormsFolder(), name),
+                "fill.html" or "fill.js" or "fill.css" or "api.js" or "xlsform-eval.js" or "barcode-reader.js" or "zxing.min.js" or "sw.js" or "manifest.webmanifest" or "icon.svg" or "script-sandbox.html" => Path.Combine(FormsFolder(), name),
                 _ => null,
             };
 

@@ -66,7 +66,11 @@ public sealed class APreplannedMapAreaIsAnItemTests : ArcGisClient
         return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(), response);
     }
 
-    /// <summary>Waits, up to a minute, for a package's export job to finish, and answers the package as the area lists it.</summary>
+    /// <summary>
+    /// Waits, up to a minute, for a package's export job to finish and for its area to say so, and answers the package as
+    /// the area lists it. The area's status is written after its package's, so a read between the two sees the package
+    /// complete and the area still processing (CI, 2026-12-17).
+    /// </summary>
     private async Task<JsonElement> PackageWhenWrittenAsync(string mapId, string areaId, string packageId, string? token)
     {
         for (DateTime until = DateTime.UtcNow.AddMinutes(1); ; await Task.Delay(500))
@@ -75,7 +79,7 @@ public sealed class APreplannedMapAreaIsAnItemTests : ArcGisClient
             JsonElement area = listed.GetProperty("areas").EnumerateArray().Single(a => a.GetProperty("id").GetString() == areaId);
             JsonElement package = area.GetProperty("packages").EnumerateArray().Single(p => p.GetProperty("id").GetString() == packageId);
 
-            if (package.GetProperty("status").GetString() != "processing" || DateTime.UtcNow > until)
+            if ((package.GetProperty("status").GetString() != "processing" && area.GetProperty("status").GetString() != "processing") || DateTime.UtcNow > until)
             {
                 Assert.Equal("complete", package.GetProperty("status").GetString());
                 Assert.Equal("complete", area.GetProperty("status").GetString());

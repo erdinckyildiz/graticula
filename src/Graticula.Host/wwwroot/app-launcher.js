@@ -29,9 +29,8 @@
     { key: "fieldmaps", name: "Field Maps", href: "/studio/content?app=fieldmaps",
       says: "Choose a map for ArcGIS Field Maps: its tasks and offline areas are in its Settings",
       icon: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7a2.5 2.5 0 0 1 2.5 2.5c0 2-2.5 4.5-2.5 4.5s-2.5-2.5-2.5-4.5A2.5 2.5 0 0 1 12 7z"/>' },
-    { key: "exb", name: "Experience Builder",
-      href: "https://github.com/erdinckyildiz/graticula/blob/main/docs/deployment.md#9-experience-builder-developer-edition-against-this-portal",
-      says: "Esri's Developer Edition, signed in to this portal. Opens the setup guide in a new tab", external: true,
+    // Studio's own builder since ADR-361 §5.9; Esri's Developer Edition against this portal stays in deployment.md §9.
+    { key: "exb", name: "Experience Builder", href: "/studio/experiences", says: "Your experiences, and a new one",
       icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>' },
   ];
 
@@ -86,6 +85,29 @@
   const button = wrap.querySelector("#aplOpen");
 
   /**
+   * Forms is closed to a viewer — owner decision 2026-12-19, ADR-362 §5.24: *"o sayfa ona kapalı olmalı"*. An account
+   * that neither edits features nor creates content (console.js formsOpenToMe) fills in only forms shared with everyone, from their links, and has no Forms app. The
+   * server refuses the rest; this only keeps the launcher from offering a page that would say so. Asked of `whoami`
+   * here because the launcher runs on pages whose scripts do not keep the privileges.
+   */
+  // Asked again each time the sheet opens, not only at load: a sign-in in place (Content's own dialog) changes who is
+  // asking without reloading the page, and a launcher gated once kept offering Forms to the viewer who signed in after
+  // it (ux review 53). The item is hidden rather than removed, so signing in as an editor brings it back.
+  async function aplGateForms() {
+    const item = sheet.querySelector('[data-apl="form"]')?.closest("li");
+    if (!item) return;
+    try {
+      const stored = sessionStorage.getItem("gis-token");
+      const answer = await fetch("/rest/whoami", { headers: stored ? { Authorization: "Bearer " + stored } : {} });
+      const me = answer.ok ? await answer.json() : null;
+      const held = new Set(me?.privileges || []);
+      item.hidden = !!me?.authenticated
+        && !(held.has("features:edit") || held.has("content:create") || held.has("admin:manageAllContent"));
+    } catch { /* the launcher keeps every app; the page itself says what it refuses */ }
+  }
+  aplGateForms();
+
+  /**
    * Where the button goes: beside the account on Content, first in the bar's end on the other pages. On Content's phone
    * bar (720 pixels and below) the account line is inside the drawer and hidden there, so the button is in the bar
    * itself, before the search, where ArcGIS's phone header keeps it.
@@ -130,6 +152,7 @@
   }
 
   function aplOpen() {
+    aplGateForms();
     aplPosition();
     sheet.hidden = false;
     button.setAttribute("aria-expanded", "true");

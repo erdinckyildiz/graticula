@@ -229,7 +229,7 @@
   let pane = null;          // the open pane of the rail, or none
   let layoutTab = "body";   // the Layout pane's tab
   let moving = null;        // the widget being moved, while the places it can go are shown
-  let dropped = false;      // a drag that ended on a + (else dragend says Not moved)
+  let sourceOpen = false;  // the layer pickers are shown in place of the "Layer: name" line until a layer is chosen
   let config = null;        // the open configuration: { id, json, dirty, opener, isNew } — what Cancel goes back to
 
   function open(p) {
@@ -296,6 +296,7 @@
 
   /** Save shows whether there is something to save: a dot, and "Not saved" in its name. */
   function showSaveState() {
+    showDoneState();
     const save = $("ddSave");
     if (!save) return;
     if (dirty || typed) save.removeAttribute("aria-disabled"); else save.setAttribute("aria-disabled", "true");
@@ -309,7 +310,7 @@
     typed = false;
     page.render();
     markChosen();
-    if (config && $("ddPreview")) page.preview(config.id, $("ddPreview"));
+    if (config && $("ddPreview")) { page.preview(config.id, $("ddPreview")); showTable(); }
     tell(text);
     showSaveState();
     if ($("ddSaved")) $("ddSaved").textContent = "Not saved";
@@ -325,8 +326,18 @@
     page.state.raw = JSON.parse(undoable.json);
     chosen = undoable.id;
     const name = undoable.name;
-    changed(`“${name}” is back. Not saved yet.`);
+    changed(undoable.back || `“${name}” is back. Not saved yet.`);
     draw().then(() => frameButton("ddCfg", chosen)?.focus());
+  }
+
+  /** Said once per browser, the first time the designer is open on a layout with two widgets or more. */
+  function sayHowOnce() {
+    try {
+      if (localStorage.getItem("graticula-dd-how")) return;
+      if (document.querySelectorAll("#dbLayout .dbWidget[data-widget]").length < 2) return;
+      localStorage.setItem("graticula-dd-how", "1");
+    } catch (e) { return; }
+    tell("Drag a widget to move it. Drag the line between two widgets to resize them.");
   }
 
   function tell(text, bad = false) {
@@ -351,6 +362,17 @@
 
   const widgetById = (raw, id) => allWidgets(raw).find(w => w.id === id) || null;
   const nameOf = w => (w && (w.name || D.typeName(w.type))) || "";
+  /**
+   * A widget as the canvas titles it — its caption, else its name — with its kind when another widget is titled alike:
+   * what moving and resizing say, so a reader who cannot see the canvas chooses by what it shows (ux review, 2026-12-16).
+   */
+  function shownName(w) {
+    if (!w) return "";
+    const title = x => (D.stripTags(x.caption || "").trim() || nameOf(x));
+    const mine = title(w);
+    const alike = allWidgets(page.state.raw).filter(o => o && o.id !== w.id && title(o) === mine).length;
+    return alike ? `${mine} (${D.typeName(w.type)})` : mine;
+  }
   /** A control the canvas drew on a widget's frame: Move, Configure, Duplicate or Delete. */
   const frameButton = (kind, id) => (id ? document.getElementById(`${kind}-${id}`) : null);
 
@@ -368,7 +390,12 @@
     const widgets = allWidgets(raw);
     if (chosen && !widgets.some(w => w.id === chosen)) chosen = null;
     if (config && !widgetById(raw, config.id)) closeConfig();
-    if (!$("ddRail")) buildShell();
+    if (!$("ddRail")) {
+      buildShell();
+      const rail = $("ddRail");
+      rail.addEventListener("keydown", e => { if (e.key === "Escape") rail.classList.add("ddTipOff"); });
+      for (const ev of ["focusin", "mouseover"]) rail.addEventListener(ev, e => { if (!rail.contains(e.relatedTarget) || ev === "focusin") rail.classList.remove("ddTipOff"); });
+    }
     for (const [k] of PANES) $(`ddRail-${k}`).setAttribute("aria-expanded", String(pane === k));
     $("ddPane").hidden = !pane;
     document.body.classList.toggle("ddPaneOpen", !!pane);
@@ -384,10 +411,10 @@
   function buildShell() {
     $("dbDesign").innerHTML = `
       <nav id="ddRail" aria-label="Designer">
-        ${PANES.map(([k, label, icon]) => `<button type="button" id="ddRail-${k}" class="ddRailBtn" aria-expanded="false" aria-controls="ddPane">${icon}<span>${label}</span></button>`).join("")}
+        ${PANES.map(([k, label, icon]) => `<button type="button" id="ddRail-${k}" class="ddRailBtn" aria-expanded="false" aria-controls="ddPane">${icon}<span class="ddRailLbl">${label}</span></button>`).join("")}
         <span class="ddRailGap"></span>
-        <button type="button" id="ddSave" class="ddRailBtn" aria-disabled="true">${ICON.save}<span>Save</span><span class="ddDot" hidden></span><span id="ddSaved" class="vh"></span></button>
-        <button type="button" id="ddDone" class="ddRailBtn">${ICON.done}<span>Done</span></button>
+        <button type="button" id="ddSave" class="ddRailBtn" aria-disabled="true">${ICON.save}<span class="ddRailLbl">Save</span><span class="ddDot" hidden></span><span id="ddSaved" class="vh"></span></button>
+        <button type="button" id="ddDone" class="ddRailBtn">${ICON.done}<span class="ddRailLbl">Done</span></button>
       </nav>
       <section id="ddPane" aria-labelledby="ddPaneTitle" hidden>
         <div class="ddPaneHead"><h2 id="ddPaneTitle"></h2><button type="button" id="ddPaneClose" class="ddIcon" aria-label="Close the panel">×</button></div>
@@ -524,7 +551,7 @@
       strip.className = "ddStrip";
       strip.setAttribute("role", "toolbar");
       strip.setAttribute("aria-label", nameOf(w));
-      strip.innerHTML = `${inLayout ? `<button type="button" class="ddIcon" id="ddMove-${h(id)}" draggable="true" aria-label="Move “${name}”" title="Move “${name}”">${ICON.move}</button>` : ""}
+      strip.innerHTML = `${inLayout ? `<button type="button" class="ddIcon ddMoveHandle" id="ddMove-${h(id)}" aria-label="Move “${name}”" title="Move “${name}”">${ICON.move}</button>` : ""}
         <button type="button" class="ddIcon" id="ddCfg-${h(id)}" aria-label="Configure “${name}”" title="Configure “${name}”">${ICON.gear}</button>
         <button type="button" class="ddIcon" id="ddDup-${h(id)}" aria-label="Duplicate “${name}”" title="Duplicate “${name}”">${ICON.copy}</button>
         <button type="button" class="ddIcon" id="ddDel-${h(id)}" aria-label="Delete “${name}”" title="Delete “${name}”">${ICON.trash}</button>`;
@@ -534,74 +561,33 @@
       frameButton("ddDel", id).addEventListener("click", () => remove(id));
       const mover = frameButton("ddMove", id);
       if (mover) {
-        let afterDrag = false;   // a finger drag ends in a click on Move, which must not start a second move
+        // Move by keyboard or a tap asks where in a dialog; a drag, from Move or from the widget itself, shows where it
+        // docks as it goes (owner, 2026-12-16: "kartları drag drop yapmak, resize etmek istiyorum. o + işi ... anlaşılmıyor").
+        let afterDrag = false;
         mover.addEventListener("click", () => { if (afterDrag) { afterDrag = false; return; } startMove(id); });
-        // A finger drags too: a touch or a pen never fires the page's drag and drop, so Move follows the pointer itself.
-        // A tap (no travel) stays a tap, and starts the move a + then finishes (second UX round of ADR-354).
-        mover.addEventListener("pointerdown", e => {
-          if (e.pointerType === "mouse") return;
-          const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
-          let dragging = false, over = null, lastX = x0, lastY = y0, edge = 0, timer = 0;
-          // The page scrolls under a finger held near its top or bottom, so a + off the screen can be reached.
-          const scroller = (() => { for (let n = frame.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; })();
-          const hover = () => {
-            const t = document.elementFromPoint(lastX, lastY)?.closest(".ddTarget:not(.inline)") || null;
-            if (t !== over) { over?.classList.remove("over"); over = t; over?.classList.add("over"); }
-          };
-          const tick = () => { if (!edge) { timer = 0; return; } scroller.scrollBy(0, edge); hover(); timer = requestAnimationFrame(tick); };
-          const onMove = ev => {
-            if (ev.pointerId !== pid) return;
-            if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { dragging = true; moving = id; dropped = false; showTargets(); }
-            if (!dragging) return;
-            ev.preventDefault();
-            lastX = ev.clientX; lastY = ev.clientY;
-            const top = Math.max(0, scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top);
-            const bar = $("dbDesign")?.getBoundingClientRect();
-            const bottom = bar && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
-            edge = lastY < top + 56 ? -12 : lastY > bottom - 56 ? 12 : 0;
-            if (edge && !timer) timer = requestAnimationFrame(tick);
-            hover();
-          };
-          const onUp = ev => {
-            if (ev.pointerId !== pid) return;
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", onUp);
-            window.removeEventListener("pointercancel", onUp);
-            edge = 0;
-            if (!dragging) return;
-            afterDrag = true;
-            setTimeout(() => { afterDrag = false; }, 500);
-            if (over && ev.type === "pointerup") over.click();
-            else { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
-          };
-          window.addEventListener("pointermove", onMove, { passive: false });
-          window.addEventListener("pointerup", onUp);
-          window.addEventListener("pointercancel", onUp);
-        });
-        mover.addEventListener("dragstart", e => {
-          moving = id;
-          dropped = false;
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", id);
-          // Shown on the next frame: changing the page while a drag starts cancels it in some browsers.
-          requestAnimationFrame(showTargets);
-        });
-        mover.addEventListener("dragend", () => {
-          if (moving && !dropped) { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
-          dropped = false;
+        mover.addEventListener("pointerdown", e => beginDrag(e, id, frame, () => { afterDrag = true; setTimeout(() => { afterDrag = false; }, 500); }));
+        frame.addEventListener("pointerdown", e => {
+          // A finger on a widget scrolls the page; a mouse or a pen on anything that is not a control picks it up.
+          if (e.pointerType === "touch" || e.target.closest(".ddStrip, .ddSplit, .ddTarget, a, button, input, select, textarea, label, [contenteditable], .ol-viewport, [role=tab]")) return;
+          const t = e.target;
+          if (t.clientWidth && (e.offsetX > t.clientWidth || e.offsetY > t.clientHeight)) return;   // its scroll bar
+          beginDrag(e, id, frame, null);
         });
       }
       frame.addEventListener("dblclick", e => { if (!e.target.closest(".ddStrip, .ddTarget, a, input, select, textarea, button")) openConfig(id, frameButton("ddCfg", id)?.id); });
     }
     markChosen();
     showTargets();
+    addSplitters();
+    sayHowOnce();
   }
 
   /** The + targets: where a new element goes while adding, or where the moving widget goes while moving. */
   function showTargets() {
     for (const n of document.querySelectorAll(".ddTarget")) n.remove();
     const raw = page.state.raw;
-    const kind = moving ? "move" : pane === "add" ? "add" : null;
+    // Moving shows no targets since 2026-12-16: a drag shows where it docks, and Move by keyboard asks in a dialog.
+    const kind = pane === "add" ? "add" : null;
     document.body.classList.toggle("ddPlacing", !!kind);
     if (!kind) return;
     const movingName = moving ? nameOf(widgetById(raw, moving)) : "";
@@ -638,9 +624,6 @@
         b.addEventListener("click", () => (kind === "add" ? openPicker({ where: side, ref, core: logical(side) }, b.id) : place(moving, ref, side, logical(side))));
         // On a phone the sheet covers the bottom of the page: a + reached by keyboard is scrolled clear of it.
         b.addEventListener("focus", () => b.scrollIntoView({ block: "nearest", inline: "nearest" }));
-        b.addEventListener("dragover", e => { if (moving) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; b.classList.add("over"); } });
-        b.addEventListener("dragleave", () => b.classList.remove("over"));
-        b.addEventListener("drop", e => { e.preventDefault(); if (moving) { dropped = true; place(moving, ref, side, logical(side)); } });
         box.appendChild(b);
       }
     }
@@ -662,22 +645,284 @@
     }
   }
 
+  /** Move without dragging: which side of which widget, asked in one small dialog. */
   function startMove(id) {
-    moving = id;
-    showTargets();
-    const first = document.querySelector(".ddTarget");
-    if (!first) { moving = null; showTargets(); tell("There is nowhere else to put it: it is the only widget in the layout."); return; }
-    tell(`Choose where “${nameOf(widgetById(page.state.raw, id))}” goes: a + beside another widget. Escape leaves it where it is.`);
-    first.focus();
+    const raw = page.state.raw;
+    const name = shownName(widgetById(raw, id));
+    const others = [...document.querySelectorAll("#dbLayout .dbWidget[data-widget]")]
+      .map(f => f.dataset.widget).filter(o => o !== id && !document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(o)}"]`)?.contains(
+        document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(id)}"]`)));
+    if (!others.length) { tell("There is nowhere else to put it: it is the only widget in the layout."); return; }
+    let dlg = $("ddMoveDlg");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "ddMoveDlg";
+      dlg.setAttribute("aria-labelledby", "ddMoveTitle");
+      document.body.appendChild(dlg);
+    }
+    dlg.innerHTML = `<div class="ddConfigHead"><h2 id="ddMoveTitle">${h(`Move “${name}”`)}</h2><button type="button" class="ddIcon" id="ddMoveClose" aria-label="Close">×</button></div>
+      <div class="ddMoveForm">
+        <label for="ddMoveSide">Position</label>
+        <select id="ddMoveSide"><option value="above">Above</option><option value="below">Below</option><option value="left">Left of</option><option value="right">Right of</option></select>
+        <label for="ddMoveRef">Widget</label>
+        <select id="ddMoveRef">${others.map(o => `<option value="${h(o)}">${h(shownName(widgetById(raw, o)))}</option>`).join("")}</select>
+      </div>
+      <div class="ddMoveActs"><button type="button" class="primary" id="ddMoveGo">Move</button><button type="button" id="ddMoveCancel">Cancel</button></div>`;
+    const back = () => { dlg.close(); frameButton("ddMove", id)?.focus(); };
+    $("ddMoveClose").addEventListener("click", back);
+    $("ddMoveCancel").addEventListener("click", back);
+    dlg.oncancel = e => { e.preventDefault(); back(); };
+    $("ddMoveGo").addEventListener("click", () => {
+      const side = $("ddMoveSide").value, ref = $("ddMoveRef").value;
+      const box = document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(ref)}"]`);
+      const rtl = box ? getComputedStyle(box).direction === "rtl" : false;
+      dlg.close();
+      place(id, ref, side, D.treeSide(side, rtl));
+    });
+    $("ddMoveSide").setAttribute("autofocus", "");
+    dlg.showModal();
+  }
+
+  /**
+   * Where a widget dragged to (x, y) docks: the widget (or the tab set) under the pointer, and the side of it the pointer
+   * is nearest, as ArcGIS Dashboards docks a dragged element. Null over the widget itself or nothing.
+   */
+  function dockAt(x, y, id, held) {
+    const under = document.elementFromPoint(x, y);
+    const tabs = under && under.closest("#dbLayout .dbTabs");
+    let box = tabs || (under && under.closest("#dbLayout .dbWidget[data-widget]"));
+    if (!box) return null;
+    const own = document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(id)}"]`);
+    if (!own || box === own || box.contains(own) || own.contains(box)) return null;
+    const ref = (tabs ? tabs.querySelector(".dbTabPanel:not([hidden]) .dbWidget[data-widget]") : box)?.dataset.widget;
+    if (!ref) return null;
+    const r = box.getBoundingClientRect();
+    const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+    const near = { left: fx, right: 1 - fx, above: fy, below: 1 - fy };
+    let side = Object.keys(near).reduce((m, k) => (near[k] < near[m] ? k : m), "left");
+    // Near a corner two sides are almost as near: the one shown stays until another is nearer by a clear margin
+    // (ux review: ±3 px of a hand flipped it 13 times in 30).
+    if (held && held.ref === ref && held.side !== side && near[held.side] - near[side] < 0.08) side = held.side;
+    // Where it already is is no place to drop it.
+    if (wouldStay(id, ref, side, getComputedStyle(box).direction === "rtl")) return null;
+    const rect = side === "left" ? [r.left, r.top, r.width / 2, r.height] : side === "right" ? [r.left + r.width / 2, r.top, r.width / 2, r.height]
+      : side === "above" ? [r.left, r.top, r.width, r.height / 2] : [r.left, r.top + r.height / 2, r.width, r.height / 2];
+    return { ref, side, rect, rtl: getComputedStyle(box).direction === "rtl" };
+  }
+
+  /**
+   * The layout's arrangement, without the new ids and the sizes a placement writes: which widgets stand side by side or one
+   * under another, a stack of one being its element and a stack in a stack of its own direction being part of it.
+   */
+  function layoutShape(raw) {
+    const walk = e => {
+      if (!e || typeof e !== "object") return "";
+      if (e.type === "stackLayoutElement" || e.type === "groupLayoutElement") {
+        const parts = [];
+        for (const c of e.elements || []) {
+          const inner = walk(c);
+          if (!inner) continue;
+          const same = inner.startsWith(`${e.orientation}(`) ? inner.slice(e.orientation.length + 1, -1) : null;
+          parts.push(same !== null ? same : inner);
+        }
+        return parts.length === 1 ? parts[0] : `${e.orientation}(${parts.join(",")})`;
+      }
+      if (e.type === "tabsLayoutElement") return `tabs(${(e.elements || []).map(walk).join(",")})`;
+      return String(e.id || "");
+    };
+    return walk(D.containers(raw).root);
+  }
+
+  /** Whether placing a widget on a side of another leaves the layout as it is. */
+  function wouldStay(id, ref, side, rtl) {
+    const raw = page.state.raw;
+    const copy = JSON.parse(JSON.stringify(raw));
+    return !D.placeWidget(copy, id, ref, D.treeSide(side, rtl)) || layoutShape(copy) === layoutShape(raw);
+  }
+
+  /** A widget picked up by a mouse, a pen or a finger on Move: it follows the pointer, and drops where the shade says. */
+  function beginDrag(e, id, frame, onDragged) {
+    if (e.button !== 0) return;
+    const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+    const name = shownName(widgetById(page.state.raw, id));
+    let dragging = false, drop = null, lastX = x0, lastY = y0, edge = 0, timer = 0, shade = null;
+    const scroller = (() => { for (let n = frame.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; })();
+    const show = () => {
+      drop = dockAt(lastX, lastY, id, drop);
+      if (!shade) return;
+      shade.hidden = !drop;
+      if (!drop) return;
+      const [l, t, w, hh] = drop.rect;
+      Object.assign(shade.style, { left: `${l}px`, top: `${t}px`, width: `${w}px`, height: `${hh}px` });
+      shade.querySelector("span").textContent = SAY_SIDE.moveLabel(drop.side, name, shownName(widgetById(page.state.raw, drop.ref)));
+    };
+    const tick = () => { if (!edge) { timer = 0; return; } scroller.scrollBy(0, edge); show(); timer = requestAnimationFrame(tick); };
+    const end = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("keydown", onKey, true);
+      edge = 0;
+      shade?.remove();
+      frame.classList.remove("ddLifted");
+      document.body.classList.remove("ddDragging");
+    };
+    const onMove = ev => {
+      if (ev.pointerId !== pid) return;
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) {
+        dragging = true;
+        frame.classList.add("ddLifted");
+        document.body.classList.add("ddDragging");
+        shade = document.createElement("div");
+        shade.className = "ddDock";
+        shade.hidden = true;
+        shade.innerHTML = "<span></span>";
+        document.body.appendChild(shade);
+        window.getSelection()?.removeAllRanges();
+      }
+      if (!dragging) return;
+      ev.preventDefault();
+      lastX = ev.clientX; lastY = ev.clientY;
+      const bar = $("dbDesign")?.getBoundingClientRect();
+      const bottom = bar && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
+      edge = lastY < 56 ? -12 : lastY > bottom - 56 ? 12 : 0;
+      if (edge && !timer) timer = requestAnimationFrame(tick);
+      show();
+    };
+    const onUp = ev => {
+      if (ev.pointerId !== pid) return;
+      end();
+      if (!dragging) return;
+      onDragged?.();
+      if (drop && ev.type === "pointerup") place(id, drop.ref, drop.side, D.treeSide(drop.side, drop.rtl));
+      else tell("Not moved.");
+    };
+    const onKey = ev => { if (ev.key === "Escape" && dragging) { ev.stopPropagation(); drop = null; end(); tell("Not moved."); } };
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("keydown", onKey, true);
+  }
+
+  /**
+   * The line between two widgets side by side or one above the other: dragged, it gives one what it takes from the
+   * other, as ArcGIS Dashboards' splitters do; with the arrow keys, two hundredths at a time. Drawn after the layout.
+   */
+  function addSplitters() {
+    for (const n of document.querySelectorAll(".ddSplit")) n.remove();
+    if (!page || !page.state.designing) return;
+    const raw = page.state.raw;
+    const nameIn = cell => { const f = cell.querySelector(".dbWidget[data-widget]"); return f ? shownName(widgetById(raw, f.dataset.widget)) : ""; };
+    for (const stack of document.querySelectorAll("#dbLayout .dbStack")) {
+      const cells = [...stack.children].filter(c => c.classList.contains("dbCell") && c.dbElement);
+      if (cells.length < 2) continue;
+      const along = stack.classList.contains("col") ? "width" : "height";
+      cells.slice(0, -1).forEach((cellA, i) => {
+        const cellB = cells[i + 1];
+        const a = cellA.dbElement, b = cellB.dbElement;
+        const share = el => Math.max(0.01, Number(el[along]) || 1);
+        const s = document.createElement("div");
+        s.className = `ddSplit ${along === "width" ? "v" : "h"}`;
+        s.tabIndex = 0;
+        s.setAttribute("role", "separator");
+        s.setAttribute("aria-orientation", along === "width" ? "vertical" : "horizontal");
+        s.setAttribute("aria-label", `Resize “${nameIn(cellA)}” and “${nameIn(cellB)}”`);
+        s.setAttribute("aria-valuemin", "5");
+        s.setAttribute("aria-valuemax", "95");
+        const say = () => {
+          const pct = Math.round(share(a) / (share(a) + share(b)) * 100);
+          s.setAttribute("aria-valuenow", String(pct));
+          s.setAttribute("aria-valuetext", `${nameIn(cellA)} ${pct}%, ${nameIn(cellB)} ${100 - pct}%`);
+        };
+        say();
+        const total = () => cells.reduce((t, c) => t + share(c.dbElement), 0);
+        const apply = (a0, b0, d) => {
+          const pair = a0 + b0, least = 0.05 * total();
+          const next = Math.max(least, Math.min(pair - least, a0 + d));
+          a[along] = next; b[along] = pair - next;
+          cellA.style.flex = `${a[along]} 1 0px`; cellB.style.flex = `${b[along]} 1 0px`;
+          say();
+        };
+        let before = null;
+        const keep = () => { if (before === null) before = JSON.stringify(raw); };
+        const done = () => {
+          undoable = { json: before, id: null, back: `“${nameIn(cellA)}” and “${nameIn(cellB)}” are their size again. Not saved yet.` };
+          before = null;
+          const label = s.getAttribute("aria-label"), focused = document.activeElement === s;
+          changed(`“${nameIn(cellA)}” and “${nameIn(cellB)}” resized. Not saved yet.`, true);
+          $("ddUndo").hidden = false;
+          // The page is drawn again; the line the keys were on takes the focus back.
+          if (focused) requestAnimationFrame(() => [...document.querySelectorAll(".ddSplit")].find(n => n.getAttribute("aria-label") === label)?.focus());
+        };
+        s.addEventListener("pointerdown", e => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          s.setPointerCapture(e.pointerId);
+          keep();
+          const a0 = share(a), b0 = share(b), start = along === "width" ? e.clientX : e.clientY;
+          const rtl = along === "width" && getComputedStyle(stack).direction === "rtl";
+          const gaps = (cells.length - 1) * (parseFloat(getComputedStyle(stack).gap) || 0);
+          const px = (along === "width" ? stack.clientWidth : stack.clientHeight) - gaps;
+          let moved = false;
+          s.classList.add("on");
+          const move = ev => {
+            const dpx = ((along === "width" ? ev.clientX : ev.clientY) - start) * (rtl ? -1 : 1);
+            if (Math.abs(dpx) > 1) moved = true;
+            apply(a0, b0, dpx / Math.max(1, px) * total());
+          };
+          const up = () => {
+            s.removeEventListener("pointermove", move);
+            s.removeEventListener("pointerup", up);
+            s.removeEventListener("pointercancel", up);
+            s.classList.remove("on");
+            if (moved) done(); else before = null;
+          };
+          s.addEventListener("pointermove", move);
+          s.addEventListener("pointerup", up);
+          s.addEventListener("pointercancel", up);
+        });
+        // Keys move the line in place, as a drag does; the dashboard is drawn again once they are let go.
+        s.addEventListener("keydown", e => {
+          const rtl = along === "width" && getComputedStyle(stack).direction === "rtl";
+          const back = along === "width" ? (rtl ? "ArrowRight" : "ArrowLeft") : "ArrowUp";
+          const fore = along === "width" ? (rtl ? "ArrowLeft" : "ArrowRight") : "ArrowDown";
+          const pair = share(a) + share(b);
+          let d = null;
+          if (e.key === back) d = -0.02 * total();
+          else if (e.key === fore) d = 0.02 * total();
+          else if (e.key === "Home") d = -pair;
+          else if (e.key === "End") d = pair;
+          if (d === null) return;
+          e.preventDefault();
+          keep();
+          apply(share(a), share(b), d);
+        });
+        s.addEventListener("keyup", e => {
+          if (before !== null && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) done();
+        });
+        cellA.appendChild(s);
+      });
+    }
   }
 
   function place(id, ref, side, coreSide = side) {
     const raw = page.state.raw;
     const w = widgetById(raw, id);
     moving = null;
+    const before = JSON.stringify(raw), shape = layoutShape(raw);
     if (!D.placeWidget(raw, id, ref, coreSide)) { showTargets(); tell("It cannot go there.", true); return; }
     chosen = id;
-    changed(SAY_SIDE.moved(side, nameOf(w), nameOf(widgetById(raw, ref))));
+    if (layoutShape(raw) === shape) {
+      // Nothing moved: the layout goes back to the very object it was, new ids and all, and stays saved if it was.
+      page.state.raw = JSON.parse(before);
+      page.render(); markChosen();
+      tell("It is already there.");
+      frameButton("ddMove", id)?.focus();
+      return;
+    }
+    undoable = { json: before, id, back: `“${shownName(w)}” is where it was. Not saved yet.` };
+    changed(SAY_SIDE.moved(side, shownName(w), shownName(widgetById(raw, ref))), true);
+    $("ddUndo").hidden = false;
     frameButton("ddMove", id)?.focus();
   }
 
@@ -790,6 +1035,7 @@
   function openConfig(id, openerId, from = null) {
     const raw = page.state.raw;
     if (!widgetById(raw, id)) return;
+    sourceOpen = false;
     config = { id, json: from ? from.json : JSON.stringify(raw), dirty: from ? from.dirty : dirty, opener: openerId || null, isNew: !!(from && from.isNew), section: null };
     chosen = id;
     markChosen();
@@ -811,13 +1057,25 @@
       <div class="ddConfigMain">
         <nav id="ddConfigNav" aria-label="Sections"></nav>
         <div id="ddWidget" class="ddConfigForm"></div>
-        <div class="ddConfigPreview" aria-label="Preview" role="region"><div id="ddPreview"></div></div>
+        <div class="ddConfigPreview" aria-label="Preview" role="region">
+          <button type="button" id="ddPreviewToggle" class="ddPhoneOnly" aria-expanded="false" aria-controls="ddPreviewBody">Preview</button>
+          <div id="ddPreviewBody"><div id="ddPreview"></div>
+          <details id="ddDataTable"><summary>Data table</summary><div id="ddTable" class="ddTable"></div></details></div></div>
       </div>
-      <div class="ddConfigFoot"><button type="button" class="danger" id="ddRemove">Delete widget</button><span class="ddGrow"></span>
+      <div class="ddConfigFoot"><button type="button" class="danger" id="ddRemove">Delete widget</button><span class="ddGrow"></span><p id="ddConfigSays" class="hint" role="status" aria-live="polite"></p>
         <button type="button" id="ddConfigCancel">Cancel</button><button type="button" class="primary" id="ddConfigDone">Done</button></div>`;
     $("ddConfigClose").addEventListener("click", cancelConfig);
     $("ddConfigCancel").addEventListener("click", cancelConfig);
-    $("ddConfigDone").addEventListener("click", finishConfig);
+    $("ddConfigDone").addEventListener("click", () => {
+      if ($("ddConfigDone").getAttribute("aria-disabled") === "true") { $("ddConfigSays").textContent = "Nothing has changed yet. Cancel closes without changes."; return; }
+      finishConfig();
+    });
+    $("ddDataTable").addEventListener("toggle", showTable);
+    $("ddPreviewToggle").addEventListener("click", () => {
+      const open = $("ddPreviewToggle").getAttribute("aria-expanded") !== "true";
+      $("ddPreviewToggle").setAttribute("aria-expanded", String(open));
+      dlg.classList.toggle("ddPreviewOpen", open);
+    });
     $("ddWidget").addEventListener("scroll", followSection, { passive: true });
     $("ddWidget").addEventListener("focusin", e => {
       const sec = e.target.closest(".ddSec");
@@ -861,6 +1119,30 @@
       });
     }
     page.preview(config.id, $("ddPreview"));
+    showTable();
+    showDoneState();
+  }
+
+  /** Done can be pressed once the widget differs from what it was when the dialog opened, or when it is new (ADR-356). */
+  function showDoneState() {
+    const done = $("ddConfigDone");
+    if (!done || !config) return;
+    const any = config.isNew || typed || JSON.stringify(page.state.raw) !== config.json;
+    if (any) {
+      done.removeAttribute("aria-disabled");
+      done.removeAttribute("aria-describedby");
+      if ($("ddConfigSays")) $("ddConfigSays").textContent = "";
+    } else {
+      done.setAttribute("aria-disabled", "true");
+      done.setAttribute("aria-describedby", "ddConfigSays");
+    }
+  }
+
+  /** The data table under the preview is read only while it is open: it queries what the widget draws. */
+  function showTable() {
+    const box = $("ddDataTable");
+    if (!box || !config || !box.open || !page.dataTable) return;
+    page.dataTable(config.id, $("ddTable"));
   }
 
   /** The section in view is the one marked in the list. */
@@ -873,6 +1155,7 @@
     if (!current) current = form.querySelector(".ddSec")?.id.replace("ddSec-", "");
     config.section = current;
     for (const o of document.querySelectorAll("#ddConfigNav [data-sec]")) o.setAttribute("aria-current", String(o.dataset.sec === current));
+    document.querySelector('#ddConfigNav [aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   function finishConfig() {
@@ -980,13 +1263,15 @@
       .filter(f => pick !== "group" || !identifier(f))
       .map(f => `<option value="${h(f.name)}"${f.name === chosenName ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("");
     const stat = main && main.statisticDefinitions && main.statisticDefinitions[0];
-    const sec = { data: "", series: "", look: "", general: "", actions: "", layout: "" };
+    const sec = { data: "", series: "", look: "", catAxis: "", valAxis: "", guides: "", general: "", actions: "", access: "", layout: "" };
     sec.general = `<div class="field"><label for="ddName">Name</label><input id="ddName" type="text" maxlength="120" value="${h(w.name || "")}"></div>
       ${SELECTOR.has(w.type) || w.type === "richTextWidget" ? "" : `<div class="field"><label for="ddCaption">Title shown on the widget</label><input id="ddCaption" type="text" maxlength="200" value="${h(D.stripTags(w.caption || ""))}"></div>`}
       ${!known ? `<p class="hint">This designer does not edit a ${h(D.typeName(w.type))}; it is kept as it is.</p>` : ""}`;
     let html = "";
 
     if (DATA.has(w.type)) html += await sourceField(raw, source);
+    // The filter follows the layer, as in ArcGIS's Data options.
+    if (DATA.has(w.type) && main && source && fields.length) html += filterField(main, fields);
 
     if (["indicatorWidget", "gaugeWidget", "pieChartWidget"].includes(w.type) && source) {
       html += `<div class="field"><label for="ddStat">Statistic</label><select id="ddStat">${STATISTICS.map(([k, l]) => `<option value="${k}"${stat && stat.statisticType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -1003,10 +1288,10 @@
     }
     if (w.type === "categorySelectorWidget") {
       const shown = w.displayType === "button_bar" ? "button_bar" : w.presentationMode === "dropdown" || !w.displayType ? "dropdown" : "list";
-      sec.look += `<div class="field"><label for="ddCatShow">Shown as</label><select id="ddCatShow">${[["dropdown", "A drop-down"], ["list", "A list"], ["button_bar", "A row of buttons"]].map(([k, l]) => `<option value="${k}"${shown === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+      sec.look += `<div class="field">${segmented("ddCatShow", "Shown as", [["dropdown", "Drop-down"], ["list", "List"], ["button_bar", "Buttons"]], shown)}</div>`;
     }
     if ((w.type === "categorySelectorWidget" || w.type === "listWidget") && source) {
-      html += `<div class="field"><label><input type="checkbox" id="ddSearch"${w.showFilter === true ? " checked" : ""}> Show a search box</label></div>`;
+      html += `<div class="field">${toggle("ddSearch", "Show a search box", w.showFilter === true)}</div>`;
     }
     if (["indicatorWidget", "gaugeWidget"].includes(w.type) && source) sec.look += thresholdsField(w);
     if (w.type === "gaugeWidget") {
@@ -1018,7 +1303,9 @@
         <p class="hint" id="ddTextHint">HTML with a field in braces, as {field/${h((fields[1] || fields[0] || { name: "field" }).name)}}.</p></div>`;
     }
     if (["listWidget", "tableWidget", "detailsWidget"].includes(w.type) && source) {
-      html += `<div class="field"><label for="ddOrder">Sort by</label><select id="ddOrder"><option value="">The layer's order</option>${fieldOptions("order", false, String((main.orderByFields || [])[0] || "").split(" ")[0])}</select></div>
+      const [orderField, orderDir] = String((main.orderByFields || [])[0] || "").split(" ");
+      html += `<div class="field"><label for="ddOrder">Sort by</label><select id="ddOrder"><option value="">The layer's order</option>${fieldOptions("order", false, orderField)}</select></div>
+        ${orderField ? `<div class="field">${segmented("ddOrderDir", "Order", [["asc", "Ascending"], ["desc", "Descending"]], /^desc$/i.test(orderDir || "") ? "desc" : "asc")}</div>` : ""}
         <div class="field"><label for="ddMax">At most this many</label><input id="ddMax" type="number" min="1" max="50000" value="${h(main.maxFeatures || (w.type === "detailsWidget" ? 10 : 100))}"></div>`;
     }
     if (w.type === "tableWidget" && source) {
@@ -1030,14 +1317,14 @@
     }
     if (w.type === "embeddedContentWidget") {
       html += `<div class="field"><label for="ddUrl">Address</label><input id="ddUrl" type="url" value="${h(w.url || "")}"></div>
-        <div class="field"><label for="ddContent">Content</label><select id="ddContent">${["image", "document", "video"].map(k => `<option${w.contentType === k ? " selected" : ""}>${k}</option>`).join("")}</select></div>`;
+        <div class="field">${segmented("ddContent", "Content", [["image", "Image"], ["document", "Document"], ["video", "Video"]], w.contentType || "image")}</div>`;
     }
     if (w.type === "mapWidget") {
       html += `<div class="field"><label for="ddWebmap">Web map</label><select id="ddWebmap"><option value="">Choose a web map</option>${(webmapItems || []).map(m => `<option value="${h(m.id)}"${m.id === w.itemId ? " selected" : ""}>${h(m.title)}</option>`).join("")}</select></div>`;
       const tools = new Set((w.mapTools || []).filter(t => t && t.type).map(t => t.type));
-      sec.look += `<fieldset><legend>Tools on the map</legend>${MAP_TOOLS.map(([k, l]) => `<label><input type="checkbox" id="ddTool-${k}" data-tool="${k}"${tools.has(k) ? " checked" : ""}> ${l}</label>`).join("<br>")}
-        <br><label><input type="checkbox" id="ddToolMeasure"${w.showMeasureTool === true ? " checked" : ""}> Measure</label>
-        <br><label><input type="checkbox" id="ddToolLocate"${w.showLocate === true ? " checked" : ""}> My location</label></fieldset>`;
+      sec.look += `<fieldset class="ddSwitches"><legend>Tools on the map</legend>${MAP_TOOLS.map(([k, l]) => toggle(`ddTool-${k}`, l, tools.has(k), `data-tool="${k}"`)).join("")}
+        ${toggle("ddToolMeasure", "Measure", w.showMeasureTool === true)}
+        ${toggle("ddToolLocate", "My location", w.showLocate === true)}</fieldset>`;
     }
     if (w.type === "legendWidget") {
       const maps = allWidgets(raw).filter(x => x.type === "mapWidget");
@@ -1045,14 +1332,14 @@
     }
     if (w.type === "categorySelectorWidget" || ["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(w.type)) {
       const multiple = w.type === "categorySelectorWidget" ? (w.selection || {}).type === "multiple" : w.actionMode === "multiSelection" || w.selectionMode === "multiple";
-      sec.actions += `<div class="field"><label for="ddMultiple">Selection</label><select id="ddMultiple"><option value="single"${multiple ? "" : " selected"}>One at a time</option><option value="multiple"${multiple ? " selected" : ""}>Several</option></select></div>`;
+      sec.actions += `<div class="field">${segmented("ddMultiple", "Selection", [["single", "One at a time"], ["multiple", "Several"]], multiple ? "multiple" : "single")}</div>`;
     }
     if (w.type === "numericSelectorWidget") {
       const c = w.constraint || {};
       const single = w.selectionType === "single";
-      html += `<div class="field"><label for="ddNumKind">Choose</label><select id="ddNumKind"><option value="range"${single ? "" : " selected"}>A range</option><option value="single"${single ? " selected" : ""}>One value</option></select></div>
-        ${single ? `<div class="field"><label for="ddNumOp">Matches</label><select id="ddNumOp">${[["equal", "Equal to"], ["greater_or_equal", "At least"], ["less_or_equal", "At most"]].map(([k, l]) => `<option value="${k}"${w.operator === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>` : ""}
-        <div class="field"><label for="ddNumShow">Shown as</label><select id="ddNumShow">${[["spinner", "Number boxes"], ["slider", "A slider"], ["combination", "Both"]].map(([k, l]) => `<option value="${k}"${w.displayType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+      html += `<div class="field">${segmented("ddNumKind", "Choose", [["range", "A range"], ["single", "One value"]], single ? "single" : "range")}</div>
+        ${single ? `<div class="field">${segmented("ddNumOp", "Matches", [["equal", "Equal to"], ["greater_or_equal", "At least"], ["less_or_equal", "At most"]], w.operator || "equal")}</div>` : ""}
+        <div class="field">${segmented("ddNumShow", "Shown as", [["spinner", "Number boxes"], ["slider", "Slider"], ["combination", "Both"]], w.displayType || "spinner")}</div>
         <div class="row"><div class="field"><label for="ddNumMin">Lowest</label><input id="ddNumMin" type="number" value="${h(c.lowerLimit ?? "")}" aria-describedby="ddNumMinErr"><p class="ddErr" id="ddNumMinErr" hidden></p></div>
         <div class="field"><label for="ddNumMax">Highest</label><input id="ddNumMax" type="number" value="${h(c.upperLimit ?? "")}" aria-describedby="ddNumMaxErr"><p class="ddErr" id="ddNumMaxErr" hidden></p></div>
         <div class="field"><label for="ddNumStep">Step</label><input id="ddNumStep" type="number" min="0" value="${h(w.increment ?? 1)}" aria-describedby="ddNumStepErr"><p class="ddErr" id="ddNumStepErr" hidden></p></div></div>
@@ -1063,17 +1350,28 @@
     if (w.type === "dateSelectorWidget") {
       const s = w.datePickerOption || {};
       const named = !!w.definedOptions;
-      html += `<div class="field"><label for="ddDateKind">Choose</label><select id="ddDateKind" aria-describedby="ddDateHint"><option value="range"${!named && s.selectionType !== "single" ? " selected" : ""}>A range of days</option><option value="single"${!named && s.selectionType === "single" ? " selected" : ""}>One day</option><option value="named"${named ? " selected" : ""}>A named period</option></select>
+      html += `<div class="field">${segmented("ddDateKind", "Choose", [["range", "A range"], ["single", "One day"], ["named", "Named period"]], named ? "named" : s.selectionType === "single" ? "single" : "range", 'aria-describedby="ddDateHint"')}
         <p class="hint" id="ddDateHint">${named ? h(dateHint(w.definedOptions)) : "Viewers pick the days on a calendar."}</p></div>`;
     }
     if (DATA.has(w.type) && w.type !== "categorySelectorWidget" && main && source) {
       const summary = ["serialChartWidget", "pieChartWidget", "indicatorWidget", "gaugeWidget"].includes(w.type);
-      sec.general += `<fieldset><legend>Downloads</legend>
-        <label><input type="checkbox" id="ddDlData"${main.allowSourceDownload === true ? " checked" : ""}> Viewers may download its data as CSV</label>
-        ${summary ? `<br><label><input type="checkbox" id="ddDlSummary"${main.allowSummaryDownload === true ? " checked" : ""}> Viewers may download its summary as CSV</label>` : ""}</fieldset>`;
+      sec.general += `<fieldset class="ddSwitches"><legend>Downloads</legend>
+        ${toggle("ddDlData", "Viewers may download its data as CSV", main.allowSourceDownload === true)}
+        ${summary ? toggle("ddDlSummary", "Viewers may download its summary as CSV", main.allowSummaryDownload === true) : ""}</fieldset>`;
     }
     if (["listWidget", "tableWidget"].includes(w.type) && source) sec.look += formattingField(w);
     if (SOURCE_CAPABLE.has(w.type)) sec.actions += await targetsField(raw, w);
+    if (w.type === "serialChartWidget" && source) {
+      const axes = D.chartAxes(w);
+      sec.catAxis = axisFields(0, axes.category);
+      sec.valAxis = axisFields(1, axes.value);
+      sec.guides = guidesField(w);
+    }
+    // What a screen reader calls the widget (ArcGIS's Accessibility, `accessibleName`); empty, it is the title.
+    if (known && !SELECTOR.has(w.type)) {
+      sec.access = `<div class="field"><label for="ddAccName">Accessible name</label><input id="ddAccName" type="text" maxlength="200" value="${h(typeof w.accessibleName === "string" ? w.accessibleName : "")}" placeholder="${h(D.stripTags(w.caption || "") || w.name || D.typeName(w.type))}" aria-describedby="ddAccHint">
+        <p class="hint" id="ddAccHint">What a screen reader says for this widget. Left empty, it says the title.</p></div>`;
+    }
     sec.data = html;
 
     const headerOne = isHeaderWidget(w.id);
@@ -1102,15 +1400,15 @@
           <p class="hint" id="ddTabOtherHint">The widget you choose leaves its place and becomes a tab here.</p></div>` : ""}
         <p class="hint">Sizes apply on a wide screen; a phone stacks the widgets one under another.</p>`}`;
     const charts = ["serialChartWidget", "pieChartWidget"].includes(w.type);
-    return [["data", "Data"], ["look", charts ? "Chart" : "Appearance"], ["series", "Series"], ["general", "General"], ["actions", "Actions"], ["layout", "Layout"]]
+    // ArcGIS's order (driven 2026-12-16): Data, Chart, Category axis, Value axis, Guides, Series, General, Actions, Accessibility.
+    return [["data", "Data"], ["look", charts ? "Chart" : "Appearance"], ["catAxis", "Category axis"], ["valAxis", "Value axis"], ["guides", "Guides"],
+      ["series", "Series"], ["general", "General"], ["actions", "Actions"], ["access", "Accessibility"], ["layout", "Layout"]]
       .filter(([k]) => sec[k].trim()).map(([key, title]) => ({ key, title, html: sec[key] }));
   }
 
 
   /** Bars or a line, as a select's options. */
-  function kindOptions(kind) {
-    return `<option value="bar"${kind === "bar" ? " selected" : ""}>Bars</option><option value="line"${kind === "line" ? " selected" : ""}>A line</option>`;
-  }
+  const KINDS = [["bar", "Bars"], ["line", "Line"]];
 
   /**
    * A serial chart's data and series (ADR-320 §13). Bars or lines: the two series types the current family writes.
@@ -1118,6 +1416,308 @@
    * §12). Categories come from grouped values — split into a series per value of a second field, or not — or from
    * each feature, with a series per number field: the two ways the corpus's charts with several series are made.
    */
+  /**
+   * A choice of a few, drawn as one row of buttons as ArcGIS draws it (a radio group to a screen reader): `options` is
+   * `[value, label]`. Each input carries `data-*` from `attrs`, so one listener reads any of them.
+   */
+  function segmented(id, legend, options, value, attrs = "") {
+    return `<fieldset class="ddSeg" id="${id}"><legend>${h(legend)}</legend><div class="ddSegRow">${options.map(([v, l], i) =>
+      `<label><input type="radio" name="${id}" id="${id}-${i}" value="${h(v)}"${String(v) === String(value) ? " checked" : ""} ${attrs}><span>${h(l)}</span></label>`).join("")}</div></fieldset>`;
+  }
+
+  /** An on/off setting, drawn as a switch (a checkbox with role switch). */
+  function toggle(id, label, checked, attrs = "") {
+    return `<label class="ddSwitch" for="${id}"><span>${h(label)}</span><input type="checkbox" role="switch" id="${id}"${checked ? " checked" : ""} ${attrs}></label>`;
+  }
+
+  /** A serial chart axis's settings (ADR-356), as ArcGIS's Category axis and Value axis sections list them. */
+  function axisFields(index, a) {
+    const k = index === 0 ? "Cat" : "Val";
+    const at = prop => `data-axis="${index}" data-prop="${prop}"`;
+    const number = (prop, label, value, placeholder, hint = "") => `<div class="field"><label for="dd${k}${prop}">${h(label)}</label><input id="dd${k}${prop}" type="number" ${at(prop)} value="${value === null || value === undefined ? "" : h(value)}" placeholder="${h(placeholder)}"${hint ? ` aria-describedby="dd${k}${prop}Hint"` : ""}>${hint ? `<p class="hint" id="dd${k}${prop}Hint">${h(hint)}</p>` : ""}</div>`;
+    return `<div class="field"><label for="dd${k}title">Title</label><input id="dd${k}title" type="text" maxlength="120" ${at("title")} value="${h(a.title)}"></div>
+      ${index === 1 ? segmented(`dd${k}angle`, "Title orientation", [["270", "Up"], ["90", "Down"]], a.titleAngle === 90 ? "90" : "270", at("angle")) : ""}
+      ${number("titleSize", "Title size (px)", a.titleSize, "Default")}
+      ${index === 1 ? `${number("minimum", "Minimum value", a.minimum, "Automatic")}${number("maximum", "Maximum value", a.maximum, "Automatic", "Leave empty for the data to set it. A bar past a bound is cut at the edge.")}
+        ${toggle(`dd${k}integers`, "Integers only", a.integers, at("integers"))}` : ""}
+      ${toggle(`dd${k}labels`, "Labels", a.labels, `${at("labels")} aria-label="${index === 0 ? "Category axis labels" : "Value axis labels"}"`)}
+      ${toggle(`dd${k}grid`, "Grid lines", a.grid, `${at("grid")} aria-label="${index === 0 ? "Category axis grid lines" : "Value axis grid lines"}"`)}`;
+  }
+
+  /**
+   * The value axis's guides (ADR-356): each a line at a value or a band between two, as ArcGIS writes them in the current
+   * family (driven 2026-12-16): `start`, `end` for a range, `label.text` and its side, `name` (the hover text),
+   * `above`, and the line's colour and width in `style`.
+   */
+  function guidesField(w) {
+    // Read without writing: opening the dialog must not give the chart axes it did not have.
+    const cfgAxes = w.chartConfig && typeof w.chartConfig === "object" ? w.chartConfig.axes : null;
+    const list = w.chartConfig && typeof w.chartConfig === "object"
+      ? ((Array.isArray(cfgAxes) && cfgAxes[1] && Array.isArray(cfgAxes[1].guides)) ? cfgAxes[1].guides : [])
+      : (Array.isArray(w.guides) ? w.guides : []).map(g => ({ start: g.value, end: g.toValue, label: { text: g.label || "" },
+        style: { color: g.lineColor }, above: g.above, name: g.balloonText || "" }));
+    const rows = list.map((g, i) => {
+      const range = g.end !== undefined && g.end !== null;
+      const colour = Array.isArray(g.style && g.style.color) ? "#" + g.style.color.slice(0, 3).map(x => Number(x).toString(16).padStart(2, "0")).join("") : "#d6d6d6";
+      const at = prop => `data-guide="${i}" data-prop="${prop}"`;
+      return `<fieldset class="ddGuide"><legend>Guide ${i + 1}</legend>
+        ${segmented(`ddGuideType-${i}`, "Type", [["single", "Single"], ["range", "Range"]], range ? "range" : "single", at("type"))}
+        <div class="row"><div class="field"><label for="ddGuideStart-${i}">${range ? "From" : "Value"}</label><input id="ddGuideStart-${i}" type="number" ${at("start")} value="${h(g.start ?? "")}"></div>
+        ${range ? `<div class="field"><label for="ddGuideEnd-${i}">To</label><input id="ddGuideEnd-${i}" type="number" ${at("end")} value="${h(g.end ?? "")}"></div>` : ""}</div>
+        <div class="field"><label for="ddGuideLabel-${i}">Label</label><input id="ddGuideLabel-${i}" type="text" maxlength="120" ${at("label")} value="${h((g.label && g.label.text) || "")}"></div>
+        <div class="field"><label for="ddGuideHover-${i}">Hover text</label><input id="ddGuideHover-${i}" type="text" maxlength="120" ${at("name")} value="${h(g.name || "")}"></div>
+        ${segmented(`ddGuideSide-${i}`, "Position", [["left", "Left"], ["right", "Right"]], g.label && g.label.horizontalAlignment === "right" ? "right" : "left", at("side"))}
+        ${segmented(`ddGuideAbove-${i}`, "Display", [["back", "Back"], ["front", "Front"]], g.above === true ? "front" : "back", at("above"))}
+        <div class="row"><div class="field"><label for="ddGuideColour-${i}">Line colour</label><input id="ddGuideColour-${i}" type="color" ${at("colour")} value="${colour}"></div>
+        <div class="field"><label for="ddGuideWidth-${i}">Line thickness</label><input id="ddGuideWidth-${i}" type="number" min="1" max="10" ${at("width")} value="${h((g.style && g.style.width) || 2)}"></div></div>
+        <button type="button" class="danger" data-guide-remove="${i}">Remove guide ${i + 1}</button></fieldset>`;
+    }).join("");
+    return `${rows || `<p class="hint">No guides. A guide marks a value, such as a target, across the chart.</p>`}
+      <button type="button" id="ddGuideAdd">Add a value guide</button>`;
+  }
+
+  // The dataset's filter (ADR-356). ArcGIS writes it as alternatives (an OR group) of conditions that must all hold
+  // (AND groups) — every one of the 1,659 dataset filters of the 2026-12-16 corpus has that shape, 1,172 of them one
+  // group of one rule. The operators offered are the ones the corpus uses, by the field's kind.
+  const FILTER_OPS = {
+    text: [["equal", "is"], ["not_equal", "is not"], ["is_in", "is one of"], ["contains", "contains"], ["not_contains", "does not contain"],
+      ["begins_with", "starts with"], ["is_not_null", "has a value"], ["is_null", "has no value"]],
+    number: [["equal", "="], ["not_equal", "≠"], ["greater", ">"], ["greater_or_equal", "≥"], ["less", "<"], ["less_or_equal", "≤"],
+      ["is_not_null", "has a value"], ["is_null", "has no value"]],
+    date: [["is_on", "is in"], ["is_within_last", "in the last"], ["is_not_null", "has a value"], ["is_null", "has no value"]],
+  };
+  const FILTER_PERIODS = [["today", "Today"], ["yesterday", "Yesterday"], ["thisWeek", "This week"], ["lastWeek", "Last week"],
+    ["thisMonth", "This month"], ["lastMonth", "Last month"], ["thisYear", "This year"], ["lastYear", "Last year"]];
+  const FILTER_UNITS = [["hour", "hours"], ["day", "days"], ["week", "weeks"], ["month", "months"], ["year", "years"]];
+  const fieldKind = type => /Date|Timestamp/.test(type || "") ? "date" : /Integer|Double|Single|OID|Float|Long|Small|Big/i.test(type || "") ? "number" : "text";
+
+  /** The filter's groups, read without writing: a rule found outside the two levels is kept and shown as written. */
+  function filterGroups(ds) {
+    const f = ds && ds.filter;
+    if (!f || f.type !== "filterGroup" || !Array.isArray(f.rules)) return [];
+    if (f.condition === "AND" && f.rules.every(r => r && r.type === "filterRule")) return [f.rules];
+    return f.rules.map(g => g && g.type === "filterGroup" && Array.isArray(g.rules) ? g.rules : [g]);
+  }
+
+  function filterField(main, fields) {
+    const groups = filterGroups(main);
+    const usable = fields.filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
+    const ruleRow = (r, gi, ri) => {
+      const id = `ddFlt-${gi}-${ri}`;
+      const at = prop => `data-flt="${gi}.${ri}" data-prop="${prop}"`;
+      const remove = `<button type="button" class="ddIcon" data-flt-remove="${gi}.${ri}" aria-label="Remove condition ${ri + 1}${groups.length > 1 ? ` of alternative ${gi + 1}` : ""}">×</button>`;
+      const name = r && r.field && r.field.name;
+      const f = usable.find(x => x.name === name);
+      const kind = fieldKind((f && f.type) || (r && r.field && r.field.type));
+      const ops = FILTER_OPS[kind];
+      const c = (r && r.constraint) || {};
+      if (!r || r.type !== "filterRule" || !f || !ops.some(([k]) => k === r.operator) || (kind === "date" && r.operator === "is_on" && c.type !== "period")) {
+        let said = "";
+        try { said = D.filterSql(r); } catch (e) { said = "a condition this designer cannot show"; }
+        return `<div class="ddFltRow ddFltKept"><span>${h(said)}</span><span class="hint">Kept as written.</span>${remove}</div>`;
+      }
+      const label = `condition ${ri + 1}${groups.length > 1 ? ` of alternative ${gi + 1}` : ""}`;
+      let value = "";
+      if (r.operator === "is_on") {
+        value = `<select id="${id}-value" ${at("period")} aria-label="Period, ${label}">${FILTER_PERIODS.map(([k, l]) => `<option value="${k}"${c.value === k ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+      } else if (r.operator === "is_within_last") {
+        value = `<input id="${id}-value" type="number" min="1" ${at("count")} value="${h(c.value ?? 7)}" aria-label="How many, ${label}">
+          <select id="${id}-unit" ${at("unit")} aria-label="Unit, ${label}">${FILTER_UNITS.map(([k, l]) => `<option value="${k}"${(c.unit === k || (c.unit === "d" && k === "day")) ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+      } else if (r.operator === "is_in") {
+        value = `<input id="${id}-value" type="text" ${at("values")} value="${h((Array.isArray(c.values) ? c.values : []).join(", "))}" aria-label="Values separated by commas, ${label}" placeholder="a, b, c">`;
+      } else if (!/null$/.test(r.operator)) {
+        value = `<input id="${id}-value" type="${kind === "number" ? "number" : "text"}" ${at("value")} value="${h(c.value ?? "")}" aria-label="Value, ${label}">`;
+      }
+      return `<div class="ddFltRow">
+        <select id="${id}-field" ${at("field")} aria-label="Field, ${label}">${usable.map(x => `<option value="${h(x.name)}"${x.name === name ? " selected" : ""}>${h(x.alias || x.name)}</option>`).join("")}</select>
+        <select id="${id}-op" ${at("operator")} aria-label="Operator, ${label}">${ops.map(([k, l]) => `<option value="${k}"${r.operator === k ? " selected" : ""}>${h(l)}</option>`).join("")}</select>
+        ${value}${remove}</div>`;
+    };
+    const body = groups.map((rules, gi) => `<fieldset class="ddClause"><legend>${gi === 0 ? "Features where all of these hold" : "Or where all of these hold"}</legend>
+      ${rules.map((r, ri) => ruleRow(r, gi, ri)).join("")}
+      <button type="button" data-flt-add="${gi}"${groups.length > 1 ? ` aria-label="Add a condition to alternative ${gi + 1}"` : ""}>Add a condition</button></fieldset>`).join("");
+    if (!groups.length) return `<div class="ddRowLine ddFilter"><span id="ddFilterT">Filter</span><button type="button" id="ddFltAdd" aria-label="Add a filter">+ Filter</button></div>`;
+    return `<div class="ddFilter" role="group" aria-labelledby="ddFilterT"><div class="ddRowLine"><span id="ddFilterT">Filter</span><button type="button" id="ddFltAdd" aria-label="Add an alternative (or)">+ Or</button></div>
+      ${body}</div>`;
+  }
+
+  /** The filter written back in ArcGIS's shape: an OR group of AND groups; no groups, no filter. */
+  function writeFilter(main, groups) {
+    const kept = groups.map(rules => rules.filter(Boolean)).filter(rules => rules.length);
+    if (!kept.length) { delete main.filter; return; }
+    main.filter = { type: "filterGroup", condition: "OR", rules: kept.map(rules => ({ type: "filterGroup", condition: "AND", rules })) };
+  }
+
+  /** A new condition: the first field's, holding for every feature until it is given a value. */
+  function newRule(fields) {
+    const f = fields.find(x => !/OID|GlobalID|GUID/.test(x.type) && !/^(objectid|globalid|fid)$/i.test(x.name)) || fields[0];
+    return { type: "filterRule", field: { name: f.name, type: f.type }, operator: "is_not_null", constraint: { type: "nil" } };
+  }
+
+  /** The constraint an operator takes, with what can be kept from the one before. */
+  function constraintFor(op, kind, old) {
+    if (/null$/.test(op)) return { type: "nil" };
+    if (op === "is_on") return { type: "period", value: old && old.type === "period" ? old.value : "today" };
+    if (op === "is_within_last") return { type: "relativeDate", unit: old && old.type === "relativeDate" ? old.unit : "day", value: old && old.type === "relativeDate" ? old.value : 7 };
+    if (op === "is_in") return { type: "values", values: old && old.type === "value" && old.value !== undefined && old.value !== "" ? [old.value] : old && Array.isArray(old.values) ? old.values : [] };
+    return { type: "value", value: old && old.type === "value" ? old.value : old && Array.isArray(old.values) && old.values.length ? old.values[0] : (kind === "number" ? 0 : "") };
+  }
+
+  function wireFilter(panel, w, edit) {
+    const main = (w && w.datasets || []).find(d => d.name === "main");
+    if (!main || !panel.querySelector(".ddFilter")) return;
+    const groups = () => filterGroups(main).map(rules => rules.slice());
+    $("ddFltAdd")?.addEventListener("click", async () => {
+      const fields = (await fieldsOf(main.dataSource)).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
+      if (!fields.length) return;
+      const g = groups();
+      g.push([newRule(fields)]);
+      writeFilter(main, g);
+      edit(g.length === 1 ? "filter added" : "alternative added");
+      draw().then(() => $(`ddFlt-${g.length - 1}-0-field`)?.focus());
+    });
+    for (const b of panel.querySelectorAll("[data-flt-add]")) b.addEventListener("click", async () => {
+      const fields = (await fieldsOf(main.dataSource)).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
+      const gi = Number(b.dataset.fltAdd);
+      const g = groups();
+      g[gi].push(newRule(fields));
+      writeFilter(main, g);
+      edit("condition added");
+      draw().then(() => $(`ddFlt-${gi}-${g[gi].length - 1}-field`)?.focus());
+    });
+    for (const b of panel.querySelectorAll("[data-flt-remove]")) b.addEventListener("click", () => {
+      const [gi, ri] = b.dataset.fltRemove.split(".").map(Number);
+      const g = groups();
+      g[gi].splice(ri, 1);
+      writeFilter(main, g);
+      edit("condition removed");
+      draw().then(() => ($(`ddFlt-${gi}-${Math.max(0, ri - 1)}-field`) || $("ddFltAdd"))?.focus());
+    });
+    // One listener on each control: wire() runs on every draw, so a listener on the panel would pile up.
+    for (const el of panel.querySelectorAll("[data-flt]")) el.addEventListener("change", async () => {
+      const [gi, ri] = el.dataset.flt.split(".").map(Number);
+      const g = groups();
+      const r = JSON.parse(JSON.stringify(g[gi][ri]));
+      const prop = el.dataset.prop;
+      const v = el.value;
+      let redraw = false;
+      if (prop === "field") {
+        const f = (await fieldsOf(main.dataSource)).find(x => x.name === v);
+        const before = fieldKind(r.field && r.field.type);
+        r.field = { name: v, type: f ? f.type : (r.field && r.field.type) };
+        if (fieldKind(r.field.type) !== before) { r.operator = "is_not_null"; r.constraint = { type: "nil" }; }
+        redraw = true;
+      } else if (prop === "operator") {
+        r.operator = v;
+        r.constraint = constraintFor(v, fieldKind(r.field && r.field.type), r.constraint);
+        redraw = true;
+      } else if (prop === "value") {
+        r.constraint = { type: "value", value: fieldKind(r.field && r.field.type) === "number" ? (v === "" ? null : Number(v)) : v };
+      } else if (prop === "values") {
+        const kind = fieldKind(r.field && r.field.type);
+        r.constraint = { type: "values", values: v.split(",").map(x => x.trim()).filter(x => x !== "").map(x => kind === "number" ? Number(x) : x) };
+      } else if (prop === "period") {
+        r.constraint = { type: "period", value: v };
+      } else if (prop === "count") {
+        r.constraint = { ...(r.constraint || {}), type: "relativeDate", value: Math.max(1, Number(v) || 1) };
+      } else if (prop === "unit") {
+        r.constraint = { ...(r.constraint || {}), type: "relativeDate", unit: v };
+      }
+      g[gi][ri] = r;
+      writeFilter(main, g);
+      edit("filter changed");
+      if (redraw) draw();
+    });
+  }
+
+  /** The axis a setting writes to, made in ArcGIS's shape when the chart has none yet (ADR-356). */
+  function axisOf(w, index) {
+    if (!w.chartConfig || typeof w.chartConfig !== "object") {
+      const key = index === 0 ? "categoryAxis" : "valueAxis";
+      return { classic: true, axis: (w[key] = w[key] && typeof w[key] === "object" ? w[key] : {}) };
+    }
+    const axes = w.chartConfig.axes = Array.isArray(w.chartConfig.axes) ? w.chartConfig.axes : [];
+    for (let i = axes.length; i < 2; i++) {
+      axes.push({ type: "chartAxis", visible: true, title: { ...TEXT("bold"), content: { ...TEXT("bold").content, angle: i === 1 ? 270 : 0, text: "" } },
+        valueFormat: i === 0 ? { type: "category", characterLimit: 11 } : { type: "number", intlOptions: { style: "decimal", notation: "standard", minimumFractionDigits: 0, maximumFractionDigits: 1 } },
+        lineSymbol: { type: "esriSLS", style: "esriSLSSolid", width: 1 }, labels: TEXT("normal"),
+        grid: { type: "esriSLS", style: "esriSLSSolid", width: 1 }, guides: [] });
+    }
+    return { classic: false, axis: axes[index] };
+  }
+
+  /** The value axis's guides, in the current family's shape; a classic chart's are read as such too. */
+  function guidesOf(w) {
+    if (w.chartConfig && typeof w.chartConfig === "object") {
+      const { axis } = axisOf(w, 1);
+      return (axis.guides = Array.isArray(axis.guides) ? axis.guides : []);
+    }
+    return (w.guides = Array.isArray(w.guides) ? w.guides : []).map(g => ({ start: g.value, end: g.toValue, label: { text: g.label || "" },
+      style: { color: g.lineColor }, above: g.above, name: g.balloonText || "" }));
+  }
+
+  /** One axis setting written (ADR-356): `prop` from the form, both families. */
+  function setAxis(w, index, prop, value) {
+    const { classic, axis } = axisOf(w, index);
+    const num = v => (v === "" || v === null || !Number.isFinite(Number(v)) ? null : Number(v));
+    if (classic) {
+      const map = { title: "title", titleSize: "titleFontSize", angle: "titleRotation", minimum: "minimum", maximum: "maximum", integers: "integersOnly", labels: "labelsEnabled" };
+      if (prop === "grid") { axis.gridAlpha = value ? 0.15 : 0; return; }
+      const key = map[prop];
+      if (!key) return;
+      const v = ["titleSize", "angle", "minimum", "maximum"].includes(prop) ? num(value) : value;
+      if (v === null) delete axis[key]; else axis[key] = v;
+      return;
+    }
+    const title = axis.title = axis.title && typeof axis.title === "object" ? axis.title : { ...TEXT("bold") };
+    title.content = title.content && typeof title.content === "object" ? title.content : { ...TEXT("bold").content };
+    title.content.font = title.content.font && typeof title.content.font === "object" ? title.content.font : { family: "inherit", style: "normal", weight: "bold" };
+    if (prop === "title") { title.visible = true; title.content.text = value; }
+    else if (prop === "titleSize") { if (num(value) === null) delete title.content.font.size; else title.content.font.size = num(value); }
+    else if (prop === "angle") title.content.angle = Number(value) === 90 ? 90 : 270;
+    else if (prop === "minimum" || prop === "maximum") { if (num(value) === null) delete axis[prop]; else axis[prop] = num(value); }
+    else if (prop === "integers") axis.integerOnlyValues = !!value;
+    else if (prop === "labels") { axis.labels = axis.labels && typeof axis.labels === "object" ? axis.labels : TEXT("normal"); axis.labels.visible = !!value; }
+    else if (prop === "grid") axis.grid = value ? { type: "esriSLS", style: "esriSLSSolid", width: 1 } : { type: "esriSLS", style: "esriSLSSolid", width: 0 };
+  }
+
+  /** One guide setting written (ADR-356). A classic chart's guides are kept in its own keys. */
+  function setGuide(w, i, prop, value) {
+    const current = !!(w.chartConfig && typeof w.chartConfig === "object");
+    const list = current ? guidesOf(w) : (w.guides = Array.isArray(w.guides) ? w.guides : []);
+    const g = list[i];
+    if (!g) return;
+    const num = v => (v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+    const rgb = hex => [1, 3, 5].map(o => parseInt(String(hex).slice(o, o + 2), 16) || 0);
+    if (!current) {
+      if (prop === "start") g.value = num(value);
+      else if (prop === "end") g.toValue = num(value);
+      else if (prop === "type") { if (value === "range") g.toValue = g.toValue ?? g.value; else delete g.toValue; }
+      else if (prop === "label") g.label = value;
+      else if (prop === "name") g.balloonText = value;
+      else if (prop === "side") g.position = value;
+      else if (prop === "above") g.above = value === "front";
+      else if (prop === "colour") { g.lineColor = value; g.color = value; }
+      else if (prop === "width") g.lineThickness = Math.max(1, Math.min(10, num(value) || 1));
+      return;
+    }
+    g.style = g.style && typeof g.style === "object" ? g.style : { type: "esriSLS", style: "esriSLSSolid", color: [214, 214, 214, 255], width: 3 };
+    g.label = g.label && typeof g.label === "object" ? g.label : { type: "esriTS", angle: 0, font: { family: "inherit", style: "normal", weight: "normal" }, text: "" };
+    if (prop === "start") g.start = num(value);
+    else if (prop === "end") g.end = num(value);
+    // A range is a band (INFERRED, ADR-356: only a single guide was driven): its style a fill, its colour half clear.
+    else if (prop === "type") {
+      if (value === "range") { g.end = g.end ?? g.start; g.style = { type: "esriSFS", style: "esriSFSSolid", color: [...(g.style.color || [214, 214, 214]).slice(0, 3), 128] }; }
+      else { delete g.end; g.style = { type: "esriSLS", style: "esriSLSSolid", color: [...(g.style.color || [214, 214, 214]).slice(0, 3), 255], width: 3 }; }
+    }
+    else if (prop === "label") g.label.text = value;
+    else if (prop === "name") g.name = value;
+    else if (prop === "side") g.label.horizontalAlignment = value === "right" ? "right" : "left";
+    else if (prop === "above") g.above = value === "front";
+    else if (prop === "colour") g.style.color = [...rgb(value), g.style.type === "esriSFS" ? 128 : 255];
+    else if (prop === "width") g.style.width = Math.max(1, Math.min(10, num(value) || 1));
+  }
+
   function chartForm(w, fields, fieldOptions, identifier, stat) {
     const mode = D.chartMode(w);
     if (mode === "fields") {
@@ -1128,8 +1728,7 @@
     const series = (w.chartConfig && w.chartConfig.series) || [];
     let series_ = "";
     let chart = "";
-    let html = `<div class="field"><label for="ddChartMode">Categories from</label><select id="ddChartMode" aria-describedby="ddChartModeHint">
-        <option value="grouped"${features ? "" : " selected"}>Grouped values</option><option value="features"${features ? " selected" : ""}>Each feature</option></select>
+    let html = `<div class="field">${segmented("ddChartMode", "Categories from", [["grouped", "Grouped values"], ["features", "Features"]], features ? "features" : "grouped", 'aria-describedby="ddChartModeHint"')}
       <p class="hint" id="ddChartModeHint">${features ? "Each feature is a category; each series draws one of its number fields." : "Each value of a field is a category, with a statistic of its features."}</p></div>`;
     if (!features) {
       const category = (main.groupByFields || [])[0] || "";
@@ -1141,7 +1740,7 @@
         <div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, category)}</select></div>
         <div class="field"><label for="ddSplit">Split into series by</label><select id="ddSplit" aria-describedby="ddSplitHint"><option value="">No split: one series</option>${splitChoices.map(f => `<option value="${h(f.name)}"${f.name === split ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
           <p class="hint" id="ddSplitHint">${split ? `A series for each value of this field, up to ${D.MAX_SPLIT_SERIES}. A value added to the layer later is drawn in grey.` : "Each value of the field you choose becomes a series of its own, in its own colour."}</p></div>`;
-      series_ = `<div class="field"><label for="ddSeriesKind">Drawn as</label><select id="ddSeriesKind">${kindOptions(kind)}</select></div>`;
+      series_ = `<div class="field">${segmented("ddSeriesKind", "Drawn as", KINDS, kind === "line" ? "line" : "bar")}</div>`;
     } else {
       const category = (series[0] && series[0].x) || String((main.orderByFields || [])[0] || "").split(" ")[0];
       const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !identifier(f));
@@ -1155,7 +1754,7 @@
         series_ += `<div class="ddSeries" role="group" aria-labelledby="ddSerHead-${i}"><p class="ddSeriesHead" id="ddSerHead-${i}">Series ${i + 1}</p>
           <div class="row"><div class="field"><label for="ddSerField-${i}">Field</label><select id="ddSerField-${i}" data-ser-field="${i}">${numeric.map(f => `<option value="${h(f.name)}"${f.name === x.field ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
           <div class="field"><label for="ddSerName-${i}">Name</label><input id="ddSerName-${i}" data-ser-name="${i}" type="text" maxlength="120" value="${h(x.name)}"></div>
-          <div class="field"><label for="ddSerKind-${i}">Drawn as</label><select id="ddSerKind-${i}" data-ser-kind="${i}">${kindOptions(x.kind)}</select></div></div>
+          <div class="field">${segmented(`ddSerKind-${i}`, "Drawn as", KINDS, x.kind === "line" ? "line" : "bar", `data-ser-kind="${i}"`)}</div></div>
           ${count > 1 ? `<button type="button" id="ddSerRemove-${i}" data-ser-remove="${i}" aria-label="Remove series ${i + 1}, ${h(label)}">Remove</button>` : ""}</div>`;
       });
       series_ += `<button type="button" id="ddSerAdd"${numeric.length && !full ? "" : " disabled"}${full ? ` aria-describedby="ddSerFull"` : ""}>Add a series</button>
@@ -1163,7 +1762,7 @@
     }
     if (D.stackable(w)) {
       const stacking = D.stackingOf(w);
-      chart = `<div class="field"><label for="ddStack">Series are drawn</label><select id="ddStack">${[["sideBySide", "Side by side"], ["stacked", "Stacked"], ["stacked100", "Stacked to 100%"]].map(([k, l]) => `<option value="${k}"${stacking === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+      chart = `<div class="field">${segmented("ddStack", "Series are drawn", [["sideBySide", "Side by side"], ["stacked", "Stacked"], ["stacked100", "Stacked 100%"]], stacking)}</div>`;
     }
     return { data: html, series: series_, chart };
   }
@@ -1306,11 +1905,19 @@
     const current = source ? D.sourceKey(source) : "";
     const itemId = source && source.type !== "layerDataSource" ? source.itemId : "";
     let layerSelect = "";
+    let named = "";
     if (itemId) {
       const layers = await layersOfItem(itemId).catch(() => []);
+      const svc = (services || []).find(x => x.id === itemId);
+      const lyr = layers.find(l => Number(l.id) === Number(source.layerId));
+      named = svc ? (layers.length > 1 && lyr ? `${svc.title} — ${lyr.name}` : svc.title) : (lyr ? lyr.name : "");
       layerSelect = `<div class="field"><label for="ddLayer">Layer</label><select id="ddLayer">${layers.map(l => `<option value="${l.id}"${Number(source.layerId) === Number(l.id) ? " selected" : ""}>${h(l.name)}</option>`).join("")}</select></div>`;
     }
-    return `<div class="field"><label for="ddSource">Data</label><select id="ddSource"><option value="">Choose a layer</option>
+    if (!itemId && source) {
+      const m = maps.find(x => current === `map:${x.webmapId}:${x.opId}` || current === `map:${x.mapId}:${x.opId}`);
+      named = m ? m.title : "";
+    }
+    const pick = `<div class="field"><label for="ddSource">Data</label><select id="ddSource"><option value="">Choose a layer</option>
       ${maps.length ? `<optgroup label="Layers of this dashboard's maps">${maps.map(m => {
         const key = `map:${m.webmapId}:${m.opId}`;
         const on = current === key || current === `map:${m.mapId}:${m.opId}`;
@@ -1318,6 +1925,8 @@
       }).join("")}</optgroup>` : ""}
       <optgroup label="Feature layers">${(services || []).map(s => `<option value="${h(`item|${s.id}`)}"${s.id === itemId ? " selected" : ""}>${h(s.title)}</option>`).join("")}</optgroup>
       </select></div>${layerSelect}`;
+    if (!named || sourceOpen) return pick;
+    return `<div class="ddRowLine"><span>Layer: <strong>${h(named)}</strong></span><button type="button" id="ddSourceChange" aria-label="Change the layer, ${h(named)}">Change</button></div>`;
   }
 
   /** What a selection here filters: the other widgets' datasets and the maps' layers, with a field for number and date selectors. */
@@ -1402,9 +2011,11 @@
 
     on("ddName", "change", e => { w.name = e.target.value.trim() || w.name; edit("changed"); draw(); });
     on("ddCaption", "change", e => { const t = e.target.value.trim(); w.caption = t ? `<h3>${h(t)}</h3>` : ""; edit("changed"); });
+    on("ddSourceChange", "click", () => { sourceOpen = true; draw().then(() => $("ddSource")?.focus()); });
     on("ddSource", "change", async e => {
       const v = e.target.value;
       if (!v) return;
+      sourceOpen = false;
       const [kind, a, b] = v.split("|");
       let source;
       if (kind === "map") source = { type: "layerDataSource", itemId: a, layerId: b };
@@ -1417,13 +2028,14 @@
       changed(["serialChartWidget", "pieChartWidget"].includes(w.type) && !main.groupByFields.length
         ? `${w.name}: data changed. Choose a category field: no text field of this layer has between 2 and 25 values. Not saved yet.`
         : `${w.name}: data changed. Not saved yet.`);
-      draw();
+      draw().then(() => $("ddSourceChange")?.focus());
     });
     on("ddLayer", "change", async e => {
       const main = w.datasets.find(d => d.name === "main");
       await setSource(w, { ...main.dataSource, layerId: Number(e.target.value) });
+      sourceOpen = false;
       edit("layer changed");
-      draw();
+      draw().then(() => $("ddSourceChange")?.focus());
     });
     on("ddStat", "change", e => { statOf(w).statisticType = e.target.value; if (e.target.value === "count") statOf(w).onStatisticField = statOf(w).onStatisticField || "OBJECTID"; nameStat(w); edit("changed"); draw(); });
     on("ddStatField", "change", e => { statOf(w).onStatisticField = e.target.value; nameStat(w); edit("changed"); });
@@ -1453,7 +2065,20 @@
       edit("changed");
     });
     on("ddText", "change", e => { w.text = e.target.value; edit("changed"); });
-    on("ddOrder", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.orderByFields = e.target.value ? [`${e.target.value} asc`] : []; edit("changed"); });
+    on("ddOrder", "change", e => {
+      const main = w.datasets.find(d => d.name === "main");
+      const dir = String((main.orderByFields || [])[0] || "").split(" ")[1] || "asc";
+      main.orderByFields = e.target.value ? [`${e.target.value} ${dir}`] : [];
+      edit("changed");
+      draw();
+    });
+    on("ddOrderDir", "change", e => {
+      const main = w.datasets.find(d => d.name === "main");
+      const name = String((main.orderByFields || [])[0] || "").split(" ")[0];
+      if (name) main.orderByFields = [`${name} ${e.target.value}`];
+      edit(e.target.value === "desc" ? "sorted descending" : "sorted ascending");
+    });
+    wireFilter(panel, w, edit);
     on("ddMax", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.maxFeatures = Math.max(1, Math.min(50000, Number(e.target.value) || 100)); edit("changed"); });
     panel.querySelectorAll("[data-col]").forEach(c => c.addEventListener("change", () => {
       const cols = [...panel.querySelectorAll("[data-col]:checked")].map(x => x.dataset.col);
@@ -1474,7 +2099,16 @@
       } else w.actionMode = e.target.value === "multiple" ? "multiSelection" : "monoSelection";
       edit("changed");
     });
-    on("ddNumKind", "change", e => { w.selectionType = e.target.value; w.operator = "equal"; if (e.target.value === "single") w.secondDefault = null; edit("changed"); draw(); });
+    on("ddNumKind", "change", e => {
+      const stash = config ? (config.stash = config.stash || {}) : {};
+      if (!stash.num) stash.num = { selectionType: w.selectionType, operator: w.operator, secondDefault: w.secondDefault };
+      w.selectionType = e.target.value;
+      const back = (stash.num.selectionType || "range") === e.target.value;
+      w.operator = back ? stash.num.operator || "equal" : "equal";
+      w.secondDefault = back ? stash.num.secondDefault ?? null : (e.target.value === "single" ? null : w.secondDefault);
+      edit("changed");
+      draw();
+    });
     on("ddNumOp", "change", e => { w.operator = e.target.value; edit("changed"); });
     on("ddNumShow", "change", e => { w.displayType = e.target.value; edit("changed"); });
     const num = v => (v === "" ? null : Number(v));
@@ -1484,7 +2118,11 @@
     on("ddNumFirst", "change", e => { w.firstDefault = num(e.target.value); edit("changed"); });
     on("ddNumSecond", "change", e => { w.secondDefault = num(e.target.value); edit("changed"); });
     on("ddDateKind", "change", e => {
-      if (e.target.value === "named") {
+      const stash = config ? (config.stash = config.stash || {}) : {};
+      if (w.definedOptions && !stash.named) stash.named = w.definedOptions;
+      if (e.target.value === "named" && stash.named) {
+        w.definedOptions = stash.named;
+      } else if (e.target.value === "named") {
         w.definedOptions = { type: "definedOptions", defaultSelection: "first", allowNone: true, noneLabel: "Any time", noneLabelPlacement: "last", displayType: "dropdown",
           namedFilters: DATE_PRESETS.map(([displayName, operator, constraint]) => ({ displayName,
             filter: { type: "filterGroup", condition: "OR", rules: [{ type: "filterGroup", condition: "AND", rules: [{ type: "filterRule", field: { name: "filterField", type: "date" }, operator, constraint }] }] } })) };
@@ -1516,7 +2154,7 @@
         D.groupedChart(w, group || "", countOf(fields), false);
         edit(group ? "categories are grouped values" : "categories are grouped values. Choose a category field");
       }
-      draw().then(() => $("ddChartMode")?.focus());
+      draw().then(() => $("ddChartMode")?.querySelector("input:checked")?.focus());
     });
     on("ddSplit", "change", async e => {
       const main = w.datasets.find(d => d.name === "main");
@@ -1592,6 +2230,40 @@
       writeFeatures(list);
       edit(`series ${list.length} added: ${next.alias || next.name}`);
       draw().then(() => $(`ddSerField-${list.length - 1}`)?.focus());
+    });
+    // Axes and guides (ADR-356): one listener for every field that names its axis or guide and its property.
+    panel.querySelectorAll("[data-axis]").forEach(el => el.addEventListener("change", () => {
+      const value = el.type === "checkbox" ? el.checked : el.value;
+      setAxis(w, Number(el.dataset.axis), el.dataset.prop, value);
+      edit(`${Number(el.dataset.axis) === 0 ? "category" : "value"} axis changed`);
+    }));
+    panel.querySelectorAll("[data-guide]").forEach(el => el.addEventListener("change", () => {
+      setGuide(w, Number(el.dataset.guide), el.dataset.prop, el.value);
+      edit(`guide ${Number(el.dataset.guide) + 1} changed`);
+      // The type changes which fields a guide has, so the form is drawn again around it.
+      if (el.dataset.prop === "type") draw().then(() => $(`ddGuideStart-${el.dataset.guide}`)?.focus());
+    }));
+    on("ddGuideAdd", "click", () => {
+      const current = !!(w.chartConfig && typeof w.chartConfig === "object");
+      const list = current ? guidesOf(w) : (w.guides = Array.isArray(w.guides) ? w.guides : []);
+      if (current) list.push({ type: "chartGuide", tooltipReverseColor: true, above: false, start: null, style: { type: "esriSLS", style: "esriSLSSolid", color: [214, 214, 214, 255], width: 3 },
+        label: { type: "esriTS", angle: 0, font: { family: "inherit", style: "normal", weight: "normal" }, text: "", horizontalAlignment: "left" }, name: "", visible: true });
+      else list.push({ value: null, label: "", lineColor: "#d6d6d6", lineThickness: 3, lineAlpha: 1, above: false, position: "left" });
+      edit(`guide ${list.length} added; give it a value`);
+      draw().then(() => $(`ddGuideStart-${list.length - 1}`)?.focus());
+    });
+    panel.querySelectorAll("[data-guide-remove]").forEach(b => b.addEventListener("click", () => {
+      const i = Number(b.dataset.guideRemove);
+      const current = !!(w.chartConfig && typeof w.chartConfig === "object");
+      const list = current ? guidesOf(w) : w.guides;
+      list.splice(i, 1);
+      edit(`guide ${i + 1} removed`);
+      draw().then(() => ($(`ddGuideStart-${Math.min(i, list.length - 1)}`) || $("ddGuideAdd"))?.focus());
+    }));
+    on("ddAccName", "change", e => {
+      const v = e.target.value.trim();
+      if (v) w.accessibleName = v; else delete w.accessibleName;
+      edit("accessible name changed");
     });
     on("ddCatShow", "change", e => {
       const v = e.target.value;

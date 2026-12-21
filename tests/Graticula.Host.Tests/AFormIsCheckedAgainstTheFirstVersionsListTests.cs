@@ -75,7 +75,7 @@ public sealed class AFormIsCheckedAgainstTheFirstVersionsListTests
     }
 
     [Theory]
-    [InlineData("rank renk", "ordering")]
+    [InlineData("background-audio", "background")]
     [InlineData("phonenumber", "phone number")]
     [InlineData("audit", "audit")]
     [InlineData("select_one_external renk", "external")]

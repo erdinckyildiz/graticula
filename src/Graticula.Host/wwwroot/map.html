@@ -45,6 +45,7 @@
 <!-- The remembered theme, set before the first paint exactly as the console sets it (ADR-187 step 4). -->
 <script src="session.js"></script>
 
+<link rel="stylesheet" href="fonts/plex.css">
 <style>
   /* TOKENS-FROM: console.css. Every --name here that console.css also declares is a copy of its :root (light) and
      :root[data-theme="dark"] value, made by hand because these pages are outside the console's stylesheet; the rest
@@ -57,8 +58,8 @@
     --alert: #a5342a; --alert-line: #edc4c0; --warn: #8a5a08;
     --lift: 0 1px 2px rgba(16, 24, 38, .05); --float: 0 8px 24px -12px rgba(16, 24, 38, .35);
     --round: 5px; --round-lg: 8px;
-    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", "IBM Plex Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;

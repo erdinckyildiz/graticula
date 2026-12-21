@@ -230,7 +230,7 @@ public sealed class FormFillCompatTests : IClassFixture<FormFillClientTests.Site
         await TypeAsync(input, "ist");
         Assert.Equal(["İstanbul"], await _site.EvalAsync<string[]>("Array.prototype.map.call(document.querySelectorAll('[data-name=sehir] [role=option]'), function (o) { return o.textContent; })") ?? []);
         Assert.Equal("true", await _site.EvalAsync<string>($"document.querySelector('{input}').getAttribute('aria-expanded')"));
-        Assert.Contains("1 choice", await _site.EvalAsync<string>("document.querySelector('[data-name=sehir] .combo-status').textContent") ?? "");
+        Assert.Contains("One choice", await _site.EvalAsync<string>("document.querySelector('[data-name=sehir] .combo-status').textContent") ?? "");
 
         // "i" finds the three that contain an i of either kind: İstanbul, İzmir, Iğdır, and Adana has none; Ankara none.
         await TypeAsync(input, "i");
@@ -259,7 +259,7 @@ public sealed class FormFillCompatTests : IClassFixture<FormFillClientTests.Site
         Assert.Equal("Ankara", await _site.EvalAsync<string>($"document.querySelector('{input}').value"));
         Assert.True(await _site.EvalAsync<bool>("document.querySelector('[data-name=sehir] ul').hidden"));
         Assert.True(await _site.EvalAsync<bool>($"document.activeElement === document.querySelector('{input}')"), "Choosing dropped the focus.");
-        Assert.Contains("selected", await _site.EvalAsync<string>("document.querySelector('[data-name=sehir] .combo-status').textContent") ?? "");
+        Assert.Contains("is chosen", await _site.EvalAsync<string>("document.querySelector('[data-name=sehir] .combo-status').textContent") ?? "");
 
         await _site.EvalAsync<bool>("document.getElementById('submit').click(); true");
         await _site.WaitAsync("!document.getElementById('done').hidden", "the confirmation");

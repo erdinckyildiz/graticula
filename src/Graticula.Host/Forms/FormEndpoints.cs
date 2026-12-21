@@ -154,7 +154,7 @@ public static partial class FormEndpoints
             .ConfigureAwait(false);
 
         context.Response.StatusCode = StatusCodes.Status201Created;
-        return Results.Json(new { id = made.Id, title, notices = Issues(check.Notices) }, statusCode: StatusCodes.Status201Created);
+        return Results.Json(new { id = made.Id, title, notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)) }, statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<IResult> ReadAsync(HttpContext context, string id, CancellationToken cancellation)
@@ -176,7 +176,7 @@ public static partial class FormEndpoints
             changedSincePublished = publication is not null
                 && await PublishedModelAsync(context, document.Id, cancellation).ConfigureAwait(false) is { } live && !live.SameAs(model),
             refusals = Issues(check.Refusals),
-            notices = Issues(check.Notices),
+            notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
             publication,
         });
     }
@@ -220,7 +220,7 @@ public static partial class FormEndpoints
         return Results.Json(new
         {
             id = document.Id,
-            notices = Issues(check.Notices),
+            notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
             changedSincePublished = published
                 && await PublishedModelAsync(context, document.Id, cancellation).ConfigureAwait(false) is { } live && !live.SameAs(model),
         });
@@ -252,11 +252,12 @@ public static partial class FormEndpoints
         {
             accepted = refusals.Count == 0,
             refusals = Issues(refusals),
-            notices = Issues(check.Notices),
+            notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
             plan = plan is null ? null : PlanJson(plan),
 
             // The form as the client fills it in, for the designer's preview — what form.json serves once it is saved.
-            form = refusals.Count == 0 && check.Definition is { } compiled ? FormCompiled.Json(compiled) : null,
+            form = refusals.Count == 0 && check.Definition is { } compiled
+                ? FormCompiled.Json(compiled, await GeocodersAsync(context, compiled, cancellation).ConfigureAwait(false)) : null,
         });
     }
 
@@ -1301,6 +1302,29 @@ public static partial class FormEndpoints
                 : Error(404, $"No form '{id}' that you can open. It may have been deleted, or it is not shared with you.");
         }
 
+        // <b>A viewer only views — owner decision 2026-12-19, ADR-362 §5.24.</b> A viewer (Authorize.IsViewer: the Viewer
+        // role or the Viewer user type) fills in only a form shared with everyone, as anybody may; any other form is not theirs to open,
+        // and the page says why rather than letting them fill it in to be refused at Submit. Its owner and an
+        // administrator still open it.
+        bool viewer = !current.Principal.IsAnonymous && Authorize.IsViewer(current.Authorization)
+            && !LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization);
+
+        if (viewer && document.Sharing != SharingScope.Public)
+        {
+            // reason: the page says this in the reader's language rather than show the English (ux review 53).
+            return Results.Json(new
+            {
+                error = new
+                {
+                    code = 403,
+                    message = "Your account may only view, so it fills in only forms shared with everyone. "
+                        + "To fill in this one, ask an administrator to change your account's role or user type.",
+                    details = Array.Empty<string>(),
+                    reason = "viewOnly",
+                },
+            }, statusCode: 403);
+        }
+
         // The published model when there is one — a draft saved since is not what the layers hold (§5.13). A form published
         // before the snapshot existed could not be changed after publishing, so its stored model is the published one.
         JsonNode? publication = await PublicationAsync(context, document.Id, cancellation).ConfigureAwait(false);
@@ -1313,8 +1337,9 @@ public static partial class FormEndpoints
             return Error(409, "The form cannot be filled in: it no longer passes its check.");
         }
 
-        // ADR-300 §5.1: the Inbox is for signed-in members; an anonymous caller is not told it exists.
-        if (current.Principal.IsAnonymous)
+        // ADR-300 §5.1: the Inbox is for signed-in members; an anonymous caller is not told it exists, nor, since §5.24, a
+        // viewer, who changes nothing.
+        if (current.Principal.IsAnonymous || viewer)
         {
             WithoutInbox(publication);
         }
@@ -1324,7 +1349,23 @@ public static partial class FormEndpoints
         string scripts = check.Definition.Scripts.Count == 0 ? "none"
             : document.Sharing == SharingScope.Public || current.Principal.IsAnonymous ? "refused" : "allowed";
 
-        return Results.Json(new { id = document.Id, title = document.Title, form = FormCompiled.Json(check.Definition), publication, scripts });
+        // ADR-362 §5.16: each address question's locator, for this person.
+        Dictionary<string, string?> geocoders = await GeocodersAsync(context, check.Definition, cancellation).ConfigureAwait(false);
+
+        // ADR-362 §5.29: who the form is shared with, for the embed API's rule on other sites. §5.27: whether this caller
+        // manages the form and so reads any of its records, for the thank-you's links to the answer just sent.
+        bool manages = !current.Principal.IsAnonymous && LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization);
+
+        return Results.Json(new
+        {
+            id = document.Id,
+            title = document.Title,
+            form = FormCompiled.Json(check.Definition, geocoders),
+            publication,
+            scripts,
+            sharing = document.Sharing.ToString().ToLowerInvariant(),
+            manages,
+        });
     }
 
     // ---------------------------------------------------------------------------------------------------------- helpers

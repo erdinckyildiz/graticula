@@ -16,6 +16,11 @@
 > decision (*"Kendi çalıştırıcımız, ArcGIS JSON'unu okur"*).** §3.3 — *kept, not run* — no longer holds for the
 > `Dashboard` type: Studio draws and designs a Dashboard item from its own JSON at `/studio/dashboard.html`. It still
 > holds for every other app type. *Added rather than rewritten.*
+>
+> **Reopened for Web Experience on 2026-12-16 by [ADR-361](ADR-361-studio-runs-and-builds-web-experiences.md), owner
+> decision (*"1"*, choosing our own runtime and builder over hosting the Developer Edition).** §3.3 no longer holds
+> for the `Web Experience` type either: Studio draws and builds one from its own JSON at `/studio/experience.html`.
+> *Added rather than rewritten.*
 
 ---
 

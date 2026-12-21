@@ -56,9 +56,14 @@ test("a default that is not one of the choices is ignored", () => {
   assert.equal(p.GraticulaI18n.lang, "en");
 });
 
-test("the reader's kept language comes before the organization's", () => {
-  // English kept: no words to load, so the page stays in this sandbox.
-  const p = page({ language: "tr", numbers: null }, { "graticula-lang": "en" });
+test("the organization's language comes before the one this browser kept (owner, 2026-12-16)", () => {
+  // English set by the organization: no words to load, so the page stays in this sandbox.
+  const p = page({ language: "en", numbers: null }, { "graticula-lang": "tr" });
+  assert.equal(p.GraticulaI18n.lang, "en");
+});
+
+test("left to each member, the language this browser kept is used", () => {
+  const p = page({ language: null, numbers: null }, { "graticula-lang": "en" });
   assert.equal(p.GraticulaI18n.lang, "en");
 });
 

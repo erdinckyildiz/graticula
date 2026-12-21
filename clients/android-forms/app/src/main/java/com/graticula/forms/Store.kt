@@ -1,0 +1,70 @@
+package com.graticula.forms
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+/**
+ * What the device keeps (ADR-363 §5.7): each form opened once, so it opens again with no signal, and each submission
+ * not yet sent (the Outbox) or sent (Sent), as files in the app's private storage.
+ */
+class Store(context: Context) {
+    private val root = context.filesDir
+    private val forms = File(root, "forms").apply { mkdirs() }
+    private val outbox = File(root, "outbox").apply { mkdirs() }
+    private val sent = File(root, "sent").apply { mkdirs() }
+    private val drafts = File(root, "drafts").apply { mkdirs() }
+
+    /** A submission being filled in, kept after every change, so neither a rotation nor the system closing the app loses it. */
+    fun saveDraft(name: String, json: JSONObject): Kept {
+        val f = File(drafts, "$name.json")
+        f.writeText(json.toString())
+        return Kept(f, json)
+    }
+    fun drafts(formId: String? = null) = list(drafts, formId).sortedByDescending { it.json.optLong("saved") }
+
+    fun keepForm(id: String, json: String) = File(forms, "$id.json").writeText(json)
+    fun form(id: String): String? = File(forms, "$id.json").takeIf { it.exists() }?.readText()
+
+    data class Kept(val file: File, val json: JSONObject) {
+        val formId get() = json.optString("formId")
+        val created get() = json.optLong("created")
+        val message get() = json.optString("message")
+    }
+
+    fun queue(record: JSONObject): Kept {
+        val f = File(outbox, UUID.randomUUID().toString() + ".json")
+        f.writeText(record.toString())
+        return Kept(f, record)
+    }
+
+    fun outbox(formId: String? = null) = list(outbox, formId)
+    fun sent(formId: String? = null) = list(sent, formId)
+
+    private fun list(dir: File, formId: String?) = (dir.listFiles() ?: emptyArray())
+        .mapNotNull { f -> runCatching { Kept(f, JSONObject(f.readText())) }.getOrNull() }
+        .filter { formId == null || it.formId == formId }
+        .sortedByDescending { it.created }
+
+    fun markSent(k: Kept) {
+        k.json.put("sentAt", System.currentTimeMillis()).remove("message")
+        k.json.optJSONArray("attachments")?.let { a -> for (i in 0 until a.length()) File(a.getJSONObject(i).optString("path")).delete() }
+        File(sent, k.file.name).writeText(k.json.toString())
+        k.file.delete()
+    }
+
+    fun save(k: Kept) { k.file.writeText(k.json.toString()) }
+
+    /** Where a photo or a signature waits until its submission is sent. */
+    val media = File(root, "media").apply { mkdirs() }
+
+    fun markFailed(k: Kept, message: String) {
+        k.json.put("message", message)
+        k.file.writeText(k.json.toString())
+    }
+
+    fun discard(k: Kept) { k.file.delete() }
+
+    fun clearAll() { listOf(forms, outbox, sent, drafts, media).forEach { d -> d.listFiles()?.forEach { it.delete() } } }
+}

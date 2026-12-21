@@ -4,7 +4,7 @@
   bir yapıdan bahsetmiştim"*, and asked whether dashboards should have the same, *"Evet, Forms ile birlikte"*.
   ADR-353.
 
-  /studio/forms and /studio/dashboards. A card opens the item's own page, where a form shows Survey123's tabs (Overview,
+  /studio/forms, /studio/dashboards and /studio/experiences (ADR-361). A card opens the item's own page, where a form shows Survey123's tabs (Overview,
   Design, Analyze, Data, Collaborate — console.js's drawDocTabs) and a dashboard its Open and Edit; nothing a card offers
   is a second copy of those pages. New form is Survey123's New survey page cut to what this server makes: a blank form
   in the designer, an XLSForm workbook, or the assistant. New dashboard is New item's dashboard step.
@@ -18,21 +18,47 @@
 const AG_APPS = {
   forms: {
     kind: "form", title: "Forms", one: "form", many: "forms",
-    mine: "My forms", shared: "Shared with me",
+    mine: "My forms", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
     about: "Forms people fill in, online or offline, and the answers they send.",
     make: "New form",
     none: "You have no forms yet.", noneShared: "No form is shared with you.",
+    noneOrganization: "Nobody else in the organization has a form.",
+    noneFavorite: "No form is among your favorites. Add one with the star on its card.",
     glyph: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   },
   dashboards: {
     kind: "dashboard", title: "Dashboards", one: "dashboard", many: "dashboards",
-    mine: "My dashboards", shared: "Shared with me",
+    mine: "My dashboards", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
     about: "Indicators, charts, lists and maps that filter one another.",
     make: "New dashboard",
     none: "You have no dashboards yet.", noneShared: "No dashboard is shared with you.",
+    noneOrganization: "Nobody else in the organization has a dashboard.",
+    noneFavorite: "No dashboard is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-5"/>',
   },
+  // ADR-361 §5.9: Experience Builder's home, the experiences this server builds and runs.
+  experiences: {
+    kind: "webexperience", title: "Experience Builder", one: "experience", many: "experiences",
+    mine: "My experiences", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Pages of text, pictures, maps, tables and charts, built by placing widgets.",
+    make: "New experience",
+    none: "You have no experiences yet.", noneShared: "No experience is shared with you.",
+    noneOrganization: "Nobody else in the organization has an experience.",
+    noneFavorite: "No experience is among your favorites. Add one from a card's menu.",
+    glyph: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+  },
 };
+
+/** Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js). */
+const AG_SAYS = {
+  forms: { search: "Search forms", reading: "Reading your forms…", failed: "Your forms could not be read: {0}",
+    none: "No form matches “{0}”.", one: "1 form", many: "{0} forms" },
+  dashboards: { search: "Search dashboards", reading: "Reading your dashboards…", failed: "Your dashboards could not be read: {0}",
+    none: "No dashboard matches “{0}”.", one: "1 dashboard", many: "{0} dashboards" },
+  experiences: { search: "Search experiences", reading: "Reading your experiences…", failed: "Your experiences could not be read: {0}",
+    none: "No experience matches “{0}”.", one: "1 experience", many: "{0} experiences" },
+};
+const agSay = (key, value = "") => String(AG_SAYS[agState.app][key]).replace("{0}", value);
 
 /** The gallery's state: which app, whose, what is typed, the order, how many are shown. */
 const agState = { app: "forms", scope: "mine", filter: "", sort: "modified", shown: 24, docs: null, mayCreate: true };
@@ -43,32 +69,55 @@ async function showAppGallery(app, scope) {
   const changed = agState.app !== app;
   agState.app = AG_APPS[app] ? app : "forms";
   if (changed) { agState.filter = ""; agState.shown = AG_PAGE; }
-  agState.scope = scope === "shared" ? "shared" : "mine";
+  // ADR-362 §5.23: the second list is everybody else's. For a member that is what was shared with them; for an
+  // administrator, who reads every item, it is the whole organization, and Shared with me was a false name for it.
+  const others = agOthers();
+  agState.scope = scope === "favorites" ? scope : scope === "shared" || scope === "organization" ? others : "mine";
+  if (scope && scope !== agState.scope && scope !== "mine" && typeof history !== "undefined") {
+    history.replaceState(history.state, "", pathOf(agState.scope === "mine" ? `#/${agState.app}` : `#/${agState.app}/${agState.scope}`));
+  }
   agInstall();
+  // The gallery's address is the list. New form is drawn inside this view and hides the list, so a reader who left it
+  // open and went to Dashboards found Forms' choices under the Dashboards title (owner, 2026-12-16).
+  agCloseMake(false);
   showView("view-apps", null);
+  $("view-apps").dataset.app = agState.app;
   const a = AG_APPS[agState.app];
-  const forms = agState.app === "forms";
   document.title = `${a.title} · Graticula Studio`;
   $("agTitle").textContent = a.title;
   $("agAbout").textContent = a.about;
   $("agNew").textContent = a.make;
   $("agFilter").value = agState.filter;
-  // Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js).
-  const search = forms ? "Search forms" : "Search dashboards";
+  const search = agSay("search");
   $("agFilter").setAttribute("aria-label", search);
   $("agFilter").placeholder = search;
   $("agSort").value = agState.sort;
   agDrawScopes();
   $("agGrid").innerHTML = "";
-  $("agSays").textContent = forms ? "Reading your forms…" : "Reading your dashboards…";
+  agRecordCounts.clear();
+  // ADR-362 §5.24: Forms is closed to a viewer (owner, 2026-12-19). The page says why and offers nothing to press.
+  const closed = agState.app === "forms" && typeof formsOpenToMe === "function" && !formsOpenToMe();
+  $("agNew").hidden = closed || $("agNew").hidden;
+  $("agFilter").hidden = closed || $("agFilter").hidden;
+  $("view-apps").querySelector(".agbar").hidden = closed;
+  $("agAbout").hidden = closed;
+  if (closed) {
+    agState.docs = null;
+    $("agSays").textContent = "Your account may only view, so Forms is not open to it. A form shared with everyone opens for you from the link its owner sends.";
+    $("agTitle").focus();
+    return;
+  }
+  $("agSays").textContent = agSay("reading");
   $("agTitle").focus();
   try {
-    const answer = await api("/content/documents");
+    // Survey123's favourites (June 2024) are the member's own list, the one Content's Favorites scope reads.
+    const [answer] = await Promise.all([api("/content/documents"),
+      typeof loadFavorites === "function" ? loadFavorites() : null]);
     agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind);
     agState.mayCreate = answer?.mayCreate !== false;
   } catch (e) {
     agState.docs = null;
-    $("agSays").textContent = forms ? `Your forms could not be read: ${e.message || e}` : `Your dashboards could not be read: ${e.message || e}`;
+    $("agSays").textContent = agSay("failed", e.message || e);
     return;
   }
   agDraw();
@@ -92,9 +141,10 @@ function agInstall() {
     #agGrid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
     #agGrid > li { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule-strong);
-      border-radius: var(--round); overflow: hidden; }
-    #agGrid .agthumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
-      background: var(--surface-2); color: var(--accent-ink); }
+      border-radius: var(--round); }
+    /* The card's corners are on its picture, not a clip on the card: a clip would cut its menu off (ADR-362 §5.4). */
+    #agGrid .agthumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; overflow: hidden;
+      background: var(--surface-2); color: var(--accent-ink); border-radius: var(--round) var(--round) 0 0; }
     #agGrid .agthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     /* Without a picture the glyph needs a band, not a 16:9 box: a phone would show one card per screen. */
     #agGrid .agthumb.agnopic { aspect-ratio: auto; height: 72px; }
@@ -108,10 +158,40 @@ function agInstall() {
     #agGrid .agstate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     #agGrid .agacts { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 6px 8px 10px; border-top: 1px solid var(--rule);
       position: relative; z-index: 1; background: var(--surface); }
-    #agGrid .agacts a { font-size: 13px; padding: 6px 8px; border-radius: var(--round); color: var(--accent-ink);
+    #agGrid .agacts .aglinks > a { font-size: 13px; padding: 6px 8px; border-radius: var(--round); color: var(--accent-ink);
       text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
-    #agGrid .agacts a:hover { background: var(--surface-2); text-decoration: underline; }
+    #agGrid .agacts .aglinks > a:hover { background: var(--surface-2); text-decoration: underline; }
+    /* 4: the links wrap among themselves and ⋯ keeps its place at the row's end (twenty-ninth review). */
+    #agGrid .agacts { flex-wrap: nowrap; align-items: flex-start; }
+    #agGrid .agacts .aglinks { display: flex; flex-wrap: wrap; gap: 2px 4px; flex: 1 1 auto; min-width: 0; }
+    #agGrid .agacts .menu { flex: none; }
+    #agGrid .agacts { border-radius: 0 0 var(--round) var(--round); }
+    #agGrid .agacts .menu { margin-inline-start: auto; position: relative; }
+    #agGrid .agacts .menu > summary { min-height: 32px; min-width: 32px; }
+    #agGrid .agacts:has(details[open]) { z-index: 5; }
+
     #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* ADR-362 §5.14: Survey123's tile — the number of records on the picture, and an icon by each way in. */
+    #agGrid .agthumb { position: relative; }
+    #agGrid .agrecords { position: absolute; inset-block-end: 8px; inset-inline-start: 8px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(16, 24, 38, .82); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    #agGrid .agrecords:empty { display: none; }
+    #agGrid .agacts .aglinks > a { gap: 5px; }
+    #agGrid .agacts .aglinks svg { width: 15px; height: 15px; flex: none; }
+    #agGrid .agacts .agfav { min-height: 32px; min-width: 32px; padding: 6px; border: 0; background: none; color: var(--muted);
+      border-radius: var(--round); display: inline-flex; align-items: center; justify-content: center; }
+    #agGrid .agacts .agfav:hover { background: var(--surface-2); }
+    #agGrid .agacts .agfav[aria-pressed="true"] { color: var(--accent-ink); }
+    #agGrid .agacts .agfav svg { width: 18px; height: 18px; }
+    #agGrid .agacts .agfav[aria-pressed="true"] svg { fill: currentColor; }
+    /* UX review 44: Collaborate was alone on a second line, and Tab went to it before the star above it. */
+    #agGrid .agacts.agways { align-items: flex-end; }
+    #agGrid .agacts.agways .aglinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 2px; }
+    #agGrid .agacts.agways .aglinks > a { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 12px; text-align: center;
+      justify-content: center; }
+    #agGrid .agacts.agways .aglinks svg { width: 17px; height: 17px; }
+    #agGrid .agrecords { background: var(--ag-scrim, rgba(16, 24, 38, .82)); }
+    :root[data-theme="dark"] #agGrid .agrecords { --ag-scrim: rgba(0, 0, 0, .78); box-shadow: 0 0 0 1px var(--rule-strong); }
     #agGrid > li:focus-within a:focus-visible { outline: none; text-decoration: underline; }
     #view-apps .agempty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
       border-radius: var(--round); }
@@ -126,10 +206,40 @@ function agInstall() {
     #view-apps .agchoices button b { font-size: 15px; }
     #view-apps .agchoices button span { color: var(--muted); font-size: 13px; }
     #view-apps .agchoices .agglyph { color: var(--accent-ink); }
+    /* ADR-362 §5.21: Survey123's gallery — four large tiles a row on a wide window, and a tile without a picture of its
+       own keeps the tile's shape, its glyph large on the accent's tint, so the row stays even. */
+    #app:has(> .view.on#view-apps) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+    :root[data-assistant="open"] #app:has(> .view.on#view-apps) { margin-inline-end: min(420px, 100vw); }
+    #agGrid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
+    #agGrid .agthumb.agnopic { aspect-ratio: 2 / 1; max-height: 180px; height: auto; background: var(--accent-soft); }
+    #agGrid .agthumb.agnopic svg { width: 64px; height: 64px; }
     @media (max-width: 720px) {
+      #agGrid .agthumb.agnopic { aspect-ratio: auto; height: 72px; }
+      #agGrid .agthumb.agnopic svg { width: 40px; height: 40px; }
       #agGrid { grid-template-columns: 1fr; }
       #view-apps .aghead { align-items: stretch; }
-      #agGrid .agacts a { min-height: 44px; }
+      #agGrid .agacts .aglinks > a { min-height: 44px; }
+      #agGrid .agacts .menu > summary { min-height: 44px; min-width: 44px; }
+      #agGrid .agacts .agfav { min-height: 44px; min-width: 44px; }
+    }
+    /* Search sits in the head beside New, where Survey123's website keeps it (ADR-362 §5.22). */
+    #view-apps .aghead { align-items: center; }
+    #view-apps .aghead #agFilter { flex: 0 1 22rem; margin-inline-start: auto; }
+    #view-apps .aghead #agFilter[hidden] { display: none; }
+    /* Forms' head is the band every page of a form opens with: Survey123's My Surveys band, in Studio's colour. */
+    #view-apps[data-app="forms"] .aghead { background: var(--band); color: var(--band-ink); border-radius: var(--round-lg);
+      border: 1px solid transparent;
+      box-shadow: var(--lift); padding: 12px var(--gap-5); margin-bottom: 20px; }
+    #view-apps[data-app="forms"] .aghead h1 { color: var(--band-ink); font-size: 22px; font-weight: 600; }
+    #view-apps[data-app="forms"] .aghead p { color: var(--band-soft); }
+    #view-apps[data-app="forms"] .aghead #agNew { background: var(--band-ink); color: var(--band); border-color: var(--band-ink); }
+    #view-apps[data-app="forms"] .aghead #agNew:hover { background: rgba(255, 255, 255, .88); }
+    #view-apps[data-app="forms"] .aghead :focus-visible { outline: 2px solid var(--band-ink); outline-offset: 2px; }
+    #view-apps[data-app="forms"] .aghead h1:focus-visible { outline: none; }
+    #view-apps[data-app="forms"] .aghead #agFilter { border-color: var(--band-ink); }
+    @media (max-width: 720px) {
+      #view-apps[data-app="forms"] .aghead { border-radius: var(--round); padding: 12px 16px; }
+      #view-apps .aghead #agFilter { flex: 1 1 100%; margin-inline-start: 0; }
     }
   `;
   document.head.appendChild(style);
@@ -142,11 +252,11 @@ function agInstall() {
     <div class="aghead">
       <div><h1 id="agTitle" tabindex="-1"></h1><p id="agAbout"></p></div>
       <button type="button" class="primary" id="agNew"></button>
+      <input type="search" id="agFilter" autocomplete="off" spellcheck="false">
     </div>
     <div id="agList">
       <div class="agbar">
         <nav class="segmented" id="agScopes" aria-label="Whose"></nav>
-        <input type="search" id="agFilter" autocomplete="off" spellcheck="false">
         <label for="agSort">Sort by <select id="agSort">
           <option value="modified">Last changed</option>
           <option value="created">Newest</option>
@@ -175,12 +285,22 @@ function agInstall() {
   };
 }
 
-/** Mine and Shared with me, as Survey123's My surveys and Organization. Links, so each is an address. */
+/**
+ * Which name the list of everybody else's items has for this reader (ADR-362 §5.23, owner 2026-12-19): *My organization*
+ * for whoever may view all content, as Survey123's My organization, so an administrator who has to change somebody's
+ * form finds it there; *Shared with me* for everybody else, because that is all they are shown.
+ */
+function agOthers() {
+  return typeof privileges !== "undefined" && privileges.has("admin:viewAllContent") ? "organization" : "shared";
+}
+
+/** Mine, then Shared with me or My organization, as Survey123's. Links, so each is an address. */
 function agDrawScopes() {
   const a = AG_APPS[agState.app];
   const base = `#/${agState.app}`;
-  $("agScopes").innerHTML = [["mine", a.mine], ["shared", a.shared]].map(([key, label]) =>
-    `<a href="${pathOf(key === "mine" ? base : `${base}/shared`)}" data-ag-scope="${key}"${
+  const others = agOthers();
+  $("agScopes").innerHTML = [["mine", a.mine], [others, a[others]], ["favorites", a.favorites]].map(([key, label]) =>
+    `<a href="${pathOf(key === "mine" ? base : `${base}/${key}`)}" data-ag-scope="${key}"${
       key === agState.scope ? ' aria-current="page"' : ""}>${h(label)}</a>`).join("");
 }
 
@@ -188,7 +308,7 @@ function agDrawScopes() {
 function agChosen() {
   const needle = agState.filter.trim().toLowerCase();
   const list = (agState.docs || [])
-    .filter(d => agState.scope === "mine" ? d.mine : !d.mine)
+    .filter(d => agState.scope === "favorites" ? agFavorite(d) : agState.scope === "mine" ? d.mine : !d.mine)
     .filter(d => !needle || [d.title, d.snippet, d.owner, ...(d.tags || [])].some(v => String(v || "").toLowerCase().includes(needle)));
   const by = agState.sort;
   list.sort((x, y) => by === "title"
@@ -205,25 +325,37 @@ function agDraw() {
 
   const searching = agState.filter.trim() !== "";
   // Search and sort over nothing are noise: the bar is shown once the scope holds something, or while a search is typed.
-  $("agFilter").parentElement.querySelector("label").hidden = !list.length && !searching;
+  $("agSort").closest("label").hidden = !list.length && !searching;
   $("agFilter").hidden = !list.length && !searching;
   if (!list.length) {
     const typed = agState.filter.trim();
-    $("agSays").textContent = !searching ? "" : a.kind === "form" ? `No form matches “${typed}”.` : `No dashboard matches “${typed}”.`;
-    $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none : a.noneShared)}</p>${
+    $("agSays").textContent = !searching ? "" : agSay("none", typed);
+    $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none
+      : agState.scope === "favorites" ? a.noneFavorite : agState.scope === "organization" ? a.noneOrganization : a.noneShared)}</p>${
       agState.scope === "mine" && agState.mayCreate ? `<button type="button" class="primary" data-ag-new>${h(a.make)}</button>` : ""}</li>`;
     $("agMore").innerHTML = "";
     return;
   }
 
-  $("agSays").textContent = a.kind === "form"
-    ? (list.length === 1 ? "1 form" : `${num(list.length)} forms`)
-    : (list.length === 1 ? "1 dashboard" : `${num(list.length)} dashboards`);
+  $("agSays").textContent = list.length === 1 ? agSay("one") : agSay("many", num(list.length));
   $("agGrid").innerHTML = shown.map(d => agCard(d)).join("");
+  agFillRecords();
   $("agMore").innerHTML = list.length > shown.length
     ? `<button type="button" id="agShowMore">Show ${num(Math.min(AG_PAGE, list.length - shown.length))} more</button>` : "";
   if (had) document.querySelector(`[data-ag-focus="${CSS.escape(had)}"]`)?.focus();
 }
+
+/** The small pictures beside a form card's ways in, as Survey123's tile has an icon row (ADR-362 §5.14). */
+const AG_ICONS = {
+  o: '<circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/>',
+  d: '<path d="M10.8 2.6l2.6 2.6-7.6 7.6-3.2.6.6-3.2z"/>',
+  a: '<path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"/>',
+  t: '<rect x="2.2" y="3" width="11.6" height="10" rx="1"/><path d="M2.2 6.3h11.6M2.2 9.6h11.6M6.1 3v10"/>',
+  c: '<circle cx="5.6" cy="6" r="2.1"/><circle cx="11" cy="6.6" r="1.7"/><path d="M1.8 13c.4-2.3 2-3.4 3.8-3.4S9 10.7 9.4 13M9.6 10.3c.4-.3 1-.5 1.4-.5 1.5 0 2.6 1 3 3.2"/>',
+};
+const agIcon = key => AG_ICONS[key] ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true" focusable="false">${AG_ICONS[key]}</svg>` : "";
+const AG_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>';
 
 /** One card: the picture, the title that opens it, who and when, and the app's own ways in. */
 function agCard(d) {
@@ -239,19 +371,80 @@ function agCard(d) {
   const ways = a.kind === "form"
     ? [["Overview", item, "o"], ...(d.manages ? [["Design", pathOf(`#/item/${id}/design`), "d"]] : []),
        ["Analyze", tab("analyze"), "a"], ["Data", tab("data"), "t"], ...(d.manages ? [["Collaborate", tab("collaborate"), "c"]] : [])]
+    : a.kind === "webexperience"
+    ? [["Open", `/studio/experience.html?id=${id}`, "o"], ...(d.manages ? [["Edit", `/studio/experience.html?id=${id}&draft=true#mode=edit`, "e"]] : []),
+       ["Details", item, "i"]]
     : [["Open", `/studio/dashboard.html?id=${id}`, "o"], ...(d.manages ? [["Edit", `/studio/dashboard.html?id=${id}#mode=edit`, "e"]] : []),
        ["Details", item, "i"]];
   const title = d.title || "Untitled";
   return `<li>
-    <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}</div>
+    <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}${a.kind === "form" && d.url
+      ? `<span class="agrecords" data-ag-records="${h(d.id)}"></span>` : ""}</div>
     <div class="agbody">
-      <h2><a href="${a.kind === "form" ? item : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
+      <h2><a href="${a.kind === "form" ? item : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
       <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}</div>
     </div>
-    <nav class="agacts" aria-label="${h(title)}">${ways.map(([label, href, key]) =>
-      `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${label}</a>`).join("")}</nav>
+    <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
+      `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${a.kind === "form" ? agIcon(key) : ""}<span>${label}</span></a>`).join("")}</span>${
+      a.kind === "form" ? `<button type="button" class="agfav" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v" aria-pressed="${agFavorite(d)}"
+        aria-label="${h(`Favorite: ${title}`)}" title="Favorite">${AG_STAR}</button>` : ""}${agMenu(d, title)}</nav>
   </li>`;
+}
+
+/** Each published form's number of records, by item id: a number, or null where the reader cannot count them. */
+const agRecordCounts = new Map();
+
+/**
+ * Survey123's "Records: N" on a tile (ADR-362 §5.14): the form's own table counted, through the layer the reader may
+ * read. A reader who cannot read it sees no badge rather than a wrong zero.
+ */
+async function agFillRecords() {
+  const spans = [...document.querySelectorAll("[data-ag-records]")];
+  const put = (span, n) => { if (span.isConnected) span.textContent = n === null || n === undefined ? "" : `Records: ${num(n)}`; };
+  const pending = [];
+  for (const span of spans) {
+    const id = span.dataset.agRecords;
+    if (agRecordCounts.has(id)) { put(span, agRecordCounts.get(id)); continue; }
+    pending.push([span, id]);
+  }
+  for (let i = 0; i < pending.length; i += 4) {
+    await Promise.all(pending.slice(i, i + 4).map(async ([span, id]) => {
+      let n = null;
+      try {
+        const client = await api(`/forms/${encodeURIComponent(id)}/form.json`);
+        const top = (client?.publication?.layers || []).find(l => !l.repeat);
+        if (top?.url) n = Number((await api(`${top.url}/query?${new URLSearchParams({ f: "json", where: "1=1", returnCountOnly: "true" })}`))?.count);
+        if (!Number.isFinite(n)) n = null;
+      } catch { n = null; }
+      agRecordCounts.set(id, n);
+      document.querySelectorAll(`[data-ag-records="${CSS.escape(id)}"]`).forEach(x => put(x, n));
+    }));
+  }
+}
+
+/** Whether an item is among the member's favourites (console.js keeps the list). */
+const agFavorite = d => typeof favoriteIds !== "undefined" && typeof bareId === "function" && favoriteIds.has(bareId(d.id));
+
+/**
+ * A card's ⋯ menu, Survey123's tile menu (ADR-362 §5.4): open a published form's page and copy its link — the tile's
+ * Link action — add it to favourites or take it off, its Settings, and Delete…, which goes to Settings, where delete
+ * lives behind its lock, as Content's row menu does (rowMenu). Survey123's *Edit Survey Info* is the item's Overview,
+ * which the card's title already opens.
+ */
+function agMenu(d, title) {
+  const id = encodeURIComponent(d.id);
+  const settings = pathOf(`#/item/${id}?tab=settings`);
+  const page = agState.app === "forms" && d.url ? `${location.origin}/forms/${id}` : "";
+  const items = [
+    page ? `<a href="${h(page)}" target="_blank" rel="noopener" data-ag-focus="${h(d.id)}:f" aria-label="${h("Open the form in a new tab")}">Open the form</a>` : "",
+    page ? `<button type="button" data-ag-copy="${h(page)}" data-ag-focus="${h(d.id)}:l">Copy link</button>` : "",
+    agState.app === "forms" ? "" : `<button type="button" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v">${agFavorite(d) ? "Remove from favorites" : "Add to favorites"}</button>`,
+    d.manages ? `<a href="${settings}" data-ag-focus="${h(d.id)}:s">Settings</a>` : "",
+    d.manages ? `<a class="danger" href="${settings}" data-ag-focus="${h(d.id)}:x">Delete…</a>` : "",
+  ].filter(Boolean).join("");
+  return `<details class="menu"><summary aria-label="${h(`More actions for ${title}`)}" data-ag-focus="${h(d.id)}:m">⋯</summary>
+      <div class="sheet">${items}</div></details>`;
 }
 
 function agClick(event) {
@@ -273,12 +466,54 @@ function agClick(event) {
   }
   if (t.closest("#agNew, [data-ag-new]")) {
     if (agState.app === "dashboards") { agNewItem("kindDashboard"); return; }
+    if (agState.app === "experiences") { agNewItem("kindExperience"); return; }
     agOpenMake();
     return;
   }
+  const copy = t.closest("[data-ag-copy]");
+  if (copy) { agCopy(copy); return; }
+  const fav = t.closest("[data-ag-fav]");
+  if (fav) { agToggleFavorite(fav); return; }
   const choice = t.closest("[data-ag-make]");
   if (choice) agMake(choice.dataset.agMake);
   if (t.closest("#agMakeBack")) agCloseMake();
+}
+
+/** Copy link, from a card's menu: the menu closes and focus goes back to its ⋯. */
+async function agCopy(button) {
+  const menu = button.closest("details");
+  try {
+    await navigator.clipboard.writeText(button.dataset.agCopy);
+    toast("The form's link is on the clipboard.", true);
+  } catch {
+    toast("This browser would not let the page write to the clipboard. Open the form and copy its address.");
+  }
+  if (menu) { menu.open = false; menu.querySelector("summary")?.focus(); }
+}
+
+/** Add to favorites / Remove from favorites, from a card's menu, through the route the item page's button uses. */
+async function agToggleFavorite(button) {
+  const id = button.dataset.agFav;
+  if (button.getAttribute("aria-busy") === "true") return;
+  const want = !favoriteIds.has(bareId(id));
+  button.setAttribute("aria-busy", "true");
+  try {
+    await api(`/content/items/${encodeURIComponent(id)}/favorite`, { method: want ? "PUT" : "DELETE" });
+    if (want) favoriteIds.add(bareId(id)); else favoriteIds.delete(bareId(id));
+    toast(want ? "Added to your favorites." : "Removed from your favorites.", true);
+    const menu = button.closest("details");
+    if (menu) menu.open = false;
+    // Off the Favorites list it goes from the list; focus goes on to the next card's title, or the scope's link.
+    const card = button.closest("li");
+    const next = card?.nextElementSibling?.querySelector("h2 a") || card?.previousElementSibling?.querySelector("h2 a");
+    agDraw();
+    if (agState.scope === "favorites" && !want) (next ? document.querySelector(`[data-ag-focus="${CSS.escape(next.dataset.agFocus)}"]`) : $("agScopes").querySelector("[aria-current]"))?.focus();
+    else document.querySelector(`[data-ag-focus="${CSS.escape(id)}:${button.classList.contains("agfav") ? "v" : "m"}"]`)?.focus();
+  } catch (e) {
+    toast(e.message || String(e));
+  } finally {
+    button.removeAttribute("aria-busy");
+  }
 }
 
 /** New item, on a kind's step: the dialog Content uses, opened here. */
@@ -297,6 +532,7 @@ function agOpenMake() {
   const assistant = $("asstOpen") && !$("asstOpen").hidden;
   $("agList").hidden = true;
   $("agNew").hidden = true;
+  $("agFilter").hidden = true;
   const make = $("agMake");
   make.hidden = false;
   const glyph = path => `<svg class="agglyph" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
@@ -315,12 +551,13 @@ function agOpenMake() {
   $("agMakeHead").focus();
 }
 
-function agCloseMake() {
+function agCloseMake(focus = true) {
   $("agMake").hidden = true;
   $("agMake").innerHTML = "";
   $("agList").hidden = false;
   $("agNew").hidden = false;
-  $("agNew").focus();
+  $("agFilter").hidden = false;
+  if (focus) $("agNew").focus();
 }
 
 function agMake(how) {

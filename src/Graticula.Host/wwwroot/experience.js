@@ -1,0 +1,4554 @@
+/*
+  Studio's Experience Builder runtime — ADR-361. The page around experience-core.js: it reads a Web Experience item,
+  chooses the page and the screen size, draws each layout as the format places it and each widget of ADR-361 §5.4 it
+  can draw, and shows every other widget as a named box. Everything is inside one function, leaving one global
+  (GraticulaExperiencePage) for the builder, because Studio's classic scripts share one namespace.
+*/
+(function () {
+  "use strict";
+
+  const X = window.GraticulaExperience;
+  const D = window.GraticulaDashboard;
+  const Dash = window.GraticulaDashboardPage;
+  const $ = id => document.getElementById(id);
+  const h = D.escapeHtml;
+  // English, filled in; i18n.js translates what reaches the page, patterns included, as on every Studio page.
+  const t = (s, ...a) => String(s).replace(/\{(\d+)\}/g, (m, i) => (a[i] ?? m));
+  const QUERY = new URLSearchParams(location.search);
+  const ITEM_ID = (QUERY.get("id") || "").trim();
+  const WANT_DRAFT = QUERY.get("draft") === "true";
+  /** The builder is open when the address says `mode=edit`, as the dashboard designer is addressed (ADR-354). */
+  const EDITING = () => /(?:^|[#&])mode=edit(?:&|$)/.test(location.hash);
+
+  // --------------------------------------------------------------------------------------------- the session
+
+  let token = (() => { try { return sessionStorage.getItem("gis-token"); } catch { return null; } })();
+
+  /** Trades the browsing cookie for a token of this tab's own, as the map viewer and dashboards do (ADR-023 §4c). */
+  async function exchangeSession() {
+    try {
+      const r = await fetch("/rest/auth/session", { method: "POST", credentials: "same-origin" });
+      if (!r.ok) return false;
+      const body = await r.json();
+      if (!body || typeof body.token !== "string" || !body.token) return false;
+      token = body.token;
+      try { sessionStorage.setItem("gis-token", token); } catch { /* private mode */ }
+      return true;
+    } catch { return false; }
+  }
+
+  /** A request to this server; ArcGIS refusals inside a 200 fail as an HTTP error does. The token goes nowhere else. */
+  async function api(url, params = null, options = {}) {
+    const headers = { Accept: "application/json" };
+    let where = null;
+    try { where = new URL(url, location.href); } catch { /* not an address */ }
+    const own = !where || where.origin === location.origin;
+    if (token && own) headers.Authorization = "Bearer " + token;
+    let target = url;
+    const init = { headers, method: options.method || "GET", credentials: own ? "same-origin" : "omit" };
+    if (params) {
+      const body = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, String(v));
+      const text = body.toString();
+      if (init.method === "GET" && text.length + url.length < 1800) target = `${url}${url.includes("?") ? "&" : "?"}${text}`;
+      else { init.method = "POST"; init.body = body; headers["Content-Type"] = "application/x-www-form-urlencoded"; }
+    }
+    const response = await fetch(target, init);
+    const raw = await response.text();
+    let body = null;
+    try { body = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
+    const envelope = body && typeof body === "object" && body.error;
+    if (!response.ok || envelope) {
+      const failure = new Error((envelope && envelope.message) || `${response.status} ${response.statusText || ""}`.trim());
+      failure.status = (envelope && Number(envelope.code)) || response.status;
+      throw failure;
+    }
+    return body;
+  }
+
+  // --------------------------------------------------------------------------------------------- the page state
+
+  const state = {
+    item: null,       // the portal item
+    raw: null,        // the configuration drawn: the published one, or the draft
+    draft: false,     // whether `raw` is the draft
+    model: null,      // X.read(raw)
+    page: null,       // the page drawn
+    size: null,       // the screen size drawn
+    me: null,
+    manages: false,
+    designing: false,
+    hasDraft: false,  // whether the item keeps a draft resource yet
+    published: false, // whether the item has a published configuration
+    publishedText: null, // the published configuration as text
+    onRendered: null, // the builder's hook: the page was drawn again
+    filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
+    views: new Map(),    // a section's id → the view it shows
+    folds: new Map(),    // an accordion's id → the set of its widgets the reader has open
+    tabs: new Map(),     // a grid's tabs (layout id + node key) → the tab the reader chose
+    view: null,          // the builder's: the view being edited, { section, view, width, height }
+    held: null,          // the builder's: a widget's own layout being edited, { widget, slot, width, height }
+    window: null,     // the builder's: the window being edited instead of a page
+    editSize: "LARGE", // the builder's: the screen size being edited
+    splashed: false,  // whether the windows that open with the experience have opened
+  };
+
+  /** A sentence for a screen reader only: what an action changed somewhere else on the page (WCAG 4.1.3). */
+  function heard(text) {
+    const line = $("xbHeard");
+    if (!line) return;
+    line.textContent = "";
+    // Emptied first, so the same sentence twice is announced twice.
+    requestAnimationFrame(() => { line.textContent = text; });
+  }
+
+  function say(text, bad = false) {
+    const line = $("xbSays");
+    line.textContent = text ? t(text) : "";
+    line.classList.toggle("bad", !!bad);
+    line.hidden = !text;
+  }
+
+  // --------------------------------------------------------------------------------------------- colours
+
+  /** A colour from the configuration, kept only if it is a colour: a theme variable, hex, rgb(a) or hsl(a), or a name. */
+  function colour(c) {
+    const s = String(c || "").trim();
+    if (/^var\(--[a-z0-9-]+\)$/i.test(s) || /^#[0-9a-f]{3,8}$/i.test(s) || /^(rgb|hsl)a?\([\d\s.,%/]+\)$/i.test(s) || /^[a-z]{3,20}$/i.test(s)) return s;
+    return "";
+  }
+
+  // --------------------------------------------------------------------------------------------- layouts
+
+  const styleOf = (el, css) => { for (const [k, v] of Object.entries(css)) if (v !== null && v !== undefined) el.style[k] = v; };
+
+  /**
+   * One layout drawn into `host`: FIXED places each element on the host's area, ROW on twelve columns, COLUMN stacks;
+   * a layout type not read yet stacks too, so nothing in it is lost (format §4). `owner` is the layout widget's config.
+   */
+  function drawLayout(layoutId, host, owner = null, stack = false) {
+    const layout = state.model.layouts[layoutId];
+    const type = layout && layout.type ? String(layout.type) : "FIXED";
+    if (stack && type === "FIXED") return drawStacked(layout, layoutId, host);
+    host.classList.add("xbLayout", `xb${type.charAt(0)}${type.slice(1).toLowerCase()}`);
+    host.dataset.layout = layoutId || "";
+    host.dataset.layoutType = type;
+    if (!layout) return host;
+    const cfg = owner && owner.config ? owner.config : {};
+    const pad = X.padding((cfg.style && cfg.style.padding) || (layout.setting && layout.setting.padding));
+    if (pad) host.style.padding = pad;
+    if (type === "ROW" || type === "COLUMN") host.style.gap = X.space(cfg.space);
+    if (type === "GRID") return drawGrid(layout, layoutId, host, owner ? D.stripTags(owner.label || "") : "");
+    if (type === "ACCORDION") return drawAccordion(layout, host, owner);
+    if (type === "FLEX_ROW") {
+      host.style.gap = X.space(cfg.space);
+      const st = cfg.style || {};
+      if (["flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly"].includes(st.justifyContent)) host.style.justifyContent = st.justifyContent;
+      if (["stretch", "flex-start", "flex-end", "center", "baseline"].includes(st.alignItems)) host.style.alignItems = st.alignItems;
+    }
+    if (type === "COLUMN" && cfg.style) {
+      const just = { "flex-start": "flex-start", "flex-end": "flex-end", center: "center", "space-between": "space-between", "space-around": "space-around" };
+      if (just[cfg.style.justifyContent]) host.style.justifyContent = just[cfg.style.justifyContent];
+      if (["stretch", "flex-start", "flex-end", "center"].includes(cfg.style.alignItems)) host.style.alignItems = cfg.style.alignItems;
+    }
+    for (const el of X.elements(layout)) {
+      const section = el.type === "SECTION" && el.sectionId ? String(el.sectionId) : null;
+      if (el.type && el.type !== "WIDGET" && !el.widgetId && !section) continue;
+      const cell = document.createElement("div");
+      cell.className = "xbCell";
+      cell.dataset.key = el.key;
+      if (type === "FIXED") styleOf(cell, X.fixedStyle(el));
+      else if (type === "ROW") styleOf(cell, X.rowStyle(el));
+      else if (type === "COLUMN") styleOf(cell, X.columnStyle(el));
+      else if (type === "FLEX_ROW") styleOf(cell, X.flowStyle(el));
+      if (section) cell.appendChild(drawSection(section));
+      else if (el.widgetId) cell.appendChild(drawWidget(el.widgetId));
+      host.appendChild(cell);
+    }
+    return host;
+  }
+
+  /** A cell holding a widget or a section; an empty one holds nothing, and says so only to the builder. */
+  function gridLeaf(node) {
+    const cell = document.createElement("div");
+    cell.className = "xbCell xbGridLeaf";
+    cell.dataset.key = node.key;
+    if (node.sectionId) cell.appendChild(drawSection(node.sectionId));
+    else if (node.widgetId) cell.appendChild(drawWidget(node.widgetId));
+    else {
+      cell.classList.add("empty");
+      if (state.designing) cell.innerHTML = `<span class="xbGridEmpty">${h(t("Empty"))}</span>`;
+    }
+    return cell;
+  }
+
+  /** What a tab is called: its widget's or section's label. */
+  function tabName(node) {
+    if (node.sectionId) return sectionName(node.sectionId);
+    const w = node.widgetId ? state.model.widgets[node.widgetId] : null;
+    return (w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : t("Empty"));
+  }
+
+  /**
+   * A GRID layout (ADR-361 §5.21, format §4.1): splits share their side by `bbox.width`, `splitSize` apart in
+   * `splitColor`; tabs are a tab list over one panel at a time, opening on `activeTab`. Dragging a split is not
+   * offered — `resizable` is kept as it came.
+   */
+  function drawGrid(layout, layoutId, host, name = "") {
+    const s = layout.setting || {};
+    const gap = Number.isFinite(Number(s.splitSize)) && Number(s.splitSize) >= 0 ? `${Number(s.splitSize)}px` : "1px";
+    const line = colour(s.splitColor);
+    const tree = X.gridTree(layout);
+    const node = n => {
+      if (n.kind === "leaf") return gridLeaf(n);
+      if (n.kind === "tabs") return gridTabs(n, layoutId, name);
+      const box = document.createElement("div");
+      box.className = `xbSplit ${n.kind}`;
+      box.style.gap = gap;
+      if (line) box.style.background = line;
+      const total = n.children.reduce((a, c) => a + (c.share || 0), 0) || n.children.length;
+      for (const c of n.children) {
+        const part = node(c);
+        part.style.flex = `${(c.share || total / n.children.length) / total} 1 0`;
+        box.appendChild(part);
+      }
+      return box;
+    };
+    if (tree) host.appendChild(node(tree));
+    return host;
+  }
+
+  /** A GRID's tabs: arrow keys, Home and End move along the list (the ARIA tabs pattern), and the choice is kept. */
+  function gridTabs(n, layoutId, name = "") {
+    const box = document.createElement("div");
+    box.className = "xbGridTabs";
+    const list = document.createElement("div");
+    list.className = "xbTabList";
+    list.setAttribute("role", "tablist");
+    // Named for its grid, so a screen reader says more than "tab list" (eighth ux review).
+    list.setAttribute("aria-label", name || t("Grid"));
+    box.appendChild(list);
+    const memo = `${layoutId}#${n.key}`;
+    const kept = state.tabs.get(memo);
+    let at = Number.isInteger(kept) && kept < n.children.length ? kept : n.activeTab;
+    const base = `xbTab-${String(layoutId).replace(/[^\w-]/g, "_")}-${n.key}`;
+    const tabs = [], panels = [];
+    n.children.forEach((c, i) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "xbTab";
+      tab.id = `${base}-t${i}`;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", `${base}-p${i}`);
+      tab.textContent = c.kind === "leaf" ? tabName(c) : t("Tab {0}", i + 1);
+      // An author's name stays as written (ninth ux review: "About" was translated, "Sources" not).
+      if (c.kind === "leaf" && !c.empty) tab.setAttribute("translate", "no");
+      list.appendChild(tab);
+      const panel = document.createElement("div");
+      panel.className = "xbTabPanel";
+      panel.id = `${base}-p${i}`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.appendChild(c.kind === "leaf" ? gridLeaf(c) : drawGridNode(c, layoutId, name));
+      // An empty tab is the author's to fill; the reader is not offered it (eighth ux review).
+      if (c.kind === "leaf" && c.empty && !state.designing) { tab.hidden = true; tab.dataset.empty = "true"; }
+      box.appendChild(panel);
+      tabs.push(tab); panels.push(panel);
+    });
+    const show = (i, focus) => {
+      at = i;
+      state.tabs.set(memo, i);
+      tabs.forEach((tab, k) => { tab.setAttribute("aria-selected", String(k === i)); tab.tabIndex = k === i ? 0 : -1; });
+      panels.forEach((p, k) => { p.hidden = k !== i; });
+      if (focus) tabs[i].focus();
+    };
+    tabs.forEach((tab, i) => tab.addEventListener("click", () => show(i, false)));
+    const live = tabs.map((tab, i) => i).filter(i => !tabs[i].hidden);
+    if (live.length && !live.includes(at)) at = live[0];
+    list.addEventListener("keydown", e => {
+      const rtl = getComputedStyle(list).direction === "rtl";
+      const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[e.key];
+      let to = null;
+      const k = live.indexOf(at);
+      if (step) to = live[(k + step + live.length) % live.length];
+      else if (e.key === "Home") to = live[0];
+      else if (e.key === "End") to = live[live.length - 1];
+      if (to === null) return;
+      e.preventDefault();
+      show(to, true);
+    });
+    if (tabs.length) show(at, false);
+    return box;
+  }
+
+  /** One node of a GRID tree drawn on its own, for a tab that holds a split. */
+  function drawGridNode(n, layoutId, name = "") {
+    const layout = state.model.layouts[layoutId] || { setting: {} };
+    const s = layout.setting || {};
+    const host = document.createElement("div");
+    host.className = "xbGridPart";
+    return drawGrid({ type: "GRID", setting: { ...s, rootItem: n.key }, content: layout.content || {} }, layoutId, host, name);
+  }
+
+  /**
+   * An ACCORDION (ADR-361 §5.21, format §4.3): a heading button per widget opens its panel; `singleMode` keeps one
+   * open, `showToggleAll` offers all at once. It opens on `expandedItems`, none when it lists none (INFERRED (z)); the
+   * builder shows every panel open, so each can be chosen.
+   */
+  function drawAccordion(layout, host, owner) {
+    const c = owner && owner.config ? owner.config : {};
+    const id = owner ? String(owner.id) : String(host.dataset.layout);
+    const items = X.elements(layout).filter(el => el.widgetId);
+    const ids = items.map(el => String(el.widgetId));
+    if (!state.folds.has(id)) state.folds.set(id, X.accordionOpen(owner, ids));
+    const open = state.folds.get(id);
+    const single = c.singleMode === true;
+    host.style.gap = X.space(Number.isFinite(Number(c.gap)) ? Number(c.gap) : 4);
+    const panelPad = X.padding(c.panel && c.panel.padding);
+    const base = `xbAcc-${id.replace(/[^\w-]/g, "_")}`;
+    const rows = [];
+    let all = null;
+    if (c.showToggleAll === true && !single && items.length > 1 && !state.designing) {
+      all = document.createElement("button");
+      all.type = "button";
+      all.className = "xbAccAll";
+      host.appendChild(all);
+    }
+    const sync = () => {
+      for (const r of rows) {
+        const on = state.designing || open.has(r.wid);
+        r.btn.setAttribute("aria-expanded", String(on));
+        r.panel.hidden = !on;
+      }
+      if (all) {
+        const every = ids.every(w => open.has(w));
+        all.textContent = t(every ? "Collapse all" : "Expand all");
+        all.dataset.every = String(every);
+      }
+    };
+    items.forEach((el, i) => {
+      const wid = String(el.widgetId);
+      const item = document.createElement("div");
+      item.className = "xbAccItem";
+      const head = document.createElement("h3");
+      head.className = "xbAccHead";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = `${base}-h${i}`;
+      btn.setAttribute("aria-controls", `${base}-p${i}`);
+      if (c.header && c.header.togglePosition === "left") btn.classList.add("lead");
+      // Every panel is open while designing, so a heading opens nothing then, and says so (eighth ux review).
+      // Every panel is open while designing, so a heading is no stop on the way (ninth ux review, 2.4.3).
+      if (state.designing) { head.inert = true; btn.title = t("Every panel is open while you design."); }
+      const w = state.model.widgets[wid];
+      btn.innerHTML = `<span class="xbAccName" translate="no">${h((w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : wid))}</span>`
+        + `<svg class="xbAccMark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>`;
+      head.appendChild(btn);
+      const panel = document.createElement("div");
+      panel.className = "xbAccPanel xbCell";
+      panel.id = `${base}-p${i}`;
+      panel.dataset.key = el.key;
+      const auto = el.setting && el.setting.autoProps && el.setting.autoProps.height === "AUTO";
+      const tall = X.length(el.bbox && el.bbox.height);
+      panel.style.height = !auto && tall && tall !== "auto" ? tall : "auto";
+      if (auto || !tall) panel.classList.add("auto");
+      if (panelPad) panel.style.padding = panelPad;
+      const bg = colour(c.panel && c.panel.backgroundColor);
+      if (bg) panel.style.background = bg;
+      panel.appendChild(drawWidget(wid));
+      item.append(head, panel);
+      host.appendChild(item);
+      rows.push({ wid, btn, panel });
+      btn.addEventListener("click", () => {
+        if (state.designing) return;
+        if (open.has(wid)) open.delete(wid);
+        else { if (single) open.clear(); open.add(wid); }
+        sync();
+      });
+    });
+    if (all) all.addEventListener("click", () => {
+      if (state.designing) return;
+      const every = ids.every(w => open.has(w));
+      open.clear();
+      if (!every) ids.forEach(w => open.add(w));
+      sync();
+      heard(t(every ? "All sections are collapsed." : "All sections are expanded."));
+    });
+    sync();
+    return host;
+  }
+
+  /** A FIXED layout read top to bottom at full width, for a phone the page has no layout for (X.stacked). */
+  function drawStacked(layout, layoutId, host) {
+    host.classList.add("xbLayout", "xbStacked");
+    host.dataset.layout = layoutId || "";
+    // Not FIXED to the builder: a stacked page is read, not placed (ADR-361 §5.14).
+    host.dataset.layoutType = "STACKED";
+    for (const el of X.stacked(layout, state.model.widgets)) {
+      const section = el.type === "SECTION" && el.sectionId ? String(el.sectionId) : null;
+      if (!el.widgetId && !section) continue;
+      const cell = document.createElement("div");
+      cell.className = "xbCell";
+      cell.dataset.key = el.key;
+      cell.style.height = el.stackHeight;
+      cell.appendChild(section ? drawSection(section) : drawWidget(el.widgetId));
+      host.appendChild(cell);
+    }
+    return host;
+  }
+
+  // --------------------------------------------------------------------------------------------- sections and views
+
+  const sectionName = sid => D.stripTags(((state.model.sections[sid] || {}).label) || "") || t("Section");
+  /** A view's name: its `label`, or its place in the section, as the templates' views carry no name (INFERRED (s)). */
+  const viewName = (sid, vid) => D.stripTags(((state.model.views[vid] || {}).label) || "") || t("View {0}", X.sectionViews(state.model, sid).indexOf(vid) + 1);
+  /** The view a section shows: the one last chosen, or its first. */
+  const currentView = sid => { const views = X.sectionViews(state.model, sid); const at = state.views.get(sid); return views.includes(at) ? at : views[0]; };
+
+  /**
+   * A section (ADR-361 §5.15, format §3.2): its views drawn once, the one shown and the others hidden, so a map or a
+   * selection in a view keeps its state when the reader comes back to it. Arrows and dots change the view when the
+   * section says so (`arrowsNav`, `dotsNav`); so do a Navigator and a link to a view. No transition and no autoplay:
+   * a view that changes by itself needs a pause the format does not carry (WCAG 2.2.2).
+   */
+  function drawSection(sid) {
+    const m = state.model;
+    const s = m.sections[sid];
+    const frame = document.createElement("div");
+    frame.className = "xbWidget xbSectionFrame";
+    frame.dataset.widget = sid;
+    frame.dataset.kind = "section";
+    if (!isObj(s)) {
+      frame.classList.add("xbMissing");
+      frame.innerHTML = `<p class="xbBox">${h(t("A section this experience names is not in it."))}</p>`;
+      return frame;
+    }
+    const views = X.sectionViews(m, sid);
+    if (!views.length) { frame.innerHTML = `<p class="xbBox">${h(t("This section has no view yet."))}</p>`; return frame; }
+    const shown = state.designing && state.view && state.view.section === sid ? state.view.view : currentView(sid);
+    const region = document.createElement("section");
+    region.className = "xbSection";
+    region.dataset.section = sid;
+    region.setAttribute("aria-label", sectionName(sid));
+    for (const vid of views) {
+      const v = m.views[vid];
+      const pane = document.createElement("div");
+      pane.className = "xbView";
+      pane.dataset.view = vid;
+      pane.hidden = vid !== shown;
+      const bg = colour(v.backgroundColor);
+      if (bg) pane.style.background = bg;
+      // A phone with no layout of its own for the view reads it top to bottom, as a page (§5.5).
+      const stack = state.size === "SMALL" && !(isObj(v.layout) && v.layout.SMALL);
+      pane.appendChild(drawLayout(X.layoutFor(v.layout, state.size, m.mainSize), document.createElement("div"), null, stack));
+      region.appendChild(pane);
+    }
+    if (views.length > 1 && isObj(s.arrowsNav) && s.arrowsNav.visible) {
+      for (const [cls, label, by] of [["prev", "Previous view", -1], ["next", "Next view", 1]]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `xbArrow ${cls}`;
+        b.setAttribute("aria-label", t(label));
+        b.textContent = by < 0 ? "‹" : "›";
+        b.addEventListener("click", () => step(sid, by, views));
+        region.appendChild(b);
+      }
+    }
+    if (views.length > 1 && isObj(s.dotsNav) && s.dotsNav.visible) {
+      const dots = document.createElement("div");
+      dots.className = "xbDots";
+      dots.setAttribute("role", "group");
+      dots.setAttribute("aria-label", t("Views of “{0}”", sectionName(sid)));
+      for (const vid of views) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.view = vid;
+        b.setAttribute("aria-label", viewName(sid, vid));
+        if (vid === shown) b.setAttribute("aria-current", "true");
+        b.addEventListener("click", () => showView(sid, vid));
+        dots.appendChild(b);
+      }
+      region.appendChild(dots);
+    }
+    frame.appendChild(region);
+    return frame;
+  }
+
+  /** The next or previous view, round to the first after the last: an arrow never goes dead under the focus. */
+  function step(sid, by, views = X.sectionViews(state.model, sid)) {
+    if (!views.length) return;
+    const at = views.indexOf(currentView(sid));
+    showView(sid, views[(at + by + views.length) % views.length]);
+  }
+
+  /** A section shows another view: every drawing of it, its dots, and every navigator that follows it. */
+  function showView(sid, vid, announce = true) {
+    const views = X.sectionViews(state.model, sid);
+    if (!views.includes(vid)) return;
+    state.views.set(sid, vid);
+    for (const region of document.querySelectorAll(`.xbSection[data-section="${CSS.escape(sid)}"]`)) {
+      for (const pane of region.querySelectorAll(":scope > .xbView")) pane.hidden = pane.dataset.view !== vid;
+      for (const dot of region.querySelectorAll(":scope > .xbDots button")) {
+        if (dot.dataset.view === vid) dot.setAttribute("aria-current", "true"); else dot.removeAttribute("aria-current");
+      }
+    }
+    for (const nav of document.querySelectorAll(`.xbNav[data-section="${CSS.escape(sid)}"]`)) syncNav(nav);
+    if (announce) heard(t("“{0}” shows {1} of {2}: {3}.", sectionName(sid), views.indexOf(vid) + 1, views.length, viewName(sid, vid)));
+  }
+
+  /** A navigator marks the view its section shows. */
+  function syncNav(nav) {
+    const sid = nav.dataset.section;
+    const views = nav.dataset.views.split(" ");
+    const now = currentView(sid);
+    for (const b of nav.querySelectorAll("[data-view]")) {
+      if (b.dataset.view === now) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    }
+    const at = nav.querySelector(".xbStepAt");
+    if (at) at.textContent = t("{0} of {1}: {2}", views.indexOf(now) + 1, views.length, viewName(sid, now));
+  }
+
+  // --------------------------------------------------------------------------------------------- widgets
+
+  const DRAW = {};
+
+  /** The frame every widget is drawn in, carrying its id and kind for the builder. */
+  function drawWidget(id) {
+    const widget = state.model.widgets[id];
+    const frame = document.createElement("div");
+    frame.className = "xbWidget";
+    frame.dataset.widget = id;
+    if (!widget) {
+      frame.classList.add("xbMissing");
+      frame.innerHTML = `<p class="xbBox">${h(t("A widget this experience names is not in it."))}</p>`;
+      return frame;
+    }
+    const kind = X.kindOf(widget.uri);
+    frame.dataset.kind = kind;
+    if (state.dash && state.dash.drawn.has(id)) return drawData(id, widget, kind, frame);
+    if (state.dash && state.dash.panels.has(id)) return drawMapPanel(id, frame);
+    const draw = DRAW[kind];
+    if (!draw) return box(frame, widget, kind);
+    try { draw(widget, frame); } catch (e) { box(frame, widget, kind, e.message); }
+    return frame;
+  }
+
+  /**
+   * A map, table, list or chart, drawn by the dashboard runtime from the dashboard JSON experience-core made of it
+   * (ADR-361 §5.4). A map framed on the experience's own initial extent once it is drawn.
+   */
+  function drawData(id, widget, kind, frame) {
+    const host = document.createElement("div");
+    host.className = "xbDash";
+    frame.appendChild(host);
+    Dash.drawInto(id, host);
+    const c = widget.config || {};
+    if (kind === "arcgis/arcgis-map" && c.isUseCustomMapState && c.initialMapState && c.initialMapState.extent) {
+      whenMap(id).then(ok => { if (ok) Dash.fitMap(id, c.initialMapState.extent); });
+    }
+    return frame;
+  }
+
+  /** A legend, layer list, bookmarks or search following a map drawn here: the map's own panel, once the map is. */
+  function drawMapPanel(id, frame) {
+    const p = state.dash.panels.get(id);
+    const host = document.createElement("div");
+    host.className = "xbPanel";
+    host.innerHTML = `<p class="dbToolNote">${h(t("Waiting for the map…"))}</p>`;
+    frame.appendChild(host);
+    whenMap(p.mapId).then(ok => {
+      if (!ok) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
+      host.innerHTML = "";
+      if (p.kind === "coordinates") drawCoordinates(state.model.widgets[id], p.mapId, host);
+      else Dash.drawPanel(p.kind, p.mapId, host, { bookmarks: p.bookmarks, measure: p.measure });
+    });
+    return frame;
+  }
+
+  /**
+   * Coordinates (ADR-361 §5.19): where the pointer is over the map, and the map's centre when it is not — so a reader
+   * who pans with the keyboard reads one too. Not a live region: it changes with every move of the pointer.
+   */
+  async function drawCoordinates(w, mapId, host) {
+    const ctx = await Dash.state.maps.get(mapId);
+    if (!ctx || !ctx.map) return;
+    const systems = X.coordinateSystems(w);
+    const lang = document.documentElement.lang || "en";
+    let system = systems[0];
+    const box = document.createElement("div");
+    box.className = "xbCoords";
+    const where = document.createElement("span");
+    where.className = "xbCoordsWhere";
+    // A span, not <output>: that is a status region, and this changes with every move of the pointer (fourth ux review).
+    const out = document.createElement("span");
+    out.className = "xbCoordsAt";
+    out.setAttribute("dir", "ltr");
+    box.append(where, out);
+    if (systems.length > 1) {
+      const pick = document.createElement("select");
+      pick.setAttribute("aria-label", t("Coordinate system"));
+      pick.innerHTML = systems.map((s, i) => `<option value="${i}">${h(t(s.name))}</option>`).join("");
+      pick.addEventListener("change", () => { system = systems[Number(pick.value)]; show(last); });
+      box.appendChild(pick);
+    }
+    host.appendChild(box);
+    let last = null, pointer = false, frame = 0;
+    const show = at => {
+      last = at;
+      const xy = at && (system.wkid === 4326 ? ol.proj.toLonLat(at) : at);
+      const r = xy ? X.coordinateText(system, xy, lang) : "";
+      where.textContent = pointer ? t("Pointer") : t("Map center");
+      out.textContent = !r ? "" : system.degrees ? t("{0}° {1}, {2}° {3}", r.lat, r.latSide, r.lon, r.lonSide) : `x ${r.x}  y ${r.y}`;
+    };
+    const centre = () => { pointer = false; show(ctx.map.getView().getCenter()); };
+    ctx.map.on("pointermove", e => {
+      if (e.dragging) return;
+      pointer = true;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => show(e.coordinate));
+    });
+    ctx.map.getViewport().addEventListener("pointerleave", centre);
+    ctx.map.on("moveend", () => { if (!pointer) centre(); });
+    centre();
+  }
+
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  /** The first control after `el` in the page's order that is not inside `skip`. */
+  function focusableAfter(el, skip) {
+    for (const x of document.querySelectorAll(FOCUSABLE)) {
+      if (skip.contains(x) || !x.getClientRects().length) continue;
+      if (el.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING && !el.contains(x)) return x;
+    }
+    return null;
+  }
+
+  /**
+   * A controller's panel beside its button and inside the window: below or beside it at the size asked for, cut to
+   * the room there, above it when there is more room above; on a phone a sheet along the bottom (third ux review).
+   * `right` is always cleared, so a right-to-left page does not pin it to its edge; `bottom` holds it only above its
+   * button and on a phone, where it grows upward.
+   */
+  function placePanel(panel, btn, bar, wanted, vertical) {
+    const vw = window.innerWidth, vh = window.innerHeight, gap = 6, edge = 8;
+    Object.assign(panel.style, { right: "auto", bottom: "auto", insetInlineEnd: "auto", insetBlockEnd: "auto" });
+    if (vw < 600) {
+      panel.classList.add("sheet");
+      // Held to the bottom edge, not placed from a height measured before its widget has drawn (sixth ux review).
+      Object.assign(panel.style, { left: "0px", width: "100vw", height: "auto", maxHeight: `min(${wanted.height}, 60vh)`, top: "auto", bottom: "0px" });
+      return;
+    }
+    panel.style.width = `min(${wanted.width}, ${vw - 2 * edge}px)`;
+    // Placed by the most it may be, not by its height now: its widget may not have drawn yet (sixth ux review).
+    const cap = Math.min(parseFloat(wanted.height) || 420, vh - 2 * edge);
+    const r = btn.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const rtl = getComputedStyle(bar).direction === "rtl";
+    const left = vertical ? (rtl ? r.left - width - gap : r.right + gap) : (rtl ? r.right - width : r.left);
+    panel.style.left = `${Math.max(edge, Math.min(left, vw - width - edge))}px`;
+    panel.style.height = "auto";
+    if (vertical) {
+      const top = Math.max(edge, Math.min(r.top, vh - cap - edge));
+      Object.assign(panel.style, { top: `${top}px`, bottom: "auto", maxHeight: `${Math.max(120, Math.min(cap, vh - edge - top))}px` });
+      return;
+    }
+    const below = vh - edge - (r.bottom + gap), above = r.top - gap - edge;
+    if (below >= cap || below >= above) Object.assign(panel.style, { top: `${r.bottom + gap}px`, bottom: "auto", maxHeight: `${Math.max(120, Math.min(cap, below))}px` });
+    // Above its button, it grows upward from it.
+    else Object.assign(panel.style, { top: "auto", bottom: `${vh - (r.top - gap)}px`, maxHeight: `${Math.max(120, Math.min(cap, above))}px` });
+  }
+
+  /** Whether a map widget's map has been made, waiting up to fifteen seconds for the dashboard runtime to start it. */
+  async function whenMap(mapId) {
+    if (!state.dash || !state.dash.drawn.has(mapId)) return false;
+    for (let i = 0; i < 150; i++) {
+      const made = Dash.state.maps.get(mapId);
+      if (made) return !!(await made);
+      await new Promise(r => setTimeout(r, 100));
+    }
+    return false;
+  }
+
+  /** A widget not drawn here yet: its name and kind in an outlined box (ADR-361 §5.4). Its config is left as it came. */
+  function box(frame, widget, kind, why = "") {
+    frame.classList.add("xbUnknown");
+    const label = widget.label ? D.stripTags(widget.label) : X.kindName(kind);
+    // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
+    const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
+      : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion"].includes(kind) ? "No map is chosen for this widget yet."
+      : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
+    frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
+      + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
+    return frame;
+  }
+
+  for (const kind of ["layout/fixed", "layout/row", "layout/column", "layout/grid", "layout/flowrow", "layout/accordion"]) {
+    DRAW[kind] = (w, frame) => {
+      const inner = document.createElement("div");
+      inner.className = "xbInner";
+      frame.appendChild(drawLayout(X.widgetLayout(w, "DEFAULT", state.size, state.model.mainSize), inner, w));
+    };
+  }
+
+  /**
+   * A sidebar: two panes, side by side (`HORIZONTAL`) or stacked (`VERTICAL`); `size` is the collapsible pane's
+   * (`collapseSide`), and the toggle folds it away. Drawn open: what `defaultState` means is not measured yet (format §6).
+   */
+  DRAW["layout/sidebar"] = (w, frame) => {
+    const c = w.config || {};
+    const across = c.direction !== "VERTICAL";
+    const folding = c.collapseSide === "FIRST" ? "FIRST" : "SECOND";
+    const wrap = document.createElement("div");
+    wrap.className = `xbSidebar ${across ? "across" : "down"}`;
+    for (const slot of ["FIRST", "SECOND"]) {
+      const pane = document.createElement("div");
+      pane.className = `xbPane ${slot === folding ? "folds" : "fills"}`;
+      if (slot === folding) {
+        const size = X.length(c.size) || "300px";
+        pane.style.flex = `0 0 ${size}`;
+        pane.id = `xbPane-${w.id}`;
+      }
+      pane.appendChild(drawLayout(X.widgetLayout(w, slot, state.size, state.model.mainSize), document.createElement("div")));
+      wrap.appendChild(pane);
+    }
+    if (!c.toggleBtn || c.toggleBtn.visible !== false) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "xbToggle";
+      btn.setAttribute("aria-controls", `xbPane-${w.id}`);
+      btn.setAttribute("aria-expanded", "true");
+      btn.setAttribute("aria-label", t("Hide the side panel"));
+      btn.addEventListener("click", () => {
+        const pane = wrap.querySelector(".folds");
+        const open = pane.hidden;
+        pane.hidden = !open;
+        btn.setAttribute("aria-expanded", String(open));
+        btn.setAttribute("aria-label", t(open ? "Hide the side panel" : "Show the side panel"));
+      });
+      wrap.appendChild(btn);
+    }
+    frame.appendChild(wrap);
+  };
+
+  DRAW["common/text"] = (w, frame) => {
+    const c = w.config || {};
+    const div = document.createElement("div");
+    div.className = "xbText";
+    div.setAttribute("translate", "no");
+    // The author's language, not the page's: English in an Arabic page keeps its full stop at its end.
+    div.setAttribute("dir", "auto");
+    const align = { start: "flex-start", center: "center", end: "flex-end" }[c.style && c.style.verticalAlign] || "flex-start";
+    div.style.justifyContent = align;
+    if (c.style && c.style.wrap === false) div.style.whiteSpace = "nowrap";
+    div.innerHTML = D.sanitizeHtml(c.text || "");
+    frame.appendChild(div);
+  };
+
+  DRAW["common/image"] = (w, frame) => {
+    const f = (w.config && w.config.functionConfig) || {};
+    const p = f.imageParam || {};
+    const src = D.safeUrl(X.resourceUrl(p.url || p.originalUrl, state.item.id), true);
+    if (!src) { frame.innerHTML = `<div class="xbImage empty" role="img" aria-label="${h(t("No image chosen"))}"></div>`; return; }
+    if (!ownUrl(src)) { offsite(frame, "An image from another site is shown here.", src); return; }
+    const img = document.createElement("img");
+    img.className = "xbImage";
+    img.src = src;
+    img.alt = f.altText || "";
+    if (f.toolTip) img.title = f.toolTip;
+    img.style.objectFit = /^fit$/i.test(f.imageFillMode || "") || (/^fit$/i.test(f.scale || "") && !/^fill$/i.test(f.imageFillMode || "")) ? "contain" : "cover";
+    frame.appendChild(linked(img, f.linkParam));
+  };
+
+  DRAW["common/button"] = (w, frame) => {
+    const f = (w.config && w.config.functionConfig) || {};
+    const text = String(f.text || "") || D.stripTags(w.label || "");
+    const el = linked(document.createElement("span"), f.linkParam, true);
+    el.classList.add("xbButton");
+    const icon = f.icon && f.icon.data && typeof f.icon.data.svg === "string" ? f.icon.data.svg : "";
+    if (icon) {
+      const img = document.createElement("img");
+      img.className = "xbIcon";
+      img.alt = "";
+      img.src = "data:image/svg+xml," + encodeURIComponent(icon);
+      if (f.icon.position === "RIGHT") el.append(document.createTextNode(text), img); else el.append(img, document.createTextNode(text));
+    } else el.textContent = text;
+    if (!text && icon) el.setAttribute("aria-label", D.stripTags(w.label || "") || t("Button"));
+    frame.appendChild(el);
+  };
+
+  /**
+   * A Filter widget (ADR-361 §5.11): a switch for each of its filters. A filter that is on narrows every map layer,
+   * table, list and chart reading its layer; filters on one layer join as the widget says, AND unless OR.
+   */
+  DRAW["common/filter"] = (w, frame) => {
+    const items = X.filterItems(w);
+    if (!items.length) { frame.innerHTML = `<p class="xbBox">${h(t("No filter is set up in this widget yet."))}</p>`; return; }
+    const on = filtersOn(w);
+    const group = document.createElement("div");
+    group.className = "xbFilter";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", D.stripTags(w.label || "") || t("Filter"));
+    for (const f of items) {
+      const row = document.createElement("label");
+      row.className = "xbFilterItem";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.setAttribute("role", "switch");
+      box.checked = on.has(f.index);
+      box.disabled = !f.sql || !f.use;
+      const name = document.createElement("span");
+      name.setAttribute("translate", "no");
+      name.textContent = f.name || f.sql || t("Filter");
+      row.append(box, name);
+      box.addEventListener("change", async () => {
+        if (box.checked) on.add(f.index); else on.delete(f.index);
+        await applyFilters(w);
+        const what = f.name || f.sql || t("Filter");
+        heard(t(box.checked ? "“{0}” is on: the map and what reads its layers show only what it lets through." : "“{0}” is off: everything is shown again.", what));
+      });
+      group.appendChild(row);
+    }
+    frame.appendChild(group);
+  };
+
+  /**
+   * A Query (ADR-361 §5.23, format §5.14): each query asks what its clauses ask — a text, a choice of the layer's own
+   * values, several of them, or a range — and Apply lists what matches, a page at a time, outlined on the map that
+   * shows the layer. Choosing a result zooms to it and flashes it. More than one query is a list to choose from first.
+   */
+  DRAW["arcgis/query"] = (w, frame) => {
+    const items = X.queryItems(w).filter(q => q.use && X.layerSource(state.model, q.use));
+    if (!items.length) { frame.innerHTML = `<p class="xbBox">${h(t("No query is set up in this widget yet."))}</p>`; return; }
+    const wrap = document.createElement("div");
+    wrap.className = "xbQuery";
+    frame.appendChild(wrap);
+    const c = w.config || {};
+    const size = Math.max(1, Math.min(200, Number(c.defaultPageSize) || 25));
+    const lazy = /^lazy/i.test(String(c.resultPagingStyle || ""));
+    const list = () => {
+      wrap.innerHTML = `<h3 class="xbQHead">${h(t("Choose a query"))}</h3><ul class="xbQList">${items.map((q, i) =>
+        `<li><button type="button" data-q="${i}" translate="no">${h(q.name || t("Query {0}", i + 1))}</button></li>`).join("")}</ul>`;
+      wrap.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => openQuery(w, wrap, items[Number(b.dataset.q)], size, lazy, () => { list(); wrap.querySelector(`[data-q="${b.dataset.q}"]`)?.focus(); })));
+    };
+    if (items.length > 1) list(); else openQuery(w, wrap, items[0], size, lazy, null);
+  };
+
+  /** One query's form and results; `back` returns to the list of queries, when there is one. */
+  async function openQuery(w, wrap, q, size, lazy, back) {
+    const uid = `xbQ-${String(w.id).replace(/[^\w-]/g, "_")}-${q.index}`;
+    wrap.innerHTML = (back ? `<button type="button" class="xbQBack">${h(t("All queries"))}</button>` : "")
+      + `<h3 class="xbQHead" id="${uid}-h" tabindex="-1" translate="no" dir="auto">${h(q.name || D.stripTags(w.label || "") || t("Query"))}</h3>`
+      + (q.label ? `<p class="xbQLabel" translate="no" dir="auto">${h(q.label)}</p>` : "")
+      + (q.desc ? `<p class="xbHint" translate="no" dir="auto">${h(q.desc)}</p>` : "")
+      + `<form class="xbQForm" novalidate aria-labelledby="${uid}-h"><p class="dbToolNote">${h(t("Loading the layer…"))}</p></form>`
+      + `<p class="xbQSays" role="status" aria-live="polite"></p><ul class="xbQResults" aria-label="${h(t("Results"))}" hidden></ul>`
+      + `<div class="xbQPager" hidden><button type="button" data-page="-1">${h(t("Previous"))}</button> <span class="xbQAt"></span> <button type="button" data-page="1">${h(t(lazy ? "Show more" : "Next"))}</button></div>`;
+    if (back) wrap.querySelector(".xbQBack").addEventListener("click", () => { clearQueried(q); back(); });
+    // Opened from the list, the query's name has the focus, so where the reader is is said (tenth ux review, 2.4.3).
+    if (back) wrap.querySelector(".xbQHead").focus();
+    const form = wrap.querySelector("form"), says = wrap.querySelector(".xbQSays"), results = wrap.querySelector(".xbQResults"), pager = wrap.querySelector(".xbQPager");
+    let layer;
+    try { layer = await Dash.layerFor(X.layerSource(state.model, q.use)); }
+    catch (e) { form.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; return; }
+    const info = layer.info || {};
+    const fields = Array.isArray(info.fields) ? info.fields : [];
+    const fieldOf = n => fields.find(f => String(f.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
+    const idField = info.objectIdField || (fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "OBJECTID";
+    const def = layer.definitionExpression ? `(${layer.definitionExpression})` : "";
+    const distinct = async field => {
+      const body = await Dash.api(`${layer.url}/query`, { f: "json", where: layer.definitionExpression || "1=1", outFields: field, returnDistinctValues: true,
+        returnGeometry: false, orderByFields: field, resultRecordCount: 500 });
+      return (body.features || []).map(ft => { const a = ft.attributes || {}; const k = Object.keys(a)[0]; return k === undefined ? null : a[k]; }).filter(v => v !== null && v !== "");
+    };
+    // The form: one control a clause asks, labelled by what the author wrote, else by the field's alias.
+    const rows = [];
+    for (const a of q.asks) {
+      const f = fieldOf(a.field);
+      const name = (a.label || f.alias || a.field).replace(/\s*:\s*$/, "");
+      const id = `${uid}-${a.key}`;
+      const hint = a.hint ? `<span class="xbHint" id="${id}-hint" translate="no" dir="auto">${h(a.hint)}</span>` : "";
+      // Each control is described by the hint, not only its group (tenth ux review).
+      const described = a.hint ? ` aria-describedby="${id}-hint"` : "";
+      const between = /_IS_BETWEEN$/.test(a.operator);
+      const date = a.operator.startsWith("DATE_");
+      const number = a.operator.startsWith("NUMBER_");
+      const many = /_IS_(ANY|NONE)_OF$/.test(a.operator) || /MULTIPLE/.test(a.editor);
+      const picks = a.values.length ? a.values : /UNIQUE|MULTIPLE|SELECT/.test(a.source + a.editor) && !between
+        ? (await distinct(a.field).catch(() => [])).map(v => ({ value: v, label: String(v) })) : [];
+      let html;
+      if (between) {
+        const type = date ? "date" : "number";
+        html = `<fieldset class="xbQField xbQRange"${described}><legend translate="no" dir="auto">${h(name)}</legend>`
+          + `<label>${h(t("From"))} <input type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>`
+          + `<label>${h(t("To"))} <input type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>${hint}</fieldset>`;
+      } else if (picks.length && many) {
+        html = `<fieldset class="xbQField xbQMany"${described}><legend translate="no">${h(name)}</legend><div class="xbQChecks">`
+          + picks.map(p => `<label><input type="checkbox" data-ask="${a.key}" value="${h(String(p.value))}"> <span translate="no">${h(p.label)}</span></label>`).join("")
+          + `</div>${hint}</fieldset>`;
+      } else if (picks.length) {
+        html = `<div class="xbQField"><label for="${id}" translate="no" dir="auto">${h(name)}</label>`
+          + `<select id="${id}" data-ask="${a.key}"${described}><option value="">${h(t("Any"))}</option>`
+          + picks.map(p => `<option value="${h(String(p.value))}" translate="no">${h(p.label)}</option>`).join("") + `</select>${hint}</div>`;
+      } else {
+        html = `<div class="xbQField"><label for="${id}" translate="no" dir="auto">${h(name)}</label>`
+          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? "date" : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
+      }
+      rows.push(html);
+    }
+    form.innerHTML = rows.join("") + `<div class="xbQActions"><button type="submit" class="primary">${h(t("Apply"))}</button>`
+      + `<button type="reset">${h(t("Reset"))}</button></div>`;
+    const answers = () => {
+      const out = {};
+      for (const a of q.asks) {
+        const els = [...form.querySelectorAll(`[data-ask="${a.key}"]`)];
+        if (els.some(e => e.dataset.end)) out[a.key] = { from: (els.find(e => e.dataset.end === "from") || {}).value, to: (els.find(e => e.dataset.end === "to") || {}).value };
+        else if (els.some(e => e.type === "checkbox")) out[a.key] = els.filter(e => e.checked).map(e => e.value);
+        else out[a.key] = els[0] ? els[0].value : "";
+      }
+      return out;
+    };
+    let where = null, total = 0, page = 0, shown = [];
+    const title = attrs => X.queryTitle(q.title, attrs) || String((attrs[info.displayField] ?? attrs[q.fields[0]] ?? "") || "") || t("Record {0}", attrs[idField]);
+    const run = async () => {
+      says.textContent = t("Searching…");
+      const body = await Dash.api(`${layer.url}/query`, { f: "json", where, outFields: "*", returnGeometry: true, outSR: 4326,
+        orderByFields: idField, resultOffset: page * size, resultRecordCount: size });
+      const feats = body.features || [];
+      shown = lazy && page > 0 ? shown.concat(feats) : feats;
+      results.innerHTML = shown.map((ft, i) => {
+        const a = ft.attributes || {};
+        const more = q.fields.filter(n => n.toLowerCase() !== String(q.title).replace(/[{}]/g, "").trim().toLowerCase()).slice(0, 3)
+          .map(n => `<span><span class="k">${h(fieldOf(n).alias || n)}</span> <span translate="no">${h(a[n] ?? "")}</span></span>`).join("");
+        return `<li><button type="button" data-r="${i}" translate="no">${h(title(a))}</button>${more ? `<span class="xbQMore">${more}</span>` : ""}</li>`;
+      }).join("");
+      results.hidden = !shown.length;
+      const pages = Math.ceil(total / size);
+      pager.hidden = total <= size;
+      pager.querySelector('[data-page="-1"]').hidden = lazy;
+      pager.querySelector('[data-page="-1"]').disabled = page === 0;
+      pager.querySelector('[data-page="1"]').disabled = page >= pages - 1;
+      pager.querySelector(".xbQAt").textContent = lazy ? "" : t("Page {0} of {1}", page + 1, pages);
+      const first = lazy ? 1 : page * size + 1, last = lazy ? shown.length : page * size + feats.length;
+      says.textContent = !total ? t("No results.") : total <= size ? t(total === 1 ? "One result." : "Results: {0}.", total) : t("Showing {0}–{1} of {2} results.", first, last, total);
+      await outline(q, shown.map(ft => ft.geometry).filter(Boolean));
+    };
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      // A number or a day the browser could not read is empty to the script: said, not run as "no bound" (3.3.1).
+      for (const el of form.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
+      const bad = [...form.querySelectorAll("input")].find(el => el.validity && el.validity.badInput);
+      if (bad) {
+        bad.setAttribute("aria-invalid", "true");
+        says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", bad.dataset.name || "");
+        bad.focus();
+        return;
+      }
+      for (const from of form.querySelectorAll('[data-end="from"]')) {
+        const to = form.querySelector(`[data-ask="${from.dataset.ask}"][data-end="to"]`);
+        const a = from.type === "number" ? Number(from.value) : from.value, b = to && (to.type === "number" ? Number(to.value) : to.value);
+        if (from.value !== "" && to && to.value !== "" && a > b) {
+          from.setAttribute("aria-invalid", "true");
+          says.textContent = t("From is after To in {0}.", from.dataset.name || "");
+          from.focus();
+          return;
+        }
+      }
+      let sql;
+      try { sql = X.querySql(q, answers()); }
+      catch (err) { says.textContent = t("The query could not be run: {0}", err.message); return; }
+      where = def ? `${def} AND (${sql})` : sql;
+      page = 0;
+      try {
+        const count = await Dash.api(`${layer.url}/query`, { f: "json", where, returnCountOnly: true });
+        total = Number(count.count) || 0;
+        await run();
+      } catch (err) { says.textContent = t("The query could not be run: {0}", err.message); }
+    });
+    form.addEventListener("reset", () => {
+      where = null; total = 0; shown = [];
+      results.innerHTML = ""; results.hidden = true; pager.hidden = true;
+      says.textContent = t("Cleared.");
+      clearQueried(q);
+    });
+    pager.addEventListener("click", async e => {
+      const b = e.target.closest("[data-page]");
+      if (!b || b.disabled || where === null) return;
+      page += Number(b.dataset.page);
+      try { await run(); } catch (err) { says.textContent = t("The query could not be run: {0}", err.message); }
+      // The first new result has the focus after Show more; the list's first after a page turn.
+      const at = lazy ? results.querySelector(`[data-r="${page * size}"]`) : results.querySelector("[data-r]");
+      (at || b).focus();
+    });
+    results.addEventListener("click", async e => {
+      const b = e.target.closest("[data-r]");
+      if (!b) return;
+      const g = shown[Number(b.dataset.r)] && shown[Number(b.dataset.r)].geometry;
+      for (const was of results.querySelectorAll("[aria-current]")) was.removeAttribute("aria-current");
+      b.setAttribute("aria-current", "true");
+      if (!g) return;
+      for (const ctx of await queryMaps(q)) { ctx.zoom([g]); ctx.flash([g]); }
+    });
+  }
+
+  /** The maps drawn here that show a query's layer. */
+  async function queryMaps(q) {
+    const out = [];
+    for (const target of X.layerTargets(state.model, q.use)) {
+      const mapId = String(target.targetId).split("#")[0];
+      const m = state.model.widgets[mapId];
+      if (!m || X.kindOf(m.uri) !== "arcgis/arcgis-map" || !(await whenMap(mapId))) continue;
+      const ctx = await Dash.state.maps.get(mapId);
+      if (ctx) out.push(ctx);
+    }
+    return out;
+  }
+
+  /** What a query found, outlined on its maps; a new answer replaces the last. */
+  async function outline(q, geometries) {
+    for (const ctx of await queryMaps(q)) {
+      if (!ctx.xbQueried) {
+        ctx.xbQueried = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 59, style: new ol.style.Style({
+          image: new ol.style.Circle({ radius: 8, stroke: new ol.style.Stroke({ color: "#7a3ff2", width: 3 }) }),
+          stroke: new ol.style.Stroke({ color: "#7a3ff2", width: 3 }), fill: new ol.style.Fill({ color: "rgba(122,63,242,.12)" }) }) });
+        ctx.map.addLayer(ctx.xbQueried);
+      }
+      const src = ctx.xbQueried.getSource();
+      src.clear();
+      if (geometries.length) src.addFeatures(ctx.geometriesToExtent(geometries).features);
+    }
+  }
+  const clearQueried = q => outline(q, []);
+
+  /** The filters of a Filter widget that are on: at first those set to be on when the experience opens. */
+  function filtersOn(w) {
+    if (!state.filterOn.has(w.id)) state.filterOn.set(w.id, new Set(X.filterItems(w).filter(f => f.auto).map(f => f.index)));
+    return state.filterOn.get(w.id);
+  }
+
+  /** Every Filter widget's selections, given to the dashboard runtime before anything is drawn, so nothing draws twice. */
+  function presetFilters() {
+    for (const w of Object.values(state.model.widgets)) {
+      if (!w || X.kindOf(w.uri) !== "common/filter") continue;
+      for (const s of X.filterSources(state.model, w).values()) {
+        const where = X.filterWhere(w, s, filtersOn(w));
+        if (where) Dash.state.selections[s.id] = { where };
+      }
+    }
+  }
+
+  /** A Filter widget's switches changed: each of its layers' sources selects again, and what reads them is drawn again. */
+  async function applyFilters(w) {
+    for (const s of X.filterSources(state.model, w).values()) {
+      const where = X.filterWhere(w, s, filtersOn(w));
+      await Dash.select(s.id, where ? { where } : null, [], { quiet: true });
+    }
+  }
+
+  /**
+   * A Select widget (ADR-361 §5.12): the layers of the map it follows, each with how many of its features are selected;
+   * a rectangle drawn on the map, or the map's view, selects what is in it. The selection is outlined on the map and
+   * shared with every table and list reading the same layer, which shows it as its own and does what its own selection
+   * does (§5.10). Every layer of the map is selectable unless the widget's `mapInfo` says otherwise (INFERRED (o)).
+   */
+  DRAW["common/select"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/select");
+    const label = D.stripTags(w.label || "") || t("Select");
+    const wrap = document.createElement("div");
+    wrap.className = "xbSelect";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    wrap.innerHTML = `<div class="xbSelectTools">
+        <button type="button" class="xbSelectBox" aria-pressed="false">${h(t("Select by rectangle"))}</button>
+        <button type="button" class="xbSelectView">${h(t("Select what is in view"))}</button>
+        <button type="button" class="xbSelectClear" disabled>${h(t("Clear selection"))}</button></div>
+      <ul class="xbSelectLayers"><li>${h(t("Waiting for the map…"))}</li></ul>
+      <p class="xbSelectSays" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbSelectLayers").innerHTML = `<li>${h(t("The map this widget follows is not drawn here."))}</li>`; return; }
+      selectTool(w, ctx, wrap);
+    });
+  };
+
+  /**
+   * A Print (ADR-361 §5.24, format §5.15): a title, a layout and a file format, and Print sends what the map it follows
+   * shows — its extent, the layers switched on with the conditions they are drawn with, and the basemap in use — to
+   * this server's print service. Each print is listed as a link to its file, newest first.
+   */
+  /** Why a request failed, in words a reader can act on: the browser's own "Failed to fetch" is neither (eleventh ux review). */
+  const failure = e => (e instanceof TypeError ? t("The server could not be reached. Check the connection and try again.") : (e && e.message) || String(e));
+
+  DRAW["common/print"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/print");
+    const o = X.printOptions(w);
+    const uid = `xbP-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const wrap = document.createElement("form");
+    wrap.className = "xbPrint";
+    wrap.noValidate = true;
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Print"));
+    const fmtName = f => ({ pdf: "PDF", png32: "PNG (32-bit)", png8: "PNG (8-bit)", jpg: "JPG" })[f] || f;
+    // The server's own layouts are said in the reader's language; an author's template keeps the name it was given.
+    const layoutName = tp => (tp.own ? tp.label : t(tp.label));
+    wrap.innerHTML = `<label for="${uid}-t">${h(t("Title"))}</label><input type="text" id="${uid}-t" class="xbPTitle" dir="auto" maxlength="200">
+      <label for="${uid}-l">${h(t("Layout"))}</label><select id="${uid}-l" class="xbPLayout">${o.templates.map((tp, i) =>
+        `<option value="${i}" dir="auto" translate="${tp.own ? "no" : "yes"}">${h(layoutName(tp))}</option>`).join("")}</select>
+      <label for="${uid}-f">${h(t("File format"))}</label><select id="${uid}-f" class="xbPFormat">${o.formats.map(f =>
+        `<option value="${f}"${f === o.format ? " selected" : ""}>${h(t(fmtName(f)))}</option>`).join("")}</select>
+      <div class="xbPActions"><button type="submit" class="xbPGo">${h(t("Print"))}</button></div>
+      <p class="xbPSays" role="status" aria-live="polite"></p>
+      <h3 class="xbPHead" hidden>${h(t("Printed files"))}</h3><ul class="xbPResults" hidden></ul>
+      <button type="button" class="xbPClear" hidden>${h(t("Clear printed files"))}</button>`;
+    frame.appendChild(wrap);
+    const title = wrap.querySelector(".xbPTitle"), says = wrap.querySelector(".xbPSays"), go = wrap.querySelector(".xbPGo");
+    title.value = o.title;
+    let busy = false;
+    wrap.querySelector(".xbPClear").addEventListener("click", () => {
+      wrap.querySelector(".xbPResults").replaceChildren();
+      for (const el of wrap.querySelectorAll(".xbPResults, .xbPHead, .xbPClear")) el.hidden = true;
+      go.focus();
+      says.textContent = t("Printed files cleared.");
+    });
+    wrap.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (busy) return;
+      const ok = await whenMap(mapId);
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx || !ctx.map.getSize()) { says.textContent = t("The map this widget follows is not drawn here."); return; }
+      busy = true;
+      go.setAttribute("aria-disabled", "true");
+      says.textContent = t("Printing…");
+      const tp = o.templates[Number(wrap.querySelector(".xbPLayout").value)] || o.templates[0];
+      const format = wrap.querySelector(".xbPFormat").value;
+      const name = title.value.trim();
+      try {
+        const size = ctx.map.getSize();
+        const conditions = D.mapLayerConditions(Dash.state.model, mapId, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
+        const layers = [...ctx.layers.values()].filter(l => l.layer && l.layer.getVisible() && l.url).map(l => ({
+          id: l.op.id, title: l.op.title, url: l.url, opacity: l.layer.getOpacity(),
+          where: D.and((l.op.layerDefinition || {}).definitionExpression || "", conditions[l.op.id] || ""),
+          drawingInfo: (l.op.layerDefinition || {}).drawingInfo }));
+        const json = X.printWebMap({ extent: ctx.map.getView().calculateExtent(size), wkid: 102100, layers, dpi: o.dpi,
+          baseMap: ctx.baseMap || (ctx.webmap && ctx.webmap.baseMap), title: name, width: size[0], height: size[1] });
+        const body = await Dash.api(`${location.origin}/rest/services/Utilities/PrintingTools/GPServer/Export%20Web%20Map%20Task/execute`,
+          { f: "json", Web_Map_as_JSON: JSON.stringify(json), Format: format.toUpperCase(), Layout_Template: tp.layout });
+        const out = (Array.isArray(body && body.results) ? body.results : []).find(r => r && /^output_file$/i.test(r.paramName));
+        const url = out && out.value && out.value.url;
+        if (!url) throw new Error((body && body.error && body.error.message) || t("the print service returned no file"));
+        const list = wrap.querySelector(".xbPResults");
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        // Separate nodes, so the page's translator says the layout and the format in the reader's language and leaves
+        // the title as it was typed.
+        const part = (text, own) => { const sp = document.createElement("span"); sp.textContent = text; if (own) { sp.setAttribute("translate", "no"); sp.setAttribute("dir", "auto"); } return sp; };
+        const at = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { timeStyle: "short" }).format(new Date());
+        a.append(name ? part(name, true) : part(t("Untitled")), " — ", part(layoutName(tp), tp.own), ", ", part(t(fmtName(format))), ", ", part(at, true));
+        const tab = part(t("(opens in a new tab)"));
+        tab.className = "xbSr";
+        a.append(" ", tab);
+        li.appendChild(a);
+        list.prepend(li);
+        list.hidden = false;
+        wrap.querySelector(".xbPHead").hidden = false;
+        wrap.querySelector(".xbPClear").hidden = false;
+        says.textContent = name ? t("“{0}” is printed. It is the first in Printed files.", name) : t("The print is ready: it is the first in Printed files.");
+      } catch (err) {
+        says.textContent = t("Could not print: {0}", failure(err));
+      } finally {
+        busy = false;
+        go.removeAttribute("aria-disabled");
+      }
+    });
+  };
+
+  /**
+   * A Draw (ADR-361 §5.25, format §5.16): a tool for each shape it lists, which draws on the map it follows. A line
+   * and an area are drawn point by point, a rectangle and a circle by dragging; without a pointer, the map's centre is
+   * marked, and Enter on the map adds it (Shift+Enter finishes), as Measurement does. Undo takes the last drawing
+   * away and Clear all of them. The drawings are the reader's, for this visit: nothing is saved.
+   */
+  DRAW["arcgis/draw"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/draw");
+    const o = X.drawOptions(w);
+    const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
+    const wrap = document.createElement("div");
+    wrap.className = "xbDraw";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Draw"));
+    wrap.innerHTML = `<div class="xbDrawTools">${o.tools.map(x => `<button type="button" data-tool="${x}" aria-pressed="false">${h(t(names[x]))}</button>`).join("")}</div>
+      <p class="xbDrawKeys" hidden><button type="button" data-key="add">${h(t("Add a point at the map's centre"))}</button>
+        <button type="button" data-key="finish">${h(t("Finish"))}</button></p>
+      <div class="xbDrawEdit"><button type="button" data-edit="undo" disabled>${h(t("Undo"))}</button>
+        <button type="button" data-edit="clear" disabled>${h(t("Clear"))}</button></div>
+      <p class="xbDrawSays" role="status" aria-live="polite">${h(t("Choose a shape to draw on the map."))}</p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbDrawSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      drawTool(o, ctx, wrap);
+    });
+  };
+
+  /** The Draw widget's tools on one drawn map. */
+  function drawTool(o, ctx, wrap) {
+    const ink = "#00796b";
+    const source = new ol.source.Vector();
+    const marks = new ol.source.Vector();
+    const look = new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink, width: 2 }), fill: new ol.style.Fill({ color: "rgba(0,121,107,.15)" }),
+      image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+    ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 61, style: look }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: look }));
+    const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
+    const finishKey = keys.querySelector('[data-key="finish"]');
+    const undo = wrap.querySelector('[data-edit="undo"]'), clear = wrap.querySelector('[data-edit="clear"]');
+    const target = ctx.map.getTargetElement();
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+    const LOCALE = document.documentElement.lang || undefined;
+    // `sketch`: a line or polygon has begun; `added`: the points the keys added to it, said one by one (twelfth ux review).
+    let draw = null, tool = null, first = null, sketch = false, added = 0, last = null;
+    const count = () => source.getFeatures().length;
+    const edits = () => {
+      const none = !count();
+      // A button about to be disabled under the focus hands it to the tools, so the focus is not dropped on the page.
+      const off = none && !sketch;
+      if ((off && document.activeElement === undo) || (none && document.activeElement === clear))
+        (wrap.querySelector('[data-tool][aria-pressed="true"]') || wrap.querySelector("[data-tool]"))?.focus();
+      undo.disabled = off; clear.disabled = none;
+    };
+    const stop = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
+      first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
+      if (keys.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
+      keys.hidden = true; tool = null;
+      for (const b of wrap.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
+    };
+    const add = geometry => {
+      const type = geometry.getType();
+      // A line or an area with no size is not a drawing: said, and not kept (twelfth ux review).
+      if ((type === "LineString" && !ol.sphere.getLength(geometry)) || (type === "Polygon" && !ol.sphere.getArea(geometry))) {
+        says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
+        edits();
+        return;
+      }
+      source.addFeature(new ol.Feature(geometry));
+      const text = !o.measure ? "" : type === "LineString" ? D.measureText("length", ol.sphere.getLength(geometry), "metric", LOCALE)
+        : type === "Polygon" ? D.measureText("area", ol.sphere.getArea(geometry), "metric", LOCALE) : "";
+      says.textContent = text ? t("Drawn: {0}. Drawings on the map: {1}.", text, count()) : t("Drawn. Drawings on the map: {0}.", count());
+      edits();
+      if (!o.continuous) stop();
+    };
+    const howTo = {
+      point: "Click on the map to add a point, or press Enter on the map to add one at its centre.",
+      polyline: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+      polygon: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+      rectangle: "Drag on the map to draw it; or press Enter on the map at one corner, pan to the opposite corner and press Enter again.",
+      circle: "Drag on the map from its centre; or press Enter on the map at the centre, pan to the edge and press Enter again.",
+    };
+    const start = name => {
+      stop();
+      tool = name;
+      wrap.querySelector(`[data-tool="${name}"]`).setAttribute("aria-pressed", "true");
+      const type = { point: "Point", polyline: "LineString", polygon: "Polygon", rectangle: "Circle", circle: "Circle" }[name];
+      draw = new ol.interaction.Draw({ type, ...(name === "rectangle" ? { geometryFunction: ol.interaction.Draw.createBox() } : {}) });
+      draw.on("drawstart", () => { sketch = true; edits(); });
+      draw.on("drawabort", () => { sketch = false; added = 0; last = null; edits(); });
+      draw.on("drawend", ev => {
+        sketch = false; added = 0; last = null;
+        const g = ev.feature.getGeometry();
+        // A circle is kept as the polygon it looks like, so it is measured, and could be printed, as one.
+        add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g);
+      });
+      ctx.map.addInteraction(draw);
+      ctx.claimed = true;
+      cross.hidden = false;
+      keys.hidden = false;
+      finishKey.hidden = !(name === "polyline" || name === "polygon");
+      says.textContent = t(howTo[name]);
+    };
+    // The map's centre, used as the next point of what is being drawn.
+    const centre = () => {
+      if (!draw) return;
+      const c = ctx.map.getView().getCenter();
+      if (tool === "point") return add(new ol.geom.Point(c));
+      if (tool === "polyline" || tool === "polygon") {
+        if (last && last[0] === c[0] && last[1] === c[1]) { says.textContent = t("Pan the map before adding the next point: it would be on the last one."); return; }
+        draw.appendCoordinates([c]);
+        last = c; added += 1; sketch = true; edits();
+        says.textContent = t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", added);
+        return;
+      }
+      if (!first) {
+        first = c;
+        marks.clear(); marks.addFeature(new ol.Feature(new ol.geom.Point(c)));
+        says.textContent = t(tool === "circle" ? "Centre set. Pan to the edge and press Enter again." : "First corner set. Pan to the opposite corner and press Enter again.");
+        return;
+      }
+      const a = first;
+      first = null; marks.clear();
+      const g = tool === "circle" ? ol.geom.Polygon.fromCircle(new ol.geom.Circle(a, Math.hypot(c[0] - a[0], c[1] - a[1])), 64)
+        : ol.geom.Polygon.fromExtent(ol.extent.boundingExtent([a, c]));
+      if (!ol.extent.getArea(g.getExtent())) { says.textContent = t("Pan the map before pressing Enter again: the shape has no size yet."); first = a; marks.addFeature(new ol.Feature(new ol.geom.Point(a))); return; }
+      add(g);
+    };
+    // Escape takes back what is being drawn; with nothing begun, it lets the shape go.
+    const cancel = () => {
+      if (!draw) return false;
+      if (!sketch && !first) { stop(); says.textContent = t("Choose a shape to draw on the map."); return true; }
+      draw.abortDrawing(); first = null; sketch = false; added = 0; last = null; marks.clear(); edits();
+      says.textContent = t("Drawing cancelled.");
+      return true;
+    };
+    target.addEventListener("keydown", e => {
+      if (!draw || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape" && cancel()) { e.preventDefault(); return; }
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (e.shiftKey && (tool === "polyline" || tool === "polygon")) draw.finishDrawing(); else centre();
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && cancel()) e.preventDefault(); });
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      if (b.dataset.tool) { if (b.getAttribute("aria-pressed") === "true") { stop(); says.textContent = t("Choose a shape to draw on the map."); } else start(b.dataset.tool); }
+      else if (b.dataset.key === "add") centre();
+      else if (b.dataset.key === "finish") draw && draw.finishDrawing();
+      else if (b.dataset.edit === "undo" && sketch && draw && (tool === "polyline" || tool === "polygon")) {
+        // While a line or an area is being drawn, Undo takes back its last point, as a sketch does.
+        draw.removeLastPoint();
+        added = Math.max(0, added - 1); last = null;
+        says.textContent = t("Point removed.");
+      } else if (b.dataset.edit === "undo") {
+        const all = source.getFeatures();
+        if (all.length) source.removeFeature(all[all.length - 1]);
+        says.textContent = t("Undone. Drawings on the map: {0}.", count());
+        edits();
+      } else if (b.dataset.edit === "clear") {
+        source.clear();
+        says.textContent = t("Cleared.");
+        edits();
+      }
+    });
+  }
+
+  /**
+   * A Near Me (ADR-361 §5.26, format §5.17): a location — a point chosen on the map, or the map's centre — and a
+   * distance, and each layer it searches lists what is within that distance of it, nearest first, with how far each
+   * is; or, where the widget searches the map's area, what is in view. What is found is drawn on the map in the
+   * layer's colour with the area searched, and choosing a result zooms to it.
+   */
+  DRAW["arcgis/near-me"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/near-me");
+    const m = state.model.widgets[mapId] || {};
+    const o = X.nearMeOptions(w, ((m.useDataSources || [])[0] || {}).dataSourceId);
+    const layers = o.layers.filter(l => X.layerSource(state.model, l.use));
+    if (!layers.length) { frame.innerHTML = `<p class="xbBox">${h(t("No layer is chosen for this widget to search yet."))}</p>`; return; }
+    const uid = `xbN-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const unitName = { meters: "Meters", kilometers: "Kilometers", feet: "Feet", miles: "Miles", yards: "Yards" };
+    const wrap = document.createElement("div");
+    wrap.className = "xbNear";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Near me"));
+    wrap.innerHTML = (o.heading ? `<h3 class="xbNearHead" translate="no" dir="auto">${h(o.heading)}</h3>` : "")
+      + (o.prompt ? `<p class="xbHint" translate="no" dir="auto">${h(o.prompt)}</p>` : "")
+      + `<div class="xbNearWhere">${o.area ? `<button type="button" data-near="area">${h(t("Search this map area"))}</button>` : ""}
+          <button type="button" data-near="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>
+          <button type="button" data-near="centre">${h(t("Use the map's centre"))}</button></div>`
+      + (o.changeDistance ? `<div class="xbNearDist"><label for="${uid}-d">${h(t("Distance"))}</label>
+          <input type="number" id="${uid}-d" min="0" step="any" inputmode="decimal" value="${o.distance || ""}">
+          <p class="xbNearError" id="${uid}-de" hidden></p>
+          <label for="${uid}-u">${h(t("Unit"))}</label><select id="${uid}-u">${Object.keys(unitName).map(u =>
+            `<option value="${u}"${u === o.unit ? " selected" : ""}>${h(t(unitName[u]))}</option>`).join("")}</select></div>` : "")
+      + `<p class="xbNearSays" role="status" aria-live="polite"></p><div class="xbNearResults"></div>
+         <button type="button" class="xbNearClear" hidden>${h(t("Clear results"))}</button>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbNearSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      nearTool(o, layers, ctx, wrap, uid);
+    });
+  };
+
+  /** The Near Me widget's search on one drawn map. */
+  function nearTool(o, layers, ctx, wrap, uid) {
+    const says = wrap.querySelector(".xbNearSays"), results = wrap.querySelector(".xbNearResults"), clear = wrap.querySelector(".xbNearClear");
+    const pick = wrap.querySelector('[data-near="pick"]');
+    const lang = document.documentElement.lang || undefined;
+    const src = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 58, style: f => {
+      const colour = f.get("colour") || "#7a3ff2";
+      if (f.get("area")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1565d8", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.06)" }) });
+      if (f.get("here")) return new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+      return new ol.style.Style({ image: new ol.style.Circle({ radius: 8, stroke: new ol.style.Stroke({ color: colour, width: 3 }) }), stroke: new ol.style.Stroke({ color: colour, width: 3 }) });
+    } }));
+    const distanceIn = () => {
+      const d = wrap.querySelector(`#${uid}-d`), u = wrap.querySelector(`#${uid}-u`);
+      return { value: d ? Number(d.value) : o.distance, unit: u ? u.value : o.unit, input: d };
+    };
+    const fieldError = wrap.querySelector(`#${uid}-de`);
+    const unsay = () => {
+      const d = wrap.querySelector(`#${uid}-d`);
+      if (d) { d.removeAttribute("aria-invalid"); d.removeAttribute("aria-describedby"); }
+      if (fieldError) { fieldError.hidden = true; fieldError.textContent = ""; }
+    };
+    wrap.querySelector(`#${uid}-d`)?.addEventListener("input", unsay);
+    // A distance said as Near Me says it: at most two decimals, none that are only zeros.
+    const lengthText = (metres, unit) => {
+      const [symbol, size] = D.LENGTH_UNITS[unit] || D.LENGTH_UNITS.kilometers;
+      return `${(metres / size).toLocaleString(lang, { maximumFractionDigits: 2 })} ${symbol}`;
+    };
+    // The status, a node for each part, so an author's layer name is left as written and the rest is translated.
+    const say = parts => says.replaceChildren(...parts.map(p => {
+      if (typeof p === "string") return p;
+      const sp = document.createElement("span");
+      sp.setAttribute("translate", "no"); sp.setAttribute("dir", "auto");
+      sp.textContent = p.own;
+      return sp;
+    }));
+    let found = [];
+    const view = ctx.map.getView();
+    const reset = () => { src.clear(); results.replaceChildren(); clear.hidden = true; found = []; };
+    const search = async where => {
+      const dist = distanceIn();
+      const tooFar = where.point && dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1] > NEAR_MAX;
+      if (where.point && (!(dist.value > 0) || tooFar)) {
+        const text = tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit)) : t("Enter a distance greater than 0.");
+        if (dist.input && fieldError) {
+          fieldError.textContent = text;
+          fieldError.hidden = false;
+          dist.input.setAttribute("aria-invalid", "true");
+          dist.input.setAttribute("aria-describedby", fieldError.id);
+          dist.input.focus();
+          says.textContent = "";
+        } else says.textContent = text;
+        return;
+      }
+      unsay();
+      reset();
+      says.textContent = t("Searching…");
+      const metres = dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1];
+      // The location is sent in the layer's own reference: the server does not reproject a geometry it is given.
+      const inLayer = info => {
+        const sr = (info && (info.sourceSpatialReference || (info.extent && info.extent.spatialReference) || info.spatialReference)) || {};
+        const wkid = Number(sr.latestWkid || sr.wkid) || 4326;
+        const code = wkid === 102100 || wkid === 102113 || wkid === 900913 ? 3857 : wkid;
+        const proj = ol.proj.get(`EPSG:${code}`) || ol.proj.get("EPSG:4326");
+        const id = Number(String(proj.getCode()).split(":")[1]);
+        if (where.point) {
+          const c = ol.proj.transform(where.point, view.getProjection(), proj);
+          return [{ x: c[0], y: c[1], spatialReference: { wkid: id } }, "esriGeometryPoint", id];
+        }
+        const e = ol.proj.transformExtent(view.calculateExtent(ctx.map.getSize()), view.getProjection(), proj);
+        return [{ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: id } }, "esriGeometryEnvelope", id];
+      };
+      if (where.point) {
+        const ll = ol.proj.toLonLat(where.point, view.getProjection());
+        src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular(ll, metres, 64).transform("EPSG:4326", view.getProjection()), area: true }));
+        src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(where.point), here: true }));
+      }
+      let total = 0;
+      const counts = [], failures = [];
+      for (const [li, l] of layers.entries()) {
+        let rows = [];
+        try {
+          const layer = await Dash.layerFor(X.layerSource(state.model, l.use));
+          const info = layer.info || {};
+          const [geometry, geometryType, inSR] = inLayer(info);
+          const params = { f: "json", where: layer.definitionExpression || "1=1", geometry: JSON.stringify(geometry), geometryType, inSR: String(inSR),
+            spatialRel: "esriSpatialRelIntersects", outFields: "*", returnGeometry: "true", outSR: "4326", resultRecordCount: "1000" };
+          if (where.point) { params.distance = String(metres); params.units = "esriSRUnit_Meter"; }
+          const body = await Dash.api(`${layer.url}/query`, params);
+          const name = l.displayField || info.displayField || info.objectIdField || "OBJECTID";
+          rows = (body.features || []).map(f => {
+            let distance = 0;
+            if (where.point && ESRI_JSON && f.geometry) {
+              const g = ESRI_JSON.readGeometry(f.geometry, { dataProjection: "EPSG:4326", featureProjection: view.getProjection() });
+              const near = g.getClosestPoint(where.point);
+              distance = ol.sphere.getDistance(ol.proj.toLonLat(where.point, view.getProjection()), ol.proj.toLonLat(near, view.getProjection()));
+            }
+            return { name: f.attributes ? f.attributes[name] : "", geometry: f.geometry, distance };
+          });
+          rows = X.nearSorted(rows, l);
+        } catch (e) {
+          failures.push([l.label, failure(e)]);
+          const box = document.createElement("details");
+          box.className = "xbNearLayer";
+          box.open = true;
+          const sum = document.createElement("summary");
+          const lab = document.createElement("span");
+          lab.setAttribute("translate", "no"); lab.setAttribute("dir", "auto");
+          lab.textContent = l.label;
+          sum.append(lab);
+          const p = document.createElement("p");
+          p.className = "xbNearError";
+          p.textContent = t("This layer could not be searched: {0}", failure(e));
+          box.append(sum, p);
+          results.append(box);
+          continue;
+        }
+        found[li] = rows;
+        total += rows.length;
+        counts.push([l.label, rows.length]);
+        if (l.highlight && ESRI_JSON) for (const r of rows) if (r.geometry) {
+          const g = ESRI_JSON.readGeometry(r.geometry, { dataProjection: "EPSG:4326", featureProjection: view.getProjection() });
+          src.addFeature(new ol.Feature({ geometry: g, colour: l.colour }));
+        }
+        const box = document.createElement("details");
+        box.className = "xbNearLayer";
+        // The nearest one is the answer a closest analysis gives: it is shown, not folded away.
+        box.open = l.open || l.type === "closest" || layers.length === 1;
+        const sum = document.createElement("summary");
+        const lab = document.createElement("span");
+        lab.setAttribute("translate", "no"); lab.setAttribute("dir", "auto");
+        lab.textContent = l.label;
+        sum.append(lab);
+        if (l.count) { const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${rows.length.toLocaleString(lang)})`; sum.append(n); }
+        box.append(sum);
+        if (rows.length) {
+          const ul = document.createElement("ul");
+          rows.forEach((r, ri) => {
+            const li2 = document.createElement("li");
+            const b = document.createElement("button");
+            b.type = "button";
+            b.dataset.l = String(li); b.dataset.r = String(ri);
+            const nm = document.createElement("span");
+            nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto");
+            nm.textContent = r.name === null || r.name === undefined || r.name === "" ? "—" : String(r.name);
+            b.append(nm);
+            if (where.point && l.approx) {
+              const sep = document.createElement("span"); sep.className = "xbSr"; sep.textContent = ",";
+              const d = document.createElement("span"); d.className = "xbNearDistance"; d.textContent = lengthText(r.distance, dist.unit);
+              b.append(sep, " ", d);
+            }
+            li2.append(b);
+            ul.append(li2);
+          });
+          box.append(ul);
+        } else {
+          const p = document.createElement("p");
+          p.className = "xbHint";
+          p.textContent = t(o.noResults || "No results found.");
+          box.append(p);
+        }
+        results.append(box);
+      }
+      clear.hidden = false;
+      const parts = [];
+      if (counts.length) {
+        if (!total) parts.push(t(o.noResults || "No results found."));
+        else if (counts.length === 1) parts.push(where.point ? t("Found: {0}, within {1}.", total.toLocaleString(lang), lengthText(metres, dist.unit))
+          : t("Found in this map area: {0}.", total.toLocaleString(lang)));
+        else {
+          // Each analysis is counted by itself: one feature can be the answer of two.
+          parts.push(where.point ? t("Within {0}:", lengthText(metres, dist.unit)) : t("In this map area:"));
+          counts.forEach(([label, n], i) => parts.push(" ", { own: label }, `: ${n.toLocaleString(lang)}`, i === counts.length - 1 ? "." : ","));
+        }
+      }
+      for (const [label, why] of failures) parts.push(parts.length ? " " : "", t("Could not search {0}: {1}", label, why));
+      say(parts);
+    };
+    let picking = null;
+    const stopPick = () => { if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); } pick.setAttribute("aria-pressed", "false"); ctx.map.getTargetElement().style.cursor = ""; };
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.near === "pick") {
+        if (picking) { stopPick(); says.textContent = ""; return; }
+        pick.setAttribute("aria-pressed", "true");
+        ctx.map.getTargetElement().style.cursor = "crosshair";
+        says.textContent = t("Click on the map, or press Enter on it to search from its centre.");
+        picking = ev => { stopPick(); search({ point: ev.coordinate }); };
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking);
+      } else if (b.dataset.near === "centre") { stopPick(); search({ point: view.getCenter() }); }
+      else if (b.dataset.near === "area") { stopPick(); search({}); }
+      else if (b.dataset.l !== undefined) {
+        const r = (found[Number(b.dataset.l)] || [])[Number(b.dataset.r)];
+        for (const x of results.querySelectorAll("[aria-current]")) x.removeAttribute("aria-current");
+        b.setAttribute("aria-current", "true");
+        if (r && r.geometry) { ctx.zoom([r.geometry]); ctx.flash([r.geometry]); }
+      } else if (b === clear) {
+        stopPick(); reset();
+        says.textContent = t("Results cleared.");
+        (wrap.querySelector('[data-near="centre"]') || pick).focus();
+      }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); says.textContent = ""; } });
+    // Without a pointer: Enter on the map searches from its centre, Escape on it stops choosing, as Draw does.
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!picking || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape") { e.preventDefault(); stopPick(); says.textContent = t("Choosing a point is stopped."); pick.focus(); }
+      else if (e.key === "Enter") { e.preventDefault(); stopPick(); search({ point: view.getCenter() }); }
+    });
+  }
+
+  /**
+   * A Swipe (ADR-361 §5.27, format §5.18): the layers it names on the left of a divider and those on the right, one
+   * map, each drawn only on its own side. The divider is dragged on the map, or moved with the slider in the panel,
+   * which is the way without dragging (WCAG 2.5.7); a button turns the swipe off, and every layer is drawn whole.
+   * Left and right are the map's, not the reading direction's: a map is not mirrored in Arabic, so neither is the
+   * slider that moves its divider (INFERRED (ee)).
+   */
+  DRAW["arcgis/swipe"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/swipe");
+    const m = state.model.widgets[mapId] || {};
+    const o = X.swipeOptions(w, mapId, ((m.useDataSources || [])[0] || {}).dataSourceId);
+    if (!o.oneMap) { frame.innerHTML = `<p class="xbBox">${h(t("This swipe compares two maps. Only a swipe between the layers of one map is drawn here."))}</p>`; return; }
+    if (!o.leading.length && !o.trailing.length) { frame.innerHTML = `<p class="xbBox">${h(t("No layer is chosen for this swipe yet."))}</p>`; return; }
+    const uid = `xbSw-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbSwipe";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Swipe"));
+    wrap.innerHTML = `<button type="button" class="xbSwipeOn" aria-pressed="${o.on}">${h(t("Swipe"))}</button>
+      <label for="${uid}-p">${h(t("Divider position"))}</label>
+      <input type="range" id="${uid}-p" dir="ltr" min="0" max="100" step="1" value="${Math.round(o.position)}">
+      <div class="xbSwipeSides" dir="ltr"><div dir="auto"><h3>${h(t("Left of the divider"))}</h3><ul class="xbSwipeL"></ul></div>
+        <div dir="auto"><h3>${h(t("Right of the divider"))}</h3><ul class="xbSwipeR"></ul></div></div>
+      <p class="xbSwipeSays" role="status" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbSwipeSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      swipeTool(o, ctx, wrap, uid);
+    });
+  };
+
+  /** The Swipe's divider on one drawn map. */
+  function swipeTool(o, ctx, wrap, uid) {
+    const on = wrap.querySelector(".xbSwipeOn"), range = wrap.querySelector(`#${uid}-p`), says = wrap.querySelector(".xbSwipeSays");
+    const lang = document.documentElement.lang || undefined;
+    let at = o.position, active = o.on;
+    const sides = [["left", o.leading, wrap.querySelector(".xbSwipeL")], ["right", o.trailing, wrap.querySelector(".xbSwipeR")]];
+    const keys = [];
+    for (const [side, ids, list] of sides) {
+      for (const id of ids) {
+        const l = ctx.layers.get(id);
+        const li = document.createElement("li");
+        const name = document.createElement("span");
+        name.setAttribute("translate", "no"); name.setAttribute("dir", "auto");
+        name.textContent = (l && (l.op.title || (l.info && l.info.name))) || id;
+        li.append(name);
+        if (!l || !l.layer) { const n = document.createElement("span"); n.className = "xbHint"; n.textContent = ` ${t("(not on this map)")}`; li.append(n); }
+        list.append(li);
+        if (!l || !l.layer) continue;
+        // The layer is clipped to its side for as long as the swipe is on; the clip is undone once it is drawn.
+        keys.push(l.layer.on("prerender", e => {
+          if (!active) return;
+          const size = ctx.map.getSize();
+          if (!size) return;
+          const x = size[0] * at / 100;
+          const [x0, x1] = side === "left" ? [0, x] : [x, size[0]];
+          const c = e.context;
+          if (c && typeof c.save === "function") {
+            const tl = ol.render.getRenderPixel(e, [x0, 0]), tr = ol.render.getRenderPixel(e, [x1, 0]);
+            const bl = ol.render.getRenderPixel(e, [x0, size[1]]), br = ol.render.getRenderPixel(e, [x1, size[1]]);
+            c.save();
+            c.beginPath();
+            c.moveTo(tl[0], tl[1]); c.lineTo(bl[0], bl[1]); c.lineTo(br[0], br[1]); c.lineTo(tr[0], tr[1]);
+            c.closePath();
+            c.clip();
+          } else if (c && typeof c.scissor === "function") {
+            // A layer drawn with WebGL is cut with a scissor instead.
+            const ratio = c.canvas.width / size[0];
+            c.enable(c.SCISSOR_TEST);
+            c.scissor(Math.round(x0 * ratio), 0, Math.max(0, Math.round((x1 - x0) * ratio)), c.canvas.height);
+          }
+        }));
+        keys.push(l.layer.on("postrender", e => {
+          if (!active) return;
+          const c = e.context;
+          if (c && typeof c.restore === "function") c.restore();
+          else if (c && typeof c.disable === "function") c.disable(c.SCISSOR_TEST);
+        }));
+      }
+    }
+    // The divider on the map: a line, and a handle that is dragged. The slider in the panel is its keyboard.
+    const bar = document.createElement("div");
+    bar.className = "xbSwipeBar ol-unselectable";
+    if (o.divider) bar.style.setProperty("--xb-swipe-line", o.divider);
+    if (o.handle) bar.style.setProperty("--xb-swipe-handle", o.handle);
+    bar.innerHTML = `<span class="xbSwipeHandle" aria-hidden="true"></span>`;
+    ctx.map.getViewport().appendChild(bar);
+    const handle = bar.querySelector(".xbSwipeHandle");
+    const pct = n => (Math.round(n) / 100).toLocaleString(lang, { style: "percent" });
+    const place = () => {
+      bar.hidden = !active;
+      bar.style.left = `${at}%`;
+      range.value = String(Math.round(at));
+      range.setAttribute("aria-valuetext", t("Divider at {0} of the map, from the left", pct(at)));
+      range.disabled = !active;
+      on.setAttribute("aria-pressed", String(active));
+      ctx.map.render();
+    };
+    place();
+    range.addEventListener("input", () => { at = Number(range.value); place(); });
+    on.addEventListener("click", () => {
+      active = !active;
+      place();
+      says.textContent = active ? t("Swipe is on. Each layer is drawn on its own side of the divider.") : t("Swipe is off. Every layer is drawn whole.");
+    });
+    let dragging = null;
+    handle.addEventListener("pointerdown", e => {
+      e.preventDefault(); e.stopPropagation();
+      dragging = e.pointerId;
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener("pointermove", e => {
+      if (dragging !== e.pointerId) return;
+      e.stopPropagation();
+      const r = ctx.map.getViewport().getBoundingClientRect();
+      at = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
+      place();
+    });
+    const drop = e => { if (dragging === e.pointerId) { dragging = null; handle.releasePointerCapture(e.pointerId); } };
+    handle.addEventListener("pointerup", drop);
+    handle.addEventListener("pointercancel", drop);
+    // The map's own drag does not begin on the handle.
+    for (const ev of ["pointerdown", "mousedown", "touchstart", "click", "dblclick"]) handle.addEventListener(ev, e => e.stopPropagation());
+  }
+
+  /**
+   * A My Location (ADR-361 §5.28, format §5.19): a button that asks the browser where the reader is, marks it on the map
+   * with how sure the browser is, and goes there at the widget's scale. Where the widget follows the reader, the mark
+   * moves as they do and the map with it. Nothing is sent to the server, and nothing is kept.
+   */
+  DRAW["arcgis/my-location"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/my-location");
+    const o = X.myLocationOptions(w);
+    const wrap = document.createElement("div");
+    wrap.className = "xbLoc";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("My location"));
+    wrap.innerHTML = `<div class="xbLocActs"><button type="button" class="xbLocGo" aria-pressed="false">${h(t("Show my location"))}</button>
+      <button type="button" class="xbLocFollow" hidden>${h(t("Follow me again"))}</button></div>
+      <p class="xbLocAcc"></p><p class="xbLocSays" role="status" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbLocSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      locationTool(o, ctx, wrap);
+    });
+  };
+
+  /** My Location on one drawn map. */
+  function locationTool(o, ctx, wrap) {
+    const go = wrap.querySelector(".xbLocGo"), says = wrap.querySelector(".xbLocSays"), acc = wrap.querySelector(".xbLocAcc");
+    const again = wrap.querySelector(".xbLocFollow");
+    const lang = document.documentElement.lang || undefined;
+    const src = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 72, style: f => f.get("accuracy")
+      ? new ol.style.Style({ fill: new ol.style.Fill({ color: "rgba(0,122,194,.12)" }), stroke: new ol.style.Stroke({ color: o.colour, width: 1 }) })
+      : new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: o.colour }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) }) }) }));
+    const view = ctx.map.getView();
+    let watch = null, first = true, last = null, lastAt = null, paused = false, moving = false;
+    // The status is said once for each thing that happens; how accurate the location is changes with every fix, so it
+    // is written beside it, where it is read when the reader looks and not said each time.
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    const metres = n => D.measureText("length", n, "metric", lang);
+    const off = text => {
+      if (watch !== null) navigator.geolocation.clearWatch(watch);
+      watch = null; last = null; paused = false;
+      src.clear();
+      go.setAttribute("aria-pressed", "false");
+      again.hidden = true;
+      acc.textContent = "";
+      if (text !== undefined) say(text);
+    };
+    const go2 = (c, res, duration) => {
+      moving = true;
+      view.animate({ center: c, resolution: res, duration }, () => { moving = false; });
+    };
+    // A reader who moves the map is looking somewhere else: following waits until they ask for it again.
+    const looked = () => {
+      if (moving || paused || watch === null || !o.follow || first) return;
+      paused = true;
+      again.hidden = false;
+      say(t("Following is paused while you look around."), t("Choose Follow me again to go back to your location."));
+    };
+    view.on("change:center", looked);
+    view.on("change:resolution", looked);
+    const found = pos => {
+      if (go.getAttribute("aria-pressed") !== "true") return;
+      const c = ol.proj.fromLonLat([pos.coords.longitude, pos.coords.latitude], view.getProjection());
+      last = c; lastAt = new Date();
+      src.clear();
+      if (o.accuracy && pos.coords.accuracy > 0) src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular([pos.coords.longitude, pos.coords.latitude], pos.coords.accuracy, 64).transform("EPSG:4326", view.getProjection()), accuracy: true }));
+      src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(c) }));
+      acc.textContent = pos.coords.accuracy > 0 ? t("Accurate to about {0}.", metres(pos.coords.accuracy)) : "";
+      if (first) {
+        // The widget's scale, as a resolution in the map's units: a scale of 1:n is n × 0.0254 / 96 metres to a pixel.
+        const mpu = view.getProjection().getMetersPerUnit() || 1;
+        go2(c, Math.min(view.getResolution() || Infinity, o.scale * 0.0254 / 96 / mpu), 400);
+        say(t("Your location is shown on the map."), o.follow ? t("The map follows you as you move.") : "");
+      } else if (o.follow && !paused) go2(c, view.getResolution(), 200);
+      first = false;
+    };
+    const failed = err => {
+      // While following, a fix that is late or lost for a moment once the reader has been found is not the end of it:
+      // the browser keeps looking, and the mark says when it was last right. Before the first fix it is the end.
+      if (watch !== null && !first && err && err.code !== 1) {
+        acc.textContent = t("Last found at {0}.", new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(lastAt || new Date()));
+        return;
+      }
+      const text = !err ? t("This browser cannot share its location on this page.")
+        : err.code === 1 ? t("Your location was not shared. Allow this site to use your location in the browser's settings, then try again.")
+          : err.code === 3 ? t("Finding your location took too long. Try again.")
+            : t("Your location could not be found. Try again.");
+      off(text);
+    };
+    const start = () => {
+      if (!("geolocation" in navigator) || !window.isSecureContext) { failed(null); return; }
+      first = true; paused = false;
+      go.setAttribute("aria-pressed", "true");
+      say(t("Finding your location…"));
+      const opts = { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 };
+      if (o.follow) watch = navigator.geolocation.watchPosition(found, failed, opts);
+      else navigator.geolocation.getCurrentPosition(found, failed, opts);
+    };
+    go.addEventListener("click", () => {
+      if (go.getAttribute("aria-pressed") === "true") off(t("Your location is no longer shown."));
+      else start();
+    });
+    again.addEventListener("click", () => {
+      paused = false;
+      again.hidden = true;
+      if (last) go2(last, view.getResolution(), 300);
+      say(t("The map follows you again."));
+      go.focus();
+    });
+    if (o.start) start();
+  }
+
+  /** The forms Coordinate Conversion's hint shows, each kept on one line. */
+  const CONVERSION_EXAMPLES = [["39.9208", "32.8541"].join(", "), ["39° 55′ 15″ N", "32° 51′ 15″ E"].join(", "), ["36S", "487814", "4418555"].join(" "), ["36SVK", "87814", "18555"].join("")];
+
+  /** What each of Coordinate Conversion's notations is called. */
+  const CONVERSION_NAMES = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds",
+    utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y (Web Mercator, metres)" };
+
+  /**
+   * A Coordinate Conversion (ADR-361 §5.29, format §5.20): a place typed in any notation it reads, chosen on the map,
+   * or the map's centre, written in each notation the widget shows, with a button to copy each. A typed place is
+   * marked and gone to at the widget's scale; one chosen on the map is marked where it is.
+   */
+  DRAW["arcgis/coordinate-conversion"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/coordinate-conversion");
+    const o = X.conversionOptions(w);
+    const uid = `xbCc-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbConv";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Coordinate conversion"));
+    wrap.innerHTML = `<form class="xbConvIn" novalidate><label for="${uid}-c">${h(t("Coordinate"))}</label>
+        <div class="xbConvRow"><input type="text" id="${uid}-c" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="${uid}-h">
+        <button type="submit">${h(t("Go to"))}</button></div>
+        <p class="xbNearError" id="${uid}-e" hidden></p>
+        <p class="xbHint" id="${uid}-h">${h(t("Latitude and longitude in degrees, UTM or MGRS, for example:"))} <span class="xbConvEx" dir="ltr" translate="no">${CONVERSION_EXAMPLES.map(x => `<span class="xbConvEx1">${h(x)}</span>`).join(" · ")}</span></p></form>
+      <div class="xbNearWhere"><button type="button" data-cc="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>
+        <button type="button" data-cc="centre">${h(t("Use the map's centre"))}</button></div>
+      <p class="xbConvSays" role="status" aria-live="polite"></p>
+      <dl class="xbConvOut" hidden>${o.formats.map(f => `<div><dt id="${uid}-${f}">${h(t(CONVERSION_NAMES[f]))}</dt>
+        <dd><span class="xbConvVal" data-cc-out="${f}" dir="ltr" translate="no"></span>
+        <button type="button" data-cc-copy="${f}" aria-describedby="${uid}-${f}">${h(t("Copy"))}</button></dd></div>`).join("")}</dl>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbConvSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      conversionTool(o, ctx, wrap, uid);
+    });
+  };
+
+  /** Coordinate Conversion on one drawn map. */
+  function conversionTool(o, ctx, wrap, uid) {
+    const says = wrap.querySelector(".xbConvSays"), out = wrap.querySelector(".xbConvOut"), input = wrap.querySelector(`#${uid}-c`);
+    const err = wrap.querySelector(`#${uid}-e`), pick = wrap.querySelector('[data-cc="pick"]');
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView();
+    const src = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 72, style: new ol.style.Style({ image: new ol.style.Circle({ radius: 7,
+      fill: new ol.style.Fill({ color: "#c81d6d" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) }));
+    const unsay = () => { input.removeAttribute("aria-invalid"); input.setAttribute("aria-describedby", `${uid}-h`); err.hidden = true; err.textContent = ""; };
+    input.addEventListener("input", unsay);
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    const show = (lat, lon, go, how) => {
+      const c = ol.proj.fromLonLat([lon, lat], view.getProjection());
+      src.clear();
+      src.addFeature(new ol.Feature(new ol.geom.Point(c)));
+      const all = X.coordinateFormats(lat, lon, "en");
+      const xy = new Intl.NumberFormat("en", { maximumFractionDigits: 2, useGrouping: false });
+      all.xy = `${xy.format(c[0])}, ${xy.format(c[1])}`;
+      for (const el of out.querySelectorAll("[data-cc-out]")) el.textContent = all[el.dataset.ccOut] || "—";
+      out.hidden = false;
+      if (go) {
+        const mpu = view.getProjection().getMetersPerUnit() || 1;
+        view.animate({ center: c, resolution: o.scale * 0.0254 / 96 / mpu, duration: 400 });
+      }
+      // What was read is said back, so a place read the wrong way round is heard — and the map may be out of sight.
+      // Isolated left to right, so a right-to-left sentence does not turn the coordinate's parts round.
+      const where = `\u2066${all.dd}\u2069`;
+      say(how === "typed" ? t("Read as {0}.", where) : how === "centre" ? t("The map's centre is {0}.", where) : t("Chosen on the map: {0}.", where),
+        go ? t("Marked on the map, and the map moved there.") : t("Marked on the map."));
+    };
+    const blank = () => { out.hidden = true; src.clear(); says.textContent = ""; };
+    let picking = null;
+    const stopPick = () => {
+      if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); }
+      pick.setAttribute("aria-pressed", "false");
+      ctx.map.getTargetElement().style.cursor = "";
+    };
+    const fromMap = (coord, how) => { const [lon, lat] = ol.proj.toLonLat(coord, view.getProjection()); show(lat, ((lon + 540) % 360) - 180, false, how); };
+    wrap.querySelector(".xbConvIn").addEventListener("submit", e => {
+      e.preventDefault();
+      stopPick();
+      const p = X.parseCoordinate(input.value);
+      if (!p) {
+        blank();
+        err.textContent = input.value.trim() ? t("This is not a coordinate Studio reads. Use one of the forms shown below.") : t("Enter a coordinate.");
+        err.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", `${uid}-e ${uid}-h`);
+        input.focus();
+        return;
+      }
+      unsay();
+      show(p[0], p[1], true, "typed");
+    });
+    wrap.addEventListener("click", async e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.cc === "pick") {
+        if (picking) { stopPick(); says.textContent = t("Choosing a point is stopped."); return; }
+        pick.setAttribute("aria-pressed", "true");
+        ctx.map.getTargetElement().style.cursor = "crosshair";
+        says.textContent = t("Click on the map, or press Enter on it to use its centre.");
+        picking = ev => { stopPick(); fromMap(ev.coordinate, "picked"); };
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking);
+      } else if (b.dataset.cc === "centre") { stopPick(); fromMap(view.getCenter(), "centre"); }
+      else if (b.dataset.ccCopy) {
+        const text = (out.querySelector(`[data-cc-out="${b.dataset.ccCopy}"]`) || {}).textContent || "";
+        try { await navigator.clipboard.writeText(text); says.textContent = t("Copied: {0}", t(CONVERSION_NAMES[b.dataset.ccCopy])); }
+        catch (x) { says.textContent = t("Could not copy. Select the text and copy it yourself."); }
+      }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); says.textContent = t("Choosing a point is stopped."); } });
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!picking || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape") { e.preventDefault(); stopPick(); says.textContent = t("Choosing a point is stopped."); pick.focus(); }
+      else if (e.key === "Enter") { e.preventDefault(); stopPick(); fromMap(view.getCenter(), "centre"); }
+    });
+  }
+
+  /**
+   * An Add Data (ADR-361 §5.30, format §5.21): the reader adds layers to the page's map for as long as the page is open
+   * — found by a search of this portal, given by an address on this server, or read from a file on their computer.
+   * Nothing is saved, nothing goes to the server but the requests that read the layer, and a file never leaves the
+   * browser. With more than one map on the page, the reader chooses which one (INFERRED (gg)).
+   */
+  DRAW["common/add-data"] = (w, frame) => {
+    const named = Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [];
+    const maps = Object.entries(state.model.widgets || {})
+      .filter(([id, m]) => m && X.kindOf(m.uri) === "arcgis/arcgis-map" && state.dash && state.dash.drawn.has(id))
+      .sort((a, b) => (named.includes(b[0]) ? 1 : 0) - (named.includes(a[0]) ? 1 : 0));
+    if (!maps.length) return box(frame, w, "common/add-data");
+    const o = X.addDataOptions(w);
+    const uid = `xbAdd${++addDataCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbAdd";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Add data"));
+    const ways = [["search", t("Search")], ["url", t("URL")], ["file", t("File")]].filter(([k]) => o[k]);
+    const scopeName = s => s.label || t(X.ADD_SCOPES[s.type]);
+    wrap.innerHTML = `${maps.length > 1 ? `<p class="xbAddTo"><label for="${uid}-m">${h(t("Add to map"))}</label>
+        <select id="${uid}-m">${maps.map(([id, m]) => `<option value="${h(id)}" translate="no">${h(D.stripTags(m.label || "") || id)}</option>`).join("")}</select></p>` : ""}
+      ${ways.length > 1 ? `<div class="xbAddTabs" role="tablist" aria-label="${h(t("Ways to add data"))}">${ways.map(([k, name], i) =>
+        `<button type="button" role="tab" id="${uid}-t-${k}" aria-controls="${uid}-p-${k}" aria-selected="${i ? "false" : "true"}"${i ? ' tabindex="-1"' : ""}>${h(name)}</button>`).join("")}</div>` : ""}
+      ${o.search ? `<form class="xbAddPanel" id="${uid}-p-search" data-way="search">
+        <p><label for="${uid}-s">${h(t("Search in"))}</label> <select id="${uid}-s">${o.scopes.map((s, i) => `<option value="${i}">${h(scopeName(s))}</option>`).join("")}</select></p>
+        <p class="xbAddRow"><label class="xbSr" for="${uid}-q">${h(t("Search for layers"))}</label><input id="${uid}-q" type="search" placeholder="${h(t("Name or tag"))}">
+        <button type="submit">${h(t("Search"))}</button></p></form>` : ""}
+      ${o.url ? `<form class="xbAddPanel" id="${uid}-p-url" data-way="url" novalidate>
+        <p><label for="${uid}-u">${h(t("Address of a layer or file on this server"))}</label></p>
+        <p class="xbAddRow"><input id="${uid}-u" type="url" dir="ltr" aria-describedby="${uid}-uh" spellcheck="false"><button type="submit">${h(t("Add"))}</button></p>
+        <p class="xbHint" id="${uid}-uh">${h(t("A feature layer or service, or a GeoJSON, CSV, KML or GPX file."))}</p>
+        <p class="xbFieldError" id="${uid}-ue" hidden></p></form>` : ""}
+      ${o.file ? `<div class="xbAddPanel" id="${uid}-p-file" data-way="file">
+        <p><label for="${uid}-f">${h(t("Choose a file"))}</label></p>
+        <p><input id="${uid}-f" type="file" accept=".geojson,.json,.csv,.kml,.gpx" aria-describedby="${uid}-fh"></p>
+        <p class="xbHint" id="${uid}-fh">${h(t("GeoJSON, CSV, KML or GPX, up to 20 MB. The file is read here and is not uploaded."))}</p></div>` : ""}
+      <p class="xbAddSays" role="status" aria-live="polite"></p>
+      ${o.search ? `<ul class="xbAddFound" aria-label="${h(t("Layers found"))}"${ways[0][0] === "search" ? "" : " hidden"}></ul><p class="xbAddMore" hidden><button type="button">${h(t("Show more"))}</button></p>` : ""}
+      <h3 class="xbAddHead" tabindex="-1">${h(t("Added"))}</h3>
+      <p class="xbAddNone">${h(o.placeholder || t("Nothing has been added yet."))}</p>
+      <ul class="xbAddList"></ul>`;
+    // With more than one way, each is a tab's panel and only the first is shown.
+    if (ways.length > 1) for (const [i, [k]] of ways.entries()) {
+      const panel = wrap.querySelector(`[data-way="${k}"]`);
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", uid + "-t-" + k);
+      panel.hidden = i > 0;
+    }
+    frame.appendChild(wrap);
+    addDataTool(o, maps.map(([id]) => id), wrap, uid);
+  };
+  let addDataCount = 0;
+
+  /** The colours added layers are drawn in, in turn, where they bring no drawing of their own. */
+  const ADD_COLOURS = ["#c2410c", "#0f766e", "#7c3aed", "#b91c1c", "#1d4ed8", "#4d7c0f"];
+
+  /** Add Data on the page's maps. */
+  function addDataTool(o, mapIds, wrap, uid) {
+    const says = wrap.querySelector(".xbAddSays"), list = wrap.querySelector(".xbAddList"), none = wrap.querySelector(".xbAddNone");
+    const head = wrap.querySelector(".xbAddHead"), pickMap = wrap.querySelector(`#${uid}-m`);
+    const lang = document.documentElement.lang || undefined;
+    const count = n => new Intl.NumberFormat(lang).format(n);
+    const name = s => `\u2066${s}\u2069`;
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    let added = 0;
+    const onMap = new Map();   // key -> { li, from } for what this widget added and has not removed
+    const recount = () => { head.textContent = onMap.size ? t("Added ({0})", count(onMap.size)) : t("Added"); };
+    /** Whether a key is on the map already; if so, says so and puts focus on its Zoom to. */
+    const already = (key, title) => {
+      const held = key && onMap.get(key);
+      if (!held) return false;
+      say(t("{0} is already on the map.", name(title)));
+      held.li.querySelector('[data-act="zoom"]').focus();
+      return true;
+    };
+    const ctxOf = async () => {
+      const id = pickMap ? pickMap.value : mapIds[0];
+      return (await whenMap(id)) ? Dash.state.maps.get(id) : null;
+    };
+
+    // Tabs: one way of adding shown at a time; arrows move between them, as a tab list's keys do.
+    const tabs = [...wrap.querySelectorAll('[role="tab"]')];
+    const choose = tab => {
+      for (const x of tabs) {
+        const on = x === tab;
+        x.setAttribute("aria-selected", String(on));
+        x.tabIndex = on ? 0 : -1;
+        wrap.querySelector(`#${x.getAttribute("aria-controls")}`).hidden = !on;
+      }
+      says.replaceChildren();
+      const searching = tab.id.endsWith("-t-search");
+      for (const el of wrap.querySelectorAll(".xbAddFound, .xbAddMore")) el.hidden = !searching || (el.classList.contains("xbAddMore") && !el.dataset.more);
+    };
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => choose(tab));
+      tab.addEventListener("keydown", e => {
+        const i = tabs.indexOf(tab), rtl = getComputedStyle(wrap).direction === "rtl";
+        const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -i, End: tabs.length - 1 - i }[e.key];
+        if (step === undefined) return;
+        e.preventDefault();
+        const next = tabs[(i + step + tabs.length) % tabs.length];
+        choose(next);
+        next.focus();
+      });
+    }
+
+    /** The layer drawn on the map and listed, from features already in the map's projection. */
+    const place = async (title, features, look, extra = {}) => {
+      const ctx = await ctxOf();
+      if (!ctx) { say(t("The map is not drawn here.")); return null; }
+      if (!features.length) { say(t("{0} has nothing to draw.", name(title))); return null; }
+      const source = new ol.source.Vector({ features });
+      const layer = new ol.layer.Vector({ source, style: look, zIndex: 40 });
+      ctx.map.addLayer(layer);
+      const id = `added-${++added}`;
+      ctx.layers.set(id, { op: { id, title }, layer, info: extra.info || null, url: extra.url || null, added: true, features: source });
+      const li = document.createElement("li");
+      li.dataset.added = id;
+      if (extra.key) onMap.set(extra.key, { li, from: extra.from || null });
+      li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span>
+        <span class="xbAddActs"><button type="button" data-act="zoom"></button><button type="button" data-act="remove"></button></span>`;
+      li.querySelector(".xbAddName").textContent = title;
+      li.querySelector(".xbHint").textContent = features.length === 1 ? t("1 feature") : t("{0} features", count(features.length));
+      const zoom = li.querySelector('[data-act="zoom"]'), remove = li.querySelector('[data-act="remove"]');
+      zoom.textContent = t("Zoom to");
+      remove.textContent = t("Remove");
+      zoom.setAttribute("aria-label", t("Zoom to {0}", title));
+      remove.setAttribute("aria-label", t("Remove {0}", title));
+      const fit = () => {
+        const e = source.getExtent();
+        if (!ol.extent.isEmpty(e)) ctx.map.getView().fit(e, { padding: [40, 40, 40, 40], maxZoom: 17, duration: 300 });
+      };
+      zoom.addEventListener("click", fit);
+      remove.addEventListener("click", () => {
+        ctx.map.removeLayer(layer);
+        ctx.layers.delete(id);
+        const next = li.nextElementSibling || li.previousElementSibling;
+        li.remove();
+        if (extra.key) onMap.delete(extra.key);
+        recount();
+        if (extra.from && ![...onMap.values()].some(x => x.from === extra.from)) freed(extra.from);
+        none.hidden = !!list.children.length;
+        say(t("Removed {0}.", name(title)));
+        (next ? next.querySelector('[data-act="remove"]') : head).focus();
+      });
+      list.append(li);
+      recount();
+      none.hidden = true;
+      fit();
+      return features.length;
+    };
+
+    /** Features read from a file or address, by its kind. */
+    const readText = async (kind, text, title, key = null, from = null) => {
+      const ctx = await ctxOf();
+      if (!ctx) { say(t("The map is not drawn here.")); return; }
+      const proj = ctx.map.getView().getProjection();
+      const colour = ADD_COLOURS[added % ADD_COLOURS.length];
+      let features;
+      if (kind === "csv") {
+        const read = X.csvPoints(text);
+        if (!read) { say(t("{0} has no latitude and longitude columns.", name(title)), t("Name them latitude and longitude, or lat and lon.")); return; }
+        features = read.rows.map(r => { const f = new ol.Feature({ ...r.attrs }); f.setGeometry(new ol.geom.Point(ol.proj.fromLonLat([r.lon, r.lat], proj))); return f; });
+        const n = await place(title, features, window.GraticulaEsriSymbols.plainStyle(ol, colour), { key, from });
+        if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)),
+          read.skipped ? (read.skipped === 1 ? t("1 row had no location and was left out.") : t("{0} rows had no location and were left out.", count(read.skipped))) : "");
+        return;
+      }
+      const format = kind === "kml" ? new ol.format.KML({ extractStyles: false, showPointNames: false })
+        : kind === "gpx" ? new ol.format.GPX() : new ol.format.GeoJSON();
+      try { features = format.readFeatures(text, { dataProjection: "EPSG:4326", featureProjection: proj }); }
+      catch { say(t("{0} could not be read as {1}.", name(title), kind.toUpperCase())); return; }
+      const n = await place(title, features.filter(f => f.getGeometry()), window.GraticulaEsriSymbols.plainStyle(ol, colour), { key, from });
+      if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)));
+    };
+
+    /** A feature layer of this server: its features, read a page at a time up to 10,000, drawn by its own renderer. */
+    const addLayer = async (url, fallbackTitle, from = null) => {
+      if (already(url, fallbackTitle || url)) return 0;
+      const ctx = await ctxOf();
+      if (!ctx) { say(t("The map is not drawn here.")); return; }
+      let info;
+      try { info = await Dash.api(url, { f: "json" }); } catch (e) { say(t("{0} could not be read.", name(fallbackTitle || url)), e.status === 403 || e.status === 498 || e.status === 499 ? t("You may not have access to it.") : ""); return; }
+      const title = (info && info.name) || fallbackTitle || url;
+      if (!info || !info.geometryType) { say(t("{0} is not a layer with features to draw.", name(title))); return; }
+      say(t("Reading {0}…", name(title)));
+      const features = [];
+      const page = Math.min(2000, Number(info.maxRecordCount) || 2000);
+      for (let offset = 0; offset < 10000; offset += page) {
+        let body;
+        try { body = await Dash.api(`${url}/query`, { f: "json", where: "1=1", outFields: "*", returnGeometry: "true", outSR: "4326", resultOffset: String(offset), resultRecordCount: String(page) }); }
+        catch { if (!features.length) { say(t("{0} could not be read.", name(title))); return; } break; }
+        features.push(...ESRI_JSON.readFeatures(body, { dataProjection: "EPSG:4326", featureProjection: ctx.map.getView().getProjection() }));
+        if (!body.exceededTransferLimit || !(body.features || []).length) break;
+      }
+      const look = Dash.rendererStyle(info.drawingInfo, ADD_COLOURS[added % ADD_COLOURS.length]);
+      const n = await place(title, features, look.style, { info, url, key: url, from });
+      if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)), n >= 10000 ? t("Only the first 10,000 are drawn.") : "");
+      return n || 0;
+    };
+
+    /** A service of this server: each of its feature layers. */
+    const addService = async (url, fallbackTitle, from = null) => {
+      let info;
+      try { info = await Dash.api(url, { f: "json" }); } catch { say(t("{0} could not be read.", name(fallbackTitle || url))); return; }
+      const layers = (info && Array.isArray(info.layers) ? info.layers : []).filter(l => l && !(Array.isArray(l.subLayerIds) && l.subLayerIds.length)).slice(0, 10);
+      if (!layers.length) { say(t("{0} has no layers to add.", name(fallbackTitle || url))); return; }
+      let n = 0;
+      for (const l of layers) n += await addLayer(`${url}/${l.id}`, l.name, from);
+      return n;
+    };
+
+    /** A file's text, read here, by its name's extension. */
+    const addFile = async file => {
+      const kind = { geojson: "geojson", json: "geojson", csv: "csv", kml: "kml", gpx: "gpx" }[(/\.([a-z]+)$/i.exec(file.name) || [])[1]?.toLowerCase()];
+      if (!kind) { say(t("{0} is not a GeoJSON, CSV, KML or GPX file.", name(file.name))); return; }
+      if (file.size > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(file.name))); return; }
+      const title = file.name.replace(/\.[^.]+$/, "");
+      const key = `file:${file.name}:${file.size}:${file.lastModified}`;
+      if (already(key, title)) return;
+      say(t("Reading {0}…", name(title)));
+      await readText(kind, await file.text(), title, key);
+    };
+
+    const fileInput = wrap.querySelector(`#${uid}-f`);
+    if (fileInput) {
+      fileInput.addEventListener("change", async () => { const f = fileInput.files && fileInput.files[0]; if (f) await addFile(f); fileInput.value = ""; });
+      const panel = fileInput.closest(".xbAddPanel");
+      panel.addEventListener("dragover", e => { e.preventDefault(); panel.classList.add("xbAddDrop"); });
+      panel.addEventListener("dragleave", () => panel.classList.remove("xbAddDrop"));
+      panel.addEventListener("drop", async e => { e.preventDefault(); panel.classList.remove("xbAddDrop"); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) await addFile(f); });
+    }
+
+    const urlForm = wrap.querySelector('[data-way="url"]');
+    if (urlForm) {
+      const input = urlForm.querySelector(`#${uid}-u`), err = urlForm.querySelector(`#${uid}-ue`);
+      const refuse = text => { err.textContent = text; err.hidden = false; input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", [uid + "-ue", uid + "-uh"].join(" ")); input.focus(); };
+      input.addEventListener("input", () => { err.hidden = true; input.removeAttribute("aria-invalid"); input.setAttribute("aria-describedby", `${uid}-uh`); });
+      urlForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const at = X.addDataUrl(input.value, location.origin);
+        if (at.kind === "invalid") return refuse(t("Enter an address that starts with https://."));
+        if (at.kind === "elsewhere") return refuse(t("Only addresses on this server can be added. This page may not read from other servers."));
+        if (at.kind === "unknown") return refuse(t("This address is not a feature layer, a service, or a GeoJSON, CSV, KML or GPX file."));
+        if (at.kind === "layer") return addLayer(at.url);
+        if (at.kind === "service") return addService(at.url);
+        const title = decodeURIComponent(new URL(at.url).pathname.split("/").pop() || "").replace(/\.[^.]+$/, "") || at.url;
+        if (already(at.url, title)) return;
+        say(t("Reading {0}…", name(title)));
+        let text;
+        try { const r = await fetch(at.url, { credentials: "same-origin" }); if (!r.ok) throw new Error(String(r.status)); text = await r.text(); }
+        catch { say(t("{0} could not be read.", name(title))); return; }
+        if (text.length > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(title))); return; }
+        await readText(at.kind, text, title, at.url);
+      });
+    }
+
+    const searchForm = wrap.querySelector('[data-way="search"]');
+    const buttons = new Map();   // item id -> its Add button, while it is listed
+    /** An item's Add button once nothing it added is on the map any more. */
+    function freed(from) {
+      const b = buttons.get(from);
+      if (b) { b.disabled = false; b.textContent = t("Add"); }
+    }
+    if (searchForm) {
+      const found = wrap.querySelector(".xbAddFound"), more = wrap.querySelector(".xbAddMore"), scope = searchForm.querySelector(`#${uid}-s`), q = searchForm.querySelector(`#${uid}-q`);
+      const typeName = { "Feature Service": "Feature service", GeoJson: "GeoJSON", CSV: "CSV", KML: "KML" };
+      let me = null, query = null, next = -1, total = 0;
+      const row = item => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span> <button type="button"></button>`;
+        li.querySelector(".xbAddName").textContent = item.title || item.id;
+        li.querySelector(".xbHint").textContent = t(typeName[item.type] || item.type || "");
+        const add = li.querySelector("button");
+        const label = item.title || item.id;
+        const isOn = () => [...onMap.values()].some(x => x.from === item.id);
+        add.setAttribute("aria-label", t("Add {0}", label));
+        add.textContent = isOn() ? t("Added") : t("Add");
+        add.disabled = isOn();
+        buttons.set(item.id, add);
+        add.addEventListener("click", async () => {
+          add.disabled = true;
+          let n = 0;
+          if (item.type === "Feature Service" && item.url) {
+            const at = X.addDataUrl(item.url, location.origin);
+            if (at.kind === "layer") n = await addLayer(at.url, item.title, item.id);
+            else if (at.kind === "service") n = await addService(at.url, item.title, item.id);
+            else say(t("{0} is on another server and cannot be added here.", name(label)));
+          } else {
+            const kind = { GeoJson: "geojson", CSV: "csv", KML: "kml" }[item.type];
+            say(t("Reading {0}…", name(label)));
+            try {
+              const r = await fetch(`${location.origin}/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { credentials: "same-origin", headers: token ? { Authorization: "Bearer " + token } : {} });
+              if (!r.ok) throw new Error(String(r.status));
+              await readText(kind, await r.text(), label, `item:${item.id}`, item.id);
+            } catch { say(t("{0} could not be read.", name(label))); }
+          }
+          // Added, the button says so and stays off until what it added is removed; otherwise it can be tried again.
+          if (isOn() || n) { add.textContent = t("Added"); add.disabled = true; }
+          else { add.disabled = false; add.focus(); }
+        });
+        return li;
+      };
+      const fetchPage = async start => {
+        let body;
+        try { body = await Dash.api(`${location.origin}/sharing/rest/search`, { f: "json", q: query, num: "20", start: String(start), sortField: "title" }); }
+        catch { say(t("The search could not be made.")); return null; }
+        const items = body && Array.isArray(body.results) ? body.results : [];
+        total = Math.max(Number(body && body.total) || 0, items.length);
+        next = Number(body && body.nextStart) || -1;
+        return items;
+      };
+      const tell = () => {
+        const shown = found.children.length;
+        more.dataset.more = next > 0 && shown < total ? "1" : "";
+        more.hidden = !more.dataset.more;
+        if (!shown) say(t("No layers were found."));
+        else if (shown < total) say(t("Showing {0} of {1} layers.", count(shown), count(total)), t("Type a name to narrow the list."));
+        else say(shown === 1 ? t("1 layer found.") : t("{0} layers found.", count(shown)));
+      };
+      searchForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        if (!me) { try { me = await Dash.api(`${location.origin}/sharing/rest/community/self`, { f: "json" }); } catch { me = {}; } }
+        const s = o.scopes[Number(scope.value) || 0];
+        query = X.addDataQuery(s, q.value, me || {});
+        found.replaceChildren();
+        buttons.clear();
+        more.hidden = true; more.dataset.more = "";
+        if (query === null) {
+          say(!me || !me.username ? t("Sign in to search {0}.", (s.label || t(X.ADD_SCOPES[s.type]))) : t("You are not in any group."));
+          return;
+        }
+        say(t("Searching…"));
+        const items = await fetchPage(1);
+        if (!items) return;
+        found.append(...items.map(row));
+        tell();
+      });
+      more.querySelector("button").addEventListener("click", async () => {
+        const first = found.children.length;
+        const items = await fetchPage(next);
+        if (!items) return;
+        found.append(...items.map(row));
+        tell();
+        // Focus goes to the first row shown, so the reader carries on where the list grew.
+        const b = found.children[first] && found.children[first].querySelector("button");
+        if (b && !b.disabled) b.focus(); else more.hidden || more.querySelector("button").focus();
+      });
+    }
+  }
+
+  /**
+   * A Directions (ADR-361 §5.31, format §5.22): stops typed as a coordinate or the name of something drawn on the map,
+   * or chosen on the map; a route solved by this organisation's route service (ADR-322), drawn on the map with its
+   * length and time; and its steps, each going to its part of the route. Nothing is saved.
+   */
+  DRAW["arcgis/elevation-profile"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/elevation-profile");
+    const m = state.model.widgets[mapId] || {};
+    const o = X.elevationOptions(w, ((m.useDataSources || [])[0] || {}).dataSourceId);
+    const uid = `xbEl${++elevCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbElev";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Elevation profile"));
+    wrap.innerHTML = `<p class="xbElevSays" role="status" aria-live="polite"></p>
+      <div class="xbElevHome" hidden><p class="xbHint">${h(t("Draw a line on the map to see how the ground rises and falls along it."))}</p>
+        <p class="xbElevActs"><button type="button" data-el="draw">${h(t("Draw a profile line"))}</button></p></div>
+      <div class="xbElevDraw" hidden><p class="xbHint xbElevHow"></p>
+        <p class="xbElevActs"><button type="button" data-el="place">${h(t("Add the map's centre"))}</button>
+        <button type="button" data-el="back">${h(t("Remove the last point"))}</button><button type="button" data-el="finish">${h(t("Finish"))}</button>
+        <button type="button" data-el="stop">${h(t("Cancel"))}</button></p></div>
+      <div class="xbElevOut" hidden>
+        <h3 class="xbElevHead" tabindex="-1" id="${uid}-h">${h(t("Elevation profile"))}</h3>
+        <div class="xbElevChart" role="slider" tabindex="0" aria-labelledby="${uid}-h" aria-describedby="${uid}-k" aria-valuemin="0"><svg aria-hidden="true" focusable="false"></svg></div>
+        <p class="xbHint" id="${uid}-k">${h(t("Use the arrow keys on the chart to move along the line; the place is marked on the map."))}</p>
+        <p class="xbHint xbElevPart" hidden></p>
+        <dl class="xbElevStats"></dl>
+        <p class="xbElevActs"><button type="button" data-el="csv">${h(t("Download as CSV"))}</button>
+        <button type="button" data-el="again">${h(t("Draw another line"))}</button><button type="button" data-el="clear">${h(t("Clear the profile"))}</button></p>
+      </div>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbElevSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      elevTool(o, ctx, wrap, uid);
+    });
+  };
+  let elevCount = 0;
+  /** The organisation's elevation surface, asked for once per page. */
+  let elevHelper = null;
+
+  /** An Elevation Profile on one drawn map. */
+  async function elevTool(o, ctx, wrap, uid) {
+    const says = wrap.querySelector(".xbElevSays"), home = wrap.querySelector(".xbElevHome"), drawBox = wrap.querySelector(".xbElevDraw");
+    const out = wrap.querySelector(".xbElevOut"), chart = wrap.querySelector(".xbElevChart"), svg = chart.querySelector("svg"), stats = wrap.querySelector(".xbElevStats");
+    const drawButton = wrap.querySelector('[data-el="draw"]');
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView(), target = ctx.map.getTargetElement();
+    const say = (...sentences) => {
+      says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+        const sp = document.createElement("span");
+        sp.textContent = x;
+        return i ? [" ", sp] : [sp];
+      }));
+    };
+    // ---- the surface it samples
+    say(t("Loading…"));
+    if (!elevHelper) elevHelper = Dash.api(`${location.origin}/sharing/rest/search`, { f: "json", q: ["typekeywords", JSON.stringify(["Elevation", "3D", "Layer"].join(" "))].join(":"), num: "1", sortField: "title" })
+      .then(b => ((b && b.results) || [])[0]).catch(() => null);
+    const found = await elevHelper;
+    const url = X.groundServiceUrl(o.ground, found && found.url, location.origin);
+    if (!url) { say(t("This organization has no elevation surface, so no profile can be drawn here.")); return; }
+    home.hidden = false;
+    say("");
+
+    // ---- units
+    const lengthText = metres => D.measureText("length", metres, o.imperial ? "imperial" : "metric", lang);
+    const [zSymbol, zSize] = D.LENGTH_UNITS[o.imperial ? "feet" : "meters"];
+    const heightText = z => `${(z / zSize).toLocaleString(lang, { maximumFractionDigits: 0 })} ${zSymbol}`;
+    const slopeText = s => `${s.toLocaleString(lang, { maximumFractionDigits: 1 })}°`;
+
+    // ---- what is drawn on the map: the line, and the place the chart points at
+    const lineSource = new ol.source.Vector(), markSource = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: lineSource, zIndex: 64, style: [
+      new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 6 }) }),
+      new ol.style.Style({ stroke: new ol.style.Stroke({ color: o.colour, width: 3 }) })] }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: markSource, zIndex: 65, style: [
+      new ol.style.Style({ image: new ol.style.Circle({ radius: 11, fill: new ol.style.Fill({ color: "rgba(0,0,0,0)" }), stroke: new ol.style.Stroke({ color: "#1f2a35", width: 2 }) }) }),
+      new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: o.colour }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) }) })] }));
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+
+    // ---- drawing the line: clicks, or Enter on the map for its centre and Shift+Enter to finish
+    let draw = null, sketchFeature = null, last = null, profile = null, at = 0, counted = 0;
+    const points = () => { const g = sketchFeature && sketchFeature.getGeometry(); return g ? Math.max(0, g.getCoordinates().length - 1) : 0; };
+    const narrow = () => window.innerWidth < 600;
+    const touch = () => navigator.maxTouchPoints > 0;
+    // A point clicked or tapped is said as one added from the keyboard is (twenty-third review).
+    const count = () => {
+      const n = points();
+      if (n > counted) say(touch() && narrow() ? t("Point {0} added. Tap Finish, or double-tap the last point, to end.", n)
+        : t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", n));
+      counted = n;
+    };
+    // On a phone the widget's buttons are below the map, out of sight while drawing: a bar on the map repeats them, as
+    // Edit's does (twenty-third review). The status line is still what is heard.
+    const bar = document.createElement("div");
+    bar.className = "xbEditBar";
+    bar.hidden = true;
+    bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"></p>`;
+    target.appendChild(bar);
+    const proxies = { place: "Add the map's centre", back: "Remove the last point", finish: "Finish", stop: "Cancel" };
+    const syncBar = () => {
+      bar.hidden = !(narrow() && draw);
+      if (bar.hidden) return;
+      bar.querySelector(".xbEditActs").replaceChildren(...Object.keys(proxies).map(n => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.proxy = n;
+        b.textContent = t(proxies[n]);
+        return b;
+      }));
+      bar.querySelector(".xbEditBarSays").textContent = says.textContent;
+    };
+    bar.addEventListener("click", e => {
+      const b = e.target.closest("button[data-proxy]");
+      if (b) wrap.querySelector(`[data-el="${b.dataset.proxy}"]`)?.click();
+    });
+    new MutationObserver(() => { if (!bar.hidden) bar.querySelector(".xbEditBarSays").textContent = says.textContent; })
+      .observe(says, { childList: true, subtree: true, characterData: true });
+    const stopDraw = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
+      sketchFeature = null; last = null; counted = 0; cross.hidden = true; drawBox.hidden = true; bar.hidden = true;
+    };
+    const startDraw = () => {
+      stopDraw();
+      draw = new ol.interaction.Draw({ type: "LineString", style: [
+        new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 6 }) }),
+        new ol.style.Style({ stroke: new ol.style.Stroke({ color: o.colour, width: 3 }),
+          image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: o.colour }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) })] });
+      draw.on("drawstart", ev => { sketchFeature = ev.feature; counted = 0; ev.feature.getGeometry().on("change", count); count(); });
+      draw.on("drawabort", () => { sketchFeature = null; counted = 0; });
+      draw.on("drawend", ev => { sketchFeature = null; const g = ev.feature.getGeometry(); setTimeout(() => sample(g), 0); });
+      ctx.map.addInteraction(draw);
+      ctx.claimed = true;
+      cross.hidden = false;
+      home.hidden = true; out.hidden = true; drawBox.hidden = false;
+      drawBox.querySelector(".xbElevHow").textContent = touch() && narrow()
+        ? t("Tap the map to add points and double-tap to finish; or pan the map and use the buttons on it to add its centre and finish.")
+        : t("Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.");
+      say(t("Draw the line to profile."));
+      drawBox.querySelector('[data-el="place"]').focus({ preventScroll: narrow() });
+      if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" });
+      syncBar();
+    };
+    const place = () => {
+      if (!draw) return;
+      const c = view.getCenter();
+      if (last && last[0] === c[0] && last[1] === c[1]) { say(t("Pan the map before adding the next point: it would be on the last one.")); return; }
+      draw.appendCoordinates([c]);
+      last = c;
+      count();
+    };
+    const back = () => {
+      if (!draw) return;
+      if (!points()) { say(t("There is no point to remove yet.")); return; }
+      draw.removeLastPoint(); last = null;
+      counted = points();
+      say(t("Point removed; {0} left.", counted));
+    };
+    const cancelDraw = () => {
+      stopDraw();
+      if (profile) out.hidden = false; else home.hidden = false;
+      say(t("Drawing cancelled."));
+      (profile ? wrap.querySelector('[data-el="again"]') : drawButton).focus();
+    };
+
+    // ---- sampling the surface along the line
+    const sample = async g => {
+      if (!ol.sphere.getLength(g)) { startDraw(); say(t("The shape has no size, so it was not drawn. Pan the map between its points.")); return; }
+      stopDraw();
+      const coords = g.getCoordinates().map(c => ol.proj.toLonLat(c));
+      lineSource.clear(); markSource.clear();
+      lineSource.addFeature(new ol.Feature(g.clone()));
+      say(t("Reading the elevations…"));
+      let answer;
+      try {
+        answer = await Dash.api(`${url}/getSamples`, { f: "json", geometryType: "esriGeometryPolyline",
+          geometry: JSON.stringify({ paths: [coords], spatialReference: { wkid: 4326 } }), sampleCount: "200", returnFirstValueOnly: "true" });
+      } catch (e) {
+        home.hidden = false; lineSource.clear();
+        say(t("The elevations could not be read."), e.status === 403 || e.status === 498 || e.status === 499
+          ? t("You may not have access to the elevation surface; ask the organization's administrator.")
+          : t("Try again; if it keeps failing, tell the organization's administrator."));
+        drawButton.focus();
+        return;
+      }
+      const p = X.profileOf(answer);
+      const st = X.profileStats(p);
+      if (!st) { home.hidden = false; lineSource.clear(); say(t("The line is outside the elevation surface, so it has no profile.")); drawButton.focus(); return; }
+      profile = p;
+      at = Math.max(0, p.findIndex(x => x.z !== null));
+      // A line partly off the surface keeps its whole length, and says how much of it the profile covers.
+      const part = p.some(x => x.z === null) ? t("Only {0} of its {1} is on the elevation surface; the profile shows only the parts on it.", lengthText(st.covered), lengthText(st.maxDistance)) : "";
+      const partBox = wrap.querySelector(".xbElevPart");
+      partBox.textContent = part; partBox.hidden = !part;
+      show();
+      say(t("Profile drawn."), t("It is {0} long; its elevation is between {1} and {2}.", lengthText(st.maxDistance), heightText(st.minElevation), heightText(st.maxElevation)), part);
+      wrap.querySelector(".xbElevHead").focus();
+    };
+
+    // ---- the chart, its statistics and the place it points at
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (name, attrs, text) => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); if (text !== undefined) e.textContent = text; return e; };
+    let scale = null;
+    const render = () => {
+      if (!profile) return;
+      const W = Math.max(240, Math.round(chart.clientWidth || 300)), H = 190;
+      const left = o.axisTitles ? 62 : 48, bottom = o.axisTitles ? 40 : 24, top = 10, right = 12;
+      const dUnit = o.imperial ? (profile[profile.length - 1].d >= 1609.344 ? "miles" : "feet") : (profile[profile.length - 1].d >= 2000 ? "kilometers" : "meters");
+      const [dSymbol, dSize] = D.LENGTH_UNITS[dUnit];
+      const zs = profile.filter(p => p.z !== null).map(p => p.z / zSize), dMax = profile[profile.length - 1].d / dSize;
+      const yt = X.niceTicks(Math.min(...zs), Math.max(...zs), 4), xt = X.niceTicks(0, dMax, Math.max(2, Math.floor(W / 90)));
+      const y0 = Math.min(yt[0] ?? Math.min(...zs), Math.min(...zs)), y1 = Math.max(yt[yt.length - 1] ?? Math.max(...zs), Math.max(...zs));
+      const sx = d => left + (d / dSize) / (dMax || 1) * (W - left - right), sy = z => top + (1 - (z / zSize - y0) / ((y1 - y0) || 1)) * (H - top - bottom);
+      scale = { sx, sy, left, right, W };
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.setAttribute("width", String(W)); svg.setAttribute("height", String(H));
+      svg.replaceChildren();
+      const ink = "#4a5560";
+      for (const v of yt) {
+        const y = top + (1 - (v - y0) / ((y1 - y0) || 1)) * (H - top - bottom);
+        if (o.grid) svg.appendChild(el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: "#dde3ea" }));
+        svg.appendChild(el("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 12, fill: ink }, v.toLocaleString(lang)));
+      }
+      for (const v of xt) {
+        const x = left + v / (dMax || 1) * (W - left - right);
+        if (o.grid) svg.appendChild(el("line", { x1: x, x2: x, y1: top, y2: H - bottom, stroke: "#dde3ea" }));
+        svg.appendChild(el("text", { x, y: H - bottom + 15, "text-anchor": "middle", "font-size": 12, fill: ink }, v.toLocaleString(lang)));
+      }
+      if (o.axisTitles) {
+        svg.appendChild(el("text", { x: (left + W - right) / 2, y: H - 5, "text-anchor": "middle", "font-size": 12, fill: ink }, t("Distance ({0})", dSymbol)));
+        const yTitle = el("text", { x: 0, y: 0, "text-anchor": "middle", "font-size": 12, fill: ink, transform: `translate(12 ${(top + H - bottom) / 2}) rotate(-90)` }, t("Elevation ({0})", zSymbol));
+        svg.appendChild(yTitle);
+      }
+      const runs = [];
+      profile.forEach((p, i) => { if (p.z === null) return; if (i && profile[i - 1].z !== null && runs.length) runs[runs.length - 1].push(p); else runs.push([p]); });
+      for (const run of runs) {
+        const line = run.map((p, i) => `${i ? "L" : "M"}${sx(p.d).toFixed(1)} ${sy(p.z).toFixed(1)}`).join(" ");
+        svg.appendChild(el("path", { d: `${line} L${sx(run[run.length - 1].d).toFixed(1)} ${H - bottom} L${sx(run[0].d).toFixed(1)} ${H - bottom} Z`, fill: o.colour, "fill-opacity": 0.18 }));
+        svg.appendChild(el("path", { d: line, fill: "none", stroke: o.colour, "stroke-width": 2 }));
+      }
+      svg.appendChild(el("line", { x1: left, x2: W - right, y1: H - bottom, y2: H - bottom, stroke: ink }));
+      svg.appendChild(el("line", { x1: left, x2: left, y1: top, y2: H - bottom, stroke: ink }));
+      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: "#1f2a35", "stroke-dasharray": "3 3" }));
+      svg.appendChild(el("circle", { class: "xbElevDot", r: 5, cx: 0, cy: 0, fill: o.colour, stroke: "#fff", "stroke-width": 2 }));
+      mark();
+    };
+    const mark = () => {
+      if (!profile || !scale) return;
+      const p = profile[at];
+      const x = scale.sx(p.d);
+      const guide = svg.querySelector(".xbElevAt"), dot = svg.querySelector(".xbElevDot");
+      guide.setAttribute("x1", x); guide.setAttribute("x2", x);
+      dot.setAttribute("visibility", p.z === null ? "hidden" : "visible");
+      if (p.z !== null) { dot.setAttribute("cx", x); dot.setAttribute("cy", scale.sy(p.z)); }
+      chart.setAttribute("aria-valuemax", String(profile.length - 1));
+      chart.setAttribute("aria-valuenow", String(at));
+      chart.setAttribute("aria-valuetext", p.z === null ? t("Distance from the start {0}, off the elevation surface", lengthText(p.d))
+        : t("Distance from the start {0}, elevation {1}", lengthText(p.d), heightText(p.z)));
+      markSource.clear();
+      markSource.addFeature(new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([p.x, p.y]))));
+    };
+    const show = () => {
+      home.hidden = true; drawBox.hidden = true; out.hidden = false;
+      const st = X.profileStats(profile);
+      const names = { maxDistance: "Length", minElevation: "Lowest elevation", maxElevation: "Highest elevation", avgElevation: "Mean elevation",
+        elevationGain: "Elevation gain", elevationLoss: "Elevation loss", maxPositiveSlope: "Steepest climb", maxNegativeSlope: "Steepest descent",
+        avgPositiveSlope: "Mean climb", avgNegativeSlope: "Mean descent" };
+      const value = n => (n === "maxDistance" ? lengthText(st[n]) : /Slope$/.test(n) ? slopeText(st[n]) : heightText(st[n]));
+      stats.hidden = !o.showStats || !o.stats.length;
+      stats.innerHTML = o.stats.map(n => `<div><dt>${h(t(names[n]))}</dt><dd>${h(value(n))}</dd></div>`).join("");
+      wrap.querySelector('[data-el="csv"]').hidden = !o.allowExport;
+      wrap.querySelector(`#${uid}-k`).textContent = touch() && narrow() ? t("Tap or drag along the chart to move along the line; the place is marked on the map.")
+        : t("Use the arrow keys on the chart to move along the line; the place is marked on the map.");
+      render();
+    };
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (!out.hidden) render(); }).observe(chart);
+    chart.addEventListener("keydown", e => {
+      if (!profile) return;
+      const n = profile.length, big = Math.max(1, Math.round(n / 10));
+      const next = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1, PageUp: at + big, PageDown: at - big, Home: 0, End: n - 1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      at = Math.max(0, Math.min(n - 1, next));
+      mark();
+    });
+    const pointAt = e => {
+      if (!profile || !scale) return;
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (scale.W / (r.width || scale.W));
+      let best = 0;
+      for (let i = 1; i < profile.length; i++) if (Math.abs(scale.sx(profile[i].d) - x) < Math.abs(scale.sx(profile[best].d) - x)) best = i;
+      if (best !== at) { at = best; mark(); }
+    };
+    chart.addEventListener("pointermove", pointAt);
+    chart.addEventListener("pointerdown", pointAt);
+
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!draw || e.target.closest("button, a, input, select, textarea")) return;
+      if (e.key === "Escape") { e.preventDefault(); cancelDraw(); }
+      else if (e.keyCode === 8) { e.preventDefault(); back(); }
+      else if (e.key === "Enter") { e.preventDefault(); if (e.shiftKey) draw.finishDrawing(); else place(); }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && draw) { e.preventDefault(); cancelDraw(); } });
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button[data-el]");
+      if (!b) return;
+      const act = b.dataset.el;
+      if (act === "draw" || act === "again") startDraw();
+      else if (act === "place") place();
+      else if (act === "back") back();
+      else if (act === "finish") { if (draw) draw.finishDrawing(); }
+      else if (act === "stop") cancelDraw();
+      else if (act === "csv" && profile) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([X.profileCsv(profile, o.imperial)], { type: "text/csv" }));
+        a.download = ["elevation", "profile.csv"].join("-");
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        say(t("The profile is downloaded."));
+      } else if (act === "clear") {
+        profile = null; lineSource.clear(); markSource.clear();
+        out.hidden = true; home.hidden = false; wrap.querySelector(".xbElevPart").hidden = true;
+        say(t("The profile is cleared."));
+        drawButton.focus();
+      }
+    });
+  }
+
+  DRAW["common/edit"] = (w, frame) => {
+    const o = X.editOptions(w);
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    // Attribute mode edits the records other widgets select, with no map; it is not drawn yet (format §5.23).
+    if (o.mode !== "geometry" || !mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/edit");
+    const wanted = o.layers.filter(l => X.layerSource(state.model, l.use));
+    if (!wanted.length) { frame.innerHTML = `<p class="xbBox">${h(t("No layer is chosen for this widget to edit yet."))}</p>`; return; }
+    const uid = `xbEd${++editCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbEdit";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Edit"));
+    wrap.innerHTML = (o.description ? `<p class="xbHint" translate="no" dir="auto">${h(o.description)}</p>` : "")
+      + `<p class="xbEditSays" role="status" aria-live="polite"></p>
+        <div class="xbEditHome" hidden>
+          <div class="xbEditAddPart"><h3 class="xbEditH" id="${uid}-ah">${h(t("Add a feature"))}</h3><ul class="xbEditAdd" aria-labelledby="${uid}-ah"></ul></div>
+          <div class="xbEditPickPart"><h3 class="xbEditH">${h(t("Change a feature"))}</h3>
+          <p class="xbEditActs"><button type="button" data-ed="pick" aria-pressed="false">${h(t("Choose a feature on the map"))}</button>
+          <button type="button" data-ed="under" hidden>${h(t("Use the map's centre"))}</button></p></div>
+        </div>
+        <div class="xbEditDraw" hidden><p class="xbHint xbEditHow"></p>
+          <p class="xbEditActs"><button type="button" data-ed="place">${h(t("Add the map's centre"))}</button>
+          <button type="button" data-ed="back" hidden>${h(t("Remove the last point"))}</button>
+          <button type="button" data-ed="finish" hidden>${h(t("Finish"))}</button><button type="button" data-ed="stop">${h(t("Cancel"))}</button></p></div>
+        <form class="xbEditForm" novalidate hidden>
+          <h3 class="xbEditTitle" tabindex="-1"></h3>
+          <p class="xbEditName" translate="no" dir="auto" hidden></p>
+          <p class="xbHint xbEditShape" hidden></p>
+          <p class="xbEditMove" hidden><button type="button" data-ed="move">${h(t("Move it to the map's centre"))}</button></p>
+          <div class="xbEditFields"></div>
+          <p class="xbEditActs"><button type="submit" class="xbEditSave">${h(t("Save"))}</button><button type="button" data-ed="cancel">${h(t("Cancel"))}</button>
+          <button type="button" data-ed="delete" class="xbEditDel" hidden>${h(t("Delete"))}</button></p>
+          <p class="xbEditSure" hidden><span id="${uid}-q">${h(t("Delete this feature? This cannot be undone."))}</span>
+          <button type="button" data-ed="yes" class="xbEditYes" aria-describedby="${uid}-q">${h(t("Delete it"))}</button><button type="button" data-ed="no" aria-describedby="${uid}-q">${h(t("Keep it"))}</button></p>
+        </form>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbEditSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      editTool(o, wanted, ctx, wrap, uid);
+    });
+  };
+  let editCount = 0;
+
+  /** The Edit widget on one drawn map: adding a feature by drawing it, and changing or deleting one chosen on the map. */
+  async function editTool(o, wanted, ctx, wrap, uid) {
+    const home = wrap.querySelector(".xbEditHome"), drawBox = wrap.querySelector(".xbEditDraw"), form = wrap.querySelector(".xbEditForm");
+    const says = wrap.querySelector(".xbEditSays"), fieldsBox = wrap.querySelector(".xbEditFields"), title = wrap.querySelector(".xbEditTitle");
+    const pick = wrap.querySelector('[data-ed="pick"]'), save = wrap.querySelector(".xbEditSave"), sure = wrap.querySelector(".xbEditSure");
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView(), target = ctx.map.getTargetElement();
+    const iso = s => `\u2068${s}\u2069`;
+    let sayAt = 0;
+    const say = (...sentences) => {
+      const parts = sentences.filter(Boolean).flatMap((x, i) => {
+        const sp = document.createElement("span");
+        sp.textContent = x;
+        return i ? [" ", sp] : [sp];
+      });
+      // The same words again are emptied first, so a screen reader hears them again (twenty-first review).
+      const same = says.textContent && says.textContent === parts.map(x => (typeof x === "string" ? x : x.textContent)).join("");
+      const at = ++sayAt;
+      says.classList.remove("xbSr");
+      if (!same) { says.replaceChildren(...parts); return; }
+      says.replaceChildren();
+      setTimeout(() => { if (at === sayAt) says.replaceChildren(...parts); }, 60);
+    };
+    const valueOf = (row, name) => {
+      if (!row) return null;
+      const key = Object.keys(row).find(k => k.toLowerCase() === String(name).toLowerCase());
+      return key === undefined ? null : row[key];
+    };
+    say(t("Loading…"));
+
+    // ---- the layers it edits, as the server answers them for this reader
+    const ready = [];
+    for (const l of wanted) {
+      let layer = null;
+      try { layer = await Dash.layerFor(X.layerSource(state.model, l.use)); } catch { continue; }
+      if (!layer || !layer.info) continue;
+      const op = X.opLayerOf(state.model, l.use);
+      const drawn = op ? ctx.layers.get(op) : null;
+      const caps = X.editCapabilities(layer.info);
+      const type = { esriGeometryPoint: "Point", esriGeometryPolyline: "LineString", esriGeometryPolygon: "Polygon" }[layer.info.geometryType] || null;
+      const onMap = !!(drawn && drawn.layer);
+      ready.push({ url: layer.url, info: layer.info, title: l.name || layer.title || layer.info.name || "", drawn, type,
+        oidField: layer.info.objectIdField || "objectid",
+        add: l.add && caps.add && !!type, update: l.update && caps.update && onMap, attributes: l.attributes,
+        geometry: l.geometry && caps.geometry && !!type, delete: l.delete && caps.delete && onMap,
+        fields: X.editableFields(layer.info, l.fields, l.locked) });
+    }
+    const adders = ready.filter(r => r.add), pickable = ready.filter(r => r.update || r.delete);
+    if (!adders.length && !pickable.length) { say(o.noData || t("You cannot edit any of this widget's layers.")); return; }
+    const addList = wrap.querySelector(".xbEditAdd");
+    wrap.querySelector(".xbEditAddPart").hidden = !adders.length;
+    wrap.querySelector(".xbEditPickPart").hidden = !pickable.length;
+    // Named by its layer, described by the heading it is under; drawn as an action, not as a box to type in (twenty-first review).
+    addList.innerHTML = adders.map(r => `<li><button type="button" class="xbEditAddOne" data-add="${ready.indexOf(r)}" aria-describedby="${uid}-ah"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span translate="no" dir="auto">${h(r.title)}</span></button></li>`).join("");
+    home.hidden = false;
+    say("");
+
+    // ---- what is being drawn or changed, over the map's own layers
+    const ink = "#1565d8";
+    const sketch = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: sketch, zIndex: 63, style: new ol.style.Style({
+      fill: new ol.style.Fill({ color: "rgba(21,101,216,.2)" }), stroke: new ol.style.Stroke({ color: ink, width: 2, lineDash: [6, 4] }),
+      image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) }));
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+    let draw = null, drawing = null, placed = 0, last = null, picking = null, modify = null, current = null, saving = false, from = null;
+    const release = () => setTimeout(() => { if (!draw && !picking && !modify) ctx.claimed = false; }, 400);
+    // On a phone the map is above the widget, out of sight while the widget asks for it (twenty-first review).
+    const narrow = () => window.innerWidth < 600;
+    const showMap = () => { if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" }); syncBar(); };
+    // On a phone the widget's sentence and buttons are below the map, out of sight while it is used: a bar on the map
+    // repeats them, its buttons pressing the widget's own (twenty-second review). The status line is still what is heard.
+    const bar = document.createElement("div");
+    bar.className = "xbEditBar";
+    bar.hidden = true;
+    bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"></p>`;
+    target.appendChild(bar);
+    const proxies = { place: "Add the map's centre", back: "Remove the last point", finish: "Finish", stop: "Cancel", under: "Use the map's centre", pick: "Cancel" };
+    const syncBar = () => {
+      const on = narrow() && (!!drawing || !!picking);
+      bar.hidden = !on;
+      if (!on) return;
+      const names = drawing ? (drawing.r.type === "Point" ? ["place", "stop"] : ["place", "back", "finish", "stop"]) : ["under", "pick"];
+      const row = bar.querySelector(".xbEditActs");
+      row.replaceChildren(...names.map(n => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.proxy = n;
+        b.textContent = t(proxies[n]);
+        return b;
+      }));
+      bar.querySelector(".xbEditBarSays").textContent = says.textContent;
+    };
+    bar.addEventListener("click", e => {
+      const b = e.target.closest("button[data-proxy]");
+      if (b) wrap.querySelector(`[data-ed="${b.dataset.proxy}"]`)?.click();
+    });
+    new MutationObserver(() => { if (!bar.hidden) bar.querySelector(".xbEditBarSays").textContent = says.textContent; })
+      .observe(says, { childList: true, subtree: true, characterData: true });
+    // The points of the shape being drawn, clicked or added from the keyboard alike: the sketch carries one more, the
+    // point that follows the pointer, and an area's ring closes on its first (twenty-second review).
+    let sketchFeature = null;
+    const points = () => {
+      const g = sketchFeature && sketchFeature.getGeometry();
+      if (!g) return 0;
+      const c = g.getCoordinates();
+      return Math.max(0, g.getType() === "Polygon" ? (c[0] || []).length - 2 : c.length - 1);
+    };
+    const back = () => {
+      if (!drawing || drawing.r.type === "Point" || !draw) return;
+      if (!points()) { say(t("There is no point to remove yet.")); return; }
+      draw.removeLastPoint();
+      last = null;
+      say(t("Point removed."));
+    };
+
+    // ---- choosing a feature on the map: a click, or Enter on the map for what is under its centre
+    const stopPick = () => {
+      if (picking) { ctx.map.un("singleclick", picking); picking = null; release(); }
+      pick.setAttribute("aria-pressed", "false");
+      wrap.querySelector('[data-ed="under"]').hidden = true;
+      target.style.cursor = "";
+      cross.hidden = !draw;
+      syncBar();
+    };
+    const hitAt = pixel => {
+      let hit = null;
+      const layers = new Set(pickable.map(r => r.drawn.layer));
+      ctx.map.forEachFeatureAtPixel(pixel, (f, layer) => {
+        const r = pickable.find(p => p.drawn.layer === layer);
+        if (r) { hit = { r, f }; return true; }
+        return false;
+      }, { layerFilter: l => layers.has(l), hitTolerance: 6 });
+      return hit;
+    };
+    const chooseAt = pixel => {
+      const hit = hitAt(pixel);
+      if (!hit) { say(t("There is no feature you can change there. Choose another place, or press Escape on the map to stop.")); return; }
+      stopPick();
+      const attrs = hit.f.getProperties();
+      wrap.querySelector('[data-ed="under"]').hidden = true;
+      open(hit.r, attrs, hit.f.getGeometry(), false, valueOf(attrs, hit.r.oidField), pick);
+    };
+
+    // ---- drawing a new feature: clicks, or Enter on the map for its centre and Shift+Enter to finish
+    const stopDraw = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; release(); }
+      drawing = null; placed = 0; last = null; cross.hidden = true; drawBox.hidden = true;
+      syncBar();
+    };
+    const how = {
+      Point: "Click on the map where the feature is, or press Enter on the map to put it at its centre.",
+      LineString: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+      Polygon: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+    };
+    const drawn = (r, g, button) => {
+      if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
+        startDraw(r, button);
+        say(t("The shape has no size, so it was not drawn. Pan the map between its points."));
+        return;
+      }
+      stopDraw();
+      const attrs = {};
+      for (const f of r.fields) if (f.initial !== null) attrs[f.name] = f.initial;
+      open(r, attrs, g, true, null, button);
+    };
+    const startDraw = (r, button) => {
+      stopPick();
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; }
+      drawing = { r, button }; placed = 0; last = null;
+      draw = new ol.interaction.Draw({ type: r.type });
+      sketchFeature = null;
+      draw.on("drawstart", ev => { sketchFeature = ev.feature; });
+      draw.on("drawabort", () => { sketchFeature = null; });
+      draw.on("drawend", ev => { sketchFeature = null; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button), 0); });
+      ctx.map.addInteraction(draw);
+      ctx.claimed = true;
+      cross.hidden = false;
+      home.hidden = true;
+      drawBox.hidden = false;
+      drawBox.querySelector('[data-ed="finish"]').hidden = r.type === "Point";
+      drawBox.querySelector('[data-ed="back"]').hidden = r.type === "Point";
+      drawBox.querySelector(".xbEditHow").textContent = t(how[r.type]);
+      say(t("Draw the new feature of {0}.", iso(r.title)));
+      drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
+      showMap();
+    };
+    const place = () => {
+      if (!drawing) return;
+      const c = view.getCenter();
+      if (drawing.r.type === "Point") { const { r, button } = drawing; drawn(r, new ol.geom.Point(c), button); return; }
+      if (last && last[0] === c[0] && last[1] === c[1]) { say(t("Pan the map before adding the next point: it would be on the last one.")); return; }
+      draw.appendCoordinates([c]);
+      last = c;
+      say(t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", points() || 1));
+    };
+    const cancelDraw = () => {
+      const was = drawing;
+      stopDraw();
+      home.hidden = false;
+      say(t("Nothing was added."));
+      if (was) was.button.focus();
+    };
+
+    // ---- the form: a feature's fields, and its shape on the map
+    const close = () => {
+      if (modify) { ctx.map.removeInteraction(modify); modify = null; release(); }
+      sketch.clear();
+      form.hidden = true; sure.hidden = true;
+      home.hidden = false;
+      const back = current && current.from;
+      current = null;
+      return back;
+    };
+    const open = (r, attrs, geometry, isNew, oid, button) => {
+      current = { r, attrs, isNew, oid, moved: false, from: button };
+      sketch.clear();
+      const shape = new ol.Feature(geometry.clone());
+      sketch.addFeature(shape);
+      current.shape = shape;
+      const canShape = isNew || (r.update && r.geometry);
+      if (canShape) {
+        modify = new ol.interaction.Modify({ source: sketch });
+        modify.on("modifyend", () => { if (current) { current.moved = true; say(t("The shape is changed. Save to keep it.")); } });
+        ctx.map.addInteraction(modify);
+        ctx.claimed = true;
+      }
+      title.textContent = isNew ? t("New feature of {0}", iso(r.title)) : t("A feature of {0}", iso(r.title));
+      // Which one it is, by the layer's display field, so the reader can tell before they change or delete it.
+      const named = wrap.querySelector(".xbEditName");
+      const shown = isNew ? null : valueOf(attrs, r.info.displayField || "");
+      named.textContent = shown === null || shown === undefined || shown === "" ? "" : String(shown);
+      named.hidden = !named.textContent;
+      const shapeHint = wrap.querySelector(".xbEditShape");
+      shapeHint.textContent = canShape ? t("Drag the shape's points on the map to change it.") : "";
+      shapeHint.hidden = !canShape;
+      wrap.querySelector(".xbEditMove").hidden = !canShape;
+      const fixed = !isNew && !(r.update && r.attributes);
+      fieldsBox.innerHTML = r.fields.map((f, i) => {
+        const id = `${uid}-f${i}`;
+        const value = X.fieldText(f, valueOf(attrs, f.name));
+        const ro = fixed || f.readOnly;
+        const common = `id="${id}" name="${h(f.name)}"${ro ? " data-ro" : ""}${f.required ? " aria-required=\"true\"" : ""}`;
+        let control;
+        if (f.kind === "coded") {
+          const known = f.codes.some(c => String(c.code) === value);
+          control = `<select ${common}><option value="">${h(t("No value"))}</option>${value && !known ? `<option value="${h(value)}" selected>${h(value)}</option>` : ""}${f.codes.map(c =>
+            `<option value="${h(String(c.code))}"${String(c.code) === value ? " selected" : ""} translate="no">${h(c.name)}</option>`).join("")}</select>`;
+        } else if (f.type === "date") control = `<input type="date" ${common} value="${h(value)}">`;
+        // A length past 64 k is a database's "no limit", not a long text (twenty-first review).
+        else if (f.type === "text" && f.length > 255 && f.length <= 65535) control = `<textarea ${common} rows="3" maxlength="${f.length}" dir="auto">${h(value)}</textarea>`;
+        else control = `<input type="text" ${common} value="${h(value)}"${f.type === "text" ? ` dir="auto"${f.length && f.length <= 65535 ? ` maxlength="${f.length}"` : ""}` : ` inputmode="${f.type === "integer" ? "numeric" : "decimal"}"`}>`;
+        return `<div class="xbEditField"><label for="${id}"><span translate="no" dir="auto">${h(f.alias)}</span>${f.required ? ` <span class="xbEditReq">${h(t("Required"))}</span>` : ""}</label>
+          ${control}<p class="xbFieldError" id="${id}-e" hidden></p></div>`;
+      }).join("") || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`;
+      // Set here rather than written in the markup: a field that cannot be changed is still read, and a list is shut.
+      for (const el of fieldsBox.querySelectorAll("[data-ro]")) {
+        if (el.tagName === "SELECT") el.disabled = true; else el.readOnly = true;
+        el.setAttribute("aria-readonly", "true");
+      }
+      wrap.querySelector(".xbEditDel").hidden = isNew || !r.delete;
+      save.hidden = !isNew && !(r.update && (r.attributes || r.geometry));
+      home.hidden = true; drawBox.hidden = true; form.hidden = false;
+      say(isNew ? t("Fill in the new feature, then choose Save.") : "");
+      title.focus();
+    };
+    const reading = () => {
+      const changed = {};
+      let first = null;
+      current.r.fields.forEach((f, i) => {
+        const el = form.querySelector(`#${uid}-f${i}`), err = form.querySelector(`#${uid}-f${i}-e`);
+        if (!el || el.readOnly || el.disabled) return;
+        const got = X.readFieldValue(f, el.value);
+        if (got.error) {
+          err.textContent = t(got.error, ...got.args.map(a => Number(a).toLocaleString(lang)));
+          err.hidden = false;
+          el.setAttribute("aria-invalid", "true");
+          el.setAttribute("aria-describedby", err.id);
+          first = first || el;
+          return;
+        }
+        err.hidden = true;
+        el.removeAttribute("aria-invalid");
+        el.removeAttribute("aria-describedby");
+        const was = valueOf(current.attrs, f.name);
+        if (current.isNew ? got.value !== null : got.value !== (was ?? null)) changed[f.name] = got.value;
+      });
+      return { changed, first };
+    };
+    const shapeOf = () => {
+      const esri = ESRI_JSON.writeGeometryObject(current.shape.getGeometry(), { featureProjection: "EPSG:3857", dataProjection: "EPSG:3857" });
+      esri.spatialReference = { wkid: 102100, latestWkid: 3857 };
+      return esri;
+    };
+    const settle = async (sentence, r0) => {
+      const back = close();
+      if (typeof Dash.refreshLayer === "function") await Dash.refreshLayer(r0.url); else await ctx.refilter();
+      say(sentence);
+      (back && back.isConnected && !back.closest("[hidden]") ? back : pick.closest("[hidden]") ? addList.querySelector("button") : pick)?.focus();
+    };
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!current || saving) return;
+      const { changed, first } = reading();
+      if (first) { say(t("Not saved. Correct the fields that say what is wrong.")); first.focus(); return; }
+      const { r, isNew } = current;
+      if (!isNew && !Object.keys(changed).length && !current.moved) { say(t("Nothing has changed.")); return; }
+      const edit = isNew ? { adds: JSON.stringify([{ geometry: shapeOf(), attributes: changed }]) }
+        : { updates: JSON.stringify([{ attributes: { [r.oidField]: current.oid, ...changed }, ...(current.moved ? { geometry: shapeOf() } : {}) }]) };
+      saving = true;
+      save.setAttribute("aria-disabled", "true");
+      say(t("Saving…"));
+      try {
+        const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", ...edit }, { method: "POST" });
+        const result = ((answer || {})[isNew ? "addResults" : "updateResults"] || [])[0];
+        if (!result || result.success === false) { say(t("Not saved."), ((result || {}).error || {}).description || ""); return; }
+        await settle(isNew ? t("The feature is added to {0}.", iso(r.title)) : t("The feature is saved."), r);
+      } catch (err) {
+        say(t("Not saved."), err.status === 403 || err.status === 498 || err.status === 499 ? t("You may not have access to it.") : err.message || "");
+      } finally {
+        saving = false;
+        save.removeAttribute("aria-disabled");
+      }
+    });
+    const remove = async () => {
+      if (!current || saving) return;
+      const { r, oid } = current;
+      saving = true;
+      say(t("Deleting…"));
+      try {
+        const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", deletes: String(oid) }, { method: "POST" });
+        const result = ((answer || {}).deleteResults || [])[0];
+        if (!result || result.success === false) { sure.hidden = true; say(t("Not deleted."), ((result || {}).error || {}).description || ""); wrap.querySelector(".xbEditDel").focus(); return; }
+        await settle(t("The feature is deleted."), r);
+      } catch (err) {
+        sure.hidden = true;
+        say(t("Not deleted."), err.message || "");
+        wrap.querySelector(".xbEditDel").focus();
+      } finally {
+        saving = false;
+      }
+    };
+
+    target.addEventListener("keydown", e => {
+      if (e.target.closest("button, a, input, select, textarea")) return;
+      if (drawing) {
+        if (e.key === "Escape") { e.preventDefault(); cancelDraw(); }
+        else if (e.keyCode === 8) { e.preventDefault(); back(); }
+        else if (e.key === "Enter") { e.preventDefault(); if (e.shiftKey && drawing.r.type !== "Point") draw.finishDrawing(); else place(); }
+      } else if (picking) {
+        if (e.key === "Escape") { e.preventDefault(); stopPick(); say(t("Choosing a feature is stopped.")); pick.focus(); }
+        else if (e.key === "Enter") { e.preventDefault(); chooseAt(ctx.map.getPixelFromCoordinate(view.getCenter())); }
+      }
+    });
+    wrap.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || e.target.closest("select")) return;
+      if (drawing) { e.preventDefault(); cancelDraw(); }
+      else if (picking) { e.preventDefault(); stopPick(); say(t("Choosing a feature is stopped.")); pick.focus(); }
+      else if (!sure.hidden) { e.preventDefault(); sure.hidden = true; say(""); wrap.querySelector(".xbEditDel").focus(); }
+    });
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b || !wrap.contains(b)) return;
+      if (b.dataset.add !== undefined) { startDraw(ready[Number(b.dataset.add)], b); return; }
+      const act = b.dataset.ed;
+      if (act === "pick") {
+        if (picking) { stopPick(); say(t("Choosing a feature is stopped.")); return; }
+        b.setAttribute("aria-pressed", "true");
+        target.style.cursor = "crosshair";
+        cross.hidden = false;
+        picking = ev => chooseAt(ev.pixel);
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking);
+        wrap.querySelector('[data-ed="under"]').hidden = false;
+        say(t("Click a feature on the map, or pan the map until it is under the centre and press Enter on the map."));
+        showMap();
+      } else if (act === "under") { if (picking) chooseAt(ctx.map.getPixelFromCoordinate(view.getCenter())); }
+      else if (act === "back") back();
+      else if (act === "place") place();
+      else if (act === "finish") { if (draw) draw.finishDrawing(); }
+      else if (act === "stop") cancelDraw();
+      else if (act === "move" && current) {
+        const g = current.shape.getGeometry(), c = view.getCenter(), m = ol.extent.getCenter(g.getExtent());
+        g.translate(c[0] - m[0], c[1] - m[1]);
+        current.moved = true;
+        say(t("The shape is moved to the map's centre. Save to keep it."));
+      } else if (act === "cancel" && current) {
+        const was = current;
+        const { changed, first } = reading();
+        const back = close();
+        say(was.isNew ? t("Nothing was added.") : first || was.moved || Object.keys(changed).length ? t("Your changes are not saved.") : t("Nothing has changed."));
+        (back && back.isConnected ? back : pick)?.focus();
+      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); say(t("Delete this feature? This cannot be undone.")); says.classList.add("xbSr"); }
+      else if (act === "no") { sure.hidden = true; say(""); wrap.querySelector(".xbEditDel").focus(); }
+      else if (act === "yes") remove();
+    });
+  }
+
+  DRAW["arcgis/directions"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/directions");
+    const o = X.directionsOptions(w, state.raw);
+    const uid = `xbDir${++directionsCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbDir";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Directions"));
+    wrap.innerHTML = `<form class="xbDirForm" novalidate hidden><ol class="xbDirStops"></ol>
+        <p class="xbHint" id="${uid}-h">${h(t("A coordinate, such as 39.92, 32.85, or the name of something on the map."))}</p>
+        <p class="xbDirActs"><button type="button" data-dir="add">${h(t("Add a stop"))}</button><button type="button" data-dir="reverse">${h(t("Reverse the stops"))}</button>
+        <button type="submit" class="xbDirGo">${h(t("Get directions"))}</button></p></form>
+      <p class="xbDirSays" role="status" aria-live="polite"></p>
+      <div class="xbDirOut" hidden><p class="xbDirSum"></p><h3 class="xbDirHead" tabindex="-1">${h(t("Steps"))}</h3><ol class="xbDirSteps"></ol>
+        <p><button type="button" data-dir="clear">${h(t("Clear the route"))}</button></p></div>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbDirSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      directionsTool(o, ctx, wrap, uid);
+    });
+  };
+  let directionsCount = 0;
+  /** The organisation's route service, asked for once per page. */
+  let routeHelper = null;
+
+  /** Directions on one drawn map. */
+  function directionsTool(o, ctx, wrap, uid) {
+    const form = wrap.querySelector(".xbDirForm"), list = wrap.querySelector(".xbDirStops"), says = wrap.querySelector(".xbDirSays");
+    form.hidden = false;
+    const out = wrap.querySelector(".xbDirOut"), stepsList = wrap.querySelector(".xbDirSteps"), go = wrap.querySelector(".xbDirGo");
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView(), proj = view.getProjection();
+    let staleSaid = false;
+    const say = (...sentences) => {
+      if (staleSaid) { sentences.push(t("The route no longer matches the stops. Get directions again.")); staleSaid = false; }
+      says.classList.remove("xbSr");
+      says.replaceChildren(...sentences.filter(Boolean).filter((x, i, all) => all.indexOf(x) === i).flatMap((x, i) => {
+        const sp = document.createElement("span");
+        sp.textContent = x;
+        return i ? [" ", sp] : [sp];
+      }));
+    };
+    // Lengths as Near Me says them; metres and feet below a kilometre or a tenth of a mile.
+    const lengthText = km => {
+      const metres = km * 1000;
+      const unit = o.imperial ? (metres < 160.9344 ? "feet" : "miles") : (metres < 1000 ? "meters" : "kilometers");
+      const [symbol, size] = D.LENGTH_UNITS[unit] || D.LENGTH_UNITS.kilometers;
+      return `${(metres / size).toLocaleString(lang, { maximumFractionDigits: unit === "meters" || unit === "feet" ? 0 : 1 })} ${symbol}`;
+    };
+    // The route's length and time, each a sentence of its own, so each is translated whole.
+    const lengthSentence = km => t("It is {0} long.", lengthText(km));
+    const timeSentence = minutes => {
+      const m = Math.max(1, Math.round(minutes));
+      if (m < 60) return m === 1 ? t("It takes about 1 minute.") : t("It takes about {0} minutes.", m.toLocaleString(lang));
+      return t("It takes about {0} h {1} min.", Math.floor(m / 60).toLocaleString(lang), (m % 60).toLocaleString(lang));
+    };
+
+    const stopsLayer = new ol.source.Vector(), routeLayer = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: routeLayer, zIndex: 70, style: f => f.get("step")
+      ? new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffb000", width: 9 }) })
+      : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 8 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 5 }) })] }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: stopsLayer, zIndex: 73, style: f => new ol.style.Style({
+      image: new ol.style.Circle({ radius: 10, fill: new ol.style.Fill({ color: "#0b62a4" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
+      text: new ol.style.Text({ text: String(f.get("n")), fill: new ol.style.Fill({ color: "#fff" }), font: ["bold", "11px", "sans-serif"].join(" ") }) }) }));
+
+    const blank = () => ({ text: "", point: null });
+    const from = p => (p ? { text: p.name || X.coordinateFormats(p.y, p.x, "en").dd, point: p } : blank());
+    let stops = [from(o.start), from(o.end)];
+    const nameOf = i => (i === 0 ? t("From") : i === stops.length - 1 ? t("To") : t("Stop no. {0}", i + 1));
+    /** A sentence about one stop, written whole for the start, the destination and a stop between. */
+    const about = (i, start, destination, between) => (i === 0 ? t(start) : i === stops.length - 1 ? t(destination) : t(between, i + 1));
+
+    const mark = () => {
+      stopsLayer.clear();
+      stops.forEach((s, i) => { if (s.point) { const f = new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([s.point.x, s.point.y], proj))); f.set("n", i + 1); stopsLayer.addFeature(f); } });
+    };
+    const unsay = input => { input.removeAttribute("aria-invalid"); input.setAttribute("aria-describedby", `${uid}-h`); const e = input.closest("li").querySelector(".xbFieldError"); e.hidden = true; e.textContent = ""; };
+    const refuse = (i, text) => {
+      const li = list.children[i], input = li.querySelector("input"), e = li.querySelector(".xbFieldError");
+      e.textContent = text; e.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", [e.id, uid + "-h"].join(" "));
+    };
+    const draw = focusAt => {
+      list.replaceChildren(...stops.map((s, i) => {
+        const li = document.createElement("li");
+        const id = `${uid}-s${i}`;
+        li.innerHTML = `<label for="${id}" id="${id}-l"></label><span class="xbDirRow"><input id="${id}" type="text" dir="auto" autocomplete="off" aria-describedby="${uid}-h">
+          <button type="button" data-dir="pick" aria-pressed="false"></button>${stops.length > 2 ? `<button type="button" data-dir="remove"></button>` : ""}</span>
+          <span class="xbFieldError" id="${id}-e" hidden></span><span class="xbDirChoices" hidden></span>`;
+        li.querySelector("label").textContent = nameOf(i);
+        const input = li.querySelector("input");
+        input.value = s.text;
+        input.dataset.i = String(i);
+        input.addEventListener("input", () => {
+          stops[i] = { text: input.value, point: null }; unsay(input); li.querySelector(".xbDirChoices").hidden = true; mark();
+          if (!out.hidden) { stale(); say(t("The route no longer matches the stops. Get directions again.")); }
+        });
+        const pick = li.querySelector('[data-dir="pick"]');
+        // The visible words are the name (WCAG 2.5.3); which stop it is, is said by the stop's own label.
+        pick.textContent = t("Choose on map");
+        pick.setAttribute("aria-describedby", `${id}-l`);
+        const rm = li.querySelector('[data-dir="remove"]');
+        if (rm) { rm.textContent = t("Remove"); rm.setAttribute("aria-describedby", `${id}-l`); }
+        return li;
+      }));
+      wrap.querySelector('[data-dir="add"]').disabled = stops.length >= 10;
+      mark();
+      if (focusAt !== undefined) list.children[Math.min(focusAt, stops.length - 1)].querySelector("input").focus();
+    };
+    draw();
+
+    // ---- choosing a stop on the map, as Coordinate Conversion chooses a point: a click, or Enter on the map for its centre
+    let picking = null;
+    const stopPick = () => {
+      if (picking) { ctx.map.un("singleclick", picking.handler); setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); }
+      for (const b of list.querySelectorAll('[data-dir="pick"]')) b.setAttribute("aria-pressed", "false");
+      ctx.map.getTargetElement().style.cursor = "";
+      const was = picking;
+      picking = null;
+      return was;
+    };
+    const chosen = (i, coordinate) => {
+      const [x, y] = ol.proj.toLonLat(coordinate, proj);
+      stops[i] = { text: X.coordinateFormats(y, x, "en").dd, point: { x, y, name: "" } };
+      draw();
+      const b = list.children[i].querySelector('[data-dir="pick"]');
+      b.focus();
+      stale();
+      say(about(i, "The start is set on the map.", "The destination is set on the map.", "Stop no. {0} is set on the map."));
+    };
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!picking || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape") { e.preventDefault(); const was = stopPick(); say(t("Choosing a point is stopped.")); list.children[was.i]?.querySelector('[data-dir="pick"]').focus(); }
+      else if (e.key === "Enter") { e.preventDefault(); const was = stopPick(); chosen(was.i, view.getCenter()); }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); say(t("Choosing a point is stopped.")); } });
+
+    // ---- a typed stop: a coordinate, else something drawn on the map whose text holds it
+    const places = text => {
+      const want = text.toLocaleLowerCase(lang);
+      const hits = [];
+      for (const l of ctx.layers.values()) {
+        const src = l.source || l.features;
+        if (!src || !l.layer || !l.layer.getVisible()) continue;
+        for (const f of src.getFeatures()) {
+          const g = f.getGeometry();
+          if (!g) continue;
+          const props = f.getProperties();
+          const value = Object.entries(props).find(([k, v]) => k !== "geometry" && typeof v === "string" && v.toLocaleLowerCase(lang).includes(want));
+          if (!value) continue;
+          const c = g.getType() === "Point" ? g.getCoordinates() : ol.extent.getCenter(g.getExtent());
+          const [x, y] = ol.proj.toLonLat(c, proj);
+          hits.push({ x, y, name: value[1], layer: l.op.title || "" });
+          if (hits.length >= 6) return hits;
+        }
+      }
+      return hits;
+    };
+    const resolve = i => {
+      const s = stops[i];
+      if (s.point) return true;
+      const text = s.text.trim();
+      if (!text) { refuse(i, about(i, "Enter the start, or choose it on the map.", "Enter the destination, or choose it on the map.", "Enter stop no. {0}, or choose it on the map.")); return false; }
+      const c = X.parseCoordinate(text);
+      if (c) { stops[i] = { text, point: { x: c[1], y: c[0], name: "" } }; return true; }
+      const hits = places(text);
+      if (hits.length === 1) { stops[i] = { text, point: hits[0] }; return true; }
+      if (!hits.length) { refuse(i, t("Nothing on the map is called {0}. Type a coordinate, or choose the place on the map.", text)); return false; }
+      // More than one: the reader chooses, and nothing is solved until then.
+      const box = list.children[i].querySelector(".xbDirChoices");
+      box.replaceChildren(Object.assign(document.createElement("span"), { className: "xbHint", textContent: t("Which one?") }),
+        ...hits.map(hp => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "xbDirChoice";
+          b.setAttribute("translate", "no");
+          b.setAttribute("dir", "auto");
+          b.textContent = hp.layer ? `${hp.name} · ${hp.layer}` : hp.name;
+          b.addEventListener("click", () => { stops[i] = { text: hp.name, point: hp }; draw(); list.children[i].querySelector("input").focus(); say(about(i, "The start is set.", "The destination is set.", "Stop no. {0} is set.")); });
+          return b;
+        }));
+      box.hidden = false;
+      return null;
+    };
+
+    const clearRoute = () => { routeLayer.clear(); stepsList.replaceChildren(); out.hidden = true; says.classList.remove("xbSr"); };
+    /** After any change to the stops: a route on show no longer matches them, so it goes, and the status says why. */
+    function stale() {
+      if (out.hidden) return;
+      clearRoute();
+      staleSaid = true;
+    }
+    const helper = async () => {
+      if (routeHelper === null) {
+        try { const self = await Dash.api(`${location.origin}/sharing/rest/portals/self`, { f: "json" }); routeHelper = (self.helperServices && self.helperServices.route && self.helperServices.route.url) || ""; }
+        catch { routeHelper = ""; }
+      }
+      return routeHelper;
+    };
+
+    let solving = false;
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (solving) return;
+      stopPick();
+      for (const input of list.querySelectorAll("input")) unsay(input);
+      const states = stops.map((s, i) => resolve(i));
+      if (states.some(x => x === false)) {
+        const first = states.indexOf(false);
+        say(t("Some stops could not be read."));
+        list.children[first].querySelector("input").focus();
+        return;
+      }
+      if (states.some(x => x === null)) {
+        const first = states.indexOf(null);
+        say(about(first, "More than one place matches the start. Choose one.", "More than one place matches the destination. Choose one.", "More than one place matches stop no. {0}. Choose one."));
+        list.children[first].querySelector(".xbDirChoice").focus();
+        return;
+      }
+      mark();
+      const url = X.routeServiceUrl(o.utility, await helper(), location.origin);
+      if (!url) { say(t("This organization has no route service. An administrator can choose one under Network services.")); return; }
+      say(t("Finding the route…"));
+      solving = true;
+      go.setAttribute("aria-disabled", "true");
+      let answer;
+      try {
+        answer = await Dash.api(`${url}/solve`, { f: "json", stops: JSON.stringify(X.routeStops(stops.map(s => s.point && { ...s.point, name: s.point.name || s.text.trim() }))),
+          returnDirections: "true", returnRoutes: "true", outSR: "4326", directionsLanguage: "en", directionsLengthUnits: "esriNAUKilometers" }, { method: "POST" });
+      } catch (err) {
+        solving = false;
+        go.removeAttribute("aria-disabled");
+        clearRoute();
+        say(t("No route was found between these stops."), t("A stop may be too far from a street: move it closer to one, or choose it on the map."));
+        return;
+      }
+      solving = false;
+      go.removeAttribute("aria-disabled");
+      const r = X.routeSteps(answer);
+      clearRoute();
+      if (!r || !r.paths.length) { say(t("No route was found between these stops."), t("A stop may be too far from a street: move it closer to one, or choose it on the map.")); return; }
+      const line = new ol.Feature(new ol.geom.MultiLineString(r.paths).transform("EPSG:4326", proj));
+      routeLayer.addFeature(line);
+      view.fit(line.getGeometry().getExtent(), { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
+      for (const [i, step] of r.steps.entries()) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "xbDirStep";
+        b.dataset.step = String(i);
+        const text = document.createElement("span");
+        text.textContent = X.routeSentence(step.text);
+        b.append(text);
+        if (step.km > 0) { const len = document.createElement("span"); len.className = "xbHint"; len.textContent = lengthText(step.km); b.append(" ", len); }
+        li.append(b);
+        stepsList.append(li);
+      }
+      out.hidden = false;
+      out.querySelector(".xbDirSum").replaceChildren(...[lengthSentence(r.km), timeSentence(r.minutes)].flatMap((x, i) => {
+        const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp];
+      }));
+      stepsList.onclick = ev => {
+        const b = ev.target.closest(".xbDirStep");
+        if (!b) return;
+        const step = r.steps[Number(b.dataset.step)];
+        for (const x of stepsList.querySelectorAll("[aria-current]")) x.removeAttribute("aria-current");
+        b.setAttribute("aria-current", "step");
+        for (const f of routeLayer.getFeatures().filter(f => f.get("step"))) routeLayer.removeFeature(f);
+        const paths = step.paths.length ? step.paths : null;
+        if (paths) {
+          const f = new ol.Feature(new ol.geom.MultiLineString(paths).transform("EPSG:4326", proj));
+          f.set("step", true);
+          routeLayer.addFeature(f);
+          view.fit(f.getGeometry().getExtent(), { padding: [64, 64, 64, 64], maxZoom: 17, duration: 300 });
+        } else {
+          const at = step.maneuver === "esriDMTStop" ? stops[stops.length - 1].point : stops[0].point;
+          if (at) view.animate({ center: ol.proj.fromLonLat([at.x, at.y], proj), zoom: Math.max(view.getZoom() || 0, 15), duration: 300 });
+        }
+      };
+      say(t("Route found."), lengthSentence(r.km), timeSentence(r.minutes), r.steps.length === 1 ? t("It has 1 step.") : t("It has {0} steps.", r.steps.length.toLocaleString(lang)));
+      says.classList.add("xbSr");
+      out.querySelector(".xbDirHead").focus();
+    });
+
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button[data-dir]");
+      if (!b) return;
+      const li = b.closest(".xbDirStops > li");
+      const i = li ? [...list.children].indexOf(li) : -1;
+      const act = b.dataset.dir;
+      if (act === "pick") {
+        const was = stopPick();
+        if (was && was.i === i) { say(t("Choosing a point is stopped.")); return; }
+        b.setAttribute("aria-pressed", "true");
+        ctx.map.getTargetElement().style.cursor = "crosshair";
+        say(about(i, "Click on the map for the start, or press Enter on it to use its centre.", "Click on the map for the destination, or press Enter on it to use its centre.", "Click on the map for stop no. {0}, or press Enter on it to use its centre."));
+        picking = { i, handler: ev => { stopPick(); chosen(i, ev.coordinate); } };
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking.handler);
+      } else if (act === "remove") {
+        stopPick();
+        stops.splice(i, 1);
+        draw(i);
+        stale();
+        say(t("A stop is removed."));
+      } else if (act === "add") {
+        stopPick();
+        stops.splice(stops.length - 1, 0, blank());
+        draw(stops.length - 2);
+        stale();
+        say(t("Stop no. {0} is added.", stops.length - 1));
+      } else if (act === "reverse") {
+        stopPick();
+        stops.reverse();
+        draw();
+        stale();
+        say(t("The stops are reversed."));
+      } else if (act === "clear") {
+        stopPick();
+        clearRoute();
+        stops = [blank(), blank()];
+        draw(0);
+        say(t("The route is cleared."));
+      }
+    });
+  }
+
+  /** The farthest a Near Me searches, in metres: half the earth's circumference. */
+  const NEAR_MAX = 20037508;
+
+  const ESRI_JSON = typeof ol !== "undefined" ? new ol.format.EsriJSON() : null;
+
+  /** The Select widget's tools on one drawn map. */
+  function selectTool(w, ctx, wrap) {
+    const layers = [...ctx.layers.values()].filter(l => l.source && l.info);
+    const list = wrap.querySelector(".xbSelectLayers");
+    const says = wrap.querySelector(".xbSelectSays");
+    const boxBtn = wrap.querySelector(".xbSelectBox"), viewBtn = wrap.querySelector(".xbSelectView"), clearBtn = wrap.querySelector(".xbSelectClear");
+    const chosen = new Map(); // operational layer id → selected features
+    const name = l => l.op.title || l.info.name || l.op.id;
+    const draw = () => {
+      list.innerHTML = layers.length ? layers.map(l => `<li><span translate="no">${h(name(l))}</span> <span class="n">${h(t("{0} selected", (chosen.get(l.op.id) || []).length))}</span></li>`).join("")
+        : `<li>${h(t("This map has no layer to select from."))}</li>`;
+      clearBtn.disabled = ![...chosen.values()].some(a => a.length);
+    };
+    draw();
+    if (!ctx.xbSelected) {
+      ctx.xbSelected = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 60, style: new ol.style.Style({
+        image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }) }),
+        stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.15)" }) }) });
+      ctx.map.addLayer(ctx.xbSelected);
+    }
+    const readers = new Set();
+    const apply = async extent => {
+      ctx.xbSelected.getSource().clear();
+      chosen.clear();
+      let total = 0;
+      for (const l of layers) {
+        const hit = extent ? l.source.getFeatures().filter(f => f.getGeometry() && f.getGeometry().intersectsExtent(extent)) : [];
+        chosen.set(l.op.id, hit);
+        total += hit.length;
+        for (const f of hit) ctx.xbSelected.getSource().addFeature(new ol.Feature(f.getGeometry().clone()));
+        const idField = l.info.objectIdField || "OBJECTID";
+        const ids = hit.map(f => { const p = f.getProperties(); const k = Object.keys(p).find(x => x.toLowerCase() === idField.toLowerCase()); return k ? p[k] : null; }).filter(v => v !== null);
+        const geometries = ESRI_JSON ? hit.map(f => ESRI_JSON.writeGeometryObject(f.getGeometry(), { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" })) : [];
+        for (const id of X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
+          readers.add(id);
+          await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true, act: false });
+        }
+      }
+      draw();
+      says.textContent = extent ? t(total === 1 ? "One feature selected." : "{0} features selected.", total) : t("Selection cleared.");
+    };
+    const box = new ol.interaction.DragBox({ condition: ol.events.condition.always });
+    box.setActive(false);
+    ctx.map.addInteraction(box);
+    box.on("boxend", () => apply(box.getGeometry().getExtent()));
+    const press = on => { box.setActive(on); boxBtn.setAttribute("aria-pressed", String(on)); ctx.map.getTargetElement().classList.toggle("xbBoxing", on); };
+    boxBtn.addEventListener("click", () => press(boxBtn.getAttribute("aria-pressed") !== "true"));
+    // Without a drag (WCAG 2.5.7): what the map shows now.
+    viewBtn.addEventListener("click", () => apply(ctx.map.getView().calculateExtent(ctx.map.getSize())));
+    clearBtn.addEventListener("click", () => { press(false); apply(null); viewBtn.focus(); });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && boxBtn.getAttribute("aria-pressed") === "true") { press(false); boxBtn.focus(); } });
+  }
+
+  /**
+   * A Menu widget (ADR-361 §5.13): the experience's pages a menu lists, each a link, the one shown marked as current.
+   * Drawn across, or down when its `type` says vertical; a drawer is drawn across too (INFERRED (p)).
+   */
+  /**
+   * A Navigator (ADR-361 §5.15, format §5.6): the views of a section, as tabs of buttons (`nav`) or as Previous and
+   * Next with where the section is (`navButtonGroup`); across or down (`vertical`), in the style it names.
+   */
+  DRAW["common/navigator"] = (w, frame) => {
+    const { section, views } = X.navigatorViews(state.model, w);
+    if (!section) return box(frame, w, "common/navigator");
+    const d = isObj(w.config) && isObj(w.config.display) ? w.config.display : {};
+    const nav = document.createElement("nav");
+    nav.className = ["xbNav", d.vertical ? "down" : "across", ["pills", "underline"].includes(d.navStyle) ? d.navStyle : ""].join(" ").trim();
+    nav.dataset.section = section;
+    nav.dataset.views = views.join(" ");
+    nav.setAttribute("aria-label", D.stripTags(w.label || "") || sectionName(section));
+    if (d.type === "navButtonGroup") {
+      nav.classList.add("steps");
+      nav.innerHTML = `<button type="button" data-step="-1">${h(t("Previous"))}</button><span class="xbStepAt" translate="no"></span>`
+        + `<button type="button" data-step="1">${h(t("Next"))}</button>`;
+    } else {
+      nav.innerHTML = `<ul>${views.map(v => `<li><button type="button" data-view="${h(v)}" translate="no">${h(viewName(section, v))}</button></li>`).join("")}</ul>`;
+    }
+    nav.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b || state.designing) return;
+      if (b.dataset.view) showView(section, b.dataset.view); else step(section, Number(b.dataset.step), views);
+    });
+    frame.appendChild(nav);
+    syncNav(nav);
+  };
+
+  /** A card's frame in one state (`DEFAULT`, `HOVER`): its border, colour and shadow, as CSS for `.xbCard`'s variables. */
+  function cardLook(look) {
+    const s = isObj(look) && isObj(look.backgroundStyle) ? look.backgroundStyle : {};
+    const out = {};
+    const b = isObj(s.border) ? s.border : {};
+    const width = X.length(b.width);
+    if (width && width !== "0px") out.border = `${width} ${["solid", "dashed", "dotted"].includes(b.type) ? b.type : "solid"} ${colour(b.color) || "var(--light-400)"}`;
+    const bg = isObj(s.background) ? colour(s.background.color) : null;
+    if (bg) out.bg = bg;
+    const sh = isObj(s.boxShadow) ? s.boxShadow : {};
+    const shc = colour(sh.color);
+    if (shc) out.shadow = [sh.offsetX, sh.offsetY, sh.blur, sh.spread].map(v => X.length(v) || "0px").join(" ") + ` ${shc}`;
+    return out;
+  }
+
+  /**
+   * A Card (ADR-361 §5.16, format §5.7): a frame holding a layout of its own, and when its `HOVER` state is on, a second
+   * layout shown while it is pointed at or has the focus. A link (a page, a view, a window, an address) makes the whole
+   * card one, unless the card holds a control, which a link cannot hold.
+   */
+  DRAW["common/card"] = (w, frame) => {
+    const c = isObj(w.config) ? w.config : {};
+    const card = document.createElement("div");
+    card.className = "xbCard";
+    const set = (prefix, look) => { for (const [k, v] of Object.entries(cardLook(look))) card.style.setProperty(`--xb-${prefix}${k}`, v); };
+    set("", c.DEFAULT);
+    const hover = isObj(c.HOVER) && c.HOVER.enable === true;
+    if (hover) { card.classList.add("lit"); set("h", c.HOVER); }
+    const face = slot => {
+      const f = document.createElement("div");
+      f.className = `xbCardFace ${slot === "HOVER" ? "hover" : "rest"}`;
+      f.appendChild(drawLayout(X.widgetLayout(w, slot, state.size, state.model.mainSize), document.createElement("div"), w));
+      return f;
+    };
+    card.appendChild(face("DEFAULT"));
+    // The builder shows the card at rest; its pointed-at state is edited on its own.
+    if (hover && !state.designing && isObj(w.layouts) && w.layouts.HOVER) { card.classList.add("swaps"); card.appendChild(face("HOVER")); }
+    const lp = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE" ? c.linkParam : null;
+    if (!lp || state.designing || X.holdsControls(state.model, w)) { frame.appendChild(card); return; }
+    // A link is named by what the card says at rest: its pointed-at face replaces that on the screen, and would
+    // otherwise replace it in the name the moment the link takes the focus (third ux review).
+    const rest = card.querySelector(":scope > .rest");
+    rest.id = `xbCardRest-${w.id}`;
+    card.querySelector(":scope > .hover")?.setAttribute("aria-hidden", "true");
+    const link = linked(card, lp);
+    if (link !== card && (rest.textContent || "").trim()) link.setAttribute("aria-labelledby", rest.id);
+    frame.appendChild(link);
+  };
+
+  /** The address a Share widget gives: this experience as a reader opens it, on the page shown. */
+  function shareUrl() {
+    const page = state.page && state.page !== state.model.home ? `#page=${encodeURIComponent(state.page)}` : "";
+    return `${location.origin}${location.pathname}?id=${encodeURIComponent(ITEM_ID)}${page}`;
+  }
+
+  /** The QR encoder, loaded from this server once (the console's `qrcode.js`, vendored, MIT). */
+  let qrLoading = null;
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve(true);
+    if (!qrLoading) qrLoading = new Promise(done => {
+      const tag = document.createElement("script");
+      tag.src = "qrcode.js";
+      tag.onload = () => done(true);
+      tag.onerror = () => done(false);
+      document.head.appendChild(tag);
+    });
+    return qrLoading;
+  }
+
+  /** An address as a QR code: whole pixels per module and four of quiet zone, black on white, as a camera reads it. */
+  async function drawQr(holder, text) {
+    if (!await loadQr()) { holder.textContent = t("The QR code could not be drawn."); return; }
+    const qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount(), quiet = 4, side = n + 2 * quiet;
+    let d = "";
+    for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.isDark(row, col)) d += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+    holder.innerHTML = `<svg viewBox="0 0 ${side} ${side}" width="${side * 3}" height="${side * 3}" role="img" aria-label="${h(t("QR code of this experience's address"))}"`
+      + ` shape-rendering="crispEdges"><rect width="${side}" height="${side}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+
+  /** Copies text, saying so in `says`; where the browser refuses, the text is put in a box, selected, to copy by hand. */
+  async function copyText(text, says, box) {
+    try {
+      await navigator.clipboard.writeText(text);
+      says.textContent = t("Copied.");
+    } catch {
+      if (box) { box.hidden = false; box.select(); }
+      says.textContent = t("Copy it from the box: the browser did not allow it here.");
+    }
+  }
+
+  /** A small modal window for Share: its content filled once, Escape and × close it, the focus goes back to `opener`. */
+  function shareWindow(label, opener, fill) {
+    const dlg = document.createElement("dialog");
+    dlg.className = "xbDialog xbShareDialog";
+    dlg.setAttribute("aria-label", label);
+    const close = document.createElement("button");
+    close.type = "button"; close.className = "xbDialogClose"; close.textContent = "×"; close.setAttribute("aria-label", t("Close"));
+    close.addEventListener("click", () => dlg.close());
+    const body = document.createElement("div");
+    body.className = "xbDialogBody";
+    dlg.append(close, body);
+    dlg.addEventListener("close", () => { dlg.remove(); if (opener.isConnected) opener.focus(); });
+    dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+    fill(body);
+    ($("xbApp") || document.body).appendChild(dlg);
+    dlg.showModal();
+    close.focus();
+  }
+
+  /** A Share widget's tools in `host`: each item it enables, in its order (format §5.8). */
+  function shareTools(w, host, inWindow = false) {
+    const items = X.shareItems(w);
+    const url = shareUrl();
+    const title = state.item.title || "";
+    const tools = document.createElement("div");
+    tools.className = "xbShareTools";
+    const says = document.createElement("p");
+    says.className = "xbShareSays";
+    says.setAttribute("aria-live", "polite");
+    const more = [];
+    const names = { facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", pinterest: "Pinterest" };
+    for (const id of items) {
+      if (id === "sharelink") {
+        const box = document.createElement("input");
+        box.type = "text"; box.readOnly = true; box.value = url; box.hidden = true; box.className = "xbShareBox";
+        box.setAttribute("aria-label", t("Address of this experience"));
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = t("Copy link");
+        b.addEventListener("click", () => copyText(url, says, box));
+        tools.appendChild(b);
+        more.push(box);
+      } else if (id === "email" || names[id]) {
+        const a = document.createElement("a");
+        a.href = X.shareTarget(id, url, title);
+        if (id !== "email") { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        a.innerHTML = id === "email" ? h(t("Email")) : `<span translate="no">${h(names[id])}</span><span class="xbSr"> ${h(t("(opens in a new tab)"))}</span>`;
+        tools.appendChild(a);
+      } else if ((id === "qrcode" || id === "embed") && !inWindow) {
+        // In a row the widget is a strip: the code opens in a window of its own rather than inside it.
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("aria-haspopup", "dialog");
+        b.textContent = t(id === "qrcode" ? "QR code" : "Embed code");
+        b.addEventListener("click", () => shareWindow(t(id === "qrcode" ? "QR code" : "Embed code"), b, body => {
+          const panel = document.createElement("div");
+          panel.className = "xbSharePanel";
+          const said = document.createElement("p");
+          said.className = "xbShareSays";
+          said.setAttribute("aria-live", "polite");
+          body.append(panel);
+          if (id === "embed") body.append(said);
+          sharePanel(id, panel, url, title, said);
+        }));
+        tools.appendChild(b);
+      } else if (id === "qrcode" || id === "embed") {
+        const panel = document.createElement("div");
+        panel.className = "xbSharePanel";
+        panel.id = `xbShare-${w.id}-${id}`;
+        panel.hidden = true;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("aria-expanded", "false");
+        b.setAttribute("aria-controls", panel.id);
+        b.textContent = t(id === "qrcode" ? "QR code" : "Embed code");
+        b.addEventListener("click", () => {
+          const open = panel.hidden;
+          panel.hidden = !open;
+          b.setAttribute("aria-expanded", String(open));
+          if (open && !panel.dataset.drawn) {
+            panel.dataset.drawn = "1";
+            sharePanel(id, panel, url, title, says);
+          }
+        });
+        tools.appendChild(b);
+        more.push(panel);
+      }
+    }
+    host.append(tools, ...more, says);
+  }
+
+  /** A QR code of the address, or the code that embeds it with a button to copy it, drawn into `panel`. */
+  function sharePanel(id, panel, url, title, says) {
+    if (id === "qrcode") {
+      panel.classList.add("qr");
+      const hint = document.createElement("p");
+      hint.className = "xbQrHint";
+      hint.textContent = t("Scan it with a phone's camera to open this experience there.");
+      const code = document.createElement("div");
+      const where = document.createElement("p");
+      where.className = "xbQrUrl";
+      where.setAttribute("dir", "ltr");
+      where.setAttribute("translate", "no");
+      where.textContent = url;
+      panel.append(hint, code, where);
+      drawQr(code, url);
+      return;
+    }
+    const code = `<iframe src="${url}" width="100%" height="600" frameborder="0" allowfullscreen title="${title.replace(/"/g, "&quot;")}"></iframe>`;
+    const area = document.createElement("textarea");
+    area.readOnly = true; area.rows = 4; area.value = code; area.className = "xbShareBox";
+    area.setAttribute("aria-label", t("Embed code"));
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = t("Copy the code");
+    copy.addEventListener("click", () => copyText(code, says, area));
+    panel.append(area, copy);
+  }
+
+  /** A Share widget (ADR-361 §5.16, format §5.8): its tools in a row (`INLINE`), or behind one Share button (`POPUP`). */
+  DRAW["common/share"] = (w, frame) => {
+    const c = isObj(w.config) ? w.config : {};
+    const label = D.stripTags(w.label || "") || t("Share");
+    const wrap = document.createElement("div");
+    wrap.className = "xbShare";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    if (c.uiMode === "POPUP") {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "xbShareOpen";
+      b.setAttribute("aria-haspopup", "dialog");
+      b.textContent = t("Share");
+      b.addEventListener("click", () => { if (!state.designing) shareWindow(label, b, body => shareTools(w, body, true)); });
+      wrap.appendChild(b);
+    } else {
+      shareTools(w, wrap);
+    }
+    frame.appendChild(wrap);
+  };
+
+  /**
+   * A Widget Controller (ADR-361 §5.17, format §5.9): a button for each widget it holds, each opening that widget in a
+   * panel beside it. One at a time when onlyOpenOne says so, as 15 of 18 do; the ones openStarts names are open at
+   * first. The panel is not modal: the map under it stays in reach; Escape and × close it and give the focus back.
+   */
+  DRAW["common/controller"] = (w, frame) => {
+    const m = state.model;
+    const ids = X.controllerWidgets(m, w, state.size);
+    const c = isObj(w.config) ? w.config : {};
+    const be = isObj(c.behavior) ? c.behavior : {};
+    const showLabel = isObj(c.appearance) && isObj(c.appearance.card) && c.appearance.card.showLabel === true;
+    const bar = document.createElement("div");
+    bar.className = `xbController ${be.vertical ? "down" : "across"}`;
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", D.stripTags(w.label || "") || t("Widget controller"));
+    if (!ids.length) { bar.innerHTML = `<p class="xbBox">${h(t("No widget is in this controller yet."))}</p>`; frame.appendChild(bar); return; }
+    const open = new Map(); // widget id → its panel
+    const closeOne = (id, back) => {
+      const panel = open.get(id);
+      if (!panel) return;
+      open.delete(id);
+      if (panel._off) panel._off();
+      panel.close();
+      panel.remove();
+      const btn = bar.querySelector(`[data-opens="${CSS.escape(id)}"]`);
+      if (btn) { btn.setAttribute("aria-expanded", "false"); if (back) btn.focus(); }
+    };
+    const openOne = (id, btn, focus) => {
+      if (be.onlyOpenOne !== false) for (const other of [...open.keys()]) if (other !== id) closeOne(other, false);
+      const panel = document.createElement("dialog");
+      panel.className = "xbDialog anchored xbCtlPanel";
+      panel.id = `xbCtl-${w.id}-${id}`;
+      const name = D.stripTags(m.widgets[id].label || "") || X.kindName(X.kindOf(m.widgets[id].uri));
+      panel.setAttribute("aria-label", name);
+      const size = isObj(be.size) && isObj(be.size[id]) ? be.size[id] : {};
+      const wanted = { width: X.length(size.width) || "320px", height: X.length(size.height) || "420px" };
+      const close = document.createElement("button");
+      close.type = "button"; close.className = "xbDialogClose"; close.textContent = "×"; close.setAttribute("aria-label", t("Close"));
+      close.addEventListener("click", () => closeOne(id, true));
+      const head = document.createElement("p");
+      head.className = "xbCtlHead";
+      head.setAttribute("translate", "no");
+      head.textContent = name;
+      const body = document.createElement("div");
+      body.className = "xbCtlBody";
+      body.appendChild(drawWidget(id));
+      panel.append(head, close, body);
+      panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); closeOne(id, true); } });
+      // Tab from its last control goes on to what follows its button, as if the panel were beside it (third ux review).
+      panel.addEventListener("keydown", e => {
+        if (e.key !== "Tab") return;
+        const all = [...panel.querySelectorAll(FOCUSABLE)].filter(x => x.getClientRects().length);
+        if (!all.length) return;
+        if (e.shiftKey && document.activeElement === all[0]) { e.preventDefault(); btn.focus(); }
+        else if (!e.shiftKey && document.activeElement === all[all.length - 1]) { e.preventDefault(); (focusableAfter(btn, panel) || btn).focus(); }
+      });
+      ($("xbApp") || document.body).appendChild(panel);
+      panel.show();
+      placePanel(panel, btn, bar, wanted, !!be.vertical);
+      // The keyboard going elsewhere closes it, so it never covers what has the focus (fourth ux review). A pointer
+      // on the map does not: a legend stays open beside the map it explains.
+      const away = e => { if (!panel.contains(e.target) && e.target !== btn && e.target.matches(":focus-visible")) closeOne(id, false); };
+      document.addEventListener("focusin", away);
+      panel._off = () => document.removeEventListener("focusin", away);
+      open.set(id, panel);
+      btn.setAttribute("aria-expanded", "true");
+      if (focus) close.focus();
+    };
+    for (const id of ids) {
+      const x = m.widgets[id];
+      const name = D.stripTags(x.label || "") || X.kindName(X.kindOf(x.uri));
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.opens = id;
+      b.setAttribute("aria-expanded", "false");
+      b.setAttribute("aria-controls", `xbCtl-${w.id}-${id}`);
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf(X.kindOf(x.uri))}</svg><span${showLabel ? "" : ' class="xbSr"'} translate="no">${h(name)}</span>`;
+      if (!showLabel) b.title = name;
+      b.addEventListener("click", () => {
+        if (state.designing) return;
+        if (open.has(id)) closeOne(id, true); else openOne(id, b, true);
+      });
+      bar.appendChild(b);
+    }
+    frame.appendChild(bar);
+    if (!state.designing && Array.isArray(be.openStarts)) {
+      // After the page is drawn, so each panel finds its button where it is.
+      requestAnimationFrame(() => { for (const id of be.openStarts) { const b = bar.querySelector(`[data-opens="${CSS.escape(String(id))}"]`); if (b && b.isConnected) openOne(String(id), b, false); } });
+    }
+  };
+
+  DRAW["common/menu"] = (w, frame) => {
+    const c = w.config || {};
+    const nav = document.createElement("nav");
+    nav.className = `xbMenu ${/vertical/i.test(String(c.type || "")) ? "down" : "across"}`;
+    nav.setAttribute("aria-label", D.stripTags(w.label || "") || t("Pages"));
+    const ul = document.createElement("ul");
+    for (const id of X.visiblePages(state.model)) {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = `#page=${encodeURIComponent(id)}`;
+      a.textContent = D.stripTags(state.model.pages[id].label || "") || id;
+      a.setAttribute("translate", "no");
+      if (id === state.page) a.setAttribute("aria-current", "page");
+      li.appendChild(a);
+      ul.appendChild(li);
+    }
+    nav.appendChild(ul);
+    frame.appendChild(nav);
+  };
+
+  /**
+   * A window (ADR-361 §5.13, format §3.1) opened by a link or with the experience: its own layout in a dialog, the size
+   * it says, in the middle of the page. One that covers the page (`blockPage`) is modal and closes on a click outside it
+   * when it says so; one anchored to what opened it is drawn beside it and is not modal. Escape and × close it, and the
+   * focus goes back to what opened it.
+   */
+  function openDialog(id, opener = null) {
+    const d = state.model.dialogs[id];
+    if (!d) return;
+    const open = document.querySelector(`dialog.xbDialog[data-dialog="${CSS.escape(id)}"]`);
+    if (open) { open.focus(); return; }
+    const size = X.dialogSize(d, state.size, state.model.mainSize);
+    const el = document.createElement("dialog");
+    el.className = "xbDialog";
+    el.dataset.dialog = id;
+    el.setAttribute("aria-label", D.stripTags(d.label || "") || t("Window"));
+    el.style.width = `min(${size.width}, 96vw)`;
+    el.style.height = `min(${size.height}, 92vh)`;
+    const bg = colour(d.dialogBackground && d.dialogBackground.color);
+    if (bg) el.style.background = bg;
+    if (isObj(d.border) && d.border.width) el.style.border = `${X.length(d.border.width) || "1px"} ${d.border.type || "solid"} ${colour(d.border.color) || "var(--light-300)"}`;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "xbDialogClose";
+    close.setAttribute("aria-label", t("Close"));
+    close.textContent = "×";
+    const body = document.createElement("div");
+    body.className = "xbDialogBody";
+    body.appendChild(drawLayout(X.layoutFor(d.layout, state.size, state.model.mainSize), document.createElement("div")));
+    el.append(close, body);
+    // Inside the experience's own element, so it takes the experience's colours, not the console's theme.
+    ($("xbApp") || document.body).appendChild(el);
+    const modal = d.mode !== "ANCHORED" && d.blockPage !== false;
+    close.addEventListener("click", () => el.close());
+    el.addEventListener("close", () => {
+      el.remove();
+      // A window nothing opened (the splash) gives the focus to the page, not to the document's end (UX review 2).
+      if (opener && opener.isConnected) opener.focus();
+      else { const main = document.querySelector("#xbApp main.xbPage"); if (main) main.focus({ preventScroll: true }); }
+    });
+    if (modal && d.closeWhenClickOverlay !== false) el.addEventListener("click", e => { if (e.target === el) el.close(); });
+    if (modal) el.showModal();
+    else {
+      el.show();
+      el.classList.add("anchored");
+      const r = opener ? opener.getBoundingClientRect() : null;
+      if (r) { el.style.insetBlockStart = `${Math.min(r.bottom + 6, window.innerHeight - 80)}px`; el.style.insetInlineStart = `${Math.max(8, Math.min(r.left, window.innerWidth - 320))}px`; }
+      el.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); el.close(); } });
+    }
+    close.focus();
+  }
+
+  const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+
+  /** The windows that open with the experience (`isSplash`), once a visit, in their order. */
+  function splash() {
+    if (state.splashed || state.designing) return;
+    state.splashed = true;
+    const first = Object.values(state.model.dialogs).filter(d => isObj(d) && d.isSplash === true).sort((a, b) => (a.index || 0) - (b.index || 0))[0];
+    if (first) openDialog(first.id);
+  }
+
+  DRAW["common/divider"] = (w, frame) => {
+    const c = w.config || {};
+    const s = c.strokeStyle || {};
+    const line = document.createElement("div");
+    const upright = /^vertical$/i.test(c.direction || "");
+    line.className = `xbDivider ${upright ? "v" : "h"}`;
+    line.setAttribute("role", "separator");
+    if (upright) line.setAttribute("aria-orientation", "vertical");
+    line.style.setProperty("--xb-line", colour(s.color) || "var(--dark-100)");
+    line.style.setProperty("--xb-line-size", X.length(s.size) || "1px");
+    line.style.setProperty("--xb-line-style", /dash/i.test(String(s.type)) ? "dashed" : /dot/i.test(String(s.type)) ? "dotted" : "solid");
+    frame.appendChild(line);
+  };
+
+  /** An address on this server, or null: another site is never framed or drawn here (ADR-320 §5.3, ADR-361). */
+  function ownUrl(url) {
+    try { const u = new URL(url, location.href); return u.origin === location.origin ? u : null; } catch { return null; }
+  }
+
+  /** A line saying what is on another site, with a link that opens it in its own tab. */
+  function offsite(frame, what, url) {
+    let host = "";
+    try { host = new URL(url).host; } catch { /* not an address */ }
+    frame.innerHTML = `<p class="xbBox">${h(t(what))} <a href="${h(url)}" target="_blank" rel="noopener noreferrer">${h(t("Open it in a new tab"))}</a>${host ? ` (${h(host)})` : ""}.</p>`;
+  }
+
+  /**
+   * A Survey123 (ADR-361 §5.34, format §5.25): a form of this server (ADR-362) in a frame of its own page, addressed as
+   * the widget says — a new response, or the record selected in its layer opened to change or to read, with the mapped
+   * fields of a selected record filling a new one, and the parts it hides hidden. A form that is not on this server is
+   * said, not framed. The frame is the form's page itself: its focus, its scroll and its offline copy are its own.
+   */
+  DRAW.survey123 = (w, frame) => {
+    const o = X.surveyOptions(w);
+    const wrap = document.createElement("div");
+    wrap.className = "xbSurvey idle";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Survey"));
+    // An explanation stands alone, centred in the widget under the form's title; a note above a drawn form is one line
+    // over it (UX review 48: a bare line at the top, with no name, read as something broken).
+    const head = document.createElement("p");
+    head.className = "xbSurveyTitle";
+    head.setAttribute("translate", "no");
+    head.dir = "auto";
+    head.hidden = true;
+    const says = document.createElement("p");
+    says.className = "xbSurveySays";
+    says.setAttribute("role", "status");
+    says.tabIndex = -1;
+    wrap.append(head, says);
+    frame.appendChild(wrap);
+    // The experience's scheme, for the widget's own words as for the form it frames: on a dark page the empty state was
+    // dark grey on dark blue, 1.08:1 (UX review 48, round 2).
+    wrap.dataset.scheme = surveyScheme(wrap);
+    const ui = {
+      wrap, says, name: o.title || "",
+      tell(text, idle = true) {
+        says.textContent = text;
+        says.hidden = !text;
+        wrap.classList.toggle("idle", idle);
+        head.textContent = ui.name;
+        head.hidden = !(idle && text && ui.name);
+      },
+    };
+    ui.tell("");
+    const where = X.surveyWhere(o, location.origin);
+    if (where === "none") { ui.tell(state.designing ? t("No form is chosen for this widget yet.") : t("This survey isn't ready yet. Try again later.")); return; }
+    // The reader is told what it means for them; the builder's canvas, what happened to the settings (UX review 48).
+    if (where === "elsewhere") {
+      ui.tell(state.designing ? t("This survey is not on this server, so it cannot be shown here. Its settings are kept as they came.")
+        : t("This survey is on another site and can't be shown here."));
+      return;
+    }
+    ui.tell(t("Loading the form…"));
+    surveyFrame(w, o, ui).catch(e => ui.tell(t("Could not be drawn: {0}", failure(e))));
+  };
+
+  /** The experience's scheme where an element is: the first background behind it that is not transparent. */
+  function surveyScheme(el) {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const s = X.schemeOf(getComputedStyle(n).backgroundColor);
+      if (s) return s;
+    }
+    return "light";
+  }
+
+  /** A Survey123 widget once its form is asked for: the frame, and the record it follows. */
+  async function surveyFrame(w, o, ui) {
+    const { wrap, says } = ui;
+    const tell = (text, idle) => ui.tell(text, idle);
+    let client;
+    try { client = await api(`/forms/${encodeURIComponent(o.formId.toLowerCase())}/form.json`); }
+    catch (e) {
+      // The server answers 404 both for a form it does not have and for one the reader may not open (INFERRED (tt)).
+      tell(e.status === 404 ? t("This survey is not on this server, or it is not shared with you.") : t("The form could not be read: {0}", failure(e)));
+      return;
+    }
+    const title = (client && typeof client.title === "string" && client.title) || o.title || t("Survey");
+    ui.name = title;
+    const record = o.mode === "edit" || o.mode === "view";
+    let layer = null;
+    if (o.use) {
+      const source = X.layerSource(state.model, o.use);
+      try { layer = source ? await Dash.layerFor(source) : null; } catch { layer = null; }
+    }
+    if (record) {
+      // The author's sentences on the builder's canvas; a reader's say what it means for them (UX review 48, round 2).
+      const author = state.designing;
+      if (!client.publication) { tell(author ? t("This form is not published yet, so it has no records to open.") : t("This survey isn't ready yet. Try again later.")); return; }
+      if (!o.use) { tell(author ? t("No layer is chosen for the records this form opens yet.") : t("This survey can't open records here. The app's author needs to connect it to the survey's own layer.")); return; }
+      if (!layer) { tell(author ? t("The layer whose records this form opens cannot be read.") : t("The records this survey opens can't be read right now. Try again later.")); return; }
+      // A record of another layer would open a different record of the form's, or none (INFERRED (ss)). The builder
+      // says so where the layer is chosen; a reader is told what it means for them (UX review 48).
+      if (!X.surveyLayerMatches(client.publication, layer.url, location.origin)) {
+        tell(state.designing ? t("The layer this widget follows is not the form's own layer, so its records cannot be opened in the form.")
+          : t("This survey can't open records here. The app's author needs to connect it to the survey's own layer."));
+        return;
+      }
+    }
+    const linked = o.mode === "new" && o.linked && layer;
+    const bare = u => String(u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+    const urls = new Map(); // a selection source's id → its layer's address, asked once
+    const urlOf = async id => {
+      if (!urls.has(id)) {
+        urls.set(id, (async () => {
+          const src = Dash.state.model ? D.sourceOf(Dash.state.model, id) : null;
+          const ds = src && Array.isArray(src.datasets) ? src.datasets.find(d => d && d.source) : null;
+          try { return ds ? bare((await Dash.layerFor(ds.source)).url) : ""; } catch { return ""; }
+        })());
+      }
+      return urls.get(id);
+    };
+    let lastSource = null; // the selection source that last spoke for the widget's layer
+    let own = false;       // a selection this widget is putting back itself, not one to follow
+    /** The record selected in the widget's layer now: the first of the last selection made on it. */
+    const current = async () => {
+      if (!layer) return null;
+      const want = bare(layer.url);
+      for (const [id, sel] of Object.entries(Dash.state.selections || {})) {
+        const picked = X.surveySelected(sel);
+        if (picked && await urlOf(id) === want) { lastSource = id; return picked; }
+      }
+      return null;
+    };
+    /**
+     * Puts a selection on the widget's layer back as it was, without the widget following it: while answers are held,
+     * the table shows the record the form shows (UX review 48, round 2). `selection` null clears it.
+     */
+    const reselect = async (sourceId, selection) => {
+      if (!sourceId || typeof Dash.select !== "function") return;
+      own = true;
+      let done;
+      try { done = Dash.select(sourceId, selection ? JSON.parse(JSON.stringify(selection)) : null, [], { quiet: true, act: false }); }
+      finally { own = false; }
+      await done;
+    };
+    /** A record as a reader knows it: the name its selection gave it, else its layer's display field, else its number. */
+    const nameOf = async picked => {
+      if (picked.label) return picked.label;
+      const info = layer && layer.info;
+      const key = info && (info.displayField || info.objectIdField);
+      if (key) {
+        try {
+          const answer = await api(`${layer.url}/query`, { f: "json", objectIds: String(picked.objectId), outFields: key, returnGeometry: "false" });
+          const a = ((((answer && answer.features) || [])[0]) || {}).attributes || {};
+          const k = Object.keys(a).find(x => x.toLowerCase() === String(key).toLowerCase());
+          const v = k === undefined ? null : a[k];
+          if (v !== null && v !== undefined && typeof v !== "object" && String(v).trim()) return String(v).trim();
+        } catch { /* named by its number */ }
+      }
+      return t("Record {0}", picked.objectId);
+    };
+    const scheme = () => { const s = surveyScheme(wrap); wrap.dataset.scheme = s; return s; };
+    const emptyText = () => {
+      const named = layer && typeof layer.title === "string" ? layer.title.trim() : "";
+      if (o.mode === "edit") return named ? t("Select a record in {0} to change it here.", named) : t("Select a record to change it in this form.");
+      return named ? t("Select a record in {0} to read it here.", named) : t("Select a record to read it in this form.");
+    };
+    let f = null, shown = null, asked = 0, hold = null;
+    let shownPick = null, shownSel = null; // the record the frame shows, and the selection that named it
+    /** Whether the form in the frame holds answers not sent: the page's own word, read across this origin. */
+    const unsent = () => {
+      try {
+        const page = f && f.contentWindow && f.contentWindow.GraticulaFormFill;
+        return !!(page && typeof page.unsent === "function" && page.unsent());
+      } catch { return false; }
+    };
+    const release = () => { if (hold) { hold.bar.remove(); hold = null; } };
+    /** The live region emptied once the line has gone, so nothing about it is read again later. */
+    const hush = () => { const line = $("xbHeard"); if (line) line.textContent = ""; };
+    /** Into the form, without scrolling the column under the reader (UX review 48, round 2: 126 px). */
+    const intoForm = () => { if (f) f.focus({ preventScroll: true }); else says.focus({ preventScroll: true }); };
+    /** The frame at an address, or the empty state for none. */
+    const place = (url, note, picked = null, sel = null) => {
+      release();
+      shownPick = url ? picked : null;
+      shownSel = url ? sel : null;
+      if (!url) {
+        if (f) { f.remove(); f = null; shown = null; }
+        tell(emptyText(), true);
+        return;
+      }
+      tell(note, false);
+      if (url === shown) return;
+      shown = url;
+      if (!f) {
+        f = document.createElement("iframe");
+        f.className = "xbSurveyFrame";
+        f.title = title;
+        // The questions' camera, location and microphone, as the form's own embed code allows them (ADR-362 §5.3). Not
+        // sandboxed: it is this server's page, and a sandbox would cut it from the reader's session (INFERRED (vv)).
+        f.allow = ["camera", "geolocation", "microphone"].join("; ");
+        f.referrerPolicy = "no-referrer";
+        wrap.appendChild(f);
+      }
+      f.src = url;
+    };
+    /**
+     * Answers typed and not sent are never thrown away by a click somewhere else (UX review 48): the form stays, and a
+     * line above it says what is waiting, with a way to discard the answers and open the record, and a way to keep them.
+     * Focus stays where the reader is; the line is announced, and is the next stop before the form.
+     */
+    const ask = async (url, note, picked) => {
+      const name = url && picked ? await nameOf(picked) : "";
+      const was = shownPick ? await nameOf(shownPick) : "";
+      // The table goes back to the record the form shows, so the two never disagree; the record asked for waits here.
+      const source = lastSource;
+      const wanted = source && Dash.state.selections && Dash.state.selections[source] ? JSON.parse(JSON.stringify(Dash.state.selections[source])) : null;
+      if (source) await reselect(source, shownSel);
+      release();
+      const bar = document.createElement("div");
+      bar.className = "xbSurveyHold";
+      bar.setAttribute("role", "group");
+      // Focused when it appears, so it is in view on a phone and the next key acts on it (UX review 48, round 2: ten
+      // Shift+Tabs away and 43 px off the top at 390 px).
+      bar.tabIndex = -1;
+      const words = document.createElement("p");
+      words.id = `xbSurveyHold-${w.id}`;
+      // What the answers stand between (UX review 48, round 3): the record asked for, a new response filled from it, or
+      // a selection cleared.
+      words.textContent = url
+        ? (o.mode === "new" ? t("You have unsent answers. Send or discard them to start a new response from {0}.", name)
+          : t("You have unsent answers. Send or discard them to open {0}.", name))
+        : was ? t("You have unsent answers to {0}. Send or discard them to clear the selection.", was)
+          : t("You have unsent answers. Send or discard them to clear the selection.");
+      bar.setAttribute("aria-labelledby", words.id);
+      const button = (text, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; return b; };
+      // Send is here too: the line pushes the form's own Submit below the column's visible bottom (UX review 48, round 3).
+      const send = button(t("Send answers"), "xbSurveySend");
+      const discard = button(t("Discard answers"), "xbSurveyDiscard");
+      const keep = button(t("Keep answers"), "xbSurveyKeep");
+      const actions = document.createElement("div");
+      actions.className = "xbSurveyHoldActions";
+      actions.append(send, discard, keep);
+      bar.append(words, actions);
+      wrap.insertBefore(bar, f);
+      hold = { bar, url, note, picked, name, source, wanted };
+      // The focused group is read with its label, so the line is not also put in the live region: it was heard twice.
+      bar.focus();
+      /** The record asked for, opened: its selection put back, then the frame. */
+      const go = async held => {
+        if (held.source) await reselect(held.source, held.wanted);
+        place(held.url, held.note, held.picked, held.wanted);
+        intoForm();
+      };
+      discard.addEventListener("click", async () => {
+        const held = hold;
+        if (!held) return;
+        // The form's page throws its saved copy of these answers away, or they come back when the record is opened
+        // again (UX review 48, round 2). The widget has asked, so the page does not ask again.
+        try {
+          const page = f && f.contentWindow && f.contentWindow.GraticulaFormFill;
+          if (page && typeof page.discard === "function") await page.discard();
+        } catch { /* a page that cannot be reached keeps nothing this widget can see */ }
+        hush();
+        await go(held);
+      });
+      send.addEventListener("click", async () => {
+        // The page's own Submit: on success it says so (graticula-form-sent) and the record waiting opens; with an
+        // answer missing, the page shows what and takes the focus to it.
+        try {
+          const page = f && f.contentWindow && f.contentWindow.GraticulaFormFill;
+          if (page && typeof page.submit === "function") { await page.submit(); return; }
+        } catch { /* the page's Submit is still there */ }
+        intoForm();
+      });
+      const stay = () => { hush(); release(); intoForm(); };
+      keep.addEventListener("click", stay);
+      bar.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); stay(); } });
+      hold.go = go;
+    };
+    const show = async picked => {
+      const n = ++asked;
+      let rec = picked;
+      if (picked && linked) {
+        try {
+          const answer = await api(`${layer.url}/query`, { f: "json", objectIds: String(picked.objectId), outFields: "*", returnGeometry: "false" });
+          const feature = ((answer && answer.features) || [])[0];
+          rec = { ...picked, attributes: feature ? feature.attributes : {} };
+        } catch { rec = { ...picked, attributes: {} }; }
+      }
+      // Several selected: which one is shown, by the name a reader knows it by (UX review 48).
+      const note = picked && picked.count > 1 ? t("{0} records are selected. Showing {1}.", picked.count, await nameOf(picked)) : "";
+      if (n !== asked || !wrap.isConnected) return;
+      const url = X.surveyUrl(o, rec, { scheme: scheme() });
+      if (f && url !== shown && unsent()) { await ask(url, note, picked); return; }
+      const sel = lastSource && Dash.state.selections ? Dash.state.selections[lastSource] || null : null;
+      place(url, note, picked, sel ? JSON.parse(JSON.stringify(sel)) : null);
+    };
+    /**
+     * A record sent in the frame (ADR-362 §5.3: the page posts `graticula-form-sent` to this origin): every widget of the
+     * experience reading the form's layer is drawn again, and the maps asked again, so a table shows the new record or
+     * the changed one; the selection stays, so the record changed stays selected (UX review 48). A record held back by
+     * the unsent answers is opened now that they are sent.
+     */
+    const refresh = async () => {
+      if (!client.publication || typeof Dash.refreshLayer !== "function") return;
+      const found = new Set();
+      for (const widget of (Dash.state.model && Dash.state.model.widgets ? Dash.state.model.widgets.values() : [])) {
+        for (const d of widget.datasets || []) {
+          if (!d || !d.source) continue;
+          try {
+            const u = (await Dash.layerFor(d.source)).url;
+            if (X.surveyLayerMatches(client.publication, u, location.origin)) found.add(u);
+          } catch { /* said in the widget */ }
+        }
+      }
+      const top = (client.publication.layers || []).find(l => l && !l.repeat);
+      if (!found.size && top && top.url) found.add(top.url);
+      for (const u of found) await Dash.refreshLayer(u);
+    };
+    const sent = e => {
+      if (!wrap.isConnected) { window.removeEventListener("message", sent); return; }
+      if (!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+      const d = e.data;
+      if (!d || typeof d !== "object" || d.type !== "graticula-form-sent") return;
+      const refreshed = refresh().catch(() => { /* each widget says its own failure */ });
+      if (hold) {
+        const held = hold;
+        // Said before the form changes under the reader (UX review 48, round 2), by the name the record has now, read
+        // after the send, not the one it was opened with (round 4); a new response is not "changes to" its source.
+        const sentPick = o.mode !== "new" ? shownPick : null;
+        refreshed.then(() => (sentPick ? nameOf({ ...sentPick, label: "" }) : "")).then(was => {
+          // With no record waiting (a selection cleared), nothing is "shown" next (UX review 48, round 3).
+          heard(held.url && held.name ? (was ? t("Changes to {0} were sent. Showing {1}.", was, held.name) : t("Your answers were sent. Showing {0}.", held.name))
+            : was ? t("Changes to {0} were sent.", was) : t("Your answers were sent."));
+          return held.go(held);
+        }).catch(() => { /* the frame stays as it is */ });
+      }
+    };
+    window.addEventListener("message", sent);
+    await show(record || linked ? await current() : null);
+    if (!record && !linked) return;
+    const heardIt = e => {
+      if (!wrap.isConnected) { window.removeEventListener("graticula-selection", heardIt); return; }
+      if (own) return;
+      const id = e.detail && e.detail.sourceId;
+      urlOf(id).then(async u => { if (u && u === bare(layer.url)) { lastSource = id; await show(await current()); } });
+    };
+    window.addEventListener("graticula-selection", heardIt);
+  }
+
+  /** Embedded content by address: this server's in a frame, another site's as a link (ADR-320 §5.3). */
+  DRAW["common/embed"] = (w, frame) => {
+    const c = w.config || {};
+    const url = c.embedType === "url" ? D.safeUrl(String(c.staticUrl || c.expression || c.url || "")) : null;
+    if (!url || !/^(https?:|\/)/i.test(url)) { frame.innerHTML = `<p class="xbBox">${h(t("No address to show yet."))}</p>`; return; }
+    const own = ownUrl(url);
+    if (!own) { offsite(frame, "A page from another site is embedded here.", url); return; }
+    const f = document.createElement("iframe");
+    f.className = "xbEmbed";
+    f.src = own.href;
+    f.title = D.stripTags(w.label || "") || t("Embedded content");
+    f.sandbox.add("allow-scripts", "allow-popups", "allow-forms");
+    f.referrerPolicy = "no-referrer";
+    frame.appendChild(f);
+  };
+
+  /**
+   * A link from a widget's `linkParam` (format §5): a web address, a page of this experience, the top of the page, or a
+   * window, which opens. A view is not opened yet; the element is drawn without a link rather than with a dead one.
+   */
+  function linked(el, link, asButton = false) {
+    const l = link && typeof link === "object" ? link : {};
+    if (l.linkType === "DIALOG" && state.model.dialogs[l.value]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-haspopup", "dialog");
+      if (asButton) { b.className = el.className; b.append(...el.childNodes); } else { b.className = "xbOpens"; b.appendChild(el); }
+      if (el.getAttribute("aria-label")) b.setAttribute("aria-label", el.getAttribute("aria-label"));
+      b.addEventListener("click", () => openDialog(l.value, b));
+      return b;
+    }
+    let href = null, target = null;
+    if (l.linkType === "WEB_ADDRESS" && D.safeUrl(l.value)) { href = D.safeUrl(l.value); target = l.openType === "_self" ? null : "_blank"; }
+    else if (l.linkType === "PAGE" && state.model.pages[l.value]) href = `#page=${encodeURIComponent(l.value)}`;
+    else if (l.linkType === "PAGE_TOP") href = "#";
+    else if (l.linkType === "VIEW") {
+      // `"<page>,<view>"`: that page, showing that view (format §3.2).
+      const v = X.viewLink(state.model, l.value);
+      if (v) href = `#page=${encodeURIComponent(v.page)}&view=${encodeURIComponent(v.view)}`;
+    }
+    if (!href) {
+      if (!asButton) return el;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.disabled = true;
+      b.className = el.className;
+      return b;
+    }
+    const a = document.createElement("a");
+    a.href = href;
+    if (target) { a.target = target; a.rel = "noopener noreferrer"; }
+    if (asButton) { a.className = el.className; return a; }
+    a.appendChild(el);
+    return a;
+  }
+
+  // --------------------------------------------------------------------------------------------- the page
+
+  /** A band above or below the page: the header or the footer, its own layout at this size, its own height and colour. */
+  function band(spec, cls) {
+    const el = document.createElement(cls === "xbHeader" ? "header" : "footer");
+    el.className = cls;
+    const hgt = X.length(X.layoutFor(spec.height, state.size, state.model.mainSize) || (spec.height && spec.height.LARGE)) || "60px";
+    el.style.height = hgt;
+    const bg = colour(spec.backgroundColor);
+    if (bg) el.style.background = bg;
+    const id = X.layoutFor(spec.layout, state.size, state.model.mainSize);
+    if (id) el.appendChild(drawLayout(id, document.createElement("div")));
+    return el;
+  }
+
+  /** The view the address asks a section of its page to show (`#page=…&view=…`), as { section, view }, or null. */
+  function viewFromAddress() {
+    const m = /(?:^|[#&])view=([^&]+)/.exec(location.hash);
+    return m ? X.viewLink(state.model, [state.page, decodeURIComponent(m[1])].join(",")) : null;
+  }
+
+  function pageFromAddress() {
+    const m = /(?:^|[#&])page=([^&]+)/.exec(location.hash);
+    const id = m ? decodeURIComponent(m[1]) : null;
+    return id && state.model.pages[id] ? id : state.model.home;
+  }
+
+  function render() {
+    state.model = X.read(state.raw);
+    // The builder edits the large layout (ADR-361 §5.3); a reader gets the size of their window.
+    state.size = state.designing ? state.editSize || "LARGE" : X.sizeFor(window.innerWidth);
+    const before = state.page;
+    state.page = pageFromAddress();
+    const asked = viewFromAddress();
+    if (asked) state.views.set(asked.section, asked.view);
+    const app = $("xbApp");
+    app.innerHTML = "";
+    app.dataset.size = state.size;
+    const m = state.model;
+    // The data widgets as a dashboard, handed to the dashboard runtime before anything asks it to draw (ADR-361 §5.4).
+    state.dash = X.toDashboard(m);
+    Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad, own) => {
+      if (bad) { say(text, true); return; }
+      if (!own) return;
+      // The runtime speaks English; the one sentence it hands over for the reader is said in the page's language.
+      const rec = /^Record (\d+) of (\d+)\.$/.exec(text);
+      heard(rec ? t("Record {0} of {1}.", Number(rec[1]).toLocaleString(document.documentElement.lang || "en"), Number(rec[2]).toLocaleString(document.documentElement.lang || "en")) : text);
+    } });
+    // The builder shows each filter as the experience opens with it, so a change to "on when it opens" shows at once.
+    if (state.designing) state.filterOn.clear();
+    presetFilters();
+    const page = m.pages[state.page];
+    const pageName = page ? D.stripTags(page.label || "") : "";
+    const many = Object.keys(m.pages).length > 1;
+    document.title = [many && pageName ? pageName : "", state.item.title || t("Experience"), "Graticula"].filter(Boolean).join(" · ");
+    if (!page) { say("This experience has no page yet.", true); return; }
+    const bg = colour(page.bodyBackgroundColor);
+    app.style.background = bg || "var(--light)";
+    app.classList.toggle("scrolls", page.mode && page.mode !== "FIT_WINDOW");
+    if (m.header && page.header !== false) app.appendChild(band(m.header, "xbHeader"));
+    const main = document.createElement("main");
+    main.className = "xbPage";
+    main.tabIndex = -1;
+    main.dataset.page = state.page;
+    main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
+    // The builder edits a window as it opens: its own layout at its own size, on the page's colour (ADR-361 §5.13).
+    // The builder edits what a widget holds — a card, a sidebar's pane, a row — at the size it has (ADR-361 §5.16).
+    const holder = state.designing && state.held && isObj(m.widgets[state.held.widget]) ? m.widgets[state.held.widget] : null;
+    if (holder) {
+      main.classList.add("xbAsWindow");
+      main.style.width = state.held.width || "600px";
+      main.style.height = state.held.height || "400px";
+      main.dataset.held = state.held.widget;
+      main.setAttribute("aria-label", D.stripTags(holder.label || "") || X.kindName(X.kindOf(holder.uri)));
+      // A controller's widgets are a list while designing: they open one at a time beside it, never side by side, and
+      // a legend drawn without its map only waits (third ux review). Their order is the list's.
+      if (X.kindOf(holder.uri) === "common/controller") {
+        main.style.height = "auto";
+        main.classList.add("xbCtlHeld");
+        const list = document.createElement("ol");
+        list.className = "xbCtlList";
+        for (const id of X.controllerWidgets(m, holder)) {
+          const kind = X.kindOf(m.widgets[id].uri);
+          const li = document.createElement("li");
+          const frame = document.createElement("div");
+          frame.className = "xbWidget";
+          frame.dataset.widget = id;
+          frame.dataset.kind = kind;
+          frame.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf(kind)}</svg><span translate="no">${h(D.stripTags(m.widgets[id].label || "") || X.kindName(kind))}</span>`;
+          li.appendChild(frame);
+          list.appendChild(li);
+        }
+        main.appendChild(list);
+      } else main.appendChild(drawLayout(X.widgetLayout(holder, state.held.slot, "LARGE", "LARGE"), document.createElement("div"), holder));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
+    // The builder edits a view of a section at the size the section has on the page (ADR-361 §5.15).
+    const view = state.designing && state.view && isObj(m.views[state.view.view]) ? m.views[state.view.view] : null;
+    if (view) {
+      main.classList.add("xbAsWindow");
+      main.style.width = state.view.width || "800px";
+      main.style.height = state.view.height || "400px";
+      main.dataset.view = state.view.view;
+      const bg = colour(view.backgroundColor);
+      if (bg) main.style.background = bg;
+      main.setAttribute("aria-label", viewName(state.view.section, state.view.view));
+      main.appendChild(drawLayout(X.layoutFor(view.layout, "LARGE"), document.createElement("div")));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
+    const editing = state.designing && state.window && m.dialogs[state.window];
+    if (editing) {
+      const size = X.dialogSize(editing, "LARGE");
+      main.classList.add("xbAsWindow");
+      main.style.width = size.width;
+      main.style.height = size.height;
+      main.dataset.window = state.window;
+      main.setAttribute("aria-label", D.stripTags(editing.label || "") || t("Window"));
+      main.appendChild(drawLayout(X.layoutFor(editing.layout, "LARGE"), document.createElement("div")));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
+    const id = X.layoutFor(page.layout, state.size, m.mainSize);
+    // A phone with no layout of its own reads the larger one top to bottom (ADR-361 §5.5, INFERRED (g)).
+    const stack = state.size === "SMALL" && !(page.layout && page.layout.SMALL);
+    app.classList.toggle("stacked", stack);
+    main.appendChild(drawLayout(id, document.createElement("div"), null, stack));
+    app.appendChild(main);
+    if (m.footer && page.footer === true) app.appendChild(band(m.footer, "xbFooter"));
+    const unknown = app.querySelectorAll(".xbUnknown").length;
+    if (!state.designing) say(state.draft ? (unknown ? "Draft. Some widgets are not drawn in Studio yet." : "Draft.") : "");
+    drawEditLink();
+    splash();
+    // Another page: the focus and the announcement go with it, not left on the link that is no longer there.
+    if (!state.designing && before && before !== state.page) {
+      main.focus({ preventScroll: true });
+      heard(t("Page “{0}”.", pageName || state.item.title || t("Experience")));
+    }
+    if (typeof state.onRendered === "function") state.onRendered();
+  }
+
+  async function start() {
+    if (!ITEM_ID || !/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) {
+      say("This page opens an experience: its address needs ?id= and the experience item's id.", true);
+      return;
+    }
+    try { state.me = await api("/rest/whoami"); } catch { state.me = null; }
+    if (state.me && state.me.authenticated && !token) await exchangeSession();
+    try {
+      state.item = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}`, { f: "json" });
+    } catch (e) {
+      say(e.status === 403 || e.status === 401 || e.status === 498
+        ? (state.me && state.me.authenticated ? "This experience is not shared with you." : "This experience is not shared publicly. Sign in to Studio to open it.")
+        : e.status === 404 || e.status === 400 ? "There is no experience with this id." : `The experience could not be read: ${e.message}`, true);
+      return;
+    }
+    if (state.item.type !== "Web Experience") {
+      say(`This item is a ${state.item.type || "different kind of item"}, not an experience.`, true);
+      return;
+    }
+    try {
+      const doc = await api(`/content/documents/${encodeURIComponent(ITEM_ID)}`);
+      state.manages = !!(doc && doc.manages);
+    } catch { state.manages = false; }
+
+    // The published configuration is the item's data; the draft is the resource the builder saves (format §1).
+    let data = null;
+    try { data = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/data`, { f: "json" }); } catch { data = null; }
+    const published = data && typeof data === "object" && !data.__not_publish && data.pages ? data : null;
+    let draft = null;
+    const editing = EDITING() && state.manages;
+    if (WANT_DRAFT || editing || !published) {
+      try { draft = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/resources/config/config.json`); } catch { draft = null; }
+    }
+    state.hasDraft = !!(draft && draft.pages);
+    // What is published, as text, so the builder can tell whether the draft differs from it.
+    state.publishedText = published ? JSON.stringify(published) : null;
+    state.published = !!published;
+    // The builder edits the draft; with none yet, a copy of what is published, and with neither a blank page (format §1).
+    if (editing) { state.raw = state.hasDraft ? draft : published ? JSON.parse(JSON.stringify(published)) : X.blank(); state.draft = true; }
+    else if (WANT_DRAFT && state.hasDraft && state.manages) { state.raw = draft; state.draft = true; }
+    else if (published) state.raw = published;
+    else if (state.hasDraft && state.manages) { state.raw = draft; state.draft = true; }
+    else { say(state.manages ? "This experience is empty." : "This experience has not been published yet.", true); return; }
+
+    if (editing && window.GraticulaExperienceBuilder) { state.designing = true; window.GraticulaExperienceBuilder.open(page); }
+    render();
+    let last = state.size;
+    window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
+    window.addEventListener("hashchange", () => {
+      if (pageFromAddress() !== state.page) { render(); return; }
+      const v = viewFromAddress();
+      if (v) showView(v.section, v.view);
+    });
+  }
+
+  /** Edit, for someone who may change the experience: the builder on its draft (ADR-361 §5.3). */
+  function drawEditLink() {
+    let link = $("xbEdit");
+    document.body.classList.toggle("hasEdit", !!(state.manages && !state.designing));
+    if (!state.manages || state.designing) { if (link) link.remove(); return; }
+    if (!link) {
+      link = document.createElement("a");
+      link.id = "xbEdit";
+      link.href = `/studio/experience.html?id=${encodeURIComponent(ITEM_ID)}&draft=true#mode=edit`;
+      link.textContent = t("Edit");
+      document.body.appendChild(link);
+    }
+  }
+
+  const page = { state, api, render, say, drawWidget, get itemId() { return ITEM_ID; } };
+  window.GraticulaExperiencePage = page;
+  start();
+})();

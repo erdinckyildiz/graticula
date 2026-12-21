@@ -35,9 +35,10 @@ public sealed class LandingAndUploadTests : ConsoleTest
 
         await OpenAsync("/console", token);
 
+        // Studio opens on Home since ADR-360, as Portal does.
         await WaitForAsync(
-            "location.pathname.startsWith('/studio/') && !!document.querySelector('#view-content.on')",
-            "/console did not open Studio's content list.");
+            "location.pathname.startsWith('/studio/') && !!document.querySelector('#view-home.on')",
+            "/console did not open Studio's home page.");
 
         // Long enough for every boot-time read to have answered and rewritten the address, if one does.
         await Task.Delay(3000);
