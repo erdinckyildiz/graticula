@@ -583,21 +583,22 @@ language's own first day, one day or a range chosen on it (ADR-361 §5.35, since
 
 ### 5.30 Feature Report (`common/feature-report`)
 
-Read on 2026-12-21 from the public survey widened past its first 3,000 items with the newest Web Experiences: twelve
-widgets in six items, ten naming a survey (`D:/temp/dash-tools/exb_report_stats.py`). The one in the first 3,000 names
+Read on 2026-12-21 from the public survey widened past its first 3,000 items with the 7,000 newest Web Experiences:
+33 widgets in 20 items, 18 naming a survey (`D:/temp/dash-tools/exb_report_stats.py`). The one in the first 3,000 names
 none (`{ "surveyItemId": null }`). Its config:
 
 ```jsonc
 { "surveyItemId": "12cc…",                       // the Survey123 form item
-  "reportTemplateIds": ["9dac…"],                 // its report template items; one names two
+  "reportTemplateIds": ["9dac…"],                 // its report template items; three name several
   "reportName": "${CODIGO_INTERVENCION}_${COMUNA}", // the file name, a record's values in ${…}
   "inputFeatureTemplate": "Código de camino: {codigo_camino}", // how each chosen record is listed
   "hides": ["saveToAGSAccount", "selectTemplate", "fileOptions", "reportName", "outputFormat", "showCredits"],
   "inputFeaturesLabel": "", "selectTemplateLabel": "", "generateReportLabel": "Generar informe", "recentReportsLabel": "" }
 ```
 
-Its `useDataSources` names one layer, every one of the ten through its `selection` view (`dataViewId: "selection"`,
-the data source id ending `-selection`): the widget reports on the records selected in that layer.
+Its `useDataSources` names one layer, in 28 of the 33, and 26 of those through its `selection` view (`dataViewId:
+"selection"`, the data source id ending `-selection`); one names another view and one none. The widget reports on
+the records selected in that layer.
 
 Studio's reader makes the report with this server's engine (ADR-301, ADR-302) from the form `surveyItemId` names, of
 the records selected in the layer, which must be the form's own. Templates here are the form's files, named; a widget

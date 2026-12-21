@@ -765,7 +765,7 @@ read in §4, and grows as each widget is built.
     edge, as for every widget.)*
 
     **Feature Report, built 2026-12-21** (format §5.30, read from the newest public items, since the QA portal was out
-    of reach: twelve widgets in six items, ten naming a survey). The widget makes reports of the records chosen on its
+    of reach: 33 widgets in 20 items, 18 naming a survey). The widget makes reports of the records chosen on its
     layer with this server's feature reports (ADR-301, ADR-302), which a form already has. The reader lists the chosen
     records, by a line the author writes with `{field}`, and offers the form's templates, a file name, a format and, for
     two records or more, one document for all or one each; *Make report* downloads it, and every report made stays
