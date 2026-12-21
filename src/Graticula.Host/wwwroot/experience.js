@@ -847,7 +847,7 @@
       + (q.label && !q.asks.some(a => String(a.label || "").replace(/\s*:\s*$/, "") === String(q.label).replace(/\s*:\s*$/, "")) ? `<p class="xbQLabel" translate="no"><bdi>${h(q.label)}</bdi></p>` : "")
       + (q.desc ? `<p class="xbHint" translate="no" dir="auto">${h(q.desc)}</p>` : "")
       + `<form class="xbQForm" novalidate aria-labelledby="${uid}-h"><p class="dbToolNote">${h(t("Loading the layer…"))}</p></form>`
-      + `<p class="xbQSays" role="status" aria-live="polite"></p><ul class="xbQResults" aria-label="${h(t("Results"))}" hidden></ul>`
+      + `<p class="xbQSays" id="${uid}-says" role="status" aria-live="polite"></p><ul class="xbQResults" aria-label="${h(t("Results"))}" hidden></ul>`
       + `<div class="xbQPager" hidden><button type="button" data-page="-1">${h(t("Previous"))}</button> <span class="xbQAt"></span> <button type="button" data-page="1">${h(t(lazy ? "Show more" : "Next"))}</button></div>`;
     if (back) wrap.querySelector(".xbQBack").addEventListener("click", () => { clearQueried(q); if (typeof leaveQuery === "function") leaveQuery(); back(); });
     let leaveQuery = null;
@@ -910,9 +910,9 @@
     const spatialHtml = !sp ? "" : `<fieldset class="xbQField xbQSpatial"><legend>${h(t("Where"))}</legend>`
       + where1("", "Anywhere", true) + (sp.extent ? where1("extent", "In the map's current area", false) : "")
       + (sp.shapes.length ? where1("shape", "Inside a shape drawn on the map", false)
-        + `<div class="xbQShape" hidden><p class="xbQTools">${sp.shapes.map(s => `<button type="button" data-shape="${s}" aria-pressed="false">${h(t(shapeNames[s]))}</button>`).join("")}</p>`
+        + `<div class="xbQShape" hidden><p class="xbQTools" role="group" aria-label="${h(t("Draw a shape"))}">${sp.shapes.map(s => `<button type="button" data-shape="${s}" aria-pressed="false" aria-keyshortcuts="Escape">${h(t(shapeNames[s]))}</button>`).join("")}</p>`
         + `<p class="xbHint xbQShapeSays" aria-live="polite">${h(t("No shape is drawn yet."))}</p>`
-        + (sp.buffer ? `<label class="xbQBufRow">${h(t("Distance around the shape"))} <input type="number" class="xbQBuf" min="0" step="any" inputmode="decimal" value="${sp.buffer.distance}" data-name="${h(t("Distance around the shape"))}"> <span>${h(t(unitNames[sp.buffer.unit] || sp.buffer.unit))}</span></label>` : "")
+        + (sp.buffer ? `<label class="xbQBufRow">${h(t("Distance around the shape"))} <input type="number" class="xbQBuf" id="${uid}-buf" min="0" step="any" inputmode="decimal" value="${sp.buffer.distance}" data-name="${h(t("Distance around the shape"))}" aria-describedby="${uid}-says"> <span>${h(t(unitNames[sp.buffer.unit] || sp.buffer.unit))}</span></label>` : "")
         + `</div>` : "")
       + `</fieldset>`;
     form.innerHTML = rows.join("") + spatialHtml + `<div class="xbQActions"><button type="submit" class="primary">${h(t("Apply"))}</button>`
@@ -929,7 +929,12 @@
       return null;
     };
     const stopDraw = () => {
-      if (drawI && drawCtx) { const c = drawCtx; c.map.removeInteraction(drawI); setTimeout(() => { if (!drawI) c.claimed = false; }, 0); }
+      if (drawI && drawCtx) {
+        const c = drawCtx;
+        c.map.removeInteraction(drawI);
+        c.map.getTargetElement().classList.remove("xbBoxing");
+        setTimeout(() => { if (!drawI) c.claimed = false; }, CLICK_SETTLES);
+      }
       drawI = null;
       for (const b of form.querySelectorAll("[data-shape]")) b.setAttribute("aria-pressed", "false");
     };
@@ -938,6 +943,7 @@
       shape = null;
       if (drawCtx && drawCtx.xbQShape) drawCtx.xbQShape.getSource().clear();
       if (shapeSays) shapeSays.textContent = t("No shape is drawn yet.");
+      bufAsked++;
     };
     if (sp) {
       form.querySelector(".xbQSpatial").addEventListener("change", e => {
@@ -961,21 +967,35 @@
           c.map.addLayer(c.xbQShape);
         }
         const kind = b.dataset.shape;
-        const type = { Point: "Point", Polyline: "LineString", Polygon: "Polygon", Rectangle: "Circle", Circle: "Circle" }[kind];
-        drawI = new ol.interaction.Draw({ type, ...(kind === "Rectangle" ? { geometryFunction: ol.interaction.Draw.createBox() } : {}) });
-        drawI.on("drawend", ev => {
-          let g = ev.feature.getGeometry();
-          if (kind === "Circle") g = ol.geom.Polygon.fromCircle(g, 64);
+        const drawn = g => {
           shape = g;
           c.xbQShape.getSource().clear();
           c.xbQShape.getSource().addFeature(new ol.Feature(g));
-          setTimeout(() => { stopDraw(); b.focus(); }, 0);
+          setTimeout(() => { stopDraw(); b.focus({ preventScroll: true }); }, 0);
           shapeSays.textContent = t("A shape is drawn. Apply to search inside it.");
-        });
+          showBuffer();
+        };
+        if (kind === "Rectangle") {
+          // Dragged, as Select's rectangle is: one gesture for one tool across the widgets (ux review 2 of step 10).
+          drawI = new ol.interaction.DragBox({ condition: ol.events.condition.always });
+          const box = drawI;
+          box.on("boxend", () => drawn(ol.geom.Polygon.fromExtent(box.getGeometry().getExtent())));
+          c.map.getTargetElement().classList.add("xbBoxing");
+        } else {
+          const type = { Point: "Point", Polyline: "LineString", Polygon: "Polygon", Circle: "Circle" }[kind];
+          drawI = new ol.interaction.Draw({ type });
+          drawI.on("drawend", ev => {
+            let g = ev.feature.getGeometry();
+            if (kind === "Circle") g = ol.geom.Polygon.fromCircle(g, 64);
+            drawn(g);
+          });
+        }
         c.map.addInteraction(drawI);
         c.claimed = true;
         b.setAttribute("aria-pressed", "true");
-        shapeSays.textContent = t("Draw on the map. Escape stops.");
+        shapeSays.textContent = drawHow(kind.toLowerCase(), "place");
+        const m = c.map.getTargetElement().getBoundingClientRect();
+        if (m.bottom < 0 || m.top > window.innerHeight) c.map.getTargetElement().scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       });
       document.addEventListener("keydown", e => {
         if (e.key !== "Escape" || !drawI || !wrap.isConnected) return;
@@ -987,6 +1007,44 @@
         pressed?.focus();
       });
     }
+    // The buffer the query asks for around the drawn shape, in the layer's units; null without a distance.
+    const bufferNow = inLayer => {
+      const el = form.querySelector(".xbQBuf");
+      const d = el && el.value !== "" && !el.validity.badInput ? Number(el.value) : 0;
+      // The server buffers in the layer's own units, and a Web Mercator metre stretches with latitude: the distance the
+      // reader typed is ground distance, so it is scaled at the shape's latitude (INFERRED (yyy)).
+      const buffer = d > 0 && sp.buffer ? X.bufferParams(d, sp.buffer.unit) : null;
+      if (buffer && inLayer.inSR === "3857") {
+        const lat = ol.proj.toLonLat(ol.extent.getCenter(shape.getExtent()), drawCtx.map.getView().getProjection())[1];
+        buffer.distance /= Math.max(0.01, Math.cos(lat * Math.PI / 180));
+      }
+      return buffer;
+    };
+    let bufAsked = 0;
+    const showBuffer = async () => {
+      if (!sp || !sp.buffer || !shape || !drawCtx) return;
+      const asked = ++bufAsked;
+      const src = drawCtx.xbQShape.getSource();
+      const clearBuf = () => { for (const f of src.getFeatures()) if (f.get("xbBuf")) src.removeFeature(f); };
+      const inLayer = geometryInLayer(shape, drawCtx.map.getView().getProjection(), info);
+      const buffer = bufferNow(inLayer);
+      if (!buffer) { clearBuf(); return; }
+      const view = drawCtx.map.getView().getProjection();
+      const out = Number(String(view.getCode()).split(":")[1]) || 3857;
+      let answer;
+      try {
+        answer = await Dash.api("/rest/services/Utilities/Geometry/GeometryServer/buffer", { f: "json",
+          geometries: JSON.stringify({ geometryType: inLayer.geometryType, geometries: [JSON.parse(inLayer.geometry)] }),
+          inSR: inLayer.inSR, outSR: String(out), distances: String(buffer.distance), unit: String(UNIT_CODES[buffer.units] || 9001), unionResults: "false" });
+      } catch { answer = null; }
+      if (asked !== bufAsked) return;
+      clearBuf();
+      const g = answer && Array.isArray(answer.geometries) && answer.geometries[0];
+      if (!g || !g.rings) return;
+      const f = new ol.Feature(ESRI_JSON.readGeometry({ ...g, spatialReference: { wkid: out } }));
+      f.set("xbBuf", true);
+      src.addFeature(f);
+    };
     // The geometry the spatial filter adds to a query's request, or `{ missing }` when a shape is asked for and none is drawn.
     const spatialParams = async () => {
       const mode = sp ? (form.querySelector(`input[name="${uid}-where"]:checked`) || {}).value || "" : "";
@@ -1000,23 +1058,27 @@
       if (!shape) return { missing: true };
       const inLayer = geometryInLayer(shape, drawCtx.map.getView().getProjection(), info);
       const gtype = inLayer.geometryType;
-      const buf = form.querySelector(".xbQBuf");
-      const d = buf && buf.value !== "" ? Number(buf.value) : 0;
       // Within (`spatialRelations`) asks for features wholly inside an area; this server's Contains answers that (V-68).
-      // The server buffers in the layer's own units, and a Web Mercator metre stretches with latitude: the distance the
-      // reader typed is ground distance, so it is scaled at the shape's latitude (INFERRED (yyy)).
-      const buffer = d > 0 && sp.buffer ? X.bufferParams(d, sp.buffer.unit) : null;
-      if (buffer && inLayer.inSR === "3857") {
-        const lat = ol.proj.toLonLat(ol.extent.getCenter(shape.getExtent()), drawCtx.map.getView().getProjection())[1];
-        buffer.distance /= Math.max(0.01, Math.cos(lat * Math.PI / 180));
-      }
+      const buffer = bufferNow(inLayer);
       return { ...inLayer,
-        spatialRel: sp.within && gtype === "esriGeometryPolygon" && !(d > 0) ? "esriSpatialRelContains" : "esriSpatialRelIntersects",
+        spatialRel: sp.within && gtype === "esriGeometryPolygon" && !buffer ? "esriSpatialRelContains" : "esriSpatialRelIntersects",
         ...(buffer || {}) };
     };
     let geo = {};
     const msgs = X.queryMessages(state.model, w.id);
     leaveQuery = () => { if (sp) clearShape(); };
+    const bufEl = form.querySelector(".xbQBuf");
+    if (bufEl) {
+      let wait = 0;
+      bufEl.addEventListener("input", () => {
+        if (bufEl.getAttribute("aria-invalid") && !bufEl.validity.badInput && bufEl.value !== "" && Number(bufEl.value) >= 0) {
+          bufEl.removeAttribute("aria-invalid");
+          says.textContent = "";
+        }
+        clearTimeout(wait);
+        wait = setTimeout(showBuffer, 300);
+      });
+    }
     const answers = () => {
       const out = {};
       for (const a of q.asks) {
@@ -1064,6 +1126,14 @@
         bad.setAttribute("aria-invalid", "true");
         says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", bad.dataset.name || "");
         bad.focus();
+        return;
+      }
+      const bufIn = form.querySelector(".xbQBuf");
+      const whereNow = sp ? (form.querySelector(`input[name="${uid}-where"]:checked`) || {}).value || "" : "";
+      if (bufIn && whereNow === "shape" && bufIn.value !== "" && !(Number(bufIn.value) >= 0)) {
+        bufIn.setAttribute("aria-invalid", "true");
+        says.textContent = t("Enter a distance of 0 or more.");
+        bufIn.focus();
         return;
       }
       for (const from of form.querySelectorAll('[data-end="from"]')) {
@@ -4006,6 +4076,32 @@
    * to where OpenLayers knows it, for the server does not reproject a geometry it is given; else in WGS 84.
    * Answers the query's `geometry`, `geometryType` and `inSR`.
    */
+  /**
+   * What to do with a drawing tool, and how to stop it, in a touch screen's words on one (ux review 2 of steps 8 and
+   * 10): Select and Query draw with the same gestures and say so in the same words. `point` is what a point picks.
+   */
+  function drawHow(kind, point) {
+    const coarse = window.matchMedia("(pointer:coarse)").matches;
+    return coarse
+      ? t({ rectangle: "Drag on the map to draw a rectangle. Tap Stop to cancel.",
+        polygon: "Tap the map to add points, and double-tap to finish. Tap Stop to cancel.",
+        circle: "Tap the map for the centre, then tap for the edge. Tap Stop to cancel.",
+        polyline: "Tap the map to add points, and double-tap to finish. Tap Stop to cancel.",
+        point: point === "place" ? "Tap a place on the map. Tap Stop to cancel." : "Tap a feature on the map. Tap Stop to cancel." }[kind])
+      : t({ rectangle: "Drag on the map to draw a rectangle. Press Escape to stop.",
+        polygon: "Click on the map to add points, and double-click to finish. Press Escape to stop.",
+        circle: "Click on the map for the centre, then click for the edge. Press Escape to stop.",
+        polyline: "Click on the map to add points, and double-click to finish. Press Escape to stop.",
+        point: point === "place" ? "Click a place on the map. Press Escape to stop." : "Click a feature on the map. Press Escape to stop." }[kind]);
+  }
+
+  // The time OpenLayers waits before it calls a click a single click (it waits to rule out a double one): a map held
+  // for a drawing stays held that long after the drawing ends, or the click that ended it opens a pop-up too.
+  const CLICK_SETTLES = 400;
+
+  // A query names its buffer unit by Esri's name; the geometry service takes the unit's code.
+  const UNIT_CODES = { esriSRUnit_Meter: 9001, esriSRUnit_Kilometer: 9036, esriSRUnit_Foot: 9002, esriSRUnit_StatuteMile: 9093, esriSRUnit_NauticalMile: 9030 };
+
   function geometryInLayer(g, viewProjection, info) {
     const sr = (info && (info.sourceSpatialReference || (info.extent && info.extent.spatialReference) || info.spatialReference)) || {};
     const wkid = Number(sr.latestWkid || sr.wkid) || 4326;
@@ -4125,9 +4221,16 @@
     };
     // One tool at a time holds the map's clicks (ctx.claimed), as every drawing widget here does.
     let active = null, interaction = null;
+    const onMapBar = () => window.matchMedia("(pointer:coarse)").matches || window.innerWidth < 600;
+    const bar = document.createElement("div");
+    bar.className = "xbEditBar xbSelectBar";
+    bar.hidden = true;
+    bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"><button type="button" class="xbSelectStop">${h(t("Stop"))}</button></p>`;
+    ctx.map.getTargetElement().appendChild(bar);
     const stop = () => {
-      if (interaction) { ctx.map.removeInteraction(interaction); interaction = null; setTimeout(() => { if (!interaction) ctx.claimed = false; }, 0); }
+      if (interaction) { ctx.map.removeInteraction(interaction); interaction = null; setTimeout(() => { if (!interaction) ctx.claimed = false; }, CLICK_SETTLES); }
       for (const b of toolBtns) b.setAttribute("aria-pressed", "false");
+      bar.hidden = true;
       ctx.map.getTargetElement().classList.remove("xbBoxing");
       if (active && says.dataset.how === "1") says.textContent = "";
       says.dataset.how = "";
@@ -4154,17 +4257,20 @@
       }
       ctx.map.addInteraction(interaction);
       wrap.querySelector(`[data-tool="${kind}"]`).setAttribute("aria-pressed", "true");
-      // What to do with the tool, and how to stop (ux review of step 8); and the map brought into view on a phone.
-      says.textContent = t({ rectangle: "Drag on the map to draw a rectangle. Press Escape to stop.",
-        polygon: "Click on the map to add points, and double-click to finish. Press Escape to stop.",
-        circle: "Click on the map for the centre, then click for the edge. Press Escape to stop.",
-        polyline: "Click on the map to add points, and double-click to finish. Press Escape to stop.",
-        point: "Click a feature on the map. Press Escape to stop." }[kind]);
+      // What to do with the tool, and how to stop (ux review of step 8), in a touch screen's words there (review 2).
+      says.textContent = drawHow(kind);
       says.dataset.how = "1";
+      // On a phone or a touch screen the same words and a Stop button are on the map, where the reader is looking: the
+      // widget may be far below it (ux review 2 of step 8).
+      if (onMapBar()) {
+        bar.querySelector(".xbEditBarSays").textContent = says.textContent;
+        bar.hidden = false;
+      }
       const m = ctx.map.getTargetElement().getBoundingClientRect();
       if (m.bottom < 0 || m.top > window.innerHeight) ctx.map.getTargetElement().scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     };
     for (const b of toolBtns) b.addEventListener("click", () => (active === b.dataset.tool ? stop() : start(b.dataset.tool)));
+    bar.querySelector(".xbSelectStop").addEventListener("click", () => { const was = active; stop(); wrap.querySelector(`[data-tool="${was}"]`)?.focus({ preventScroll: true }); });
     // Without a drag (WCAG 2.5.7): what the map shows now.
     viewBtn.addEventListener("click", () => apply(ol.geom.Polygon.fromExtent(ctx.map.getView().calculateExtent(ctx.map.getSize())), "view"));
     clearBtn.addEventListener("click", () => { stop(); apply(null); viewBtn.focus(); });

@@ -2526,22 +2526,38 @@
           const title = PC ? PC.titleText(popupInfo, { attributes, info }) : "";
           card.setAttribute("aria-label", title || layerName || "Feature");
           const many = hits.length > 1;
-          // The head — the layer, the pager and Close — stays in view while the body scrolls (ux review of step 6).
-          card.innerHTML = `<div class="dbPopHead"><button type="button" class="close" aria-label="Close">×</button>
-            ${layerName ? `<p class="dbPopLayer" translate="no">${h(layerName)}</p>` : ""}
-            ${many ? `<div class="dbPopNav"><button type="button" data-pop-step="-1" aria-label="Previous feature"${at ? "" : ' aria-disabled="true"'}>‹</button>
-              <span aria-live="polite" aria-atomic="true"><span class="dbSr">Feature</span> <bdi dir="ltr">${at + 1} / ${hits.length}</bdi></span>
-              <button type="button" data-pop-step="1" aria-label="Next feature"${at < hits.length - 1 ? "" : ' aria-disabled="true"'}>›</button></div>` : ""}
-            </div><div class="dbPopBody" translate="no">${body}</div>`;
-          card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
-          // A pager button at its end stays focusable and says so (aria-disabled): focus never jumps to Close.
-          for (const b of card.querySelectorAll("[data-pop-step]")) b.onclick = () => {
-            if (b.getAttribute("aria-disabled") === "true") return;
-            at = Math.max(0, Math.min(hits.length - 1, at + Number(b.dataset.popStep)));
-            draw(`[data-pop-step="${b.dataset.popStep}"]`);
-            // The feature shown is the one selected, so a widget following the map's selection shows it too.
-            if (ctx.chooseFeature && !opts.fromSelection) ctx.chooseFeature(hits[at].f, hits[at].held);
-          };
+          // The shell — the head with the layer, the pager and Close, and the body — is built once, so the live counter
+          // and the focused pager button survive a page turn and the change is announced (ux review 2 of step 6).
+          // The head stays in view while the body scrolls.
+          if (!card.querySelector(".dbPopHead")) {
+            card.innerHTML = `<div class="dbPopHead"><button type="button" class="close" aria-label="Close">×</button>
+              <p class="dbPopLayer" translate="no"></p>
+              ${many ? `<div class="dbPopNav"><button type="button" data-pop-step="-1" aria-label="Previous feature">‹</button>
+                <span aria-live="polite" aria-atomic="true"><span class="dbSr">Feature</span> <bdi dir="ltr"></bdi></span>
+                <button type="button" data-pop-step="1" aria-label="Next feature">›</button></div>` : ""}
+              </div><div class="dbPopBody" translate="no"></div>`;
+            card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
+            // A pager button at its end stays focusable and says so (aria-disabled): focus never jumps to Close.
+            for (const b of card.querySelectorAll("[data-pop-step]")) b.onclick = () => {
+              if (b.getAttribute("aria-disabled") === "true") return;
+              at = Math.max(0, Math.min(hits.length - 1, at + Number(b.dataset.popStep)));
+              draw(null);
+              // The feature shown is the one selected, so a widget following the map's selection shows it too.
+              if (ctx.chooseFeature && !opts.fromSelection) ctx.chooseFeature(hits[at].f, hits[at].held);
+            };
+          }
+          const layerP = card.querySelector(".dbPopLayer");
+          layerP.textContent = layerName;
+          layerP.hidden = !layerName;
+          if (many) {
+            card.querySelector(".dbPopNav bdi").textContent = `${at + 1} / ${hits.length}`;
+            const set = (b, off) => { if (off) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); };
+            set(card.querySelector('[data-pop-step="-1"]'), at === 0);
+            set(card.querySelector('[data-pop-step="1"]'), at >= hits.length - 1);
+          }
+          const bodyEl = card.querySelector(".dbPopBody");
+          bodyEl.innerHTML = body;
+          bodyEl.scrollTop = 0;
           // An attachment's picture and Open read the file with this page's token, as the map viewer's card does.
           const att = kept.get(`${at}|att`);
           const fileOf = id => att && att.infos ? att.infos.find(x => String(x.id) === String(id)) : null;
@@ -2554,8 +2570,8 @@
             const u = a ? await fileUrl(a.url, files) : null;
             if (u) window.open(u, "_blank", "noopener");
           };
-          const back = (focusOn && card.querySelector(focusOn)) || card.querySelector(".close");
-          if (opts.focus !== false || focusOn) back.focus({ preventScroll: true });
+          if (focusOn === null && card.contains(document.activeElement)) { /* a page turn: focus stays where it is */ }
+          else if (opts.focus !== false) card.querySelector(".close").focus({ preventScroll: true });
           if (asks.length) readAsks(asks, held, f, at, kept, turn).then(again => { if (again && turn === popupTurn && card.isConnected) draw(null); });
         };
         target.appendChild(card);
@@ -2589,13 +2605,15 @@
         // reduced motion, where the map stays.
         const keepClear = pixel => {
           const card = target.querySelector(".dbPopup");
-          if (!card || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          if (!card) return;
           const box = card.getBoundingClientRect(), at = target.getBoundingClientRect();
           const x = at.left + pixel[0], y = at.top + pixel[1];
           if (x < box.left || x > box.right || y < box.top - 12) return;
           const by = y - (box.top - 24);
           const view = map.getView();
-          view.animate({ center: map.getCoordinateFromPixel([map.getSize()[0] / 2, map.getSize()[1] / 2 + by]), duration: 250 });
+          const center = map.getCoordinateFromPixel([map.getSize()[0] / 2, map.getSize()[1] / 2 + by]);
+          // Under reduced motion the map still moves, without animating (ux review 2).
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) view.setCenter(center); else view.animate({ center, duration: 250 });
         };
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;

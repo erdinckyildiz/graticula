@@ -451,6 +451,9 @@
   .xbQTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbQBufRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .xbQBuf { width: 8em; }
+  .xbQSpatial .xbQWhere { font-weight: 400; }
+  .xbQBuf[aria-invalid="true"] { border-color: var(--danger, #a5342a); outline: 2px solid var(--danger, #a5342a); outline-offset: 1px; }
+  @media (pointer: coarse) { .xbQTools button, .xbQActions button, .xbQBuf, .xbQWhere { min-height: 44px; } }
   .xbEditGroup { border: 1px solid var(--light-500); border-radius: 4px; padding: 0 8px; }
   .xbEditGroup[open] { padding-block-end: 8px; display: flex; flex-direction: column; gap: 8px; }
   .xbEditGroup > summary { font-weight: 600; min-height: 34px; display: flex; align-items: center; cursor: pointer; }

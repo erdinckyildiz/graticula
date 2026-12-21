@@ -991,6 +991,21 @@ read in §4, and grows as each widget is built.
     - *Turkish.* A selection's count now says *detay*, the word the rest of Studio uses for a feature.
     The Feature Info's own Previous and Next stay as text buttons; the reviewer counted them as a second pager design
     (minor).
+    **The second ux round** passed the Edit form and sent the other three back again; this is what was fixed.
+    - *The pop-up card.* Turning a page rebuilt the whole card, live counter included, so a screen reader heard the
+      new count late or not at all, and focus was lost. The card is now built once, and a page turn changes its text.
+      Under reduced motion the map still moves the clicked point above the card, without the animation. The sticky
+      head has the card's own background, so the body no longer shows through it.
+    - *The Select widget.* On a phone the instruction was under the map after the scroll. A drawing tool now puts its
+      instruction and a 44 px Stop button on the map on a touch screen or a narrow window. A touch screen's words say
+      *tap*, not *click*.
+    - *The Query widget.* The click that drew a point also went on to the map as a click: a pop-up opened and took
+      focus. A map held for a drawing is now held until OpenLayers has decided the click was a single one, about
+      400 ms, in the Select widget too. A distance below 0 is refused and said, not run as no distance. The area a
+      buffer searches is drawn, and it is redrawn as the distance changes. The geometry service of this server makes
+      it with the same parameters the query sends, so what is drawn is what is searched. The rectangle is dragged, as
+      in the Select widget, and both widgets give the same instructions. The tools are a named group, and the controls
+      are 44 px on a touch screen.
 
 ## 6. Consequences
 
