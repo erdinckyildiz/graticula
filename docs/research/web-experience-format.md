@@ -214,32 +214,65 @@ chart's statistics — declares it in `outputDataSources` and at the top level a
 
 ### 5.3 Filter (`common/filter`)
 
-Every Filter widget read — in the templates and in the nine QA items — had **no filter in it**, so what follows is in
-two parts. *Observed*, the widget's defaults:
+*Rewritten 2026-12-22.* Until then every Filter widget read — in the templates and in the nine QA items — had no filter
+in it, and the item shape below was INFERRED (ADR-361 (n)). The public survey widened on 2026-12-21 to 10,002 items has
+**7,976 Filter widgets, 7,782 of them with filters, 21,723 filters in all**, and the shape is now observed. Counts are of
+widgets, or of filters where a line says so.
 
 ```json
-{ "logicalOperator": "AND", "filterItems": [], "arrangeType": "BLOCK", "triggerType": "TOGGLE",
-  "omitInternalStyle": false, "resetAll": false, "turnOffAll": false, "groupByLayer": false, "custom": false }
+{ "logicalOperator": "AND", "filterItems": [ … ], "arrangeType": "BLOCK", "triggerType": "TOGGLE",
+  "omitInternalStyle": false, "resetAll": false, "turnOffAll": false, "groupByLayer": false, "custom": false, "wrap": false }
 ```
 
-*INFERRED* (ADR-361 (n)), a filter item, as Studio writes and reads it. The expression's shape is the one ArcGIS's
-public API reference gives for an SQL expression (`logicalOperator`, `parts`, `sql`, `displaySQL`); the operator names
-are its public clause-operator names. Nothing here was read from an item:
+- `logicalOperator`: `AND` 6,481, `OR` 1,495. It joins the filters that are on, on one layer.
+- `triggerType`: `TOGGLE` 6,530, `BUTTON` 1,444. `arrangeType`: `BLOCK` 5,336, `INLINE` 1,896, `POPPER` 742.
+- `resetAll` is true in 1,580, `turnOffAll` in 334, `wrap` in 940, `omitInternalStyle` in 2,611.
+
+A filter (`filterItems[]`), written by hand in the survey's shape — no value is copied from an item:
 
 ```jsonc
-{ "name": "Parks",
-  "useDataSource": { "dataSourceId": "dataSource_1-op1", "mainDataSourceId": "dataSource_1-op1", "rootDataSourceId": "dataSource_1" },
+{ "type": "SINGLE",                                   // or "GROUP" (2,740 filters)
+  "name": "Parks", "icon": { … },
+  "useDataSources": [{ "dataSourceId": "dataSource_1-op1", "mainDataSourceId": "dataSource_1-op1", "rootDataSourceId": "dataSource_1", "fields": ["kind"] }],
   "sqlExprObj": { "logicalOperator": "AND",
                   "parts": [{ "type": "SINGLE", "jimuFieldName": "kind", "operator": "STRING_OPERATOR_IS",
-                              "valueOptions": { "sourceType": "USER_INPUT", "inputEditor": "TEXT_BOX", "value": [{ "value": "park", "label": "park" }] } }],
-                  "sql": "kind = 'park'", "displaySQL": "kind = 'park'" },
+                              "valueOptions": { "isValid": true, "sourceType": "USER_INPUT", "inputEditor": "SIMPLE_SELECT", "value": [{ "value": "park", "label": "park" }] },
+                              "displayType": "NONE", "askForValueOptions": null, "displayLabel": null, "caseSensitive": false }],
+                  "sql": "((LOWER(kind) = 'park'))", "displaySQL": "(kind = 'park')" },
   "autoApplyWhenWidgetOpen": false, "collapseFilterExprs": false }
 ```
 
-Studio's runtime reads `name`, the layer (`useDataSource`, else the first of `useDataSources`), `sqlExprObj.sql` and
-`autoApplyWhenWidgetOpen`, and joins the filters that are on for one layer by `logicalOperator`. It does not read
-`parts`, so a filter made in Portal's builder works here as long as its `sql` is there; the builder shows `parts` only
-when there is one clause of a name it writes, and otherwise keeps the expression as it came.
+- The layer: `useDataSources` in 20,787 filters, `useDataSource` (one object) in 934. A `SINGLE` filter names one
+  layer; a group names each of its layers.
+- `parts`: none in 3,105 filters, one in 16,506, two in 1,179, three or more in 933. A part of `type: "SET"` holds
+  parts of its own and its own `logicalOperator`, as in a Query (§5.14).
+- **Asking.** 10,254 clauses in 6,855 filters ask the reader (`displayType: USE_ASK_FOR_VALUE`), with
+  `askForValueOptions` (`label`, `hint`, `display`, `cascade`) as in a Query. The asking clauses' operators, by count:
+  text *is* 5,517, *is any of* 2,443, *contains* 987; number *is* 603, *is between* 451, *is any of* 343, *is at least*
+  333; date *is between* 267.
+- **`sql`.** Empty or missing in 9,019 filters: the groups, which have no `sqlExprObj`, most of those that ask, and those
+  with no clause. Where a filter both asks and has clauses that do not,
+  `sql` holds the clauses that do not (1,078), as in a Query. Text compared without case is written `LOWER(field) =
+  'value'` (1,772). **A day relative to today is frozen in `sql`**: *is on Today* is written as the day the item was
+  saved, so the stored SQL of such a filter is stale and Studio makes its SQL from the parts instead.
+- **Stored values** (`valueOptions.value`), by operator: a list of `{ value, label }`; two for *between*; for *in the
+  last* or *next*, one whose `value` is the amount and `label` the unit (`DAY` 42, `YEAR` 15, `WEEK` 13, `HOUR` 7,
+  `MONTH` 3, `MINUTE` 1); a picked day as milliseconds (the author's midnight) or as `TODAY` (299), `YESTERDAY` (22),
+  `TOMORROW` (4); *is in* takes `THIS_YEAR`. None for *is blank* and *is not blank*.
+- **Operators** in the filters, the commonest: `STRING_OPERATOR_IS` 10,814, `STRING_OPERATOR_CONTAINS` 2,592,
+  `NUMBER_OPERATOR_IS` 2,585, `STRING_OPERATOR_IS_ANY_OF` 2,416, `NUMBER_OPERATOR_IS_BETWEEN` 752, then
+  `NUMBER_OPERATOR_IS_AT_LEAST`, `_IS_GREATER_THAN`, `DATE_OPERATOR_IS_BETWEEN`, `NUMBER_OPERATOR_IS_ANY_OF`,
+  `STRING_OPERATOR_IS_NOT`, `STRING_OPERATOR_IS_NOT_BLANK` and some forty more, including `DATE_ONLY_*` and
+  `TIME_ONLY_*` for date-only and time-only fields.
+- **A group** (`type: "GROUP"`) has no `sqlExprObj` but `sqlExprObjForGroup`, one entry a layer —
+  `{ dataSourceId, fieldList, logicalOperator, clause }` — and the clause is on the first entry only (2,732 of 2,740);
+  each other entry names the field the same clause is asked of on its layer. 1,212 group clauses ask.
+
+Studio's runtime reads `name`, the layers, `autoApplyWhenWidgetOpen`, a group's clause and fields, and the clauses: a
+stored SQL that asks nothing and names no relative day is used as it is; otherwise the SQL is made from the parts as of
+the reader's now, and an asking clause from the reader's answer (ADR-361 §5.35 step 11). It draws `TOGGLE` as switches,
+`BUTTON` as buttons that stay pressed, `INLINE` side by side and `POPPER` as a column, and adds Reset and Turn all off
+where the widget asks for them. Studio's builder writes `type: "SINGLE"`, `useDataSources` and one clause.
 
 ### 5.4 Select (`common/select`)
 

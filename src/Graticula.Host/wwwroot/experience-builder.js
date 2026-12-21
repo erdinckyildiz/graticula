@@ -3217,7 +3217,7 @@
     $("xbFJoin").addEventListener("change", e => { snapshot(); c.logicalOperator = e.target.value; changed(""); });
     $("xbFAdd").addEventListener("click", () => {
       snapshot();
-      c.filterItems.push({ name: `${authored("Filter")} ${c.filterItems.length + 1}`, useDataSource: null, sqlExprObj: null, autoApplyWhenWidgetOpen: false, collapseFilterExprs: false });
+      c.filterItems.push({ type: "SINGLE", name: `${authored("Filter")} ${c.filterItems.length + 1}`, useDataSources: [], sqlExprObj: null, autoApplyWhenWidgetOpen: false, collapseFilterExprs: false });
       changed(`A filter was added to “${label}”. Not saved yet.`);
       drawSettings();
       $(`xbFName-${c.filterItems.length - 1}`)?.focus();
@@ -3263,7 +3263,9 @@
     const says = $(`xbFSays-${i}`);
     const write = () => {
       snapshot();
-      const old = c.filterItems[i] || {};
+      // The layer is written as the survey writes it, `useDataSources` (20,787 of 21,723; format §5.3); a singular one
+      // from an older Studio item is dropped when the filter is written again.
+      const { useDataSource: _single, ...old } = c.filterItems[i] || {};
       const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layer.value);
       const use = pick ? useOf(pick.dsId, pick.layerId) : null;
       const name = $(`xbFName-${i}`).value.trim();
@@ -3271,9 +3273,9 @@
       says.textContent = "";
       if (!fieldEl) {
         // A condition made elsewhere: kept, with its name and first state as set here.
-        c.filterItems[i] = { ...old, name, autoApplyWhenWidgetOpen: auto };
+        c.filterItems[i] = { ...c.filterItems[i], name, autoApplyWhenWidgetOpen: auto };
       } else if (!use || !fieldEl.value || val.value === "") {
-        c.filterItems[i] = { ...old, name, useDataSource: use, sqlExprObj: null, autoApplyWhenWidgetOpen: auto };
+        c.filterItems[i] = { ...old, type: "SINGLE", name, useDataSources: use ? [use] : [], sqlExprObj: null, autoApplyWhenWidgetOpen: auto };
         says.textContent = t("Choose a layer and a field and give a value; until then the reader cannot turn this filter on.");
       } else {
         try {

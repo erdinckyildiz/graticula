@@ -785,35 +785,127 @@
    * A Filter widget (ADR-361 §5.11): a switch for each of its filters. A filter that is on narrows every map layer,
    * table, list and chart reading its layer; filters on one layer join as the widget says, AND unless OR.
    */
-  DRAW["common/filter"] = (w, frame) => {
+  DRAW["common/filter"] = async (w, frame) => {
     const items = X.filterItems(w);
     if (!items.length) { frame.innerHTML = `<p class="xbBox">${h(t("No filter is set up in this widget yet."))}</p>`; return; }
+    const c = w.config || {};
     const on = filtersOn(w);
+    const said = filterAnswers(w);
+    // Buttons that stay pressed where the author chose them (`triggerType: BUTTON`, 1,444 of 7,976 in the survey), else
+    // switches; side by side where the widget is `INLINE` (format §5.3).
+    const buttons = c.triggerType === "BUTTON";
     const group = document.createElement("div");
-    group.className = "xbFilter";
+    group.className = "xbFilter" + (c.arrangeType === "INLINE" ? " xbFilterInline" : "");
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", D.stripTags(w.label || "") || t("Filter"));
-    for (const f of items) {
-      const row = document.createElement("label");
-      row.className = "xbFilterItem";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.setAttribute("role", "switch");
-      box.checked = on.has(f.index);
-      box.disabled = !f.sql || !f.use;
-      const name = document.createElement("span");
-      name.setAttribute("translate", "no");
-      name.textContent = f.name || f.sql || t("Filter");
-      row.append(box, name);
-      box.addEventListener("change", async () => {
-        if (box.checked) on.add(f.index); else on.delete(f.index);
-        await applyFilters(w);
-        const what = f.name || f.sql || t("Filter");
-        heard(t(box.checked ? "“{0}” is on: the map and what reads its layers show only what it lets through." : "“{0}” is off: everything is shown again.", what));
-      });
-      group.appendChild(row);
-    }
     frame.appendChild(group);
+    const uidOf = f => `xbF-${String(w.id).replace(/[^\w-]/g, "_")}-${f.index}`;
+    const controls = [];
+    for (const f of items) {
+      const row = document.createElement("div");
+      row.className = "xbFilterItem";
+      const what = f.name || f.sql || t("Filter");
+      // A filter that can filter: it has a layer and SQL, stored or asked; one with neither is shown, and cannot be turned on.
+      const usable = f.uses.length > 0 && (f.asks.length > 0 || !!X.filterItemSql(f, f.uses[0].mainDataSourceId || f.uses[0].dataSourceId, {}));
+      let toggle;
+      if (buttons) {
+        toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "xbFilterButton";
+        toggle.setAttribute("aria-pressed", String(on.has(f.index)));
+        toggle.innerHTML = `<span translate="no">${h(what)}</span>`;
+        if (!usable) toggle.disabled = true;
+        row.appendChild(toggle);
+      } else {
+        const label = document.createElement("label");
+        label.className = "xbFilterSwitch";
+        toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.setAttribute("role", "switch");
+        toggle.checked = on.has(f.index);
+        toggle.disabled = !usable;
+        const name = document.createElement("span");
+        name.setAttribute("translate", "no");
+        name.textContent = what;
+        label.append(toggle, name);
+        row.appendChild(label);
+      }
+      const isOn = () => (buttons ? toggle.getAttribute("aria-pressed") === "true" : toggle.checked);
+      const setOn = v => { if (buttons) toggle.setAttribute("aria-pressed", String(v)); else toggle.checked = v; if (v) on.add(f.index); else on.delete(f.index); };
+      const changed = async () => {
+        if (isOn()) on.add(f.index); else on.delete(f.index);
+        await applyFilters(w);
+        heard(t(isOn() ? "“{0}” is on: the map and what reads its layers show only what it lets through." : "“{0}” is off: everything is shown again.", what));
+      };
+      if (buttons) toggle.addEventListener("click", () => { toggle.setAttribute("aria-pressed", String(!isOn())); changed(); });
+      else toggle.addEventListener("change", changed);
+      group.appendChild(row);
+      controls.push({ f, setOn });
+      if (!f.asks.length || !f.use) continue;
+      // What the filter asks the reader, under its switch. An answer turns it on, as typing into a filter means to filter
+      // by it (INFERRED (aaaa)); emptying every answer leaves it on and filtering nothing.
+      const box = document.createElement("div");
+      box.className = "xbFilterAsks";
+      box.id = `${uidOf(f)}-asks`;
+      row.appendChild(box);
+      toggle.setAttribute("aria-controls", box.id);
+      let layer = null;
+      try { layer = await Dash.layerFor(X.layerSource(state.model, f.use)); } catch { layer = null; }
+      const fields = layer && layer.info && Array.isArray(layer.info.fields) ? layer.info.fields : [];
+      const fieldOf = n => fields.find(x => String(x.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
+      const distinct = async field => {
+        if (!layer) return [];
+        const body = await Dash.api(`${layer.url}/query`, { f: "json", where: layer.definitionExpression || "1=1", outFields: field, returnDistinctValues: true,
+          returnGeometry: false, orderByFields: field, resultRecordCount: 500 });
+        return (body.features || []).map(ft => { const a = ft.attributes || {}; const k = Object.keys(a)[0]; return k === undefined ? null : a[k]; }).filter(v => v !== null && v !== "");
+      };
+      box.innerHTML = (await askControls(f.asks, uidOf(f), fieldOf, distinct)).join("");
+      // What was answered before the widget was drawn again stays.
+      const kept = said[f.index] || {};
+      for (const a of f.asks) {
+        const v = kept[a.key];
+        if (v === undefined) continue;
+        for (const el of box.querySelectorAll(`[data-ask="${a.key}"]`)) {
+          if (el.dataset.end) el.value = (v && v[el.dataset.end]) || "";
+          else if (el.type === "checkbox") el.checked = Array.isArray(v) && v.includes(el.value);
+          else el.value = v;
+        }
+      }
+      let wait = 0;
+      const answered = () => {
+        said[f.index] = answersOf(box, f.asks);
+        clearTimeout(wait);
+        wait = setTimeout(async () => {
+          const any = Object.values(said[f.index]).some(v => (Array.isArray(v) ? v.length : v && typeof v === "object" ? v.from || v.to : String(v || "").trim()));
+          if (any && !isOn()) setOn(true);
+          await applyFilters(w);
+          if (isOn()) heard(t("“{0}” filters by what you entered.", what));
+        }, 400);
+      };
+      box.addEventListener("input", answered);
+      box.addEventListener("change", answered);
+    }
+    // Reset (`resetAll`, 1,580) puts every filter back as the experience opened it, answers emptied; Turn all off
+    // (`turnOffAll`, 334) turns every one off.
+    if (c.resetAll || c.turnOffAll) {
+      const acts = document.createElement("p");
+      acts.className = "xbFilterActs";
+      if (c.resetAll) acts.insertAdjacentHTML("beforeend", `<button type="button" data-filter-act="reset">${h(t("Reset"))}</button>`);
+      if (c.turnOffAll) acts.insertAdjacentHTML("beforeend", `<button type="button" data-filter-act="off">${h(t("Turn all off"))}</button>`);
+      group.appendChild(acts);
+      acts.addEventListener("click", async e => {
+        const b = e.target.closest("[data-filter-act]");
+        if (!b) return;
+        const reset = b.dataset.filterAct === "reset";
+        for (const { f, setOn } of controls) setOn(reset ? f.auto : false);
+        if (reset) {
+          for (const k of Object.keys(said)) delete said[k];
+          for (const el of group.querySelectorAll("[data-ask]")) { if (el.type === "checkbox") el.checked = false; else el.value = ""; }
+        }
+        await applyFilters(w);
+        heard(t(reset ? "The filters are as they were when the page opened." : "Every filter is off: everything is shown again."));
+      });
+    }
   };
 
   /**
@@ -868,40 +960,7 @@
       return (body.features || []).map(ft => { const a = ft.attributes || {}; const k = Object.keys(a)[0]; return k === undefined ? null : a[k]; }).filter(v => v !== null && v !== "");
     };
     // The form: one control a clause asks, labelled by what the author wrote, else by the field's alias.
-    const rows = [];
-    for (const a of q.asks) {
-      const f = fieldOf(a.field);
-      const name = (a.label || f.alias || a.field).replace(/\s*:\s*$/, "");
-      const id = `${uid}-${a.key}`;
-      const hint = a.hint ? `<span class="xbHint" id="${id}-hint" translate="no"><bdi>${h(a.hint)}</bdi></span>` : "";
-      // Each control is described by the hint, not only its group (tenth ux review).
-      const described = a.hint ? ` aria-describedby="${id}-hint"` : "";
-      const between = /_IS_BETWEEN$/.test(a.operator);
-      const date = a.operator.startsWith("DATE_");
-      const number = a.operator.startsWith("NUMBER_");
-      const many = /_IS_(ANY|NONE)_OF$/.test(a.operator) || /MULTIPLE/.test(a.editor);
-      const picks = a.values.length ? a.values : /UNIQUE|MULTIPLE|SELECT/.test(a.source + a.editor) && !between
-        ? (await distinct(a.field).catch(() => [])).map(v => ({ value: v, label: String(v) })) : [];
-      let html;
-      if (between) {
-        const type = date ? "date" : "number";
-        html = `<fieldset class="xbQField xbQRange"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
-          + `<label>${h(t("From"))} <input type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>`
-          + `<label>${h(t("To"))} <input type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>${hint}</fieldset>`;
-      } else if (picks.length && many) {
-        html = `<fieldset class="xbQField xbQMany"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend><div class="xbQChecks">`
-          + picks.map(p => `<label><input type="checkbox" data-ask="${a.key}" value="${h(String(p.value))}"> <span translate="no">${h(p.label)}</span></label>`).join("")
-          + `</div>${hint}</fieldset>`;
-      } else if (picks.length) {
-        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
-          + `<select id="${id}" data-ask="${a.key}"${described}><option value="">${h(t("Any"))}</option>`
-          + picks.map(p => `<option value="${h(String(p.value))}" translate="no">${h(p.label)}</option>`).join("") + `</select>${hint}</div>`;
-      } else {
-        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
-          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? "date" : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
-      }
-      rows.push(html);
-    }
+    const rows = await askControls(q.asks, uid, fieldOf, distinct);
     // The spatial filter (ADR-361 §5.35 step 10): anywhere, the map's current area, or a shape drawn on the map.
     const sp = q.spatial;
     const shapeNames = { Point: "Draw a point", Polyline: "Draw a line", Polygon: "Draw a polygon", Rectangle: "Draw a rectangle", Circle: "Draw a circle" };
@@ -928,7 +987,14 @@
       }
       return null;
     };
+    // On a touch screen or a narrow window the instruction and a Stop button are on the map, as the Select widget's are
+    // (ux review 3 of step 10): the form may be far below it.
+    const qBar = document.createElement("div");
+    qBar.className = "xbEditBar xbQBar";
+    qBar.hidden = true;
+    qBar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"><button type="button" class="xbQStop">${h(t("Stop"))}</button></p>`;
     const stopDraw = () => {
+      qBar.hidden = true;
       if (drawI && drawCtx) {
         const c = drawCtx;
         c.map.removeInteraction(drawI);
@@ -994,8 +1060,19 @@
         c.claimed = true;
         b.setAttribute("aria-pressed", "true");
         shapeSays.textContent = drawHow(kind.toLowerCase(), "place");
+        if (window.matchMedia("(pointer:coarse)").matches || window.innerWidth < 600) {
+          if (qBar.parentElement !== c.map.getTargetElement()) c.map.getTargetElement().appendChild(qBar);
+          qBar.querySelector(".xbEditBarSays").textContent = shapeSays.textContent;
+          qBar.hidden = false;
+        }
         const m = c.map.getTargetElement().getBoundingClientRect();
         if (m.bottom < 0 || m.top > window.innerHeight) c.map.getTargetElement().scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      });
+      qBar.querySelector(".xbQStop").addEventListener("click", () => {
+        const pressed = form.querySelector('[data-shape][aria-pressed="true"]');
+        stopDraw();
+        shapeSays.textContent = shape ? t("A shape is drawn. Apply to search inside it.") : t("No shape is drawn yet.");
+        pressed?.focus({ preventScroll: true });
       });
       document.addEventListener("keydown", e => {
         if (e.key !== "Escape" || !drawI || !wrap.isConnected) return;
@@ -1079,16 +1156,7 @@
         wait = setTimeout(showBuffer, 300);
       });
     }
-    const answers = () => {
-      const out = {};
-      for (const a of q.asks) {
-        const els = [...form.querySelectorAll(`[data-ask="${a.key}"]`)];
-        if (els.some(e => e.dataset.end)) out[a.key] = { from: (els.find(e => e.dataset.end === "from") || {}).value, to: (els.find(e => e.dataset.end === "to") || {}).value };
-        else if (els.some(e => e.type === "checkbox")) out[a.key] = els.filter(e => e.checked).map(e => e.value);
-        else out[a.key] = els[0] ? els[0].value : "";
-      }
-      return out;
-    };
+    const answers = () => answersOf(form, q.asks);
     let where = null, total = 0, page = 0, shown = [];
     const title = attrs => X.queryTitle(q.title, attrs) || String((attrs[info.displayField] ?? attrs[q.fields[0]] ?? "") || "") || t("Record {0}", attrs[idField]);
     const run = async () => {
@@ -1124,7 +1192,7 @@
       const bad = [...form.querySelectorAll("input")].find(el => el.validity && el.validity.badInput);
       if (bad) {
         bad.setAttribute("aria-invalid", "true");
-        says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", bad.dataset.name || "");
+        says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", t(bad.dataset.name || ""));
         bad.focus();
         return;
       }
@@ -1157,6 +1225,9 @@
         return;
       }
       if (geo.noMap) { says.textContent = t("There is no map to take the area from."); geo = {}; return; }
+      // An empty distance searches inside the shape only, and says so (ux review 3 of step 10).
+      const bufNow = form.querySelector(".xbQBuf");
+      if (bufNow && geo.geometry && !bufNow.closest(".xbQShape").hidden && bufNow.value.trim() === "" && shapeSays) shapeSays.textContent = t("No distance: searching inside the shape only.");
       where = def ? `${def} AND (${sql})` : sql;
       page = 0;
       try {
@@ -1230,6 +1301,13 @@
   }
   const clearQueried = q => outline(q, []);
 
+  /** A Filter widget's answers to what its filters ask, by filter index then clause key; empty when the page opens. */
+  function filterAnswers(w) {
+    if (!state.filterAnswers) state.filterAnswers = new Map();
+    if (!state.filterAnswers.has(w.id)) state.filterAnswers.set(w.id, {});
+    return state.filterAnswers.get(w.id);
+  }
+
   /** The filters of a Filter widget that are on: at first those set to be on when the experience opens. */
   function filtersOn(w) {
     if (!state.filterOn.has(w.id)) state.filterOn.set(w.id, new Set(X.filterItems(w).filter(f => f.auto).map(f => f.index)));
@@ -1241,7 +1319,7 @@
     for (const w of Object.values(state.model.widgets)) {
       if (!w || X.kindOf(w.uri) !== "common/filter") continue;
       for (const s of X.filterSources(state.model, w).values()) {
-        const where = X.filterWhere(w, s, filtersOn(w));
+        const where = X.filterWhere(w, s, filtersOn(w), filterAnswers(w));
         if (where) Dash.state.selections[s.id] = { where };
       }
     }
@@ -1260,7 +1338,8 @@
   /** A Filter widget's switches changed: each of its layers' sources selects again, and what reads them is drawn again. */
   async function applyFilters(w) {
     for (const s of X.filterSources(state.model, w).values()) {
-      const where = X.filterWhere(w, s, filtersOn(w));
+      let where = "";
+      try { where = X.filterWhere(w, s, filtersOn(w), filterAnswers(w)); } catch { where = ""; }
       await Dash.select(s.id, where ? { where } : null, [], { quiet: true });
     }
   }
@@ -4072,10 +4151,60 @@
   const ESRI_JSON = typeof ol !== "undefined" ? new ol.format.EsriJSON() : null;
 
   /**
-   * A shape drawn on a map as a layer's query takes it: in the layer's own spatial reference, which the page projects
-   * to where OpenLayers knows it, for the server does not reproject a geometry it is given; else in WGS 84.
-   * Answers the query's `geometry`, `geometryType` and `inSR`.
+   * The controls for clauses that ask the reader (a Query's and a Filter's, format §5.3 and §5.14): one a clause, labelled
+   * by what the author wrote, else by the field's alias — a text, a choice of the layer's own values (`distinct`), several
+   * of them, or a range. Each carries `data-ask`; `answersOf` reads them back.
    */
+  async function askControls(asks, uid, fieldOf, distinct) {
+    const rows = [];
+    for (const a of asks) {
+      const f = fieldOf(a.field);
+      const name = (a.label || f.alias || a.field).replace(/\s*:\s*$/, "");
+      const id = `${uid}-${a.key}`;
+      const hint = a.hint ? `<span class="xbHint" id="${id}-hint" translate="no"><bdi>${h(a.hint)}</bdi></span>` : "";
+      // Each control is described by the hint, not only its group (tenth ux review).
+      const described = a.hint ? ` aria-describedby="${id}-hint"` : "";
+      const between = /_IS_BETWEEN$/.test(a.operator);
+      const date = a.operator.startsWith("DATE_");
+      const number = a.operator.startsWith("NUMBER_");
+      const many = /_IS_(ANY|NONE)_OF$/.test(a.operator) || /MULTIPLE/.test(a.editor);
+      const picks = a.values.length ? a.values : /UNIQUE|MULTIPLE|SELECT/.test(a.source + a.editor) && !between
+        ? (await distinct(a.field).catch(() => [])).map(v => ({ value: v, label: String(v) })) : [];
+      let html;
+      if (between) {
+        const type = date ? "date" : "number";
+        html = `<fieldset class="xbQField xbQRange"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
+          + `<label>${h(t("From"))} <input type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>`
+          + `<label>${h(t("To"))} <input type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>${hint}</fieldset>`;
+      } else if (picks.length && many) {
+        html = `<fieldset class="xbQField xbQMany"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend><div class="xbQChecks">`
+          + picks.map(p => `<label><input type="checkbox" data-ask="${a.key}" value="${h(String(p.value))}"> <span translate="no">${h(p.label)}</span></label>`).join("")
+          + `</div>${hint}</fieldset>`;
+      } else if (picks.length) {
+        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
+          + `<select id="${id}" data-ask="${a.key}"${described}><option value="">${h(t("Any"))}</option>`
+          + picks.map(p => `<option value="${h(String(p.value))}" translate="no">${h(p.label)}</option>`).join("") + `</select>${hint}</div>`;
+      } else {
+        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
+          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? "date" : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
+      }
+      rows.push(html);
+    }
+    return rows;
+  }
+
+  /** The answers in a form's asking controls, by clause key: a text, a list (several), or `{ from, to }` (a range). */
+  function answersOf(form, asks) {
+    const out = {};
+    for (const a of asks) {
+      const els = [...form.querySelectorAll(`[data-ask="${a.key}"]`)];
+      if (els.some(e => e.dataset.end)) out[a.key] = { from: (els.find(e => e.dataset.end === "from") || {}).value, to: (els.find(e => e.dataset.end === "to") || {}).value };
+      else if (els.some(e => e.type === "checkbox")) out[a.key] = els.filter(e => e.checked).map(e => e.value);
+      else out[a.key] = els[0] ? els[0].value : "";
+    }
+    return out;
+  }
+
   /**
    * What to do with a drawing tool, and how to stop it, in a touch screen's words on one (ux review 2 of steps 8 and
    * 10): Select and Query draw with the same gestures and say so in the same words. `point` is what a point picks.
@@ -4102,6 +4231,11 @@
   // A query names its buffer unit by Esri's name; the geometry service takes the unit's code.
   const UNIT_CODES = { esriSRUnit_Meter: 9001, esriSRUnit_Kilometer: 9036, esriSRUnit_Foot: 9002, esriSRUnit_StatuteMile: 9093, esriSRUnit_NauticalMile: 9030 };
 
+  /**
+   * A shape drawn on a map as a layer's query takes it: in the layer's own spatial reference, which the page projects
+   * to where OpenLayers knows it, for the server does not reproject a geometry it is given; else in WGS 84.
+   * Answers the query's `geometry`, `geometryType` and `inSR`.
+   */
   function geometryInLayer(g, viewProjection, info) {
     const sr = (info && (info.sourceSpatialReference || (info.extent && info.extent.spatialReference) || info.spatialReference)) || {};
     const wkid = Number(sr.latestWkid || sr.wkid) || 4326;

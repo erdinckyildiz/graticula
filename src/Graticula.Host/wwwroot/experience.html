@@ -453,7 +453,7 @@
   .xbQBuf { width: 8em; }
   .xbQSpatial .xbQWhere { font-weight: 400; }
   .xbQBuf[aria-invalid="true"] { border-color: var(--danger, #a5342a); outline: 2px solid var(--danger, #a5342a); outline-offset: 1px; }
-  @media (pointer: coarse) { .xbQTools button, .xbQActions button, .xbQBuf, .xbQWhere { min-height: 44px; } }
+  @media (pointer: coarse) { .xbQTools button, .xbQActions button, .xbQField input.xbQBuf, .xbQWhere { min-height: 44px; } }
   .xbEditGroup { border: 1px solid var(--light-500); border-radius: 4px; padding: 0 8px; }
   .xbEditGroup[open] { padding-block-end: 8px; display: flex; flex-direction: column; gap: 8px; }
   .xbEditGroup > summary { font-weight: 600; min-height: 34px; display: flex; align-items: center; cursor: pointer; }
@@ -755,9 +755,18 @@
   .xbBoxing { cursor: crosshair; }
   .xbFilter { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px;
     background: var(--white); color: var(--dark-800); }
-  .xbFilterItem { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
-  .xbFilterItem input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
-  .xbFilterItem:has(input:disabled) { cursor: default; opacity: .7; }
+  .xbFilterItem { display: flex; flex-direction: column; gap: 6px; }
+  .xbFilterSwitch { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+  .xbFilterSwitch input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .xbFilterSwitch:has(input:disabled) { cursor: default; opacity: .7; }
+  .xbFilterButton { font: inherit; align-self: flex-start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbFilterButton[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .xbFilterButton:disabled { cursor: default; opacity: .7; }
+  .xbFilterInline { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  .xbFilterAsks { display: flex; flex-direction: column; gap: 8px; padding-inline-start: 26px; }
+  .xbFilterActs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding-block-start: 4px; flex-basis: 100%; }
+  .xbFilterActs button { font: inherit; min-height: 32px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  @media (pointer: coarse) { .xbFilterSwitch, .xbFilterButton, .xbFilterActs button, .xbFilterAsks .xbQField input, .xbFilterAsks select { min-height: 44px; } }
   /* A data widget the dashboard runtime draws fills its cell; its own frame keeps its padding and title line. */
   .xbDash { width: 100%; height: 100%; }
   .xbDash > .dbWidget { width: 100%; height: 100%; box-sizing: border-box; }

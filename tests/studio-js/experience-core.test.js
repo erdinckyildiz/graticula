@@ -1550,3 +1550,63 @@ test("a query's order, its spatial filter and its messages are read as Portal wr
   assert.deepEqual(X.queryMessages(model, "q"), { set: { zoom: true, pan: false, flash: false, show: false }, pick: { zoom: false, pan: true, flash: true, show: false } });
   assert.deepEqual(X.queryMessages(model, "other"), { set: null, pick: null });
 });
+
+test("a filter's clauses: what it asks, a group on several layers, days relative to the reader's today (§5.35 step 11)", () => {
+  const a = { dataSourceId: "ds-a", mainDataSourceId: "ds-a", rootDataSourceId: "ds" };
+  const b = { dataSourceId: "ds-b", mainDataSourceId: "ds-b", rootDataSourceId: "ds" };
+  const ask = (field, operator, editor, label) => ({ type: "SINGLE", jimuFieldName: field, operator, displayType: "USE_ASK_FOR_VALUE",
+    valueOptions: { sourceType: "USER_INPUT", inputEditor: editor, value: null }, askForValueOptions: { label, hint: "" }, caseSensitive: false });
+  const fixed = (field, operator, value) => ({ type: "SINGLE", jimuFieldName: field, operator, displayType: "NONE", valueOptions: { sourceType: "USER_INPUT", value } });
+  const w = { id: "f", uri: "widgets/common/filter/", config: { logicalOperator: "AND", filterItems: [
+    // Asks for a kind and a size range, inside a set; its stored SQL is empty, as in 9,019 of the survey's filters.
+    { name: "Find", useDataSources: [a], sqlExprObj: { logicalOperator: "AND", parts: [ask("kind", "STRING_OPERATOR_IS", "TEXT_BOX", "Kind"),
+      { type: "SET", logicalOperator: "OR", parts: [ask("area", "NUMBER_OPERATOR_IS_BETWEEN", "DOUBLE_NUMBER_SELECTOR", "Area")] }], sql: "" } },
+    // A relative day: its stored SQL was frozen on the day it was saved and is not used.
+    { name: "Recent", useDataSources: [a], sqlExprObj: { logicalOperator: "OR", parts: [fixed("seen", "DATE_OPERATOR_IS_IN_THE_LAST", [{ value: 7, label: "DAY" }]),
+      fixed("seen", "DATE_OPERATOR_IS_ON", [{ value: "TODAY", label: "Today" }])], sql: "seen > TIMESTAMP '2000-01-01 00:00:00'" } },
+    // One clause on two layers, a different field on each.
+    { type: "GROUP", name: "Big", useDataSources: [a, b], sqlExprObjForGroup: [
+      { dataSourceId: "ds-a", fieldList: ["area"], clause: fixed("area", "NUMBER_OPERATOR_IS_AT_LEAST", [{ value: 10, label: "10" }]) },
+      { dataSourceId: "ds-b", fieldList: ["size_m2"] }] },
+    // An operator Studio does not read keeps the stored SQL.
+    { name: "Odd", useDataSources: [b], sqlExprObj: { parts: [fixed("t", "TIME_ONLY_OPERATOR_IS_BEFORE", [{ value: "17:00" }])], sql: "t < '17:00'" } },
+  ] } };
+  const items = X.filterItems(w);
+  assert.deepEqual(items[0].asks.map(x => [x.key, x.field, x.operator, x.label]),
+    [["a0", "kind", "STRING_OPERATOR_IS", "Kind"], ["a1", "area", "NUMBER_OPERATOR_IS_BETWEEN", "Area"]]);
+  assert.deepEqual(items[2].uses.map(u => u.dataSourceId), ["ds-a", "ds-b"]);
+  const now = new Date(2026, 11, 22, 9, 30, 0);
+  assert.equal(X.filterItemSql(items[0], "ds-a", {}, now), "", "an asking filter not answered filters nothing");
+  assert.equal(X.filterItemSql(items[0], "ds-a", { a0: "Oak" }, now), "UPPER(kind) = 'OAK'");
+  assert.equal(X.filterItemSql(items[0], "ds-a", { a0: "Oak", a1: { from: "2", to: "" } }, now), "(UPPER(kind) = 'OAK') AND (area >= 2)");
+  const recent = X.filterItemSql(items[1], "ds-a", {}, now);
+  assert.match(recent, /^\(seen BETWEEN TIMESTAMP '2026-12-1[45] \d\d:30:00' AND TIMESTAMP '2026-12-2[12] \d\d:30:00'\) OR \(seen BETWEEN TIMESTAMP '2026-12-22 00:00:00' AND TIMESTAMP '2026-12-22 23:59:59'\)$/);
+  assert.equal(X.filterItemSql(items[2], "ds-a", {}, now), "area >= 10");
+  assert.equal(X.filterItemSql(items[2], "ds-b", {}, now), "size_m2 >= 10");
+  assert.equal(X.filterItemSql(items[3], "ds-b", {}, now), "t < '17:00'");
+  const m = X.read({ pages: {}, layouts: {}, dataSources: { ds: { id: "ds", type: "WEB_MAP", itemId: "wm" } }, widgets: { f: w } });
+  const sources = X.filterSources(m, m.widgets.f);
+  assert.deepEqual([...sources.keys()], ["xbf:f:ds-a", "xbf:f:ds-b"]);
+  assert.deepEqual(sources.get("xbf:f:ds-b").items.map(f => f.name), ["Big", "Odd"]);
+  assert.equal(X.filterWhere(m.widgets.f, sources.get("xbf:f:ds-b"), new Set([2, 3]), {}, now), "(size_m2 >= 10) AND (t < '17:00')");
+  assert.equal(X.filterWhere(m.widgets.f, sources.get("xbf:f:ds-a"), new Set([0, 2]), { 0: { a0: "elm" } }, now), "(UPPER(kind) = 'ELM') AND (area >= 10)");
+});
+
+test("the survey's other conditions as SQL: blanks, none of, not between, days before and after, a day picked in milliseconds", () => {
+  const now = new Date(2026, 11, 22, 12, 0, 0);
+  const c = (operator, answer) => X.queryClause({ field: "x", operator }, answer, now);
+  assert.equal(c("STRING_OPERATOR_IS_BLANK"), "(x IS NULL OR x = '')");
+  assert.equal(c("NUMBER_OPERATOR_IS_NOT_BLANK"), "x IS NOT NULL");
+  assert.equal(c("STRING_OPERATOR_DOES_NOT_START_WITH", ["ab"]), "UPPER(x) NOT LIKE 'AB%'");
+  assert.equal(c("NUMBER_OPERATOR_IS_NONE_OF", [1, 2]), "x NOT IN (1, 2)");
+  assert.equal(c("NUMBER_OPERATOR_IS_NOT_BETWEEN", { from: 1, to: 2 }), "x NOT BETWEEN 1 AND 2");
+  assert.equal(c("DATE_OPERATOR_IS_ON_OR_AFTER", ["YESTERDAY"]), "x >= TIMESTAMP '2026-12-21 00:00:00'");
+  assert.equal(c("DATE_OPERATOR_IS_ON_OR_BEFORE", ["TOMORROW"]), "x <= TIMESTAMP '2026-12-23 23:59:59'");
+  // A picked day is the author's midnight in milliseconds: 06:00 UTC (UTC−6) and 21:00 UTC the day before (UTC+3) are both 1 January.
+  assert.equal(c("DATE_OPERATOR_IS_ON", [Date.UTC(2025, 0, 1, 6)]), "x BETWEEN TIMESTAMP '2025-01-01 00:00:00' AND TIMESTAMP '2025-01-01 23:59:59'");
+  assert.equal(c("DATE_OPERATOR_IS_ON", [Date.UTC(2024, 11, 31, 21)]), "x BETWEEN TIMESTAMP '2025-01-01 00:00:00' AND TIMESTAMP '2025-01-01 23:59:59'");
+  assert.equal(c("DATE_OPERATOR_IS_IN", ["THIS_YEAR"]), "x >= TIMESTAMP '2026-01-01 00:00:00' AND x < TIMESTAMP '2027-01-01 00:00:00'");
+  assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 1, unit: "MONTH" }).replace(/ \d\d:\d\d:\d\d/g, ""), "x BETWEEN TIMESTAMP '2026-11-22' AND TIMESTAMP '2026-12-22'");
+  assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", null), "", "no amount, no clause");
+  assert.throws(() => c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 1, unit: "FORTNIGHT" }));
+});

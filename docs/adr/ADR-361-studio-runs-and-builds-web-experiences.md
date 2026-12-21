@@ -164,9 +164,11 @@ read in §4, and grows as each widget is built.
     layer, one condition on one text or number field (*is equal to*, *is not*, *contains the text*; *is at least*, *is at
     most*), and whether it is on when the experience opens. **The filter item's shape is INFERRED (n):** no item or
     template read had one (format §5.3), so the builder writes the public API reference's SQL expression, and Portal's
-    builder reading Studio's filter is condition 3's to measure. **Not done:** a filter the reader fills in (a value asked
-    when it is turned on), dates, more than one clause from Studio's builder, the other trigger types and arrangements
-    (drawn as switches), and a filter on a layer that no widget on the page reads, which filters nothing.
+    builder reading Studio's filter is condition 3's to measure. *(The shape is no longer inferred: the survey of
+    2026-12-21 has 21,723 filters, read in §5.35 step 11.)* **Not done:** ~~a filter the reader fills in (a value asked
+    when it is turned on), dates~~ *(built in §5.35 step 11, in the runtime)*, more than one clause from Studio's
+    builder, ~~the other trigger types and arrangements (drawn as switches)~~ *(buttons and side by side built in step
+    11; `POPPER` is not)*, and a filter on a layer that no widget on the page reads, which filters nothing.
 12. **Select widget.** *(Added 2026-12-16.)* Drawn beside the map it follows, with its layers and how many features of
     each are selected: *Select by rectangle* draws on the map, *Select what is in view* selects what the map shows —
     the way without a drag (WCAG 2.5.7) — and *Clear selection* lets go. The selection is outlined on the map and shared
@@ -1006,6 +1008,39 @@ read in §4, and grows as each widget is built.
       it with the same parameters the query sends, so what is drawn is what is searched. The rectangle is dragged, as
       in the Select widget, and both widgets give the same instructions. The tools are a named group, and the controls
       are 44 px on a touch screen.
+    **The third ux round** passed the pop-up card and the Select widget and sent the Query widget back once more. On a
+    touch screen it said *Tap Stop to cancel* and had no Stop: it now puts its instruction and a Stop button on the
+    map, as the Select widget does. The distance field is 44 px on a touch screen (a more specific rule had kept it at
+    34). A number the browser could not read is named in the reader's language. An empty distance says that the
+    search is inside the shape only.
+
+    **Step 11, built 2026-12-22 — the Filter widget as the public survey writes it.** §11 built the Filter widget from a
+    shape that no item had (INFERRED (n)). The survey widened to 10,002 items on 2026-12-21 has 7,976 Filter widgets,
+    7,782 of them with filters, 21,723 filters in all (format §5.3), and they are now read:
+    - *What a filter asks.* 6,855 filters ask the reader for a value (`USE_ASK_FOR_VALUE`), and their stored `sql` is
+      empty. The runtime used to show them as switches that could not be turned on. They now show the controls a Query
+      widget shows for the same clauses — the module's `askControls`, shared by both — under the filter's switch.
+    - *SQL from the parts.* Where the stored SQL cannot stand — it asks, or it names a day relative to today, which
+      Experience Builder froze into the SQL on the day it was saved — the SQL is made from the clauses, as of the
+      reader's now. The survey's other conditions are read: blank and not blank, none of, not between, on or before,
+      on or after, in or not in the last or next so many units, and this year or month. A stored SQL that stands is
+      used as it is, and a clause Studio does not read keeps it.
+    - *A group.* 2,740 filters are one clause on several layers (`sqlExprObjForGroup`), with each layer's own field.
+      Each layer is now filtered by the clause on its field.
+    - *Buttons, side by side, Reset and Turn all off.* `triggerType: BUTTON` (1,444 widgets) is drawn as buttons that
+      stay pressed, `arrangeType: INLINE` (1,896) side by side, and `resetAll` (1,580) and `turnOffAll` (334) add
+      their buttons.
+    - *The builder* writes a filter's layer in `useDataSources` and its `type`, as 20,787 of the 21,723 do; it wrote
+      `useDataSource`, as 934 do.
+    **Not done:** `POPPER` arrangement (742, drawn as a column), `cascade` between asking clauses, an asking clause on
+    a date relative to today (28), date-only and time-only fields (their stored SQL is used), `collapseFilterExprs`,
+    `groupByLayer` and the filters' icons.
+    **INFERRED (aaaa):** an answer turns its filter on. Typing into a filter's question means filtering by it, and a
+    switch the reader must find and turn on as well would make the answer seem to do nothing.
+    **INFERRED (bbbb):** a day picked in Experience Builder, stored in milliseconds, is read as the UTC day nearest to
+    it. It is the author's midnight, which is within twelve hours of that day's UTC midnight in any time zone.
+    **INFERRED (cccc):** Today, Yesterday, Tomorrow and *in the last* are reckoned from the reader's clock, not the
+    author's, and a day from 00:00:00 to 23:59:59 as the Query widget already reckons one.
 
 ## 6. Consequences
 
@@ -1285,7 +1320,8 @@ is held at runtime on the server, and no migration.
   would be recorded so unless the owner said otherwise.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
-  widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), for the owner's confirmation.
+  widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), and (aaaa), (bbbb) and (cccc) (step 11, the
+  Filter widget), for the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`

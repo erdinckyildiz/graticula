@@ -721,12 +721,116 @@
     const c = isObject(widget && widget.config) ? widget.config : {};
     return (Array.isArray(c.filterItems) ? c.filterItems : []).map((f, index) => {
       if (!isObject(f)) return null;
-      const use = isObject(f.useDataSource) ? f.useDataSource : (Array.isArray(f.useDataSources) ? f.useDataSources.find(isObject) : null) || null;
+      const uses = [isObject(f.useDataSource) ? f.useDataSource : null, ...(Array.isArray(f.useDataSources) ? f.useDataSources : [])]
+        .filter((u, i, all) => isObject(u) && (u.mainDataSourceId || u.dataSourceId)
+          && all.findIndex(o => isObject(o) && (o.mainDataSourceId || o.dataSourceId) === (u.mainDataSourceId || u.dataSourceId)) === i);
       const expr = isObject(f.sqlExprObj) ? f.sqlExprObj : {};
       const parts = Array.isArray(expr.parts) ? expr.parts : [];
       const part = parts.length === 1 && isObject(parts[0]) && CLAUSES[parts[0].operator] ? parts[0] : null;
-      return { index, name: typeof f.name === "string" ? f.name : "", use, sql: typeof expr.sql === "string" ? expr.sql.trim() : "", auto: f.autoApplyWhenWidgetOpen === true, part };
+      // A group (2,740 of the survey's 21,723 filters, format §5.3) is one clause on several layers: the clause is on its
+      // first layer's entry, and each other entry names the field it is asked of there.
+      const groups = Array.isArray(f.sqlExprObjForGroup) ? f.sqlExprObjForGroup.filter(isObject) : [];
+      const clause = (groups.find(g => isObject(g.clause)) || {}).clause || null;
+      const group = f.type === "GROUP" || groups.length > 0
+        ? { clause, fields: Object.fromEntries(groups.filter(g => g.dataSourceId).map(g => [String(g.dataSourceId),
+          String((Array.isArray(g.fieldList) ? g.fieldList[0] : "") || (isObject(g.clause) ? g.clause.jimuFieldName : "") || (clause && clause.jimuFieldName) || "")])) }
+        : null;
+      const asks = askingClauses(group ? (clause ? [clause] : []) : parts);
+      return { index, name: typeof f.name === "string" ? f.name : "", use: uses[0] || null, uses,
+        sql: typeof expr.sql === "string" ? expr.sql.trim() : "", expr: group ? null : expr, group, asks,
+        auto: f.autoApplyWhenWidgetOpen === true, part };
     }).filter(Boolean);
+  }
+
+  /**
+   * The clauses of an expression that ask the reader (`displayType: USE_ASK_FOR_VALUE`), each with its key — `a0`,
+   * `a1`, … in the order they are written, sets included — its field, operator, editor, label and hint, and the values
+   * the author listed for it. A Query and a Filter ask in the same shape (format §5.3, §5.14).
+   */
+  function askingClauses(parts) {
+    const str = v => (typeof v === "string" ? v : "");
+    const asks = [];
+    const walk = list => {
+      for (const p of Array.isArray(list) ? list : []) {
+        if (!isObject(p)) continue;
+        if (p.type === "SET") { walk(p.parts); continue; }
+        if (p.displayType !== "USE_ASK_FOR_VALUE" || !p.jimuFieldName) continue;
+        const vo = isObject(p.valueOptions) ? p.valueOptions : {};
+        const ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
+        const source = str(vo.sourceType) || "USER_INPUT";
+        asks.push({ key: `a${asks.length}`, field: String(p.jimuFieldName), operator: str(p.operator), editor: str(vo.inputEditor) || "TEXT_BOX", source,
+          label: str(ao.label), hint: str(ao.hint), caseSensitive: p.caseSensitive === true,
+          values: /PREDEFINED$/.test(source) && Array.isArray(vo.value) ? vo.value.filter(isObject).map(v => ({ value: v.value, label: v.label === undefined ? String(v.value) : String(v.label) })) : [] });
+      }
+    };
+    walk(parts);
+    return asks;
+  }
+
+  /** A clause's stored values (`valueOptions.value`) as the answer `queryClause` takes. */
+  function storedAnswer(part) {
+    const v = isObject(part.valueOptions) && Array.isArray(part.valueOptions.value) ? part.valueOptions.value.filter(isObject) : [];
+    const op = String(part.operator || "");
+    if (/_IS_(NOT_)?BETWEEN$/.test(op)) return { from: v[0] ? v[0].value : null, to: v[1] ? v[1].value : null };
+    if (/_IN_THE_(LAST|NEXT)$/.test(op)) return v[0] ? { amount: v[0].value, unit: v[0].label } : null;
+    return v.map(x => x.value);
+  }
+
+  /** Whether an expression's stored SQL can stand: it asks nothing and names no day relative to the reader's today. */
+  function storedSqlStands(parts) {
+    const relative = p => /_IN_THE_(LAST|NEXT)$|_OPERATOR_IS_IN$/.test(String(p.operator || ""))
+      || (isObject(p.valueOptions) && Array.isArray(p.valueOptions.value) && p.valueOptions.value.some(v => isObject(v) && /^(TODAY|YESTERDAY|TOMORROW|THIS_\w+)$/.test(String(v.value))));
+    const walk = list => (Array.isArray(list) ? list : []).every(p => !isObject(p) || (p.type === "SET" ? walk(p.parts) : p.displayType !== "USE_ASK_FOR_VALUE" && !relative(p)));
+    return walk(parts);
+  }
+
+  /**
+   * An expression's SQL from its parts: a stored clause with its stored values, an asking one with the reader's answer
+   * (by key, as `askingClauses` numbers them; a blank answer leaves the clause out), sets joined as each says. `field`
+   * puts another field in a clause's place, for a group's other layers. Throws when a clause names an operator Studio
+   * does not read, so the caller can fall back to the stored SQL.
+   */
+  function exprSql(parts, join, answers = {}, now = new Date(), field = "") {
+    let n = 0;
+    const walk = (list, how) => {
+      const out = [];
+      for (const p of Array.isArray(list) ? list : []) {
+        if (!isObject(p)) continue;
+        if (p.type === "SET") {
+          const inner = walk(p.parts, String(p.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND");
+          if (inner) out.push(inner);
+          continue;
+        }
+        const ask = p.displayType === "USE_ASK_FOR_VALUE" && p.jimuFieldName;
+        const sql = queryClause({ field: field || p.jimuFieldName, operator: String(p.operator || ""), caseSensitive: p.caseSensitive === true },
+          ask ? answers[`a${n++}`] : storedAnswer(p), now);
+        if (sql) out.push(sql);
+      }
+      return out.length === 1 ? out[0] : out.map(x => `(${x})`).join(` ${how} `);
+    };
+    return walk(parts, String(join).toUpperCase() === "OR" ? "OR" : "AND");
+  }
+
+  /**
+   * One filter's SQL on one of its layers, with the reader's answers: the stored SQL where it stands, else the SQL of
+   * its parts as of `now`. A filter that asks and is not answered filters nothing; a stored clause Studio cannot read
+   * keeps the stored SQL, and its asking clauses are added to it. "" when there is nothing to filter by.
+   */
+  function filterItemSql(item, ds, answers = {}, now = new Date()) {
+    if (item.group) {
+      if (!item.group.clause) return "";
+      const field = item.group.fields[String(ds)] || item.group.clause.jimuFieldName;
+      try { return exprSql([item.group.clause], "AND", answers, now, field); } catch { return ""; }
+    }
+    const parts = Array.isArray(item.expr && item.expr.parts) ? item.expr.parts : [];
+    const join = item.expr && item.expr.logicalOperator;
+    if (item.sql && storedSqlStands(parts)) return item.sql;
+    try { return exprSql(parts, join, answers, now); }
+    catch {
+      const asked = item.asks.map(a => { try { return queryClause(a, answers[a.key], now); } catch { return ""; } }).filter(Boolean);
+      const all = [item.sql, ...asked].filter(Boolean);
+      return all.length <= 1 ? all[0] || "" : all.map(x => `(${x})`).join(` ${String(join).toUpperCase() === "OR" ? "OR" : "AND"} `);
+    }
   }
 
   /** How filters on the same layer join: the widget's `logicalOperator`, AND unless it says OR. */
@@ -760,13 +864,14 @@
   }
 
   /**
-   * A filter item as the builder writes it (format §5.3, INFERRED (n)): its name, its layer, one clause, and whether it
-   * is on when the experience opens. `sql` and `displaySQL` are the same text; the runtime reads `sql`.
+   * A filter item as the builder writes it (format §5.3, observed in the public survey since 2026-12-22): its name, its
+   * layer in `useDataSources`, one clause, and whether it is on when the experience opens. `sql` and `displaySQL` are the
+   * same text; the runtime reads `sql`, and the clause's parts where the SQL cannot stand.
    */
   function filterItem({ name, use, fieldName, operator, value, auto = false }) {
     const sql = clauseSql(fieldName, operator, value);
     return {
-      name: String(name || ""), useDataSource: use || null,
+      type: "SINGLE", name: String(name || ""), useDataSources: use ? [use] : [],
       sqlExprObj: { logicalOperator: "AND", parts: [{ type: "SINGLE", jimuFieldName: fieldName, operator,
         valueOptions: { sourceType: "USER_INPUT", inputEditor: "TEXT_BOX", value: [{ value: operator.startsWith("NUMBER_") ? Number(value) : String(value), label: String(value) }] } }],
         sql, displaySQL: sql },
@@ -796,18 +901,22 @@
   function filterSources(model, widget) {
     const out = new Map();
     for (const f of filterItems(widget)) {
-      const ds = f.use && (f.use.mainDataSourceId || f.use.dataSourceId);
-      if (!ds) continue;
-      const id = `xbf:${widget.id}:${ds}`;
-      if (!out.has(id)) out.set(id, { id, use: f.use, items: [] });
-      out.get(id).items.push(f);
+      for (const use of f.uses) {
+        const ds = use.mainDataSourceId || use.dataSourceId;
+        const id = `xbf:${widget.id}:${ds}`;
+        if (!out.has(id)) out.set(id, { id, use, ds: String(ds), items: [] });
+        out.get(id).items.push(f);
+      }
     }
     return out;
   }
 
-  /** The SQL of the filters of one source that are on (`on` holds item indexes), joined as the widget says, or "". */
-  function filterWhere(widget, source, on) {
-    const parts = source.items.filter(f => on.has(f.index) && f.sql).map(f => f.sql);
+  /**
+   * The SQL of the filters of one source that are on (`on` holds item indexes), joined as the widget says, or "".
+   * `answers` holds each asking filter's answers by its index; `now` is the reader's today for a relative day.
+   */
+  function filterWhere(widget, source, on, answers = {}, now = new Date()) {
+    const parts = source.items.filter(f => on.has(f.index)).map(f => filterItemSql(f, source.ds || (f.use && (f.use.mainDataSourceId || f.use.dataSourceId)), answers[f.index] || {}, now)).filter(Boolean);
     if (!parts.length) return "";
     return parts.length === 1 ? parts[0] : parts.map(p => `(${p})`).join(` ${filterJoin(widget)} `);
   }
@@ -826,21 +935,7 @@
     return (Array.isArray(c.queryItems) ? c.queryItems : []).map((q, index) => {
       if (!isObject(q)) return null;
       const expr = isObject(q.sqlExprObj) ? q.sqlExprObj : {};
-      const asks = [];
-      const walk = parts => {
-        for (const p of Array.isArray(parts) ? parts : []) {
-          if (!isObject(p)) continue;
-          if (p.type === "SET") { walk(p.parts); continue; }
-          if (p.displayType !== "USE_ASK_FOR_VALUE" || !p.jimuFieldName) continue;
-          const vo = isObject(p.valueOptions) ? p.valueOptions : {};
-          const ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
-          const source = str(vo.sourceType) || "USER_INPUT";
-          asks.push({ key: `a${asks.length}`, field: String(p.jimuFieldName), operator: str(p.operator), editor: str(vo.inputEditor) || "TEXT_BOX", source,
-            label: str(ao.label), hint: str(ao.hint), caseSensitive: p.caseSensitive === true,
-            values: /PREDEFINED$/.test(source) && Array.isArray(vo.value) ? vo.value.filter(isObject).map(v => ({ value: v.value, label: v.label === undefined ? String(v.value) : String(v.label) })) : [] });
-        }
-      };
-      walk(expr.parts);
+      const asks = askingClauses(expr.parts);
       return { index, id: String(q.configId ?? index), name: str(q.name), use: isObject(q.useDataSource) ? q.useDataSource : null,
         label: str(q.attributeFilterLabel), desc: str(q.attributeFilterDesc), fixed: str(expr.sql).trim(),
         join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
@@ -1346,9 +1441,14 @@
   const QUERY_OPERATORS = new Set([
     "STRING_OPERATOR_IS", "STRING_OPERATOR_IS_NOT", "STRING_OPERATOR_CONTAINS", "STRING_OPERATOR_DOES_NOT_CONTAIN",
     "STRING_OPERATOR_STARTS_WITH", "STRING_OPERATOR_ENDS_WITH", "STRING_OPERATOR_IS_ANY_OF", "STRING_OPERATOR_IS_NONE_OF",
+    "STRING_OPERATOR_DOES_NOT_START_WITH", "STRING_OPERATOR_DOES_NOT_END_WITH", "STRING_OPERATOR_IS_BLANK", "STRING_OPERATOR_IS_NOT_BLANK",
     "NUMBER_OPERATOR_IS", "NUMBER_OPERATOR_IS_NOT", "NUMBER_OPERATOR_IS_AT_LEAST", "NUMBER_OPERATOR_IS_AT_MOST",
     "NUMBER_OPERATOR_IS_LESS_THAN", "NUMBER_OPERATOR_IS_GREATER_THAN", "NUMBER_OPERATOR_IS_BETWEEN", "NUMBER_OPERATOR_IS_ANY_OF",
+    "NUMBER_OPERATOR_IS_NONE_OF", "NUMBER_OPERATOR_IS_NOT_BETWEEN", "NUMBER_OPERATOR_IS_BLANK", "NUMBER_OPERATOR_IS_NOT_BLANK",
     "DATE_OPERATOR_IS_BETWEEN", "DATE_OPERATOR_IS_ON", "DATE_OPERATOR_IS_BEFORE", "DATE_OPERATOR_IS_AFTER",
+    "DATE_OPERATOR_IS_NOT_BETWEEN", "DATE_OPERATOR_IS_NOT_ON", "DATE_OPERATOR_IS_ON_OR_AFTER", "DATE_OPERATOR_IS_ON_OR_BEFORE",
+    "DATE_OPERATOR_IS_IN_THE_LAST", "DATE_OPERATOR_IS_NOT_IN_THE_LAST", "DATE_OPERATOR_IS_IN_THE_NEXT", "DATE_OPERATOR_IS_NOT_IN_THE_NEXT",
+    "DATE_OPERATOR_IS_IN", "DATE_OPERATOR_IS_BLANK", "DATE_OPERATOR_IS_NOT_BLANK",
   ]);
 
   /**
@@ -1357,11 +1457,14 @@
    * without case unless the clause says `caseSensitive`; a date is a day. Throws on a field name or number that is not
    * one, and on an operator Studio does not read.
    */
-  function queryClause(ask, answer) {
+  function queryClause(ask, answer, now = new Date()) {
     const f = String(ask.field || "");
     if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(f)) throw new Error(`"${f}" is not a field name.`);
     const op = String(ask.operator || "");
     if (!QUERY_OPERATORS.has(op)) throw new Error(`"${op}" is not a condition Studio reads.`);
+    // Blank or not asks for no value (format §5.3: 193, 120, 73 … in the survey's filters).
+    if (/_IS_BLANK$/.test(op)) return op.startsWith("STRING_") ? `(${f} IS NULL OR ${f} = '')` : `${f} IS NULL`;
+    if (/_IS_NOT_BLANK$/.test(op)) return op.startsWith("STRING_") ? `(${f} IS NOT NULL AND ${f} <> '')` : `${f} IS NOT NULL`;
     const blank = v => v === null || v === undefined || String(v).trim() === "";
     const q = s => "'" + String(s).replace(/'/g, "''") + "'";
     const list = (Array.isArray(answer) ? answer : [answer]).filter(v => !blank(v));
@@ -1381,6 +1484,8 @@
         case "STRING_OPERATOR_CONTAINS": return `${col} LIKE ${like("%", "%")}`;
         case "STRING_OPERATOR_DOES_NOT_CONTAIN": return `${col} NOT LIKE ${like("%", "%")}`;
         case "STRING_OPERATOR_STARTS_WITH": return `${col} LIKE ${like("", "%")}`;
+        case "STRING_OPERATOR_DOES_NOT_START_WITH": return `${col} NOT LIKE ${like("", "%")}`;
+        case "STRING_OPERATOR_DOES_NOT_END_WITH": return `${col} NOT LIKE ${like("%", "")}`;
         default: return `${col} LIKE ${like("%", "")}`;
       }
     }
@@ -1388,27 +1493,78 @@
     const range = isObject(answer) && !Array.isArray(answer) ? answer : null;
     if (op.startsWith("NUMBER_")) {
       if (op === "NUMBER_OPERATOR_IS_ANY_OF") return list.length ? `${f} IN (${list.map(num).join(", ")})` : "";
+      if (op === "NUMBER_OPERATOR_IS_NONE_OF") return list.length ? `${f} NOT IN (${list.map(num).join(", ")})` : "";
       if (op === "NUMBER_OPERATOR_IS_BETWEEN") {
         const a = range && !blank(range.from) ? num(range.from) : null, b = range && !blank(range.to) ? num(range.to) : null;
         return a !== null && b !== null ? `${f} BETWEEN ${a} AND ${b}` : a !== null ? `${f} >= ${a}` : b !== null ? `${f} <= ${b}` : "";
+      }
+      if (op === "NUMBER_OPERATOR_IS_NOT_BETWEEN") {
+        const a = range && !blank(range.from) ? num(range.from) : null, b = range && !blank(range.to) ? num(range.to) : null;
+        return a !== null && b !== null ? `${f} NOT BETWEEN ${a} AND ${b}` : a !== null ? `${f} < ${a}` : b !== null ? `${f} > ${b}` : "";
       }
       if (!list.length) return "";
       const sign = { NUMBER_OPERATOR_IS: "=", NUMBER_OPERATOR_IS_NOT: "<>", NUMBER_OPERATOR_IS_AT_LEAST: ">=", NUMBER_OPERATOR_IS_AT_MOST: "<=",
         NUMBER_OPERATOR_IS_LESS_THAN: "<", NUMBER_OPERATOR_IS_GREATER_THAN: ">" }[op];
       return `${f} ${sign} ${num(list[0])}`;
     }
-    const day = (v, end) => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v).trim());
-      if (!m) throw new Error(`"${v}" is not a date.`);
-      return `TIMESTAMP '${m[1]}-${m[2]}-${m[3]} ${end ? "23:59:59" : "00:00:00"}'`;
+    const two = n => String(n).padStart(2, "0");
+    const iso = d => `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
+    // The reader's own day, for Today, Yesterday and Tomorrow.
+    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const shift = days => new Date(today.getTime() + days * 864e5);
+    // A day: as written, Today/Yesterday/Tomorrow, or a time in milliseconds as Experience Builder stores a picked day —
+    // the author's midnight, which is within twelve hours of the day's own UTC midnight whatever their zone.
+    const dayOf = v => {
+      const t = String(v).trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      if (t === "TODAY") return iso(today);
+      if (t === "YESTERDAY") return iso(shift(-1));
+      if (t === "TOMORROW") return iso(shift(1));
+      if (/^-?\d+(\.\d+)?$/.test(t)) return iso(new Date(Number(t) + 432e5));
+      throw new Error(`"${v}" is not a date.`);
     };
-    if (op === "DATE_OPERATOR_IS_BETWEEN") {
+    const day = (v, end) => `TIMESTAMP '${dayOf(v)} ${end ? "23:59:59" : "00:00:00"}'`;
+    const stamp = d => `TIMESTAMP '${iso(d)} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}'`;
+    if (op === "DATE_OPERATOR_IS_BETWEEN" || op === "DATE_OPERATOR_IS_NOT_BETWEEN") {
       const a = range && !blank(range.from) ? day(range.from, false) : null, b = range && !blank(range.to) ? day(range.to, true) : null;
+      if (op === "DATE_OPERATOR_IS_NOT_BETWEEN") return a && b ? `${f} NOT BETWEEN ${a} AND ${b}` : a ? `${f} < ${a}` : b ? `${f} > ${b}` : "";
       return a && b ? `${f} BETWEEN ${a} AND ${b}` : a ? `${f} >= ${a}` : b ? `${f} <= ${b}` : "";
     }
+    // In the last or next so many units, from the reader's now (format §5.3: days, weeks, months, years, hours, minutes).
+    if (/_IN_THE_(LAST|NEXT)$/.test(op)) {
+      const a = isObject(answer) && !Array.isArray(answer) ? answer : null;
+      const amount = a ? Number(a.amount) : NaN;
+      if (!Number.isFinite(amount) || amount < 0) return "";
+      const unit = String(a.unit || "DAY").toUpperCase();
+      const back = op.includes("_LAST") ? -1 : 1;
+      const at = new Date(now.getTime());
+      if (unit === "MONTH") at.setUTCMonth(at.getUTCMonth() + back * amount);
+      else if (unit === "YEAR") at.setUTCFullYear(at.getUTCFullYear() + back * amount);
+      else {
+        const ms = { SECOND: 1e3, MINUTE: 6e4, HOUR: 36e5, DAY: 864e5, WEEK: 6048e5 }[unit];
+        if (!ms) throw new Error(`"${unit}" is not a unit of time Studio reads.`);
+        at.setTime(at.getTime() + back * amount * ms);
+      }
+      const [lo, hi] = back < 0 ? [at, now] : [now, at];
+      return `${f} ${op.includes("_NOT_") ? "NOT " : ""}BETWEEN ${stamp(lo)} AND ${stamp(hi)}`;
+    }
     if (!list.length) return "";
-    if (op === "DATE_OPERATOR_IS_ON") return `${f} BETWEEN ${day(list[0], false)} AND ${day(list[0], true)}`;
-    return op === "DATE_OPERATOR_IS_BEFORE" ? `${f} < ${day(list[0], false)}` : `${f} > ${day(list[0], true)}`;
+    if (op === "DATE_OPERATOR_IS_IN") {
+      const y = today.getUTCFullYear(), mo = today.getUTCMonth();
+      const span = { THIS_YEAR: [new Date(Date.UTC(y, 0, 1)), new Date(Date.UTC(y + 1, 0, 1))],
+        THIS_MONTH: [new Date(Date.UTC(y, mo, 1)), new Date(Date.UTC(y, mo + 1, 1))] }[String(list[0])];
+      if (!span) throw new Error(`"${list[0]}" is not a span Studio reads.`);
+      return `${f} >= ${stamp(span[0])} AND ${f} < ${stamp(span[1])}`;
+    }
+    switch (op) {
+      case "DATE_OPERATOR_IS_ON": return `${f} BETWEEN ${day(list[0], false)} AND ${day(list[0], true)}`;
+      case "DATE_OPERATOR_IS_NOT_ON": return `${f} NOT BETWEEN ${day(list[0], false)} AND ${day(list[0], true)}`;
+      case "DATE_OPERATOR_IS_BEFORE": return `${f} < ${day(list[0], false)}`;
+      case "DATE_OPERATOR_IS_ON_OR_BEFORE": return `${f} <= ${day(list[0], true)}`;
+      case "DATE_OPERATOR_IS_ON_OR_AFTER": return `${f} >= ${day(list[0], false)}`;
+      default: return `${f} > ${day(list[0], true)}`;
+    }
   }
 
   /**
@@ -3303,7 +3459,7 @@
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
-    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
+    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, QUERY_SHAPES, bufferParams, queryMessages,
     queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
