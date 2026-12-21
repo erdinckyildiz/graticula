@@ -1419,3 +1419,22 @@ test("a date filter's calendar: the week's first day by language, six weeks a mo
   assert.equal(X.addMonths("2026-12-15", 1), "2027-01-15");
   assert.equal(X.addMonths("2026-05-10", -12), "2025-05-10");
 });
+
+test("a feature report's choices, the templates it offers, and a record's line (format §5.30)", () => {
+  const w = { config: { surveyItemId: " 12cc43aa879844a68d189597e05c4c22 ", reportTemplateIds: ["9dac43640a4342ac8b0c9da298ce79d2"], reportName: "${codigo}",
+    inputFeatureTemplate: "Código: {codigo}", hides: ["saveToAGSAccount", "selectTemplate"], generateReportLabel: "Generar informe" },
+    useDataSources: [{ dataSourceId: "dataSource_1-x-selection", mainDataSourceId: "dataSource_1-x", rootDataSourceId: "dataSource_1", dataViewId: "selection" }] };
+  const o = X.reportOptions(w);
+  assert.equal(o.formId, "12cc43aa879844a68d189597e05c4c22");
+  assert.equal(o.name, "${codigo}");
+  assert.deepEqual(o.hide, ["saveToAGSAccount", "selectTemplate"]);
+  assert.equal(o.labels.make, "Generar informe");
+  assert.equal(o.use.mainDataSourceId, "dataSource_1-x");
+  assert.equal(X.reportOptions({ config: {} }).use, null);
+  assert.deepEqual(X.reportTemplatesOffered(["9dac43640a4342ac8b0c9da298ce79d2"], ["a.docx", "b.docx"]), ["a.docx", "b.docx"]);
+  assert.deepEqual(X.reportTemplatesOffered(["B.DOCX"], ["a.docx", "b.docx"]), ["b.docx"]);
+  assert.deepEqual(X.reportTemplatesOffered([], []), []);
+  assert.equal(X.reportLine("Código: {CODIGO}  {missing}", { codigo: "R-12" }), "Código: R-12");
+  assert.equal(X.reportLine("", { a: 1 }), "");
+  assert.ok(X.FIRST_SET.has("common/feature-report"));
+});

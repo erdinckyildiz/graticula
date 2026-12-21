@@ -708,7 +708,7 @@ read in §4, and grows as each widget is built.
     sorted by name, the chosen first, with a search; the words to translate are grouped by widget, the original above
     each field; an icon-only Login looked the same signed in and out, and now shows the initials and says *Sign out*.)*
 
-    **Step 3, built 2026-12-21 — Timeline and Date Filter; Feature Report not yet.** The Timeline (format §5.28) steps
+    **Step 3, built 2026-12-21 — Timeline, Date Filter and Feature Report.** The Timeline (format §5.28) steps
     the time of the layers of the map it follows, or of its own layers, by a slider, the arrows beside it, or Play; the
     map's layers with time are filtered by SQL on their time fields, its own layers as a Filter widget's are, every
     widget reading them with them. It honours the web map's time slider when told to; otherwise its own step, what each
@@ -764,6 +764,27 @@ read in §4, and grows as each widget is built.
     ships; the fix was measured, not reviewed a third time. Left: the builder's toolbar over a widget at the page's top
     edge, as for every widget.)*
 
+    **Feature Report, built 2026-12-21** (format §5.30, read from the newest public items, since the QA portal was out
+    of reach: twelve widgets in six items, ten naming a survey). The widget makes reports of the records chosen on its
+    layer with this server's feature reports (ADR-301, ADR-302), which a form already has. The reader lists the chosen
+    records, by a line the author writes with `{field}`, and offers the form's templates, a file name, a format and, for
+    two records or more, one document for all or one each; *Make report* downloads it, and every report made stays
+    under *Reports made* until the page is left. A table that shows the layer lets rows be picked, as for every widget
+    that follows a selection. A reader who is not signed in is told that reports are for signed-in members, with a
+    link to sign in; a form not published, with no template, or whose layer is not the one the widget reads is said to
+    the author in the widget's place. The builder chooses the form, the layer the records come from (the form's own,
+    by default), the templates offered, the file name, the line each record is listed as, and the fields hidden.
+    **INFERRED (mmm):** the templates offered are named here, by their file names. Survey123 names them by item id
+    (`reportTemplateIds`), and no item id of Esri's names a template of this server, so an item brought in from Portal
+    with ids, or none, offers all the form's templates rather than none.
+    *(2026-12-21, ux review of the widget: **rework** with four majors — the reader's notices looked like an author's,
+    the button gave no reason when it could not be pressed, a made report had no link once the download was missed,
+    and the file name's hint did not change with one document or several — all fixed, with minors five to eleven;
+    twelve and thirteen were declined. Second round: **rework** for one major — the heading with its count was joined
+    in code, so the page's translator left it English; it is one sentence with the count in it now, and the same
+    fault was fixed in the Date Filter's waiting line and in the message for a PDF that could not be laid out. The
+    reviewer said a look at the Turkish page would do instead of a third round; it reads *Seçili kayıtlar (2)*.)*
+
     **Step 4, built 2026-12-21 — the header and the footer.** The page's settings show the header and the footer on
     that page or not, and edit them; showing or editing one the experience has none of makes it, empty and 75 pixels
     high, as most are (format §3). Editing one shows it alone on the canvas at the page's width, and widgets added go
@@ -809,8 +830,9 @@ read in §4, and grows as each widget is built.
     it solid in the accent colour (the first try used the faint accent line, which made a widget fainter on hover,
     and the review caught it); and a widget's own content is inert while designing, so a table's scroller no
     longer takes a Tab stop.
-    Not done: Feature Report (one item in the survey,
-    with no survey named) waits for an item made in Portal's builder.
+    ~~Not done: Feature Report (one item in the survey,
+    with no survey named) waits for an item made in Portal's builder.~~ *(built 2026-12-21, read from public items
+    instead; step 3 above.)*
     **Step 5, first half, built 2026-12-21 — Placeholder** (format §5.31). An empty place is drawn on the canvas, dashed,
     with a + and its name, and chosen as a widget is; its settings are its position, where it is placed freely, and
     Remove. Insert offers one (Layout › Empty place: one name, in the tile, the path and the settings). With an empty place chosen, choosing a widget in Insert puts it
@@ -1123,13 +1145,14 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
-- INFERRED (kkk) and (lll) (§5.35, the Date Filter's calendar), for the owner's confirmation.
+- INFERRED (kkk) and (lll) (§5.35, the Date Filter's calendar) and (mmm) (§5.35, the Feature Report's templates), for
+  the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
   is kept as the record of how each was reached.
-- ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, and the Feature
-  Report widget, whose format is not yet read (§5.35 step 3).
+- ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, ~~and the Feature
+  Report widget, whose format is not yet read (§5.35 step 3)~~ *(read and built 2026-12-21, §5.35 step 3)*.
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.

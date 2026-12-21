@@ -4431,8 +4431,10 @@
         // And what the map shows meanwhile, which the calendar no longer marks (ux review 2).
         const chosen = spanText(from.value, to ? to.value : "");
         says.textContent = !applied.a && !applied.b ? t("Chosen: {0}. Press Apply to show it. Every day is shown now.", chosen)
-          : !o.range || (applied.a && applied.b) ? t("Chosen: {0}. Press Apply to show it. Shown now: {1}.", chosen, spanText(applied.a, applied.b))
-          : `${t("Chosen: {0}. Press Apply to show it.", chosen)} ${sentence(applied.a, applied.b)}`;
+          // One keyed sentence: the page translates a text node whole, so two joined would stay English (ux review 2 of
+          // the Feature Report found the same in its heading). An open end is a dash, as a range is written.
+          : t("Chosen: {0}. Press Apply to show it. Shown now: {1}.", chosen, !o.range || (applied.a && applied.b) ? spanText(applied.a, applied.b)
+            : applied.a ? `${dayText(applied.a)} –` : `– ${dayText(applied.b)}`);
       }
     });
     wrap.querySelector(".xbDfForm").addEventListener("submit", e => { e.preventDefault(); apply(); });
@@ -4458,6 +4460,207 @@
       if (cal) cal.redraw(true); else from.focus();
     });
   };
+
+  /**
+   * A Feature Report widget (ADR-361 §5.35 step 3, format §5.30): the records selected in its layer — on the map, in a
+   * table, a list or by a Select widget — made into a report by one of its form's templates, by this server's report
+   * engine (ADR-301, ADR-302), and downloaded. Its layer must be the form's own: the engine reads a report's records
+   * through the form's layers. The reports made are listed under it for this visit, each to be downloaded again.
+   */
+  DRAW["common/feature-report"] = (w, frame) => {
+    const label = D.stripTags(w.label || "") || t("Feature report");
+    const o = X.reportOptions(w);
+    const wrap = document.createElement("div");
+    wrap.className = "xbReport";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    frame.appendChild(wrap);
+    // The author's notices are the dashed slot of an unfinished widget; a reader's is a plain sentence (ux review 1).
+    const box = text => { wrap.innerHTML = `<p class="${state.designing ? "xbBox" : "xbRpNote"}">${h(text)}</p>`; };
+    if (!o.formId) { box(state.designing ? t("Choose the form {0} reports on, in its settings.", label) : t("{0} has no survey to report on.", label)); return; }
+    if (!o.use) { box(state.designing ? t("Choose the layer whose selected records {0} reports on, in its settings.", label) : t("{0} has no layer to report on.", label)); return; }
+    box(t("Loading…"));
+    reportStart(w, wrap, o, label, box);
+  };
+
+  async function reportStart(w, wrap, o, label, box) {
+    const author = state.designing;
+    const form = encodeURIComponent(o.formId.toLowerCase());
+    let info = null;
+    try { info = await api(`/admin/forms/${form}/reports/templates`); } catch (e) { info = { failed: e && e.status }; }
+    if (!wrap.isConnected) return;
+    if (info.failed !== undefined) {
+      // Reports are made for a member who may open the form (ADR-301 §5.5); an anonymous reader is told to sign in, with
+      // a way to, back to this page (ux review 1: the page may have no Login widget).
+      if (!token && !author) {
+        const back = location.pathname + location.search + location.hash;
+        wrap.innerHTML = `<p class="xbRpNote">${h(t("{0} makes reports for signed-in members.", label))} <a href="/rest/login?return=${h(encodeURIComponent(back))}">${h(t("Sign in"))}</a></p>`;
+        return;
+      }
+      box(author ? t("The form this widget reports on is not on this server, or it is not shared with you.")
+        : t("{0} can't be used: its survey is not shared with you.", label));
+      return;
+    }
+    if (!info.published) { box(author ? t("This form is not published yet, so it has no records to report on.") : t("This survey isn't ready yet. Try again later.")); return; }
+    const templates = X.reportTemplatesOffered(o.templates, (info.templates || []).map(x => x && x.name));
+    if (!templates.length) { box(author ? t("The form has no report template yet. Add one in Forms, on the form's Results, under Reports.") : t("{0} has no report template yet.", label)); return; }
+    let layer = null, client = null;
+    try { layer = await Dash.layerFor(X.layerSource(state.model, o.use)); } catch { layer = null; }
+    try { client = await api(`/forms/${form}/form.json`); } catch { client = null; }
+    if (!wrap.isConnected) return;
+    if (!layer) { box(author ? t("The layer whose records this widget reports on cannot be read.") : t("The records {0} reports on can't be read right now. Try again later.", label)); return; }
+    if (client && client.publication && !X.surveyLayerMatches(client.publication, layer.url, location.origin)) {
+      box(author ? t("The layer this widget follows is not the form's own layer, so its records cannot be put in a report.")
+        : t("{0} can't make reports here. The app's author needs to connect it to the survey's own layer.", label));
+      return;
+    }
+    const uid = `xbRp-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const formats = Array.isArray(info.formats) && info.formats.length ? info.formats : ["docx"];
+    const hidden = p => o.hide.includes(p);
+    const most = Number(info.maximumRecords) || 100, mostPdf = Number(info.maximumPdfDocuments) || 25;
+    const head = o.labels.records || t("Selected records");
+    wrap.innerHTML = `<section class="xbRpRecords" aria-labelledby="${uid}-rec"><h3 class="xbRpHead" id="${uid}-rec"${o.labels.records ? ' translate="no"' : ""}>${h(head)}</h3>`
+      + `<p class="xbRpCount" id="${uid}-count"></p><ul class="xbRpList"></ul></section>`
+      + `<div class="xbRpFields">`
+      + (hidden("selectTemplate") || templates.length < 2 ? ""
+        : `<label for="${uid}-t">${h(o.labels.template || t("Template"))}</label><select id="${uid}-t" class="xbRpTemplate">${templates.map(n => `<option value="${h(n)}">${h(n.replace(/\.docx$/i, ""))}</option>`).join("")}</select>`)
+      + (hidden("reportName") ? "" : `<label for="${uid}-n">${h(t("File name"))}</label><input id="${uid}-n" class="xbRpName" value="${h(o.name)}" placeholder="${h(t("The form's title and the record's number"))}" aria-describedby="${uid}-n-hint">`
+        + `<p class="xbHint xbRpSpan" id="${uid}-n-hint"></p>`)
+      + (hidden("outputFormat") || formats.length < 2 ? ""
+        : `<label for="${uid}-f">${h(t("Format"))}</label><select id="${uid}-f" class="xbRpFormat">${formats.map(f => `<option value="${h(f)}">${h(f === "pdf" ? t("PDF (.pdf)") : t("Word (.docx)"))}</option>`).join("")}</select>`)
+      + (hidden("fileOptions") ? "" : `<label for="${uid}-m" class="xbRpMulti" hidden>${h(t("Several records"))}</label><select id="${uid}-m" class="xbRpMode xbRpMulti" hidden>`
+        + `<option value="separate">${h(t("A document for each record"))}</option><option value="merged">${h(t("One document for them all"))}</option></select>`)
+      + `</div><button type="button" class="xbRpMake" aria-describedby="${uid}-count ${uid}-says">${h(o.labels.make || t("Generate report"))}</button>`
+      + `<p class="xbRpSays" id="${uid}-says" aria-live="polite"></p>`
+      + `<section class="xbRpRecent" aria-labelledby="${uid}-recent" hidden><h3 class="xbRpHead" id="${uid}-recent"${o.labels.recent ? ' translate="no"' : ""}>${h(o.labels.recent || t("Reports made"))}</h3>`
+      + `<p class="xbHint">${h(t("Available until you leave or reload this page."))}</p><ul></ul></section>`;
+    const $$ = s => wrap.querySelector(s);
+    const count = $$(".xbRpCount"), list = $$(".xbRpList"), make = $$(".xbRpMake"), says = $$(".xbRpSays");
+    const bare = u => String(u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+    const want = bare(layer.url);
+    const urls = new Map();
+    const urlOf = id => {
+      if (!urls.has(id)) urls.set(id, (async () => {
+        const src = Dash.state.model ? D.sourceOf(Dash.state.model, id) : null;
+        const ds = src && Array.isArray(src.datasets) ? src.datasets.find(d => d && d.source) : null;
+        try { return ds ? bare((await Dash.layerFor(ds.source)).url) : ""; } catch { return ""; }
+      })());
+      return urls.get(id);
+    };
+    let ids = [], turn = 0;
+    const SHOWN = 20;
+    const blocked = () => (!ids.length ? t("Select records in the map, a table or a list first.")
+      : ids.length > most ? t("A report takes at most {0} records at once. Select fewer.", most)
+      : ($$(".xbRpFormat")?.value === "pdf" && ($$(".xbRpMode")?.value || "separate") === "separate" && ids.length > mostPdf)
+        ? t("At most {0} PDF documents are made at once. Select fewer, choose one document for them all, or Word.", mostPdf) : "");
+    const ready = () => { make.setAttribute("aria-disabled", String(!!blocked())); hint(); };
+    // What the file will be called, for the reader: a record's values, or the form's name for one document of several.
+    const hint = () => {
+      const el = $$(`#${uid}-n-hint`), input = $$(".xbRpName");
+      if (!el || !input) return;
+      const merged = ids.length > 1 && ($$(".xbRpMode")?.value || "separate") === "merged";
+      el.textContent = merged && input.value.includes("${") ? t("One document for them all is named after the form: a record's values cannot go in its name.")
+        : input.value.includes("${") ? t("Leave it as it is to name each file after its record.") : "";
+      el.hidden = !el.textContent;
+    };
+    $$(".xbRpName")?.addEventListener("input", hint);
+    const refresh = async () => {
+      const mine = ++turn;
+      let found = [];
+      for (const [id, sel] of Object.entries(Dash.state.selections || {})) {
+        const picked = sel && Array.isArray(sel.objectIds) ? sel.objectIds.filter(v => v !== null && v !== undefined && v !== "") : [];
+        if (picked.length && await urlOf(id) === want) { found = picked; break; }
+      }
+      if (mine !== turn || !wrap.isConnected) return;
+      ids = found;
+      // A reason or a result said earlier no longer holds once the selection changes (ux review 1).
+      if (!make.hasAttribute("aria-busy")) says.textContent = "";
+      // A keyed sentence, so the page's translation finds it (ux review 2); the author's own label is theirs, as it is.
+      const n = ids.length.toLocaleString(document.documentElement.lang || undefined);
+      wrap.querySelector(`#${uid}-rec`).textContent = !ids.length ? head : o.labels.records ? `${head} (${n})` : t("Selected records ({0})", n);
+      count.textContent = ids.length ? "" : t("Select records in the map, a table or a list to make a report of them.");
+      count.hidden = !!ids.length;
+      for (const el of wrap.querySelectorAll(".xbRpMulti")) el.hidden = ids.length < 2;
+      list.innerHTML = "";
+      ready();
+      if (!ids.length) return;
+      let rows = [];
+      try {
+        const body = await Dash.api(`${layer.url}/query`, { f: "json", objectIds: ids.slice(0, SHOWN).join(","), outFields: "*", returnGeometry: "false" });
+        rows = (body && body.features) || [];
+      } catch { rows = []; }
+      if (mine !== turn || !wrap.isConnected) return;
+      const oidField = (layer.info && layer.info.objectIdField) || "OBJECTID";
+      list.innerHTML = rows.map(f => {
+        const a = f && f.attributes ? f.attributes : {};
+        const oid = a[oidField] ?? a.objectid ?? a.OBJECTID ?? "";
+        const line = X.reportLine(o.line, a);
+        return line ? `<li translate="no">${h(line)}</li>` : `<li>${h(t("Record {0}", oid))}</li>`;
+      }).join("") + (ids.length > SHOWN ? `<li class="xbRpMore">${h(t("And {0} more.", ids.length - SHOWN))}</li>` : "");
+    };
+    for (const el of wrap.querySelectorAll(".xbRpFormat, .xbRpMode")) el.addEventListener("change", ready);
+    window.addEventListener("graticula-selection", () => { if (wrap.isConnected) refresh(); });
+    const recent = $$(".xbRpRecent"), recentList = recent.querySelector("ul");
+    const made = [];
+    window.addEventListener("pagehide", () => { for (const u of made) URL.revokeObjectURL(u); });
+    make.addEventListener("click", async () => {
+      if (author) return;
+      const why = blocked();
+      if (why) { says.textContent = why; return; }
+      if (make.hasAttribute("aria-busy")) return;
+      const chosen = ids.slice();
+      const template = $$(".xbRpTemplate")?.value || templates[0];
+      const format = $$(".xbRpFormat")?.value || "docx";
+      const mode = chosen.length > 1 ? ($$(".xbRpMode")?.value || "separate") : "separate";
+      // A merged report is one document, so its name takes no record's values (Survey123's rule, ADR-301 §5.6).
+      let name = hidden("reportName") ? o.name : ($$(".xbRpName")?.value || "").trim();
+      if (mode === "merged" && name.includes("${")) name = "";
+      make.setAttribute("aria-busy", "true");
+      make.setAttribute("aria-disabled", "true");
+      says.textContent = t("Making the report…");
+      const still = setTimeout(() => { if (make.hasAttribute("aria-busy")) says.textContent = t("Still making the report. Maps and photographs take longer; the file downloads when it is ready."); }, 4000);
+      try {
+        const answer = await fetch(`/admin/forms/${form}/reports`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+          body: JSON.stringify({ template, objectIds: chosen, mode, name, utcOffsetMinutes: -new Date().getTimezoneOffset(), format }),
+        });
+        if (!answer.ok) {
+          const said = await answer.json().catch(() => null);
+          const message = (said && (said.reason || (said.error && said.error.message))) || t("the server could not make the report (error {0}).", answer.status);
+          // Its own words alone, so the page's translation finds them inside "Not made: {0}" (ux review 2).
+          throw new Error(said && said.fallback === "docx" ? "the PDF could not be laid out. Choose Word and make it again." : message);
+        }
+        const blob = await answer.blob();
+        const disposition = answer.headers.get("Content-Disposition") || "";
+        const raw = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] || /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+        let file = `report.${format}`;
+        try { if (raw) file = decodeURIComponent(raw); } catch { file = raw || file; }
+        const address = URL.createObjectURL(blob);
+        made.push(address);
+        const link = Object.assign(document.createElement("a"), { href: address, download: file });
+        document.body.appendChild(link); link.click(); link.remove();
+        // Kept for this visit under the widget, each to be downloaded again (Survey123's recent reports).
+        const li = document.createElement("li");
+        const again = Object.assign(document.createElement("a"), { href: address, download: file, textContent: file });
+        again.setAttribute("translate", "no");
+        li.appendChild(again);
+        recentList.prepend(li);
+        recent.hidden = false;
+        says.textContent = /\.zip$/i.test(file)
+          ? t("{0} is ready: a document for each record, in one .zip file. If it did not download, use its link under Reports made.", file)
+          : t("{0} is ready. If it did not download, use its link under Reports made.", file);
+      } catch (e) {
+        says.textContent = e instanceof TypeError ? t("Not made: the server could not be reached. Try again when you are online.")
+          : t("Not made: {0}", String((e && e.message) || e).replace(/^\w/, c => c.toLowerCase()));
+      } finally {
+        clearTimeout(still);
+        make.removeAttribute("aria-busy");
+        ready();
+      }
+    });
+    await refresh();
+  }
 
   /**
    * A Date Filter's calendar on the page (`INLINE`, ADR-361 §5.35): a month as a grid, its days chosen by pointer or

@@ -581,11 +581,31 @@ field meets them. A day runs from midnight to midnight in UTC, as the layers' ti
 the reader's own day. `INPUT` is the browser's date box; `INLINE` is a month on the page, the week starting on the
 language's own first day, one day or a range chosen on it (ADR-361 §5.35, since 2026-12-21).
 
-### 5.30 Feature Report — not yet read
+### 5.30 Feature Report (`common/feature-report`)
 
-One item in the public survey holds it, with `{ "surveyItemId": null }` and nothing else. Its format is to be read from
-an item made in Portal's builder (ADR-301), with a survey that has a report template; until then Studio keeps it as it
-came.
+Read on 2026-12-21 from the public survey widened past its first 3,000 items with the newest Web Experiences: twelve
+widgets in six items, ten naming a survey (`D:/temp/dash-tools/exb_report_stats.py`). The one in the first 3,000 names
+none (`{ "surveyItemId": null }`). Its config:
+
+```jsonc
+{ "surveyItemId": "12cc…",                       // the Survey123 form item
+  "reportTemplateIds": ["9dac…"],                 // its report template items; one names two
+  "reportName": "${CODIGO_INTERVENCION}_${COMUNA}", // the file name, a record's values in ${…}
+  "inputFeatureTemplate": "Código de camino: {codigo_camino}", // how each chosen record is listed
+  "hides": ["saveToAGSAccount", "selectTemplate", "fileOptions", "reportName", "outputFormat", "showCredits"],
+  "inputFeaturesLabel": "", "selectTemplateLabel": "", "generateReportLabel": "Generar informe", "recentReportsLabel": "" }
+```
+
+Its `useDataSources` names one layer, every one of the ten through its `selection` view (`dataViewId: "selection"`,
+the data source id ending `-selection`): the widget reports on the records selected in that layer.
+
+Studio's reader makes the report with this server's engine (ADR-301, ADR-302) from the form `surveyItemId` names, of
+the records selected in the layer, which must be the form's own. Templates here are the form's files, named; a widget
+whose `reportTemplateIds` name none of them — Survey123's are item ids — offers all of the form's (INFERRED (mmm),
+ADR-361). `saveToAGSAccount` and `showCredits` hide parts Studio does not have; the other four hide the template list,
+the file name, the format and the choice of one document or several. Studio's builder writes the template names in
+`reportTemplateIds`, empty for all, and `hides` with `saveToAGSAccount` and `showCredits`, as Portal's builder writes
+them.
 
 ### 5.31 Placeholder — an empty place for a widget
 

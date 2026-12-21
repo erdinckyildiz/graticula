@@ -293,6 +293,7 @@
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
     "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
     "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter", "arcgis/analysis",
+    "common/feature-report",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -339,6 +340,7 @@
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
     analysis: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="8" r="2.5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    report: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 15h7M9 18h4"/>',
     survey: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
     placeholder: '<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/><path d="M12 9v6M9 12h6"/>',
     fixedpanel: '<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="6" height="5"/><rect x="11" y="12" width="7" height="5"/>',
@@ -370,7 +372,7 @@
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
       "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey",
-      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode", "common/timeline": "timeline", "common/date-filter": "datefilter", "arcgis/analysis": "analysis",
+      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode", "common/timeline": "timeline", "common/date-filter": "datefilter", "arcgis/analysis": "analysis", "common/feature-report": "report",
       "layout/fixed": "fixedpanel", "layout/row": "row", "layout/column": "column", "layout/sidebar": "sidebar", "layout/grid": "grid", "layout/flowrow": "flowrow", "layout/accordion": "accordion" };
     return ICON[by[kind]] || ICON.widget;
   }
@@ -443,7 +445,8 @@
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
     "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
-    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter", "arcgis/analysis"]);
+    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter", "arcgis/analysis",
+    "common/feature-report"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -2167,6 +2170,52 @@
   const SURVEY_MODES = Object.freeze(["new", "edit", "view"]);
   const ITEM_ID = /^[0-9a-f]{32}$/i;
 
+  /** The parts of a Feature Report widget its `hides` can take away here (format §5.30). */
+  const REPORT_HIDES = Object.freeze(["selectTemplate", "reportName", "outputFormat", "fileOptions"]);
+
+  /**
+   * A Feature Report widget's choices (format §5.30): the form (`surveyItemId`), the templates it names, the report's
+   * file name with its `${field}` values, the line each chosen record is listed by (`{field}`), the parts it hides, the
+   * author's own words for its headings and button, and the layer whose selected records it reports on.
+   */
+  function reportOptions(widget) {
+    const c = isObject(widget) && isObject(widget.config) ? widget.config : {};
+    const s = v => (typeof v === "string" ? v : "");
+    const uses = isObject(widget) && Array.isArray(widget.useDataSources) ? widget.useDataSources : [];
+    return {
+      formId: s(c.surveyItemId).trim(),
+      templates: (Array.isArray(c.reportTemplateIds) ? c.reportTemplateIds : []).filter(x => typeof x === "string" && x.trim()),
+      name: s(c.reportName).trim(),
+      line: s(c.inputFeatureTemplate).trim(),
+      hide: (Array.isArray(c.hides) ? c.hides : []).filter(x => typeof x === "string"),
+      labels: { records: s(c.inputFeaturesLabel).trim(), template: s(c.selectTemplateLabel).trim(), make: s(c.generateReportLabel).trim(), recent: s(c.recentReportsLabel).trim() },
+      use: isObject(uses[0]) && (uses[0].mainDataSourceId || uses[0].dataSourceId) ? uses[0] : null,
+    };
+  }
+
+  /**
+   * The templates a Feature Report widget offers of those its form has: the ones it names, by file name and in any
+   * case; when it names none the form has — Survey123's names its templates by item id, which name nothing here — all
+   * of them (INFERRED (mmm)).
+   */
+  function reportTemplatesOffered(named, have) {
+    const all = (Array.isArray(have) ? have : []).filter(x => typeof x === "string" && x);
+    const lower = new Map(all.map(n => [n.toLowerCase(), n]));
+    const picked = (Array.isArray(named) ? named : []).map(n => lower.get(String(n).toLowerCase())).filter(Boolean);
+    return picked.length ? [...new Set(picked)] : all;
+  }
+
+  /** A record's line in a Feature Report's list: each `{field}` its value, in any case; a field it lacks is nothing. */
+  function reportLine(template, attributes) {
+    const a = isObject(attributes) ? attributes : {};
+    const keys = Object.keys(a);
+    return String(template || "").replace(/\{([^{}]+)\}/g, (_, n) => {
+      const k = keys.find(x => x.toLowerCase() === n.trim().toLowerCase());
+      const v = k === undefined ? null : a[k];
+      return v === null || v === undefined ? "" : String(v);
+    }).replace(/\s+/g, " ").trim();
+  }
+
   /**
    * A Survey123 widget's choices (format §5.25): the form (`surveyItemId`, else the older `selectedSurvey`'s id), the
    * portal named, the mode (`new` where it names none or one this page does not know), the parts hidden, the field to
@@ -2475,6 +2524,13 @@
     // rows be picked even with no action of its own: picking one is how a record reaches the form (UX review 48). The
     // runtime makes a widget's rows pickable where it is the source of an action, or where it says `selectable`.
     const followed = new Set();
+    // A Feature Report reports on the records selected in its layer, so a table or a list reading it lets them be picked too.
+    for (const rw of Object.values(model.widgets)) {
+      if (!isObject(rw) || kindOf(rw.uri) !== "common/feature-report") continue;
+      const o = reportOptions(rw);
+      const s = o.use ? layerSource(model, o.use) : null;
+      if (s) followed.add(JSON.stringify(s));
+    }
     for (const sw of Object.values(model.widgets)) {
       if (!isObject(sw) || kindOf(sw.uri) !== "survey123") continue;
       const o = surveyOptions(sw);
@@ -3006,7 +3062,7 @@
   const api = {
     languagesOf, translationPath, translated, translatableTexts, readerLocale, LOCALE,
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
-    dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, timeRangeText, timeFloor,
+    dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,

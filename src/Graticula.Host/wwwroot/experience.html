@@ -120,6 +120,33 @@
   .xbDfActs .xbDfApply { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDfDays input:focus-visible, .xbDfActs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   .xbDfSays { margin: 0; color: var(--dark-600); }
+  /* Feature Report (ADR-361 §5.35 step 3). */
+  .xbReport { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .xbRpHead { margin: 0; font-size: 1rem; font-weight: 600; color: var(--dark-800); }
+  .xbRpNote { margin: 0; color: var(--dark-800); }
+  .xbRpNote a { color: var(--primary-700); }
+  .xbRpCount[hidden], .xbRpFields .xbRpSpan[hidden] { display: none; }
+  .xbRpCount, .xbRpSays { margin: 0; color: var(--dark-600); }
+  .xbRpList, .xbRpRecent ul { margin: 0; padding-inline-start: 1.2em; color: var(--dark-800); }
+  .xbRpList li { overflow-wrap: anywhere; }
+  .xbRpMore { list-style: none; color: var(--dark-600); }
+  .xbRpFields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
+  .xbRpFields .xbRpSpan { grid-column: 2; margin: -2px 0 0; }
+  .xbRpFields [hidden] { display: none; }
+  .xbRpFields input, .xbRpFields select { font: inherit; min-height: 32px; min-width: 0; padding: 2px 6px; border: 1px solid var(--dark-300); border-radius: 4px;
+    background: var(--white); color: var(--dark-800); }
+  .xbRpMake { align-self: flex-start; font: inherit; min-height: 32px; padding: 2px 14px; border: 1px solid var(--primary); border-radius: 4px;
+    background: var(--primary); color: var(--on-primary); cursor: pointer; }
+  /* Readable while it waits: it stays in the Tab order and says why it waits (ux review 1); the dashboard's half
+     opacity for an aria-disabled button left its label at 2.8:1. */
+  .xbRpMake[aria-disabled="true"] { opacity: 1; background: var(--light-300); border-color: var(--dark-300); color: var(--dark-700); cursor: not-allowed; }
+  .xbRpFields input:focus-visible, .xbRpFields select:focus-visible, .xbRpMake:focus-visible, .xbRpRecent a:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbRpRecent { display: flex; flex-direction: column; gap: 4px; }
+  .xbRpRecent[hidden] { display: none; }
+  .xbRpRecent a { color: var(--primary-700); overflow-wrap: anywhere; }
+  .xbRpRecent .xbHint { margin: 0; }
+  @media (pointer: coarse) { .xbRpFields input, .xbRpFields select, .xbRpMake { min-height: 44px; } }
+  @media (max-width: 599px) { .xbRpFields { grid-template-columns: minmax(0, 1fr); } .xbRpFields .xbRpSpan { grid-column: 1; } }
   /* A Date Filter's calendar on the page (INLINE, ADR-361 §5.35). */
   .xbDfCal { display: flex; flex-direction: column; gap: 4px; container-type: inline-size; }
   .xbDfCalHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -261,7 +288,7 @@
   /* The dashboard's button:hover turns text to the accent's ink, which on a filled accent button reads as nothing. */
   /* --on-primary, not --white: the dark theme remaps --white to its navy, which on the filled button is 3.3:1 (ux review
      1 of the calendar, the Apply button; the rest of the list carried the same fault). */
-  :is(.xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply):hover:not(:disabled) {
+  :is(.xbRpMake:not([aria-disabled="true"]), .xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply):hover:not(:disabled) {
     color: var(--on-primary, #fff); }
   .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
   .xbPHead { margin: 8px 0 0; font-size: 1rem; }

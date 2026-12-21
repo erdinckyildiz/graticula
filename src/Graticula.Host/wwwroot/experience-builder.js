@@ -102,6 +102,7 @@
       { kind: "common/timeline", name: "Timeline", icon: "timeline", w: 50, h: 18 },
       { kind: "common/date-filter", name: "Date filter", icon: "datefilter", w: 26, h: 22 },
       { kind: "survey123", name: "Survey123", icon: "survey", w: 30, h: 70 },
+      { kind: "common/feature-report", name: "Feature report", icon: "report", w: 26, h: 55 },
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
@@ -218,6 +219,7 @@
       case "common/language-switcher": return { type: "dropdown", useIcon: true };
       case "common/theme-mode": return {};
       // The web map's own time settings, as 57 of the survey's 107 timelines take them (format §5.28).
+      case "common/feature-report": return { surveyItemId: "", reportTemplateIds: [], reportName: "", inputFeatureTemplate: "", hides: ["saveToAGSAccount", "showCredits"] };
       case "common/date-filter": return { addSourceByData: true, filterStyle: "INPUT", selectionMode: "SINGLE", autoApply: true, defaultDay: null, layerConfigList: [] };
       case "common/timeline": return { dataSourceType: "WEB_MAP", honorTimeSettings: true, timeStyle: "CLASSIC", enablePlayControl: true,
         autoPlay: false, LoopContinuously: false, timeSettings: null };
@@ -1908,6 +1910,8 @@
         : `<p class="xbHint">${h(t("Add a section first: a navigator changes the view a section shows."))}</p>`;
     } else if (kind === "survey123") {
       body += surveySettings(w);
+    } else if (kind === "common/feature-report") {
+      body += reportSettings(w);
     } else if (["layout/row", "layout/column", "layout/flowrow"].includes(kind)) {
       const gap = typeof c.space === "number" ? c.space : isObject(c.space) && Number.isFinite(Number(c.space.distance)) && c.space.distance !== null ? Number(c.space.distance) : "";
       body += field("xbSetGap", "Space between widgets, in pixels", `<input id="xbSetGap" type="number" min="0" max="200" step="1" value="${h(gap)}" placeholder="0">`);
@@ -2271,6 +2275,8 @@
       wireQueries(w);
     } else if (kind === "survey123") {
       wireSurvey(w, on, before);
+    } else if (kind === "common/feature-report") {
+      wireReport(w, on, before);
     } else if (kind === "common/navigator") {
       const d = () => (c.display = isObject(c.display) ? c.display : {});
       on("xbSetSection", "change", el => { c.data = { ...(isObject(c.data) ? c.data : {}), type: "AUTO", section: el.value, views: (sectionOf(el.value) || { views: [] }).views.slice() }; });
@@ -2300,6 +2306,128 @@
       + (fresh ? `<fieldset class="xbWhen" id="xbSetSvMap"><legend>${h(t("Answers filled from the selected record"))}</legend><p class="xbHint">${h(t("Loading the questions…"))}</p></fieldset>` : "")
       + `<fieldset class="xbWhen"><legend>${h(t("Hidden in the widget"))}</legend>${X.SURVEY_HIDES.map(p =>
         `<label class="xbCheck"><input type="checkbox" data-sv-hide="${h(p)}"${o.hide.includes(p) ? " checked" : ""}> ${h(t(SURVEY_HIDE_NAMES[p]))}</label>`).join("")}</fieldset>`;
+  }
+
+  const REPORT_HIDE_NAMES = { selectTemplate: "The template list", reportName: "The file name", outputFormat: "The format", fileOptions: "One document or several" };
+
+  /**
+   * A Feature Report's settings (ADR-361 §5.35 step 3, format §5.30): its form, the layer whose selected records it
+   * reports on — the form's own —, the form's templates it offers, the report's file name, the line each record is
+   * listed by, and the parts it hides.
+   */
+  function reportSettings(w) {
+    const o = X.reportOptions(w);
+    return field("xbSetRpForm", "Form", `<select id="xbSetRpForm"><option value="">${h(t("Loading the forms…"))}</option></select>`, "A form of this server with report templates. A reader who may not open it is told so.")
+      + field("xbSetRpLayer", "Records from", `<select id="xbSetRpLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`,
+        "The records selected in this layer, on the map, in a table, a list or by a Select widget, are reported on. It must be the form's own layer.")
+      + `<p class="xbFieldError" id="xbSetRpLayerErr" hidden></p>`
+      + `<fieldset class="xbWhen" id="xbSetRpTemplates"><legend>${h(t("Templates offered"))}</legend><p class="xbHint">${h(o.formId ? t("Loading the templates…") : t("Choose a form first."))}</p></fieldset>`
+      + `<div class="xbField"><label for="xbSetRpName">${h(t("File name"))}</label><input id="xbSetRpName" value="${h(o.name)}" aria-describedby="xbSetRpName-hint">`
+      + `<p class="xbHint" id="xbSetRpName-hint">${h(t("Without an extension. {0} puts a record's value in it; empty, the form's title and the record's number.", "${field}"))}</p></div>`
+      + `<div class="xbField"><label for="xbSetRpLine">${h(t("Each record listed as"))}</label><input id="xbSetRpLine" value="${h(o.line)}" aria-describedby="xbSetRpLine-hint">`
+      + `<p class="xbHint" id="xbSetRpLine-hint">${h(t("Braces only, without $: {0} puts a record's value in it; empty, its number.", "{field}"))}</p></div>`
+      + `<fieldset class="xbWhen"><legend>${h(t("Hidden in the widget"))}</legend>${X.REPORT_HIDES.map(p =>
+        `<label class="xbCheck"><input type="checkbox" data-rp-hide="${h(p)}"${o.hide.includes(p) ? " checked" : ""}> ${h(t(REPORT_HIDE_NAMES[p]))}</label>`).join("")}</fieldset>`;
+  }
+
+  function wireReport(w, on, before) {
+    const c = w.config;
+    const formSel = $("xbSetRpForm");
+    let forms = [];
+    page.api("/sharing/rest/search", { f: "json", q: 'type:"Form"', num: 100, sortField: "title", sortOrder: "asc" }).then(found => {
+      if ($("xbSetRpForm") !== formSel) return;
+      const o = X.reportOptions(w);
+      const list = ((found && found.results) || []).filter(x => x && typeof x.id === "string");
+      forms = list;
+      const known = list.find(x => x.id.toLowerCase() === o.formId.toLowerCase());
+      formSel.innerHTML = options([["", t(list.length ? "Choose a form" : "No form can be chosen yet. Make one in Forms first.")],
+        ...(o.formId && !known ? [[o.formId, t("A survey that is not on this server ({0})", o.formId)]] : []),
+        ...list.map(x => [x.id, x.title || x.id])], known ? known.id : o.formId);
+    }).catch(() => {
+      if ($("xbSetRpForm") === formSel) formSel.innerHTML = `<option value="">${h(t("The forms could not be listed."))}</option>`;
+    });
+    on("xbSetRpForm", "change", el => {
+      // Another form has other templates: the ones named for the last are let go.
+      c.surveyItemId = el.value; c.reportTemplateIds = [];
+      const title = ((forms.find(x => x.id === el.value) || {}).title || "");
+      const label = typeof w.label === "string" ? w.label.trim() : "";
+      if (title && (!label || /^Feature report(?: \d+)?$/.test(label) || label === authored("Feature report"))) w.label = title;
+    });
+    formSel.addEventListener("change", () => { drawSettings(); $("xbSetRpForm")?.focus(); });
+    on("xbSetRpName", "change", el => { c.reportName = el.value.trim(); });
+    on("xbSetRpLine", "change", el => { c.inputFeatureTemplate = el.value.trim(); });
+    for (const box of $("xbSettings").querySelectorAll("[data-rp-hide]")) box.addEventListener("change", () => {
+      before();
+      const keep = (Array.isArray(c.hides) ? c.hides : []).filter(p => !X.REPORT_HIDES.includes(p));
+      c.hides = [...keep, ...X.REPORT_HIDES.filter(p => { const b = $("xbSettings").querySelector(`[data-rp-hide="${p}"]`); return b && b.checked; })];
+      changed("");
+    });
+    const o = X.reportOptions(w);
+    const tplBox = $("xbSetRpTemplates");
+    if (o.formId) {
+      page.api(`/admin/forms/${encodeURIComponent(o.formId.toLowerCase())}/reports/templates`).then(info => {
+        if ($("xbSetRpTemplates") !== tplBox) return;
+        const have = ((info && info.templates) || []).map(x => x && x.name).filter(Boolean);
+        if (!have.length) { tplBox.querySelector("p").textContent = t("The form has no report template yet. Add one in Forms, on the form's Results, under Reports."); return; }
+        const named = new Set(o.templates.map(x => x.toLowerCase()));
+        const any = have.some(n => named.has(n.toLowerCase()));
+        tplBox.innerHTML = `<legend>${h(t("Templates offered"))}</legend>`
+          + have.map((n, i) => `<label class="xbCheck"><input type="checkbox" data-rp-tpl="${h(n)}"${!any || named.has(n.toLowerCase()) ? " checked" : ""}> <span translate="no">${h(n)}</span></label>`).join("")
+          + `<p class="xbHint">${h(t("All of them are offered when none is ticked."))}</p>`;
+        for (const box of tplBox.querySelectorAll("[data-rp-tpl]")) box.addEventListener("change", () => {
+          before();
+          const ticked = [...tplBox.querySelectorAll("[data-rp-tpl]")].filter(b => b.checked).map(b => b.dataset.rpTpl);
+          c.reportTemplateIds = ticked.length === have.length ? [] : ticked;
+          changed("");
+        });
+      }).catch(() => {
+        if ($("xbSetRpTemplates") === tplBox) tplBox.querySelector("p").textContent = t("The form's templates could not be listed.");
+      });
+    }
+    const layerSel = $("xbSetRpLayer");
+    layerChoices({ tables: true }).then(async choices => {
+      if ($("xbSetRpLayer") !== layerSel) return;
+      const now = o.use ? (o.use.mainDataSourceId || o.use.dataSourceId) : "";
+      layerSel.innerHTML = choices.length
+        ? options([["", t("No layer")], ...choices.map(x => [`${x.dsId}-${x.layerId}`, x.label])], now)
+        : `<option value="">${h(t("Add a map and choose its web map first"))}</option>`;
+      // The selection view, as Portal's builder writes it: the widget reports on what is selected.
+      const useFor = pick => [{ ...useOf(pick.dsId, pick.layerId), dataSourceId: `${pick.dsId}-${pick.layerId}-selection`, dataViewId: "selection" }];
+      layerSel.addEventListener("change", () => {
+        const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layerSel.value);
+        snapshot();
+        w.useDataSources = pick ? useFor(pick) : [];
+        changed("");
+        drawSettings(); $("xbSetRpLayer")?.focus();
+      });
+      // With a form and no layer yet, the map's layer that is the form's own is chosen for the author (ux review 1).
+      if (!now && o.formId && choices.length) {
+        let client = null;
+        try { client = await page.api(`/forms/${encodeURIComponent(o.formId.toLowerCase())}/form.json`); } catch { client = null; }
+        if ($("xbSetRpLayer") !== layerSel) return;
+        const own = client && client.publication ? choices.find(x => X.surveyLayerMatches(client.publication, x.url, location.origin)) : null;
+        if (own) {
+          w.useDataSources = useFor(own);
+          changed("");
+          layerSel.value = `${own.dsId}-${own.layerId}`;
+          return;
+        }
+      }
+      // The form's own layer, or it is said beside the list (as the Survey123 widget's is, UX review 48).
+      const err = $("xbSetRpLayerErr");
+      const pick = now ? choices.find(x => `${x.dsId}-${x.layerId}` === now) : null;
+      let bad = "";
+      if (pick && o.formId) {
+        let client = null;
+        try { client = await page.api(`/forms/${encodeURIComponent(o.formId.toLowerCase())}/form.json`); } catch { client = null; }
+        if ($("xbSetRpLayerErr") !== err) return;
+        if (client && !client.publication) bad = t("This form is not published yet, so it has no records to report on.");
+        else if (client && !X.surveyLayerMatches(client.publication, pick.url, location.origin)) bad = t("This layer is not the form's own, so its records cannot be put in a report. Choose the layer the form's responses are in.");
+      }
+      err.textContent = bad; err.hidden = !bad;
+      if (bad) layerSel.setAttribute("aria-invalid", "true"); else layerSel.removeAttribute("aria-invalid");
+      layerSel.setAttribute("aria-describedby", bad ? "xbSetRpLayerErr xbSetRpLayer-hint" : "xbSetRpLayer-hint");
+    });
   }
 
   /** A Survey123's settings wired: each change written in the format's shape, and the panel drawn again where it depends on it. */
