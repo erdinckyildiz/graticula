@@ -760,6 +760,8 @@
   .xbOpens:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   dialog.xbDialog { position: fixed; padding: 0; border: 1px solid var(--light-300); border-radius: 6px; background: var(--light);
     color: var(--dark-800); box-shadow: 0 8px 28px rgba(0,0,0,.28); overflow: hidden; }
+  /* A window is held at 96 % of the screen by its own style, as the builder draws it, not by the browser's narrower cap (ux review 10, W1). */
+  dialog.xbDialog[data-dialog] { max-width: none; max-height: none; }
   dialog.xbDialog.anchored { margin: 0; z-index: 70; }
   dialog.xbDialog::backdrop { background: rgba(16,24,38,.45); }
   .xbDialogBody { position: relative; width: 100%; height: 100%; }

@@ -1183,6 +1183,15 @@ read in §4, and grows as each widget is built.
     it now, as a container does. Arabic makes the adjective agree with the dual and the plural in the two sentences
     that count removed widgets; Turkish says *only* one way.
 
+    **The tenth ux round** passed the disabled look, the refused sizes, the size bar in a window and both languages'
+    wording, and sent two things back. The line saying how wide a phone shows the window was written once and went
+    stale when the width changed; it follows the width now. And the reader opened a 600 px window at 356 px on a
+    390 px phone, not the 374 the canvas and the line said, because the browser holds a dialog to its own narrower
+    cap: a window is held only by the 96 % it is given, so the three agree. The sentence that says a new size was
+    left in English in every language: the catalogue's extractor reads a sentence that begins with a value and a
+    colon as code, so it now begins with the window's name. A refused field is marked by its border as well as by
+    its message.
+
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:
     - *A line and an area as the location* (`sketchTools`: `showPolyline` true in 906, `showPolygon` in 975). Each is

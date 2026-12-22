@@ -1586,7 +1586,11 @@
         m.width = `${Math.round(w)}px`;
         m.height = `${Math.round(hh)}px`;
         const name = D.stripTags(d.label || "") || d.id;
-        tell(t(at === "SMALL" ? "{0}: {1} × {2} px on phones. Not saved yet." : at === "MEDIUM" ? "{0}: {1} × {2} px on medium screens. Not saved yet." : "{0}: {1} × {2} px. Not saved yet.", name, Math.round(w), Math.round(hh)));
+        tell(t(at === "SMALL" ? "The window “{0}” is {1} × {2} px on phones. Not saved yet." : at === "MEDIUM" ? "The window “{0}” is {1} × {2} px on medium screens. Not saved yet." : "The window “{0}” is {1} × {2} px. Not saved yet.", name, Math.round(w), Math.round(hh)));
+        // What a phone or a medium screen shows of the new width, said again under the fields (ux review 10, W1).
+        $("xbTgWinShown")?.remove();
+        const shown = windowShown(at, Math.round(w));
+        if (shown) hIn.closest(".xbField")?.insertAdjacentHTML("afterend", shown);
       };
       on("xbTgName", el => { d.label = el.value.trim() || d.id; });
       on("xbTgW", resize); on("xbTgH", resize);
