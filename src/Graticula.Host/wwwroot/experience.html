@@ -263,6 +263,9 @@
   .xbQRange { flex-direction: row; flex-wrap: wrap; gap: 8px; }
   .xbQRange > legend { width: 100%; margin-bottom: 4px; }
   .xbQRange label { display: flex; flex-direction: column; gap: 2px; }
+  .xbQRel > label { font-weight: normal; }
+  .xbQRelRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .xbQRelRow input { inline-size: 7em; }
   .xbQChecks { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
   .xbQChecks label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
   .xbQActions { display: flex; gap: 8px; }
@@ -808,11 +811,24 @@
   .xbFilterSwitch:has(input:disabled) { cursor: default; }
   .xbFilterSwitch input:disabled + .xbFilterTrack { border-style: dashed; }
   .xbFilterWhy { margin: 0; font-size: 12px; }
+  .xbFilterMore { align-self: flex-start; font: inherit; font-size: 13px; min-height: 28px; padding: 2px 8px; border: 1px solid var(--light-500); border-radius: 4px;
+    background: var(--light); color: var(--dark-800); cursor: pointer; }
+  .xbFilterMore::before { content: "\25B8"; display: inline-block; margin-inline-end: 6px; }
+  .xbFilterMore[aria-expanded="true"]::before { transform: rotate(90deg); }
+  [dir="rtl"] .xbFilterMore[aria-expanded="false"]::before { transform: scaleX(-1); }
+  @media (pointer: coarse) { .xbFilterMore { min-height: 44px; } }
   @media (prefers-reduced-motion: reduce) { .xbFilterTrack::after { transition: none; } }
   @media (forced-colors: active) { .xbFilterSwitch input:checked + .xbFilterTrack::after { background: CanvasText; } }
   .xbFilterButton { font: inherit; align-self: flex-start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbFilterButton[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbFilterButton:disabled { cursor: default; opacity: .7; }
+  /* A filter's icon (format §5.3), a mask over the colour of the text it stands beside unless the author named one. */
+  .xbFilterIcon { flex: none; display: inline-block; vertical-align: middle; inline-size: var(--xb-icon-size, 16px); block-size: var(--xb-icon-size, 16px);
+    background: currentColor; -webkit-mask: var(--xb-icon) center / contain no-repeat; mask: var(--xb-icon) center / contain no-repeat; }
+  .xbFilterButton .xbFilterIcon, .xbFilterPop .xbFilterIcon { margin-inline-end: 6px; }
+  /* On a pressed button's own colour, not the author's, which was chosen against a light one. */
+  .xbFilterButton[aria-pressed="true"] .xbFilterIcon { color: inherit !important; }
+  @media (forced-colors: active) { .xbFilterIcon { background: CanvasText; } }
   /* Side by side, 20 px between filters, so a name is not read as the next switch's (fifth ux review). */
   .xbSelectBy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-items: center; margin: 8px 0 0; padding: 8px; border: 1px solid var(--light-400); border-radius: 4px; }
   .xbSelectBy legend { padding: 0 4px; font-weight: 600; }

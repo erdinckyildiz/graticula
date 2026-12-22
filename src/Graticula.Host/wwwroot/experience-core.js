@@ -736,9 +736,16 @@
           String((Array.isArray(g.fieldList) ? g.fieldList[0] : "") || (isObject(g.clause) ? g.clause.jimuFieldName : "") || (clause && clause.jimuFieldName) || "")])) }
         : null;
       const asks = askingClauses(group ? (clause ? [clause] : []) : parts);
+      // Its icon (6,657 of the survey's 10,327 filters carry one): an SVG, drawn in the author's colour or the text's.
+      const ic = isObject(f.icon) && typeof f.icon.svg === "string" && /^\s*<svg[\s/>]/i.test(f.icon.svg) ? f.icon : null;
+      const props = ic && isObject(ic.properties) ? ic.properties : {};
+      const icon = ic ? { svg: ic.svg, color: /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(String(props.color || "")) ? String(props.color) : "",
+        size: Math.max(8, Math.min(48, Number(props.size) || 16)) } : null;
       return { index, name: typeof f.name === "string" ? f.name : "", use: uses[0] || null, uses,
         sql: typeof expr.sql === "string" ? expr.sql.trim() : "", expr: group ? null : expr, group, asks,
-        auto: f.autoApplyWhenWidgetOpen === true, part };
+        auto: f.autoApplyWhenWidgetOpen === true, part, icon,
+        // Its questions folded away under its name until the reader opens them (`collapseFilterExprs`, 739 that ask).
+        collapse: f.collapseFilterExprs === true };
     }).filter(Boolean);
   }
 
@@ -758,9 +765,15 @@
         const vo = isObject(p.valueOptions) ? p.valueOptions : {};
         const ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
         const source = str(vo.sourceType) || "USER_INPUT";
+        const predefined = /PREDEFINED$/.test(source);
         asks.push({ key: `a${asks.length}`, field: String(p.jimuFieldName), operator: str(p.operator), editor: str(vo.inputEditor) || "TEXT_BOX", source,
           label: str(ao.label), hint: str(ao.hint), caseSensitive: p.caseSensitive === true,
-          values: /PREDEFINED$/.test(source) && Array.isArray(vo.value) ? vo.value.filter(isObject).map(v => ({ value: v.value, label: v.label === undefined ? String(v.value) : String(v.label) })) : [] });
+          // `cascade` (ALL 498, PREVIOUS 413 of the survey's asking filter clauses): its list of the layer's values is
+          // narrowed by the other clauses' answers, or by those before it.
+          cascade: /^(ALL|PREVIOUS)$/.test(str(ao.cascade)) ? str(ao.cascade) : "",
+          // What the author put in the clause is the answer it opens with (a day relative to today, a number of days).
+          stored: predefined ? null : storedAnswer(p),
+          values: predefined && Array.isArray(vo.value) ? vo.value.filter(isObject).map(v => ({ value: v.value, label: v.label === undefined ? String(v.value) : String(v.label) })) : [] });
       }
     };
     walk(parts);
@@ -773,6 +786,7 @@
     const op = String(part.operator || "");
     if (/_IS_(NOT_)?BETWEEN$/.test(op)) return { from: v[0] ? v[0].value : null, to: v[1] ? v[1].value : null };
     if (/_IN_THE_(LAST|NEXT)$/.test(op)) return v[0] ? { amount: v[0].value, unit: v[0].label } : null;
+    if (!v.length) return null;
     return v.map(x => x.value);
   }
 
@@ -1460,7 +1474,9 @@
   function queryClause(ask, answer, now = new Date()) {
     const f = String(ask.field || "");
     if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(f)) throw new Error(`"${f}" is not a field name.`);
-    const op = String(ask.operator || "");
+    // A date-only field (`DATE_ONLY_OPERATOR_*`, 120 in the survey) is a date at midnight on this server (ADR-362), so
+    // its clauses are a date's, a day at a time.
+    const op = String(ask.operator || "").replace(/^DATE_ONLY_OPERATOR_/, "DATE_OPERATOR_");
     if (!QUERY_OPERATORS.has(op)) throw new Error(`"${op}" is not a condition Studio reads.`);
     // Blank or not asks for no value (format §5.3: 193, 120, 73 … in the survey's filters).
     if (/_IS_BLANK$/.test(op)) return op.startsWith("STRING_") ? `(${f} IS NULL OR ${f} = '')` : `${f} IS NULL`;
@@ -1524,8 +1540,20 @@
       if (/^-?\d+(\.\d+)?$/.test(t)) return iso(new Date(Number(t) + 432e5));
       throw new Error(`"${v}" is not a date.`);
     };
-    const day = (v, end) => `TIMESTAMP '${dayOf(v)} ${end ? "23:59:59" : "00:00:00"}'`;
     const stamp = d => `TIMESTAMP '${iso(d)} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}'`;
+    // A moment a date and time picker gives (`YYYY-MM-DDTHH:MM`, the reader's own time) is compared to the minute, sent
+    // as UTC; a day is a whole day.
+    const moment = v => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(v ?? "").trim());
+      if (!m) return null;
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+    const day = (v, end) => {
+      const at = moment(v);
+      if (at) return stamp(end ? new Date(at.getTime() + 59e3) : at);
+      return `TIMESTAMP '${dayOf(v)} ${end ? "23:59:59" : "00:00:00"}'`;
+    };
     if (op === "DATE_OPERATOR_IS_BETWEEN" || op === "DATE_OPERATOR_IS_NOT_BETWEEN") {
       const a = range && !blank(range.from) ? day(range.from, false) : null, b = range && !blank(range.to) ? day(range.to, true) : null;
       if (op === "DATE_OPERATOR_IS_NOT_BETWEEN") return a && b ? `${f} NOT BETWEEN ${a} AND ${b}` : a ? `${f} < ${a}` : b ? `${f} > ${b}` : "";
@@ -1565,6 +1593,64 @@
       case "DATE_OPERATOR_IS_ON_OR_AFTER": return `${f} >= ${day(list[0], false)}`;
       default: return `${f} > ${day(list[0], true)}`;
     }
+  }
+
+  /** Units a clause on the last or next so many of them is asked in (format §5.3), in the order they are offered. */
+  const TIME_UNITS = ["MINUTE", "HOUR", "DAY", "WEEK", "MONTH", "YEAR"];
+
+  /**
+   * What an asking clause's control opens with, from what the author put in it (`stored`): a day relative to the
+   * reader's today as that day (`YYYY-MM-DD`), a picked moment for a date and time picker in the reader's own time
+   * (`YYYY-MM-DDTHH:MM`), `{ from, to }` for a range, `{ amount, unit }` for the last or next so many units, a list for
+   * several values; "" or an empty answer where it holds nothing.
+   */
+  function askOpening(ask, now = new Date()) {
+    const op = String(ask.operator || "");
+    const s = ask.stored;
+    const withTime = /DATE_TIME/.test(String(ask.editor || ""));
+    const two = n => String(n).padStart(2, "0");
+    const local = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+    const date = v => {
+      if (v === null || v === undefined || v === "") return "";
+      const t = String(v).trim();
+      const rel = { TODAY: 0, YESTERDAY: -1, TOMORROW: 1 }[t];
+      if (rel !== undefined) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + rel);
+        return local(d) + (withTime ? "T00:00" : "");
+      }
+      if (/^\d{4}-\d{2}-\d{2}/.test(t)) return withTime && /T\d{2}:\d{2}/.test(t) ? t.slice(0, 16) : t.slice(0, 10) + (withTime ? "T00:00" : "");
+      if (/^-?\d+(\.\d+)?$/.test(t)) {
+        const d = new Date(Number(t));
+        if (Number.isNaN(d.getTime())) return "";
+        return withTime ? `${local(d)}T${two(d.getHours())}:${two(d.getMinutes())}` : local(new Date(Number(t) + 432e5));
+      }
+      return "";
+    };
+    if (/_IN_THE_(LAST|NEXT)$/.test(op)) {
+      const unit = isObject(s) && TIME_UNITS.includes(String(s.unit).toUpperCase()) ? String(s.unit).toUpperCase() : "DAY";
+      const n = isObject(s) ? Number(s.amount) : NaN;
+      return { amount: isObject(s) && s.amount !== null && s.amount !== "" && Number.isFinite(n) && n >= 0 ? String(n) : "", unit };
+    }
+    if (/_IS_(NOT_)?BETWEEN$/.test(op)) {
+      const r = isObject(s) && !Array.isArray(s) ? s : {};
+      return op.startsWith("NUMBER_") ? { from: r.from ?? "", to: r.to ?? "" } : { from: date(r.from), to: date(r.to) };
+    }
+    const list = Array.isArray(s) ? s.filter(v => v !== null && v !== undefined && v !== "") : [];
+    if (/_IS_(ANY|NONE)_OF$/.test(op) || /MULTIPLE/.test(String(ask.editor || ""))) return list.map(String);
+    if (!list.length) return "";
+    return /^DATE_/.test(op) ? date(list[0]) : String(list[0]);
+  }
+
+  /**
+   * The SQL that narrows an asking clause's list of values (`cascade`): the other clauses' answers (`ALL`) or those of
+   * the clauses before it (`PREVIOUS`), joined with AND; "" where it is not narrowed or nothing is answered.
+   */
+  function cascadeWhere(asks, key, answers = {}, now = new Date()) {
+    const at = asks.findIndex(a => a.key === key);
+    if (at < 0 || !asks[at].cascade) return "";
+    const others = asks.filter((a, i) => i !== at && (asks[at].cascade === "ALL" || i < at));
+    const parts = others.map(a => { try { return queryClause(a, answers[a.key], now); } catch { return ""; } }).filter(Boolean);
+    return parts.length <= 1 ? parts[0] || "" : parts.map(p => `(${p})`).join(" AND ");
   }
 
   /**
@@ -3952,7 +4038,7 @@
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, QUERY_SHAPES, bufferParams, queryMessages,
-    printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
+    printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,

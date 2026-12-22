@@ -1040,9 +1040,10 @@ read in §4, and grows as each widget is built.
       their buttons.
     - *The builder* writes a filter's layer in `useDataSources` and its `type`, as 20,787 of the 21,723 do; it wrote
       `useDataSource`, as 934 do.
-    **Not done:** ~~`POPPER` arrangement (742, drawn as a column)~~ *(step 23)*, `cascade` between asking clauses, an asking clause on
-    a date relative to today (28), date-only and time-only fields (their stored SQL is used), `collapseFilterExprs`,
-    `groupByLayer` and the filters' icons.
+    **Not done:** ~~`POPPER` arrangement (742, drawn as a column)~~ *(step 23)*, ~~`cascade` between asking clauses, an asking clause on
+    a date relative to today (28), date-only~~ and time-only fields (their stored SQL is used), ~~`collapseFilterExprs`~~,
+    `groupByLayer` ~~and the filters' icons~~. *(Struck 2026-12-22: §5.35 step 25. `groupByLayer` is on in none of the
+    3,208 Filter widgets surveyed, and a time-only clause has no field on this server to compare with.)*
     **INFERRED (aaaa):** an answer turns its filter on, and emptying every answer turns it off again. Typing into a
     filter's question means filtering by it, and a switch the reader must find and turn on as well would make the
     answer seem to do nothing; a filter left on with nothing to filter by would say the opposite of what the map shows.
@@ -1355,6 +1356,33 @@ read in §4, and grows as each widget is built.
     **INFERRED (qqqq):** the relationship is the selected features' to the shapes, because the box reads *selects the
     features that …*; Esri's own `spatialRel` is the query geometry's to the features, so *Contains* is asked as
     `esriSpatialRelWithin` and *Within* as `esriSpatialRelContains`.
+
+    **Step 25, built 2026-12-22 — the rest of what a Filter and a Query ask.** Section 2 of the comparison with
+    ArcGIS (the owner's order of 2026-12-22, *"2'yi tamamen bitir"*) starts with the asking clauses, which the Filter
+    and the Query share. Read from the 3,208 Filter widgets of the survey:
+    - *A relative day asked* (`DATE_OPERATOR_IS_IN_THE_LAST` and `…_NEXT` with `USE_ASK_FOR_VALUE`, 25): a number and
+      a unit — minutes to years — under the clause's label, the unit the author stored chosen. It had been drawn as a
+      date field whose answer the clause could not read, so the filter did nothing.
+    - *What the author put in an asking clause* is what its control opens with: a day relative to today (in 27 asking
+      *is on* clauses and 9 asking ranges) as the reader's day, a picked day, a number of
+      units. A Filter's answers are those until the reader changes them; Reset goes back to them, not to nothing.
+    - *Date-only fields* (`DATE_ONLY_OPERATOR_*`, 84): this server stores a date-only value as a date at midnight
+      (ADR-362), so the clause is a date clause on that day. A stored *before today* whose SQL was written on the
+      day the author saved it is now asked as of the reader's today.
+    - *A date and time picker* (`DATE_TIME_PICKER` and its range, 19 asking): a moment, compared to the minute in the reader's own
+      time and sent as UTC *(INFERRED (rrrr))*.
+    - *`cascade`* (`ALL` 498, `PREVIOUS` 413): a list of the layer's own values is narrowed by the other clauses'
+      answers, or by those before it, and drawn again as they change; what was chosen in it stays where it is still
+      among the values. Clauses join with AND for this *(INFERRED (ssss))*.
+    - *`collapseFilterExprs`* (739 filters that ask): what the filter asks is folded under *Show what it asks*, a
+      button that says whether it is open.
+    - *The filters' icons* (6,657 of 10,327 filters): beside the name, as an image mask in the text's colour or the
+      author's, so nothing in the SVG runs; on a pressed button it takes the button's colour.
+    A time-only clause still uses its stored SQL: this server has no time-only field to compare with.
+    **INFERRED (rrrr):** a moment the reader picks is in their own time zone, as the browser's picker shows it, and the
+    server is asked in UTC; a picked minute takes in its 59 seconds, as a picked day takes in its whole day.
+    **INFERRED (ssss):** a cascaded list is narrowed by the other answers all together (AND), whatever the filter's own
+    `logicalOperator`: a list narrowed by *either* answer would offer values that cannot be chosen with them.
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:

@@ -1851,3 +1851,61 @@ test("Near Me's summary analysis: a statistic of one field, read, worked out and
   assert.equal(l.type, "summary");
   assert.equal(l.summary[0].field, "hectares");
 });
+
+test("step 25: a date-only clause is a date's, a date and time picker's moment is compared to the minute", () => {
+  const now = new Date(2026, 11, 22, 12, 0, 0);
+  const c = (operator, answer) => X.queryClause({ field: "d", operator }, answer, now);
+  assert.equal(c("DATE_ONLY_OPERATOR_IS_AFTER", ["TODAY"]), "d > TIMESTAMP '2026-12-22 23:59:59'");
+  assert.equal(c("DATE_ONLY_OPERATOR_IS_ON", ["2026-03-04"]), "d BETWEEN TIMESTAMP '2026-03-04 00:00:00' AND TIMESTAMP '2026-03-04 23:59:59'");
+  assert.throws(() => c("TIME_ONLY_OPERATOR_IS_BEFORE", ["17:00"]), /not a condition/, "a time of day keeps the stored SQL");
+  // The reader's own 10:30, sent as UTC: the expected text is built the same way, so it holds in any zone.
+  const at = new Date(2026, 11, 22, 10, 30);
+  const u = d => `TIMESTAMP '${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)}'`;
+  assert.equal(c("DATE_OPERATOR_IS_BEFORE", ["2026-12-22T10:30"]), `d < ${u(at)}`);
+  assert.equal(c("DATE_OPERATOR_IS_ON", ["2026-12-22T10:30"]), `d BETWEEN ${u(at)} AND ${u(new Date(at.getTime() + 59e3))}`);
+  assert.equal(c("DATE_OPERATOR_IS_BETWEEN", { from: "2026-12-22T10:30", to: "2026-12-23" }), `d BETWEEN ${u(at)} AND TIMESTAMP '2026-12-23 23:59:59'`);
+});
+
+test("step 25: an asking clause opens with what the author put in it", () => {
+  const now = new Date(2026, 11, 22, 9, 0);
+  const ask = (operator, value, editor = "DATE_PICKER", source = "USER_INPUT") =>
+    X.askingClauses([{ type: "SINGLE", jimuFieldName: "f", operator, displayType: "USE_ASK_FOR_VALUE", valueOptions: { sourceType: source, inputEditor: editor, value } }])[0];
+  assert.equal(X.askOpening(ask("DATE_OPERATOR_IS_ON", [{ value: "TODAY", label: "Today" }]), now), "2026-12-22");
+  assert.equal(X.askOpening(ask("DATE_ONLY_OPERATOR_IS_ON", [{ value: "YESTERDAY" }]), now), "2026-12-21");
+  assert.equal(X.askOpening(ask("DATE_OPERATOR_IS_ON", [{ value: "TODAY" }], "DATE_TIME_PICKER"), now), "2026-12-22T00:00");
+  assert.deepEqual(X.askOpening(ask("DATE_OPERATOR_IS_BETWEEN", [{ value: "YESTERDAY" }, { value: "TODAY" }], "DOUBLE_DATE_PICKER"), now), { from: "2026-12-21", to: "2026-12-22" });
+  assert.deepEqual(X.askOpening(ask("DATE_OPERATOR_IS_IN_THE_LAST", [{ value: null, label: "WEEK" }], "NUMBER_LIST_SELECTOR"), now), { amount: "", unit: "WEEK" });
+  assert.deepEqual(X.askOpening(ask("DATE_OPERATOR_IS_IN_THE_NEXT", [{ value: 30, label: "DAY" }], "NUMBER_LIST_SELECTOR"), now), { amount: "30", unit: "DAY" });
+  assert.equal(X.askOpening(ask("STRING_OPERATOR_IS", null, "TEXT_BOX"), now), "");
+  assert.equal(X.askOpening(ask("STRING_OPERATOR_IS", [{ value: "Elm" }], "TEXT_BOX"), now), "Elm");
+  assert.deepEqual(X.askOpening(ask("STRING_OPERATOR_IS_ANY_OF", [{ value: "a" }, { value: "b" }], "MULTIPLE_SELECT", "UNIQUE"), now), ["a", "b"]);
+  // A predefined list is what may be chosen, not what is chosen.
+  assert.equal(X.askOpening(ask("STRING_OPERATOR_IS", [{ value: "a" }, { value: "b" }], "SIMPLE_SELECT", "USER_INPUT_PREDEFINED"), now), "");
+  // The number and unit asked are an answer queryClause reads.
+  assert.match(X.queryClause(ask("DATE_OPERATOR_IS_IN_THE_LAST", null, "NUMBER_LIST_SELECTOR"), { amount: "2", unit: "WEEK" }, now), /^f BETWEEN TIMESTAMP '2026-12-0[78] /);
+});
+
+test("step 25: a list narrowed by the other answers (cascade ALL) or the earlier ones (PREVIOUS)", () => {
+  const parts = [["region", ""], ["city", "PREVIOUS"], ["street", "ALL"]].map(([f, cascade]) => ({ type: "SINGLE", jimuFieldName: f,
+    operator: "STRING_OPERATOR_IS", displayType: "USE_ASK_FOR_VALUE", valueOptions: { sourceType: "UNIQUE", inputEditor: "SIMPLE_SELECT", value: null },
+    askForValueOptions: { cascade: cascade || "NONE" } }));
+  const asks = X.askingClauses(parts);
+  assert.deepEqual(asks.map(a => a.cascade), ["", "PREVIOUS", "ALL"]);
+  const answers = { a0: "North", a1: "Oslo", a2: "Main" };
+  assert.equal(X.cascadeWhere(asks, "a0", answers), "");
+  assert.equal(X.cascadeWhere(asks, "a1", answers), "UPPER(region) = 'NORTH'");
+  assert.equal(X.cascadeWhere(asks, "a2", answers), "(UPPER(region) = 'NORTH') AND (UPPER(city) = 'OSLO')");
+  assert.equal(X.cascadeWhere(asks, "a1", { a2: "Main" }), "", "a later answer does not narrow a PREVIOUS list");
+});
+
+test("step 25: a filter's icon is kept as an SVG with the author's colour, and anything else is not", () => {
+  const w = { config: { filterItems: [
+    { name: "A", icon: { svg: "<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0h1'/></svg>", properties: { color: "#c00", size: 14 } }, sqlExprObj: { sql: "1=1" } },
+    { name: "B", icon: { svg: "<img src=x onerror=alert(1)>", properties: {} }, sqlExprObj: { sql: "1=1" } },
+    { name: "C", icon: { svg: "<svg/>", properties: { color: "red;background:url(x)", size: 400 } }, sqlExprObj: { sql: "1=1" } },
+  ] } };
+  const items = X.filterItems(w);
+  assert.deepEqual(items[0].icon && [items[0].icon.color, items[0].icon.size], ["#c00", 14]);
+  assert.equal(items[1].icon, null);
+  assert.deepEqual([items[2].icon.color, items[2].icon.size], ["", 48]);
+});

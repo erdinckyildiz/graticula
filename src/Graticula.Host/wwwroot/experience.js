@@ -808,7 +808,20 @@
     group.setAttribute("aria-label", D.stripTags(w.label || "") || t("Filter"));
     frame.appendChild(group);
     const uidOf = f => `xbF-${String(w.id).replace(/[^\w-]/g, "_")}-${f.index}`;
+    // A filter's icon, as a mask over the text's colour (or the author's): an image, so nothing in the SVG runs.
+    const iconOf = f => {
+      if (!f.icon) return null;
+      const el = document.createElement("span");
+      el.className = "xbFilterIcon";
+      el.setAttribute("aria-hidden", "true");
+      const url = `url("data:image/svg+xml,${encodeURIComponent(f.icon.svg)}")`;
+      el.style.setProperty("--xb-icon", url);
+      el.style.setProperty("--xb-icon-size", `${f.icon.size}px`);
+      if (f.icon.color) el.style.color = f.icon.color;
+      return el;
+    };
     const controls = [];
+    const openings = {};
     for (const f of items) {
       const row = document.createElement("div");
       row.className = "xbFilterItem";
@@ -823,6 +836,8 @@
         toggle.className = "xbFilterButton";
         toggle.setAttribute("aria-pressed", String(on.has(f.index)));
         toggle.innerHTML = `<span translate="no">${h(what)}</span>`;
+        const ic = iconOf(f);
+        if (ic) toggle.prepend(ic);
         if (!usable) toggle.disabled = true;
         row.appendChild(toggle);
         toggle.classList.add("xbFilterToggle");
@@ -840,7 +855,7 @@
         const track = document.createElement("span");
         track.className = "xbFilterTrack";
         track.setAttribute("aria-hidden", "true");
-        label.append(toggle, track, name);
+        label.append(toggle, track, ...[iconOf(f)].filter(Boolean), name);
         row.appendChild(label);
       }
       // A filter that cannot be turned on says why, rather than standing greyed out (fourth ux review).
@@ -888,7 +903,7 @@
         nm.id = `${panelId}-name`;
         const state = document.createElement("span");
         state.className = "xbFilterState";
-        pop.append(nm, " ", state);
+        pop.append(...[iconOf(f)].filter(Boolean), nm, " ", state);
         row.classList.add("xbFilterPopBody");
         row.id = panelId;
         row.setAttribute("role", "group");
@@ -934,36 +949,52 @@
       const box = document.createElement("div");
       box.className = "xbFilterAsks";
       box.id = `${uidOf(f)}-asks`;
+      if (f.collapse) {
+        // Folded: a button that opens what the filter asks, as Experience Builder shows such a filter by its name alone.
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "xbFilterMore";
+        more.setAttribute("aria-expanded", "false");
+        more.setAttribute("aria-controls", box.id);
+        more.textContent = t("Show what it asks");
+        box.hidden = true;
+        more.addEventListener("click", () => {
+          const open = box.hidden;
+          box.hidden = !open;
+          more.setAttribute("aria-expanded", String(open));
+          more.textContent = t(open ? "Hide what it asks" : "Show what it asks");
+        });
+        row.appendChild(more);
+      }
       row.appendChild(box);
       toggle.setAttribute("aria-controls", box.id);
       let layer = null;
       try { layer = await Dash.layerFor(X.layerSource(state.model, f.use)); } catch { layer = null; }
       const fields = layer && layer.info && Array.isArray(layer.info.fields) ? layer.info.fields : [];
       const fieldOf = n => fields.find(x => String(x.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
-      const distinct = async field => {
+      const distinct = async (field, narrow = "") => {
         if (!layer) return [];
-        const body = await Dash.api(`${layer.url}/query`, { f: "json", where: layer.definitionExpression || "1=1", outFields: field, returnDistinctValues: true,
+        const where = [layer.definitionExpression, narrow].filter(Boolean).map(x => `(${x})`).join(" AND ") || "1=1";
+        const body = await Dash.api(`${layer.url}/query`, { f: "json", where, outFields: field, returnDistinctValues: true,
           returnGeometry: false, orderByFields: field, resultRecordCount: 500 });
         return (body.features || []).map(ft => { const a = ft.attributes || {}; const k = Object.keys(a)[0]; return k === undefined ? null : a[k]; }).filter(v => v !== null && v !== "");
       };
-      box.innerHTML = (await askControls(f.asks, uidOf(f), fieldOf, distinct)).join("");
-      // What was answered before the widget was drawn again stays.
-      const kept = said[f.index] || {};
-      for (const a of f.asks) {
-        const v = kept[a.key];
-        if (v === undefined) continue;
-        for (const el of box.querySelectorAll(`[data-ask="${a.key}"]`)) {
-          if (el.dataset.end) el.value = (v && v[el.dataset.end]) || "";
-          else if (el.type === "checkbox") el.checked = Array.isArray(v) && v.includes(el.value);
-          else el.value = v;
-        }
-      }
+      // The author's answers are what the controls open with (a day relative to today, so many days); what was answered
+      // before the widget was drawn again stays.
+      const opening = Object.fromEntries(f.asks.map(a => [a.key, X.askOpening(a)]));
+      openings[f.index] = opening;
+      const kept = said[f.index] || opening;
+      box.innerHTML = (await askControls(f.asks, uidOf(f), fieldOf, distinct, kept)).join("");
+      fillAsks(box, f.asks, kept);
+      said[f.index] = answersOf(box, f.asks);
       let wait = 0;
       const answered = () => {
         said[f.index] = answersOf(box, f.asks);
         clearTimeout(wait);
         wait = setTimeout(async () => {
-          const any = Object.values(said[f.index]).some(v => (Array.isArray(v) ? v.length : v && typeof v === "object" ? v.from || v.to : String(v || "").trim()));
+          await recascade(box, f.asks, uidOf(f), fieldOf, distinct);
+          said[f.index] = answersOf(box, f.asks);
+          const any = Object.values(said[f.index]).some(v => (Array.isArray(v) ? v.length : v && typeof v === "object" ? v.from || v.to || String(v.amount || "").trim() : String(v || "").trim()));
           const was = isOn();
           if (any !== was) setOn(any);
           const left = await applyFilters(w);
@@ -989,8 +1020,15 @@
         const reset = b.dataset.filterAct === "reset";
         for (const { f, setOn } of controls) setOn(reset ? f.auto : false);
         if (reset) {
+          // Back to what the experience opened with: the author's answers, where it has them.
           for (const k of Object.keys(said)) delete said[k];
-          for (const el of group.querySelectorAll("[data-ask]")) { if (el.type === "checkbox") el.checked = false; else el.value = ""; }
+          for (const { f } of controls) {
+            const box = group.querySelector(`#${CSS.escape(`${uidOf(f)}-asks`)}`);
+            if (!box || !openings[f.index]) continue;
+            for (const el of box.querySelectorAll("[data-ask]")) { if (el.type === "checkbox") el.checked = false; else if (el.dataset.part !== "unit") el.value = ""; }
+            fillAsks(box, f.asks, openings[f.index]);
+            said[f.index] = answersOf(box, f.asks);
+          }
         }
         const left = await applyFilters(w);
         heard(tn(reset ? "The filters are as they were when the page opened." : "Every filter is off: everything is shown again.") + left);
@@ -1044,8 +1082,9 @@
     const fieldOf = n => fields.find(f => String(f.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
     const idField = info.objectIdField || (fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "OBJECTID";
     const def = layer.definitionExpression ? `(${layer.definitionExpression})` : "";
-    const distinct = async field => {
-      const body = await Dash.api(`${layer.url}/query`, { f: "json", where: layer.definitionExpression || "1=1", outFields: field, returnDistinctValues: true,
+    const distinct = async (field, narrow = "") => {
+      const where = [layer.definitionExpression, narrow].filter(Boolean).map(x => `(${x})`).join(" AND ") || "1=1";
+      const body = await Dash.api(`${layer.url}/query`, { f: "json", where, outFields: field, returnDistinctValues: true,
         returnGeometry: false, orderByFields: field, resultRecordCount: 500 });
       return (body.features || []).map(ft => { const a = ft.attributes || {}; const k = Object.keys(a)[0]; return k === undefined ? null : a[k]; }).filter(v => v !== null && v !== "");
     };
@@ -1066,6 +1105,16 @@
       + `</fieldset>`;
     form.innerHTML = rows.join("") + spatialHtml + `<div class="xbQActions"><button type="submit" class="primary">${h(t("Apply"))}</button>`
       + `<button type="reset">${h(t("Reset"))}</button></div>`;
+    // The author's answers are what the form opens with and goes back to on Reset; a list another answer narrows
+    // (`cascade`) is drawn again as the answers change.
+    const opening = Object.fromEntries(q.asks.map(a => [a.key, X.askOpening(a)]));
+    fillAsks(form, q.asks, opening);
+    let cascading = 0;
+    if (q.asks.some(a => a.cascade)) {
+      const again = () => { clearTimeout(cascading); cascading = setTimeout(() => recascade(form, q.asks, uid, fieldOf, distinct), 300); };
+      form.addEventListener("input", again);
+      form.addEventListener("change", again);
+    }
     let shape = null, drawI = null, drawCtx = null;
     const shapeSays = form.querySelector(".xbQShapeSays");
     const spMap = async () => {
@@ -1332,6 +1381,8 @@
       } catch (err) { says.textContent = t("The query could not be run: {0}", err.message); }
     });
     form.addEventListener("reset", () => {
+      // After the form's own reset has emptied the controls.
+      setTimeout(() => { fillAsks(form, q.asks, opening); if (q.asks.some(a => a.cascade)) recascade(form, q.asks, uid, fieldOf, distinct); }, 0);
       where = null; total = 0; shown = []; geo = {};
       if (sp) { clearShape(); const box = form.querySelector(".xbQShape"); if (box) box.hidden = true; }
       results.innerHTML = ""; results.hidden = true; pager.hidden = true;
@@ -4804,8 +4855,10 @@
    * by what the author wrote, else by the field's alias — a text, a choice of the layer's own values (`distinct`), several
    * of them, or a range. Each carries `data-ask`; `answersOf` reads them back.
    */
-  async function askControls(asks, uid, fieldOf, distinct) {
+  async function askControls(asks, uid, fieldOf, distinct, answers = null) {
     const rows = [];
+    // What the controls open with: the author's answers, or the reader's where they are given (a list narrowed again).
+    const opened = answers || Object.fromEntries(asks.map(a => [a.key, X.askOpening(a)]));
     for (const a of asks) {
       const f = fieldOf(a.field);
       const name = (a.label || f.alias || a.field).replace(/\s*:\s*$/, "");
@@ -4813,33 +4866,82 @@
       const hint = a.hint ? `<span class="xbHint" id="${id}-hint" translate="no"><bdi>${h(a.hint)}</bdi></span>` : "";
       // Each control is described by the hint, not only its group (tenth ux review).
       const described = a.hint ? ` aria-describedby="${id}-hint"` : "";
-      const between = /_IS_BETWEEN$/.test(a.operator);
+      const between = /_IS_(NOT_)?BETWEEN$/.test(a.operator);
       const date = a.operator.startsWith("DATE_");
       const number = a.operator.startsWith("NUMBER_");
+      const relative = /_IN_THE_(LAST|NEXT)$/.test(a.operator);
+      // A date and time picker asks for a moment, a date picker for a day (format §5.3: DATE_TIME_PICKER, 7 of them asking).
+      const dateType = /DATE_TIME/.test(a.editor) ? "datetime-local" : "date";
       const many = /_IS_(ANY|NONE)_OF$/.test(a.operator) || /MULTIPLE/.test(a.editor);
-      const picks = a.values.length ? a.values : /UNIQUE|MULTIPLE|SELECT/.test(a.source + a.editor) && !between
-        ? (await distinct(a.field).catch(() => [])).map(v => ({ value: v, label: String(v) })) : [];
+      const listed = !a.values.length && /UNIQUE|MULTIPLE|SELECT/.test(a.source + a.editor) && !between && !relative;
+      const picks = a.values.length ? a.values : listed
+        ? (await distinct(a.field, X.cascadeWhere(asks, a.key, opened)).catch(() => [])).map(v => ({ value: v, label: String(v) })) : [];
+      const row = listed && a.cascade ? ` data-row="${a.key}" data-cascade="${a.cascade}"` : ` data-row="${a.key}"`;
       let html;
-      if (between) {
-        const type = date ? "date" : "number";
-        html = `<fieldset class="xbQField xbQRange"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
+      if (relative) {
+        // In the last (or next) so many minutes, hours, days, weeks, months or years: a number and its unit.
+        const words = { DATE_OPERATOR_IS_IN_THE_LAST: "In the last", DATE_OPERATOR_IS_NOT_IN_THE_LAST: "Not in the last",
+          DATE_OPERATOR_IS_IN_THE_NEXT: "In the next", DATE_OPERATOR_IS_NOT_IN_THE_NEXT: "Not in the next" }[a.operator] || "In the last";
+        const units = { MINUTE: "Minutes", HOUR: "Hours", DAY: "Days", WEEK: "Weeks", MONTH: "Months", YEAR: "Years" };
+        html = `<fieldset class="xbQField xbQRel"${row}${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
+          + `<label for="${id}">${h(t(words))}</label><span class="xbQRelRow"><input id="${id}" type="number" min="0" step="1" inputmode="numeric" data-ask="${a.key}" data-part="amount" data-name="${h(name)}"${described}>`
+          + `<select data-ask="${a.key}" data-part="unit" aria-label="${h(t("Unit of time"))}">${X.TIME_UNITS.map(u => `<option value="${u}">${h(t(units[u]))}</option>`).join("")}</select></span>${hint}</fieldset>`;
+      } else if (between) {
+        const type = date ? dateType : "number";
+        html = `<fieldset class="xbQField xbQRange"${row}${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
           + `<label>${h(t("From"))} <input type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>`
           + `<label>${h(t("To"))} <input type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>${hint}</fieldset>`;
       } else if (picks.length && many) {
-        html = `<fieldset class="xbQField xbQMany"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend><div class="xbQChecks">`
+        html = `<fieldset class="xbQField xbQMany"${row}${described}><legend translate="no"><bdi>${h(name)}</bdi></legend><div class="xbQChecks">`
           + picks.map(p => `<label><input type="checkbox" data-ask="${a.key}" value="${h(String(p.value))}"> <span translate="no">${h(p.label)}</span></label>`).join("")
           + `</div>${hint}</fieldset>`;
       } else if (picks.length) {
-        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
+        html = `<div class="xbQField"${row}><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
           + `<select id="${id}" data-ask="${a.key}"${described}><option value="">${h(t("Any"))}</option>`
           + picks.map(p => `<option value="${h(String(p.value))}" translate="no">${h(p.label)}</option>`).join("") + `</select>${hint}</div>`;
       } else {
-        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
-          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? "date" : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
+        html = `<div class="xbQField"${row}><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
+          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? dateType : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
       }
       rows.push(html);
     }
     return rows;
+  }
+
+  /** Puts answers (by clause key, as `answersOf` reads them back) into a form's asking controls. */
+  function fillAsks(form, asks, answers) {
+    for (const a of asks) {
+      const v = answers[a.key];
+      if (v === undefined) continue;
+      for (const el of form.querySelectorAll(`[data-ask="${a.key}"]`)) {
+        if (el.dataset.end) el.value = (v && v[el.dataset.end]) || "";
+        else if (el.dataset.part) el.value = (v && v[el.dataset.part]) || (el.dataset.part === "unit" ? "DAY" : "");
+        else if (el.type === "checkbox") el.checked = Array.isArray(v) && v.map(String).includes(el.value);
+        else el.value = Array.isArray(v) ? (v[0] ?? "") : v ?? "";
+      }
+    }
+  }
+
+  /**
+   * Draws again the lists of values that other answers narrow (`cascade`), keeping what is chosen in them where it is
+   * still among the values.
+   */
+  async function recascade(form, asks, uid, fieldOf, distinct) {
+    const answers = answersOf(form, asks);
+    for (const a of asks) {
+      const old = form.querySelector(`[data-row="${a.key}"][data-cascade]`);
+      if (!old) continue;
+      const where = X.cascadeWhere(asks, a.key, answers);
+      if ((old.dataset.where || "") === where) continue;
+      const [html] = await askControls([a], uid, fieldOf, (field, w) => distinct(field, where), { [a.key]: answers[a.key] });
+      const tmp = document.createElement("div");
+      tmp.innerHTML = html;
+      const row = tmp.firstElementChild;
+      if (!row) continue;
+      row.dataset.where = where;
+      old.replaceWith(row);
+      fillAsks(form, [a], { [a.key]: answers[a.key] });
+    }
   }
 
   /** The answers in a form's asking controls, by clause key: a text, a list (several), or `{ from, to }` (a range). */
@@ -4848,6 +4950,7 @@
     for (const a of asks) {
       const els = [...form.querySelectorAll(`[data-ask="${a.key}"]`)];
       if (els.some(e => e.dataset.end)) out[a.key] = { from: (els.find(e => e.dataset.end === "from") || {}).value, to: (els.find(e => e.dataset.end === "to") || {}).value };
+      else if (els.some(e => e.dataset.part)) out[a.key] = { amount: (els.find(e => e.dataset.part === "amount") || {}).value, unit: (els.find(e => e.dataset.part === "unit") || {}).value };
       else if (els.some(e => e.type === "checkbox")) out[a.key] = els.filter(e => e.checked).map(e => e.value);
       else out[a.key] = els[0] ? els[0].value : "";
     }
