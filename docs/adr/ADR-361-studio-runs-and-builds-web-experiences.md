@@ -1308,6 +1308,18 @@ read in §4, and grows as each widget is built.
     mark written twice between threes of digits is grouping in either — and whenever the reading differs from
     what was typed it says what was stored: *“1,250” was read as 1250.*
 
+    **The eighteenth ux review (2026-12-22, of baf2cc54) passed the panel, its closing and the reading of numbers
+    in all three languages, and sent back what the seventeenth's fix did to the service facts:** a span for each
+    count sat in a flex line whose gap stood around the comma, and Arabic got a Latin comma. The counts are now one
+    text again, made in the reader's language and joined as that language joins a list — *3 layers and 1 group*,
+    *3 katman ve 1 grup* — as the reason to unpublish already was. The builder's distance takes Arabic-Indic and
+    Persian digits and their decimal and grouping signs; it says what a number was read as only where a mark was
+    read otherwise than the page's language writes it (not *12.50* read as 12.5), and a reading that needs no word
+    clears the last one, which had named a value no longer stored. What the review found on the Services page that
+    this branch did not cause — the table 676 px wide at desktop width, status words and some labels with no key,
+    an attribute that took an English tail as a value, the Arabic dual after نشر — is
+    [D-652](../architecture-debt.md).
+
     **Step 23, built 2026-12-22 — the Filter's `POPPER` arrangement, and the builder's arrangement and trigger.**
     742 Filter widgets in the survey say `arrangeType: POPPER`, a button for each filter that opens what it asks.
     Each filter is now a button with its name, which says *On* while the filter is on; it opens the filter's switch or

@@ -18807,11 +18807,7 @@ async function loadServices() {
           ? `No service in any folder matches <b>${h(serviceFilter)}</b>.`
           : `No service here is ${h([typePick, statusWords[statusPick]].filter(Boolean).join(" and "))}.`}</td></tr>`
     : onPage.map(r => {
-      const heldParts = [
-        r.layers ? `${r.layers} layer${r.layers === 1 ? "" : "s"}` : "",
-        r.groups ? `${r.groups} group${r.groups === 1 ? "" : "s"}` : "",
-      ].filter(Boolean);
-      // Said in the reader's language before it goes into the sentence, so the sentence around it is translated
+      // Said in the reader's language before it goes into the facts and the sentence, so the sentence around it is translated
       // with these kept whole, and joined as that language joins a list (ux review 17).
       const say = (key, n) => typeof GraticulaI18n !== "undefined" && GraticulaI18n.t
         ? GraticulaI18n.t(key, n, n === 1 ? "" : "s") : key.replace("{0}", n).replace("{1}", n === 1 ? "" : "s");
@@ -18846,10 +18842,10 @@ async function loadServices() {
         `<span class="dup">${icon(r.folder ? "folder" : "root")}${h(r.folder || "Site (root)")}</span>`,
         sharingFact,
         r.owner ? `<span><span class="sr-only">Owner </span>${h(r.owner)}</span>` : "",
-        // Each count is its own text, so each is translated as a whole: joined, "3 layers, 1 group" was read as
-        // "{0} layer{1}, {2}" and the group was left English (ux review 17).
-        r.system ? "" : `<span>${r.kind === "ImageServer" ? "1 image" : heldParts.length
-          ? heldParts.map(x => `<span>${x}</span>`).join(", ") : "empty"}</span>`,
+        // The counts are said in the reader's language and joined as that language joins a list, in one text: as
+        // "3 layers, 1 group" the group was left English (ux review 17), and as a span each the line's flex gap
+        // stood around the comma (ux review 18).
+        r.system ? "" : `<span>${r.kind === "ImageServer" ? "1 image" : held || "empty"}</span>`,
       ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
       // <b>No disabled destructive button, and no reason kept in a tooltip</b> (UX sweep 2026-10-19, findings 2 and 3).

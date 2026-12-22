@@ -2295,16 +2295,23 @@
     // language's decimal mark, or grouping where it is the other mark before three digits ("1,250" in English,
     // "1.250" in Turkish), else a decimal mark still, as an author who types "12,5" means (ux reviews 16 and 17).
     // What it was read as is said wherever it reads differently from what was typed.
+    // Arabic-Indic and Persian digits are digits, and their decimal and grouping signs are marks (ux review 18).
+    // `reread` says whether a mark was read as other than the language writes it — grouping dropped, or another
+    // language's decimal mark taken — which is what is worth saying; "12.50" read as 12.5 is not (ux review 18).
+    let reread = false;
     const typed = text => {
-      let v = String(text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "");
+      let v = String(text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "")
+        .replace(/[\u0660-\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, ch => String(ch.charCodeAt(0) - 0x06F0));
       const dec = /[,.]/.exec((1.5).toLocaleString(document.documentElement.lang || undefined));
       const mark = dec ? dec[0] : ".", other = mark === "." ? "," : ".";
+      v = v.replace(/\u066B/g, mark).replace(/\u066C/g, "");
       const c = v.lastIndexOf(","), d = v.lastIndexOf(".");
       const grouped = m => new RegExp(`^-?\\d{1,3}(\\${m}\\d{3}){2,}$`).test(v);
+      reread = true;
       if (c >= 0 && d >= 0) v = c > d ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
       else if (grouped(",") || grouped(".")) v = v.replace(/[,.]/g, "");
       else if (v.includes(other) && new RegExp(`^-?\\d{1,3}(\\${other}\\d{3})+$`).test(v)) v = v.split(other).join("");
-      else v = v.replace(/,/g, ".");
+      else { reread = v.includes(other); v = v.replace(/,/g, "."); }
       if ((v.match(/\./g) || []).length > 1) return NaN;
       return v === "" ? NaN : Number(v);
     };
@@ -2320,7 +2327,10 @@
         else {
           const was = el.value.trim();
           el.value = shown;
-          if (was !== "" && was.replace(/\s/g, "") !== shown) tell(t("“{0}” was read as {1}.", was, shown));
+          // Said only where a mark was read otherwise; a reading that needs no word clears an earlier one, which
+          // named a value no longer stored (ux review 18).
+          if (was !== "" && reread && was.replace(/\s/g, "") !== shown) tell(t("“{0}” was read as {1}.", was, shown));
+          else if ($("xbBarSays").textContent) tell("");
         }
         return n;
       }
