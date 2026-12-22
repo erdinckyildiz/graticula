@@ -1686,18 +1686,24 @@
     const styleOf = f => {
       const ink = f.get("colour") || "#00796b";
       const kind = f.get("kind");
+      // A placed text is drawn on a layer of its own that is never thinned (textStyle); here it is a clear box that
+      // keeps the measurements off it (ux review 7, D10).
       if (kind === "text") {
         return new ol.style.Style({ text: new ol.style.Text({ text: f.get("text") || "", font: ["600", Math.max(14, o.label.size + 2) + "px", FONT].join(" "),
-          fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }), overflow: true }) });
+          fill: new ol.style.Fill({ color: "rgba(0,0,0,0)" }), overflow: true }) });
       }
       const label = measured(f);
       return new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink, width: 2 }), fill: new ol.style.Fill({ color: fillOf(ink) }),
-        image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
+        image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }), declutterMode: "none" }),
         text: label ? new ol.style.Text({ text: label, font: o.label.size + "px " + FONT, fill: new ol.style.Fill({ color: o.label.colour }),
           stroke: o.label.haloSize ? new ol.style.Stroke({ color: o.label.halo, width: o.label.haloSize * 2 }) : undefined,
           offsetY: f.getGeometry().getType() === "Point" ? -16 : 0, overflow: true }) : undefined });
     };
     const markStyle = new ol.style.Style({ image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: "#00796b" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+    const textStyle = f => f.get("kind") !== "text" ? null : new ol.style.Style({ text: new ol.style.Text({ text: f.get("text") || "",
+      font: ["600", Math.max(14, o.label.size + 2) + "px", FONT].join(" "), fill: new ol.style.Fill({ color: f.get("colour") || "#00796b" }),
+      stroke: new ol.style.Stroke({ color: "#fff", width: 3 }), overflow: true }) });
+    ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 60, style: textStyle, declutter: false }));
     ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 61, style: styleOf, declutter: true }));
     ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: markStyle }));
     const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
@@ -1714,7 +1720,7 @@
     const textWhy = textRow.querySelector(".xbFieldError");
     // The centre's mark is shown only while the keys can use it: with the focus on the map or on its buttons, so it
     // does not sit on the labels of what a pointer drew (ux review 6, D7).
-    const showCross = () => { cross.hidden = !draw || !(target.contains(document.activeElement) || keys.contains(document.activeElement)); };
+    const showCross = () => { cross.hidden = !draw || !(target.contains(document.activeElement) || (keys.contains(document.activeElement) && (sketch || first))); };
     const later = () => setTimeout(showCross, 0);
     target.addEventListener("focusin", later); target.addEventListener("focusout", later);
     // What the centre button does, by the tool and by how far the shape has got.
@@ -1759,6 +1765,7 @@
       if (kind === "text") f.set("text", textIn.value.trim());
       source.addFeature(f);
       undone.length = 0;
+      setTimeout(showCross, 0);
       const text = measured(f);
       says.textContent = kind === "text" ? t("Text placed. Drawings on the map: {0}.", count())
         : text ? t("Drawn: {0}. Drawings on the map: {1}.", text, count()) : t("Drawn. Drawings on the map: {0}.", count());
@@ -1946,7 +1953,8 @@
           ${o.tools.includes("point") ? `<button type="button" data-near="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>` : ""}
           ${o.tools.includes("polyline") ? `<button type="button" data-near="line" aria-pressed="false" aria-keyshortcuts="Enter Shift+Enter Escape">${h(t("Draw a line on the map"))}</button>` : ""}
           ${o.tools.includes("polygon") ? `<button type="button" data-near="polygon" aria-pressed="false" aria-keyshortcuts="Enter Shift+Enter Escape">${h(t("Draw an area on the map"))}</button>` : ""}
-          ${o.tools.includes("point") ? `<button type="button" data-near="centre">${h(t("Use the map's centre"))}</button>` : ""}</div>`
+          ${o.tools.includes("point") ? `<button type="button" data-near="centre">${h(t("Use the map's centre"))}</button>` : ""}
+          <button type="button" class="xbNearFinish" hidden>${h(t("Finish"))}</button></div>`
       + (o.address ? `<form class="xbNearAddr" hidden novalidate><label for="${uid}-a">${h(t("Search from an address"))}</label>
           <span class="xbNearAddrRow"><input type="text" id="${uid}-a" dir="auto" autocomplete="street-address"><button type="submit">${h(t("Search"))}</button></span>
           <p class="xbNearError" id="${uid}-ae" hidden></p></form>` : "")
@@ -2133,7 +2141,8 @@
             b.append(nm);
             if (around && l.approx) {
               const sep = document.createElement("span"); sep.className = "xbSr"; sep.textContent = ",";
-              const d = document.createElement("span"); d.className = "xbNearDistance"; d.textContent = lengthText(r.distance, dist.unit);
+              const d = document.createElement("span"); d.className = "xbNearDistance";
+              d.textContent = where.shape && !(r.distance > 0) ? t("inside the shape") : lengthText(r.distance, dist.unit);
               b.append(sep, " ", d);
             }
             li2.append(b);
@@ -2145,7 +2154,7 @@
         const grouped = (groups, level) => {
           const frag = document.createDocumentFragment();
           for (const g of groups) {
-            const head = document.createElement(level === 0 ? "h4" : "h5");
+            const head = document.createElement(`h${Math.min(6, (o.heading ? 4 : 3) + level)}`);
             head.className = "xbNearGroup";
             const name = document.createElement("span");
             if (g.label === null) name.textContent = t("No value");
@@ -2183,9 +2192,21 @@
       say(parts);
     };
     let picking = null, sketching = null;
+    const finish = wrap.querySelector(".xbNearFinish");
+    finish.addEventListener("click", () => { if (sketching) sketching.draw.finishDrawing(); });
+    // The map's centre marked while the keys draw (ux review 7, N2), as Draw marks it.
+    const mapEl = ctx.map.getTargetElement();
+    let cross = mapEl.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); mapEl.appendChild(cross); }
+    const showCross = () => { cross.hidden = !sketching || !(mapEl.contains(document.activeElement) || finish.contains(document.activeElement)); };
+    mapEl.addEventListener("focusin", () => setTimeout(showCross, 0)); mapEl.addEventListener("focusout", () => setTimeout(showCross, 0));
     const stopPick = () => {
       if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking && !sketching) ctx.claimed = false; }, 0); }
-      if (sketching) { ctx.map.removeInteraction(sketching.draw); sketching = null; setTimeout(() => { if (!picking && !sketching) ctx.claimed = false; }, 400); }
+      if (sketching) {
+        if (finish.contains(document.activeElement)) wrap.querySelector(`[data-near="${sketching.kind}"]`)?.focus();
+        ctx.map.removeInteraction(sketching.draw); sketching = null; setTimeout(() => { if (!picking && !sketching) ctx.claimed = false; }, 400);
+      }
+      finish.hidden = true; showCross();
       for (const b of wrap.querySelectorAll('[data-near="pick"], [data-near="line"], [data-near="polygon"]')) b.setAttribute("aria-pressed", "false");
       ctx.map.getTargetElement().style.cursor = "";
     };
@@ -2196,7 +2217,19 @@
       const b = wrap.querySelector(`[data-near="${kind}"]`);
       b.setAttribute("aria-pressed", "true");
       const draw = new ol.interaction.Draw({ type: kind === "line" ? "LineString" : "Polygon" });
-      sketching = { kind, draw, points: 0 };
+      sketching = { kind, draw, points: 0, byKey: false };
+      const coarse = window.matchMedia("(pointer:coarse)").matches;
+      // Each point a click or a tap adds is said, as the keys' are (ux review 7, N1).
+      draw.on("drawstart", ev => {
+        const g = ev.feature.getGeometry(), mine = sketching;
+        g.on("change", () => {
+          if (!mine || mine !== sketching || mine.byKey) return;
+          const c = g.getCoordinates();
+          const n = kind === "polygon" ? Math.max(0, (c[0] || []).length - 2) : Math.max(0, c.length - 1);
+          if (n > mine.points) { mine.points = n; says.textContent = t(coarse ? "Point {0} added. Tap Finish to end." : "Point {0} added. Double-click, or press Finish, to end.", n); }
+          else if (n < mine.points) mine.points = n;
+        });
+      });
       draw.on("drawend", ev => {
         const g = ev.feature.getGeometry();
         stopPick();
@@ -2210,7 +2243,10 @@
       });
       ctx.map.addInteraction(draw);
       ctx.claimed = true;
-      says.textContent = t(kind === "line" ? "Click on the map to add the line's points and double-click to finish; or press Enter on the map to add its centre, and Shift+Enter to finish."
+      finish.hidden = false;
+      showCross();
+      says.textContent = t(coarse ? "Tap the map to add points, then tap Finish."
+        : kind === "line" ? "Click on the map to add the line's points and double-click to finish; or press Enter on the map to add its centre, and Shift+Enter to finish."
         : "Click on the map to add the area's corners and double-click to finish; or press Enter on the map to add its centre, and Shift+Enter to finish.");
     };
     // An address, looked up with the organisation's geocoder; the field is shown only where there is one.
@@ -2280,7 +2316,8 @@
       } else if (e.key === "Enter" && sketching) {
         e.preventDefault();
         if (e.shiftKey) { sketching.draw.finishDrawing(); return; }
-        sketching.draw.appendCoordinates([view.getCenter()]);
+        sketching.byKey = true;
+        try { sketching.draw.appendCoordinates([view.getCenter()]); } finally { if (sketching) sketching.byKey = false; }
         sketching.points += 1;
         says.textContent = t("Point {0} added. Press Shift+Enter on the map to finish.", sketching.points);
       } else if (e.key === "Enter") { e.preventDefault(); stopPick(); search({ point: view.getCenter() }); }
@@ -4418,7 +4455,7 @@
       if (!o.sources.length) return { hits: places(text), failed: 0, unanswered: 0 };
       const hits = [];
       // `unanswered`: a geocoder source the organisation has none to answer.
-      let failed = 0, unanswered = 0;
+      let failed = 0, unanswered = 0, more = false;
       for (const s of o.sources) {
         try {
           if (s.kind === "layer") {
@@ -4429,8 +4466,9 @@
             const shown = s.display.length ? s.display : s.fields;
             const body = await Dash.api(`${layer.url}/query`, { f: "json", where: def ? `(${def}) AND (${where})` : where,
               outFields: [...new Set([...shown, ...s.fields].map(f => f.name))].join(","), returnGeometry: true, outSR: "4326",
-              resultRecordCount: o.suggestions, ...(s.inExtent ? inView() : {}) });
+              resultRecordCount: o.suggestions + 1, ...(s.inExtent ? inView() : {}) });
             const from = s.label || (layer.info && layer.info.name) || "";
+            if ((body.features || []).length > o.suggestions) more = true;
             for (const ft of (body.features || []).slice(0, o.suggestions)) {
               const at = middle(ft.geometry), a = ft.attributes || {};
               if (!at) continue;
@@ -4441,8 +4479,9 @@
           } else {
             const url = X.geocoderUrl((await helpersOf()).geocode, location.origin);
             if (!url) { unanswered += 1; continue; }
-            const body = await Dash.api(`${url}/findAddressCandidates`, { f: "json", SingleLine: text, outSR: "4326", maxLocations: o.suggestions,
+            const body = await Dash.api(`${url}/findAddressCandidates`, { f: "json", SingleLine: text, outSR: "4326", maxLocations: o.suggestions + 1,
               ...(s.inExtent ? { searchExtent: inView().geometry } : {}) });
+            if ((body.candidates || []).length > o.suggestions) more = true;
             for (const c of (body.candidates || []).slice(0, o.suggestions)) {
               const at = c.location || {};
               if (Number.isFinite(at.x) && Number.isFinite(at.y)) hits.push({ x: at.x, y: at.y, name: String(c.address || text), layer: s.label || "" });
@@ -4450,7 +4489,7 @@
           }
         } catch { failed += 1; }
       }
-      return { hits, failed, unanswered };
+      return { hits, failed, unanswered, more };
     };
     const resolve = async i => {
       const s = stops[i];
@@ -4459,8 +4498,8 @@
       if (!text) { refuse(i, about(i, "Enter the start, or choose it on the map.", "Enter the destination, or choose it on the map.", "Enter stop no. {0}, or choose it on the map.")); return false; }
       const c = X.parseCoordinate(text);
       if (c) { stops[i] = { text, point: { x: c[1], y: c[0], name: "" } }; return true; }
-      const { hits, failed, unanswered } = await lookup(text);
-      if (hits.length === 1) { stops[i] = { text, point: hits[0] }; return true; }
+      const { hits, failed, unanswered, more } = await lookup(text);
+      if (hits.length === 1 && !more) { stops[i] = { text, point: hits[0] }; return true; }
       if (!hits.length && unanswered && unanswered + failed === o.sources.length) { refuse(i, t("This organization has no address search yet. Type a coordinate, or choose the place on the map.")); return false; }
       if (!hits.length && failed && failed + unanswered === o.sources.length) { refuse(i, t("{0} could not be looked up just now. Type a coordinate, or choose the place on the map.", text)); return false; }
       if (!hits.length) {
@@ -4480,7 +4519,9 @@
           b.textContent = hp.layer ? `${hp.name} · ${hp.layer}` : hp.name;
           b.addEventListener("click", () => { stops[i] = { text: hp.name, point: hp }; draw(); list.children[i].querySelector("input").focus(); say(about(i, "The start is set.", "The destination is set.", "Stop no. {0} is set.")); });
           return b;
-        }));
+        }),
+        // More match than the widget offers: said, with how to narrow them (ux review 7, R3).
+        ...(more ? [Object.assign(document.createElement("span"), { className: "xbHint", textContent: t("More places match: type more of the name.") })] : []));
       box.hidden = false;
       return null;
     };
@@ -4544,7 +4585,10 @@
       if (!r || !r.paths.length) { say(t("No route was found between these stops."), t("A stop may be too far from a street: move it closer to one, or choose it on the map.")); return; }
       const line = new ol.Feature(new ol.geom.MultiLineString(r.paths).transform("EPSG:4326", proj));
       routeLayer.addFeature(line);
-      view.fit(line.getGeometry().getExtent(), { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
+      // The route and its stops: a stop away from the street stays in view (ux review 7, R4).
+      const seen = ol.extent.clone(line.getGeometry().getExtent());
+      for (const s of stops) if (s && s.point) ol.extent.extendCoordinate(seen, ol.proj.transform([s.point.x, s.point.y], "EPSG:4326", proj));
+      view.fit(seen, { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
       for (const [i, step] of r.steps.entries()) {
         const li = document.createElement("li");
         const b = document.createElement("button");
@@ -6615,7 +6659,7 @@
           list.appendChild(li);
         }
         main.appendChild(list);
-      } else main.appendChild(drawLayout(X.widgetLayout(holder, state.held.slot, "LARGE", "LARGE"), document.createElement("div"), holder));
+      } else main.appendChild(drawLayout(X.widgetLayout(holder, state.held.slot, state.held.size || "LARGE", "LARGE"), document.createElement("div"), holder));
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
       return;

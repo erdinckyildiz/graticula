@@ -3307,6 +3307,113 @@
     return gone;
   }
 
+  /**
+   * What a container holds, given a layout of its own at a screen size (ADR-361 §5.35 step 17): a copy of the layout
+   * that size follows now. 51,559 of the survey's 139,600 container layouts have a phone layout of their own. Returns
+   * its id, or the one it already had.
+   */
+  function ownWidgetLayout(raw, widgetId, slot, size) {
+    const w = raw.widgets && raw.widgets[widgetId];
+    if (!isObject(w) || !isObject(w.layouts) || !isObject(w.layouts[slot]) || !SIZES.includes(size)) return null;
+    const sizes = w.layouts[slot];
+    if (sizes[size]) return sizes[size];
+    const from = layoutFor(sizes, size);
+    const source = from && raw.layouts[from];
+    const id = nextId(raw.layouts, "layout");
+    raw.layouts[id] = source ? JSON.parse(JSON.stringify(source)) : { type: "FIXED", content: {}, order: [] };
+    sizes[size] = id;
+    return id;
+  }
+
+  /**
+   * A container's layout at a size made to follow the larger one again: the size's layout gone, and every widget that
+   * was placed only there with it, as `followLayout` does for a page. Returns the ids of the widgets removed.
+   */
+  function followWidgetLayout(raw, widgetId, slot, size) {
+    const w = raw.widgets && raw.widgets[widgetId];
+    const sizes = isObject(w) && isObject(w.layouts) ? w.layouts[slot] : null;
+    if (!isObject(sizes) || size === "LARGE" || !sizes[size]) return [];
+    const id = sizes[size];
+    const held = elements(raw.layouts[id]).map(el => el.widgetId).filter(Boolean);
+    delete sizes[size];
+    delete raw.layouts[id];
+    const placed = new Set();
+    for (const l of Object.values(raw.layouts)) for (const el of elements(l)) if (el.widgetId) placed.add(el.widgetId);
+    const gone = held.filter(x => !placed.has(x));
+    for (const x of gone) delete raw.widgets[x];
+    return gone;
+  }
+
+  /**
+   * A widget or a section taken out of one layout only (ADR-361 §5.35 step 16): a page's phone layout without what
+   * its large one shows, as 4,296 of the survey's 5,107 phone layouts are. A grid keeps the place, empty, as Remove
+   * does. Returns whether anything was taken out.
+   */
+  function removeFromLayout(layout, id) {
+    if (!isObject(layout) || !isObject(layout.content)) return false;
+    let taken = false;
+    for (const [k, el] of Object.entries(layout.content)) {
+      if (!isObject(el) || (el.widgetId !== id && el.sectionId !== id)) continue;
+      taken = true;
+      if (layout.type === "GRID") { delete el.widgetId; delete el.sectionId; delete el.type; el.isPending = true; continue; }
+      delete layout.content[k];
+      if (Array.isArray(layout.order)) layout.order = layout.order.filter(x => x !== k);
+    }
+    return taken;
+  }
+
+  /** Whether a widget or a section is placed in any layout of the experience. */
+  function isPlaced(raw, id) {
+    return Object.values(isObject(raw.layouts) ? raw.layouts : {}).some(l => elements(l).some(el => el.widgetId === id || el.sectionId === id));
+  }
+
+  /**
+   * What a page shows at another of its sizes and not at this one, where this one has a layout of its own: what *Put
+   * back* offers. Each once, from the first size that shows it, large first; empty where the size follows another.
+   */
+  function missingAt(raw, pageId, size) {
+    const p = raw.pages && raw.pages[pageId];
+    const own = isObject(p) && isObject(p.layout) ? p.layout[size] : null;
+    if (!own || !isObject(raw.layouts[own])) return [];
+    const here = new Set(elements(raw.layouts[own]).map(el => el.widgetId || el.sectionId).filter(Boolean));
+    const out = [];
+    for (const s of SIZES) {
+      const lid = p.layout[s];
+      if (!lid || lid === own) continue;
+      for (const el of elements(raw.layouts[lid])) {
+        const id = el.widgetId || el.sectionId;
+        if (!id || here.has(id) || out.some(x => x.id === id)) continue;
+        if (!(raw.widgets && raw.widgets[id]) && !(raw.sections && raw.sections[id])) continue;
+        out.push({ id, from: lid });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * One of `missingAt`'s put back at this size: where it is at the size it came from when both layouts are FIXED,
+   * otherwise where this layout puts what is added. Returns the element's key, or null.
+   */
+  function putBack(raw, pageId, size, id) {
+    const p = raw.pages && raw.pages[pageId];
+    const hit = missingAt(raw, pageId, size).find(x => x.id === id);
+    if (!hit) return null;
+    const layout = raw.layouts[p.layout[size]];
+    const source = raw.layouts[hit.from];
+    const was = Object.values(source.content || {}).find(el => isObject(el) && (el.widgetId === id || el.sectionId === id));
+    const ref = { type: was && was.type ? was.type : raw.sections && raw.sections[id] ? "SECTION" : "WIDGET", ...(raw.sections && raw.sections[id] ? { sectionId: id } : { widgetId: id }) };
+    if (layout.type && layout.type !== "FIXED") return placeIn(layout, ref);
+    layout.content = isObject(layout.content) ? layout.content : {};
+    layout.order = Array.isArray(layout.order) ? layout.order : [];
+    const key = nextKey(layout);
+    let el;
+    if ((!source.type || source.type === "FIXED") && was && isObject(was.bbox)) el = JSON.parse(JSON.stringify(was));
+    else { el = ref; const spot = freeSpot(layout, 30, 20); placeAt(el, { l: Math.min(spot.l, 70), t: Math.min(spot.t, 80), w: 30, h: 20 }); }
+    layout.content[key] = el;
+    layout.order.push(key);
+    return key;
+  }
+
   // ------------------------------------------------------------------------------------------- sections and views
 
   /** A section's views in their order, the ones the experience holds (format §3.2). */
@@ -3704,7 +3811,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, dialogSize, ownLayout, followLayout,
+    addPage, addDialog, dialogSize, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,

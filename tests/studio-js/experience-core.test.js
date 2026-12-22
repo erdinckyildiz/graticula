@@ -343,6 +343,57 @@ test("a page and a window are added as the format writes them, each with its own
   assert.deepEqual(X.dialogSize({}, "LARGE"), { width: "480px", height: "360px", position: "MIDDLE_CENTER" });
 });
 
+test("what a container holds gets a layout of its own at a size, and follows the larger one again", () => {
+  const raw = X.blank();
+  raw.widgets.row = { id: "row", uri: "widgets/layout/row/", layouts: { DEFAULT: { LARGE: "layout_9" } } };
+  raw.widgets.a = { id: "a", uri: "widgets/common/text/" };
+  raw.layouts.layout_9 = { type: "ROW", content: { 0: { type: "WIDGET", widgetId: "a" } }, order: ["0"] };
+  assert.equal(X.ownWidgetLayout(raw, "row", "NONE", "SMALL"), null, "no such slot");
+  const small = X.ownWidgetLayout(raw, "row", "DEFAULT", "SMALL");
+  assert.equal(raw.widgets.row.layouts.DEFAULT.SMALL, small);
+  assert.deepEqual(raw.layouts[small], raw.layouts.layout_9, "a copy of the large one");
+  assert.notEqual(raw.layouts[small], raw.layouts.layout_9);
+  assert.equal(X.ownWidgetLayout(raw, "row", "DEFAULT", "SMALL"), small, "asked again, the same");
+  assert.equal(X.widgetLayout(raw.widgets.row, "DEFAULT", "SMALL", "LARGE"), small, "the reader draws it on a phone");
+  assert.equal(X.widgetLayout(raw.widgets.row, "DEFAULT", "MEDIUM", "LARGE"), "layout_9", "a medium screen still follows the large");
+  raw.widgets.b = { id: "b", uri: "widgets/common/text/" };
+  raw.layouts[small].content[1] = { type: "WIDGET", widgetId: "b" };
+  assert.deepEqual(X.followWidgetLayout(raw, "row", "DEFAULT", "SMALL"), ["b"], "what was only on the phone goes");
+  assert.equal(raw.widgets.row.layouts.DEFAULT.SMALL, undefined);
+  assert.equal(raw.layouts[small], undefined);
+  assert.ok(raw.widgets.a);
+  assert.deepEqual(X.followWidgetLayout(raw, "row", "DEFAULT", "LARGE"), [], "the large layout is never removed");
+});
+
+test("a widget is removed at one size and put back there, where it was at the size it came from", () => {
+  const raw = X.blank();
+  raw.widgets.widget_0 = { id: "widget_0", uri: "widgets/common/text/" };
+  raw.widgets.widget_1 = { id: "widget_1", uri: "widgets/common/text/" };
+  raw.layouts.layout_0.content = { 0: { type: "WIDGET", widgetId: "widget_0", bbox: { left: "10%", top: "10%", width: "20%", height: "20%" } },
+    1: { type: "WIDGET", widgetId: "widget_1", bbox: { left: "40%", top: "10%", width: "20%", height: "20%" } } };
+  raw.layouts.layout_0.order = ["0", "1"];
+  assert.deepEqual(X.missingAt(raw, "page_0", "SMALL"), [], "a size that follows another misses nothing");
+  const small = X.ownLayout(raw, "page_0", "SMALL");
+  assert.equal(X.removeFromLayout(raw.layouts[small], "widget_1"), true);
+  assert.equal(X.removeFromLayout(raw.layouts[small], "widget_1"), false, "once only");
+  assert.deepEqual(raw.layouts[small].order, ["0"]);
+  assert.ok(X.isPlaced(raw, "widget_1"), "still on the large layout");
+  assert.deepEqual(X.missingAt(raw, "page_0", "SMALL"), [{ id: "widget_1", from: "layout_0" }]);
+  const key = X.putBack(raw, "page_0", "SMALL", "widget_1");
+  assert.ok(key);
+  assert.deepEqual(raw.layouts[small].content[key].bbox, { left: "40%", top: "10%", width: "20%", height: "20%" }, "where it was on the large layout");
+  assert.equal(raw.layouts[small].order.at(-1), key);
+  assert.deepEqual(X.missingAt(raw, "page_0", "SMALL"), []);
+  assert.equal(X.putBack(raw, "page_0", "SMALL", "widget_1"), null, "nothing to put back twice");
+  // Out of every layout, it is placed nowhere.
+  X.removeFromLayout(raw.layouts[small], "widget_1"); X.removeFromLayout(raw.layouts.layout_0, "widget_1");
+  assert.equal(X.isPlaced(raw, "widget_1"), false);
+  // A grid keeps the place, empty.
+  const grid = { type: "GRID", content: { a: { type: "WIDGET", widgetId: "widget_0", gridType: 3 } } };
+  X.removeFromLayout(grid, "widget_0");
+  assert.deepEqual(grid.content.a, { gridType: 3, isPending: true });
+});
+
 test("a size given its own layout copies the one it followed; following again removes what was placed only there", () => {
   const raw = X.blank();
   raw.widgets.widget_0 = { id: "widget_0", uri: "widgets/common/text/" };

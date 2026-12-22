@@ -201,9 +201,9 @@ read in §4, and grows as each widget is built.
     page's `layout[<size>]`, the same widgets where they were. From then on the size is placed on its own: a move there
     moves nothing at another size, and a widget added there is placed only there *(INFERRED (r): Portal's builder was not
     watched doing either)*. *Follow the larger layout again* removes the size's layout and every widget placed only in
-    it. Removing a widget removes it at every size. **Not done:** a layout of its own for a widget that holds others (a
-    row, a column, a sidebar, which keep their large layout at every size), a window's sizes, and putting back at one
-    size a widget removed there only — the builder has no *remove at this size*.
+    it. Removing a widget removes it at every size. **Not done:** ~~a layout of its own for a widget that holds others (a
+    row, a column, a sidebar, which keep their large layout at every size)~~ *(built 2026-12-22, §5.35 step 17)*, a window's sizes, and ~~putting back at one
+    size a widget removed there only — the builder has no *remove at this size*~~ *(built 2026-12-22, §5.35 step 16)*.
 15. **Sections, views and the navigator.** *(Added 2026-12-17, the first of the widgets the owner asked for that night:
     *"eksik bileşenleri de koymaya başla"*, in the order of how many templates use them — format §5.) A section is a
     place on a page that shows one of its views, each a layout of its own (format §3.2). The reader's page draws every
@@ -1122,6 +1122,39 @@ read in §4, and grows as each widget is built.
     are thinned, and the centre's mark shows only while the keys can use it. A length's unit is in the page's language,
     as an area's was, and Arabic counts the drawings in one phrase. The same night's own check of Near Me found that
     an area drawn anticlockwise was refused by the server as a hole: rings are now sent shell first, clockwise.
+
+    **The seventh ux round** passed Near Me and sent Draw and Directions back. Thinning Draw's labels had hidden whole
+    drawings — a point's mark, a placed text — under one another: only the measurements are thinned now, and a placed
+    text is drawn on a layer that never is. Arabic called an acre a feddan, a different unit, in every list that offers
+    acres; it is an acre now. The centre's mark no longer stays on a finished shape. Directions' first field had been
+    squeezed to 18 px on a narrow phone by its two buttons, which now wrap under it, and its controls are 44 px on a
+    touch screen. Where more places match than the widget offers, the reader is told to type more of the name, and the
+    map fits the stops as well as the route. Near Me's minor findings were taken too: a Finish button and a touch
+    screen's words for a line or an area, each point a click adds said, the centre marked while the keys draw, a
+    record inside the shape said to be *inside the shape* rather than *0 km*, and group headings one level under the
+    widget's own. Declined: fixed decimals for Near Me's distances, which follow the unit's own rule everywhere else.
+
+    **Step 16, built 2026-12-22 — a widget removed at one size, and put back.** Of the survey's 5,107 pages with a
+    phone layout of their own (3,070 experiences), 4,296 leave out something their large layout shows, and 4,463 show
+    something only on the phone. Studio could do the second and not the first. Where the size being edited has a
+    layout of its own and another layout also holds the widget, its settings now offer *Remove at this size* beside
+    *Remove at every size*; the canvas's Remove and the Delete key take the first, the one that loses nothing. The
+    widget stays in the experience and at the other sizes. The page's settings at that size list what another of its
+    sizes shows and this one does not, and *Put back at this size* places it where it is at the size it came from, or
+    where this layout puts what is added when either layout is not free-form. The same survey counts what is still
+    not built here: 1,658 of the 5,033 windows have a phone size, which the builder edits at the large size only,
+    while the reader already draws it.
+
+    **Step 17, built 2026-12-22 — what a container holds, at a size of its own.** 51,559 of the survey's 139,600
+    layouts held by containers — those of rows (10,194), columns (9,910), cards (6,898), sidebars (5,664), fixed
+    panels (5,070), lists and others — have a phone layout of their own, and 39,260 a medium one. The reader drew them already; the builder
+    edited a container's contents at the large size only. Opened at a medium or phone size, a container's contents
+    are now edited at that size. Where they follow a larger layout the canvas says so and nothing moves, and the
+    settings offer *Give this size its own layout*, a copy of the one followed; *Follow the larger layout again*
+    removes it, and every widget placed only there. Remove at this size works inside as on the page, and Back returns
+    to the size the page was shown at. **Not done:** a controller's widgets at a size of their own (3,988 controller
+    layouts have a phone one; Studio edits and draws its list once), *Put back at this size* inside a container (on
+    the page only), and a window's sizes.
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:

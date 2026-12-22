@@ -232,7 +232,7 @@
 
   const raw = () => S.raw;
   const pageLayoutId = () => {
-    if (S.held) return raw().widgets[S.held.widget] ? X.widgetLayout(raw().widgets[S.held.widget], S.held.slot, "LARGE", "LARGE") : null;
+    if (S.held) return raw().widgets[S.held.widget] ? X.widgetLayout(raw().widgets[S.held.widget], S.held.slot, S.held.size || "LARGE", "LARGE") : null;
     if (S.band) return isObject(raw()[S.band]) ? X.layoutFor(raw()[S.band].layout, "LARGE", "LARGE") : null;
     const v = S.view && isObject(raw().views) ? raw().views[S.view.view] : null;
     if (v) return X.layoutFor(v.layout, "LARGE", "LARGE");
@@ -242,12 +242,34 @@
     return p ? X.layoutFor(p.layout, size(), "LARGE") : null;
   };
   const size = () => S.editSize || "LARGE";
+  /** The size a container's contents are edited at: the one its page was shown at when it was opened (step 17). */
+  const heldSize = () => (S.held && S.held.size) || "LARGE";
+  /** Whether a container's contents at that size follow a larger layout rather than having their own. */
+  const heldFollowing = () => {
+    const w = S.held && raw().widgets[S.held.widget];
+    return !!w && heldSize() !== "LARGE" && !(isObject(w.layouts) && isObject(w.layouts[S.held.slot]) && w.layouts[S.held.slot][heldSize()]);
+  };
   /** Whether the page being edited follows a larger size's layout at the size shown, rather than having its own. */
   const following = () => {
-    if (S.window || S.view || S.held || S.band || size() === "LARGE") return false;
+    if (S.held) return heldFollowing();
+    if (S.window || S.view || S.band || size() === "LARGE") return false;
     const p = raw().pages[S.page];
     return !(p && isObject(p.layout) && p.layout[size()]);
   };
+  /**
+   * Whether a widget can be removed at the size being edited alone: the page has a layout of its own there, the widget
+   * is in it, and another layout keeps it (ADR-361 §5.35 step 16).
+   */
+  const hereOnly = id => {
+    if (!id || following() || S.band || S.window || S.view || (S.held ? heldSize() : size()) === "LARGE") return false;
+    const here = pageLayoutId();
+    const holds = l => X.elements(l).some(el => el.widgetId === id || el.sectionId === id);
+    return !!here && holds(raw().layouts[here]) && Object.entries(raw().layouts).some(([k, l]) => k !== here && holds(l));
+  };
+  /** Remove, or, where the size has a layout of its own, Remove at this size and Remove at every size. */
+  const removeButtons = id => hereOnly(id)
+    ? `<button type="button" id="xbRemoveHere" class="danger">${h(t("Remove at this size"))}</button><button type="button" id="xbRemove" class="danger">${h(t("Remove at every size"))}</button>`
+    : `<button type="button" id="xbRemove" class="danger">${h(t("Remove"))}</button>`;
   const widgetsOfKind = kind => Object.values(raw().widgets).filter(w => isObject(w) && X.kindOf(w.uri) === kind);
   const labelOf = w => (w && typeof w.label === "string" && w.label) || (isSection(w) ? authored("Section") : X.kindName(X.kindOf(w && w.uri)));
   /** A section: chosen, moved and removed on the page as a widget is, though it is not one (format §3.2). */
@@ -471,20 +493,27 @@
     const r = drawn ? drawn.getBoundingClientRect() : null;
     const px = (n, lo, fallback) => (r && n >= lo ? `${Math.round(n)}px` : fallback);
     S.band = null;
-    S.held = X.kindOf(w.uri) === "common/controller" ? { widget: id, slot, width: "320px", height: "auto" }
-      : { widget: id, slot, width: px(r && r.width, 120, "600px"), height: px(r && r.height, 80, "400px") };
+    // Opened at a medium or phone size, it is edited at that size: its own layout there, or the one it follows
+    // (ADR-361 §5.35 step 17). A controller's panel is the same at every size.
+    const at = X.kindOf(w.uri) === "common/controller" ? "LARGE" : size();
+    S.held = X.kindOf(w.uri) === "common/controller" ? { widget: id, slot, width: "320px", height: "auto", size: at, from: size() }
+      : { widget: id, slot, width: px(r && r.width, 120, "600px"), height: px(r && r.height, 80, "400px"), size: at, from: size() };
     S.window = null;
     S.view = null;
     S.editSize = "LARGE";
     chosen = null;
     page.render();
     drawSettings();
-    tell(slot === "HOVER" ? `Editing what “${labelOf(w)}” shows when pointed at.` : `Editing what is in “${labelOf(w)}”.`);
+    tell(at === "SMALL" ? t(heldFollowing() ? "Editing what is in “{0}” on phones, which follow the larger layout. To place widgets differently, give this size its own layout in the settings." : "Editing what is in “{0}” on phones.", labelOf(w))
+      : at === "MEDIUM" ? t(heldFollowing() ? "Editing what is in “{0}” on medium screens, which follow the large layout. To place widgets differently, give this size its own layout in the settings." : "Editing what is in “{0}” on medium screens.", labelOf(w))
+      : slot === "HOVER" ? `Editing what “${labelOf(w)}” shows when pointed at.` : `Editing what is in “${labelOf(w)}”.`);
     focusSettings();
   }
 
   function leaveHeld() {
     const id = S.held && S.held.widget;
+    // Back at the size it was opened from.
+    if (S.held && S.held.from) S.editSize = S.held.from;
     S.held = null;
     S.band = null;
     chosen = id && raw().widgets[id] ? id : null;
@@ -595,6 +624,22 @@
     changed(`“${labelOf(w)}” removed. Not saved yet.`);
     drawSettings();
     if (next) focusShield(next); else ($("xbTgBack") || $("xbInsert").querySelector("button"))?.focus();
+  }
+
+  /** A widget taken off the layout of the size being edited, kept at the others (ADR-361 §5.35 step 16). */
+  function removeHere(id) {
+    const w = itemOf(id);
+    const lid = pageLayoutId();
+    if (!w || !hereOnly(id)) return;
+    snapshot();
+    const layout = raw().layouts[lid];
+    const order = Array.isArray(layout.order) && layout.order.length ? layout.order.slice() : Object.keys(layout.content || {});
+    X.removeFromLayout(layout, id);
+    chosen = null;
+    changed(t((S.held ? heldSize() : size()) === "SMALL" ? "“{0}” removed from phones; the other sizes keep it. Not saved yet." : "“{0}” removed from medium screens; the other sizes keep it. Not saved yet.", labelOf(w)));
+    drawSettings();
+    const next = order.map(k => layout.content[k] && (layout.content[k].widgetId || layout.content[k].sectionId)).find(Boolean);
+    if (next) focusShield(next); else $("xbInsert").querySelector("button")?.focus();
   }
 
   /** Front and back: a FIXED layout draws its elements in `order`, the last on top (format §4). */
@@ -967,7 +1012,8 @@
     const act = b.dataset.act;
     if (act === "settings") { focusSettings(); return; }
     if (act === "placeRemove") { $("xbPlaceRemove")?.click(); return; }
-    $({ front: "xbFront", back: "xbBack2", remove: "xbRemove" }[act])?.click();
+    // On a size with a layout of its own, the canvas's Remove takes the widget off that size only.
+    $({ front: "xbFront", back: "xbBack2", remove: $("xbRemoveHere") ? "xbRemoveHere" : "xbRemove" }[act])?.click();
     if (act !== "remove" && chosen) requestAnimationFrame(() => $("xbApp").querySelector(`.xbTools [data-act="${act}"]`)?.focus());
   });
 
@@ -1181,6 +1227,7 @@
           : X.kindOf(w.uri) === "layout/grid" ? "Inside “{0}”. A widget added now fills its first empty place, or a new place beside the others."
           : "Inside “{0}”. Widgets added now go here.", labelOf(w)))}</p>`
         + (X.kindOf(w.uri) === "common/controller" ? ctlOrder(w) : "")
+        + heldSizeSettings()
         + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
     }
     if (S.band && isObject(raw()[S.band])) {
@@ -1323,6 +1370,27 @@
     $(was === "footer" ? "xbTgEditFooter" : "xbTgEditHeader")?.focus();
   }
 
+  /** A container's contents at the size they are edited at: their own layout there, or the larger one they follow. */
+  function heldSizeSettings() {
+    if (heldSize() === "LARGE") return "";
+    const which = heldSize() === "MEDIUM" ? t("Medium screens") : t("Phones");
+    return `<fieldset class="xbWhen"><legend>${h(which)}</legend>`
+      + (heldFollowing()
+        ? `<p class="xbHint">${h(t("What it holds follows the larger layout at this size."))}</p>`
+          + `<button type="button" id="xbTgHeldOwn">${h(t("Give this size its own layout"))}</button>`
+        : `<p class="xbHint">${h(t("What it holds has a layout of its own at this size. Widgets added here are placed only at this size."))}</p>`
+          + `<button type="button" id="xbTgHeldFollow">${h(t("Follow the larger layout again"))}</button>`)
+      + `</fieldset>`;
+  }
+
+  /** What the page shows at another size and not at this one, offered back (ADR-361 §5.35 step 16). */
+  function putBackField(missing) {
+    if (!missing.length) return "";
+    return field("xbTgMissing", "Shown at another size, not here", `<select id="xbTgMissing">${missing.map(x =>
+      `<option value="${h(x.id)}" translate="no">${h(labelOf(itemOf(x.id)))}</option>`).join("")}</select>`)
+      + `<div class="xbActions"><button type="button" id="xbTgPutBack">${h(t("Put back at this size"))}</button></div>`;
+  }
+
   /** The page's layout at the size being edited: its own, or the larger one's it follows. */
   function sizeSettings(p) {
     if (size() === "LARGE") return "";
@@ -1331,6 +1399,7 @@
     return `<fieldset class="xbWhen"><legend>${h(which)}</legend>`
       + (own
         ? `<p class="xbHint">${h(t("This size has a layout of its own. Widgets added here are placed only at this size."))}</p>`
+          + putBackField(X.missingAt(raw(), S.page, size()))
           + `<button type="button" id="xbTgFollow">${h(t("Follow the larger layout again"))}</button>`
         : `<p class="xbHint">${h(t(size() === "SMALL" ? "Phones show the larger layout one widget under another, each the full width." : "Medium screens show the large layout, narrower."))}</p>`
           + `<button type="button" id="xbTgOwn">${h(t("Give this size its own layout"))}</button>`)
@@ -1338,6 +1407,17 @@
   }
 
   function wireTarget() {
+    $("xbTgPutBack")?.addEventListener("click", () => {
+      const id = $("xbTgMissing").value;
+      const w = itemOf(id);
+      if (!w) return;
+      snapshot();
+      if (!X.putBack(raw(), S.page, size(), id)) return;
+      chosen = id;
+      changed(t("“{0}” put back at this size. Not saved yet.", labelOf(w)));
+      drawSettings();
+      focusShield(id);
+    });
     $("xbTgOwn")?.addEventListener("click", () => {
       snapshot();
       X.ownLayout(raw(), S.page, size());
@@ -1357,6 +1437,24 @@
     });
     const on = (id, fn) => $(id)?.addEventListener("change", e => { snapshot(); fn(e.target); changed(""); });
     if (S.held) {
+      $("xbTgHeldOwn")?.addEventListener("click", () => {
+        snapshot();
+        X.ownWidgetLayout(raw(), S.held.widget, S.held.slot, heldSize());
+        changed(heldSize() === "MEDIUM" ? "What it holds now has a layout of its own on medium screens, a copy of the larger one. Not saved yet."
+          : "What it holds now has a layout of its own on phones, a copy of the larger one. Not saved yet.");
+        drawSettings();
+        $("xbTgHeldFollow")?.focus();
+      });
+      $("xbTgHeldFollow")?.addEventListener("click", () => {
+        snapshot();
+        const gone = X.followWidgetLayout(raw(), S.held.widget, S.held.slot, heldSize());
+        tidy();
+        changed(gone.length === 1 ? "This size follows the larger layout again; the one widget placed only here was removed. Not saved yet."
+          : gone.length ? `This size follows the larger layout again; ${gone.length} widgets placed only here were removed. Not saved yet.`
+          : "This size follows the larger layout again. Not saved yet.");
+        drawSettings();
+        $("xbTgHeldOwn")?.focus();
+      });
       $("xbTgBack")?.addEventListener("click", leaveHeld);
       wireCtlOrder(raw().widgets[S.held.widget]);
       $("xbSettings").onkeydown = null;
@@ -1588,7 +1686,7 @@
     // With nothing chosen, Escape on a shield inside a held layout or a view goes back to the page (fourth ux review).
     if (e.key === "Escape" && !chosen && (S.held || S.view || S.band)) { e.preventDefault(); if (S.held) leaveHeld(); else if (S.band) leaveBand(); else leaveView(); return; }
     if (e.key === "Escape") { chosen = null; page.render(); drawSettings(); focusShield(id); return; }
-    if (/^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); removeWidget(id); return; }
+    if (/^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); if (hereOnly(id)) removeHere(id); else removeWidget(id); return; }
     const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
     if (!dx && !dy) return;
     const cell = shield.closest(".xbWidget").parentElement;
@@ -1949,7 +2047,7 @@
     if (READS_LAYER.has(kind) && kind !== "arcgis/feature-info") body += actionsSettings(w);
     const slots = heldSlots(w);
     if (slots.length) body += `<div class="xbActions xbHeld">${slots.map(([slot, label]) => `<button type="button" data-edit-held="${h(slot)}">${h(t(label))}</button>`).join("")}</div>`;
-    body += `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
+    body += `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}${removeButtons(chosen)}</div>`;
     panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
     wireSettings(w, kind);
   }
@@ -2736,6 +2834,7 @@
   /** Remove, front and back, the position fields and Escape: the same for a widget and a section. */
   function wireCommon(id, before) {
     $("xbRemove").addEventListener("click", () => removeWidget(id));
+    $("xbRemoveHere")?.addEventListener("click", () => removeHere(id));
     wireArrange(id, before);
     $("xbFront")?.addEventListener("click", () => restack(id, true));
     $("xbBack2")?.addEventListener("click", () => restack(id, false));
@@ -2774,7 +2873,7 @@
       + `<label class="xbCheck"><input id="xbSetArrows" type="checkbox"${arrows ? " checked" : ""}> ${h(t("Arrows at its sides"))}</label>`
       + `<label class="xbCheck"><input id="xbSetDots" type="checkbox"${dots ? " checked" : ""}> ${h(t("Dots along its bottom"))}</label>`
       + `<p class="xbHint">${h(t("A Navigator widget, or a button that opens a view, changes it too."))}</p></fieldset>`
-      + `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
+      + `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}${removeButtons(chosen)}</div>`;
   }
 
   function wireSection(s) {
