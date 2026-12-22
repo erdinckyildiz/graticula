@@ -692,6 +692,7 @@
       pinSource.addFeature(new ol.Feature(new ol.geom.Point(at)));
       show(at);
       if (out.textContent === "…") { sayWhenRead = true; said.textContent = t("Point placed."); }
+      else if (out.textContent === tn("Not available in this system")) { sayWhenRead = false; said.textContent = t("Point placed. It is outside this system."); }
       else { sayWhenRead = false; sayWith("Point placed: {0}", out.textContent); }
     };
     const release = quiet => {
@@ -1971,7 +1972,8 @@
         if (el.dataset.p === "scale") {
           const n = distanceOf(el);
           if (String(el.value).trim() === "" || !(n >= 1) || !Number.isInteger(n)) {
-            const text = tn("Enter a scale of 1 or more, for example {0}.", Number(25000).toLocaleString(document.documentElement.lang || undefined));
+            const example = Number(25000).toLocaleString(document.documentElement.lang || undefined);
+            const text = n >= 1 ? tn("Enter a whole number for the scale, for example {0}.", example) : tn("Enter a scale of 1 or more, for example {0}.", example);
             refuse(el, text);
             more.open = true;
             el.focus();
@@ -2351,7 +2353,7 @@
       sayAll(t(coarse() ? "Tap a drawing to choose it, then drag it to move it or its corners to reshape it."
         : "Click a drawing to choose it, then drag it to move it or its corners to reshape it; or choose one with Previous and Next."), describe(chosen));
       // D3: the controls this shows are brought into the widget's view.
-      reveal(pickRow);
+      reveal(pickRow); reveal(says);
     };
     const stop = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw && !changing) ctx.claimed = false; }, 400); }
@@ -2426,7 +2428,7 @@
           const at = () => g.getType() === "Polygon" ? (g.getCoordinates()[0] || []).slice(-2)[0] || g.getFirstCoordinate() : g.getLastCoordinate();
           const show = () => {
             // An area is measured once it has three corners; before that it has none (D7).
-            const thin = g.getType() === "Polygon" && ((g.getCoordinates()[0] || []).length < 4);
+            const thin = g.getType() === "Polygon" && ((g.getCoordinates()[0] || []).length < 4 || !(Math.abs(g.getArea()) > 0));
             const text = tipOn && !thin ? measureGeom(g, true) : "";
             tipEl.textContent = text; tipEl.hidden = !text;
             if (text) tip.setPosition(at());
@@ -2461,7 +2463,7 @@
       showCross();
       says.textContent = t(coarse() ? touchHow[name] : howTo[name]);
       // D3: the keys this shows (Finish among them) are brought into the widget's view.
-      requestAnimationFrame(() => reveal(keys));
+      requestAnimationFrame(() => { reveal(keys); reveal(says); });
       if (name === "text") textIn.focus();
     };
     // The map's centre, used as the next point of what is being drawn.
@@ -3078,7 +3080,7 @@
       ol.extent.extendCoordinate(seen, fromAt); ol.extent.extendCoordinate(seen, toAt);
       view.fit(seen, { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
       const unit = distanceIn().unit;
-      const m = Math.max(1, Math.round(route.minutes));
+      const m = Math.max(1, Math.round(route.minutes + walk / 1000 / 5 * 60));
       out.textContent = t("The route is {0} long and takes about {1} min.", lengthText(route.km * 1000 + walk, unit), m.toLocaleString(lang));
     }
 
@@ -4713,7 +4715,7 @@
         const isOn = () => [...onMap.values()].some(x => x.from === item.id);
         add.dataset.label = label;
         const shown = on => {
-          add.textContent = on ? t("Added") : t("Add");
+          add.textContent = on ? t("Added to the map") : t("Add");
           add.setAttribute("aria-label", on ? t("{0} is added", label) : t("Add {0}", label));
           if (on) add.setAttribute("aria-disabled", "true"); else add.removeAttribute("aria-disabled");
         };
@@ -5507,7 +5509,7 @@
         const g = ev.feature.getGeometry();
         const at = () => g.getType() === "Polygon" ? (g.getCoordinates()[0] || []).slice(-2)[0] || g.getFirstCoordinate() : g.getLastCoordinate();
         const show = () => {
-          const thin = g.getType() === "Polygon" && ((g.getCoordinates()[0] || []).length < 4);
+          const thin = g.getType() === "Polygon" && ((g.getCoordinates()[0] || []).length < 4 || !(Math.abs(g.getArea()) > 0));
           const text = tipOn && !thin ? measureNow(g) : ""; tipEl.textContent = text; tipEl.hidden = !text; if (text) tip.setPosition(at());
         };
         tipKey = g.on("change", show); show();
@@ -6149,6 +6151,8 @@
         // Down from the field goes to its first suggestion.
         const choicesBox = li.querySelector(".xbDirChoices");
         choicesBox.id = `${id}-c`;
+        input.setAttribute("role", "combobox");
+        input.setAttribute("aria-autocomplete", "list");
         input.setAttribute("aria-controls", choicesBox.id);
         input.setAttribute("aria-expanded", "false");
         input.addEventListener("keydown", e => {
@@ -6413,7 +6417,8 @@
       document.body.classList.add("xbPrintDir");
       const done = () => { wrap.classList.remove("xbPrinting"); document.body.classList.remove("xbPrintDir"); if (shot) shot.remove(); window.removeEventListener("afterprint", done); };
       window.addEventListener("afterprint", done);
-      window.print();
+      const go = () => window.print();
+      if (shot && typeof shot.decode === "function") shot.decode().then(go, go); else go();
       // A browser that prints without waiting, or never says afterprint, still gets the page back.
       setTimeout(() => { if (document.body.classList.contains("xbPrintDir") && !matchMedia("print").matches) done(); }, 1000);
     }

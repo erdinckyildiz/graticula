@@ -176,7 +176,8 @@ body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size
 .xbBmChoices li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .xbBmChoices li .xbCheck { margin: 0; flex: 1 1 12em; }
 .xbBmPos { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 1.5em; }
-.xbBmMoves { display: flex; gap: 4px; }
+.xbBmMoves { display: flex; gap: 4px; margin-inline-start: 26px; flex-basis: 100%; }
+.xbBmChoices li:not(.xbBmOff) { margin-block-end: 8px; }
 .xbBmMoves button { font: inherit; font-size: 12px; min-height: 24px; padding: 2px 8px; border: 1px solid var(--light-500, #c8ced8); border-radius: 4px; background: var(--light, #fff); cursor: pointer; }
 .xbBmMoves button[aria-disabled=true] { opacity: .5; cursor: default; }
 @media (pointer: coarse) { .xbBmMoves button { min-height: 44px; } }

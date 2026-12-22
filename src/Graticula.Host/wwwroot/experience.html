@@ -343,7 +343,7 @@
   .xbDrawTip { background: rgba(26,26,26,.88); color: #fff; padding: 3px 8px; border-radius: 4px; font: 13px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
   .xbDrawTip[hidden] { display: none; }
   .xbMap .ol-overlay-container, .ol-viewport .ol-overlay-container { left: 0; }
-  .xbDrawTip { direction: ltr; unicode-bidi: isolate; }
+  .xbDrawTip { unicode-bidi: plaintext; }
   @media (pointer: coarse) { .xbDrawOpt { min-height: 44px; } }
   @media (pointer: coarse) { .xbEdit input[type=search], .xbEdit .xbCheck, .xbEdit label:has(input[type=checkbox]) { min-height: 44px; } }
   .xbEditFind { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
@@ -412,7 +412,7 @@
   .xbAddFound button[aria-disabled=true] { cursor: default; opacity: .7; }
   .xbAddRenameCancel { flex: none; }
   .xbAdd .xbSaysNo { color: var(--alert); font-weight: 600; }
-  @media (pointer: coarse), (max-width: 599px) { .xbAdd button, .xbAdd input, .xbAdd select, .xbAddExport > summary, .xbAddRename { min-height: 44px; } }
+  @media (pointer: coarse), (max-width: 599px) { .xbAdd button:not([role=tab]), .xbAddTabs [role=tab], .xbAdd input, .xbAdd select, .xbAddExport > summary, .xbAddRename { min-height: 44px; } }
   .xbAddExportWays { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 4px; }
   .xbAddHead { font-size: 14px; margin: 8px 0 0; }
   .xbAddNone[hidden] { display: none; }
@@ -515,9 +515,9 @@
   .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .xbEdit .xbEditDel { margin-inline-start: auto; color: var(--alert); border-color: var(--alert); }
   /* A destructive button keeps its colour on hover, which the dashboard's button:hover would turn to the accent's. */
-  .xbEdit .xbEditActs .xbEditDel:hover:not(:disabled) { color: var(--alert); border-color: var(--alert); background: var(--alert-soft); }
-  .xbEdit .xbEditSure .xbEditYes { background: var(--alert); border-color: var(--alert); color: var(--white, #fff); }
-  .xbEdit .xbEditSure .xbEditYes:hover:not(:disabled) { background: color-mix(in srgb, var(--alert) 85%, var(--ink, #101826)); border-color: color-mix(in srgb, var(--alert) 85%, var(--ink, #101826)); color: var(--white, #fff); }
+  .xbEdit .xbEditDel:hover:not(:disabled) { color: var(--alert); border-color: var(--alert); background: var(--alert-soft); }
+  .xbEdit :is(.xbEditSure, .xbEditAttSure) .xbEditYes { background: var(--alert); border-color: var(--alert); color: var(--white, #fff); }
+  .xbEdit :is(.xbEditSure, .xbEditAttSure) .xbEditYes:hover:not(:disabled) { background: color-mix(in srgb, var(--alert) 85%, var(--ink, #101826)); border-color: color-mix(in srgb, var(--alert) 85%, var(--ink, #101826)); color: var(--white, #fff); }
   .xbEdit :is(.xbEditSave, button[aria-pressed="true"]):hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); }
   .xbEdit .xbEditAdd .xbEditAddOne { display: flex; align-items: center; gap: 8px; color: var(--primary); border-color: var(--primary); font-weight: 600; }
   .xbEditAddOne svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
@@ -620,7 +620,7 @@
   .xbLoc button.xbLocTrack.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbSwipe button[aria-pressed="true"]:hover, .xbLoc button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbSwipe input[type=range] { width: 100%; min-height: 24px; margin-inline: 0; box-sizing: border-box; }
-  @media (pointer: coarse) { .xbSwipeSides li label { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; } .xbSwipeDetails summary { min-height: 44px; display: flex; align-items: center; } }
+  @media (pointer: coarse) { .xbSwipeSides li label { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; } .xbSwipe .xbSwipeDetails summary { min-height: 44px; display: flex; align-items: center; } }
   .xbSwipeSides { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
   .xbSwipeSides h3 { margin: 0 0 4px; font-size: .875rem; }
   .xbSwipeSides ul { margin: 0; padding-inline-start: 18px; }
@@ -652,7 +652,7 @@
   .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
   .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  @media (pointer: coarse) { .xbNear summary { min-height: 44px; display: flex; align-items: center; } }
+  @media (pointer: coarse) { .xbNear .xbNearLayer summary, .xbNear summary { min-height: 44px; display: flex; align-items: center; } }
   .xbNearAddr { display: flex; flex-direction: column; gap: 4px; margin: 0; }
   .xbNearAddr[hidden] { display: none; }
   .xbNearAddrRow { display: flex; gap: 6px; }
