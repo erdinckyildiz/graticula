@@ -1276,11 +1276,25 @@ read in §4, and grows as each widget is built.
     row's own `display` beats the browser's hiding of it, and `flex-shrink: 0` let the filters' Reset row take the
     widget's whole height. Both are fixed, and the checks now test them.
 
+    **The sixteenth ux review (2026-12-22, of 5e096e8c) found the fifteenth's fixes stopped short of their
+    siblings, and found the cause under the garbled Turkish.** The catalogue's `{0} h{1}` (an hour, from the store's
+    durations) has no word of its own, so it was tried against every text and read any Turkish word starting with
+    *h* as an hour: *her* became *saer*, *haritası* *saaritası*. A key with no word of its own now takes no value glued
+    to a letter that begins with a letter, and a test holds it; plural glue in a key with words of its own
+    (`membership{1}`) is unchanged. Titles and labels are now translated around what the script already said, as
+    text is; the plain Select's joined message is made in the reader's language, as the by-shapes one was; a held
+    sentence keeps its mark through the sentence-by-sentence fallback, and a fragment is taken only where it left
+    none of its English. The filter's panel opens under the whole row of buttons, so it covers none, and closes when
+    the focus or its button leaves it. The Edit widget's destructive hovers take the theme's alert colours (2.07:1
+    in the dark theme before). The builder's distance takes a decimal comma, as a Turkish author types it (*12,5*
+    was stored as 125), and an emptied field shows what was kept. Arabic *Active* is the neutral *نشط* and 49 Arabic
+    strings took the « » the rest use. The owner's Edit link is *Edit this experience* and 44 px on touch.
+
     **Step 23, built 2026-12-22 — the Filter's `POPPER` arrangement, and the builder's arrangement and trigger.**
     742 Filter widgets in the survey say `arrangeType: POPPER`, a button for each filter that opens what it asks.
     Each filter is now a button with its name, which says *On* while the filter is on; it opens the filter's switch or
     button and its asking clauses under it. One is open at a time, and Escape closes it and gives the focus back to
-    its button. It opens as a popover under its own button, over the page, and no button moves (rounds 14 and 15);
+    its button. It opens as a popover under the row of buttons, over the page, and no button moves or is covered (rounds 14–16);
     ~~it opened in place, pushing what was under it down *(INFERRED (pppp))*~~. The builder's Filter settings now offer the arrangement — *One under another*, *Side by side*,
     *A button each that opens it* — and the trigger — *A switch* or *A button that stays pressed*.
 

@@ -83,14 +83,23 @@
       if (typeof value !== "string" || !value) continue;
       if (!/\{\d+\}/.test(key)) { exact[key] = value; continue; }
       var order = [];
-      var source = "^" + key.split(/(\{\d+\})/).map(function (part) {
-        var m = /^\{(\d+)\}$/.exec(part);
-        // Empty is a value too: English's plural {1} is "" for one ("1 item").
-        if (m) { order.push(Number(m[1])); return "([\\s\\S]*?)"; }
-        return escapeRe(part);
-      }).join("") + "$";
       // A word of the key's own, not one a value is written against ("membership{1}" is "memberships" on the page).
       var literal = key.split(" ").filter(function (w) { return !/\{\d+\}/.test(w) && /[A-Za-z]{2}/.test(w); });
+      // A key with no word of its own — "{0} h{1}", an hour — is tried against every text. There a value glued to a
+      // letter begins with something other than a letter, or "her katmanı" was "{0} h" + "er…" and read "saer" in
+      // Turkish (ux review 16). A key with words of its own keeps its plural glue: "membership{1}" + "s".
+      var bare = !literal.length;
+      var parts = key.split(/(\{\d+\})/);
+      var source = "^" + parts.map(function (part, i) {
+        var m = /^\{(\d+)\}$/.exec(part);
+        // Empty is a value too: English's plural {1} is "" for one ("1 item").
+        if (m) {
+          order.push(Number(m[1]));
+          var glued = bare && i > 0 && /[A-Za-z]$/.test(parts[i - 1]);
+          return glued ? "((?![A-Za-z\\u00C0-\\u024F\\u0370-\\u06FF\\u0900-\\u097F])[\\s\\S]*?)" : "([\\s\\S]*?)";
+        }
+        return escapeRe(part);
+      }).join("") + "$";
       // The longest is the one least shared with other keys; a key with none is tried against every text.
       var anchor = literal.length ? literal.sort(function (a, b) { return b.length - a.length; })[0].toLowerCase() : "*";
       // How much of the key is its own words: when two keys fit a text, the one that says more of it is the one
@@ -269,18 +278,24 @@
     return text.replace(/\uE000(\d+)\uE001/g, function (m, k) { return kept[Number(k)]; });
   }
   /** A text with sentences of the reader's language in it: the rest translated whole, else sentence by sentence. */
-  function translateHeld(held) {
+  function translateHeld(held, original) {
     var out = translate(held.text);
     // The whole text is taken only where it kept every sentence put aside and left none of its English words: a
     // pattern "{0} layers could not be asked." read "(a sentence) Some" as its value, and in Arabic dropped the
     // sentence (round 15). Otherwise each sentence is translated alone.
     if (out === held.text || !keptWhole(out, held)) {
-      // A sentence put aside ends with its own full stop, inside its mark: the mark ends a sentence too.
-      var parts = held.text.split(/([.!?\u2026]\s+|\uE001\s+)/);
-      for (var i = 0; i < parts.length; i += 2) parts[i] = translate(parts[i]);
+      // A sentence put aside ends with its own full stop, inside its mark: the mark ends a sentence too, and stays
+      // with its own part (ux review 16: in the separator it left an unclosed mark that showed on the page).
+      var parts = held.text.split(/((?<=[.!?\u2026\uE001])\s+)/);
+      for (var i = 0; i < parts.length; i += 2) {
+        var one = translate(parts[i]);
+        // A fragment is taken only where it left none of its English: "Open it in Map Viewer." read "Aç: it in…".
+        if (one !== parts[i] && keptWhole(one, { text: parts[i], kept: [] })) parts[i] = one;
+      }
       out = parts.join("");
     }
-    return putBack(out, held.kept);
+    var back = putBack(out, held.kept);
+    return /[\uE000\uE001]/.test(back) ? original : back;
   }
   function keptWhole(out, held) {
     for (var k = 0; k < held.kept.length; k++) if (out.indexOf(HOLD_OPEN + k + HOLD_CLOSE) < 0) return false;
@@ -292,7 +307,7 @@
   /** What the page writes for a text: translated around what t() already said in it. */
   function translateText(value) {
     var held = said.length ? holdSaid(String(value)) : null;
-    return held ? translateHeld(held) : translate(value);
+    return held ? translateHeld(held, String(value)) : translate(value);
   }
 
   /** For a script that builds a sentence itself: t("{0} of {1}", a, b) in the reader's language. */
@@ -364,13 +379,13 @@
       if (name === "label" && element.nodeName !== "OPTION" && element.nodeName !== "OPTGROUP" && element.nodeName !== "TRACK") continue;
       var value = element.getAttribute(name);
       if (!value) continue;
-      var out = translate(value);
+      var out = translateText(value);
       if (out !== value) element.setAttribute(name, out);
     }
     for (var d = 0; d < DRAWN.length; d++) {
       var drawn = element.getAttribute(DRAWN[d]);
       if (!drawn) continue;
-      var shown = translate(drawn);
+      var shown = translateText(drawn);
       if (shown !== drawn) element.setAttribute(DRAWN[d] + "-t", shown);
       else element.removeAttribute(DRAWN[d] + "-t");
     }

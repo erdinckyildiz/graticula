@@ -885,23 +885,28 @@
         const nm = document.createElement("span");
         nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto");
         nm.textContent = what;
+        nm.id = `${panelId}-name`;
         const state = document.createElement("span");
         state.className = "xbFilterState";
         pop.append(nm, " ", state);
         row.classList.add("xbFilterPopBody");
         row.id = panelId;
         row.setAttribute("role", "group");
-        row.setAttribute("aria-labelledby", pop.id);
+        row.setAttribute("aria-labelledby", nm.id);
         // One open at a time, light dismiss and Escape back on the button are the popover's own (`auto`).
         row.setAttribute("popover", "auto");
         pop.setAttribute("popovertarget", panelId);
         // Under its button, inside the window: placed when it opens and while the page moves under it.
         const place = () => {
           if (!row.matches(":popover-open")) return;
-          const b = pop.getBoundingClientRect(), r = row.getBoundingClientRect();
+          const b = pop.getBoundingClientRect(), r = row.getBoundingClientRect(), g = bar.getBoundingClientRect();
+          const scroller = group.getBoundingClientRect();
+          // Its button scrolled out of its widget: a panel left floating over other content is closed (ux review 16).
+          if (b.bottom <= scroller.top || b.top >= scroller.bottom) { row.hidePopover(); return; }
           const rtl = getComputedStyle(pop).direction === "rtl";
           const left = Math.max(8, Math.min(rtl ? b.right - r.width : b.left, window.innerWidth - r.width - 8));
-          const below = b.bottom + 4, above = b.top - 4 - r.height;
+          // Under (or over) the whole row, not the button: over the row below it hid the other filters (ux review 16).
+          const below = g.bottom + 4, above = g.top - 4 - r.height;
           row.style.left = `${left}px`;
           row.style.top = `${below + r.height <= window.innerHeight - 8 || above < 8 ? below : above}px`;
         };
@@ -911,6 +916,8 @@
           if (open) { place(); window.addEventListener("resize", place); window.addEventListener("scroll", place, true); }
           else { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); }
         });
+        row.addEventListener("focusout", e => { if (e.relatedTarget && !row.contains(e.relatedTarget) && e.relatedTarget !== pop && row.matches(":popover-open")) row.hidePopover(); });
+        pop.addEventListener("focusout", e => { if (e.relatedTarget && !row.contains(e.relatedTarget) && row.matches(":popover-open")) row.hidePopover(); });
         bar.append(pop, row);
         mark();
       } else group.appendChild(row);
@@ -4983,9 +4990,9 @@
       draw();
       drawBy();
       says.dataset.how = "";
-      says.textContent = [total === 0 && geometry && kind !== "view" ? t("Nothing is inside the shape.") : t(total === 1 ? "One feature selected." : "{0} features selected.", total),
-        capped ? t("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
-        failed ? t("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
+      says.textContent = [total === 0 && geometry && kind !== "view" ? tn("Nothing is inside the shape.") : tn(total === 1 ? "One feature selected." : "{0} features selected.", total),
+        capped ? tn("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
+        failed ? tn("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
     };
     const readers = new Set();
     /** Hands a layer's selection to every table and list reading it, as its own (format §5.4). */
@@ -5099,7 +5106,8 @@
         draw();
         drawBy();
         says.textContent = [!targets.length ? tn("There is no other layer to select in.")
-          : (total === 1 ? tn("One feature selected by the shapes of {0}.", name(src)) : tn("{0} features selected by the shapes of {1}.", total, name(src))),
+          : (total === 0 ? tn("No feature selected by the shapes of {0}.", name(src)) : total === 1 ? tn("One feature selected by the shapes of {0}.", name(src))
+            : tn("{0} features selected by the shapes of {1}.", total, name(src))),
           capped ? tn("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
           failed ? tn("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
       });
@@ -7035,7 +7043,7 @@
       link = document.createElement("a");
       link.id = "xbEdit";
       link.href = `/studio/experience.html?id=${encodeURIComponent(ITEM_ID)}&draft=true#mode=edit`;
-      link.textContent = t("Edit");
+      link.textContent = t("Edit this experience");
       document.body.appendChild(link);
     }
   }

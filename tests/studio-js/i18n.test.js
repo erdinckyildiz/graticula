@@ -18,6 +18,14 @@ const words = I._compile({
   "{0} of {1}": "{1} içinden {0}",
 });
 
+test("a key with no word of its own does not take a word apart (ux review 16: \"her\" read \"saer\")", () => {
+  const w = I._compile({ "{0} h{1}": "{0} sa{1}", "{0} h": "{0} sa" });
+  assert.equal(I._match(w, "Haritadaki her katmanı çizer", null), null);
+  assert.equal(I._match(w, "Bu servisin gösterecek haritası yok.", null), null);
+  assert.equal(I._match(w, "3 h 20 min", null), "3 sa 20 min");
+  assert.equal(I._match(w, "3 h", null), "3 sa");
+});
+
 test("an exact key is found as it is", () => {
   assert.equal(I._match(words, "Save", null), "Kaydet");
   assert.equal(I._match(words, "Save it", null), null);

@@ -2089,7 +2089,7 @@
             + `</fieldset><p class="xbHint" id="xbSetSelRels-hint" role="status" hidden></p>`
             + `<label class="xbCheck"><input id="xbSetSelBuf" type="checkbox"${bf.enable === true ? " checked" : ""}> ${h(t("Offer a distance around the shapes"))}</label>`;
           if (bf.enable === true) {
-            body += field("xbSetSelBufDist", "Starting distance", `<input id="xbSetSelBufDist" type="number" min="0" step="any" inputmode="decimal" value="${h(sp.buffer ? sp.buffer.distance : 0)}">`)
+            body += field("xbSetSelBufDist", "Starting distance", `<input id="xbSetSelBufDist" type="text" inputmode="decimal" dir="ltr" value="${h((sp.buffer ? sp.buffer.distance : 0).toLocaleString(document.documentElement.lang || undefined, { useGrouping: false, maximumFractionDigits: 6 }))}">`)
               + field("xbSetSelBufUnit", "Distance unit", `<select id="xbSetSelBufUnit">${options(Object.entries(unitNames).map(([k, v]) => [k, t(v)]), sp.buffer ? sp.buffer.unit : "Meters")}</select>`);
           }
         }
@@ -2290,10 +2290,29 @@
     }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
     // What is saved is what the field shows: a value past its bounds is brought inside them, and said (ux review 1).
+    // A number as typed: one comma and no point is a decimal comma ("12,5"), as a Turkish or Arabic author writes it;
+    // where both are, the last is the decimal mark (ux review 16: "12,5" was stored as 125).
+    const typed = text => {
+      let v = String(text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "");
+      const c = v.lastIndexOf(","), d = v.lastIndexOf(".");
+      if (c >= 0 && d < 0 && (v.match(/,/g) || []).length === 1) v = v.replace(",", ".");
+      else if (c > d) v = v.replace(/\./g, "").replace(",", ".");
+      else v = v.replace(/,/g, "");
+      return v === "" ? NaN : Number(v);
+    };
     const bounded = (el, lo, hi, dflt, decimals) => {
-      const v = el.value === "" || !Number.isFinite(Number(el.value)) ? dflt : Number(el.value);
+      const raw = decimals ? typed(el.value) : Number(el.value);
+      const v = el.value === "" || !Number.isFinite(raw) ? dflt : raw;
       const n = Math.min(hi, Math.max(lo, decimals ? v : Math.round(v)));
-      if (String(n) !== el.value && !(decimals && n === Number(el.value))) { el.value = n; const num = v => Number(v).toLocaleString(document.documentElement.lang || undefined);
+      if (decimals) {
+        const shown = n.toLocaleString(document.documentElement.lang || undefined, { useGrouping: false, maximumFractionDigits: 6 });
+        if (n !== raw) { el.value = shown; const num = x => Number(x).toLocaleString(document.documentElement.lang || undefined);
+          tell(el.value === "" || !Number.isFinite(raw) ? t("“{0}” needs a number, so {1} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), num(n))
+            : t("“{0}” goes from {1} to {2}, so {3} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), num(lo), num(hi), num(n))); }
+        else el.value = shown;
+        return n;
+      }
+      if (String(n) !== el.value) { el.value = n; const num = v => Number(v).toLocaleString(document.documentElement.lang || undefined);
         tell(t("“{0}” goes from {1} to {2}, so {3} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), num(lo), num(hi), num(n))); }
       return n;
     };

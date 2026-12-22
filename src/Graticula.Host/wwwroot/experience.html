@@ -441,9 +441,9 @@
   .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .xbEdit .xbEditDel { margin-inline-start: auto; color: var(--alert); border-color: var(--alert); }
   /* A destructive button keeps its colour on hover, which the dashboard's button:hover would turn to the accent's. */
-  .xbEdit .xbEditActs .xbEditDel:hover:not(:disabled) { color: var(--alert); border-color: var(--alert); background: #fbeceb; }
+  .xbEdit .xbEditActs .xbEditDel:hover:not(:disabled) { color: var(--alert); border-color: var(--alert); background: var(--alert-soft); }
   .xbEdit .xbEditSure .xbEditYes { background: var(--alert); border-color: var(--alert); color: var(--white, #fff); }
-  .xbEdit .xbEditSure .xbEditYes:hover:not(:disabled) { background: #8a2b22; border-color: #8a2b22; color: var(--white, #fff); }
+  .xbEdit .xbEditSure .xbEditYes:hover:not(:disabled) { background: color-mix(in srgb, var(--alert) 85%, var(--ink, #101826)); border-color: color-mix(in srgb, var(--alert) 85%, var(--ink, #101826)); color: var(--white, #fff); }
   .xbEdit :is(.xbEditSave, button[aria-pressed="true"]):hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); }
   .xbEdit .xbEditAdd .xbEditAddOne { display: flex; align-items: center; gap: 8px; color: var(--primary); border-color: var(--primary); font-weight: 600; }
   .xbEditAddOne svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
@@ -901,6 +901,7 @@
   /* Edit, for someone who may change the experience: out of the way, above everything the author placed. */
   #xbEdit { position: fixed; z-index: 60; inset-block-end: 12px; inset-inline-end: 12px; padding: 6px 14px; border-radius: 4px;
     background: #1565d8; color: #fff; font-size: 13px; text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  @media (pointer: coarse) { #xbEdit { min-height: 44px; display: inline-flex; align-items: center; } }
   #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
   @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; }
     .xbController > button[aria-expanded="true"], .xbNav button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
