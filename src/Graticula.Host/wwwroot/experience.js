@@ -4289,7 +4289,7 @@
    * what is drawn on the map (§5.35 step 14).
    */
   function directionsHint(o) {
-    if (o.hint) return `<span translate="no" dir="auto">${h(o.hint)}</span> ${h(t("Or a coordinate, such as 39.92, 32.85."))}`;
+    if (o.hint) return `<span class="xbDirHintOwn" translate="no" dir="auto">${h(o.hint)}</span> ${h(t("Or a coordinate, such as 39.92, 32.85."))}`;
     if (o.sources.some(s => s.kind === "geocoder")) return h(t("An address or a place, or a coordinate such as 39.92, 32.85."));
     const labels = o.sources.map(s => s.label).filter(Boolean);
     if (o.sources.length && labels.length) return `${h(t("A coordinate, such as 39.92, 32.85, or a name to look up in {0}.", "\u2068" + labels.join(", ") + "\u2069"))}`;
@@ -6691,7 +6691,8 @@
     }
     const editing = state.designing && state.window && m.dialogs[state.window];
     if (editing) {
-      const size = X.dialogSize(editing, "LARGE");
+      // The window at the screen size being edited: its own size there, or the larger one it takes.
+      const size = X.dialogSize(editing, state.editSize || "LARGE");
       main.classList.add("xbAsWindow");
       main.style.width = size.width;
       main.style.height = size.height;

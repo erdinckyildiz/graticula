@@ -407,12 +407,13 @@
   .xbDirStops li { display: flex; flex-direction: column; gap: 2px; }
   .xbDirRow { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbDirRow input { flex: 1 1 12em; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
-  @media (pointer: coarse) { .xbDir button, .xbDir input { min-height: 44px; } }
   .xbDir input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
   .xbDir button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbDir button[aria-pressed="true"], .xbDir .xbDirGo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDir button:disabled { cursor: default; opacity: .7; }
   .xbDirActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (pointer: coarse) { .xbDir button, .xbDir input { min-height: 44px; } }
+  .xbDirHintOwn { display: block; }
   .xbDirGo { margin-inline-start: auto; }
   .xbDir .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
   .xbDir .xbFieldError[hidden], .xbDirChoices[hidden], .xbDirOut[hidden] { display: none; }

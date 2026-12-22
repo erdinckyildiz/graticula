@@ -202,7 +202,7 @@ read in §4, and grows as each widget is built.
     moves nothing at another size, and a widget added there is placed only there *(INFERRED (r): Portal's builder was not
     watched doing either)*. *Follow the larger layout again* removes the size's layout and every widget placed only in
     it. Removing a widget removes it at every size. **Not done:** ~~a layout of its own for a widget that holds others (a
-    row, a column, a sidebar, which keep their large layout at every size)~~ *(built 2026-12-22, §5.35 step 17)*, a window's sizes, and ~~putting back at one
+    row, a column, a sidebar, which keep their large layout at every size)~~ *(built 2026-12-22, §5.35 step 17)*, ~~a window's sizes~~ *(its width and height, step 18)*, and ~~putting back at one
     size a widget removed there only — the builder has no *remove at this size*~~ *(built 2026-12-22, §5.35 step 16)*.
 15. **Sections, views and the navigator.** *(Added 2026-12-17, the first of the widgets the owner asked for that night:
     *"eksik bileşenleri de koymaya başla"*, in the order of how many templates use them — format §5.) A section is a
@@ -1134,6 +1134,17 @@ read in §4, and grows as each widget is built.
     record inside the shape said to be *inside the shape* rather than *0 km*, and group headings one level under the
     widget's own. Declined: fixed decimals for Near Me's distances, which follow the unit's own rule everywhere else.
 
+    **The eighth ux round** passed Draw and Near Me's minor findings, and sent Directions and the builder's sizes
+    back. Directions' touch rule had come before the rule it was to override, so most of its buttons stayed 34 px on
+    a phone: it comes after it now, and the author's hint is a line of its own. Inside a container opened at the phone
+    size, the size bar still showed *Large*, and pressing a size left the container without a word: the bar now shows
+    the size the contents are edited at, and changes it without leaving. The canvas's Remove is named *Remove at this
+    size* where that is what it does, *Follow the larger layout again* says beforehand how many widgets placed only
+    there it removes, and leaving a container names the size the page is on. Turkish says *the larger layout* and
+    *widget* one way each, Arabic quotes a name one way and counts the removed widgets with the dual. The same night's
+    own check of step 18 found the phone canvas holding everything to 390 px, a narrower window included; a window is
+    drawn at its own width now. Declined from round 7, again: fixed decimals for Near Me's distances.
+
     **Step 16, built 2026-12-22 — a widget removed at one size, and put back.** Of the survey's 5,107 pages with a
     phone layout of their own (3,070 experiences), 4,296 leave out something their large layout shows, and 4,463 show
     something only on the phone. Studio could do the second and not the first. Where the size being edited has a
@@ -1153,8 +1164,15 @@ read in §4, and grows as each widget is built.
     settings offer *Give this size its own layout*, a copy of the one followed; *Follow the larger layout again*
     removes it, and every widget placed only there. Remove at this size works inside as on the page, and Back returns
     to the size the page was shown at. **Not done:** a controller's widgets at a size of their own (3,988 controller
-    layouts have a phone one; Studio edits and draws its list once), *Put back at this size* inside a container (on
-    the page only), and a window's sizes.
+    layouts have a phone one; Studio edits and draws its list once), and *Put back at this size* inside a container (on
+    the page only).
+
+    **Step 18, built 2026-12-22 — a window's size on a phone.** 1,658 of the survey's 5,033 windows have a phone size
+    (`sizeMode.SMALL`) and 810 a medium one. A window opened in the builder at a medium or phone size is now drawn at
+    the size it takes there, and its width and height are those of that size. Where it takes a larger size's, the two
+    fields are disabled and say so, and *Give this size its own window size* copies that size for the author to
+    change; *Follow the larger size again* removes it. The reader already drew each size. **Not done:** a window's
+    layout at a size of its own (1,655 have a phone one), which the builder edits at the large size only.
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:

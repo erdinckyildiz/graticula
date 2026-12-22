@@ -93,8 +93,9 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 body.xbDesigning #xbApp[data-size="MEDIUM"] { justify-self: center; inline-size: min(820px, calc(100% - 32px)); }
 body.xbDesigning #xbApp[data-size="SMALL"] { justify-self: center; inline-size: min(390px, calc(100% - 32px)); }
 /* The page is drawn at the size's own width even where the column is narrower; the canvas then scrolls sideways (ux review 2). */
-body.xbDesigning #xbApp[data-size="MEDIUM"] > * { min-inline-size: 820px; box-sizing: border-box; }
-body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-sizing: border-box; }
+body.xbDesigning #xbApp[data-size="MEDIUM"] > :not(.xbAsWindow) { min-inline-size: 820px; box-sizing: border-box; }
+body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size: 390px; box-sizing: border-box; }
+/* A window is drawn at its own width on a phone, which may be narrower than the screen (ADR-361 §5.35 step 18). */
 .xbTile[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
 .xbClosed { color: var(--danger, #a5342a); font-weight: 600; }
 #xbSizes { display: inline-flex; border: 1px solid var(--control-edge); border-radius: 4px; }

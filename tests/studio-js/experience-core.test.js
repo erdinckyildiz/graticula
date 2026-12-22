@@ -343,6 +343,24 @@ test("a page and a window are added as the format writes them, each with its own
   assert.deepEqual(X.dialogSize({}, "LARGE"), { width: "480px", height: "360px", position: "MIDDLE_CENTER" });
 });
 
+test("a window gets a size of its own on a phone, and follows the larger one again", () => {
+  const d = { sizeMode: { LARGE: { position: "MIDDLE_CENTER", width: "600px", height: "400px", offsetX: 0, offsetY: 0 } } };
+  assert.equal(X.dialogFollows(d, "SMALL"), true);
+  assert.equal(X.dialogFollows(d, "LARGE"), false);
+  const own = X.ownDialogSize(d, "SMALL");
+  assert.deepEqual(own, d.sizeMode.LARGE, "a copy of the size it took");
+  assert.notEqual(own, d.sizeMode.LARGE);
+  own.width = "360px";
+  assert.equal(X.dialogSize(d, "SMALL").width, "360px");
+  assert.equal(X.dialogSize(d, "MEDIUM").width, "600px", "a medium screen still takes the large size");
+  assert.equal(X.ownDialogSize(d, "SMALL"), own, "asked again, the same");
+  assert.equal(X.followDialogSize(d, "SMALL"), true);
+  assert.equal(X.dialogFollows(d, "SMALL"), true);
+  assert.equal(X.followDialogSize(d, "LARGE"), false, "the large size is never removed");
+  const bare = {};
+  assert.deepEqual(X.ownDialogSize(bare, "MEDIUM"), { position: "MIDDLE_CENTER", width: "480px", height: "360px", offsetX: 0, offsetY: 0, widthMode: "CUSTOM", heightMode: "CUSTOM" });
+});
+
 test("what a container holds gets a layout of its own at a size, and follows the larger one again", () => {
   const raw = X.blank();
   raw.widgets.row = { id: "row", uri: "widgets/layout/row/", layouts: { DEFAULT: { LARGE: "layout_9" } } };
