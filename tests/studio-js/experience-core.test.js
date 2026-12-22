@@ -667,6 +667,29 @@ test("what Near Me found is nearest first, and closest keeps one", () => {
   assert.deepEqual(X.nearSorted(found, { type: "proximity", byDistance: false }).map(f => f.id), [1, 2, 3]);
 });
 
+test("a Near Me sorts by a field, groups by one or two, and offers the location's tools it names", () => {
+  const use = { dataSourceId: "ds_1-a", mainDataSourceId: "ds_1-a", rootDataSourceId: "ds_1" };
+  const o = X.nearMeOptions({ config: { configInfo: { ds_1: {
+    searchSettings: { showInputAddress: true, activeToolWhenWidgetOpens: "polygon", sketchTools: { showPoint: false, showPolyline: true, showPolygon: true } },
+    analysisSettings: { layersInfo: [
+      { label: "Schools", useDataSource: use, analysisInfo: { analysisType: "proximity", sortFeaturesByDistance: false, sortFeatures: { sortFeaturesByField: "NAME", sortFeaturesOrder: "DESC" },
+        groupFeaturesEnabled: true, groupFeatures: { groupFeaturesByField: "KIND", groupFeaturesOrder: "ASC", sortGroupsByCount: true, noValueGroupLabel: "Other" },
+        subGroupFeaturesEnabled: true, subGroupFeatures: { subGroupFeaturesByField: "DISTRICT", subGroupFeaturesOrder: "DESC", noValueSubGroupLabel: "" } } },
+      { label: "Bad", useDataSource: use, analysisInfo: { sortFeaturesByDistance: false, sortFeatures: { sortFeaturesByField: "x; drop" }, groupFeaturesEnabled: false, groupFeatures: { groupFeaturesByField: "KIND" } } }] } } } } }, "ds_1");
+  assert.deepEqual([o.tools, o.opening, o.address], [["polyline", "polygon"], "polygon", true]);
+  assert.deepEqual(o.layers[0].sort, { field: "NAME", order: "DESC" });
+  assert.deepEqual(o.layers[0].group, { field: "KIND", order: "ASC", byCount: true, none: "Other", sub: { field: "DISTRICT", order: "DESC", byCount: false, none: "" } });
+  assert.deepEqual([o.layers[1].sort, o.layers[1].group], [null, null], "a field not named as a column, and grouping off");
+  assert.deepEqual(X.nearMeOptions({ config: {} }, "x").tools, ["point"], "a point when nothing is said");
+  const rows = [{ id: 1, distance: 5, attributes: { NAME: "b", KIND: "High", DISTRICT: "N" } }, { id: 2, distance: 3, attributes: { NAME: "a10", KIND: "Primary", DISTRICT: "S" } },
+    { id: 3, distance: 9, attributes: { NAME: "a9", KIND: "Primary", DISTRICT: "N" } }, { id: 4, distance: 1, attributes: { NAME: null, KIND: null } }];
+  assert.deepEqual(X.nearSorted(rows, o.layers[0]).map(r => r.id), [1, 2, 3, 4], "by name, descending, numbers within text compared as numbers, none last");
+  const g = X.nearGroups(X.nearSorted(rows, o.layers[0]), o.layers[0].group);
+  assert.deepEqual(g.map(x => [x.label, x.rows.map(r => r.id)]), [["Primary", [2, 3]], ["High", [1]], ["Other", [4]]], "the largest group first, the author's label for none");
+  assert.deepEqual(g[0].groups.map(x => [x.label, x.rows.map(r => r.id)]), [["S", [2]], ["N", [3]]], "each group grouped again, descending");
+  assert.equal(X.nearGroups(rows, null), null);
+});
+
 test("a Swipe reads its map's two sides as the web map's layer ids, and where the divider starts", () => {
   const o = X.swipeOptions({ config: { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL",
     swipeMapViewList: { "widget_1-ds_4": { leadingLayersId: ["widget_1-ds_4-roads"], trailingLayersId: ["widget_1-ds_4-rivers", "widget_1-ds_4-lakes"] } },
@@ -798,8 +821,30 @@ test("a Directions reads its route utility, units and preset stops", () => {
   const exp = { utilities: { utility_2: { id: "utility_2", type: "ROUTING", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", source: "org" } } };
   const o = X.directionsOptions({ config: { unit: "imperial", routeConfig: { useUtility: { utilityId: "utility_2" }, presetStart: { x: 32.8, y: 39.9, name: "Home" }, presetEnd: null } } }, exp);
   assert.deepEqual(o, { utility: { id: "utility_2", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", org: true }, imperial: true,
-    start: { x: 32.8, y: 39.9, name: "Home" }, end: null });
-  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null });
+    start: { x: 32.8, y: 39.9, name: "Home" }, end: null, sources: [], suggestions: 6, hint: "", myLocation: false });
+  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null, sources: [], suggestions: 6, hint: "", myLocation: false });
+});
+
+test("a Directions looks a stop up in the sources it names: a layer's fields, or the organisation's geocoder", () => {
+  const use = { dataSourceId: "ds_1-a", mainDataSourceId: "ds_1-a", rootDataSourceId: "ds_1" };
+  const o = X.directionsSearch({ searchConfig: { generalConfig: { hint: "Street, number" }, suggestionConfig: { maxSuggestions: 200, isUseCurrentLoation: true },
+    dataConfig: [{ searchServiceType: "GeocodeService", label: "World", useUtility: { utilityId: "utility_1" } },
+      { searchServiceType: "FeatureService", label: "Depots", useDataSource: use, searchExact: false, searchInCurrentMapExtent: true,
+        searchFields: [{ name: "NAME", type: "STRING" }, { name: "CODE", esriType: "esriFieldTypeInteger" }, { name: "bad name; drop", type: "STRING" }],
+        displayFields: [{ name: "NAME", type: "STRING", alias: "Name" }] },
+      { searchServiceType: "FeatureService", label: "No fields", useDataSource: use, searchFields: [] },
+      { searchServiceType: "GeocodeService", label: "Second geocoder" }] } });
+  assert.deepEqual(o.sources.map(s => [s.kind, s.label]), [["geocoder", "World"], ["layer", "Depots"]], "a layer with no field to search is dropped, and one geocoder stands for all");
+  assert.deepEqual(o.sources[1].fields.map(f => [f.name, f.text, f.number]), [["NAME", true, false], ["CODE", false, true]], "a field not named as a column is not used");
+  assert.deepEqual([o.suggestions, o.hint, o.myLocation, o.sources[1].inExtent], [20, "Street, number", true, true]);
+  const layer = o.sources[1];
+  assert.equal(X.directionsWhere(layer, "o'Neil"), "UPPER(NAME) LIKE '%O''NEIL%'");
+  assert.equal(X.directionsWhere(layer, "42"), "UPPER(NAME) LIKE '%42%' OR CODE = 42");
+  assert.equal(X.directionsWhere({ ...layer, exact: true }, "Depot 7"), "UPPER(NAME) = 'DEPOT 7'");
+  assert.equal(X.directionsWhere(layer, "%_"), "", "only wildcards: nothing to look for");
+  assert.equal(X.geocoderUrl([{ url: "https://photon.example/GeocodeServer" }, { url: "https://gis.example/rest/services/Locators/addr/GeocodeServer/" }], "https://gis.example"),
+    "https://gis.example/rest/services/Locators/addr/GeocodeServer", "the first on this server, so the token goes nowhere else");
+  assert.equal(X.geocoderUrl(undefined, "https://gis.example"), null);
 });
 
 test("a Directions solves with its own server's route layer, else the organisation's", () => {

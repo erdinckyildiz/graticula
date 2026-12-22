@@ -291,7 +291,7 @@
      1 of the calendar, the Apply button; the rest of the list carried the same fault). */
   :is(.xbRpMake:not([aria-disabled="true"]), .xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply,
       .xbFilterButton[aria-pressed="true"], .xbQTools button[aria-pressed="true"], .xbConv button[aria-pressed="true"], .xbSwipe button[aria-pressed="true"],
-      .xbLoc button[aria-pressed="true"], .xbNear button[aria-pressed="true"]):hover:not(:disabled) {
+      .xbLoc button[aria-pressed="true"], .xbNear button[aria-pressed="true"], .xbDraw button[aria-pressed="true"]):hover:not(:disabled) {
     color: var(--on-primary, #fff); }
   .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
   .xbPMore .xbFieldError { flex-basis: 100%; margin: 0; color: var(--danger, #a5342a); font-size: 13px; }
@@ -305,14 +305,15 @@
   .xbDraw button[hidden] { display: none; }
   .xbDraw button:disabled { opacity: .55; cursor: default; }
   .xbDraw button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  .xbDraw button[aria-pressed="true"]:hover:not(:disabled) { color: var(--white, #fff); }
   .xbDrawSays { margin: 0; color: var(--dark-800); }
   .xbDrawText, .xbDrawStyle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; }
   .xbDrawText[hidden] { display: none; }
   .xbDrawText input { font: inherit; min-height: 34px; box-sizing: border-box; min-inline-size: 12em; flex: 1; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
   .xbDrawText input[aria-invalid="true"] { border-color: var(--danger, #b3261e); box-shadow: inset 0 0 0 1px var(--danger, #b3261e); }
-  .xbDrawUnit { display: inline-flex; align-items: center; gap: 6px; }
-  .xbDrawUnit select { font: inherit; min-height: 34px; }
+  .xbDrawUnit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-inline-size: 100%; }
+  .xbDrawUnit select { font: inherit; min-height: 34px; max-inline-size: 100%; }
+  .xbDrawText .xbFieldError { flex-basis: 100%; margin: 0; color: var(--danger, #a5342a); font-size: 13px; }
+  .xbDrawText .xbFieldError[hidden] { display: none; }
   /* A Toolbar (`arrangement`, 562 of 2,156): the tools, the style and the edits in one row that wraps, without the panel's padding. */
   .xbDrawToolbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; }
   .xbDrawToolbar .xbDrawSays { flex-basis: 100%; font-size: 13px; }
@@ -545,6 +546,14 @@
   .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
   .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .xbNearAddr { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+  .xbNearAddr[hidden] { display: none; }
+  .xbNearAddrRow { display: flex; gap: 6px; }
+  .xbNearAddrRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
+  .xbNearAddrRow input[aria-invalid="true"] { border-color: var(--danger, #a5342a); }
+  .xbNearGroup { margin: 8px 0 2px; font-size: 13px; font-weight: 600; }
+  h5.xbNearGroup { margin-inline-start: 12px; font-weight: 500; }
+  @media (pointer:coarse) { .xbNearAddrRow input, .xbNearAddrRow button { min-height: 44px; } }
   .xbNear button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbNear button[hidden] { display: none; }
   .xbNearDist { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }

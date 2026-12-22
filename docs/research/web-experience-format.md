@@ -489,6 +489,14 @@ theme variable), `fieldsToExport` and `returnIntersectedPolygons`; beside it `di
 `onlyShowLayersResult`, `showDistFromInputLocation` and `saveFeatures` (enabled in none). `generalSettings`:
 `noResultsFoundText`, `promptTextMessage`, `highlightColor`, `keepResultsWhenClosed` and `noResultMsgStyleSettings`.
 
+*Survey of 2026-12-22* (the 10,002 public items): 1,626 Near Me widgets. `sketchTools.showPolyline` is true in 906 and
+`showPolygon` in 975; `showInputAddress` is true in 1,468; `activeToolWhenWidgetOpens` is `point` in 322. In the
+analyses, `sortFeaturesByDistance` is false in 624, each naming `sortFeatures: { sortFeaturesByField,
+sortFeaturesOrder }` (`ASC` or `DESC`). `groupFeaturesEnabled` is true in 320, with `groupFeatures:
+{ groupFeaturesByField, groupFeaturesOrder, sortGroupsByCount, noValueGroupLabel }`; 31 add `subGroupFeaturesEnabled`
+and `subGroupFeatures` of the same shape (`subGroupFeaturesByField`, `subGroupFeaturesOrder`,
+`sortSubGroupsByCount`). `analysisType` is `summary` in 245, beside `proximity` and `closest`.
+
 ### 5.18 Swipe (`arcgis/swipe`)
 
 31 in the public survey, 30 distinct. It follows a map (28). `swipeMode` is `SWIPE_BETWEEN_LAYERS_OF_ONE_MAP` (28)
@@ -542,6 +550,15 @@ lists where a stop is looked up: `dataConfig[]` entries, each a geocoder (`searc
 `useUtility`, `singleLineFieldName`, `countryCode`) or a feature layer (`"FeatureService"`, `useDataSource`,
 `searchFields`, `displayFields`, `searchExact`, `searchInCurrentMapExtent`). `unit` is `imperial` in 2;
 `enableRouteSaving` (false in 3) and `showRuntimeLayers` complete it.
+
+*Survey of 2026-12-22* (the 10,002 public items): 274 Directions widgets. `searchConfig.dataConfig` names one source
+in 159 and two or more in 58; of 356 sources, 243 are `GeocodeService` (`useUtility`, `singleLineFieldName`,
+`isSupportSuggest`, often `spatialReference` and `zoomScale`, and `countryCode` with `enableCountryCode` in 16) and
+113 `FeatureService` (`useDataSource`, `searchFields` and `displayFields` as `{ jimuName, name, type, esriType,
+alias }`, `searchExact`, `searchInCurrentMapExtent`, `label`, `displayLabel`, `hint`). `suggestionConfig` holds
+`maxSuggestions` (6 in 86 of 105) and `isUseCurrentLoation` — spelled so — true in 88 of 96; `generalConfig.hint`
+is set in 55. `routeConfig.barrierLayers`, keyed by the map's data source, appears in 8; `enableRouteSaving` is true
+in 4; `unit` is `imperial` in 6.
 
 ### 5.23 Edit (`common/edit`)
 

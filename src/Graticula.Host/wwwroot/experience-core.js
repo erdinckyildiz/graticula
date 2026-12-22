@@ -1793,7 +1793,71 @@
     const utility = id && isObject(all[id]) ? all[id] : null;
     const point = p => (isObject(p) && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)) ? { x: Number(p.x), y: Number(p.y), name: typeof p.name === "string" ? p.name : "" } : null);
     return { utility: utility ? { id, url: typeof utility.url === "string" ? utility.url : "", org: utility.source === "org" } : null,
-      imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd) };
+      imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd), ...directionsSearch(c) };
+  }
+
+  /**
+   * Where a Directions looks a typed stop up (`searchConfig`, format §5.22): its sources in order — a layer of the
+   * experience (`FeatureService`, 113 in the survey of 2026-12-22) with the fields searched and shown, whether a value
+   * must match whole and whether only the map's extent is searched, or a geocoder (`GeocodeService`, 243), which this
+   * page answers with the organisation's own (INFERRED (iiii)) — and how many places a source suggests at most
+   * (`maxSuggestions`, 6 in 86 of 105), the author's hint, and whether the reader's own location is offered
+   * (`isUseCurrentLoation`, spelled so, true in 88 of 96).
+   */
+  function directionsSearch(c) {
+    const sc = isObject(c.searchConfig) ? c.searchConfig : {};
+    const text = v => (typeof v === "string" ? v.trim() : "");
+    // A field is named as a column is, or not used: its name goes into a where clause.
+    const named = list => (Array.isArray(list) ? list : []).filter(f => isObject(f) && typeof f.name === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(f.name))
+      .map(f => ({ name: f.name, alias: text(f.alias) || f.name, text: f.type === "STRING" || f.esriType === "esriFieldTypeString" || f.esriType === "esriFieldTypeGUID" || f.esriType === "esriFieldTypeGlobalID",
+        number: f.type === "NUMBER" || /^esriFieldType(Integer|SmallInteger|BigInteger|Double|Single|OID)$/.test(String(f.esriType || "")) }));
+    const sources = [];
+    for (const d of Array.isArray(sc.dataConfig) ? sc.dataConfig : []) {
+      if (!isObject(d)) continue;
+      if (/^FeatureService$/.test(String(d.searchServiceType)) && isObject(d.useDataSource)) {
+        const fields = named(d.searchFields);
+        if (!fields.length) continue;
+        sources.push({ kind: "layer", use: d.useDataSource, label: text(d.label), fields, display: named(d.displayFields),
+          exact: d.searchExact === true, inExtent: d.searchInCurrentMapExtent === true });
+      } else if (/^GeocodeService$/.test(String(d.searchServiceType))) {
+        if (!sources.some(s => s.kind === "geocoder")) sources.push({ kind: "geocoder", label: text(d.label), inExtent: d.searchInCurrentMapExtent === true });
+      }
+    }
+    const sg = isObject(sc.suggestionConfig) ? sc.suggestionConfig : {};
+    const max = Number(sg.maxSuggestions);
+    return { sources, suggestions: Number.isInteger(max) && max >= 1 ? Math.min(max, 20) : 6,
+      hint: text(isObject(sc.generalConfig) ? sc.generalConfig.hint : ""), myLocation: sg.isUseCurrentLoation === true };
+  }
+
+  /**
+   * The where clause that finds a typed text in a layer source's fields: a text field holding it, case aside — or equal
+   * to it, where the source matches whole (`searchExact`) — and a number field equal to it where the text is a number.
+   * The text is upper-cased here, as the server's grammar folds only a column (`UPPER(name) = 'ANKARA'`); quotes are
+   * doubled, and a LIKE wildcard typed is dropped, as the grammar has no ESCAPE. "" when no field can hold it.
+   */
+  function directionsWhere(source, typed) {
+    const t = String(typed || "").trim();
+    if (!t || !source || !Array.isArray(source.fields)) return "";
+    const folded = t.toUpperCase().replace(/'/g, "''");
+    const like = folded.replace(/[%_]/g, "");
+    const parts = [];
+    for (const f of source.fields) {
+      if (f.text && (source.exact || like)) parts.push(source.exact ? `UPPER(${f.name}) = '${folded}'` : `UPPER(${f.name}) LIKE '%${like}%'`);
+      else if (f.number && /^-?\d+(\.\d+)?$/.test(t)) parts.push(`${f.name} = ${t}`);
+    }
+    return parts.join(" OR ");
+  }
+
+  /**
+   * The organisation's geocoder a Directions asks, from the portal's `helperServices.geocode`: the first on this
+   * server, so the reader's token goes nowhere else; null where there is none.
+   */
+  function geocoderUrl(helpers, origin) {
+    for (const g of Array.isArray(helpers) ? helpers : []) {
+      const u = isObject(g) ? String(g.url || "").trim().replace(/\/+$/, "") : "";
+      try { if (u && new URL(u, origin).origin === new URL(origin).origin && /\/GeocodeServer$/i.test(u)) return new URL(u, origin).href; } catch (e) { /* not an address */ }
+    }
+    return null;
   }
 
   /**
@@ -2277,26 +2341,85 @@
     const general = isObject(c.generalSettings) ? c.generalSettings : {};
     const unit = NEAR_UNITS[search.distanceUnits] ? search.distanceUnits : "kilometers";
     const distance = Number(search.bufferDistance);
+    const fieldName = v => (typeof v === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v) ? v : "");
+    const order = v => (v === "DESC" ? "DESC" : "ASC");
     const layers = (Array.isArray(analysis.layersInfo) ? analysis.layersInfo : []).filter(l => isObject(l) && isObject(l.useDataSource)).map(l => {
       const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
+      const sort = isObject(a.sortFeatures) ? a.sortFeatures : {};
+      const group = isObject(a.groupFeatures) ? a.groupFeatures : {};
+      const sub = isObject(a.subGroupFeatures) ? a.subGroupFeatures : {};
+      // Sorted by a field where the layer does not sort by distance (624 of 4,812, a field named in all of them);
+      // grouped by a field where grouping is on (320), and each group by a second field where one is named (31).
+      const sortField = a.sortFeaturesByDistance === false ? fieldName(sort.sortFeaturesByField) : "";
+      const groupField = a.groupFeaturesEnabled === true ? fieldName(group.groupFeaturesByField) : "";
+      const subField = groupField && a.subGroupFeaturesEnabled === true ? fieldName(sub.subGroupFeaturesByField) : "";
       return { label: String(l.label || ""), use: l.useDataSource, type: a.analysisType === "closest" ? "closest" : "proximity",
         displayField: typeof a.displayField === "string" ? a.displayField : "", count: a.displayFeatureCount !== false,
         approx: a.includeApproxDistance === true || a.analysisType === "closest", open: a.expandOnOpen === true,
         byDistance: a.sortFeaturesByDistance !== false, highlight: a.highlightResultsOnMap !== false,
-        colour: typeof a.highlightColorOnMap === "string" && /^#[0-9a-f]{3,8}$|^rgba?\(/i.test(a.highlightColorOnMap) ? a.highlightColorOnMap : "#f507f5" };
+        colour: typeof a.highlightColorOnMap === "string" && /^#[0-9a-f]{3,8}$|^rgba?\(/i.test(a.highlightColorOnMap) ? a.highlightColorOnMap : "#f507f5",
+        sort: sortField ? { field: sortField, order: order(sort.sortFeaturesOrder) } : null,
+        group: groupField ? { field: groupField, order: order(group.groupFeaturesOrder), byCount: group.sortGroupsByCount === true,
+          none: typeof group.noValueGroupLabel === "string" ? group.noValueGroupLabel.trim() : "",
+          sub: subField ? { field: subField, order: order(sub.subGroupFeaturesOrder), byCount: sub.sortSubGroupsByCount === true,
+            none: typeof sub.noValueSubGroupLabel === "string" ? sub.noValueSubGroupLabel.trim() : "" } : null } : null };
     });
+    // The location's tools (`sketchTools`, format §5.17): a point unless the widget turns it off, a line and an area
+    // where it turns them on (906 and 975 of 1,787); and the one chosen when the widget opens (`point` in 322).
+    const sketch = isObject(search.sketchTools) ? search.sketchTools : {};
+    const tools = [["point", sketch.showPoint !== false], ["polyline", sketch.showPolyline === true], ["polygon", sketch.showPolygon === true]]
+      .filter(([, on]) => on).map(([k]) => k);
+    const opening = typeof search.activeToolWhenWidgetOpens === "string" && tools.includes(search.activeToolWhenWidgetOpens) ? search.activeToolWhenWidgetOpens : "";
     return { heading: typeof search.headingLabel === "string" ? search.headingLabel : "", unit,
       distance: Number.isFinite(distance) && distance > 0 ? distance : 0, area: search.searchByActiveMapArea === true,
-      changeDistance: search.showDistanceSettings !== false, layers,
+      changeDistance: search.showDistanceSettings !== false, layers, tools, opening,
+      // An address typed to search from (`showInputAddress`, 1,468 of 1,827), answered by the organisation's geocoder.
+      address: search.showInputAddress === true,
       noResults: typeof general.noResultsFoundText === "string" ? general.noResultsFoundText : "",
       prompt: typeof general.promptTextMessage === "string" ? general.promptTextMessage : "" };
   }
 
-  /** What a Near Me found on one layer, nearest first where it sorts by distance; `closest` keeps only the nearest. */
+  /** Two values of a field in order: numbers as numbers, the rest as text in the reader's collation; none last. */
+  function nearCompare(a, b, order) {
+    const none = v => v === null || v === undefined || v === "";
+    if (none(a) || none(b)) return none(a) && none(b) ? 0 : none(a) ? 1 : -1;
+    const by = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+    return order === "DESC" ? -by : by;
+  }
+
+  /**
+   * What a Near Me found on one layer, nearest first where it sorts by distance, else by the field it names
+   * (`sortFeatures`), else as the server answered; `closest` keeps only the nearest. Each row's `attributes` hold the
+   * fields sorted by.
+   */
   function nearSorted(found, layer) {
     const list = (Array.isArray(found) ? found : []).filter(f => isObject(f) && Number.isFinite(f.distance));
-    const sorted = layer && layer.byDistance === false ? list : [...list].sort((a, b) => a.distance - b.distance);
+    let sorted = list;
+    if (!layer || layer.byDistance !== false) sorted = [...list].sort((a, b) => a.distance - b.distance);
+    else if (layer.sort) sorted = [...list].sort((a, b) => nearCompare((a.attributes || {})[layer.sort.field], (b.attributes || {})[layer.sort.field], layer.sort.order));
     return layer && layer.type === "closest" ? sorted.slice(0, 1) : sorted;
+  }
+
+  /**
+   * A layer's rows in the groups it names (`groupFeatures`): each `{ value, label, rows, groups }`, by the field's
+   * value in its order, or the largest first where it sorts groups by count; a row with no value in the group the
+   * author names for none, else in one labelled null for the page to name. A second field groups each group again.
+   * Null where the layer does not group.
+   */
+  function nearGroups(rows, group) {
+    if (!group || !group.field) return null;
+    const out = new Map();
+    for (const r of Array.isArray(rows) ? rows : []) {
+      const v = ((r && r.attributes) || {})[group.field];
+      const key = v === null || v === undefined || v === "" ? null : v;
+      if (!out.has(key)) out.set(key, []);
+      out.get(key).push(r);
+    }
+    const list = [...out.entries()].map(([value, rs]) => ({ value, label: value === null ? (group.none || null) : String(value), rows: rs }));
+    // By count, the largest first whatever the order says (INFERRED (jjjj)); else by value in the order.
+    list.sort((a, b) => (group.byCount ? b.rows.length - a.rows.length || nearCompare(a.value, b.value, "ASC") : nearCompare(a.value, b.value, group.order)));
+    for (const g of list) g.groups = group.sub ? nearGroups(g.rows, group.sub) : null;
+    return list;
   }
 
   /**
@@ -3575,7 +3698,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, drawPointText, rgbaCss, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, drawPointText, rgbaCss, nearMeOptions, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

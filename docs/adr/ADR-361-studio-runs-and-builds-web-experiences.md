@@ -371,10 +371,11 @@ read in §4, and grows as each widget is built.
     status counts each analysis by itself, since one feature can answer two. The builder sets the heading, the
     prompt, the text said when nothing is found, the distance and its unit, whether the reader may change it, whether
     the map's area can be searched, and the analyses — a row each, `proximity` or `closest`, added and removed one at
-    a time, so a layer searched twice keeps both. **Not done:** an address typed in to search from, the reader's own
-    location, a line or an area drawn as the location, the display field and highlight colour in the builder,
-    grouping and sorting by a field, the feature's details or popup in the list, directions, exporting, saving the
-    features, the author's text styles, and `includeFeaturesOutsideMapArea`.
+    a time, so a layer searched twice keeps both. **Not done:** ~~an address typed in to search from~~, the reader's own
+    location, ~~a line or an area drawn as the location~~, the display field and highlight colour in the builder,
+    ~~grouping and sorting by a field~~, the feature's details or popup in the list, directions, exporting, saving the
+    features, the author's text styles, and `includeFeaturesOutsideMapArea`. *(The three struck were built on
+    2026-12-22 as §5.35 step 15.)*
 27. **Swipe.** *(Added 2026-12-17.)* **Swipe** (format §5.18) follows a map and draws the layers it names left of a
     divider only on the left, and those it names right of it only on the right; the others are drawn whole. Each is
     clipped as it is drawn — a canvas clip, or a scissor for a layer drawn with WebGL — so nothing is drawn twice. The
@@ -409,7 +410,9 @@ read in §4, and grows as each widget is built.
     status says what was read and whether the map moved, so a place read the wrong way round is heard even with the
     map out of sight. What cannot be read — two latitudes among it — is refused at the field, with the forms it reads
     beside it, and the earlier result is taken away. The builder chooses the notations
-    shown, at least one, and the scale. **Not done:** `address`, which needs a geocoder (the format names Esri's);
+    shown, at least one, and the scale. **Not done:** `address`, which needs a geocoder (the format names Esri's;
+    the organisation's own, `helperServices.geocode`, would answer it, as Directions' sources are answered since
+    §5.35 step 14);
     the author's own patterns (`currentPattern`) and custom notations; the polar caps, which are UPS; and the point
     symbol, which is drawn as Studio's own mark.
 30. **Add Data.** *(Added 2026-12-18.)* **Add Data** (format §5.21) lets a reader add layers to the page's map for the
@@ -442,9 +445,12 @@ read in §4, and grows as each widget is built.
     each is a sentence the page translates, its street set apart so a Latin name reads whole in Arabic. A name
     matched by several things asks which; a missing or unknown stop is refused at its field. Stops are added (up to
     ten), removed and reversed; the route is cleared. Names are looked up among the features drawn on the map, not
-    by a geocoder, which this server does not have, nor by the widget's own search sources *(INFERRED (jj))*. The
+    by a geocoder, ~~which this server does not have,~~ nor by the widget's own search sources *(INFERRED (jj))*.
+    *(Corrected 2026-12-22: this server has had a GeocodeServer since 2026-11-02, ADR-326, and the portal names the
+    organisation's geocoders in `helperServices.geocode`; the sentence was wrong when it was written. Since §5.35
+    step 14 the widget's sources are read, and (jj) holds only for a widget that names none.)* The
     builder sets the units and says which route service the page will use, or that the organisation has none. Where
-    it has none, the reader is told so. **Not done:** the widget's search sources (`searchConfig`), saving a route
+    it has none, the reader is told so. **Not done:** ~~the widget's search sources (`searchConfig`),~~ saving a route
     (`enableRouteSaving`), travel modes and barriers, preset stops chosen in the builder (they are read when the
     experience has them), and printing the directions.
 32. **Edit.** *(Added 2026-12-18.)* **Edit** (format §5.23) follows a map and lists the layers it edits. For each,
@@ -1082,6 +1088,65 @@ read in §4, and grows as each widget is built.
     **INFERRED (hhhh):** *Map only* offers no author, copyright, legend or scale bar units, even where its template
     switches them on, because a map printed alone has no page to carry them.
 
+    **Step 14, built 2026-12-22 — where a Directions looks a stop up.** 274 Directions widgets in the survey (format
+    §5.22); 159 name one search source and 58 more than one. They are now read:
+    - *A layer of the experience* (`FeatureService`, 113 sources): a typed stop is looked for in the source's search
+      fields — a text field holding it, case aside, or equal to it where the source matches whole (`searchExact`),
+      and a number field equal to it — within the map's extent where the source says so, and each place found is
+      named by its display fields and its source's label.
+    - *A geocoder* (`GeocodeService`, 243): the organisation's first geocoder on this server
+      (`helperServices.geocode`) is asked, whatever the utility names *(INFERRED (iiii))*. Where the organisation has
+      none, the reader is told so at the field.
+    - *Suggestions* (`maxSuggestions`, 6 in 86 of 105): a source gives at most that many places, and more than one
+      asks which, as before.
+    - *The author's hint* (`generalConfig.hint`, 55) replaces the field's hint, followed by the coordinate the field
+      always reads; with no hint, the hint names what the sources take.
+    - *The reader's location* (`isUseCurrentLoation`, true in 88): the start offers *Use my location*; a browser
+      that does not share it is said at the field.
+    A widget with no source looks names up among what is drawn on the map, as before *(INFERRED (jj))*. Looking up
+    is said while it runs, and a source that cannot be asked is said apart from one that found nothing.
+    **Not done:** a list of suggestions while typing (a combobox), the geocoder's `countryCode` and `zoomScale`, a
+    source's own `hint`, the builder's own settings for the sources (it keeps what came), saving a route, travel modes
+    and barriers (`barrierLayers`, 8).
+    **INFERRED (iiii):** a geocoder utility, Esri's world geocoder in every one read, is answered by the
+    organisation's own geocoder, as a route utility is by its route service (INFERRED (ii)): the utility names a role
+    rather than a server, and the reader's token goes to no other server.
+
+    **The sixth ux round** passed Filter and Print and sent the Draw widget back. Its one critical finding: a
+    rectangle and a circle said *drag on the map* but a drag moved the map, and only click, move, click drew them. They
+    are now drawn by dragging, as Select and Query draw theirs. What the widget says now sits under its tools, where it
+    is seen when a tool is pressed; it was below the fold of a box the author sized. An empty text is refused under its
+    field, which points to the reason. A unit chosen again names the unit and the newest drawing of that kind. A touch
+    screen is told to tap, each point a click or a tap adds is said, and the centre button names a corner or the
+    circle's centre and edge as the shape needs. A unit row wraps in a narrow box. Labels that would sit on one another
+    are thinned, and the centre's mark shows only while the keys can use it. A length's unit is in the page's language,
+    as an area's was, and Arabic counts the drawings in one phrase. The same night's own check of Near Me found that
+    an area drawn anticlockwise was refused by the server as a hole: rings are now sent shell first, clockwise.
+
+    **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
+    survey (format §5.17). They are now read:
+    - *A line and an area as the location* (`sketchTools`: `showPolyline` true in 906, `showPolygon` in 975). Each is
+      a button beside the point. A line or an area is drawn by clicks, or by the keys as Draw's are (Enter adds the
+      map's centre, Shift+Enter finishes, Escape stops). What lies within the distance of it is found, and a distance
+      of nothing finds what the shape touches. Where `showPoint` is false, neither a point nor the map's centre is
+      offered.
+    - *The tool pressed when the widget opens* (`activeToolWhenWidgetOpens`, `point` in 322): pressed at load,
+      without taking the focus from where it was.
+    - *An address to search from* (`showInputAddress`, true in 1,468): a field, shown only where the organisation has
+      a geocoder on this server *(INFERRED (kkkk))*, which searches from the place it finds first.
+    - *Sorting by a field* (`sortFeaturesByDistance` false, 624, with `sortFeatures`): a layer's list in the field's
+      order, ascending or descending; the distance is still shown.
+    - *Grouping* (`groupFeaturesEnabled`, 320; `subGroupFeatures`, 31): a layer's list under a heading for each value
+      of the field, with its count, in the field's order or largest first (`sortGroupsByCount`) *(INFERRED (jjjj))*;
+      a record with no value is under the widget's `noValueGroupLabel`, or *No value*. A subgroup is a second heading
+      level, read the same way.
+    **Not done:** the `summary` analysis type (245), the reader's own location, the builder's own settings for these
+    (it keeps what came), and the rest of the list above.
+    **INFERRED (jjjj):** groups sorted by count put the largest first, because a reader who asks for groups by count
+    is asking where most of what was found is.
+    **INFERRED (kkkk):** the address field is drawn only where the organisation has a geocoder on this server, as
+    Directions' geocoder source is answered (INFERRED (iiii)); with none, a field that can only fail is not offered.
+
     **Step 13, built 2026-12-22 — the Draw widget as the survey writes it.** The survey's 2,156 Draw widgets (format
     §5.16) are now read beyond their five shapes:
     - *Text and freehand.* `text` (1,323) places the words typed in the panel where the map is clicked, or at its
@@ -1386,7 +1451,7 @@ is held at runtime on the server, and no migration.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
   widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
-  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget), for the owner's
+  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget), for the owner's
   confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the

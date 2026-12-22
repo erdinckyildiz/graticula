@@ -1637,26 +1637,28 @@
     wrap.className = "xbDraw" + (o.toolbar ? " xbDrawToolbar" : "");
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Draw"));
+    // What the reader is told sits straight under the tools, where it is seen when a tool is pressed (ux review 6, D2).
     wrap.innerHTML = `<div class="xbDrawTools">${o.tools.map(x => `<button type="button" data-tool="${x}" aria-pressed="false">${h(t(names[x]))}</button>`).join("")}</div>
-      <p class="xbDrawText" hidden><label for="${uid}-text">${h(t("Text to place"))}</label><input id="${uid}-text" type="text" maxlength="200" autocomplete="off"></p>
+      <p class="xbDrawSays" role="status" aria-live="polite">${h(t("Choose a shape to draw on the map."))}</p>
+      <div class="xbDrawText" hidden><label for="${uid}-text">${h(t("Text to place"))}</label><input id="${uid}-text" type="text" maxlength="200" autocomplete="off">
+        <p class="xbFieldError" id="${uid}-text-why" hidden></p></div>
       <p class="xbDrawKeys" hidden><button type="button" data-key="add">${h(t("Add a point at the map's centre"))}</button>
         <button type="button" data-key="finish">${h(t("Finish"))}</button></p>
-      <div class="xbDrawStyle"><span class="xbDrawUnit"><label for="${uid}-colour">${h(t("Colour"))}</label><select id="${uid}-colour" data-colour>${colours.map(([v, n]) =>
-        `<option value="${v}">${h(t(n))}</option>`).join("")}</select></span>${unitPicks}</div>
       <div class="xbDrawEdit"><button type="button" data-edit="undo" disabled>${h(t("Undo"))}</button>
         <button type="button" data-edit="redo" disabled>${h(t("Redo"))}</button>
         <button type="button" data-edit="clear" disabled>${h(t("Clear"))}</button></div>
-      <p class="xbDrawSays" role="status" aria-live="polite">${h(t("Choose a shape to draw on the map."))}</p>`;
+      <div class="xbDrawStyle"><span class="xbDrawUnit"><label for="${uid}-colour">${h(t("Colour"))}</label><select id="${uid}-colour" data-colour>${colours.map(([v, n]) =>
+        `<option value="${v}">${h(t(n))}</option>`).join("")}</select></span>${unitPicks}</div>`;
     frame.appendChild(wrap);
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx) { wrap.querySelector(".xbDrawSays").textContent = t("The map this widget follows is not drawn here."); return; }
-      drawTool(o, ctx, wrap);
+      drawTool(o, ctx, wrap, unitNames);
     });
   };
 
   /** The Draw widget's tools on one drawn map. */
-  function drawTool(o, ctx, wrap) {
+  function drawTool(o, ctx, wrap, unitWords) {
     const source = new ol.source.Vector();
     const marks = new ol.source.Vector();
     const LOCALE = document.documentElement.lang || undefined;
@@ -1664,12 +1666,17 @@
     const unitOf = kind => { const s = wrap.querySelector(`[data-unit="${kind}"]`); return s ? s.value : o.units[kind][0] || (kind === "Point" ? "dd" : "metric"); };
     // What a drawing measures, in the units chosen and to the widget's decimals: a point's place, a line's length, an
     // area's size; a text has none.
+    const SYMBOLS = ["{0} m", "{0} km", "{0} m²", "{0} km²", "{0} ha", "{0} ac", "{0} ft", "{0} ft²", "{0} yd", "{0} yd²", "{0} mi", "{0} mi²", "{0} nmi"];
+    const inLanguage = text => {
+      const m = /^(.+) (\S+)$/.exec(text);
+      return m && SYMBOLS.includes("{0} " + m[2]) ? tn("{0} " + m[2], m[1]) : text;
+    };
     const measured = f => {
       if (!o.measure || f.get("kind") === "text") return "";
       const g = f.getGeometry(), type = g.getType();
       if (type === "Point") return X.drawPointText(ol.proj.toLonLat(g.getCoordinates(), projection), unitOf("Point"), o.decimals.point, LOCALE);
-      if (type === "LineString") return D.measureText("length", ol.sphere.getLength(g, { projection }), unitOf("Polyline"), LOCALE, o.decimals.line);
-      if (type === "Polygon") return D.measureText("area", ol.sphere.getArea(g, { projection }), unitOf("Polygon"), LOCALE, o.decimals.area);
+      if (type === "LineString") return inLanguage(D.measureText("length", ol.sphere.getLength(g, { projection }), unitOf("Polyline"), LOCALE, o.decimals.line));
+      if (type === "Polygon") return inLanguage(D.measureText("area", ol.sphere.getArea(g, { projection }), unitOf("Polygon"), LOCALE, o.decimals.area));
       return "";
     };
     const FONT = "system-ui,sans-serif";
@@ -1691,7 +1698,7 @@
           offsetY: f.getGeometry().getType() === "Point" ? -16 : 0, overflow: true }) : undefined });
     };
     const markStyle = new ol.style.Style({ image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: "#00796b" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
-    ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 61, style: styleOf, declutter: false }));
+    ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 61, style: styleOf, declutter: true }));
     ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: markStyle }));
     const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
     const textRow = wrap.querySelector(".xbDrawText"), textIn = textRow.querySelector("input");
@@ -1702,7 +1709,23 @@
     let cross = target.querySelector(":scope > .dbCrosshair");
     if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
     // `sketch`: a line or polygon has begun; `added`: the points the keys added to it, said one by one (twelfth ux review).
-    let draw = null, tool = null, first = null, sketch = false, added = 0, last = null;
+    let draw = null, tool = null, first = null, sketch = false, added = 0, last = null, byKey = false;
+    const coarse = () => window.matchMedia("(pointer:coarse)").matches;
+    const textWhy = textRow.querySelector(".xbFieldError");
+    // The centre's mark is shown only while the keys can use it: with the focus on the map or on its buttons, so it
+    // does not sit on the labels of what a pointer drew (ux review 6, D7).
+    const showCross = () => { cross.hidden = !draw || !(target.contains(document.activeElement) || keys.contains(document.activeElement)); };
+    const later = () => setTimeout(showCross, 0);
+    target.addEventListener("focusin", later); target.addEventListener("focusout", later);
+    // What the centre button does, by the tool and by how far the shape has got.
+    const addLabel = () => {
+      keys.querySelector('[data-key="add"]').textContent = t(tool === "text" ? "Place the text at the map's centre"
+        : tool === "rectangle" ? (first ? "Set the opposite corner at the map's centre" : "Set a corner at the map's centre")
+        : tool === "circle" ? (first ? "Set the edge at the map's centre" : "Set the centre at the map's centre")
+        : "Add a point at the map's centre");
+    };
+    // An empty text is refused at its field, with the reason under it (ux review 6, D3).
+    const unrefuse = () => { textIn.removeAttribute("aria-invalid"); textIn.removeAttribute("aria-describedby"); textWhy.hidden = true; textWhy.textContent = ""; };
     // What Undo took away, newest last, for Redo; a new drawing or Clear forgets it.
     const undone = [];
     const count = () => source.getFeatures().length;
@@ -1719,7 +1742,7 @@
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
       first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
       if (keys.contains(document.activeElement) || textRow.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
-      keys.hidden = true; textRow.hidden = true; tool = null;
+      keys.hidden = true; textRow.hidden = true; tool = null; unrefuse();
       for (const b of wrap.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
     };
     const add = (geometry, kind) => {
@@ -1744,6 +1767,11 @@
     };
     const pointByPoint = "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
     const freehand = "Drag on the map to draw freely; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
+    const touchHow = {
+      point: "Tap the map to add a point.", polyline: "Tap the map to add points, then tap Finish.", polygon: "Tap the map to add points, then tap Finish.",
+      freehandPolyline: "Drag on the map to draw freely.", freehandPolygon: "Drag on the map to draw freely.",
+      rectangle: "Drag on the map to draw it.", circle: "Drag on the map from its centre.", text: "Type the text, then tap the map where it goes.",
+    };
     const howTo = {
       point: "Click on the map to add a point, or press Enter on the map to add one at its centre.",
       polyline: pointByPoint, polygon: pointByPoint, freehandPolyline: freehand, freehandPolygon: freehand,
@@ -1755,11 +1783,14 @@
     const textReady = () => {
       if (tool !== "text" || textIn.value.trim()) return true;
       textIn.setAttribute("aria-invalid", "true");
+      textWhy.textContent = t("Type the text to place first.");
+      textWhy.hidden = false;
+      textIn.setAttribute("aria-describedby", textWhy.id);
       says.textContent = t("Type the text to place first.");
       textIn.focus();
       return false;
     };
-    textIn.addEventListener("input", () => textIn.removeAttribute("aria-invalid"));
+    textIn.addEventListener("input", unrefuse);
     const start = name => {
       stop();
       tool = name;
@@ -1767,10 +1798,23 @@
       const type = { point: "Point", polyline: "LineString", polygon: "Polygon", rectangle: "Circle", circle: "Circle",
         freehandPolyline: "LineString", freehandPolygon: "Polygon", text: "Point" }[name];
       draw = new ol.interaction.Draw({ type, ...(name === "rectangle" ? { geometryFunction: ol.interaction.Draw.createBox() } : {}),
-        ...(name.startsWith("freehand") ? { freehand: true } : {}),
+        ...(name.startsWith("freehand") || name === "rectangle" || name === "circle" ? { freehand: true } : {}),
         // A text is placed only once it has its words.
         ...(name === "text" ? { condition: e => ol.events.condition.noModifierKeys(e) && textReady() } : {}) });
-      draw.on("drawstart", () => { sketch = true; edits(); });
+      draw.on("drawstart", ev => {
+        sketch = true; edits();
+        if (name !== "polyline" && name !== "polygon") return;
+        const g = ev.feature.getGeometry();
+        const points = () => { const c = g.getCoordinates(); return name === "polygon" ? Math.max(0, (c[0] || []).length - 2) : Math.max(0, c.length - 1); };
+        g.on("change", () => {
+          if (byKey) return;
+          const n = points();
+          if (n > added) {
+            added = n;
+            says.textContent = t(coarse() ? "Point {0} added. Tap Finish to end." : "Point {0} added. Double-click, or press Finish, to end.", added);
+          } else if (n < added) added = n;
+        });
+      });
       draw.on("drawabort", () => { sketch = false; added = 0; last = null; edits(); });
       draw.on("drawend", ev => {
         sketch = false; added = 0; last = null;
@@ -1780,12 +1824,12 @@
       });
       ctx.map.addInteraction(draw);
       ctx.claimed = true;
-      cross.hidden = false;
       keys.hidden = false;
       textRow.hidden = name !== "text";
       finishKey.hidden = !pointwise(name);
-      keys.querySelector('[data-key="add"]').textContent = t(name === "text" ? "Place the text at the map's centre" : "Add a point at the map's centre");
-      says.textContent = t(howTo[name]);
+      addLabel();
+      showCross();
+      says.textContent = t(coarse() ? touchHow[name] : howTo[name]);
       if (name === "text") textIn.focus();
     };
     // The map's centre, used as the next point of what is being drawn.
@@ -1796,7 +1840,8 @@
       if (tool === "text") return textReady() && add(new ol.geom.Point(c), "text");
       if (pointwise(tool)) {
         if (last && last[0] === c[0] && last[1] === c[1]) { says.textContent = t("Pan the map before adding the next point: it would be on the last one."); return; }
-        draw.appendCoordinates([c]);
+        byKey = true;
+        try { draw.appendCoordinates([c]); } finally { byKey = false; }
         last = c; added += 1; sketch = true; edits();
         says.textContent = t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", added);
         return;
@@ -1805,10 +1850,11 @@
         first = c;
         marks.clear(); marks.addFeature(new ol.Feature(new ol.geom.Point(c)));
         says.textContent = t(tool === "circle" ? "Centre set. Pan to the edge and press Enter again." : "First corner set. Pan to the opposite corner and press Enter again.");
+        addLabel();
         return;
       }
       const a = first;
-      first = null; marks.clear();
+      first = null; marks.clear(); addLabel();
       const g = tool === "circle" ? ol.geom.Polygon.fromCircle(new ol.geom.Circle(a, Math.hypot(c[0] - a[0], c[1] - a[1])), 64)
         : ol.geom.Polygon.fromExtent(ol.extent.boundingExtent([a, c]));
       if (!ol.extent.getArea(g.getExtent())) { says.textContent = t("Pan the map before pressing Enter again: the shape has no size yet."); first = a; marks.addFeature(new ol.Feature(new ol.geom.Point(a))); return; }
@@ -1818,7 +1864,7 @@
     const cancel = () => {
       if (!draw) return false;
       if (!sketch && !first) { stop(); says.textContent = t("Choose a shape to draw on the map."); return true; }
-      draw.abortDrawing(); first = null; sketch = false; added = 0; last = null; marks.clear(); edits();
+      draw.abortDrawing(); first = null; sketch = false; added = 0; last = null; marks.clear(); edits(); addLabel();
       says.textContent = t("Drawing cancelled.");
       return true;
     };
@@ -1836,9 +1882,14 @@
     wrap.addEventListener("change", e => {
       if (!e.target.matches("[data-unit]")) return;
       source.changed();
-      const all = source.getFeatures().filter(f => measured(f));
+      const kind = e.target.dataset.unit;
+      const type = { Polyline: "LineString", Polygon: "Polygon", Point: "Point" }[kind];
+      const all = source.getFeatures().filter(f => f.get("kind") !== "text" && f.getGeometry().getType() === type);
       const newest = all[all.length - 1];
-      says.textContent = newest ? t("Measurements are shown in the unit chosen. The last: {0}.", measured(newest)) : t("Measurements are shown in the unit chosen.");
+      const unit = tw(unitWords[e.target.value] || e.target.value);
+      says.textContent = newest
+        ? tn({ Polyline: "Unit for lengths: {0}. The last: {1}.", Polygon: "Unit for areas: {0}. The last: {1}.", Point: "Unit for coordinates: {0}. The last: {1}." }[kind], unit, measured(newest))
+        : tn({ Polyline: "Unit for lengths: {0}.", Polygon: "Unit for areas: {0}.", Point: "Unit for coordinates: {0}." }[kind], unit);
     });
     wrap.addEventListener("click", e => {
       const b = e.target.closest("button");
@@ -1892,8 +1943,13 @@
     wrap.innerHTML = (o.heading ? `<h3 class="xbNearHead" translate="no" dir="auto">${h(o.heading)}</h3>` : "")
       + (o.prompt ? `<p class="xbHint" translate="no" dir="auto">${h(o.prompt)}</p>` : "")
       + `<div class="xbNearWhere">${o.area ? `<button type="button" data-near="area">${h(t("Search this map area"))}</button>` : ""}
-          <button type="button" data-near="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>
-          <button type="button" data-near="centre">${h(t("Use the map's centre"))}</button></div>`
+          ${o.tools.includes("point") ? `<button type="button" data-near="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>` : ""}
+          ${o.tools.includes("polyline") ? `<button type="button" data-near="line" aria-pressed="false" aria-keyshortcuts="Enter Shift+Enter Escape">${h(t("Draw a line on the map"))}</button>` : ""}
+          ${o.tools.includes("polygon") ? `<button type="button" data-near="polygon" aria-pressed="false" aria-keyshortcuts="Enter Shift+Enter Escape">${h(t("Draw an area on the map"))}</button>` : ""}
+          ${o.tools.includes("point") ? `<button type="button" data-near="centre">${h(t("Use the map's centre"))}</button>` : ""}</div>`
+      + (o.address ? `<form class="xbNearAddr" hidden novalidate><label for="${uid}-a">${h(t("Search from an address"))}</label>
+          <span class="xbNearAddrRow"><input type="text" id="${uid}-a" dir="auto" autocomplete="street-address"><button type="submit">${h(t("Search"))}</button></span>
+          <p class="xbNearError" id="${uid}-ae" hidden></p></form>` : "")
       + (o.changeDistance ? `<div class="xbNearDist"><label for="${uid}-d">${h(t("Distance"))}</label>
           <input type="number" id="${uid}-d" min="0" step="any" inputmode="decimal" value="${o.distance || ""}">
           <p class="xbNearError" id="${uid}-de" hidden></p>
@@ -1913,12 +1969,15 @@
   function nearTool(o, layers, ctx, wrap, uid) {
     const says = wrap.querySelector(".xbNearSays"), results = wrap.querySelector(".xbNearResults"), clear = wrap.querySelector(".xbNearClear");
     const pick = wrap.querySelector('[data-near="pick"]');
+    // The first way to give a location, for the focus to go back to.
+    const firstWay = () => wrap.querySelector('[data-near="centre"], [data-near="pick"], [data-near="line"], [data-near="polygon"], [data-near="area"]');
     const lang = document.documentElement.lang || undefined;
     const src = new ol.source.Vector();
     ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 58, style: f => {
       const colour = f.get("colour") || "#7a3ff2";
       if (f.get("area")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1565d8", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.06)" }) });
-      if (f.get("here")) return new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+      if (f.get("here")) return new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
+        stroke: new ol.style.Stroke({ color: "#1565d8", width: 3 }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.10)" }) });
       return new ol.style.Style({ image: new ol.style.Circle({ radius: 8, stroke: new ol.style.Stroke({ color: colour, width: 3 }) }), stroke: new ol.style.Stroke({ color: colour, width: 3 }) });
     } }));
     const distanceIn = () => {
@@ -1950,9 +2009,12 @@
     const reset = () => { src.clear(); results.replaceChildren(); clear.hidden = true; found = []; };
     const search = async where => {
       const dist = distanceIn();
-      const tooFar = where.point && dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1] > NEAR_MAX;
-      if (where.point && (!(dist.value > 0) || tooFar)) {
-        const text = tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit)) : t("Enter a distance greater than 0.");
+      // Around a point, a distance is needed; around a line or an area, none means what it touches.
+      const around = where.point || where.shape;
+      const tooFar = around && dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1] > NEAR_MAX;
+      const bad = where.point ? !(dist.value > 0) : where.shape ? !(dist.value >= 0) : false;
+      if (around && (bad || tooFar)) {
+        const text = tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit)) : where.shape ? t("Enter a distance of 0 or more.") : t("Enter a distance greater than 0.");
         if (dist.input && fieldError) {
           fieldError.textContent = text;
           fieldError.hidden = false;
@@ -1966,7 +2028,7 @@
       unsay();
       reset();
       says.textContent = t("Searching…");
-      const metres = dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1];
+      const metres = (Number(dist.value) || 0) * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1];
       // The location is sent in the layer's own reference: the server does not reproject a geometry it is given.
       const inLayer = info => {
         const sr = (info && (info.sourceSpatialReference || (info.extent && info.extent.spatialReference) || info.spatialReference)) || {};
@@ -1978,6 +2040,12 @@
           const c = ol.proj.transform(where.point, view.getProjection(), proj);
           return [{ x: c[0], y: c[1], spatialReference: { wkid: id } }, "esriGeometryPoint", id];
         }
+        if (where.shape) {
+          const g = where.shape.clone().transform(view.getProjection(), proj);
+          return g.getType() === "LineString" ? [{ paths: [g.getCoordinates()], spatialReference: { wkid: id } }, "esriGeometryPolyline", id]
+            // Shell clockwise, as ArcGIS reads rings: an area drawn the other way round was refused as a hole.
+            : [{ rings: g.getCoordinates(false), spatialReference: { wkid: id } }, "esriGeometryPolygon", id];
+        }
         const e = ol.proj.transformExtent(view.calculateExtent(ctx.map.getSize()), view.getProjection(), proj);
         return [{ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: id } }, "esriGeometryEnvelope", id];
       };
@@ -1986,6 +2054,7 @@
         src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular(ll, metres, 64).transform("EPSG:4326", view.getProjection()), area: true }));
         src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(where.point), here: true }));
       }
+      if (where.shape) src.addFeature(new ol.Feature({ geometry: where.shape, here: true }));
       let total = 0;
       const counts = [], failures = [];
       for (const [li, l] of layers.entries()) {
@@ -1996,17 +2065,22 @@
           const [geometry, geometryType, inSR] = inLayer(info);
           const params = { f: "json", where: layer.definitionExpression || "1=1", geometry: JSON.stringify(geometry), geometryType, inSR: String(inSR),
             spatialRel: "esriSpatialRelIntersects", outFields: "*", returnGeometry: "true", outSR: "4326", resultRecordCount: "1000" };
-          if (where.point) { params.distance = String(metres); params.units = "esriSRUnit_Meter"; }
+          if (around && metres > 0) { params.distance = String(metres); params.units = "esriSRUnit_Meter"; }
           const body = await Dash.api(`${layer.url}/query`, params);
           const name = l.displayField || info.displayField || info.objectIdField || "OBJECTID";
           rows = (body.features || []).map(f => {
             let distance = 0;
-            if (where.point && ESRI_JSON && f.geometry) {
+            if (around && ESRI_JSON && f.geometry) {
               const g = ESRI_JSON.readGeometry(f.geometry, { dataProjection: "EPSG:4326", featureProjection: view.getProjection() });
-              const near = g.getClosestPoint(where.point);
-              distance = ol.sphere.getDistance(ol.proj.toLonLat(where.point, view.getProjection()), ol.proj.toLonLat(near, view.getProjection()));
+              // From a point, to the feature's nearest point; from a line or an area, between their nearest points,
+              // found by going once each way — what an area holds is at none.
+              const from = where.point || where.shape.getClosestPoint(ol.extent.getCenter(g.getExtent()));
+              const near = g.getClosestPoint(from);
+              const inside = where.shape && where.shape.getType() === "Polygon" && where.shape.intersectsCoordinate(near);
+              const back = where.shape ? where.shape.getClosestPoint(near) : from;
+              distance = inside ? 0 : ol.sphere.getDistance(ol.proj.toLonLat(back, view.getProjection()), ol.proj.toLonLat(near, view.getProjection()));
             }
-            return { name: f.attributes ? f.attributes[name] : "", geometry: f.geometry, distance };
+            return { name: f.attributes ? f.attributes[name] : "", geometry: f.geometry, distance, attributes: f.attributes || {} };
           });
           rows = X.nearSorted(rows, l);
         } catch (e) {
@@ -2044,9 +2118,11 @@
         sum.append(lab);
         if (l.count) { const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${rows.length.toLocaleString(lang)})`; sum.append(n); }
         box.append(sum);
-        if (rows.length) {
+        // The list of a set of rows, each a button that goes to its feature; `ri` is the row's place in `rows`.
+        const listOf = set => {
           const ul = document.createElement("ul");
-          rows.forEach((r, ri) => {
+          set.forEach(r => {
+            const ri = rows.indexOf(r);
             const li2 = document.createElement("li");
             const b = document.createElement("button");
             b.type = "button";
@@ -2055,7 +2131,7 @@
             nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto");
             nm.textContent = r.name === null || r.name === undefined || r.name === "" ? "—" : String(r.name);
             b.append(nm);
-            if (where.point && l.approx) {
+            if (around && l.approx) {
               const sep = document.createElement("span"); sep.className = "xbSr"; sep.textContent = ",";
               const d = document.createElement("span"); d.className = "xbNearDistance"; d.textContent = lengthText(r.distance, dist.unit);
               b.append(sep, " ", d);
@@ -2063,7 +2139,26 @@
             li2.append(b);
             ul.append(li2);
           });
-          box.append(ul);
+          return ul;
+        };
+        // Groups by a field (`groupFeatures`), and again by a second: a heading each with its count, then its rows.
+        const grouped = (groups, level) => {
+          const frag = document.createDocumentFragment();
+          for (const g of groups) {
+            const head = document.createElement(level === 0 ? "h4" : "h5");
+            head.className = "xbNearGroup";
+            const name = document.createElement("span");
+            if (g.label === null) name.textContent = t("No value");
+            else { name.setAttribute("translate", "no"); name.setAttribute("dir", "auto"); name.textContent = g.label; }
+            const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${g.rows.length.toLocaleString(lang)})`;
+            head.append(name, n);
+            frag.append(head, g.groups ? grouped(g.groups, level + 1) : listOf(g.rows));
+          }
+          return frag;
+        };
+        if (rows.length) {
+          const groups = X.nearGroups(rows, l.group);
+          box.append(groups ? grouped(groups, 0) : listOf(rows));
         } else {
           const p = document.createElement("p");
           p.className = "xbHint";
@@ -2076,24 +2171,82 @@
       const parts = [];
       if (counts.length) {
         if (!total) parts.push(t(o.noResults || "No results found."));
-        else if (counts.length === 1) parts.push(where.point ? t("Found: {0}, within {1}.", total.toLocaleString(lang), lengthText(metres, dist.unit))
-          : t("Found in this map area: {0}.", total.toLocaleString(lang)));
+        else if (counts.length === 1) parts.push(where.point || (where.shape && metres > 0) ? t("Found: {0}, within {1}.", total.toLocaleString(lang), lengthText(metres, dist.unit))
+          : where.shape ? t("Found where the shape is: {0}.", total.toLocaleString(lang)) : t("Found in this map area: {0}.", total.toLocaleString(lang)));
         else {
           // Each analysis is counted by itself: one feature can be the answer of two.
-          parts.push(where.point ? t("Within {0}:", lengthText(metres, dist.unit)) : t("In this map area:"));
+          parts.push(where.point || (where.shape && metres > 0) ? t("Within {0}:", lengthText(metres, dist.unit)) : where.shape ? t("Where the shape is:") : t("In this map area:"));
           counts.forEach(([label, n], i) => parts.push(" ", { own: label }, `: ${n.toLocaleString(lang)}`, i === counts.length - 1 ? "." : ","));
         }
       }
       for (const [label, why] of failures) parts.push(parts.length ? " " : "", t("Could not search {0}: {1}", label, why));
       say(parts);
     };
-    let picking = null;
-    const stopPick = () => { if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); } pick.setAttribute("aria-pressed", "false"); ctx.map.getTargetElement().style.cursor = ""; };
+    let picking = null, sketching = null;
+    const stopPick = () => {
+      if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking && !sketching) ctx.claimed = false; }, 0); }
+      if (sketching) { ctx.map.removeInteraction(sketching.draw); sketching = null; setTimeout(() => { if (!picking && !sketching) ctx.claimed = false; }, 400); }
+      for (const b of wrap.querySelectorAll('[data-near="pick"], [data-near="line"], [data-near="polygon"]')) b.setAttribute("aria-pressed", "false");
+      ctx.map.getTargetElement().style.cursor = "";
+    };
+    // A line or an area drawn as the location, as Draw draws one: a click a point and a double-click to finish, or,
+    // without a pointer, Enter on the map for its centre and Shift+Enter to finish (§5.35 step 15).
+    const sketch = kind => {
+      stopPick();
+      const b = wrap.querySelector(`[data-near="${kind}"]`);
+      b.setAttribute("aria-pressed", "true");
+      const draw = new ol.interaction.Draw({ type: kind === "line" ? "LineString" : "Polygon" });
+      sketching = { kind, draw, points: 0 };
+      draw.on("drawend", ev => {
+        const g = ev.feature.getGeometry();
+        stopPick();
+        if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
+          says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
+          b.focus();
+          return;
+        }
+        b.focus();
+        search({ shape: g });
+      });
+      ctx.map.addInteraction(draw);
+      ctx.claimed = true;
+      says.textContent = t(kind === "line" ? "Click on the map to add the line's points and double-click to finish; or press Enter on the map to add its centre, and Shift+Enter to finish."
+        : "Click on the map to add the area's corners and double-click to finish; or press Enter on the map to add its centre, and Shift+Enter to finish.");
+    };
+    // An address, looked up with the organisation's geocoder; the field is shown only where there is one.
+    const addr = wrap.querySelector(".xbNearAddr");
+    if (addr) {
+      helpersOf().then(hs => {
+        const url = X.geocoderUrl(hs.geocode, location.origin);
+        if (!url) return;
+        addr.hidden = false;
+        const input = addr.querySelector("input"), err = addr.querySelector(".xbNearError");
+        const refuse = text => { err.textContent = text; err.hidden = false; input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", err.id); input.focus(); says.textContent = ""; };
+        input.addEventListener("input", () => { err.hidden = true; err.textContent = ""; input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); });
+        addr.addEventListener("submit", async e => {
+          e.preventDefault();
+          stopPick();
+          const text = input.value.trim();
+          if (!text) { refuse(t("Enter an address to search from.")); return; }
+          says.textContent = t("Searching…");
+          let body;
+          try { body = await Dash.api(`${url}/findAddressCandidates`, { f: "json", SingleLine: text, outSR: "4326", maxLocations: 1 }); }
+          catch (e2) { refuse(t("The address could not be looked up: {0}", failure(e2))); return; }
+          const c = ((body.candidates || [])[0] || {}).location || {};
+          if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) { refuse(t("No place was found for {0}.", text)); return; }
+          search({ point: ol.proj.fromLonLat([c.x, c.y], view.getProjection()) });
+        });
+      });
+    }
     wrap.addEventListener("click", e => {
       const b = e.target.closest("button");
       if (!b) return;
-      if (b.dataset.near === "pick") {
+      if (b.dataset.near === "line" || b.dataset.near === "polygon") {
+        if (sketching && sketching.kind === b.dataset.near) { stopPick(); says.textContent = t("Drawing cancelled."); return; }
+        sketch(b.dataset.near);
+      } else if (b.dataset.near === "pick") {
         if (picking) { stopPick(); says.textContent = ""; return; }
+        stopPick();
         pick.setAttribute("aria-pressed", "true");
         ctx.map.getTargetElement().style.cursor = "crosshair";
         says.textContent = t("Click on the map, or press Enter on it to search from its centre.");
@@ -2110,16 +2263,30 @@
       } else if (b === clear) {
         stopPick(); reset();
         says.textContent = t("Results cleared.");
-        (wrap.querySelector('[data-near="centre"]') || pick).focus();
+        firstWay()?.focus();
       }
     });
-    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); says.textContent = ""; } });
-    // Without a pointer: Enter on the map searches from its centre, Escape on it stops choosing, as Draw does.
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && (picking || sketching)) { const was = sketching; stopPick(); says.textContent = was ? t("Drawing cancelled.") : ""; } });
+    // Without a pointer: Enter on the map searches from its centre, or adds it to the line or the area being drawn;
+    // Shift+Enter finishes that; Escape on it stops, as Draw does.
     ctx.map.getTargetElement().addEventListener("keydown", e => {
-      if (!picking || e.target.closest("button, a, input, select")) return;
-      if (e.key === "Escape") { e.preventDefault(); stopPick(); says.textContent = t("Choosing a point is stopped."); pick.focus(); }
-      else if (e.key === "Enter") { e.preventDefault(); stopPick(); search({ point: view.getCenter() }); }
+      if ((!picking && !sketching) || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        const was = sketching;
+        stopPick();
+        says.textContent = was ? t("Drawing cancelled.") : t("Choosing a point is stopped.");
+        (was ? wrap.querySelector(`[data-near="${was.kind}"]`) : pick)?.focus();
+      } else if (e.key === "Enter" && sketching) {
+        e.preventDefault();
+        if (e.shiftKey) { sketching.draw.finishDrawing(); return; }
+        sketching.draw.appendCoordinates([view.getCenter()]);
+        sketching.points += 1;
+        says.textContent = t("Point {0} added. Press Shift+Enter on the map to finish.", sketching.points);
+      } else if (e.key === "Enter") { e.preventDefault(); stopPick(); search({ point: view.getCenter() }); }
     });
+    // The tool the widget opens with (`activeToolWhenWidgetOpens`), pressed but not given the focus.
+    if (o.opening) wrap.querySelector(`[data-near="${o.opening === "polyline" ? "line" : o.opening === "polygon" ? "polygon" : "pick"}"]`)?.click();
   }
 
   /**
@@ -4053,7 +4220,7 @@
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Directions"));
     wrap.innerHTML = `<form class="xbDirForm" novalidate hidden><ol class="xbDirStops"></ol>
-        <p class="xbHint" id="${uid}-h">${h(t("A coordinate, such as 39.92, 32.85, or the name of something on the map."))}</p>
+        <p class="xbHint" id="${uid}-h">${directionsHint(o)}</p>
         <p class="xbDirActs"><button type="button" data-dir="add">${h(t("Add a stop"))}</button><button type="button" data-dir="reverse">${h(t("Reverse the stops"))}</button>
         <button type="submit" class="xbDirGo">${h(t("Get directions"))}</button></p></form>
       <p class="xbDirSays" role="status" aria-live="polite"></p>
@@ -4069,6 +4236,28 @@
   let directionsCount = 0;
   /** The organisation's route service, asked for once per page. */
   let routeHelper = null;
+  /** The organisation's helper services, asked for once per page: the route and the geocoders. */
+  let portalHelpers = null;
+  const helpersOf = async () => {
+    if (portalHelpers === null) {
+      try { const self = await Dash.api(`${location.origin}/sharing/rest/portals/self`, { f: "json" }); portalHelpers = self.helperServices || {}; }
+      catch { portalHelpers = {}; }
+    }
+    return portalHelpers;
+  };
+
+  /**
+   * What a Directions' stop field takes, as markup: the author's hint where there is one, then the coordinate it
+   * always reads; else where the widget looks a stop up — an address with a geocoder, the names of its layers, or
+   * what is drawn on the map (§5.35 step 14).
+   */
+  function directionsHint(o) {
+    if (o.hint) return `<span translate="no" dir="auto">${h(o.hint)}</span> ${h(t("Or a coordinate, such as 39.92, 32.85."))}`;
+    if (o.sources.some(s => s.kind === "geocoder")) return h(t("An address or a place, or a coordinate such as 39.92, 32.85."));
+    const labels = o.sources.map(s => s.label).filter(Boolean);
+    if (o.sources.length && labels.length) return `${h(t("A coordinate, such as 39.92, 32.85, or a name to look up in {0}.", "\u2068" + labels.join(", ") + "\u2069"))}`;
+    return h(t("A coordinate, such as 39.92, 32.85, or the name of something on the map."));
+  }
 
   /** Directions on one drawn map. */
   function directionsTool(o, ctx, wrap, uid) {
@@ -4133,7 +4322,7 @@
         const li = document.createElement("li");
         const id = `${uid}-s${i}`;
         li.innerHTML = `<label for="${id}" id="${id}-l"></label><span class="xbDirRow"><input id="${id}" type="text" dir="auto" autocomplete="off" aria-describedby="${uid}-h">
-          <button type="button" data-dir="pick" aria-pressed="false"></button>${stops.length > 2 ? `<button type="button" data-dir="remove"></button>` : ""}</span>
+          <button type="button" data-dir="pick" aria-pressed="false"></button>${o.myLocation && i === 0 ? `<button type="button" data-dir="here"></button>` : ""}${stops.length > 2 ? `<button type="button" data-dir="remove"></button>` : ""}</span>
           <span class="xbFieldError" id="${id}-e" hidden></span><span class="xbDirChoices" hidden></span>`;
         li.querySelector("label").textContent = nameOf(i);
         const input = li.querySelector("input");
@@ -4149,6 +4338,8 @@
         pick.setAttribute("aria-describedby", `${id}-l`);
         const rm = li.querySelector('[data-dir="remove"]');
         if (rm) { rm.textContent = t("Remove"); rm.setAttribute("aria-describedby", `${id}-l`); }
+        const here = li.querySelector('[data-dir="here"]');
+        if (here) { here.textContent = t("Use my location"); here.setAttribute("aria-describedby", `${id}-l`); }
         return li;
       }));
       wrap.querySelector('[data-dir="add"]').disabled = stops.length >= 10;
@@ -4204,16 +4395,79 @@
       }
       return hits;
     };
-    const resolve = i => {
+    // A place's middle in WGS 84, from a point, or from the extent of a line's or an area's first part.
+    const middle = g => {
+      if (!g) return null;
+      if (Number.isFinite(g.x) && Number.isFinite(g.y)) return [g.x, g.y];
+      const part = (g.rings || g.paths || [])[0];
+      if (!Array.isArray(part) || !part.length) return null;
+      const e = ol.extent.boundingExtent(part.map(p => [p[0], p[1]]));
+      return ol.extent.getCenter(e);
+    };
+    // The map's extent in WGS 84, for a source that searches only what is in view.
+    const inView = () => {
+      const e = ol.proj.transformExtent(view.calculateExtent(ctx.map.getSize()), proj, "EPSG:4326");
+      return { geometry: e.join(","), geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects" };
+    };
+    /**
+     * The places a typed text names, from the widget's sources in their order (`searchConfig`), each source giving
+     * at most its number of suggestions; where it names none, from what is drawn on the map. `failed` counts the
+     * sources that could not be asked.
+     */
+    const lookup = async text => {
+      if (!o.sources.length) return { hits: places(text), failed: 0, unanswered: 0 };
+      const hits = [];
+      // `unanswered`: a geocoder source the organisation has none to answer.
+      let failed = 0, unanswered = 0;
+      for (const s of o.sources) {
+        try {
+          if (s.kind === "layer") {
+            const layer = await Dash.layerFor(X.layerSource(state.model, s.use));
+            const where = X.directionsWhere(s, text);
+            if (!where) continue;
+            const def = layer.definitionExpression || "";
+            const shown = s.display.length ? s.display : s.fields;
+            const body = await Dash.api(`${layer.url}/query`, { f: "json", where: def ? `(${def}) AND (${where})` : where,
+              outFields: [...new Set([...shown, ...s.fields].map(f => f.name))].join(","), returnGeometry: true, outSR: "4326",
+              resultRecordCount: o.suggestions, ...(s.inExtent ? inView() : {}) });
+            const from = s.label || (layer.info && layer.info.name) || "";
+            for (const ft of (body.features || []).slice(0, o.suggestions)) {
+              const at = middle(ft.geometry), a = ft.attributes || {};
+              if (!at) continue;
+              const value = n => { const k = Object.keys(a).find(x => x.toLowerCase() === n.toLowerCase()); return k === undefined || a[k] === null ? "" : String(a[k]); };
+              const name = shown.map(f => value(f.name)).filter(Boolean).join(", ") || text;
+              hits.push({ x: at[0], y: at[1], name, layer: from });
+            }
+          } else {
+            const url = X.geocoderUrl((await helpersOf()).geocode, location.origin);
+            if (!url) { unanswered += 1; continue; }
+            const body = await Dash.api(`${url}/findAddressCandidates`, { f: "json", SingleLine: text, outSR: "4326", maxLocations: o.suggestions,
+              ...(s.inExtent ? { searchExtent: inView().geometry } : {}) });
+            for (const c of (body.candidates || []).slice(0, o.suggestions)) {
+              const at = c.location || {};
+              if (Number.isFinite(at.x) && Number.isFinite(at.y)) hits.push({ x: at.x, y: at.y, name: String(c.address || text), layer: s.label || "" });
+            }
+          }
+        } catch { failed += 1; }
+      }
+      return { hits, failed, unanswered };
+    };
+    const resolve = async i => {
       const s = stops[i];
       if (s.point) return true;
       const text = s.text.trim();
       if (!text) { refuse(i, about(i, "Enter the start, or choose it on the map.", "Enter the destination, or choose it on the map.", "Enter stop no. {0}, or choose it on the map.")); return false; }
       const c = X.parseCoordinate(text);
       if (c) { stops[i] = { text, point: { x: c[1], y: c[0], name: "" } }; return true; }
-      const hits = places(text);
+      const { hits, failed, unanswered } = await lookup(text);
       if (hits.length === 1) { stops[i] = { text, point: hits[0] }; return true; }
-      if (!hits.length) { refuse(i, t("Nothing on the map is called {0}. Type a coordinate, or choose the place on the map.", text)); return false; }
+      if (!hits.length && unanswered && unanswered + failed === o.sources.length) { refuse(i, t("This organization has no address search yet. Type a coordinate, or choose the place on the map.")); return false; }
+      if (!hits.length && failed && failed + unanswered === o.sources.length) { refuse(i, t("{0} could not be looked up just now. Type a coordinate, or choose the place on the map.", text)); return false; }
+      if (!hits.length) {
+        refuse(i, o.sources.length ? t("Nothing was found for {0}. Type a coordinate, or choose the place on the map.", text)
+          : t("Nothing on the map is called {0}. Type a coordinate, or choose the place on the map.", text));
+        return false;
+      }
       // More than one: the reader chooses, and nothing is solved until then.
       const box = list.children[i].querySelector(".xbDirChoices");
       box.replaceChildren(Object.assign(document.createElement("span"), { className: "xbHint", textContent: t("Which one?") }),
@@ -4239,10 +4493,7 @@
       staleSaid = true;
     }
     const helper = async () => {
-      if (routeHelper === null) {
-        try { const self = await Dash.api(`${location.origin}/sharing/rest/portals/self`, { f: "json" }); routeHelper = (self.helperServices && self.helperServices.route && self.helperServices.route.url) || ""; }
-        catch { routeHelper = ""; }
-      }
+      if (routeHelper === null) { const hs = await helpersOf(); routeHelper = (hs.route && hs.route.url) || ""; }
       return routeHelper;
     };
 
@@ -4252,7 +4503,11 @@
       if (solving) return;
       stopPick();
       for (const input of list.querySelectorAll("input")) unsay(input);
-      const states = stops.map((s, i) => resolve(i));
+      // Looking stops up asks the server where the widget has sources: said, so the wait is not silent.
+      if (o.sources.length && stops.some(s => !s.point && s.text.trim() && !X.parseCoordinate(s.text.trim()))) say(t("Looking up the stops…"));
+      solving = true;
+      let states;
+      try { states = await Promise.all(stops.map((s, i) => resolve(i))); } finally { solving = false; }
       if (states.some(x => x === false)) {
         const first = states.indexOf(false);
         say(t("Some stops could not be read."));
@@ -4345,6 +4600,26 @@
         picking = { i, handler: ev => { stopPick(); chosen(i, ev.coordinate); } };
         ctx.claimed = true;
         ctx.map.on("singleclick", picking.handler);
+      } else if (act === "here") {
+        // The reader's own place, for the start (`isUseCurrentLoation`): asked of the browser, said when refused.
+        stopPick();
+        if (!navigator.geolocation) { refuse(i, t("This browser cannot tell where you are. Type the start, or choose it on the map.")); return; }
+        b.setAttribute("aria-busy", "true");
+        say(t("Finding your location…"));
+        navigator.geolocation.getCurrentPosition(pos => {
+          b.removeAttribute("aria-busy");
+          stops[i] = { text: tw("My location"), point: { x: pos.coords.longitude, y: pos.coords.latitude, name: "" } };
+          draw();
+          list.children[i].querySelector('[data-dir="here"]')?.focus();
+          stale();
+          say(t("The start is set to your location."));
+        }, err => {
+          b.removeAttribute("aria-busy");
+          const text = err && err.code === 1 ? t("Your browser did not share your location. Type the start, or choose it on the map.")
+            : t("Your location could not be found. Type the start, or choose it on the map.");
+          refuse(i, text);
+          say(text);
+        }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
       } else if (act === "remove") {
         stopPick();
         stops.splice(i, 1);
