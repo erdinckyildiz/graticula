@@ -1909,3 +1909,20 @@ test("step 25: a filter's icon is kept as an SVG with the author's colour, and a
   assert.equal(items[1].icon, null);
   assert.deepEqual([items[2].icon.color, items[2].icon.size], ["", 48]);
 });
+
+test("step 26: a Select's layers with an expression in mapInfo are selected by their attributes", () => {
+  const model = { dataSources: { ds: { type: "WEB_MAP", itemId: "m1" } }, widgets: {} };
+  const asking = { type: "SINGLE", jimuFieldName: "name", operator: "STRING_OPERATOR_IS", displayType: "USE_ASK_FOR_VALUE", valueOptions: { sourceType: "USER_INPUT", inputEditor: "TEXT_BOX", value: null } };
+  const fixed = { type: "SINGLE", jimuFieldName: "h", operator: "NUMBER_OPERATOR_IS_AT_LEAST", displayType: "NONE", valueOptions: { value: [{ value: 5 }] } };
+  const w = { config: { mapInfo: {
+    "map-ds": { enableAttributeSelection: true, dataSourceItems: [
+      { useDataSource: { dataSourceId: "ds-a", rootDataSourceId: "ds" }, sqlHint: "By name", sqlExpression: { logicalOperator: "OR", parts: [asking, fixed], sql: "" } },
+      { useDataSource: { dataSourceId: "ds-b", rootDataSourceId: "ds" }, sqlExpression: null },
+      { useDataSource: { dataSourceId: "ds-c", rootDataSourceId: "ds" }, sqlExpression: { logicalOperator: "AND", parts: [fixed], sql: "h >= 5" } }] },
+    "map2-ds": { enableAttributeSelection: false, dataSourceItems: [{ useDataSource: { dataSourceId: "ds-d", rootDataSourceId: "ds" }, sqlExpression: { parts: [fixed], sql: "h >= 5" } }] } } } };
+  const list = X.selectAttributes(model, w);
+  assert.deepEqual(list.map(e => [e.layer, e.hint, e.asks.length]), [["a", "By name", 1], ["c", "", 0]]);
+  assert.equal(X.selectAttributeWhere(list[0], {}), "h >= 5", "unanswered: only what it always carries");
+  assert.equal(X.selectAttributeWhere(list[0], { a0: "Elm" }), "(UPPER(name) = 'ELM') OR (h >= 5)");
+  assert.equal(X.selectAttributeWhere(list[1]), "h >= 5", "a stored SQL that stands is used as it is");
+});

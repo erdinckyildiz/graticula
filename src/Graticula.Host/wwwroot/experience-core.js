@@ -3157,6 +3157,37 @@
   }
 
   /**
+   * A Select widget's selection by attributes (format §5.4): the layers whose entry in `mapInfo` turns it on
+   * (`enableAttributeSelection`, true in 37) and carries an expression (`sqlExpression`), each with the author's hint
+   * (`sqlHint`), the expression's parts and how they join, and the clauses that ask the reader. A layer with no
+   * expression cannot be selected by its attributes: there is nothing to ask. In the order the widget lists them.
+   */
+  function selectAttributes(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const out = [];
+    const read = items => {
+      for (const item of Array.isArray(items) ? items : []) {
+        if (!isObject(item) || !isObject(item.sqlExpression)) continue;
+        const e = item.sqlExpression;
+        const parts = Array.isArray(e.parts) ? e.parts : [];
+        if (!parts.length && !(typeof e.sql === "string" && e.sql.trim())) continue;
+        const layer = opLayerOf(model, item.useDataSource);
+        if (!layer) continue;
+        out.push({ layer: String(layer), hint: typeof item.sqlHint === "string" ? item.sqlHint : "", parts,
+          join: String(e.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", sql: typeof e.sql === "string" ? e.sql.trim() : "", asks: askingClauses(parts) });
+      }
+    };
+    for (const v of Object.values(isObject(c.mapInfo) ? c.mapInfo : {})) if (isObject(v) && v.enableAttributeSelection === true) read(v.dataSourceItems);
+    return out;
+  }
+
+  /** A selection by attributes as SQL, with the reader's answers: its stored SQL where it stands, else its parts'. */
+  function selectAttributeWhere(entry, answers = {}, now = new Date()) {
+    if (entry.sql && storedSqlStands(entry.parts)) return entry.sql;
+    return exprSql(entry.parts, entry.join, answers, now);
+  }
+
+  /**
    * The relationships a selection by another layer's shapes offers, in the order Portal's builder lists them, each
    * with the query's `spatialRel`. The relationship is said of the features being selected: *contain* selects the
    * features that contain the shapes, which the query asks as the shapes being within them (INFERRED (qqqq)).
@@ -4041,7 +4072,7 @@
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
-    SHARE_ITEMS, shareItems, shareTarget, selectSpatial, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
+    SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;

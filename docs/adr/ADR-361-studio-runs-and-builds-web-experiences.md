@@ -939,8 +939,9 @@ read in §4, and grows as each widget is built.
     and the filters on the page, so a feature off screen or not yet drawn is selected too. With `partiallyWithin`
     false a polygon, a circle or a rectangle selects only what lies wholly inside it. The builder offers each tool and
     *Select features partly inside a shape*, and keeps one tool on. Several layers get a checkbox each, so a reader can
-    leave one out. Escape stops a drawing. **Not done:** selecting by attributes (`dataAttributeInfo`, 8 with an
-    expression), ~~by another layer's shapes (`spatialSelection`, on in 119)~~ *(step 24)*, and `allowGenerated`.
+    leave one out. Escape stops a drawing. **Not done:** ~~selecting by attributes (`dataAttributeInfo`, 8 with an
+    expression)~~ *(step 26, from `mapInfo`)*, ~~by another layer's shapes (`spatialSelection`, on in 119)~~ *(step 24)*, a Select
+    with no map (`useMap: false`, 20 of 533, its layers in `dataAttributeInfo`), and `allowGenerated`.
     **INFERRED (sss):** a line and a point select what they touch whatever `partiallyWithin` says: nothing lies
     wholly inside either.
     **INFERRED (ttt):** a Select with no tool named offers the rectangle, which is what Portal's builder writes for a
@@ -1383,6 +1384,21 @@ read in §4, and grows as each widget is built.
     server is asked in UTC; a picked minute takes in its 59 seconds, as a picked day takes in its whole day.
     **INFERRED (ssss):** a cascaded list is narrowed by the other answers all together (AND), whatever the filter's own
     `logicalOperator`: a list narrowed by *either* answer would offer values that cannot be chosen with them.
+
+    **Step 26, built 2026-12-22 — Select by attributes.** The survey's Select widgets name their layers in `mapInfo`,
+    one entry a map's data source; 37 turn `enableAttributeSelection` on there, and a layer of such an entry that
+    carries `sqlExpression` can be selected by it. The reader's Select widget now has a form for it under *Select by
+    attributes*: a choice of layer where more than one has an expression, the author's hint (`sqlHint`), and what the
+    expression asks, drawn with the Filter's and the Query's controls (step 25: lists of the layer's values, a range,
+    a relative day, `cascade`). *Select them* asks the layer with the expression, its own definition expression and
+    the page's filters; what matches is the layer's new selection, outlined on the map and shared with the tables
+    and lists reading it, and the other layers keep theirs. A clause left unanswered is left out, as a Query's is;
+    an expression with nothing left selects nothing and says to answer first, and one that asks nothing is run as
+    it is stored. A layer with
+    no expression is not offered: there is nothing to ask. Not done: a Select with no map (`useMap: false`, 20),
+    whose layers are in `dataAttributeInfo` and whose selection would go to readers that no map names, and
+    `allowGenerated`, which would let it select in another widget's results — no widget here publishes its results
+    as a data source yet.
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:

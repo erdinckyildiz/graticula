@@ -5220,6 +5220,89 @@
           failed ? tn("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
       });
     }
+    // Select by attributes (step 26): a layer's expression with what it asks the reader; what matches is the layer's
+    // new selection, outlined and shared as a drawn shape's is.
+    const attrs = X.selectAttributes(state.model, w).filter(e => layers.some(l => String(l.op.id) === e.layer));
+    if (attrs.length) {
+      const attrBox = document.createElement("form");
+      attrBox.className = "xbSelectBy xbSelectAttr";
+      attrBox.noValidate = true;
+      const aid = `${uid}-attr`;
+      attrBox.setAttribute("aria-labelledby", `${aid}-h`);
+      attrBox.innerHTML = `<h3 class="xbSelectAttrHead" id="${aid}-h">${h(t("Select by attributes"))}</h3>`
+        + (attrs.length > 1 ? `<label for="${aid}-layer">${h(t("Layer"))}</label><select id="${aid}-layer">${attrs.map((e, i) => {
+          const l = layers.find(x => String(x.op.id) === e.layer);
+          return `<option value="${i}" translate="no">${h(name(l))}</option>`;
+        }).join("")}</select>` : "")
+        + `<div class="xbSelectAttrAsks"></div><button type="submit" class="xbSelectByGo">${h(t("Select them"))}</button>`;
+      wrap.insertBefore(attrBox, says);
+      const asksBox = attrBox.querySelector(".xbSelectAttrAsks");
+      const layerOf = e => layers.find(x => String(x.op.id) === e.layer);
+      const current = () => attrs[Number((attrBox.querySelector(`#${aid}-layer`) || { value: 0 }).value) || 0];
+      const distinctOf = l => async (field, narrow = "") => {
+        const ownWhere = (l.op.layerDefinition && l.op.layerDefinition.definitionExpression) || "";
+        const where = [ownWhere, narrow].filter(Boolean).map(x => `(${x})`).join(" AND ") || "1=1";
+        const body = await Dash.api(`${l.url}/query`, { f: "json", where, outFields: field, returnDistinctValues: true, returnGeometry: false, orderByFields: field, resultRecordCount: 500 });
+        return (body.features || []).map(ft => { const a = ft.attributes || {}; const k = Object.keys(a)[0]; return k === undefined ? null : a[k]; }).filter(v => v !== null && v !== "");
+      };
+      const drawAsks = async () => {
+        const e = current(), l = layerOf(e);
+        const fields = Array.isArray(l.info.fields) ? l.info.fields : [];
+        const fieldOf = n => fields.find(x => String(x.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
+        const hint = e.hint ? `<p class="xbHint" translate="no" dir="auto">${h(e.hint)}</p>` : "";
+        asksBox.innerHTML = hint + (await askControls(e.asks, `${aid}-${e.layer}`.replace(/[^\w-]/g, "_"), fieldOf, distinctOf(l))).join("");
+        fillAsks(asksBox, e.asks, Object.fromEntries(e.asks.map(a => [a.key, X.askOpening(a)])));
+        if (e.asks.some(a => a.cascade)) {
+          let wait = 0;
+          const again = () => { clearTimeout(wait); wait = setTimeout(() => recascade(asksBox, e.asks, `${aid}-${e.layer}`.replace(/[^\w-]/g, "_"), fieldOf, distinctOf(l)), 300); };
+          asksBox.oninput = again; asksBox.onchange = again;
+        } else { asksBox.oninput = null; asksBox.onchange = null; }
+      };
+      drawAsks();
+      attrBox.querySelector(`#${aid}-layer`)?.addEventListener("change", drawAsks);
+      attrBox.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const e = current(), l = layerOf(e);
+        let sql = "";
+        try { sql = X.selectAttributeWhere(e, answersOf(asksBox, e.asks)); }
+        catch (err) { says.textContent = t("The query could not be run: {0}", err.message); return; }
+        if (!sql) { says.textContent = t("Answer at least one question first."); asksBox.querySelector("[data-ask]")?.focus(); return; }
+        const mine = ++turn;
+        says.textContent = t("Selecting…");
+        const conditions = D.mapLayerConditions(Dash.state.model, ctx.widget.id, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
+        const idField = l.info.objectIdField || "OBJECTID";
+        const ownWhere = (l.op.layerDefinition && l.op.layerDefinition.definitionExpression) || "";
+        const cond = conditions[l.op.id] && conditions[l.op.id].where;
+        const where = [ownWhere, cond, sql].filter(Boolean).map(x => `(${x})`).join(" AND ");
+        let feats = [], capped = false;
+        try {
+          const body = await Dash.api(`${l.url}/query`, { f: "json", where, outFields: idField, returnGeometry: "true", outSR: "4326", resultRecordCount: String(CAP) });
+          feats = (body && body.features) || [];
+          capped = !!(body && body.exceededTransferLimit);
+        } catch (err) { if (mine === turn) says.textContent = t("The query could not be run: {0}", failure(err)); return; }
+        if (mine !== turn) return;
+        const ids = [], geometries = [];
+        ctx.xbSelected.getSource().clear();
+        for (const f of feats) {
+          const a = f.attributes || {};
+          const k = Object.keys(a).find(x => x.toLowerCase() === idField.toLowerCase());
+          if (k !== undefined && a[k] !== null) ids.push(a[k]);
+          if (f.geometry) {
+            geometries.push(f.geometry);
+            try { ctx.xbSelected.getSource().addFeature(new ol.Feature(ESRI_JSON.readGeometry(f.geometry, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" }))); } catch { /* a shape the map cannot draw */ }
+          }
+        }
+        // The other layers keep their selection on the map.
+        for (const [id, gs] of shapes) if (id !== l.op.id) for (const g of gs) { try { ctx.xbSelected.getSource().addFeature(new ol.Feature(ESRI_JSON.readGeometry(g, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" }))); } catch { /* skip */ } }
+        chosen.set(l.op.id, ids);
+        shapes.set(l.op.id, geometries);
+        await share(l, ids, geometries, idField);
+        draw();
+        drawBy();
+        says.textContent = [ids.length === 0 ? tn("No feature of {0} matches.", name(l)) : ids.length === 1 ? tn("One feature of {0} selected.", name(l)) : tn("{0} features of {1} selected.", ids.length, name(l)),
+          capped ? tn("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : ""].filter(Boolean).join(" ");
+      });
+    }
     // One tool at a time holds the map's clicks (ctx.claimed), as every drawing widget here does.
     let active = null, interaction = null;
     const onMapBar = () => window.matchMedia("(pointer:coarse)").matches || window.innerWidth < 600;
