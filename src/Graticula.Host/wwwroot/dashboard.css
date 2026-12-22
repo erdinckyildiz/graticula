@@ -277,6 +277,10 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbToolRow { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 4px; min-height: 32px; color: var(--ink); font: inherit; cursor: pointer; border-radius: 4px; }
 .dbToolRow:hover, .dbToolRow:focus-visible { background: var(--surface-2); }
 .dbToolRow[aria-pressed="true"] { font-weight: 650; }
+/* A basemap's row with its thumbnail, or a plain box where it has none (ADR-361 §5.35 step 39). */
+.dbBaseRow { display: flex; align-items: center; gap: 8px; }
+.dbBaseThumb { flex: none; width: 48px; height: 32px; border-radius: 3px; object-fit: cover; background: var(--surface-2); border: 1px solid var(--rule-strong); }
+.dbBaseRow[aria-pressed="true"] .dbBaseThumb { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (forced-colors: active) { .dbToolRow[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 .dbChecks label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
 .dbSearch label { display: block; font-size: 12.5px; margin-bottom: 4px; }

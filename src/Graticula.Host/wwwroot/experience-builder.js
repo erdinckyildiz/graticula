@@ -1942,6 +1942,46 @@
   const field = (id, label, control, hint = "") => `<div class="xbField"><label for="${id}">${h(t(label))}</label>${hint ? control.replace(new RegExp(`id="${id}"`), `id="${id}" aria-describedby="${id}-hint"`) : control}${hint ? `<p class="xbHint" id="${id}-hint">${h(t(hint))}</p>` : ""}</div>`;
   const options = (list, value) => list.map(([v, l]) => `<option value="${h(v)}"${String(v) === String(value) ? " selected" : ""}>${h(l)}</option>`).join("");
 
+  /**
+   * A Basemap Gallery's own list, to choose from (ADR-361 §5.35 step 39): the web maps of the organisation's basemap
+   * gallery and the author's own, those the widget lists already first and ticked, in its order. Ticking adds one at
+   * the end of the list; clearing takes it out.
+   */
+  async function fillBasemapChoices(w, before) {
+    const box = $("xbSetBmList");
+    if (!box) return;
+    const listed = (Array.isArray(w.config.customBasemaps) ? w.config.customBasemaps : []).filter(e => isObject(e) && typeof e.id === "string");
+    let found = [];
+    try {
+      const self = await page.api("/sharing/rest/portals/self", { f: "json" });
+      const query = self && typeof self.basemapGalleryGroupQuery === "string" ? self.basemapGalleryGroupQuery : "";
+      const groups = query ? await page.api("/sharing/rest/community/groups", { q: query, num: "1", f: "json" }) : null;
+      const group = groups && groups.results && groups.results[0];
+      const user = self && self.user && self.user.username;
+      const where = [group ? `group:${group.id}` : "", user ? `owner:${user}` : ""].filter(Boolean);
+      if (where.length) found = ((await page.api("/sharing/rest/search", { q: /type:"Web Map" AND /.source + `(${where.join(" OR ")})`, num: "100", sortField: "title", f: "json" })).results || [])
+        .filter(x => x && typeof x.id === "string");
+    } catch { /* the list says nothing was found */ }
+    if (!$("xbSetBmList")) return;
+    const rows = [...listed.map(e => ({ id: e.id, title: e.title || (found.find(x => x.id === e.id) || {}).title || e.id })),
+      ...found.filter(x => !listed.some(e => e.id === x.id)).map(x => ({ id: x.id, title: x.title || x.id }))];
+    box.innerHTML = `<legend>${h(t("Basemaps"))}</legend>` + (rows.length
+      ? rows.map(r => `<label class="xbCheck"><input type="checkbox" data-bm="${h(r.id)}"${listed.some(e => e.id === r.id) ? " checked" : ""}> <bdi translate="no">${h(r.title)}</bdi></label>`).join("")
+      : `<p class="xbHint">${h(t("No web maps were found to choose from."))}</p>`);
+    box.addEventListener("change", e => {
+      const input = e.target.closest("[data-bm]");
+      if (!input) return;
+      before();
+      const now = (Array.isArray(w.config.customBasemaps) ? w.config.customBasemaps : []).filter(x => isObject(x) && x.id !== input.dataset.bm);
+      if (input.checked) {
+        const r = rows.find(x => x.id === input.dataset.bm);
+        now.push({ id: r.id, title: r.title, type: "Web Map" });
+      }
+      w.config.customBasemaps = now;
+      changed("");
+    });
+  }
+
   /** The chosen widget's settings, or what the panel is for when none is chosen. */
   function drawSettings() {
     const panel = $("xbSettings");
@@ -2051,6 +2091,16 @@
         ? field("xbSetFollow", "Map", `<select id="xbSetFollow">${options([["", t("None")], ...maps.map(m => [m.id, labelOf(m)])], now)}</select>`)
         : `<p class="xbHint">${h(t("Add a map first: this widget shows what a map holds."))}</p>`;
       if (kind === "common/timeline") body += timelineFields(c);
+      if (kind === "arcgis/basemap-gallery") {
+        // The organisation's gallery, or a list the author chooses (ADR-361 §5.35 step 39, `basemapsType: CUSTOM`).
+        const mine = c.basemapsType === "CUSTOM";
+        body += `<fieldset class="xbWhen" id="xbSetBmFrom"><legend>${h(t("Basemaps offered"))}</legend>`
+          + `<label class="xbCheck"><input type="radio" name="xbSetBmFrom" value="ORGANIZATION"${mine ? "" : " checked"}> ${h(t("The organization's basemap gallery"))}</label>`
+          + `<label class="xbCheck"><input type="radio" name="xbSetBmFrom" value="CUSTOM"${mine ? " checked" : ""}> ${h(t("Basemaps I choose"))}</label></fieldset>`
+          + (mine ? `<fieldset class="xbWhen" id="xbSetBmList" aria-describedby="xbSetBmList-hint"><legend>${h(t("Basemaps"))}</legend>`
+            + `<p class="xbHint">${h(t("Loading the web maps…"))}</p></fieldset>`
+            + `<p class="xbHint" id="xbSetBmList-hint">${h(t("Web maps of the organization's basemap gallery and your own. Readers see those chosen in the order chosen, after the map's own basemap; with none chosen, they see the organization's gallery."))}</p>` : "");
+      }
       if (kind === "arcgis/measurement") {
         const o = X.measureOptions(w);
         const lengths = [["metric", t("Metric")], ["imperial", t("Imperial")], ["meters", t("Meters")], ["kilometers", t("Kilometers")], ["feet", t("Feet")],
@@ -2284,9 +2334,29 @@
     const before = () => { if (!snapped) { snapshot(); snapped = true; } };
     $("xbSettings").onfocusin = () => { snapped = false; };
     // A change that redraws the settings gives the focus back to the field it came from (ux review of §5.35 step 2).
+    // A change committed by Tab goes on to where Tab was going: the redraw dropped the field it went to, and the focus
+    // came back to the field it left (ux review 21). The direction is the last key; a pointer clears it.
+    // Listened to beside the panel's own keydown, which other settings replace.
+    const panel = $("xbSettings");
+    if (!panel.xbTabbed) {
+      panel.xbTabbed = { going: 0 };
+      panel.addEventListener("keydown", e => { panel.xbTabbed.going = e.key === "Tab" ? (e.shiftKey ? -1 : 1) : 0; }, true);
+      panel.addEventListener("pointerdown", () => { panel.xbTabbed.going = 0; }, true);
+    }
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => {
+      const going = panel.xbTabbed.going;
+      panel.xbTabbed.going = 0;
       before(); fn(el); changed("");
-      if (!document.activeElement || document.activeElement === document.body) $(id)?.focus();
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const back = $(id);
+      if (!back) return;
+      if (going) {
+        const all = [...$("xbSettings").querySelectorAll("input, select, textarea, button, [tabindex]")]
+          .filter(x => !x.disabled && x.tabIndex >= 0 && !x.closest("[hidden]") && x.getClientRects().length);
+        const next = all[all.indexOf(back) + going];
+        if (next) { next.focus(); return; }
+      }
+      back.focus();
     }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
     // What is saved is what the field shows: a value past its bounds is brought inside them, and said (ux review 1).
@@ -2360,6 +2430,17 @@
     });
     const selBy = () => (w.config.spatialSelection = isObject(w.config.spatialSelection) ? w.config.spatialSelection
       : { enable: false, useDataSources: [], relationships: ["Intersects"], buffer: { enable: false, distance: 0, unit: "Meters" } });
+    $("xbSetBmFrom")?.addEventListener("change", e => {
+      const r = e.target.closest("input[type=radio]");
+      if (!r) return;
+      before();
+      w.config.basemapsType = r.value;
+      if (!Array.isArray(w.config.customBasemaps)) w.config.customBasemaps = [];
+      changed("");
+      drawSettings();
+      document.querySelector(`#xbSetBmFrom input[value="${r.value}"]`)?.focus();
+    });
+    if ($("xbSetBmList")) fillBasemapChoices(w, before);
     $("xbSetSelBy")?.addEventListener("change", e => { before(); selBy().enable = e.target.checked; changed(""); drawSettings(); $("xbSetSelBy")?.focus(); });
     $("xbSetSelRels")?.addEventListener("change", e => {
       const box = e.target.closest("[data-sel-rel]");

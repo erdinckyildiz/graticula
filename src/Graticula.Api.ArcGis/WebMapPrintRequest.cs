@@ -98,6 +98,13 @@ public sealed record WebMapPrintRequest
     public ScaleBarUnits Units { get; init; } = ScaleBarUnits.Default;
 
     /// <summary>
+    /// Whether the page has its north arrow: false where <c>layoutOptions.elementOverrides</c> names a
+    /// <c>CIMMarkerNorthArrow</c> element — on its own or inside a group's <c>elements</c> — with <c>visible</c> false.
+    /// Every layout this server draws has one arrow, so any arrow the client turns off is that one.
+    /// </summary>
+    public bool NorthArrow { get; init; } = true;
+
+    /// <summary>
     /// <c>layoutOptions.legendOptions.operationalLayers</c>: the ids of the layers the legend shows, each with the
     /// sublayers it names or null for all of them; null when the client sent no legend options, which means every layer.
     /// </summary>
@@ -232,6 +239,7 @@ public sealed record WebMapPrintRequest
         }
 
         string? title = null, author = null, copyright = null;
+        bool northArrow = true;
         ScaleBarUnits units = ScaleBarUnits.Default;
         Dictionary<string, IReadOnlyList<int>?>? legend = null;
 
@@ -240,6 +248,11 @@ public sealed record WebMapPrintRequest
             title = Text(layout["titleText"]);
             author = Text(layout["authorText"]);
             copyright = Text(layout["copyrightText"]);
+
+            if (layout["elementOverrides"] is JsonObject overrides && ArrowTurnedOff(Values(overrides)))
+            {
+                northArrow = false;
+            }
 
             if (layout["scaleBarOptions"] is JsonObject bar)
             {
@@ -279,10 +292,44 @@ public sealed record WebMapPrintRequest
             Author = author,
             Copyright = copyright,
             Units = units,
+            NorthArrow = northArrow,
             LegendLayers = legend,
         };
 
         return true;
+    }
+
+    /// <summary>Whether an <c>elementOverrides</c> object's elements, or a group among them, turn a north arrow off.</summary>
+    private static bool ArrowTurnedOff(IEnumerable<JsonNode?> elements)
+    {
+        foreach (JsonNode? node in elements)
+        {
+            if (node is not JsonObject element)
+            {
+                continue;
+            }
+
+            if (string.Equals(Text(element["type"]), "CIMMarkerNorthArrow", StringComparison.Ordinal)
+                && element["visible"] is JsonValue visible && visible.GetValueKind() == JsonValueKind.False)
+            {
+                return true;
+            }
+
+            if (element["elements"] is JsonArray members && ArrowTurnedOff(members))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<JsonNode?> Values(JsonObject o)
+    {
+        foreach (KeyValuePair<string, JsonNode?> pair in o)
+        {
+            yield return pair.Value;
+        }
     }
 
     private static WebMapPrintLayer Layer(JsonObject layer, bool isBasemap)

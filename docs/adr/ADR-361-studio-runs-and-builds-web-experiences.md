@@ -257,8 +257,9 @@ read in §4, and grows as each widget is built.
     does and lists the basemaps the reader may put under it: the organisation's basemap gallery — the group the
     portal's settings name (ADR-184), read as Map Viewer and the dashboard runtime read it — then OpenStreetMap and
     no basemap. It is the dashboard runtime's own basemap panel, so a basemap chosen in either looks and behaves the
-    same. A new one is written as `basemapsType: ORGANIZATION`, as Portal's are. **Not done:** `CUSTOM`, a list of
-    basemaps the author picks, which is kept as it came and drawn as the organisation's gallery; and thumbnails.
+    same. A new one is written as `basemapsType: ORGANIZATION`, as Portal's are. **Not done:** ~~`CUSTOM`, a list of
+    basemaps the author picks, which is kept as it came and drawn as the organisation's gallery; and thumbnails.~~
+    *(Both done in §5.35 step 39; a basemap the list names from another portal is passed over and counted.)*
 19. **Coordinates.** *(Added 2026-12-17.)* **Coordinates** (format §5.11) follows a map and shows where the pointer is
     over it and, when no pointer is, the map's centre — so a reader who pans with the keyboard has a position too, and
     the line says which of the two it is. It is not announced as it changes: a pointer moves too often for a live
@@ -266,8 +267,8 @@ read in §4, and grows as each widget is built.
     in metres — with a choice between them where there are two, and latitude and longitude where the list names
     neither or is empty *(INFERRED (w): both templates list Web Mercator alone; a reader is likelier to want degrees,
     and a new widget Studio writes lists nothing, since Portal's entries carry a WKT Studio would have to make up)*.
-    **Not done:** other systems (a system Studio does not draw is passed over), elevation, `displayUnit`, and the
-    click-to-pin mode.
+    **Not done:** ~~other systems (a system Studio does not draw is passed over), elevation, `displayUnit`, and the
+    click-to-pin mode~~ *(done in §5.35 step 40, but for elevation, which ArcGIS shows on a web scene only)*.
 20. **Feature Info.** *(Added 2026-12-17.)* **Feature Info** (format §5.12) shows the records of one layer one at a
     time, with Previous and Next and where it is among them; it is the dashboard runtime's details widget, so it looks
     and reads as that does (ADR-320). A row picked in a table or a list reading the same layer narrows it to that row,
@@ -384,9 +385,10 @@ read in §4, and grows as each widget is built.
     the way down, clear of a location marked in the map's middle. Left and right are the map's: a map is not mirrored
     in Arabic, so neither is the slider nor the two lists beside it *(INFERRED (ee))*. The divider's and handle's colours are the author's where
     they are a colour or a theme variable. The builder puts each layer of the map on the left, the right or neither,
-    and sets where the divider starts and whether the swipe is on when the page opens. **Not done:** a swipe between
+    and sets where the divider starts and whether the swipe is on when the page opens. **Not done:** ~~a swipe between
     two maps (`SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES`, 1 in 29) and the scroll mode, which are said rather than drawn;
-    a vertical divider; and turning layers off from the panel (`isAllowDeactivateLayers`).
+    a vertical divider; and turning layers off from the panel (`isAllowDeactivateLayers`).~~ *(All four done in §5.35
+    step 36.)*
 28. **My Location.** *(Added 2026-12-17.)* **My Location** (format §5.19) follows a map. Its button asks the browser
     where the reader is, marks it with a circle as wide as the browser says it is accurate, goes there at the
     widget's scale; pressed again, it takes the mark away. How accurate it is is written beside the status and kept
@@ -396,9 +398,12 @@ read in §4, and grows as each widget is built.
     status says how to allow it;
     a page that is not secure, or a browser with no location, is said too. The location stays in the browser — it is
     not sent to the server — and nothing is kept. Where the widget says so, it asks on opening, as the author chose.
-    The builder sets the scale, following, the accuracy circle and asking on opening. **Not done:** the compass
+    The builder sets the scale, following, the accuracy circle and asking on opening. **Not done:** ~~the compass
     heading, the track kept while following (`watchLocationSettings`), `highlightLocation`'s features near the
-    reader, and the toolbar arrangement.
+    reader,~~ and the toolbar arrangement. *(Compass and track done in §5.35 step 35. `highlightLocation` is not
+    features near the reader: it is whether the location is marked, and `highlightInfo` — the mark's colour, compass
+    and accuracy circle — goes with it in the configuration; the sentence read the name and not the settings beside
+    it. *(INFERRED (bbbbb))*)*
 29. **Coordinate Conversion.** *(Added 2026-12-18.)* **Coordinate Conversion** (format §5.20) follows a map. A place
     is typed — latitude and longitude in decimal degrees, degrees and minutes, or degrees, minutes and seconds, with
     hemisphere letters or signs; UTM; MGRS or USNG — chosen on the map, or the map's centre, and is written in each
@@ -410,11 +415,12 @@ read in §4, and grows as each widget is built.
     status says what was read and whether the map moved, so a place read the wrong way round is heard even with the
     map out of sight. What cannot be read — two latitudes among it — is refused at the field, with the forms it reads
     beside it, and the earlier result is taken away. The builder chooses the notations
-    shown, at least one, and the scale. **Not done:** `address`, which needs a geocoder (the format names Esri's;
+    shown, at least one, and the scale. **Not done:** ~~`address`, which needs a geocoder (the format names Esri's;
     the organisation's own, `helperServices.geocode`, would answer it, as Directions' sources are answered since
     §5.35 step 14);
-    the author's own patterns (`currentPattern`) and custom notations; the polar caps, which are UPS; and the point
-    symbol, which is drawn as Studio's own mark.
+    the author's own patterns (`currentPattern`) and custom notations; the polar caps, which are UPS;~~ and the point
+    symbol, which is drawn as Studio's own mark. *(Address, patterns, labels and UPS done in §5.35 step 34, which
+    also corrects `xy`: it is longitude and latitude, not the map's metres.)*
 30. **Add Data.** *(Added 2026-12-18.)* **Add Data** (format §5.21) lets a reader add layers to the page's map for the
     visit: found by a search of this portal, given by an address, or read from a file on their computer. The ways are
     tabs. The search looks for the layer types Studio draws — feature services, GeoJSON, CSV and KML items — in the
@@ -432,8 +438,9 @@ read in §4, and grows as each widget is built.
     reader chooses which *(INFERRED (gg))*. The builder chooses the ways (at least one), the four portal scopes (at
     least one; Living Atlas and curated searches are kept as they came), and the text shown before anything is added.
     **Not done:** Living Atlas, which is Esri's content; addresses on other servers, which the page's content policy
-    forbids; shapefile zips; renaming an added layer (`disableRenaming`) and exporting it (`disableExport`,
-    `notAllowedExportFormat`); and `displayedItemTypeCategories`.
+    forbids; ~~shapefile zips; renaming an added layer (`disableRenaming`) and exporting it (`disableExport`,
+    `notAllowedExportFormat`); and `displayedItemTypeCategories`~~ *(all done in §5.35 step 38, but for export as a
+    shapefile, a file geodatabase or an item)*.
 31. **Directions.** *(Added 2026-12-18.)* **Directions** (format §5.22) follows a map. A reader gives two stops or
     more — typed as a coordinate in any form Coordinate Conversion reads, typed as the name of something drawn on the
     map, or chosen on the map by a click or by Enter on it for its centre — and the route is solved by this
@@ -491,8 +498,9 @@ read in §4, and grows as each widget is built.
     experience names feet, yards or miles; 50 of 51 name none. The widget opens ready to draw only when the reader
     asks — `isDrawToolActive`, true in 11 of 38, is not read *(INFERRED (qq))*, as a tool that takes the map's
     clicks as soon as the page opens takes them from every other widget on it. The builder chooses the ground among
-    the organisation's surfaces, and sets the units, export and axis titles. **Not done:** choosing a line already
-    on the map (`isSelectToolActive`, `profileSettings.layers`, `selectionModeOptions`), more than one ground drawn
+    the organisation's surfaces, and sets the units, export and axis titles. **Not done:** ~~choosing a line already
+    on the map (`isSelectToolActive`, `profileSettings.layers`, `selectionModeOptions`)~~ *(done in §5.35 step 37,
+    `isSelectToolActive` left unread by (qq))*, more than one ground drawn
     at once, the legend, assets (`assetSettings`), volumetric objects, `keepResultsWhenClosed`, and the configuration
     of a 3D scene's map.
 34. **The Survey123 widget (2026-12-18).** *(Added 2026-12-18, after [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md)
@@ -1479,15 +1487,285 @@ read in §4, and grows as each widget is built.
     - *Toolbar* (562) draws the tools, the style and the edits in one row that wraps.
     - *The builder* lists the five shapes and text for a new widget, as 978 do, offers freehand and text, and writes
       `arrangement`.
-    **Not done:** editing or moving a drawing once made, symbols beyond a colour (line width, fill, marker shape),
-    snapping, the grid, tooltips and the other `drawOptions`, import and export (`enableExport` 130,
-    `enableImport` 82), `layerListMode`, 3D, and the builder's own settings for units and decimals (it keeps what
-    came).
+    **Not done:** ~~editing or moving a drawing once made, symbols beyond a colour (line width, fill, marker shape),
+    snapping,~~ the grid, ~~tooltips~~ and the other `drawOptions`, ~~import and export (`enableExport` 130,
+    `enableImport` 82)~~, `layerListMode`, 3D, and the builder's own settings for units and decimals (it keeps what
+    came). *(Struck 2026-12-22: step 29.)*
     **INFERRED (eeee):** with no unit switched on, a length or an area is given in the metric unit its size suits and
     a point in decimal degrees — the first as the runtime already measured — because the 1,562 widgets that switch
     none on still measure. **INFERRED (ffff):** `decimalPlaces` is the most decimals shown, not a fixed count: *1,000 m*, not
     *1,000.000 m*. **INFERRED (gggg):** the hemisphere letters of a place (N, S, E, W) stay as letters in every
     language, as a map's labels do.
+
+    **Step 29, built 2026-12-22 — changing a drawing, its look, snapping, the measurement while drawing, and a file
+    of drawings.** Of the survey's 2,229 Draw widgets, 1,077 write `drawOptions`:
+    - *Changing a drawing.* *Change a drawing* — Portal's Draw documents selecting a drawn graphic to move, reshape or
+      delete it — lets the reader click a drawing to choose it, drag it to move it and drag its corners to reshape it. Without a
+      pointer, *Previous drawing* and *Next drawing* choose one (the map pans to it), *Move this drawing to the map's
+      centre* moves it as the tools draw, by panning the map first, and *Delete this drawing* or the Delete key takes
+      it away. A chosen drawing is drawn with a white band and a dashed line round it, and is said with its place in
+      the order drawn, its kind and its measurement.
+    - *Its look.* An outline's width (thin, medium, thick, very thick) where a line or an area is drawn, a fill (none,
+      light, strong) where an area is, and a point's shape (circle, square, triangle) where a point is. They apply to
+      the next drawing, and to the chosen one while changing.
+    - *Undo of every step.* Undo and Redo now take back and put back a move, a reshape, a new look, a deletion, a
+      file's drawings and Clear, not only the last drawing.
+    - *Snapping* (`featureToFeatureEnabled` 971 of 1,058, on at first in 138): a switch that snaps what is drawn or
+      reshaped to the other drawings and to the features of the layers the map shows *(INFERRED (vvvv))*.
+      `Prescriptive` (80) fixes it at the widget's default.
+    - *The measurement while drawing* (`tooltipEnabled` 981, on at first in 230): a line's length or an area's size
+      beside the pointer as it is drawn, in the units chosen, whether or not the widget labels its drawings. It is for
+      the eye only; the status line says each point as before.
+    - *A file of drawings* (`enableExport` 130, `enableImport` 82): *Download the drawings (GeoJSON)* writes them in
+      degrees with their kind, colour, width, fill, shape and words; *Add drawings from a file* reads a GeoJSON file
+      of at most 5 MB — this one or another program's — each part of a multi-part geometry a drawing of its own, at
+      most 1,000, and fits the map to them *(INFERRED (wwww))*.
+    **Not done:** the grid (`gridEnabled` 931) and geometry guides (`geometryGuidesEnabled` 949), which are the 3D-era
+    sketch aids of the ArcGIS Maps SDK and have no OpenLayers counterpart here; the snapping layers chosen one by one
+    (`defaultSnappingLayers`, a list in 153); segment labels (`segmentLabelEnabled`, 8); rotating and scaling a
+    shape as a whole.
+    **INFERRED (vvvv):** a widget that writes no `drawOptions` (1,152 of 2,229, written before those settings existed)
+    offers neither snapping nor the measurement while drawing, nor a file; and snapping takes in the reader's own
+    drawings as well as the map's features, as one switch, because the survey's settings name no separate switch for
+    the drawings and a line that cannot meet the area it was drawn from is the first thing a reader notices.
+    **INFERRED (wwww):** the file is GeoJSON. Portal's documentation does not name the format its Draw widget writes,
+    and GeoJSON is the one a reader can open elsewhere; a drawing's look travels in its properties under Draw's own
+    names, and a file without them is drawn in the defaults.
+
+    **Step 30, built 2026-12-22 — what an Edit widget adds with, snaps to, and keeps beside a feature.** Of the
+    survey's 791 Edit widgets:
+    - *Templates.* A layer's feature templates — its own and each type's — are each a button by the template's name,
+      with its description, and the layer's name under it where there are several layers. Adding with one sends the
+      template's attributes with the new feature. A layer with no templates, or only the one named after it with no
+      attributes, which is what this server writes for every layer, is one button by its name, as before. Where there
+      is more than one, the widget's search over them (`templateFilter`, true in 551 of 747) filters them as typed.
+    - *Snapping* (`selfSnapping` 67 of 784, `featureSnapping` 111 of 782): a switch for each the widget offers, to the
+      feature being drawn and to the features of the map's layers, on at first where `defaultSelfEnabled` (32) or
+      `defaultFeatureEnabled` (78) says so; `PRESCRIPTIVE` (35) fixes them there.
+    - *The measurement while drawing* (`tooltip`, true in 555 of 748; on at first in 29): as Draw's, step 29.
+    - *One point of a shape by the keys.* For a line or an area, *Previous point* and *Next point* choose one of its
+      points, marked on the map, and *Move this point to the map's centre* moves it there — the keyboard's way to
+      reshape what the pointer reshapes by dragging (WCAG 2.5.7).
+    - *Attachments*, where the layer has them (`hasAttachments`): a new feature's files are chosen before Save and
+      uploaded when the server has given it an id; an existing feature's are listed with their size, downloaded, and
+      deleted after a confirmation in place. The server's `addAttachment`, `deleteAttachments` and attachment
+      endpoints, already there for ArcGIS clients, are what is called.
+    - *Related records* (`relatedRecords`, true in 576 of 746): a feature's records in each of its layer's
+      relationships are listed under it, read by `queryRelatedRecords`.
+    **Not done:** attribute-only mode (`editMode: ATTRIBUTE`, 107), which picks a feature from a table or list rather
+    than the map; adding, changing or removing a related record (the list is read-only); batch editing (`batchEditing`
+    true in 138), copy and paste (50), split (22) and merge (2), which need the server's geometry operations wired to
+    the widget; grid snapping (24) and segment labels (6), for the same reason as Draw's grid; editing other readers'
+    changes as they arrive (`liveDataEditing`, 39); opening a chosen feature with its shape ready to reshape
+    (`initialReshapeMode`, 69) — a chosen feature is reshaped at once here, so nothing is missing but the setting —
+    and the snapping layers chosen one by one (`defaultSnapLayers`).
+
+    **Step 31, built 2026-12-22 — a Directions' preset stops, barriers, way of routing, suggestions and print.** Of the
+    survey's 341 Directions widgets:
+    - *Preset stops as the survey writes them.* `presetStart` and `presetEnd` (6 and 5 with a place) are
+      `{ name, geometry }` with the geometry in Web Mercator; they were read as `{ x, y }` in degrees, so none of them
+      opened with its stops. Both are read now, and a point off the world is no stop.
+    - *Barriers* (`routeConfig.barrierLayers`, 15 of 222): the points of each layer named are sent as the solve's
+      `barriers`, at most 250 a layer, and the route found says how many it goes round. A line or an area layer is
+      named as one this route service cannot go round: this server takes point barriers only (`NaParameters`
+      refuses `polylineBarriers` and `polygonBarriers`).
+    - *The way of routing.* *Route by* time (fastest) or distance (shortest), sent as `impedanceAttributeName`
+      (`TravelTime` or `Kilometers`); changing it after a route takes the route away, as a changed stop does
+      *(INFERRED (xxxx))*.
+    - *Suggestions while typing* (`suggestionConfig`, 105): from three letters and a pause, the places the widget's
+      sources name — at most its `maxSuggestions` from each — are listed under the field; their number is said, Down
+      goes to the first, and choosing one sets the stop. A coordinate is not looked up.
+    - *Print.* *Print the directions* prints the stops, the length and time, the steps and, where the map's pixels can
+      be read, the map as drawn; the rest of the page is hidden for the print and given back after.
+    **Not done:** saving the route (`enableRouteSaving`, true in 4 of 25), which in ArcGIS writes a Route Layer item —
+    nothing here reads one, nor a feature collection, so a saved route would be an item no map can open; line and
+    area barriers, for the server reason above; travel modes beyond time and distance (walking, trucking), since this
+    server's route service has one network and publishes no `supportedTravelModes`; `showRuntimeLayers` (3).
+    **INFERRED (xxxx):** where the route service publishes no travel modes, the two costs it does have — time and
+    distance — are offered as the reader's choice, time first, because ArcGIS's own default mode is the fastest and a
+    choice of one would be no choice; the words are *Time (fastest)* and *Distance (shortest)*, which say what each
+    does rather than naming a vehicle the network does not model.
+
+    **Step 32, built 2026-12-22 — a print's north arrow, and its scale as the reader writes it.** Of the survey's
+    25,930 Print templates:
+    - *The north arrow* (`enableNorthArrow`, true in 19,901 of 22,650) is a choice under More options, on unless the
+      template's `layoutOptions.elementOverrides` turns its `CIMMarkerNorthArrow` off (2,910), on its own or inside a
+      group's `elements`. Turned off, the print is sent with that override — the public Export Web Map
+      specification's member — and **this server's print service now reads it**: `WebMapPrintRequest.NorthArrow`,
+      and `PageFurniture` leaves the arrow off. Every layout here had drawn one regardless; the comment that said they
+      had none to turn off was wrong, and is gone.
+    - *The scale to print at* is typed as the reader writes a number — "30.000" in Turkish is thirty thousand —
+      where a number field had read it as thirty or refused it.
+    **Not done:** custom text elements (`enableCustomTextElements` true in all 25,831, with names in about 70 — a
+    subtitle, notes, a reference), which fill text boxes that Esri's layout files define and this server's layouts do
+    not have; the legend, scale bar and other elements in `elementOverrides` beyond the arrow (the legend is already
+    turned off by `legendOptions`); a datum transformation (`enableDatumTransformation`, true in 6), which the print
+    service would have to apply when reprojecting; Esri's own layout items (`customLayoutItem`, 21) and reports
+    (`supportCustomReport`, 157).
+
+
+    **Step 33, built 2026-12-22 — Near Me from where the reader is, a result's details, the way there, and a download.**
+    - *My location*: beside "Use the map's centre", the browser's own location is searched from, where the widget
+      offers a point *(INFERRED (yyyy))*. A browser that will not share it, or cannot, is said so, with a point on
+      the map offered instead.
+    - *The distance* is typed as the reader writes a number, as Select's and the Query's are since round 21.
+    - *A result's details* open under it: the fields its layer's pop-up shows, or the layer's own where the pop-up
+      names none, each value said as the pop-up says it — a date as a date, a coded value by its name.
+    - *The way there*: from the search location — the point, or the nearest part of a line or area — to the nearest
+      part of the result, by the organisation's route service, with the length and the time under the button and the
+      route drawn on the map. Where the organisation has no route service, or none reaches the result, it is said.
+    - *A download*: a layer's results as CSV with the fields the widget names (`fieldsToExport`, in 5,931 of 6,436
+      layers), `esriCTApproxDistance` (1,536) as the distance column in the search's unit, nearest first, a date as
+      ISO 8601, with a byte-order mark so a spreadsheet reads the letters.
+    - *The distance reaches as far as it says.* A layer in Web Mercator is filtered by the server in that
+      projection's metres, so around Ankara a 3.5 km search had reached 2.7 km while the list said each result's true
+      distance. The page now asks as far as the place's latitude stretches the metres and leaves out what lies beyond
+      the true distance. The server's meaning, and Select's and the Query's distance searches that share it, are
+      [D-653](../architecture-debt.md).
+
+    **INFERRED (yyyy):** the reader's own location is a way to search wherever the widget offers a point. ArcGIS's
+    Near Me searches from the map's My Location when it is on; a page here has no My Location of its own to share,
+    and a button that asks the browser is the shortest equivalent. Nothing is kept: the place is used once, for the
+    search, and is not sent anywhere but the layer's query.
+
+    **Step 34, built 2026-12-22 — Coordinate Conversion's labels, patterns, address, and the poles.** Of 459 widgets:
+    - *A label* the author changed (38) is shown as written; one left at the builder's English default is said in
+      the reader's language.
+    - *A pattern* the author changed (20 widgets — Google Maps' "Y, X" and its Street View address, longitude
+      first, minutes without seconds' marks) is followed, its letters standing for the parts (Y and X the degrees,
+      A–D minutes and seconds, N and E the hemispheres; Z, B, S, X and Y for UTM's and MGRS's parts). A run of
+      letters is the place's only if every letter in it is one of them, so "Nord" stays a word and "ZSXY" is four
+      parts. The defaults keep Studio's spaced notation *(INFERRED (zzzz))*.
+    - *`xy` is longitude and latitude*, signed: the builder labels it "Long-Lat" in 318 of 328 and its pattern is
+      "X°, Y°". **This corrects item 29 above**, which had shown the map's own Web Mercator metres; a reader copying
+      the row into Google Maps got a number it could not read. A widget whose input is `xy` (41) reads a typed pair
+      longitude first, and its hint and example say so.
+    - *The address* (shown in 250): the place's address by the organisation's first geocoder on this server — the
+      widget names Esri's World geocoder, as Directions' sources do — in full where the widget asks (94). An address
+      typed in the field is looked up the same way when it is not a coordinate: one match is gone to, several (up to
+      the widget's `maxSuggestions`, at or above its `minCandidateScore`) are offered to choose from.
+    - *The poles*: north of 84° and south of 80° S, UTM is UPS — the letter (A, B, Y, Z) and the easting and
+      northing — and MGRS and USNG use the polar squares of the same standard (NGA TM 8358.1); the North Pole is
+      ZAH, the South Pole BAN. Both are read back when typed.
+    **Not done:** a datum other than WGS 84; Esri's "basemap" notation, which no widget in the survey shows; the
+    builder does not yet edit labels or patterns — they are read as the author wrote them in ArcGIS.
+
+    **INFERRED (zzzz):** a pattern the author left at the builder's default is not followed literally. The default
+    patterns run a degree sign into the hemisphere letter ("39.92080°N"); Studio's notation spaces them and uses the
+    prime and double prime, which screen readers say as minutes and seconds. Only a pattern the author changed says
+    something the author meant.
+
+    **Step 35, built 2026-12-22 — My Location's compass and track.** Of 235 widgets:
+    - *Which way the reader faces* (`showCompassOrientation`, true in 63 of the 91 that say): a pointer beside the
+      mark, turned with the map, and a sentence under it — "Facing north-east (45°)" — from the device's heading
+      while it moves, else from its compass (Chrome's absolute orientation, Safari's compass heading, which Safari
+      asks the reader for on the press that starts it). A relative orientation says nothing of north and is not used.
+    - *A track* where the widget follows the reader and says how often to record (`watchLocationSettings`, 20): a
+      point each so many feet or metres moved, or each so many seconds, drawn as a dashed line under the mark. Where
+      the widget says `manualPathTracing` (12) the reader starts and stops it; else it is recorded while the location
+      is shown *(INFERRED (aaaaa))*. The box under it says how many points and how long; the track downloads as CSV
+      with the fields the widget names (`selectedFields`, 87: time, latitude, longitude, altitude, speed, heading,
+      accuracy, the line it is on) and is cleared by the reader. It stays in the page and is sent nowhere.
+    - *Zoom and mark*: `zoomToLocation` false (4) leaves the scale as it is, `highlightLocation` false (11) leaves
+      the mark off *(INFERRED (bbbbb))*; the widget's time-out (`timeOut`, 13) is how long a fix is waited for.
+    **Not done:** the track as a layer in the map's layer list (`showRuntimeLayers`, true in 4) and saving it to a
+    feature layer, which ArcGIS does from that layer's own menu.
+
+    **INFERRED (aaaaa):** a track the widget does not say is the reader's to start (`manualPathTracing` false or
+    absent) is recorded from the moment the location is found until it is turned off, which is what a widget that
+    names an interval and no button can mean. It is said when it starts, so a reader is not recorded unawares.
+
+    **INFERRED (bbbbb):** `highlightLocation` is whether the reader's location is marked on the map. It is read from
+    the configuration's shape — the mark's colour, compass and accuracy circle (`highlightInfo`) appear with it in
+    every widget that has both — and not from any published description, which this survey did not find. Off, the
+    location is still found, followed and recorded; only the mark is not drawn.
+
+    **Step 36, built 2026-12-22 — Swipe between two web maps, across the map, and through a list of layers.** Of 661
+    widgets:
+    - *Two web maps* (`SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES`, 100, 90 of them on a map with two): the map draws its own
+      web map, and the swipe draws the other into it — its basemap and feature layers, styled as the map widget styles
+      its own, under the map's layers so what other widgets draw stays on top — on the side the widget's order
+      (`mapUseDataSourcesOrderList`) puts it. Each side is named by its web map. **This was refused before**, with a
+      sentence saying so. A web scene is not drawn here, as no scene is.
+    - *Across the map* (`SIMPLE_VERTICAL` and `ADVANCED_VERTICAL`, 14): the divider is a line from side to side, the
+      layers above and below it, the slider saying how far from the top.
+    - *A scroll* (the advanced style with `scrollMapViewList`, 12): the layers listed are swiped in one over the last —
+      the slider runs a hundred steps for each, the ones before the one being swiped drawn whole and the ones after it
+      not at all — with Previous and Next buttons that go a layer at a time, and the slider saying which layer, by
+      name, and how far.
+    - *The sides' names* (`leadingLayersAlias` 91, `trailingLayersAlias` 79) head the lists, with which side each is;
+      the lists are in a disclosure, open where the widget says (`detailsVisibility`, false in 362 of 460).
+    - *The layers swiped are turned on* while the swipe is (`toggleLayerVisibility`, 123) and back as they were after;
+      where the widget allows it (`isAllowDeactivateLayers`, 37), each layer in the lists has a box the reader clears to
+      hide it.
+
+    *INFERRED (ee)* holds for the divider across the map as it does for the one along it: top and bottom are the
+    map's, in every language.
+
+    **Step 37, built 2026-12-22 — Elevation profile: a line chosen from the map.** Of 676 widgets, 400 name line
+    layers a reader may choose from (`profileSettings.layers`). Where any of them is on the map, the widget's home
+    has a second button beside drawing, and a profile shown has one beside drawing another. Choosing takes a click on
+    a line of those layers, or the line nearest the map's centre — from a button, or Enter on the map, so the map's
+    arrow keys and Enter choose as they draw. Where the widget allows several (`selectionMode` other than `single`),
+    each line chosen is said, by the layer's display field where it has one, and Finish (or Shift+Enter on the map)
+    joins them end to end, each turned round where its far end is the nearer, into the one line that is sampled.
+    Where it allows one, the line is profiled as soon as it is chosen. A line chosen twice is said rather than
+    counted twice, and a click on no line is said. Cancelling (Escape) brings back the profile shown before, with its
+    line. Neither the select tool nor the draw tool is made ready when the page opens (`isSelectToolActive`,
+    `isDrawToolActive`): either would take the map's clicks from every other widget on it, which is the reasoning of
+    *INFERRED (qq)*, confirmed, and holds for choosing as it does for drawing. **Not done:** more than one ground
+    drawn at once — every one of the 16 widgets that name a second surface names Esri's or another server's, which
+    this server does not draw; volumetric objects and assets, which are scene content.
+
+    **Step 38, built 2026-12-22 — Add Data: zipped shapefiles, renaming and export.** A zip a reader chooses is read in
+    the browser and never uploaded, as every other file is: its directory, then each `.shp` with the `.dbf`, `.prj` and
+    `.cpg` of the same name beside it, inflated by the browser's own `DecompressionStream`. Each shapefile in the zip is
+    a layer, named by the zip where it holds one and by its own name where it holds several. Points, multipoints, lines
+    and polygons are read with or without Z and M, a polygon's holes put in the outer ring that holds them, and each
+    record's row is its feature's attributes, in the code page the `.cpg` names — UTF-8 where it names none and the
+    bytes are valid UTF-8, else Windows-1252 *(INFERRED (ccccc))*. Degrees, Web Mercator and UTM are read here, a UTM zone
+    on ETRS89, NAD83 or ITRF as on WGS 84 *(INFERRED (ddddd): within a metre of it)*; any other system the `.prj` names —
+    by an EPSG code, or by its definition alone as ArcGIS writes a national grid's — is projected by this server's
+    GeometryServer, whose `project` now reads an `inSR` written as WKT as ArcGIS's does (it read only `outSR` so). A
+    TUREF / TM33 shapefile and the same in UTM 36N land within 2.5 m of each other. A zip with no shapefile, one that is
+    no zip, and a shapefile with no `.prj` whose coordinates are not degrees are each refused, saying why. An added
+    layer is renamed in place where the widget allows it (`disableRenaming`, 131 of 1,279) — Enter or leaving the field
+    keeps the name, Escape the old one — and exported as CSV, GeoJSON, KML or Esri JSON, in degrees, less the formats
+    `notAllowedExportFormat` names and none where `disableExport` is set. The search leaves feature services out where
+    `displayedItemTypeCategories` names no feature layers (16 widgets name the categories at all). **Not done:**
+    export as a shapefile, a file geodatabase or an item, and Living Atlas, which is Esri's content.
+
+    **Step 39, built 2026-12-22 — Basemap Gallery: the author's list, and thumbnails.** Where a gallery is `CUSTOM`
+    (1,650 of 2,487), the basemaps its list names that are web maps of this portal are listed in its order, under the
+    titles the author gave them; one named from another portal — Esri's, which most lists name — is passed over and
+    counted in a line above the list. With none of them here, the organisation's gallery stands in, and the line says
+    why. An author's list is the choice: OpenStreetMap and no basemap are offered only beside the organisation's gallery
+    *(INFERRED (eeeee))*. Each row has its item's thumbnail, read with the reader's token as the console reads them,
+    or a plain box. The builder chooses between the organisation's gallery and *Basemaps I choose*, which lists the web
+    maps of the organisation's basemap gallery and the author's own to tick, in the order ticked.
+
+    **Step 40, built 2026-12-22 — Coordinates: every system, its units, a placed point and Copy.** Every system the
+    widget lists is offered: WGS 84, Web Mercator and UTM zones are read here, and any other is projected by this
+    server's GeometryServer once the pointer rests, through the datum transformation the widget names
+    (`datumWkid`, `transformForward`). Each is written in its display unit — decimal degrees, degrees and minutes, or
+    degrees, minutes and seconds; metres, kilometres, feet or US feet — where a Web Mercator system shown in degrees
+    shows WGS 84's, as 161 of the 1,065 Web Mercator entries surveyed ask. The decimals, thousands separators and order (`XY`: longitude, or x, first) are
+    the widget's, or the system's where it overrides them. *Place a point* is a toggle: the next click on the map, or
+    Enter on it for its centre, places a point that is held, marked and named while the pointer moves, until the button
+    lets it go; *Copy* puts what is shown on the clipboard. Both are always offered *(INFERRED (fffff): the format has
+    no key for either)*. They speak through a status line of their own; the position that follows the pointer is
+    still in no live region. **Not done:** elevation, which ArcGIS shows on a web scene only and Studio draws none.
+    **The ux review of steps 27–28 (round 21) asked for, and got:** the Query's distance fields read as the reader
+    writes a number ("1,5" in Turkish is one and a half, which a number field read as 15), as Select's was; the
+    results chosen where several may be are the layer's selection — outlined apart on its maps and shared with every
+    table and list reading the layer — where before nothing a reader could see changed; a relative day ("in the last
+    so many years") stops at the first day of year 1 and the last of 9999 and writes its year in four digits, and a
+    condition the server still refuses is said at the top of the Filter, with what was shown left shown, where before
+    every table read "no data"; Reset clears the reason a field was wrong; the reason is scrolled into view; a value
+    committed by Tab in the builder's settings goes on to where Tab was going; the experience's language is said only
+    on the author's own words, not on the buttons around them, which are in the reader's Studio language (WCAG 3.1.2);
+    a heading of author's words is isolated rather than turned by `dir="auto"`; switching queries says the last
+    results were cleared.
 
 ## 6. Consequences
 

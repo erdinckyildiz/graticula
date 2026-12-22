@@ -72,13 +72,15 @@ public sealed record LegendGroup(string Title, IReadOnlyList<LegendRow> Rows);
 /// </param>
 /// <param name="Units">The scale bar's units.</param>
 /// <param name="Legend">The legend, top to bottom.</param>
+/// <param name="NorthArrow">Whether the north arrow is drawn; the client may turn it off.</param>
 public sealed record PageFurniture(
     string? Title,
     string? Author,
     string? Copyright,
     double? MetresPerPagePixel,
     ScaleBarUnits Units,
-    IReadOnlyList<LegendGroup> Legend);
+    IReadOnlyList<LegendGroup> Legend,
+    bool NorthArrow = true);
 
 /// <summary>
 /// Lays a page out and draws what surrounds its map — ADR-265 §5.5.
@@ -230,7 +232,10 @@ public static class PageComposer
             notes.Add("The scale bar was left off: the ground a page inch covers could not be measured at the map's centre.");
         }
 
-        DrawNorthArrow(page, layout, pt);
+        if (furniture.NorthArrow)
+        {
+            DrawNorthArrow(page, layout, pt);
+        }
 
         double creditsRight = layout.Footer.MaxX;
         double lineHeight = 10 * pt;

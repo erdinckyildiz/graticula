@@ -134,7 +134,7 @@ test("the map, table and chart become dashboard widgets with the experience's id
   assert.deepEqual(panels.get("lg"), { kind: "legend", mapId: "m", bookmarks: null });
   assert.equal(panels.get("bm").kind, "bookmarks");
   assert.equal(panels.get("bm").bookmarks[0].name, "One");
-  assert.deepEqual(panels.get("bg"), { kind: "basemap", mapId: "m", bookmarks: null });
+  assert.deepEqual(panels.get("bg"), { kind: "basemap", mapId: "m", bookmarks: null, basemaps: { custom: null } });
   assert.equal(raw.desktopView.layout.rootElement.elements.length, 3);
 });
 
@@ -562,11 +562,12 @@ test("a widget controller opens the widgets its controller layout places, in the
 test("coordinates: the systems drawn here, once each, in the configuration's order; latitude and longitude by default", () => {
   const w = c => ({ uri: "widgets/arcgis/coordinates/", config: { coordinateSystem: c } });
   assert.deepEqual(X.coordinateSystems(w([])).map(s => s.wkid), [4326]);
-  assert.deepEqual(X.coordinateSystems(w([{ wkid: "102100" }, { crs: { wkid: 4326 } }, { wkid: 3857 }, { wkid: 2193 }])).map(s => s.wkid), [3857, 4326]);
+  assert.deepEqual(X.coordinateSystems(w([{ wkid: "102100" }, { crs: { wkid: 4326 } }, { wkid: 3857 }, { wkid: 2193 }])).map(s => [s.wkid, s.how]), [[3857, "mercator"], [4326, "degrees"], [2193, "server"]]);
   assert.deepEqual(X.coordinateSystems({ uri: "widgets/arcgis/coordinates/" }).map(s => s.wkid), [4326]);
-  assert.deepEqual(X.coordinateText({ degrees: true }, [-0.12345678, 51.5], "en"), { lat: "51.50000", latSide: "N", lon: "0.12346", lonSide: "W" });
-  assert.deepEqual(X.coordinateText({ degrees: false }, [3230000.4, 5000000], "en"), { x: "3,230,000", y: "5,000,000" });
-  assert.equal(X.coordinateText({ degrees: true }, [NaN, 1]), "");
+  const deg = X.coordinateSystems({ config: {} })[0];
+  assert.equal(X.coordinateLine(deg, [-0.12345678, 51.5], "en"), "51.50000° N, 0.12346° W");
+  assert.equal(X.coordinateLine({ ...X.coordinateSystems(w([{ wkid: 3857 }]))[0] }, [3230000.4, 5000000], "en"), "x 3,230,000 m  y 5,000,000 m");
+  assert.equal(X.coordinateLine(deg, [NaN, 1]), "");
 });
 
 test("feature info is the dashboard's details widget, and a table on its layer narrows it to the row picked there", () => {
@@ -767,6 +768,21 @@ test("a Near Me reads its map's settings: distance, unit, the map area, and each
   assert.equal(o.noResults, "No results found.");
 });
 
+test("a distance asked of a Web Mercator layer reaches as far as the latitude stretches its metres", () => {
+  assert.ok(Math.abs(X.mercatorStretch([39.95]) - 1.001 / Math.cos(39.95 * Math.PI / 180)) < 1e-12);
+  assert.equal(X.mercatorStretch([10, -60]), 1.001 / Math.cos(60 * Math.PI / 180), "the latitude farthest from the equator");
+  assert.equal(X.mercatorStretch([89.9]), 1.001 / Math.cos(85 * Math.PI / 180), "no farther than at 85°");
+  assert.equal(X.mercatorStretch([]), 1.001);
+});
+
+test("a Near Me layer names the fields its results are downloaded with, the distance among them", () => {
+  const use = { dataSourceId: "ds_1-a", mainDataSourceId: "ds_1-a", rootDataSourceId: "ds_1" };
+  const o = X.nearMeOptions({ config: { configInfo: { ds_1: { analysisSettings: { layersInfo: [
+    { label: "Gardens", useDataSource: use, analysisInfo: { analysisType: "proximity", fieldsToExport: ["Name", " Address ", "", 7, "esriCTApproxDistance"] } },
+    { label: "Plain", useDataSource: use, analysisInfo: { analysisType: "proximity" } }] } } } } }, "ds_1");
+  assert.deepEqual(o.layers.map(l => l.exportFields), [["Name", "Address", "esriCTApproxDistance"], []]);
+});
+
 test("a Near Me with no unit named reads kilometres, and no distance is none", () => {
   const o = X.nearMeOptions({ config: { configInfo: { other: { searchSettings: { bufferDistance: 0, distanceUnits: "" } } } } }, "ds_1");
   assert.equal(o.unit, "kilometers");
@@ -808,18 +824,56 @@ test("a Swipe reads its map's two sides as the web map's layer ids, and where th
   const o = X.swipeOptions({ config: { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL",
     swipeMapViewList: { "widget_1-ds_4": { leadingLayersId: ["widget_1-ds_4-roads"], trailingLayersId: ["widget_1-ds_4-rivers", "widget_1-ds_4-lakes"] } },
     styleConfig: { defaultActivation: true, sliderPosition: { distance: 65, unit: "%" } } } }, "widget_1", "ds_4");
-  assert.deepEqual(o, { oneMap: true, leading: ["roads"], trailing: ["rivers", "lakes"], position: 65, on: true, divider: "", handle: "" });
+  assert.deepEqual(o, { oneMap: true, leading: ["roads"], trailing: ["rivers", "lakes"], position: 65, on: true, divider: "", handle: "",
+    vertical: false, scroll: null, leadingName: "", trailingName: "", details: true, showLayers: false, allowOff: false, order: [] });
   const styled = X.swipeOptions({ config: { styleConfig: { dividerColor: "var(--secondary-800)", handleColor: "#abdacc; background:url(x)" } } }, "widget_1", "ds_4");
   assert.equal(styled.divider, "var(--secondary-800)");
   assert.equal(styled.handle, "", "anything but a colour is not taken");
   const none = X.swipeOptions({ config: { swipeMode: "SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES", styleConfig: { defaultActivation: false } } }, "widget_1", "ds_4");
-  assert.deepEqual(none, { oneMap: false, leading: [], trailing: [], position: 50, on: false, divider: "", handle: "" });
+  assert.deepEqual(none, { oneMap: false, leading: [], trailing: [], position: 50, on: false, divider: "", handle: "",
+    vertical: false, scroll: null, leadingName: "", trailingName: "", details: true, showLayers: false, allowOff: false, order: [] });
+});
+
+test("a Swipe across the map, a scroll through layers, the sides' names and the order of two web maps (§5.35 step 36)", () => {
+  const o = X.swipeOptions({ config: { swipeStyle: "SIMPLE_VERTICAL", leadingLayersAlias: " Before ", trailingLayersAlias: "After",
+    styleConfig: { detailsVisibility: false, toggleLayerVisibility: true, isAllowDeactivateLayers: true }, mapUseDataSourcesOrderList: ["ds_2", "ds_1", 7] } }, "widget_1", "ds_1");
+  assert.deepEqual([o.vertical, o.scroll, o.leadingName, o.trailingName, o.details, o.showLayers, o.allowOff, o.order],
+    [true, null, "Before", "After", false, true, true, ["ds_2", "ds_1"]]);
+  const sc = X.swipeOptions({ config: { swipeStyle: "ADVANCED_HORIZONTAL", scrollMapViewList: { "widget_1-ds_1": ["widget_1-ds_1-a", "widget_1-ds_1-b", "widget_1-ds_1-c"] } } }, "widget_1", "ds_1");
+  assert.deepEqual([sc.vertical, sc.scroll], [false, ["a", "b", "c"]]);
+  assert.deepEqual(X.swipeOptions({ config: { swipeStyle: "ADVANCED_VERTICAL" } }, "widget_1", "ds_1").scroll, [], "advanced with no list: a scroll of nothing");
+  assert.deepEqual(X.scrollAt(0, 3), { index: 0, at: 0 });
+  assert.deepEqual(X.scrollAt(150, 3), { index: 1, at: 50 });
+  assert.deepEqual(X.scrollAt(300, 3), { index: 2, at: 100 }, "the end is the last layer swiped whole");
+  assert.deepEqual(X.scrollAt(-5, 3), { index: 0, at: 0 });
+  assert.deepEqual(X.scrollAt(10, 0), { index: -1, at: 0 });
 });
 
 test("a My Location follows the reader only when it says so, and zooms to its scale", () => {
+  const all = [...X.TRACK_FIELDS];
   assert.deepEqual(X.myLocationOptions({ config: { watchLocation: true, zoomScale: 2500, highlightInfo: { showLocationAccuracy: false, symbolColor: "#007AC2" } } }),
-    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2" });
-  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2" });
+    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all });
+  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all });
+});
+
+test("a My Location's compass, zoom, mark, time-out and track (§5.35 step 35)", () => {
+  const o = X.myLocationOptions({ config: { watchLocation: true, zoomToLocation: false, highlightLocation: false, timeOut: 400,
+    highlightInfo: { showCompassOrientation: true }, selectedFields: ["OBJECTID", "location_timestamp", "speed", "Nonsense"],
+    watchLocationSettings: { manualPathTracing: true, streaming: { type: "DISTANCE", unit: "FT", interval: 15 } } } });
+  assert.deepEqual([o.compass, o.zoom, o.mark, o.timeout, o.fields], [true, false, false, 120, ["OBJECTID", "location_timestamp", "speed"]]);
+  assert.ok(o.track.manual && o.track.by === "distance" && Math.abs(o.track.every - 4.572) < 1e-9, JSON.stringify(o.track));
+  const byTime = X.myLocationOptions({ config: { watchLocation: true, watchLocationSettings: { streaming: { type: "TIME", unit: "S", interval: 2 } } } }).track;
+  assert.deepEqual(byTime, { manual: false, by: "time", every: 2 });
+  assert.equal(X.myLocationOptions({ config: { watchLocation: false, watchLocationSettings: { streaming: { type: "TIME", interval: 2 } } } }).track, null, "no track without following");
+  const a = { lat: 39.95, lon: 32.86, at: 0 };
+  assert.ok(X.trackTakes(o.track, null, a), "the first point always");
+  assert.ok(!X.trackTakes(o.track, a, { lat: 39.95003, lon: 32.86, at: 1000 }), "3.3 m is short of 15 feet");
+  assert.ok(X.trackTakes(o.track, a, { lat: 39.95005, lon: 32.86, at: 1000 }), "5.6 m is past it");
+  assert.ok(!X.trackTakes(byTime, a, { ...a, at: 1999 }) && X.trackTakes(byTime, a, { ...a, at: 2000 }));
+  assert.deepEqual(X.headingName(44), { name: "north-east", degrees: 44 });
+  assert.deepEqual(X.headingName(-10), { name: "north", degrees: 350 });
+  assert.deepEqual(X.headingName(359.6), { name: "north", degrees: 0 });
+  assert.equal(X.headingName(NaN), null);
 });
 
 test("UTM where its value is known exactly: a zone's origin, its edge on the equator, and 45° on its meridian", () => {
@@ -848,7 +902,27 @@ test("UTM and MGRS go there and back within a metre, north and south, east and w
   }
   assert.equal(X.utmZone(60, 5), 32, "south-west Norway is zone 32");
   assert.equal(X.utmZone(78, 10), 33, "Svalbard");
-  assert.equal(X.toUtm(85, 0), null, "the polar caps are UPS, not converted");
+  assert.equal(X.toUtm(85, 0), null, "the polar caps are UPS, not UTM");
+});
+
+test("the polar caps are UPS: the poles are ZAH and BAN, and every reference goes there and back within a metre (§5.35 step 34)", () => {
+  assert.equal(X.coordinateFormats(90, 0).mgrs, "ZAH0000000000");
+  assert.equal(X.coordinateFormats(-90, 0).mgrs, "BAN0000000000");
+  assert.equal(X.toUps(84, 10), null, "84° N is still UTM");
+  assert.equal(X.toUps(-80, 10), null, "and 80° S");
+  const ups = X.toUps(84.5, 0);
+  assert.ok(ups.letter === "Z" && ups.easting === 2000000 && Math.abs(ups.northing - 1388918.6) < 1, JSON.stringify(ups));
+  for (const lat of [84.01, 87.3, 89.9, -80.01, -86.5, -89.9]) for (let lon = -179; lon < 180; lon += 17) {
+    const u = X.toUps(lat, lon), back = X.fromUps(u.north, u.easting, u.northing);
+    assert.ok(Math.abs(back[0] - lat) < 1e-9 && Math.abs(((back[1] - lon + 540) % 360) - 180) < 1e-9, `${lat},${lon}`);
+    const m = X.coordinateFormats(lat, lon).mgrs, at = X.parseCoordinate(m);
+    const dy = (at[0] - lat) * 111320, dx = ((at[1] - lon + 540) % 360 - 180) * 111320 * Math.cos(lat * Math.PI / 180);
+    assert.ok(Math.hypot(dx, dy) < 1, `${m} → ${at}`);
+  }
+  assert.match(X.coordinateFormats(-85, 120).utm, /^B \d{7} \d{7}$/);
+  assert.deepEqual(X.parseCoordinate("Z 2000000 2000000"), [90, 0]);
+  assert.equal(X.parseCoordinate("Z 2000000 9000000"), null, "a UPS reference that lands outside the cap");
+  assert.equal(X.parseCoordinate("ZDH"), null, "D is not a polar column");
 });
 
 test("a place in each notation", () => {
@@ -879,11 +953,35 @@ test("what a reader types is read as latitude and longitude", () => {
   for (const bad of ["", "hello", "91, 10", "10, 181", "39 61 0 N, 32 0 0 E", "1 2 3"]) assert.equal(X.parseCoordinate(bad), null, bad);
 });
 
-test("a Coordinate Conversion shows the notations it enables, in its order", () => {
+test("a Coordinate Conversion shows the notations it enables, in its order, with an author's labels and patterns", () => {
   const o = X.conversionOptions({ config: { generalSettings: { zoomScale: 5000 }, outputSettings: [
-    { name: "dms", enabled: true }, { name: "address", enabled: true }, { name: "dd", enabled: false }, { name: "mgrs", enabled: true }] } });
-  assert.deepEqual(o, { formats: ["dms", "mgrs"], scale: 5000 });
-  assert.deepEqual(X.conversionOptions({}), { formats: ["dd", "dms", "utm", "mgrs"], scale: 50000 });
+    { name: "dms", enabled: true, label: "DMS", defaultPattern: "Y° A' B\"N, X° C' D\"E", currentPattern: "Y° A' B\"N, X° C' D\"E", isCustom: false },
+    { name: "address", enabled: true, label: "Adresse", defaultPattern: "", currentPattern: "" }, { name: "dd", enabled: false },
+    { name: "xy", enabled: true, label: "Google Maps", defaultPattern: "X°, Y°", currentPattern: "Y, X", isCustom: true }, { name: "mgrs", enabled: true }],
+    inputSettings: { defaultCoordinate: "xy" }, addressSettings: { minCandidateScore: 140, maxSuggestions: 3, displayFullAddress: true } } });
+  assert.deepEqual([o.formats, o.scale, o.input], [["dms", "address", "xy", "mgrs"], 5000, "xy"]);
+  assert.deepEqual(o.labels, { address: "Adresse", xy: "Google Maps" }, "a label that is the builder's default is said in the reader's language");
+  assert.deepEqual(o.patterns, { xy: "Y, X" }, "a default pattern keeps Studio's notation");
+  assert.deepEqual(o.address, { full: true, score: 100, most: 3 });
+  const d = X.conversionOptions({});
+  assert.deepEqual([d.formats, d.scale, d.input, d.address], [["dd", "dms", "utm", "mgrs"], 50000, "dd", { full: false, score: 100, most: 6 }]);
+});
+
+test("an author's pattern puts each part where its letter is, and leaves the author's own words alone", () => {
+  const p = (n, pat, lat = 39.9208, lon = 32.8541) => X.coordinatePattern(n, pat, lat, lon);
+  assert.equal(p("dd", "Y°\u200eN, X°\u200eE", -12.5, -45.25), "12.50000°S, 45.25000°W", "hemisphere letters, and the marks taken out");
+  assert.equal(p("xy", "Y, X", -12.5, -45.25), "-12.50000, -45.25000", "no hemisphere letter: signed");
+  assert.equal(p("xy", "https://maps.google.com/maps?q=&layer=c&cbll=Y,X&cbp=11,0,0,0,0"), "https://maps.google.com/maps?q=&layer=c&cbll=39.92080,32.85410&cbp=11,0,0,0,0");
+  assert.equal(p("dms", "X°C' D\"E, Y°A' B\"N"), "32°51' 14.8\"E, 39°55' 14.9\"N");
+  assert.equal(p("dms", "Y° A' B\"Nord, X° C' D\"Est"), "39° 55' 14.9\"Nord, 32° 51' 14.8\"Est", "Nord is a word");
+  assert.equal(p("mgrs", "ZSXY"), X.coordinateFormats(39.9208, 32.8541).mgrs, "letters run together are each a part");
+  assert.equal(p("ddm", "Y° A'N X° B'E", 10.9999999, 0), "11° 0.000'N 0° 0.000'E", "a minute that rounds to 60 carries");
+  assert.match(p("utm", "ZB X Y", 89, 0), /^Z 2000000 1888\d{3}$/, "UPS where UTM ends");
+  assert.equal(p("address", "anything"), null);
+  assert.deepEqual(X.coordinateFormats(39.9208, 32.8541, "en", { xy: "Y, X" }).xy, "39.92080, 32.85410");
+  assert.equal(X.coordinateFormats(39.9208, 32.8541).xy, "32.85410, 39.92080", "xy is longitude and latitude");
+  assert.deepEqual(X.parseCoordinate("32.8541, 39.9208", true), [39.9208, 32.8541], "longitude first where the widget reads xy");
+  assert.deepEqual(X.parseCoordinate("32.8541E, 39.9208N", false), [39.9208, 32.8541], "the hemispheres say which is which");
 });
 
 test("two latitudes, or two longitudes, are not a place", () => {
@@ -896,6 +994,7 @@ test("an Add Data offers the ways and scopes it names; Living Atlas is not one h
     { id: "MY_CONTENT", type: "MY_CONTENT", enabled: true, customLabel: "" }, { id: "LIVING_ATLAS", type: "LIVING_ATLAS", enabled: true },
     { id: "PUBLIC", type: "PUBLIC", enabled: false }, { id: "CURATED_1", type: "CURATED", enabled: true, customLabel: "Census", curatedFilter: "owner:census" }] } });
   assert.deepEqual(o, { search: true, url: false, file: true, livingAtlas: true, placeholder: "Nothing yet",
+    rename: true, exports: ["CSV", "GeoJSON", "KML", "JSON"], types: ["Feature Service", "GeoJson", "CSV", "KML"],
     scopes: [{ id: "MY_CONTENT", type: "MY_CONTENT", label: "", filter: "" }, { id: "CURATED_1", type: "CURATED", label: "Census", filter: "owner:census" }] });
   assert.deepEqual(X.addDataOptions({}).scopes.map(s => s.type), ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"]);
 });
@@ -935,8 +1034,15 @@ test("a Directions reads its route utility, units and preset stops", () => {
   const exp = { utilities: { utility_2: { id: "utility_2", type: "ROUTING", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", source: "org" } } };
   const o = X.directionsOptions({ config: { unit: "imperial", routeConfig: { useUtility: { utilityId: "utility_2" }, presetStart: { x: 32.8, y: 39.9, name: "Home" }, presetEnd: null } } }, exp);
   assert.deepEqual(o, { utility: { id: "utility_2", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", org: true }, imperial: true,
-    start: { x: 32.8, y: 39.9, name: "Home" }, end: null, sources: [], suggestions: 6, hint: "", myLocation: false });
-  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null, sources: [], suggestions: 6, hint: "", myLocation: false });
+    start: { x: 32.8, y: 39.9, name: "Home" }, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false });
+  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false });
+  // The survey's preset stops are in Web Mercator under `geometry` (step 31), and its barriers a list by map.
+  const g = X.directionsOptions({ config: { routeConfig: { presetStart: { name: "A", geometry: { spatialReference: { latestWkid: 3857, wkid: 102100 }, x: 3653423.3, y: 4852834.1 } },
+    presetEnd: { name: "B", geometry: { x: 1e12, y: 0, spatialReference: { wkid: 102100 } } }, barrierLayers: { "w-ds1": ["w-ds1-a", "w-ds1-b"], "w-ds2": ["w-ds1-a"] } } } }, {});
+  assert.equal(g.start.name, "A");
+  assert.ok(Math.abs(g.start.x - 32.82) < 0.01 && Math.abs(g.start.y - 39.91) < 0.01, JSON.stringify(g.start));
+  assert.equal(g.end, null, "a point off the world is no stop");
+  assert.deepEqual(g.barriers, ["w-ds1-a", "w-ds1-b"]);
 });
 
 test("a Directions looks a stop up in the sources it names: a layer's fields, or the organisation's geocoder", () => {
@@ -1807,6 +1913,9 @@ test("the survey's other conditions as SQL: blanks, none of, not between, days b
   // An empty or zero amount is no answer, not "the last 0 years" that hid every row (ux review 20).
   assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: "", unit: "YEAR" }), "", "an empty amount, no clause");
   assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: "0", unit: "YEAR" }), "", "zero, no clause");
+  assert.match(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 100000, unit: "YEAR" }), /BETWEEN TIMESTAMP '0001-01-01 00:00:00' AND/, "a huge amount stops at year 1");
+  assert.match(c("DATE_OPERATOR_IS_IN_THE_NEXT", { amount: 1e300, unit: "DAY" }), /AND TIMESTAMP '9999-12-31 23:59:59'$/, "and at 9999 the other way");
+  assert.match(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 2000, unit: "YEAR" }), /TIMESTAMP '00\d\d-/, "a year under 1000 is four digits");
   assert.throws(() => c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 1, unit: "FORTNIGHT" }));
 });
 
@@ -1830,6 +1939,16 @@ test("a Print template's settings for the reader: what it offers and starts with
   assert.equal(json.mapOptions.scale, 5000);
   assert.deepEqual(json.layoutOptions, { titleText: "Plan", authorText: "Survey team", scaleBarOptions: { metricUnit: "esriMeters", nonMetricUnit: "esriFeet" }, legendOptions: { operationalLayers: [] } });
   assert.deepEqual(X.printWebMap({ extent: [1, 2, 3, 4], layers: [] }).layoutOptions, { titleText: "" }, "nothing asked, nothing sent");
+  // The north arrow (step 32): offered where the template says, on unless its overrides turn it off, alone or in a group.
+  assert.deepEqual([o.north, o.northOn], [false, true], "not offered where the template does not say");
+  const arrow = X.printTemplateOptions({ ...t, enableNorthArrow: true, layoutOptions: { elementOverrides: { "North Arrow": { type: "CIMMarkerNorthArrow", visible: false } } } }, common);
+  assert.deepEqual([arrow.north, arrow.northOn], [true, false]);
+  const grouped = X.printTemplateOptions({ ...t, enableNorthArrow: true, layoutOptions: { elementOverrides: { "Scale & Arrow": { type: "CIMGroupElement", visible: true,
+    elements: [{ type: "CIMScaleLine", visible: true }, { type: "CIMMarkerNorthArrow", visible: false }] } } } }, common);
+  assert.equal(grouped.northOn, false, "inside a group");
+  assert.deepEqual(X.printWebMap({ extent: [1, 2, 3, 4], layers: [], north: false }).layoutOptions.elementOverrides,
+    { "North Arrow": { name: "North Arrow", type: "CIMMarkerNorthArrow", visible: false } });
+  assert.equal(X.printWebMap({ extent: [1, 2, 3, 4], layers: [], north: true }).layoutOptions.elementOverrides, undefined, "on is the layout's own");
 });
 
 test("Near Me's summary analysis: a statistic of one field, read, worked out and written (step 22)", () => {
@@ -1984,4 +2103,171 @@ test("a drawing read from a file keeps what Draw draws and nothing else (§5.35 
   assert.equal(X.drawingFromFile({}, "GeometryCollection"), null);
   assert.equal(X.drawingFromFile(null, "Point").kind, "point");
   assert.equal(X.drawingFromFile({ fill: null }, "Polygon").fill, 0.15, "null is not none");
+});
+
+test("an Edit offers snapping and the measurement while drawing where it says so, and searches its templates (§5.35 step 30)", () => {
+  const plain = X.editOptions({ config: {} });
+  assert.deepEqual([plain.snapSelf, plain.snapFeatures, plain.tip, plain.templateFilter], [null, null, null, false]);
+  const o = X.editOptions({ config: { selfSnapping: true, defaultSelfEnabled: false, featureSnapping: true, defaultFeatureEnabled: true,
+    snapSettingMode: "FLEXIBLE", tooltip: true, defaultTooltipEnabled: true, templateFilter: true, relatedRecords: true } });
+  assert.deepEqual(o.snapSelf, { on: false, fixed: false });
+  assert.deepEqual(o.snapFeatures, { on: true, fixed: false });
+  assert.deepEqual(o.tip, { on: true, fixed: false });
+  assert.equal(o.templateFilter && o.related, true);
+  assert.deepEqual(X.editOptions({ config: { featureSnapping: true, snapSettingMode: "PRESCRIPTIVE" } }).snapFeatures, { on: false, fixed: true });
+});
+
+test("a layer's templates are each a way to add a feature; the server's one plain template is the layer itself (§5.35 step 30)", () => {
+  assert.deepEqual(X.editTemplates({ templates: [{ name: "ci_trees", prototype: { attributes: {} } }] }, "Trees"),
+    [{ name: "Trees", description: "", attributes: {}, type: null, plain: true }]);
+  assert.deepEqual(X.editTemplates({}, "Trees")[0].name, "Trees");
+  const two = X.editTemplates({ types: [{ id: 1, templates: [{ name: "Oak", description: "A broadleaf", prototype: { attributes: { kind: 1 } } }] }],
+    templates: [{ name: "Unknown", prototype: { attributes: { kind: null } } }] }, "Trees");
+  assert.deepEqual(two.map(x => [x.name, x.type, x.attributes]), [["Oak", 1, { kind: 1 }], ["Unknown", null, { kind: null }]]);
+  assert.equal(two[0].description, "A broadleaf");
+});
+
+test("an Elevation Profile's lines to choose from, one or several, and no tool ready when it opens (§5.35 step 37)", () => {
+  const o = X.elevationOptions({ config: { generalSettings: { isSelectToolActive: true, isDrawToolActive: false }, configInfo: { ds_1: {
+    profileSettings: { layers: [{ layerId: "ds_1-op-roads" }, { layerId: "other-trails" }, { layerId: "" }], selectionModeOptions: { selectionMode: "single" } } } } } }, "ds_1");
+  assert.deepEqual(o.select, { layers: ["op-roads", "other-trails"], multiple: false });
+  assert.ok(!("drawFirst" in o) && !("selectFirst" in o), "INFERRED (qq): neither tool takes the map's clicks on opening");
+  assert.deepEqual(X.elevationOptions({}, "ds_1").select, { layers: [], multiple: true }, "several unless the widget says one");
+  assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[1, 0], [2, 0]]]), [[0, 0], [1, 0], [2, 0]], "end to start: the shared point once");
+  assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[2, 0], [1, 0]]]), [[0, 0], [1, 0], [2, 0]], "the next turned round");
+  assert.deepEqual(X.joinLines([[[1, 0], [0, 0]], [[1, 0], [2, 0]]]), [[0, 0], [1, 0], [2, 0]], "the first turned round");
+  assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[5, 0], [6, 0]]]), [[0, 0], [1, 0], [5, 0], [6, 0]], "apart: joined by a straight step");
+  assert.deepEqual(X.joinLines([[[0, 0]]]), []);
+});
+
+test("Add Data's renaming, export formats and item types, as the widget says (§5.35 step 38)", () => {
+  const o = X.addDataOptions({ config: { disableRenaming: true, notAllowedExportFormat: ["JSON", "Item", "kml"], displayedItemTypeCategories: ["Tile Layer", "Table"] } });
+  assert.deepEqual([o.rename, o.exports, o.types], [false, ["CSV", "GeoJSON"], ["GeoJson", "CSV", "KML"]]);
+  assert.deepEqual(X.addDataOptions({ config: { disableExport: true } }).exports, []);
+  assert.match(X.addDataQuery({ type: "PUBLIC" }, "x", {}, ["CSV"]), /^\(type:"CSV"\) access:public x$/);
+});
+
+/** Little-endian and big-endian writers for building a shapefile, a dBASE table and a zip by hand. */
+function bytes(n) { const b = new ArrayBuffer(n); return { b, dv: new DataView(b), u8: new Uint8Array(b) }; }
+function shp(records) {
+  const bodies = records.map(r => r);
+  const total = 100 + bodies.reduce((a, r) => a + 8 + r.byteLength, 0);
+  const { b, dv, u8 } = bytes(total);
+  dv.setInt32(0, 9994, false); dv.setInt32(24, total / 2, false); dv.setInt32(28, 1000, true);
+  let at = 100;
+  bodies.forEach((r, i) => { dv.setInt32(at, i + 1, false); dv.setInt32(at + 4, r.byteLength / 2, false); u8.set(new Uint8Array(r), at + 8); at += 8 + r.byteLength; });
+  return b;
+}
+function point(x, y) { const { b, dv } = bytes(20); dv.setInt32(0, 1, true); dv.setFloat64(4, x, true); dv.setFloat64(12, y, true); return b; }
+function poly(type, rings) {
+  const n = rings.reduce((a, r) => a + r.length, 0);
+  const { b, dv } = bytes(44 + rings.length * 4 + n * 16);
+  dv.setInt32(0, type, true); dv.setInt32(36, rings.length, true); dv.setInt32(40, n, true);
+  let k = 0, at = 44 + rings.length * 4;
+  rings.forEach((r, i) => { dv.setInt32(44 + i * 4, k, true); k += r.length; for (const [x, y] of r) { dv.setFloat64(at, x, true); dv.setFloat64(at + 8, y, true); at += 16; } });
+  return b;
+}
+
+test("a shapefile's points, lines and polygons, with a polygon's hole in the ring that holds it", () => {
+  const cw = [[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]], hole = [[2, 2], [4, 2], [4, 4], [2, 4], [2, 2]], far = [[20, 0], [20, 5], [25, 5], [25, 0], [20, 0]];
+  const g = X.shpGeometries(shp([point(32.8, 39.9), poly(3, [[[0, 0], [1, 1]], [[2, 2], [3, 3]]]), poly(5, [cw, hole, far]), new Int32Array([0]).buffer]));
+  assert.deepEqual(g[0], { type: "Point", coordinates: [32.8, 39.9] });
+  assert.deepEqual(g[1], { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]], [[2, 2], [3, 3]]] });
+  assert.equal(g[2].type, "MultiPolygon");
+  assert.equal(g[2].coordinates.length, 2, "two outer rings");
+  assert.equal(g[2].coordinates[0].length, 2, "the hole in the first, which holds it");
+  assert.ok(!X.ringClockwise(g[2].coordinates[0][0]) && X.ringClockwise(g[2].coordinates[0][1]), "outer anticlockwise, hole clockwise, as GeoJSON has them");
+  assert.equal(g[3], null, "a null shape keeps its place");
+  assert.equal(X.shpGeometries(new ArrayBuffer(120)), null);
+});
+
+test("a dBASE table: text, numbers, logicals and dates, a deleted row kept as null", () => {
+  const fields = [["NAME", "C", 10], ["POP", "N", 8], ["OK", "L", 1], ["DAY", "D", 8]];
+  const rowLen = 1 + fields.reduce((a, f) => a + f[2], 0), headLen = 32 + fields.length * 32 + 1;
+  const rows = [" Çankaya   " + "   12345" + "T" + "20261222", "*" + "x".repeat(rowLen - 1), " Ulus      " + "        " + "?" + "        "];
+  const { b, dv, u8 } = bytes(headLen + rows.length * rowLen + 1);
+  u8[0] = 3; dv.setUint32(4, rows.length, true); dv.setUint16(8, headLen, true); dv.setUint16(10, rowLen, true);
+  fields.forEach(([n, t, l], i) => { const at = 32 + i * 32; for (let k = 0; k < n.length; k++) u8[at + k] = n.charCodeAt(k); u8[at + 11] = t.charCodeAt(0); u8[at + 16] = l; });
+  u8[headLen - 1] = 0x0d;
+  const enc = new TextEncoder();
+  rows.forEach((r, i) => { const e = enc.encode(r); u8.set(e.subarray(0, rowLen), headLen + i * rowLen); });
+  // "Ç" is two bytes in UTF-8, so the name field is read from a row one byte longer; written here as Latin-1 instead.
+  const latin = new Uint8Array(rowLen); for (let k = 0; k < rowLen; k++) latin[k] = rows[0].charCodeAt(k); u8.set(latin, headLen);
+  const t = X.dbfTable(b, x => new TextDecoder("windows-1252").decode(x));
+  assert.deepEqual(t.fields.map(f => f.name), ["NAME", "POP", "OK", "DAY"]);
+  assert.deepEqual(t.rows[0], { NAME: "Çankaya", POP: 12345, OK: true, DAY: "2026-12-22" });
+  assert.equal(t.rows[1], null);
+  assert.deepEqual(t.rows[2], { NAME: "Ulus", POP: null, OK: null, DAY: null });
+  assert.deepEqual(["UTF-8", "1254", "ANSI 1254", "ISO-8859-9", "8859_1", "", "OEM"].map(X.dbfEncoding),
+    ["utf-8", "windows-1254", "windows-1254", "iso-8859-9", "iso-8859-1", null, null]);
+});
+
+test("a .prj read for what this page can draw: degrees, Web Mercator, UTM, or an EPSG code or definition for the server", () => {
+  assert.deepEqual(X.prjSystem('GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]'), { degrees: true });
+  assert.deepEqual(X.prjSystem('PROJCS["WGS_1984_Web_Mercator_Auxiliary_Sphere",GEOGCS["GCS_WGS_1984"],PROJECTION["Mercator_Auxiliary_Sphere"]]'), { mercator: true });
+  assert.deepEqual(X.prjSystem('PROJCS["WGS_1984_UTM_Zone_36N",GEOGCS["GCS_WGS_1984"],PROJECTION["Transverse_Mercator"]]'), { utm: 36, south: false });
+  assert.deepEqual(X.prjSystem('PROJCS["ETRS89 / UTM zone 33S",GEOGCS["ETRS89"],AUTHORITY["EPSG","25833"]]'), { utm: 33, south: true });
+  assert.deepEqual(X.prjSystem('PROJCS["TUREF / TM30",GEOGCS["TUREF",AUTHORITY["EPSG","5252"]],AUTHORITY["EPSG","5254"]]'), { epsg: 5254 }, "the outermost code is the system's own");
+  assert.deepEqual(X.prjSystem('PROJCS["ITRF96_3deg_TM_30",GEOGCS["GCS_ITRF_1996"]]'), { wkt: 'PROJCS["ITRF96_3deg_TM_30",GEOGCS["GCS_ITRF_1996"]]' }, "no code: sent by its definition");
+  assert.equal(X.prjSystem("not a projection"), null);
+  assert.equal(X.prjSystem(""), null);
+  assert.ok(X.looksLikeDegrees([{ type: "Point", coordinates: [32, 39] }]) && !X.looksLikeDegrees([{ type: "Point", coordinates: [500000, 4400000] }]));
+  assert.deepEqual(X.mapCoordinates({ type: "LineString", coordinates: [[1, 2, 9], [3, 4]] }, ([x, y]) => [y, x]), { type: "LineString", coordinates: [[2, 1, 9], [4, 3]] });
+});
+
+test("a zip's files from its directory, each shapefile with the files beside it", () => {
+  const files = [["roads.SHP", "a"], ["roads.dbf", "bb"], ["roads.prj", "ccc"], ["__MACOSX/._roads.shp", "x"], ["dir/", ""], ["dir/wells.shp", "dd"]];
+  const enc = new TextEncoder();
+  const parts = [], central = [];
+  let at = 0;
+  for (const [name, body] of files) {
+    const n = enc.encode(name), d = enc.encode(body);
+    const { u8, dv } = bytes(30 + n.length + d.length);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(26, n.length, true); u8.set(n, 30); u8.set(d, 30 + n.length);
+    const c = bytes(46 + n.length);
+    c.dv.setUint32(0, 0x02014b50, true); c.dv.setUint32(20, d.length, true); c.dv.setUint32(24, d.length, true); c.dv.setUint16(28, n.length, true); c.dv.setUint32(42, at, true); c.u8.set(n, 46);
+    parts.push(u8); central.push(c.u8); at += u8.length;
+  }
+  const cdLen = central.reduce((a, c) => a + c.length, 0);
+  const end = bytes(22); end.dv.setUint32(0, 0x06054b50, true); end.dv.setUint16(10, files.length, true); end.dv.setUint32(12, cdLen, true); end.dv.setUint32(16, at, true);
+  const all = new Uint8Array(at + cdLen + 22);
+  let k = 0; for (const x of [...parts, ...central, end.u8]) { all.set(x, k); k += x.length; }
+  const entries = X.zipEntries(all);
+  assert.deepEqual(entries.map(e => e.name), ["roads.SHP", "roads.dbf", "roads.prj", "dir/wells.shp"]);
+  assert.equal(new TextDecoder().decode(all.subarray(entries[2].start, entries[2].start + entries[2].size)), "ccc");
+  const s = X.shapefilesIn(entries);
+  assert.deepEqual(s.map(x => [x.name, !!x.dbf, !!x.prj, !!x.cpg]), [["roads", true, true, false], ["wells", false, false, false]]);
+  assert.equal(X.zipEntries(new Uint8Array(40)), null);
+});
+
+test("an added layer's rows as CSV: points with their longitude and latitude first, formulas defused", () => {
+  const csv = X.featuresCsv([{ point: [32.85, 39.92], attrs: { name: "A, B", n: 3 } }, { point: [33, 40], attrs: { name: "=1+1", extra: true } }]);
+  assert.equal(csv, '\uFEFFlongitude,latitude,name,n,extra\r\n32.85,39.92,"A, B",3,\r\n33,40,"=1+1",,true\r\n');
+  assert.equal(X.featuresCsv([{ attrs: { a: 1 } }]), "\uFEFFa\r\n1\r\n");
+});
+
+test("a Basemap Gallery's own list, where it is CUSTOM, by id and title in its order (§5.35 step 39)", () => {
+  const list = [{ id: "a1", title: " Streets ", type: "Web Map" }, { id: "bad id!" }, { title: "no id" }, { id: "b2" }];
+  assert.deepEqual(X.basemapGalleryOptions({ config: { basemapsType: "CUSTOM", customBasemaps: list } }).custom, [{ id: "a1", title: "Streets" }, { id: "b2", title: "" }]);
+  assert.equal(X.basemapGalleryOptions({ config: { basemapsType: "ORGANIZATION", customBasemaps: list } }).custom, null, "the organisation's gallery");
+  assert.equal(X.basemapGalleryOptions({ config: { basemapsType: "CUSTOM", customBasemaps: [] } }).custom, null, "an empty list is the organisation's gallery");
+});
+
+test("Coordinates: every system it lists, its units, decimals, separators and order (§5.35 step 40)", () => {
+  const c = { coordinateDecimal: 2, showSeparators: false, displayOrder: "XY", coordinateSystem: [
+    { wkid: "3857", displayUnit: "DEGREE_MINUTE_SECONDS", crs: { name: "WGS_1984_Web_Mercator_Auxiliary_Sphere" } },
+    { wkid: 32636, displayUnit: "METER", crs: { name: "WGS_1984_UTM_Zone_36N" } },
+    { wkid: 2193, displayUnit: "FOOT_US", crs: { name: "NZGD_2000_New_Zealand_Transverse_Mercator" }, datumWkid: 1565, transformForward: false },
+    { wkid: 4617, crs: { name: "GCS_North_American_1983_CSRS" }, overrideGeneralSettings: true, coordinateDecimal: 4, showSeparators: true, displayOrder: "YX" }] };
+  const [m, u, nz, geo] = X.coordinateSystems({ config: c });
+  assert.deepEqual([m.how, m.unit, m.name], ["mercator", "dms", "Latitude and longitude"], "Web Mercator shown in degrees");
+  assert.deepEqual([u.how, u.utm, u.unit], ["utm", { zone: 36, south: false }, "m"]);
+  assert.deepEqual([nz.how, nz.unit, nz.name, nz.datum], ["server", "ftUS", "NZGD 2000 New Zealand Transverse Mercator", { wkid: 1565, forward: false }]);
+  assert.deepEqual([geo.how, geo.geographic, geo.unit, geo.decimals, geo.lonFirst], ["server", true, "dd", 4, false], "a system's own settings");
+  assert.equal(X.coordinateLine(m, [32.8597, -39.9321], "en"), "32° 51′ 34.92″ E, 39° 55′ 55.56″ S", "longitude first, as XY says");
+  assert.equal(X.coordinateLine(u, [488123.456, 4421999.9], "en"), "x 488123.46 m  y 4421999.90 m", "no separators");
+  assert.equal(X.coordinateLine(nz, [1000, 2000], "en"), "x 3280.83 US ft  y 6561.67 US ft");
+  assert.equal(X.coordinateLine(geo, [32.8597, 39.9321], "en"), "39.9321° N, 32.8597° E");
+  assert.equal(X.coordinateLine({ ...geo, unit: "ddm", decimals: null }, [32.5, 39.99999999], "en"), "40° 0.000′ N, 32° 30.000′ E", "a minute that rounds to sixty carries");
+  assert.deepEqual([X.utmOfWkid(32736), X.utmOfWkid(25835), X.utmOfWkid(2960), X.utmOfWkid(2193)], [{ zone: 36, south: true }, { zone: 35, south: false }, { zone: 19, south: false }, null]);
 });

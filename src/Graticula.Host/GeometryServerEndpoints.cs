@@ -1837,7 +1837,13 @@ internal static partial class GeometryServerEndpoints
         // E5 (ADR-146): an outSR given as WKT — a custom projection, a local grid — is projected to by its definition.
         string? outWkt = WktOf(Field(form, "outSR"));
 
-        if (!TrySrid(form, "inSR", out int inSr, out string? sridError)
+        // ADR-361 §5.35 step 38: an inSR given as WKT too, as ArcGIS's project takes it — a shapefile's .prj, which
+        // names a national grid by its definition and no code, is what a browser reading the file has to send.
+        string? inWkt = WktOf(Field(form, "inSR"));
+        int inSr = 0;
+        string? sridError = null;
+
+        if ((inWkt is null && !TrySrid(form, "inSR", out inSr, out sridError))
             || (outWkt is null && !TrySrid(form, "outSR", out _, out sridError)))
         {
             await Fail(context, sridError!).ConfigureAwait(false);
@@ -1870,7 +1876,28 @@ internal static partial class GeometryServerEndpoints
         ProjectionProvenance provenance;
         TransformationPath? path = null;
 
-        if (pinned is not null)
+        if (inWkt is not null)
+        {
+            if (pinned is not null)
+            {
+                await Fail(context, "A `transformation` is applied between two references with codes; an `inSR` written as WKT "
+                    + "has none to lead from.").ConfigureAwait(false);
+                return;
+            }
+
+            Npgsql.NpgsqlDataSource db = context.RequestServices.GetRequiredKeyedService<Npgsql.NpgsqlDataSource>(Program.DatastorePool);
+
+            if (await ProjectFromDefinitionAsync(db, geometries, inWkt, outWkt, outSr, cancellation).ConfigureAwait(false) is not { } moved)
+            {
+                await Fail(context, "The `inSR` WKT is not a definition this server's projection engine can read.").ConfigureAwait(false);
+                return;
+            }
+
+            projected = moved;
+            int described = outWkt is null ? outSr : 4326;
+            provenance = await projector.DescribeAsync(described, described, cancellation).ConfigureAwait(false);
+        }
+        else if (pinned is not null)
         {
             if (outWkt is not null)
             {
@@ -1967,7 +1994,7 @@ internal static partial class GeometryServerEndpoints
             transformation = new
             {
                 engine = provenance.Engine,
-                fromSR = inSr,
+                fromSR = inWkt is null ? (object)inSr : "wkt",
                 toSR = outWkt is null ? (object)outSr : "wkt",
 
                 // Null rather than a number, because ST_Transform does not report

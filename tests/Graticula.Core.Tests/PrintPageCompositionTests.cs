@@ -169,6 +169,19 @@ public sealed class PrintPageCompositionTests
     }
 
     [Fact]
+    public void A_page_whose_client_turned_the_north_arrow_off_has_none()
+    {
+        PageLayout layout = PageComposer.Layout(PageTemplate.Named("A4 Portrait")!, 96, legend: false);
+        Recording page = new(layout.Width, layout.Height);
+
+        PageComposer.DrawFurniture(page, layout, new PageFurniture(
+            "Parcels", null, null, MetresPerPagePixel: 10, ScaleBarUnits.Default, [], NorthArrow: false));
+
+        Assert.DoesNotContain(page.Labels, l => l.Text == "N");
+        Assert.Contains(page.Labels, l => l.Text == "Parcels");
+    }
+
+    [Fact]
     public void A_pdf_holds_the_picture_on_a_page_of_the_paper_size_and_its_cross_references_point_at_its_objects()
     {
         byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xD9];

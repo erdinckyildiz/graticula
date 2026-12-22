@@ -53,6 +53,8 @@
     if (token && own) headers.Authorization = "Bearer " + token;
     let target = url;
     let init = { headers, method: options.method || "GET", credentials: own ? "same-origin" : "omit" };
+    // A file sent to the server (an attachment, ADR-361 §5.35 step 30) goes as the multipart body it is.
+    if (typeof FormData !== "undefined" && params instanceof FormData) { init.method = "POST"; init.body = params; params = null; }
     if (params) {
       const body = new URLSearchParams();
       for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, String(v));
@@ -69,6 +71,7 @@
       failure.elsewhere = where.host;
       throw failure;
     }
+    if (options.blob && response.ok) return await response.blob();
     const raw = await response.text();
     let body = null;
     try { body = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
@@ -3022,17 +3025,49 @@
   }
 
   /** The basemaps a viewer may choose: the portal's gallery (ADR-184, read as Map Viewer reads it), OpenStreetMap, none. */
-  async function basemapPanel(ctx, panel) {
+  async function basemapPanel(ctx, panel, options = {}) {
     panel.innerHTML = `<p class="dbToolNote">Loading the basemaps…</p>`;
-    const gallery = await loadGallery();
+    // An experience's gallery may list its own basemaps (ADR-361 §5.35 step 39, `basemapsType: CUSTOM`): those that
+    // are web maps of this portal are listed, in its order; one that is not — Esri's, which most lists name — is
+    // passed over and counted. With none of them here, the organisation's gallery stands in, and says why.
+    let gallery, note = "", custom = false;
+    if (Array.isArray(options.custom) && options.custom.length) {
+      const read = (await Promise.all(options.custom.map(customBasemap))).filter(Boolean);
+      const away = options.custom.length - read.length;
+      if (read.length) {
+        gallery = read;
+        custom = true;
+        if (away === 1) note = "One of this gallery's basemaps is not on this portal, so it is not listed.";
+        else if (away > 1) note = `${away} of this gallery's basemaps are not on this portal, so they are not listed.`;
+      } else {
+        gallery = await loadGallery();
+        note = "None of this gallery's basemaps is on this portal, so the organization's basemaps are listed.";
+      }
+    } else gallery = await loadGallery();
     // The map's own basemap first and pressed, so the list says what is drawn now (fourth ux review).
     if (!ctx.baseFirst) ctx.baseFirst = [...ctx.baseNow];
     const own = (ctx.webmap && ctx.webmap.baseMap && ctx.webmap.baseMap.title) || "The map's own basemap";
     // One row a name: the map's own basemap stands for a gallery entry or OpenStreetMap of the same name (fifth ux review).
-    const choices = [{ id: "map", title: own }, ...gallery, { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }]
+    // An author's own list is the choice: OpenStreetMap and no basemap are offered only beside the organisation's
+    // gallery (INFERRED (eeeee)).
+    const choices = [{ id: "map", title: own }, ...gallery, ...(custom ? [] : [{ id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }])]
       .filter((c, i, all) => all.findIndex(x => x.title === c.title) === i);
     const on = ctx.baseChoice || "map";
-    panel.innerHTML = `<ul class="dbList" aria-label="Basemap">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="${c.id === on}">${h(c.title)}</button></li>`).join("")}</ul>`;
+    // Each row with its item's thumbnail where it has one, read with the reader's token, as the console reads them.
+    panel.innerHTML = `${note ? `<p class="dbToolNote">${h(note)}</p>` : ""}<ul class="dbList dbBaseList" aria-label="Basemap">${choices.map((c, i) =>
+      `<li><button type="button" class="dbToolRow dbBaseRow" data-base="${i}" aria-pressed="${c.id === on}"><span class="dbBaseThumb" aria-hidden="true"></span><span>${h(c.title)}</span></button></li>`).join("")}</ul>`;
+    choices.forEach((c, i) => {
+      if (!c.thumb) return;
+      thumbnailOf(c.thumb).then(src => {
+        const spot = src && panel.querySelector(`[data-base="${i}"] .dbBaseThumb`);
+        if (!spot) return;
+        const img = document.createElement("img");
+        img.className = "dbBaseThumb";
+        img.alt = "";
+        img.src = src;
+        spot.replaceWith(img);
+      });
+    });
     panel.addEventListener("click", e => {
       const b = e.target.closest("[data-base]");
       if (!b) return;
@@ -3056,6 +3091,35 @@
     });
   }
 
+  /** A basemap an experience's gallery names by its item: a web map of this portal with a basemap, else null. */
+  async function customBasemap(entry) {
+    try {
+      const item = await api(`/sharing/rest/content/items/${encodeURIComponent(entry.id)}`, { f: "json" });
+      if (!item || item.type !== "Web Map") return null;
+      const data = await api(`/sharing/rest/content/items/${encodeURIComponent(entry.id)}/data`, { f: "json" });
+      if (!data || !data.baseMap || !(data.baseMap.baseMapLayers || []).length) return null;
+      return { id: entry.id, title: entry.title || item.title || data.baseMap.title || "Basemap", baseMap: data.baseMap, thumb: thumbOf(item) };
+    } catch { return null; }
+  }
+
+  /** The address of an item's thumbnail on this portal, or null where it has none. */
+  function thumbOf(item) {
+    return item && typeof item.thumbnail === "string" && item.thumbnail
+      ? `/sharing/rest/content/items/${encodeURIComponent(item.id)}/info/${item.thumbnail.split("/").map(encodeURIComponent).join("/")}` : null;
+  }
+
+  const thumbs = new Map();
+  /** A thumbnail read once, with this server's token, and kept as a blob: address; null where it cannot be read. */
+  function thumbnailOf(address) {
+    if (!thumbs.has(address)) thumbs.set(address, (async () => {
+      try {
+        const r = await fetch(address, { headers: token ? { Authorization: "Bearer " + token } : {}, credentials: "same-origin" });
+        return r.ok && /^image\//.test(r.headers.get("Content-Type") || "") ? URL.createObjectURL(await r.blob()) : null;
+      } catch { return null; }
+    })());
+    return thumbs.get(address);
+  }
+
   let galleryRead = null;
   /** The portal's basemap gallery, once per page: its group's web maps with a basemap. */
   function loadGallery() {
@@ -3070,7 +3134,7 @@
         if (!group) return [];
         const found = await api("/sharing/rest/search", { q: `group:${group.id} AND type:"Web Map"`, num: "100", f: "json" });
         const read = await Promise.all(((found && found.results) || []).map(item => api(`/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { f: "json" })
-          .then(data => data && data.baseMap && (data.baseMap.baseMapLayers || []).length ? { id: item.id, title: item.title || data.baseMap.title || "Basemap", baseMap: data.baseMap } : null)
+          .then(data => data && data.baseMap && (data.baseMap.baseMapLayers || []).length ? { id: item.id, title: item.title || data.baseMap.title || "Basemap", baseMap: data.baseMap, thumb: thumbOf(item) } : null)
           .catch(() => null)));
         return read.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title));
       } catch { return []; }
@@ -3389,6 +3453,7 @@
     const draw = { legend: legendPanel, layers: layersPanel, bookmarks: bookmarksPanel, search: searchPanel, basemap: basemapPanel, measure: measurePanel }[kind];
     if (!draw) return false;
     if (kind === "measure") { measurePanel(ctx, host, options.measure || {}); return true; }
+    if (kind === "basemap") { basemapPanel(ctx, host, options.basemaps || {}); return true; }
     // An experience's bookmark widget keeps its own bookmarks rather than the web map's (web-experience-format.md §5.1).
     draw(kind === "bookmarks" && Array.isArray(options.bookmarks) ? { ...ctx, webmap: { ...ctx.webmap, bookmarks: options.bookmarks } } : ctx, host);
     return true;
@@ -3406,6 +3471,44 @@
    * Draws again every widget that reads the layer at `url`, and asks every map again: after an edit, so a table or a
    * chart on the layer does not go on showing what was there before (ADR-361 §5.32, twenty-first review).
    */
+  /**
+   * Another web map drawn into a map already on the page (ADR-361 §5.35 step 36, a Swipe between two web maps): its
+   * basemap and its feature layers, styled and read as the map widget reads its own, added under the map's own
+   * layers. Answers the layers added, basemap first, with each operational layer's title for the swipe's lists.
+   */
+  async function otherWebMap(map, itemId) {
+    const webmap = await webmapOf(itemId);
+    const added = [];
+    const baseLayers = (webmap.baseMap && Array.isArray(webmap.baseMap.baseMapLayers)) ? webmap.baseMap.baseMapLayers : null;
+    const VT = window.GraticulaVectorTiles;
+    const vectorBase = baseLayers && VT ? VT.basemapLayers(ol, baseLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
+    const osmNamed = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap");
+    const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
+    const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
+    const title = webmap.title || (await itemOf(itemId).catch(() => ({}))).title || "";
+    for (const layer of [...(osm ? [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })] : []), ...vectorBase])
+      added.push({ layer, title: "", base: true });
+    const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
+    for (const [i, op] of operationalLayers(webmap).filter(l => l.url && l.visibility !== false).entries()) {
+      const url = layerUrl(op.url, op.layerId);
+      let info = null;
+      try { info = await layerInfoOf(url); } catch { continue; }
+      if (!info || !/Feature Layer/i.test(info.type || "Feature Layer") || !info.geometryType) continue;
+      const look = rendererStyle((op.layerDefinition && op.layerDefinition.drawingInfo) || info.drawingInfo, colours[i % colours.length]);
+      const source = new ol.source.Vector();
+      const layer = new ol.layer.Vector({ source, style: look.style });
+      try {
+        const body = await api(`${url}/query`, { f: "json", where: (op.layerDefinition || {}).definitionExpression || "1=1", outFields: "*", returnGeometry: "true", outSR: "4326",
+          resultRecordCount: String(Math.min(state.model ? state.model.maxPaginationRecords || 5000 : 5000, 5000)) });
+        source.addFeatures(ESRI.readFeatures(body, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" }));
+      } catch { /* drawn empty: the layer is still named, and says nothing it does not have */ }
+      added.push({ layer, title: op.title || info.name || "", base: false });
+    }
+    // Under the map's own layers, so what other widgets draw on the map stays on top of both.
+    added.slice().reverse().forEach(a => map.getLayers().insertAt(0, a.layer));
+    return { title, layers: added };
+  }
+
   async function refreshLayer(url) {
     const bare = u => String(u || "").replace(/\/+$/, "").toLowerCase();
     const want = bare(url);
@@ -3423,7 +3526,7 @@
   }
 
   const page = {
-    state, api, render, say, layerFor, refreshLayer, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
+    state, api, render, say, layerFor, refreshLayer, otherWebMap, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable, displayValue,
     embed, drawInto, drawPanel, fitMap, select, rendererStyle,
     get itemId() { return ITEM_ID; },
   };

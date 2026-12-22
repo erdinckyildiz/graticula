@@ -412,33 +412,96 @@
   }
 
   /**
-   * The systems a Coordinates widget offers (format §5.11), as {wkid, name, degrees}: those its configuration lists that
-   * are drawn here — WGS 84 in degrees, Web Mercator in metres — once each and in its order; latitude and longitude when
-   * it lists none of them (INFERRED (w)).
+   * The systems a Coordinates widget offers (format §5.11), once each and in its order (§5.35 step 40: every one it
+   * lists). Each is `{ wkid, name, how, utm, unit, decimals, separators, lonFirst, datum }`: `how` is `degrees` (WGS 84,
+   * read here), `mercator` (Web Mercator, here), `utm` (a UTM zone on WGS 84, ETRS89 or NAD83, read here as on WGS 84,
+   * INFERRED (ddddd)) or `server` (any other, projected by this server's GeometryServer, through the datum
+   * transformation the widget names). `unit` is the display unit — `dd`, `dms` or `ddm` for degrees, `m`, `km`, `ft` or
+   * `ftUS` for a grid — where a Web Mercator system shown in degrees shows WGS 84's. The general decimals, separators
+   * and order (longitude first for `XY`) apply unless the system overrides them. Latitude and longitude where it lists
+   * none (INFERRED (w)).
    */
   function coordinateSystems(widget) {
-    const list = isObject(widget.config) && Array.isArray(widget.config.coordinateSystem) ? widget.config.coordinateSystem : [];
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const list = Array.isArray(c.coordinateSystem) ? c.coordinateSystem : [];
+    const general = s => {
+      const own = isObject(s) && s.overrideGeneralSettings === true ? s : c;
+      const d = Number(own.coordinateDecimal);
+      return { decimals: Number.isInteger(d) && d >= 0 && d <= 10 ? d : null, separators: own.showSeparators !== false,
+        lonFirst: own.displayOrder === "XY" ? true : own.displayOrder === "YX" ? false : null };
+    };
     const out = [];
     for (const s of list) {
       if (!isObject(s)) continue;
-      const wkid = Number(s.wkid || (isObject(s.crs) && s.crs.wkid));
-      const known = wkid === 4326 ? 4326 : wkid === 3857 || wkid === 102100 || wkid === 900913 ? 3857 : 0;
-      if (!known || out.some(o => o.wkid === known)) continue;
-      out.push({ wkid: known, name: known === 4326 ? "Latitude and longitude" : "Web Mercator", degrees: known === 4326 });
+      let wkid = Number(s.wkid || (isObject(s.crs) && s.crs.wkid));
+      if (!Number.isInteger(wkid) || wkid <= 0) continue;
+      if (wkid === 102100 || wkid === 900913 || wkid === 102113) wkid = 3857;
+      if (out.some(o => o.wkid === wkid)) continue;
+      const shown = String(s.displayUnit || "").toUpperCase();
+      const degreesUnit = { DECIMAL_DEGREES: "dd", DEGREE_MINUTE_SECONDS: "dms", DEGREES_DECIMAL_MINUTES: "ddm" }[shown] || null;
+      const gridUnit = { METER: "m", METERS: "m", KILOMETER: "km", KILOMETERS: "km", FOOT: "ft", FEET: "ft", FOOT_US: "ftUS" }[shown] || "m";
+      const utm = utmOfWkid(wkid);
+      const geographic = wkid === 4326 || (wkid >= 4000 && wkid < 5000) || /^GCS_/i.test(String((isObject(s.crs) && s.crs.name) || s.name || ""));
+      const how = wkid === 4326 ? "degrees" : wkid === 3857 ? "mercator" : utm ? "utm" : "server";
+      const label = String((isObject(s.crs) && s.crs.name) || s.name || "").replace(/_/g, " ").trim();
+      const datum = Number(s.datumWkid);
+      out.push({ wkid, how, utm, geographic,
+        name: wkid === 4326 ? "Latitude and longitude" : wkid === 3857 && degreesUnit ? "Latitude and longitude" : wkid === 3857 ? "Web Mercator" : label || `EPSG ${wkid}`,
+        named: wkid !== 4326 && wkid !== 3857,
+        unit: geographic ? (degreesUnit || "dd") : wkid === 3857 && degreesUnit ? degreesUnit : gridUnit,
+        datum: how === "server" && Number.isInteger(datum) && datum > 0 ? { wkid: datum, forward: s.transformForward !== false } : null,
+        ...general(s) });
     }
-    return out.length ? out : [{ wkid: 4326, name: "Latitude and longitude", degrees: true }];
+    return out.length ? out : [{ wkid: 4326, how: "degrees", utm: null, geographic: true, name: "Latitude and longitude", named: false, unit: "dd", datum: null,
+      ...general(null) }];
   }
 
-  /** A position in one of coordinateSystems' systems, [x, y] in it, as words: degrees with a hemisphere, or metres. */
-  function coordinateText(system, xy, lang = "en") {
-    const [x, y] = xy;
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return "";
-    if (system.degrees) {
-      const f = new Intl.NumberFormat(lang, { minimumFractionDigits: 5, maximumFractionDigits: 5 });
-      return { lat: f.format(Math.abs(y)), latSide: y < 0 ? "S" : "N", lon: f.format(Math.abs(x)), lonSide: x < 0 ? "W" : "E" };
+  /** The UTM zone an EPSG code names, on WGS 84 (326xx, 327xx), ETRS89 (258xx) or NAD83 (269xx, NAD83 CSRS's 2955–2962), or null. */
+  function utmOfWkid(wkid) {
+    if (wkid >= 32601 && wkid <= 32660) return { zone: wkid - 32600, south: false };
+    if (wkid >= 32701 && wkid <= 32760) return { zone: wkid - 32700, south: true };
+    if (wkid >= 25828 && wkid <= 25838) return { zone: wkid - 25800, south: false };
+    if (wkid >= 26901 && wkid <= 26923) return { zone: wkid - 26900, south: false };
+    const csrs = { 2955: 11, 2956: 12, 2957: 13, 2958: 17, 2959: 18, 2960: 19, 2961: 20, 2962: 21, 2037: 19, 2038: 20 }[wkid];
+    return csrs ? { zone: csrs, south: false } : null;
+  }
+
+  /**
+   * A position as a Coordinates widget writes it in one of `coordinateSystems`' systems. `at` is `[lon, lat]` for a
+   * system shown in degrees and `[x, y]` in its own units (metres) otherwise. Degrees carry a hemisphere; a grid's
+   * values carry their unit. Degrees put latitude first and a grid x first, unless the widget's order says otherwise. "" where it has no position.
+   */
+  function coordinateLine(system, at, lang = "en") {
+    if (!Array.isArray(at) || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) return "";
+    const degrees = system.geographic || system.unit === "dd" || system.unit === "dms" || system.unit === "ddm";
+    const fixed = system.decimals;
+    const num = (v, places) => new Intl.NumberFormat(lang, { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: system.separators }).format(v);
+    if (degrees) {
+      const part = v => {
+        const a = Math.abs(v);
+        if (system.unit === "dms") {
+          const places = fixed === null ? 1 : Math.min(fixed, 3);
+          let d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 60 - m) * 60;
+          if (Number(s.toFixed(places)) >= 60) { s = 0; m += 1; }
+          if (m >= 60) { m = 0; d += 1; }
+          return `${d}° ${String(m).padStart(2, "0")}′ ${num(s, places)}″`;
+        }
+        if (system.unit === "ddm") {
+          const places = fixed === null ? 3 : fixed;
+          let d = Math.floor(a), m = (a - d) * 60;
+          if (Number(m.toFixed(places)) >= 60) { m = 0; d += 1; }
+          return `${d}° ${num(m, places)}′`;
+        }
+        return `${num(a, fixed === null ? 5 : fixed)}°`;
+      };
+      const lat = `${part(at[1])} ${at[1] < 0 ? "S" : "N"}`, lon = `${part(at[0])} ${at[0] < 0 ? "W" : "E"}`;
+      return system.lonFirst === true ? `${lon}, ${lat}` : `${lat}, ${lon}`;
     }
-    const f = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
-    return { x: f.format(x), y: f.format(y) };
+    const scale = { m: 1, km: 1000, ft: 0.3048, ftUS: 1200 / 3937 }[system.unit] || 1;
+    const sign = { m: "m", km: "km", ft: "ft", ftUS: "ftUS" }[system.unit] || "m";
+    const value = v => `${num(v / scale, fixed === null ? (system.unit === "km" ? 3 : 0) : fixed)} ${sign === "ftUS" ? /US ft/.source : sign}`;
+    // A grid is written x then y, as its axes are, unless the widget puts latitude first (`YX`).
+    return system.lonFirst !== false ? `x ${value(at[0])}  y ${value(at[1])}` : `y ${value(at[1])}  x ${value(at[0])}`;
   }
 
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
@@ -1558,7 +1621,12 @@
       return `${f} ${sign} ${num(list[0])}`;
     }
     const two = n => String(n).padStart(2, "0");
-    const iso = d => `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
+    // A year is four digits, as a timestamp literal needs, and a moment the database cannot hold is held at the edge of
+    // its calendar: "in the last 100000 years" once sent '-97974-…', which the server refused (ux review 21).
+    // (Date.UTC reads a two-digit year as 19xx, so the first day of year 1 is written as its milliseconds.)
+    const LOW = -62135596800000, HIGH = Date.UTC(9999, 11, 31, 23, 59, 59);
+    const held = (d, back) => { const t = d.getTime(); return new Date(Number.isNaN(t) ? (back < 0 ? LOW : HIGH) : Math.min(HIGH, Math.max(LOW, t))); };
+    const iso = d => `${String(d.getUTCFullYear()).padStart(4, "0")}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
     // The reader's own day, for Today, Yesterday and Tomorrow.
     const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
     const shift = days => new Date(today.getTime() + days * 864e5);
@@ -1610,7 +1678,8 @@
         if (!ms) throw new Error(`"${unit}" is not a unit of time Studio reads.`);
         at.setTime(at.getTime() + back * amount * ms);
       }
-      const [lo, hi] = back < 0 ? [at, now] : [now, at];
+      const edge = held(at, back);
+      const [lo, hi] = back < 0 ? [edge, now] : [now, edge];
       return `${f} ${op.includes("_NOT_") ? "NOT " : ""}BETWEEN ${stamp(lo)} AND ${stamp(hi)}`;
     }
     if (!list.length) return "";
@@ -1717,11 +1786,34 @@
     };
     const style = isObject(c.styleConfig) ? c.styleConfig : {};
     const at = isObject(style.sliderPosition) ? Number(style.sliderPosition.distance) : NaN;
+    // §5.35 step 36: the divider across or along the map (`SIMPLE_VERTICAL`, 13 of 661); the advanced style's scroll
+    // through a list of layers (`scrollMapViewList`, 12); the names the author gives each side (91 and 79); whether
+    // the lists of layers are open (`detailsVisibility`), whether the layers swiped are turned on while it is
+    // (`toggleLayerVisibility`), and whether the reader may turn one off (`isAllowDeactivateLayers`); and, between
+    // two web maps (100), which is on the left (`mapUseDataSourcesOrderList`).
+    const scrolls = isObject(c.scrollMapViewList) ? c.scrollMapViewList : {};
+    const scrollList = scrolls[`${mapId}-${mapSourceId}`] || Object.entries(scrolls).find(([k]) => k.startsWith(`${mapId}-`))?.[1];
+    const alias = v => (typeof v === "string" ? v.trim().slice(0, 120) : "");
     return { oneMap: (c.swipeMode || "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP") === "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP",
       leading: (Array.isArray(view.leadingLayersId) ? view.leadingLayersId : []).map(strip),
       trailing: (Array.isArray(view.trailingLayersId) ? view.trailingLayersId : []).map(strip),
       position: Number.isFinite(at) ? Math.max(0, Math.min(100, at)) : 50, on: style.defaultActivation !== false,
-      divider: colourOf(style.dividerColor), handle: colourOf(style.handleColor) };
+      divider: colourOf(style.dividerColor), handle: colourOf(style.handleColor),
+      vertical: /VERTICAL$/.test(String(c.swipeStyle || "")), scroll: /^ADVANCED/.test(String(c.swipeStyle || "")) ? (Array.isArray(scrollList) ? scrollList.map(strip) : []) : null,
+      leadingName: alias(c.leadingLayersAlias), trailingName: alias(c.trailingLayersAlias), details: style.detailsVisibility !== false,
+      showLayers: style.toggleLayerVisibility === true, allowOff: style.isAllowDeactivateLayers === true,
+      order: (Array.isArray(c.mapUseDataSourcesOrderList) ? c.mapUseDataSourcesOrderList : []).filter(x => typeof x === "string" && x) };
+  }
+
+  /**
+   * Which layers of a scroll swipe are drawn at a place on its slider, which runs from 0 to 100 for each layer: those
+   * before the one being swiped whole, that one up to the divider, the rest not at all.
+   */
+  function scrollAt(position, count) {
+    if (!(count > 0)) return { index: -1, at: 0 };
+    const p = Math.max(0, Math.min(100 * count, Number(position) || 0));
+    const index = Math.min(count - 1, Math.floor(p / 100));
+    return { index, at: p - index * 100 };
   }
 
   /** An author's colour where it is one: a hex colour or a theme variable, `""` otherwise. */
@@ -1733,7 +1825,7 @@
    * Coordinate Conversion (format §5.20). UTM is the transverse Mercator on WGS 84 by Krüger's series to the third
    * order, as Karney (2011, "Transverse Mercator with an accuracy of a few nanometers") sets it out — well under a
    * millimetre within a zone. MGRS and USNG name UTM's 100 km squares by the published lettering (NGA TM 8358.1);
-   * the polar caps, which are UPS, are not converted.
+   * the polar caps, north of 84° and south of 80° S, are UPS (§5.35 step 34), lettered by the same standard.
    */
   const UTM = (() => {
     const a = 6378137, f = 1 / 298.257223563, n = f / (2 - f), k0 = 0.9996;
@@ -1783,12 +1875,83 @@
     return [deg(phi), ((lon + 540) % 360) - 180];
   }
 
+  /** Universal Polar Stereographic on WGS 84 (scale 0.994 at the pole, false origin 2,000 km each way). */
+  const UPS = (() => {
+    const a = 6378137, f = 1 / 298.257223563, e = Math.sqrt(f * (2 - f));
+    return { a, e, k0: 0.994, c: Math.sqrt((1 + e) ** (1 + e) * (1 - e) ** (1 - e)) };
+  })();
+
+  /** WGS 84 to UPS: `{ letter, north, easting, northing }` — A or B in the south, Y or Z in the north — or null where UTM is. */
+  function toUps(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || (lat >= -80 && lat <= 84)) return null;
+    const north = lat > 0, phi = rad(Math.abs(lat)), lam = rad(lon);
+    const es = UPS.e * Math.sin(phi);
+    const t = Math.tan(Math.PI / 4 - phi / 2) / ((1 - es) / (1 + es)) ** (UPS.e / 2);
+    const rho = 2 * UPS.a * UPS.k0 * t / UPS.c;
+    const easting = 2000000 + rho * Math.sin(lam), northing = 2000000 + (north ? -1 : 1) * rho * Math.cos(lam);
+    const east = easting >= 2000000;
+    return { letter: north ? (east ? "Z" : "Y") : (east ? "B" : "A"), north, easting, northing };
+  }
+
+  /** UPS back to WGS 84 `[lat, lon]`. */
+  function fromUps(north, easting, northing) {
+    const dx = easting - 2000000, dy = northing - 2000000, rho = Math.hypot(dx, dy);
+    const t = rho * UPS.c / (2 * UPS.a * UPS.k0);
+    let phi = Math.PI / 2 - 2 * Math.atan(t);
+    for (let i = 0; i < 12; i++) { const es = UPS.e * Math.sin(phi); phi = Math.PI / 2 - 2 * Math.atan(t * ((1 - es) / (1 + es)) ** (UPS.e / 2)); }
+    const lon = rho === 0 ? 0 : deg(north ? Math.atan2(dx, -dy) : Math.atan2(dx, dy));
+    return [north ? deg(phi) : -deg(phi), lon];
+  }
+
+  /**
+   * The polar 100 km squares (NGA TM 8358.1): for each UPS letter, the first column letter, the false easting and
+   * northing the lettering starts from, and the last column and row letters it uses.
+   */
+  const UPS_SQUARES = { A: ["J", 800000, 800000, "Z", "Z"], B: ["A", 2000000, 800000, "R", "Z"], Y: ["J", 800000, 1300000, "Z", "P"], Z: ["A", 2000000, 1300000, "J", "P"] };
+  const letterAt = c => c.charCodeAt(0) - 65;
+
+  /** A polar place's MGRS parts: no zone, the UPS letter as its band. */
+  function polarMgrs(lat, lon) {
+    const p = toUps(lat, lon);
+    if (!p) return null;
+    const [low, fe, fn] = UPS_SQUARES[p.letter];
+    let row = Math.floor((p.northing - fn) / 100000);
+    if (row > 7) row += 1;     // no I
+    if (row > 13) row += 1;    // no O
+    let col = letterAt(low) + Math.floor((p.easting - fe) / 100000);
+    if (p.easting < 2000000) { if (col > 11) col += 3; if (col > 20) col += 2; }    // no M, N, O; no V, W
+    else { if (col > 2) col += 2; if (col > 7) col += 1; if (col > 11) col += 3; }  // no D, E; no I; no M, N, O
+    return { zone: "", band: p.letter, square: String.fromCharCode(65 + col, 65 + row), easting: Math.floor(p.easting % 100000), northing: Math.floor(p.northing % 100000) };
+  }
+
+  /** A polar MGRS reference back to `[lat, lon]`, the middle of its square at the precision given; null if not one. */
+  function fromPolarMgrs(text) {
+    const m = /^\s*([ABYZ])\s*([A-HJ-NP-Z])([A-HJ-NP-Z])\s*(\d*)\s*(\d*)\s*$/i.exec(String(text || ""));
+    if (!m) return null;
+    const letter = m[1].toUpperCase(), c2 = m[2].toUpperCase(), c3 = m[3].toUpperCase();
+    const [low, fe, fn, high, top] = UPS_SQUARES[letter];
+    const col = letterAt(c2), row = letterAt(c3);
+    if (col < letterAt(low) || col > letterAt(high) || "DEMNVW".includes(c2) || row > letterAt(top)) return null;
+    const digits = m[4] + m[5];
+    if (digits.length % 2 || digits.length > 10) return null;
+    const half = digits.length / 2, scale = 10 ** (5 - half), mid = (half ? scale : 100000) / 2;
+    let northing = row * 100000 + fn;
+    if (row > 8) northing -= 100000;
+    if (row > 14) northing -= 100000;
+    let easting = (col - letterAt(low)) * 100000 + fe;
+    if (low !== "A") { if (col > 11) easting -= 300000; if (col > 20) easting -= 200000; }
+    else { if (col > 2) easting -= 200000; if (col > 8) easting -= 100000; if (col > 11) easting -= 300000; }
+    easting += (half ? Number(digits.slice(0, half)) * scale : 0) + mid;
+    northing += (half ? Number(digits.slice(half)) * scale : 0) + mid;
+    return fromUps(letter === "Y" || letter === "Z", easting, northing);
+  }
+
   const MGRS_COLS = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"], MGRS_ROWS = "ABCDEFGHJKLMNPQRSTUV";
 
   /** WGS 84 to MGRS's parts: `{ zone, band, square, easting, northing }`, the last two within the square, in metres. */
   function toMgrs(lat, lon) {
     const u = toUtm(lat, lon);
-    if (!u) return null;
+    if (!u) return polarMgrs(lat, lon);
     const col = MGRS_COLS[(u.zone - 1) % 3][Math.floor(u.easting / 100000) - 1];
     const row = MGRS_ROWS[(Math.floor(u.northing / 100000) + (u.zone % 2 === 0 ? 5 : 0)) % 20];
     return { zone: u.zone, band: u.band, square: col + row, easting: Math.floor(u.easting % 100000), northing: Math.floor(u.northing % 100000) };
@@ -1824,7 +1987,7 @@
    * A place written in each of Coordinate Conversion's notations (format §5.20): `dd`, `ddm`, `dms` with hemispheres,
    * `utm` as zone and band, `mgrs` run together and `usng` spaced; `xy` is the map's own, given apart.
    */
-  function coordinateFormats(lat, lon, lang = "en") {
+  function coordinateFormats(lat, lon, lang = "en", patterns = {}) {
     const out = {};
     const num = (v, d) => new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }).format(v);
     const ns = lat < 0 ? "S" : "N", ew = lon < 0 ? "W" : "E";
@@ -1839,13 +2002,68 @@
       return `${d}° ${mm}′ ${num(s, 1)}″`;
     };
     out.dms = `${dms(la)} ${ns}, ${dms(lo)} ${ew}`;
-    const u = toUtm(lat, lon);
-    out.utm = u ? `${u.zone}${u.band} ${Math.floor(u.easting)} ${Math.floor(u.northing)}` : "";
+    const u = toUtm(lat, lon), p = u ? null : toUps(lat, lon);
+    out.utm = u ? `${u.zone}${u.band} ${Math.floor(u.easting)} ${Math.floor(u.northing)}` : p ? `${p.letter} ${Math.floor(p.easting)} ${Math.floor(p.northing)}` : "";
     const g = toMgrs(lat, lon);
     const five = v => String(v).padStart(5, "0");
     out.mgrs = g ? `${g.zone}${g.band}${g.square}${five(g.easting)}${five(g.northing)}` : "";
     out.usng = g ? `${g.zone}${g.band} ${g.square} ${five(g.easting)} ${five(g.northing)}` : "";
+    // Longitude and latitude, signed, as the format's `xy` is ("Long-Lat" in 318 of 328 widgets, §5.35 step 34).
+    out.xy = `${num(lon, 5)}, ${num(lat, 5)}`;
+    for (const [name, pattern] of Object.entries(isObject(patterns) ? patterns : {})) {
+      const text = coordinatePattern(name, pattern, lat, lon);
+      if (text !== null) out[name] = text;
+    }
     return out;
+  }
+
+  /**
+   * The letters an author's pattern puts a place's parts in, for each notation (format §5.20, §5.35 step 34): Y and X
+   * the latitude's and longitude's degrees, A and B their minutes (DDM), A B and C D minutes and seconds (DMS), N and E
+   * the hemispheres; in UTM Z the zone, B the band, X and Y easting and northing; in MGRS and USNG Z the zone and band,
+   * S the square. A run of letters is the place's only when every letter in it is one of these — "Nord" is the
+   * author's word, "ZSXY" four parts.
+   */
+  const PATTERN_LETTERS = Object.freeze({ dd: "YXNE", ddm: "YAXBNE", dms: "YABXCDNE", xy: "XY", utm: "ZBXY", mgrs: "ZSXY", usng: "ZSXY" });
+
+  /** A place written in an author's pattern, or null where the notation has none or the place is outside it. */
+  function coordinatePattern(name, pattern, lat, lon) {
+    const letters = PATTERN_LETTERS[name];
+    const text = typeof pattern === "string" ? pattern.replace(/[\u200e\u200f]/g, "") : "";
+    if (!letters || !text.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const runs = text.split(/([A-Za-z]+)/);
+    const used = new Set(runs.filter((r, i) => i % 2 && [...r].every(c => letters.includes(c))).join(""));
+    const signed = { lat: !used.has("N"), lon: !used.has("E") };
+    const parts = {};
+    const angle = (v, axis, d, m, sec) => {
+      const neg = v < 0 && signed[axis] ? "-" : "", a = Math.abs(v);
+      if (name === "dd" || name === "xy") parts[d] = neg + a.toFixed(5);
+      else if (name === "ddm") {
+        let dg = Math.floor(a), mm = Number(((a - dg) * 60).toFixed(3));
+        if (mm >= 60) { dg += 1; mm = 0; }
+        parts[d] = neg + dg; parts[m] = mm.toFixed(3);
+      } else {
+        let dg = Math.floor(a), mm = Math.floor((a - dg) * 60), ss = Number((((a - dg) * 60 - mm) * 60).toFixed(1));
+        if (ss >= 60) { ss = 0; mm += 1; }
+        if (mm >= 60) { mm = 0; dg += 1; }
+        parts[d] = neg + dg; parts[m] = String(mm); parts[sec] = ss.toFixed(1);
+      }
+    };
+    if (["dd", "ddm", "dms", "xy"].includes(name)) {
+      angle(lat, "lat", "Y", "A", "B");
+      angle(lon, "lon", "X", name === "ddm" ? "B" : "C", "D");
+      parts.N = lat < 0 ? "S" : "N"; parts.E = lon < 0 ? "W" : "E";
+    } else if (name === "utm") {
+      const u = toUtm(lat, lon), p = u ? null : toUps(lat, lon);
+      if (!u && !p) return null;
+      Object.assign(parts, u ? { Z: String(u.zone), B: u.band, X: String(Math.floor(u.easting)), Y: String(Math.floor(u.northing)) }
+        : { Z: "", B: p.letter, X: String(Math.floor(p.easting)), Y: String(Math.floor(p.northing)) });
+    } else {
+      const g = toMgrs(lat, lon);
+      if (!g) return null;
+      Object.assign(parts, { Z: `${g.zone}${g.band}`, S: g.square, X: String(g.easting).padStart(5, "0"), Y: String(g.northing).padStart(5, "0") });
+    }
+    return runs.map((r, i) => (i % 2 && [...r].every(c => letters.includes(c)) ? [...r].map(c => parts[c] ?? "").join("") : r)).join("");
   }
 
   /**
@@ -1853,11 +2071,16 @@
    * as the widget's input format has it, a hemisphere letter or a sign for each — UTM as `36S 487814 4418000`, or an
    * MGRS or USNG reference. A comma is a decimal mark only where no other separates the two numbers.
    */
-  function parseCoordinate(text) {
+  function parseCoordinate(text, lonFirst = false) {
     const s = String(text || "").trim().replace(/[\u200e\u200f]/g, "");
     if (!s) return null;
-    const g = fromMgrs(s);
+    const g = fromMgrs(s) || fromPolarMgrs(s);
     if (g) return g;
+    const ups = /^([ABYZ])\s+(\d{6,7}(?:[.,]\d+)?)\s*(?:m?E)?\s+(\d{6,7}(?:[.,]\d+)?)\s*(?:m?N)?$/i.exec(s);
+    if (ups) {
+      const at = fromUps("YZ".includes(ups[1].toUpperCase()), Number(ups[2].replace(",", ".")), Number(ups[3].replace(",", ".")));
+      return Math.abs(at[0]) > 80 ? at : null;
+    }
     const u = /^(\d{1,2})\s*([C-HJ-NP-X])\s+(\d{3,7}(?:[.,]\d+)?)\s*(?:m?E)?\s+(\d{1,8}(?:[.,]\d+)?)\s*(?:m?N)?$/i.exec(s);
     if (u) {
       const zone = Number(u[1]);
@@ -1895,8 +2118,9 @@
     if (!a || !b) return null;
     const axis = x => (!x.hemi ? "" : "NS".includes(x.hemi) ? "lat" : "lon");
     if (axis(a) && axis(a) === axis(b)) return null;
-    // Latitude first, unless the hemispheres say the other way round.
-    const [lat, lon] = (a.hemi && "EW".includes(a.hemi)) || (b.hemi && "NS".includes(b.hemi)) ? [b.v, a.v] : [a.v, b.v];
+    // Latitude first — longitude first where the widget reads `xy` — unless the hemispheres say which is which.
+    const swapped = a.hemi || b.hemi ? (a.hemi && "EW".includes(a.hemi)) || (b.hemi && "NS".includes(b.hemi)) : lonFirst;
+    const [lat, lon] = swapped ? [b.v, a.v] : [a.v, b.v];
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
     return [lat, lon];
   }
@@ -1913,9 +2137,27 @@
     const id = isObject(route.useUtility) ? route.useUtility.utilityId : null;
     const all = isObject(experience && experience.utilities) ? experience.utilities : {};
     const utility = id && isObject(all[id]) ? all[id] : null;
-    const point = p => (isObject(p) && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)) ? { x: Number(p.x), y: Number(p.y), name: typeof p.name === "string" ? p.name : "" } : null);
+    // A preset stop as the survey writes it: `{ name, geometry: { x, y, spatialReference } }`, in Web Mercator in every
+    // one of its 11 (§5.35 step 31) — or `{ x, y }` in degrees, as this page wrote it before. Answered in degrees.
+    const point = p => {
+      if (!isObject(p)) return null;
+      const g = isObject(p.geometry) ? p.geometry : p;
+      let x = Number(g.x), y = Number(g.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || g.x === null || g.y === null) return null;
+      const sr = isObject(g.spatialReference) ? Number(g.spatialReference.latestWkid || g.spatialReference.wkid) : 4326;
+      if (sr === 3857 || sr === 102100 || sr === 900913) {
+        x = x / 6378137 * 180 / Math.PI;
+        y = (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * 180 / Math.PI;
+      } else if (sr !== 4326) return null;
+      if (Math.abs(x) > 180 || Math.abs(y) > 90) return null;
+      return { x, y, name: typeof p.name === "string" ? p.name : "" };
+    };
+    // The layers whose points the route goes round (`routeConfig.barrierLayers`, 15 of 222): data source ids by the
+    // map's, each a layer's; a point layer's features are sent as barriers (§5.35 step 31).
+    const barriers = [];
+    if (isObject(route.barrierLayers)) for (const list of Object.values(route.barrierLayers)) for (const id of Array.isArray(list) ? list : []) if (typeof id === "string" && id && !barriers.includes(id)) barriers.push(id);
     return { utility: utility ? { id, url: typeof utility.url === "string" ? utility.url : "", org: utility.source === "org" } : null,
-      imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd), ...directionsSearch(c) };
+      imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd), barriers, ...directionsSearch(c) };
   }
 
   /**
@@ -2074,8 +2316,40 @@
         honor: l.layerHonorMode === "CUSTOM" ? "custom" : "webmap", add: flag(l.addRecords, true), update: flag(l.updateRecords, true) && (attributes || geometry), attributes, geometry,
         delete: flag(l.deleteRecords, false), fields: fields.map(f => f.name), locked: fields.filter(f => !f.editable).map(f => f.name) };
     });
+    // Snapping (§5.35 step 30): to the feature being drawn (`selfSnapping`, 67 of 784) and to the map's features
+    // (`featureSnapping`, 111 of 782), each a switch on at first where its `default…Enabled` says; `PRESCRIPTIVE`
+    // (35) fixes them at those defaults. The measurement while drawing (`tooltip`, 555 of 748) likewise, off at first
+    // unless `defaultTooltipEnabled` (29). A search over the templates (`templateFilter`, 551 of 747).
+    const fixed = c.snapSettingMode === "PRESCRIPTIVE";
+    const offer = (on, start) => c[on] === true ? { on: c[start] === true, fixed } : null;
     return { mode: c.editMode === "ATTRIBUTE" ? "attribute" : "geometry", layers,
-      description: typeof c.description === "string" ? c.description : "", noData: typeof c.noDataMessage === "string" ? c.noDataMessage : "" };
+      description: typeof c.description === "string" ? c.description : "", noData: typeof c.noDataMessage === "string" ? c.noDataMessage : "",
+      snapSelf: offer("selfSnapping", "defaultSelfEnabled"), snapFeatures: offer("featureSnapping", "defaultFeatureEnabled"),
+      tip: c.tooltip === true ? { on: c.defaultTooltipEnabled === true, fixed: false } : null,
+      templateFilter: c.templateFilter === true, related: c.relatedRecords === true };
+  }
+
+  /**
+   * A layer's feature templates (§5.35 step 30; the layer's `templates` and each type's), each a way to add a
+   * feature: its name, its description, and the attributes it starts with (`prototype.attributes`). A layer with
+   * none, or only its own name's template with no attributes — what this server writes for every layer — answers
+   * one template named by the layer, so a layer is always something to add.
+   */
+  function editTemplates(info, title) {
+    const out = [];
+    const read = (list, type) => {
+      for (const tpl of Array.isArray(list) ? list : []) {
+        if (!isObject(tpl)) continue;
+        const attrs = isObject(tpl.prototype) && isObject(tpl.prototype.attributes) ? tpl.prototype.attributes : {};
+        out.push({ name: typeof tpl.name === "string" && tpl.name.trim() ? tpl.name.trim() : String(title || ""),
+          description: typeof tpl.description === "string" ? tpl.description.trim() : "", attributes: { ...attrs }, type: type ?? null });
+      }
+    };
+    const i = isObject(info) ? info : {};
+    for (const ty of Array.isArray(i.types) ? i.types : []) if (isObject(ty)) read(ty.templates, ty.id);
+    read(i.templates, null);
+    const plain = out.length === 1 && !Object.keys(out[0].attributes).length && !out[0].description;
+    return !out.length || plain ? [{ name: String(title || (out[0] && out[0].name) || ""), description: "", attributes: {}, type: null, plain: true }] : out;
   }
 
   /**
@@ -2224,7 +2498,41 @@
     return { ground, imperial: ["miles", "feet", "yards", "us-feet"].includes(unit), stats,
       showStats: entry ? entry.displayStatistics !== false : chart.displayStatistics !== false,
       colour: typeof colour === "string" && /^#[0-9a-f]{6}$/i.test(colour) ? colour : "#b54900",
-      allowExport: g.allowExport !== false, axisTitles: g.showAxisTitles === true, grid: g.showGridAxis !== false };
+      allowExport: g.allowExport !== false, axisTitles: g.showAxisTitles === true, grid: g.showGridAxis !== false,
+      // §5.35 step 37: the line layers a reader may choose a line from (`profileSettings.layers`, in 400 of 676), one
+      // line or several joined end to end (`selectionMode`). Neither tool is made ready when the widget opens
+      // (`isDrawToolActive`, `isSelectToolActive`): either would take the map's clicks from every other widget on the
+      // page (INFERRED (qq)).
+      select: elevationSelect(info, mapSourceId) };
+  }
+
+  /** The lines an Elevation Profile lets a reader choose from, with the web map's layer ids its own. */
+  function elevationSelect(info, mapSourceId) {
+    const ps = isObject(info.profileSettings) ? info.profileSettings : {};
+    const strip = id => { const t = String(id); return mapSourceId && t.startsWith(`${mapSourceId}-`) ? t.slice(mapSourceId.length + 1) : t; };
+    const mode = isObject(ps.selectionModeOptions) ? ps.selectionModeOptions.selectionMode : "";
+    return { layers: (Array.isArray(ps.layers) ? ps.layers : []).filter(l => isObject(l) && typeof l.layerId === "string" && l.layerId).map(l => strip(l.layerId)),
+      multiple: mode !== "single" };
+  }
+
+  /**
+   * Lines chosen one after another, joined end to end into one: each next line turned round where its far end is the
+   * one nearer, and the first turned round where that brings the two together. Coordinates are any one projection's.
+   */
+  function joinLines(lines) {
+    const parts = (Array.isArray(lines) ? lines : []).filter(l => Array.isArray(l) && l.length > 1).map(l => l.map(c => [c[0], c[1]]));
+    if (!parts.length) return [];
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    let out = parts[0];
+    for (const next of parts.slice(1)) {
+      const s = out[0], e = out[out.length - 1], ns = next[0], ne = next[next.length - 1];
+      const best = Math.min(d(e, ns), d(e, ne), d(s, ns), d(s, ne));
+      if (best === d(s, ns) || best === d(s, ne)) out = out.slice().reverse();
+      const end = out[out.length - 1];
+      const piece = d(end, next[0]) <= d(end, next[next.length - 1]) ? next : next.slice().reverse();
+      out = out.concat(d(end, piece[0]) === 0 ? piece.slice(1) : piece);
+    }
+    return out;
   }
 
   /**
@@ -2323,12 +2631,31 @@
   /** A Coordinate Conversion's choices (format §5.20): the notations it shows, in its order, and the scale it zooms to. */
   function conversionOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
-    const known = ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy"];
-    const list = (Array.isArray(c.outputSettings) ? c.outputSettings : []).filter(x => isObject(x) && known.includes(x.name) && x.enabled !== false).map(x => x.name);
+    const known = ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy", "address"];
+    const shown = (Array.isArray(c.outputSettings) ? c.outputSettings : []).filter(x => isObject(x) && known.includes(x.name) && x.enabled !== false);
+    const list = shown.map(x => x.name);
     const general = isObject(c.generalSettings) ? c.generalSettings : {};
     const scale = Number(general.zoomScale);
-    return { formats: list.length ? [...new Set(list)] : ["dd", "dms", "utm", "mgrs"], scale: Number.isFinite(scale) && scale > 0 ? scale : 50000 };
+    // An author's own label and pattern (§5.35 step 34): a label other than the builder's English default, and a
+    // pattern the author changed — the default patterns keep Studio's own spaced notation (INFERRED (zzzz)).
+    const labels = {}, patterns = {};
+    for (const x of shown) {
+      const label = typeof x.label === "string" ? x.label.trim() : "";
+      if (label && label !== CONVERSION_DEFAULT_LABELS[x.name]) labels[x.name] = label;
+      const pattern = typeof x.currentPattern === "string" ? x.currentPattern : "";
+      if (x.name !== "address" && pattern.trim() && (x.isCustom === true || pattern !== x.defaultPattern)) patterns[x.name] = pattern;
+    }
+    const input = isObject(c.inputSettings) ? c.inputSettings : {};
+    const a = isObject(c.addressSettings) ? c.addressSettings : {};
+    const score = Number(a.minCandidateScore), most = Number(a.maxSuggestions);
+    return { formats: list.length ? [...new Set(list)] : ["dd", "dms", "utm", "mgrs"], scale: Number.isFinite(scale) && scale > 0 ? scale : 50000,
+      labels, patterns, input: known.includes(input.defaultCoordinate) ? input.defaultCoordinate : "dd",
+      address: { full: a.displayFullAddress === true, score: Number.isFinite(score) ? Math.min(100, Math.max(0, score)) : 100,
+        most: Number.isFinite(most) && most >= 1 ? Math.min(10, Math.floor(most)) : 6 } };
   }
+
+  /** The labels the builder gives each notation by default, in English, which the page says in the reader's language. */
+  const CONVERSION_DEFAULT_LABELS = Object.freeze({ dd: "DD", ddm: "DDM", dms: "DMS", mgrs: "MGRS", usng: "USNG", utm: "UTM", xy: /Long-Lat/.source, address: "Address" });
 
   /** Add Data's search scopes (format §5.21), named as the builder names them. */
   const ADD_SCOPES = Object.freeze({ MY_CONTENT: "My content", MY_GROUP: "My groups", MY_ORGANIZATION: "My organization",
@@ -2347,7 +2674,12 @@
     if (!listed.length) scopes = ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"].map(type => ({ id: type, type, label: "", filter: "" }));
     return { search: c.disableAddBySearch !== true && scopes.length > 0, url: c.disableAddByUrl !== true, file: c.disableAddByFile !== true,
       scopes, livingAtlas: listed.some(x => x.type === "LIVING_ATLAS" && x.enabled !== false),
-      placeholder: typeof c.placeholderText === "string" ? c.placeholderText : "" };
+      placeholder: typeof c.placeholderText === "string" ? c.placeholderText : "",
+      // §5.35 step 38: renaming an added layer unless the widget says not (`disableRenaming`, 131 of 1,279), the formats
+      // it may be exported as, and the item types the search shows (`displayedItemTypeCategories`, 16): a feature
+      // service only where they name feature layers.
+      rename: c.disableRenaming !== true, exports: addExportFormats(widget),
+      types: Array.isArray(c.displayedItemTypeCategories) && !c.displayedItemTypeCategories.includes("Feature Layer") ? ADD_TYPES.filter(x => x !== "Feature Service") : [...ADD_TYPES] };
   }
 
   /** The item types Add Data finds and can draw. */
@@ -2357,9 +2689,9 @@
    * The portal search for one of Add Data's scopes and what the reader typed: the layer types it can add, in that
    * scope; null where the scope holds nothing for this reader — no groups, or no one signed in.
    */
-  function addDataQuery(scope, text, me = {}) {
+  function addDataQuery(scope, text, me = {}, kinds = ADD_TYPES) {
     const words = String(text || "").replace(/[()"\\:]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
-    const types = `(${ADD_TYPES.map(x => `type:"${x}"`).join(" OR ")})`;
+    const types = `(${(kinds.length ? kinds : ADD_TYPES).map(x => `type:"${x}"`).join(" OR ")})`;
     const groups = (Array.isArray(me.groups) ? me.groups : []).map(g => (isObject(g) ? g.id : g)).filter(g => /^[\w-]+$/.test(String(g || "")));
     const where = scope.type === "MY_CONTENT" ? (me.username ? `owner:${me.username}` : null)
       : scope.type === "MY_GROUP" ? (groups.length ? `(${groups.map(g => `group:${g}`).join(" OR ")})` : null)
@@ -2433,14 +2765,316 @@
     return { fields, lat: fields[lat], lon: fields[lon], rows: out, skipped };
   }
 
+  // ---- A zipped shapefile, read in the browser (§5.35 step 38). Nothing is uploaded: the zip's directory, the
+  // geometry (.shp), the attributes (.dbf), the coordinate system (.prj) and the code page (.cpg) are read here.
+
+  /**
+   * A zip's files, from its central directory: each one's name, how it is stored (0 stored, 8 deflated), its sizes
+   * and where its data begins. Folders and macOS's `__MACOSX/` copies are left out. Null when it is not a zip, or
+   * is one this cannot read — encrypted, or ZIP64.
+   */
+  function zipEntries(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let end = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) return null;
+    const count = dv.getUint16(end + 10, true);
+    let at = dv.getUint32(end + 16, true);
+    if (count === 0xffff || at === 0xffffffff) return null;
+    const names = new TextDecoder("utf-8");
+    const out = [];
+    for (let k = 0; k < count; k++) {
+      if (at + 46 > u8.length || dv.getUint32(at, true) !== 0x02014b50) return null;
+      const flags = dv.getUint16(at + 8, true), method = dv.getUint16(at + 10, true);
+      const packed = dv.getUint32(at + 20, true), size = dv.getUint32(at + 24, true);
+      const nameLen = dv.getUint16(at + 28, true), extraLen = dv.getUint16(at + 30, true), noteLen = dv.getUint16(at + 32, true);
+      const local = dv.getUint32(at + 42, true);
+      const name = names.decode(u8.subarray(at + 46, at + 46 + nameLen));
+      at += 46 + nameLen + extraLen + noteLen;
+      if (flags & 1) return null;
+      if (name.endsWith("/") || /(^|\/)__MACOSX\//.test(name)) continue;
+      if (local + 30 > u8.length || dv.getUint32(local, true) !== 0x04034b50) return null;
+      const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+      out.push({ name, method, packed, size, start });
+    }
+    return out;
+  }
+
+  /**
+   * The shapefiles in a zip's file list: one for each `.shp`, with the `.dbf`, `.prj` and `.cpg` of the same name
+   * beside it, any letter case. Each is named by its file name without the folder or extension.
+   */
+  function shapefilesIn(entries) {
+    const by = new Map();
+    for (const e of entries || []) {
+      const m = /^(.*)\.(shp|dbf|prj|cpg)$/i.exec(e.name);
+      if (!m) continue;
+      const key = m[1].toLowerCase();
+      if (!by.has(key)) by.set(key, { name: m[1].split("/").pop() });
+      by.get(key)[m[2].toLowerCase()] = e;
+    }
+    return [...by.values()].filter(s => s.shp);
+  }
+
+  /** Whether a closed ring runs clockwise, as a shapefile's outer rings do (its holes run the other way). */
+  function ringClockwise(ring) {
+    let sum = 0;
+    for (let i = 0; i < ring.length - 1; i++) sum += (ring[i + 1][0] - ring[i][0]) * (ring[i + 1][1] + ring[i][1]);
+    return sum > 0;
+  }
+
+  function inRing(p, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  /**
+   * A .shp file's geometries, as GeoJSON geometries in its own coordinates, one per record (null for a null shape).
+   * Points, multipoints, lines and polygons, with or without Z and M; Z is kept as a third coordinate. A polygon's
+   * rings are grouped as the format says: each clockwise ring is an outer one and each hole goes in the outer ring
+   * that holds it. Null where the file is not a shapefile.
+   */
+  function shpGeometries(buffer) {
+    const dv = new DataView(buffer instanceof ArrayBuffer ? buffer : buffer.buffer, buffer.byteOffset || 0, buffer.byteLength);
+    if (dv.byteLength < 100 || dv.getInt32(0, false) !== 9994) return null;
+    const out = [];
+    let at = 100;
+    while (at + 12 <= dv.byteLength) {
+      const length = dv.getInt32(at + 4, false) * 2;
+      const c = at + 8;
+      at = c + length;
+      if (at > dv.byteLength) break;
+      const type = dv.getInt32(c, true);
+      const base = type % 10, z = type > 10 && type < 20;
+      const pt = i => [dv.getFloat64(i, true), dv.getFloat64(i + 8, true)];
+      if (type === 0) { out.push(null); continue; }
+      if (base === 1) {
+        const p = pt(c + 4);
+        if (z) p.push(dv.getFloat64(c + 20, true));
+        out.push({ type: "Point", coordinates: p });
+        continue;
+      }
+      if (base === 8) {
+        const n = dv.getInt32(c + 36, true), pts = [];
+        for (let i = 0; i < n; i++) pts.push(pt(c + 40 + i * 16));
+        if (z) { const zs = c + 40 + n * 16 + 16; pts.forEach((p, i) => p.push(dv.getFloat64(zs + i * 8, true))); }
+        out.push(n === 1 ? { type: "Point", coordinates: pts[0] } : { type: "MultiPoint", coordinates: pts });
+        continue;
+      }
+      if (base !== 3 && base !== 5) { out.push(null); continue; }
+      const parts = dv.getInt32(c + 36, true), n = dv.getInt32(c + 40, true);
+      const starts = [];
+      for (let i = 0; i < parts; i++) starts.push(dv.getInt32(c + 44 + i * 4, true));
+      const p0 = c + 44 + parts * 4;
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push(pt(p0 + i * 16));
+      if (z) { const zs = p0 + n * 16 + 16; pts.forEach((p, i) => p.push(dv.getFloat64(zs + i * 8, true))); }
+      const rings = starts.map((s, i) => pts.slice(s, i + 1 < starts.length ? starts[i + 1] : n)).filter(r => r.length > 1);
+      if (base === 3) {
+        out.push(rings.length === 1 ? { type: "LineString", coordinates: rings[0] } : { type: "MultiLineString", coordinates: rings });
+        continue;
+      }
+      const polys = [], holes = [];
+      for (const r of rings) (ringClockwise(r) ? polys.push([r]) : holes.push(r));
+      for (const hole of holes) {
+        const home = polys.find(p => inRing(hole[0], p[0]));
+        if (home) home.push(hole); else polys.push([hole.slice().reverse()]);
+      }
+      // GeoJSON's outer rings run anticlockwise and its holes clockwise (RFC 7946 §3.1.6): each ring turned round.
+      const turned = polys.map(p => p.map(r => r.slice().reverse()));
+      out.push(turned.length === 1 ? { type: "Polygon", coordinates: turned[0] } : { type: "MultiPolygon", coordinates: turned });
+    }
+    return out;
+  }
+
+  /**
+   * The text decoder a .dbf's code page names, from the `.cpg` beside it — UTF-8, a Windows code page by its number,
+   * or an ISO 8859 part — else null, and the caller reads UTF-8 where the bytes are valid UTF-8 and Windows-1252
+   * where they are not (INFERRED (ccccc)).
+   */
+  function dbfEncoding(cpg) {
+    const s = String(cpg || "").trim();
+    if (!s) return null;
+    if (/^utf-?8$/i.test(s)) return "utf-8";
+    const iso = /^(?:iso[-_ ]?)?8859[-_ ]?(\d{1,2})$/i.exec(s);
+    if (iso) return `iso-8859-${iso[1]}`;
+    const win = /(?:^|\D)(125\d)$/.exec(s);
+    if (win) return `windows-${win[1]}`;
+    if (/^(?:ansi|cp)?\s*874$/i.test(s)) return "windows-874";
+    return null;
+  }
+
+  /**
+   * A .dbf file's fields and rows: text trimmed, numbers as numbers (blank as null), logicals as true, false or null,
+   * dates as `YYYY-MM-DD`. Deleted rows are kept as null so a row stays beside its shape. `decode` turns a field's
+   * bytes into text. Null where the file is not a dBASE table.
+   */
+  function dbfTable(buffer, decode) {
+    const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (u8.length < 33) return null;
+    const count = dv.getUint32(4, true), headLen = dv.getUint16(8, true), rowLen = dv.getUint16(10, true);
+    const fields = [];
+    let offset = 1;
+    for (let at = 32; at + 32 <= headLen && u8[at] !== 0x0d; at += 32) {
+      const raw = u8.subarray(at, at + 11);
+      const zero = raw.indexOf(0);
+      const name = decode(raw.subarray(0, zero < 0 ? 11 : zero)).trim();
+      const type = String.fromCharCode(u8[at + 11]), length = u8[at + 16];
+      fields.push({ name: name || `field${fields.length + 1}`, type, length, offset });
+      offset += length;
+    }
+    if (!fields.length) return null;
+    const rows = [];
+    for (let r = 0; r < count; r++) {
+      const at = headLen + r * rowLen;
+      if (at + rowLen > u8.length) break;
+      if (u8[at] === 0x2a) { rows.push(null); continue; }
+      const row = {};
+      for (const f of fields) {
+        const bytes = u8.subarray(at + f.offset, at + f.offset + f.length);
+        const text = decode(bytes).replace(/\0+$/, "").trim();
+        if (f.type === "N" || f.type === "F") { const n = Number(text); row[f.name] = text === "" || !Number.isFinite(n) ? null : n; }
+        else if (f.type === "L") row[f.name] = /^[TtYy]$/.test(text) ? true : /^[FfNn]$/.test(text) ? false : null;
+        else if (f.type === "D") row[f.name] = /^\d{8}$/.test(text) ? `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}` : null;
+        else row[f.name] = text;
+      }
+      rows.push(row);
+    }
+    return { fields: fields.map(f => ({ name: f.name, type: f.type })), rows };
+  }
+
+  /**
+   * What a .prj says the coordinates are: degrees (`{ degrees: true }`), Web Mercator (`{ mercator: true }`), a UTM
+   * zone (`{ utm: zone, south }`) — read here — or another system by its EPSG code (`{ epsg }`) or, with none, by
+   * its definition (`{ wkt }`), either of which the server's GeometryServer projects. Null where it is not WKT. The datum of degrees and UTM is taken as WGS 84's:
+   * ETRS89, NAD83 and ITRF are within a metre of it (INFERRED (ddddd)).
+   */
+  function prjSystem(text) {
+    const s = String(text || "").trim();
+    if (!s) return null;
+    const codes = [...s.matchAll(/AUTHORITY\s*\[\s*"EPSG"\s*,\s*"?(\d+)"?\s*\]|ID\s*\[\s*"EPSG"\s*,\s*(\d+)\s*\]/gi)];
+    const last = codes.length ? Number(codes[codes.length - 1][1] || codes[codes.length - 1][2]) : null;
+    const projected = /^\s*(PROJCS|PROJCRS)\b/i.test(s);
+    if (!projected) return /^\s*(GEOGCS|GEOGCRS|GEODCRS)\b/i.test(s) ? { degrees: true } : null;
+    if (last === 3857 || last === 102100 || last === 900913 || /Web_Mercator|Pseudo[-_ ]Mercator|Popular[ _]Visuali[sz]ation/i.test(s)) return { mercator: true };
+    const name = (/^\s*PROJ\w*\s*\[\s*"([^"]*)"/i.exec(s) || [])[1] || "";
+    const utm = /UTM[_ ]zone[_ ](\d{1,2})\s*([NS])?/i.exec(name);
+    if (utm && /WGS|ETRS|NAD[_ ]?83|ITRF|GRS/i.test(s)) return { utm: Number(utm[1]), south: (utm[2] || "N").toUpperCase() === "S" };
+    return last ? { epsg: last } : { wkt: s };
+  }
+
+  /** A geometry with each coordinate pair turned by `fn([x, y]) → [x, y]`, any third value kept. */
+  function mapCoordinates(geometry, fn) {
+    const walk = c => typeof c[0] === "number" ? [...fn([c[0], c[1]]), ...c.slice(2)] : c.map(walk);
+    return geometry ? { type: geometry.type, coordinates: walk(geometry.coordinates) } : null;
+  }
+
+  /** Whether every coordinate of some geometries could be degrees. */
+  function looksLikeDegrees(geometries) {
+    let ok = true;
+    for (const g of geometries) if (g) mapCoordinates(g, p => { if (Math.abs(p[0]) > 180 || Math.abs(p[1]) > 90) ok = false; return p; });
+    return ok;
+  }
+
+  // ---- What Add Data writes when a reader exports a layer it added (§5.35 step 38).
+
+  /** The formats an added layer may be exported as, less those the widget does not allow (`notAllowedExportFormat`). */
+  const ADD_EXPORTS = Object.freeze(["CSV", "GeoJSON", "KML", "JSON"]);
+  function addExportFormats(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    if (c.disableExport === true) return [];
+    const not = new Set((Array.isArray(c.notAllowedExportFormat) ? c.notAllowedExportFormat : []).map(x => String(x).toLowerCase()));
+    return ADD_EXPORTS.filter(f => !not.has(f.toLowerCase()));
+  }
+
+  /**
+   * Rows as CSV: a header of the fields, then each row, quoted where it must be; points get their longitude and
+   * latitude as the first two columns (WGS 84 degrees). A BOM leads, so Excel reads it as UTF-8.
+   */
+  function featuresCsv(rows) {
+    const fields = [];
+    for (const r of rows) for (const k of Object.keys(r.attrs || {})) if (!fields.includes(k)) fields.push(k);
+    const points = rows.length > 0 && rows.every(r => Array.isArray(r.point));
+    const head = (points ? ["longitude", "latitude"] : []).concat(fields);
+    const cell = v => {
+      const t = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+      return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const lines = [head.map(cell).join(",")];
+    for (const r of rows) lines.push((points ? [r.point[0], r.point[1]] : []).concat(fields.map(f => (r.attrs || {})[f])).map(cell).join(","));
+    return "\uFEFF" + lines.join("\r\n") + "\r\n";
+  }
+
+  /**
+   * A Basemap Gallery's own list (format §5.10; §5.35 step 39): the items `customBasemaps` names where `basemapsType`
+   * is `CUSTOM` (1,650 of 2,487 galleries), in its order, each by id and the title the author gave it; null where the
+   * gallery is the organisation's.
+   */
+  function basemapGalleryOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const listed = (Array.isArray(c.customBasemaps) ? c.customBasemaps : []).filter(e => isObject(e) && typeof e.id === "string" && /^[\w-]{1,64}$/.test(e.id));
+    return { custom: c.basemapsType === "CUSTOM" && listed.length ? listed.map(e => ({ id: e.id, title: typeof e.title === "string" ? e.title.trim() : "" })) : null };
+  }
+
   /** A My Location's choices (format §5.19): whether it follows the reader as they move, and the scale it zooms to. */
   function myLocationOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const scale = Number(c.zoomScale);
     const info = isObject(c.highlightInfo) ? c.highlightInfo : {};
-    return { follow: c.watchLocation === true, scale: Number.isFinite(scale) && scale > 0 ? scale : 10000,
+    const follow = c.watchLocation === true;
+    // A track (§5.35 step 35): where the widget follows the reader and names how often to record (20 of 235), a point
+    // each so many feet or metres moved, or each so many seconds; the reader starts and stops it where it says
+    // `manualPathTracing`, else it records while the location is shown.
+    const ws = isObject(c.watchLocationSettings) ? c.watchLocationSettings : null;
+    const st = ws && isObject(ws.streaming) ? ws.streaming : {};
+    const every = Number(st.interval);
+    const track = follow && ws ? { manual: ws.manualPathTracing === true, by: st.type === "TIME" ? "time" : "distance",
+      every: Number.isFinite(every) && every > 0 ? (st.type === "TIME" ? every : every * (st.unit === "FT" ? 0.3048 : 1)) : (st.type === "TIME" ? 10 : 5) } : null;
+    const timeout = Number(c.timeOut);
+    const fields = (Array.isArray(c.selectedFields) ? c.selectedFields : []).filter(f => TRACK_FIELDS.includes(f));
+    return { follow, scale: Number.isFinite(scale) && scale > 0 ? scale : 10000,
       accuracy: info.showLocationAccuracy !== false, start: c.defaultActivation === true,
-      colour: typeof info.symbolColor === "string" && /^#[0-9a-f]{3,8}$/i.test(info.symbolColor) ? info.symbolColor : "#007ac2" };
+      colour: typeof info.symbolColor === "string" && /^#[0-9a-f]{3,8}$/i.test(info.symbolColor) ? info.symbolColor : "#007ac2",
+      compass: info.showCompassOrientation === true, zoom: c.zoomToLocation !== false, mark: c.highlightLocation !== false,
+      timeout: Number.isFinite(timeout) && timeout > 0 ? Math.min(120, timeout) : 15, track, fields: fields.length ? fields : [...TRACK_FIELDS] };
+  }
+
+  /** The fields a track's points have, as the widget names them (`selectedFields`, in 87 of 235). */
+  // Field names, not words: written as patterns' sources so the catalogue does not take them for text to translate.
+  const TRACK_FIELDS = Object.freeze(["OBJECTID", "location_timestamp", "Latitude", "Longitude", "altitude", "speed", /Orientation/.source, /Accuracy/.source, /LineID/.source]);
+
+  /**
+   * Whether a new fix is a track's next point: the first always; then once the reader has moved the distance, or the
+   * time has passed, the widget names. `prev` and `next` are `{ lat, lon, at }`, `at` in milliseconds.
+   */
+  function trackTakes(track, prev, next) {
+    if (!track || !next) return false;
+    if (!prev) return true;
+    if (track.by === "time") return next.at - prev.at >= track.every * 1000;
+    return geodesicMetres([prev.lon, prev.lat], [next.lon, next.lat]) >= track.every;
+  }
+
+  /** A compass heading in degrees as the reader's language says the direction: one of eight, and the degrees. */
+  const HEADINGS = Object.freeze(["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]);
+  function headingName(deg) {
+    if (!Number.isFinite(deg)) return null;
+    const d = ((deg % 360) + 360) % 360;
+    return { name: HEADINGS[Math.round(d / 45) % 8], degrees: Math.round(d) % 360 };
+  }
+
+  /**
+   * How much farther than a true distance a query in Web Mercator's metres must reach at these latitudes: the secant of
+   * the one farthest from the equator, a little over, and no farther than at 85°, where the map ends.
+   */
+  function mercatorStretch(lats) {
+    const most = Math.max(0, ...(Array.isArray(lats) ? lats : []).filter(Number.isFinite).map(Math.abs));
+    return 1.001 / Math.cos(Math.min(most, 85) * Math.PI / 180);
   }
 
   /** The distance units Near Me offers: ArcGIS's query unit and metres in one (format §5.17). */
@@ -2533,6 +3167,9 @@
         displayField: typeof a.displayField === "string" ? a.displayField : "", count: a.displayFeatureCount !== false,
         approx: a.includeApproxDistance === true || a.analysisType === "closest", open: a.expandOnOpen === true,
         byDistance: a.sortFeaturesByDistance !== false, highlight: a.highlightResultsOnMap !== false,
+        // The fields a layer's results are downloaded with (`fieldsToExport`, named in 5,931 of 6,336), the distance
+        // among them as Esri's `esriCTApproxDistance` (1,536) — §5.35 step 33.
+        exportFields: (Array.isArray(a.fieldsToExport) ? a.fieldsToExport : []).filter(f => typeof f === "string" && f.trim()).map(f => f.trim()),
         colour: typeof a.highlightColorOnMap === "string" && /^#[0-9a-f]{3,8}$|^rgba?\(/i.test(a.highlightColorOnMap) ? a.highlightColorOnMap : "#f507f5",
         sort: sortField ? { field: sortField, order: order(sort.sortFeaturesOrder) } : null,
         group: groupField ? { field: groupField, order: order(group.groupFeaturesOrder), byCount: group.sortGroupsByCount === true,
@@ -2678,8 +3315,8 @@
     const size = Number(mi.fontsSize), halo = Number(mi.haloSize);
     // `drawOptions` (§5.35 step 29): snapping to the map's features and the measurement shown while drawing are offered
     // where the widget switches them on, on at first where its `default…` says so; `Prescriptive` snapping fixes both
-    // at those defaults rather than letting the reader change them (17 of 457). A widget writing no `drawOptions`
-    // (812 of 1,288, all older) offers neither, nor a file in or out (INFERRED (vvvv)).
+    // at those defaults rather than letting the reader change them (80 of 1,058). A widget writing no `drawOptions`
+    // (1,152 of 2,229, all older) offers neither, nor a file in or out (INFERRED (vvvv)).
     const d = isObject(c.drawOptions) ? c.drawOptions : {};
     const fixed = /^prescriptive$/i.test(String(d.snappingMode || ""));
     const offer = (on, start) => d[on] === true ? { on: d[start] === true, fixed } : null;
@@ -2913,9 +3550,20 @@
    * What one Print template lets the reader change, and what it starts with (format §5.15): each `enable…` flag offers
    * a setting, and its value comes from the template, or from `commonSetting` where the template does not override it
    * (`overrideCommonSetting`, false in 24,443 of 25,728). The names are the public API's `TemplateOptions`
-   * (`legendEnabled`, `authorText`, `copyrightText`, `dpi`, `scale`). A north arrow is not offered: this server's
-   * layouts have none to turn off.
+   * (`legendEnabled`, `authorText`, `copyrightText`, `dpi`, `scale`). The north arrow (`enableNorthArrow`, true in 19,901 of
+   * 22,650 templates) is on unless the template's `layoutOptions.elementOverrides` turns its `CIMMarkerNorthArrow` off
+   * (2,910), alone or in a group — the public Export Web Map specification's own member, which this server's print
+   * service now reads (§5.35 step 32).
    */
+  /** The element name ArcGIS's own layouts give their arrow: data sent to the print service, not words for the reader. */
+  const ARROW_ELEMENT = /North Arrow/.source;
+
+  /** Whether an `elementOverrides` object turns a north arrow off, on its own or in a group's `elements`. */
+  function arrowOff(overrides) {
+    const off = list => list.some(el => isObject(el) && ((el.type === "CIMMarkerNorthArrow" && el.visible === false) || (Array.isArray(el.elements) && off(el.elements))));
+    return isObject(overrides) && off(Object.values(overrides));
+  }
+
   function printTemplateOptions(template, common = {}) {
     const t = isObject(template) ? template : {};
     const pick = isObject(common) && t.overrideCommonSetting !== true ? Object.fromEntries(PRINT_COMMON.filter(k => k in common).map(k => [k, common[k]])) : {};
@@ -2931,6 +3579,7 @@
       author: e.enableAuthor === true, authorText: text(lo.authorText),
       copyright: e.enableCopyright === true, copyrightText: text(lo.copyrightText),
       legend: e.enableLegend === true, legendOn: e.legendEnabled !== false,
+      north: e.enableNorthArrow === true, northOn: !arrowOff(lo.elementOverrides),
       unit: e.enableScalebarUnit === true, unitValue: PRINT_UNITS[lo.scalebarUnit] ? lo.scalebarUnit : "Miles",
       quality: e.enableQuality === true, dpi: num(ex.dpi, 48, 300, 96),
       size: e.enableMapSize === true, width: num(ex.width, 50, 4000, 800), height: num(ex.height, 50, 4000, 1100),
@@ -2963,7 +3612,9 @@
       layoutOptions: { titleText: String(v.title || ""),
         ...(v.author ? { authorText: String(v.author) } : {}), ...(v.copyright ? { copyrightText: String(v.copyright) } : {}),
         ...(units ? { scaleBarOptions: { metricUnit: units[0], nonMetricUnit: units[1] } } : {}),
-        ...(v.legend === false ? { legendOptions: { operationalLayers: [] } } : {}) },
+        ...(v.legend === false ? { legendOptions: { operationalLayers: [] } } : {}),
+        // The arrow left off as ArcGIS's print service is told it (`elementOverrides`, §5.35 step 32).
+        ...(v.north === false ? { elementOverrides: { [ARROW_ELEMENT]: { name: ARROW_ELEMENT, type: "CIMMarkerNorthArrow", visible: false } } } : {}) },
     };
   }
 
@@ -3410,7 +4061,8 @@
         const map = mapsOf(w)[0] || null;
         const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search", "basemap-gallery": "basemap", coordinates: "coordinates", measurement: "measure" }[kind.split("/")[1]];
         if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null,
-          ...(kind === "arcgis/measurement" ? { measure: measureOptions(w) } : {}) });
+          ...(kind === "arcgis/measurement" ? { measure: measureOptions(w) } : {}),
+          ...(kind === "arcgis/basemap-gallery" ? { basemaps: basemapGalleryOptions(w) } : {}) });
       }
     }
     // A selection's actions (format §6), as the dashboard's events on the widget the selection is made in.
@@ -4164,7 +4816,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

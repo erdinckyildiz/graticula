@@ -291,7 +291,7 @@
     border-radius: 4px; background: var(--light); color: var(--dark-800); cursor: pointer; }
   .xbQExport { margin: 0; min-height: 34px; font-size: inherit; }
   .xbQResults button[aria-pressed="true"] { border-color: var(--primary); outline: 1px solid var(--primary); outline-offset: -2px; background: var(--light-200); font-weight: 600; }
-  @media (pointer: coarse) { .xbQDetails { min-height: 44px; } }
+  @media (pointer: coarse) { .xbQDetails, .xbQResults button[data-r], .xbQExport, .xbQRelRow input, .xbQRelRow select, .xbQBufRow input { min-height: 44px; } }
   .xbQPager { display: flex; align-items: center; gap: 8px; }
   .xbQPager button { font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbQuery :is(button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -335,6 +335,25 @@
   .xbDrawText .xbFieldError { flex-basis: 100%; margin: 0; color: var(--alert); font-size: 13px; }
   .xbDrawText .xbFieldError[hidden] { display: none; }
   /* A Toolbar (`arrangement`, 562 of 2,156): the tools, the style and the edits in one row that wraps, without the panel's padding. */
+  .xbDrawPick, .xbDrawFile { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .xbDrawPick[hidden] { display: none; }
+  .xbDrawOpts { display: flex; flex-direction: column; gap: 4px; }
+  .xbDrawOpt { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; }
+  .xbDrawOpt input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .xbDrawTip { background: rgba(26,26,26,.88); color: #fff; padding: 3px 8px; border-radius: 4px; font: 13px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+  .xbDrawTip[hidden] { display: none; }
+  .xbEditFind { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
+  .xbEditFind[hidden], .xbEditVertex[hidden], .xbEditAtt[hidden], .xbEditRel[hidden], .xbEditOpts[hidden] { display: none; }
+  .xbEditFind input { font: inherit; min-height: 34px; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
+  .xbEditTpl { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: start; }
+  .xbEditTplNote { font-size: 12px; color: var(--dark-600); font-weight: 400; }
+  .xbEditH4 { font-size: 14px; margin: 12px 0 4px; }
+  .xbEditAttList, .xbEditRelList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbEditAttSure { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .xbEditOpts { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+  .xbEditOpt { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; }
+  .xbEditOpt input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .xbLinkish { font: inherit; background: none; border: 0; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; min-height: 0; }
   .xbDrawToolbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; }
   .xbDrawToolbar .xbDrawSays { flex-basis: 100%; font-size: 13px; }
   @media (pointer:coarse) { .xbDraw button, .xbDrawText input, .xbDrawUnit select { min-height: 44px; } }
@@ -376,6 +395,12 @@
   .xbAddFound button, .xbAddActs { margin-inline-start: auto; }
   .xbAddFound button:disabled { cursor: default; opacity: .7; }
   .xbAddActs { display: flex; gap: 6px; }
+  .xbAddActs { flex-wrap: wrap; }
+  .xbAddActs button[hidden] { display: none; }
+  .xbAddRename { font: inherit; font-weight: 600; min-height: 34px; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; flex: 1 1 12em; min-width: 0; }
+  .xbAddExport { flex-basis: 100%; }
+  .xbAddExport > summary { cursor: pointer; min-height: 34px; display: inline-flex; align-items: center; padding: 0 4px; }
+  .xbAddExportWays { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 4px; }
   .xbAddHead { font-size: 14px; margin: 8px 0 0; }
   .xbAddNone[hidden] { display: none; }
   .xbAddDrop { outline: 2px dashed var(--primary); outline-offset: 2px; }
@@ -392,8 +417,8 @@
   .xbAnTools .xbHint { margin: 2px 0 0; padding-inline-start: 10px; }
   .xbAnForm { display: flex; flex-direction: column; gap: 8px; }
   .xbAnBack { align-self: flex-start; font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
-  .xbAnBack::before { content: "‹ "; }
-  :dir(rtl) .xbAnBack::before { content: "› "; }
+  .xbAnBack::before { content: "‹ "; content: "‹ " / ""; }
+  :dir(rtl) .xbAnBack::before { content: "› "; content: "› " / ""; }
   .xbAnTitle { font-size: 1rem; }
   .xbAnField { display: flex; flex-direction: column; gap: 4px; border: 0; padding: 0; min-width: 0; }
   .xbAnField > label:not(.xbCheck), .xbAnField > legend { font-weight: 600; padding: 0; }
@@ -432,6 +457,19 @@
   .xbDir button[aria-pressed="true"], .xbDir .xbDirGo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDir button:disabled { cursor: default; opacity: .7; }
   .xbDirActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbDirBy { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .xbDirOutActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbDirPrintStops, .xbDirPrintMap { display: none; }
+  @media (pointer: coarse) { .xbDir select, .xbDirChoice { min-height: 44px; } }
+  @media print {
+    body.xbPrintDir * { visibility: hidden; }
+    body.xbPrintDir .xbDir.xbPrinting .xbDirOut, body.xbPrintDir .xbDir.xbPrinting .xbDirOut * { visibility: visible; }
+    body.xbPrintDir .xbDir.xbPrinting .xbDirOut { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 100%; background: #fff; color: #000; }
+    body.xbPrintDir .xbDirPrintStops { display: block; font-weight: 600; }
+    body.xbPrintDir .xbDirPrintMap { display: block; max-width: 100%; max-height: 45vh; margin-block-end: 8px; }
+    body.xbPrintDir .xbDirOutActs { display: none; }
+    body.xbPrintDir .xbDirStep { border: 0; background: none; padding: 0; text-align: start; color: #000; }
+  }
   @media (pointer: coarse) { .xbDir button, .xbDir input { min-height: 44px; } }
   .xbDirHintOwn { display: block; }
   .xbDirGo { margin-inline-start: auto; }
@@ -536,6 +574,18 @@
   @media (max-width: 599px) { .xbElev button { min-height: 44px; } }
   body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint, .xbAdd, .xbDir, .xbEdit, .xbElev, .xbAn) { padding-block-end: 64px; }
   .xbConvSays { margin: 0; color: var(--dark-800); }
+  .xbElevPick[hidden] { display: none; }
+  .xbLocTrackBox { margin: 6px 0 0; }
+  .xbLocTrackBox[hidden] { display: none; }
+  .xbLocTrackSays { margin: 0 0 4px; }
+  .xbLocTrackActs { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (pointer:coarse) { .xbLocTrack, .xbLocTrackActs button { min-height: 44px; } }
+  .xbConvChoices { margin: 6px 0 0; }
+  .xbConvChoices[hidden] { display: none; }
+  .xbConvChoices ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+  .xbConvChoices button { width: 100%; text-align: start; }
+  .xbConvChoicesHead { margin: 0; font-weight: 600; }
+  @media (pointer:coarse) { .xbConvChoices button { min-height: 44px; } }
   .xbConvOut { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .xbConvOut[hidden] { display: none; }
   .xbConvOut dt { font-weight: 600; font-size: .8125rem; }
@@ -556,6 +606,16 @@
   .xbSwipe :is(button, input):focus-visible, .xbLoc button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   .xbSwipeBar { position: absolute; top: 0; bottom: 0; width: 3px; z-index: 5; background: var(--xb-swipe-line, #fff); box-shadow: 0 0 0 1px rgba(0,0,0,.45); transform: translateX(-50%); pointer-events: none; }
   .xbSwipeBar[hidden] { display: none; }
+  .xbSwipeBar.xbSwipeAcross { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 3px; transform: translateY(-50%); }
+  .xbSwipeAcross .xbSwipeHandle { top: 50%; left: 33%; width: 44px; height: 32px; cursor: ns-resize; }
+  .xbSwipeAcross .xbSwipeHandle::before { inset: 10px 12px; border-inline: 0; border-block: 2px solid #fff; }
+  .xbSwipeAcross .xbSwipeHandle::after { inset: -8px 0; }
+  .xbSwipeDetails summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+  .xbSwipeScroll { margin: 4px 0 0; padding-inline-start: 22px; }
+  .xbSwipeScroll li.on { font-weight: 600; }
+  .xbSwipeNow { margin: 0; }
+  .xbSwipeSteps { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+  .xbSwipeSides input[type=checkbox] { width: 18px; height: 18px; margin: 0; vertical-align: -3px; }
   .xbSwipeHandle { position: absolute; top: 33%; left: 50%; width: 32px; height: 44px; transform: translate(-50%, -50%); border-radius: 6px; background: var(--xb-swipe-handle, var(--primary, #076fe5)); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: ew-resize; pointer-events: auto; touch-action: none; }
   .xbSwipeHandle::before { content: ""; position: absolute; inset: 12px 10px; border-inline: 2px solid #fff; }
   .xbSwipeHandle::after { content: ""; position: absolute; inset: 0 -8px; }
@@ -576,6 +636,15 @@
   .xbNearGroup { margin: 8px 0 2px; font-size: 13px; font-weight: 600; }
   h5.xbNearGroup { margin-inline-start: 12px; font-weight: 500; }
   @media (pointer:coarse) { .xbNearAddrRow input, .xbNearAddrRow button { min-height: 44px; } }
+  .xbNearMore { margin-inline-start: 6px; }
+  .xbNearDetails { padding: 6px 8px; margin: 4px 0 8px; border-inline-start: 2px solid var(--light-500); }
+  .xbNearDetails[hidden] { display: none; }
+  .xbNearDetails dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0 0 6px; }
+  .xbNearDetails dt { font-weight: 600; }
+  .xbNearDetails dd { margin: 0; overflow-wrap: anywhere; }
+  .xbNearRoute { margin: 4px 0 0; }
+  .xbNearExport { margin: 6px 0 0; }
+  @media (pointer:coarse) { .xbNearMore, .xbNearExport button, .xbNearDetails button, .xbNearWhere button, .xbNearDist input, .xbNearDist select { min-height: 44px; } }
   .xbNear button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbNear button[hidden] { display: none; }
   .xbNearDist { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
@@ -830,7 +899,7 @@
   .xbFilterWhy { margin: 0; font-size: 12px; }
   .xbFilterMore { align-self: flex-start; font: inherit; font-size: 13px; min-height: 28px; padding: 2px 8px; border: 1px solid var(--light-500); border-radius: 4px;
     background: var(--light); color: var(--dark-800); cursor: pointer; }
-  .xbFilterMore::before { content: "\25B8"; display: inline-block; margin-inline-end: 6px; }
+  .xbFilterMore::before { content: "\25B8"; content: "\25B8" / ""; display: inline-block; margin-inline-end: 6px; }
   .xbFilterMore[aria-expanded="true"]::before { transform: rotate(90deg); }
   [dir="rtl"] .xbFilterMore[aria-expanded="false"]::before { transform: scaleX(-1); }
   @media (pointer: coarse) { .xbFilterMore { min-height: 44px; } }
@@ -893,6 +962,7 @@
      third row (fourth ux review). */
   .xbFilterInline .xbFilterItem:has(.xbFilterAsks) { flex-basis: 100%; }
   .xbFilterAsks { display: flex; flex-direction: column; gap: 8px; padding-inline-start: 44px; }
+  .xbFilterBad { flex-basis: 100%; margin: 0; color: var(--alert); font-size: 13px; }
   .xbFilterActs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding-block-end: 4px; flex-basis: 100%; border-block-end: 1px solid var(--light-500); }
   .xbFilterActs button { font: inherit; min-height: 32px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   @media (pointer: coarse) { .xbFilterSwitch, .xbFilterButton, .xbFilterActs button, .xbFilterAsks .xbQField input, .xbFilterAsks select { min-height: 44px; } }
@@ -905,6 +975,12 @@
   @container (max-width: 220px) { .xbCoordsAt { font-size: 0.86em; } }
   .xbCoordsWhere { color: var(--muted, #5b6472); font-size: 0.86em; }
   .xbCoords select { min-height: 24px; }
+  .xbCoordsActs { display: inline-flex; gap: 6px; }
+  .xbCoordsActs button { font: inherit; font-size: 0.86em; min-height: 28px; padding: 2px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbCoordsActs button[aria-pressed=true] { background: var(--primary); color: var(--light); border-color: var(--primary); }
+  @media (pointer: coarse) { .xbCoordsActs button { min-height: 44px; } }
+  .xbCoordsSays { flex-basis: 100%; font-size: 0.86em; color: var(--muted, #5b6472); }
+  .xbCoordsSays:empty { display: none; }
   .xbPanel { width: 100%; height: 100%; overflow: auto; background: var(--surface, #fff); padding: 8px; box-sizing: border-box; }
   .xbSidebar { display: flex; width: 100%; height: 100%; position: relative; }
   .xbSidebar.down { flex-direction: column; }
