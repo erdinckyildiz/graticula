@@ -3071,6 +3071,38 @@
   }
 
   /**
+   * The relationships a selection by another layer's shapes offers, in the order Portal's builder lists them, each
+   * with the query's `spatialRel`. The relationship is said of the features being selected: *contain* selects the
+   * features that contain the shapes, which the query asks as the shapes being within them (INFERRED (qqqq)).
+   */
+  const SELECT_RELS = { Intersects: "esriSpatialRelIntersects", Contains: "esriSpatialRelWithin", Crosses: "esriSpatialRelCrosses",
+    EnvelopeIntersects: "esriSpatialRelEnvelopeIntersects", IndexIntersects: "esriSpatialRelIndexIntersects", Overlaps: "esriSpatialRelOverlaps",
+    Touches: "esriSpatialRelTouches", Within: "esriSpatialRelContains" };
+  const SELECT_UNITS = { Meters: "esriSRUnit_Meter", Kilometers: "esriSRUnit_Kilometer", Feet: "esriSRUnit_Foot", Miles: "esriSRUnit_StatuteMile",
+    NauticalMiles: "esriSRUnit_NauticalMile", Yards: "esriSRUnit_Foot" };
+
+  /**
+   * A Select widget's selection by another layer's shapes (`spatialSelection`, format §5.4; on in 119 of 530, 75
+   * different): the layers whose selected features are the shapes (`useDataSources`, their `selection` view; none
+   * named in 7, read as any layer of the map), the relationships offered (`Intersects` in 70 of the 75), and a distance
+   * around the shapes (`buffer`, on in 59, in feet in 41). Null where it is off.
+   */
+  function selectSpatial(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const sp = isObject(c.spatialSelection) ? c.spatialSelection : null;
+    if (!sp || sp.enable !== true) return null;
+    const sources = (Array.isArray(sp.useDataSources) ? sp.useDataSources : []).map(u => (isObject(u) ? opLayerOf(model, { ...u, dataSourceId: u.mainDataSourceId || u.dataSourceId }) : null)).filter(Boolean);
+    const named = (Array.isArray(sp.relationships) ? sp.relationships : []).filter(r => SELECT_RELS[r]);
+    const rels = (named.length ? Object.keys(SELECT_RELS).filter(r => named.includes(r)) : ["Intersects"]).map(key => ({ key, rel: SELECT_RELS[key] }));
+    const b = isObject(sp.buffer) ? sp.buffer : {};
+    const distance = Number(b.distance);
+    const unit = SELECT_UNITS[b.unit] ? b.unit : "Meters";
+    return { sources: [...new Set(sources.map(String))], rels,
+      buffer: b.enable === true ? { distance: Number.isFinite(distance) && distance >= 0 ? distance : 0, unit,
+        units: SELECT_UNITS[unit], factor: unit === "Yards" ? 3 : 1 } : null };
+  }
+
+  /**
    * The tables and lists that read one layer of a web map, by id: what a Select widget's selection on that layer is
    * shared with (ADR-361 §5.12), as Experience Builder shares a selection with every widget of the same data source.
    */
@@ -3923,7 +3955,7 @@
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
-    SHARE_ITEMS, shareItems, shareTarget, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
+    SHARE_ITEMS, shareItems, shareTarget, selectSpatial, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;

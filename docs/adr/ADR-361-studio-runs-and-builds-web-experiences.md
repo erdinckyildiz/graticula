@@ -177,7 +177,7 @@ read in §4, and grows as each widget is built.
     set to zoom to its selection zoomed the map after every Select, so *Select what is in view* pressed twice selected 14
     and then 11 (second ux review). A row picked in the table still does. It narrows nothing
     by itself. Every layer of the map is selectable while `mapInfo` is empty *(INFERRED (o); format §5.4)*. **Not done:**
-    selecting by attributes, by another layer's shapes (`spatialSelection`), ~~shapes other than the rectangle, and
+    selecting by attributes, ~~by another layer's shapes (`spatialSelection`)~~ *(§5.35 step 24)*, ~~shapes other than the rectangle, and
     features the map has not drawn — the selection is of what the map holds, not a query of the whole layer~~ — the
     other shapes, the layers `mapInfo` names, and a query of the whole layer were built in §5.35 step 8.
 13. **Pages, windows and the menu.** *(Added 2026-12-16.)* The builder lists the pages and the windows under Insert, and
@@ -940,7 +940,7 @@ read in §4, and grows as each widget is built.
     false a polygon, a circle or a rectangle selects only what lies wholly inside it. The builder offers each tool and
     *Select features partly inside a shape*, and keeps one tool on. Several layers get a checkbox each, so a reader can
     leave one out. Escape stops a drawing. **Not done:** selecting by attributes (`dataAttributeInfo`, 8 with an
-    expression), by another layer's shapes (`spatialSelection`, on in 119), and `allowGenerated`.
+    expression), ~~by another layer's shapes (`spatialSelection`, on in 119)~~ *(step 24)*, and `allowGenerated`.
     **INFERRED (sss):** a line and a point select what they touch whatever `partiallyWithin` says: nothing lies
     wholly inside either.
     **INFERRED (ttt):** a Select with no tool named offers the rectangle, which is what Portal's builder writes for a
@@ -1040,7 +1040,7 @@ read in §4, and grows as each widget is built.
       their buttons.
     - *The builder* writes a filter's layer in `useDataSources` and its `type`, as 20,787 of the 21,723 do; it wrote
       `useDataSource`, as 934 do.
-    **Not done:** `POPPER` arrangement (742, drawn as a column), `cascade` between asking clauses, an asking clause on
+    **Not done:** ~~`POPPER` arrangement (742, drawn as a column)~~ *(step 23)*, `cascade` between asking clauses, an asking clause on
     a date relative to today (28), date-only and time-only fields (their stored SQL is used), `collapseFilterExprs`,
     `groupByLayer` and the filters' icons.
     **INFERRED (aaaa):** an answer turns its filter on, and emptying every answer turns it off again. Typing into a
@@ -1206,9 +1206,9 @@ read in §4, and grows as each widget is built.
     layouts have a phone one, which the reader read and the builder did not: a controller was always opened at the
     large size. It is opened at the size the page is edited at now, as any container is (step 17), and the size bar
     keeps it open. Its list follows the larger one until it is given its own; then a widget can be left off the phone's
-    list, and put back. The order set with *Move up* and *Move down* at the large size is set in every size's list; at
-    a size with a list of its own it is that list's alone *(INFERRED (llll): a phone that lists fewer widgets is one
-    whose order the author is setting apart)*.
+    list, and put back. The order set with *Move up* and *Move down* is set in the list of the size it is set at, which
+    the sizes that follow it share; a size with a list of its own keeps its order, and a move at the large size says
+    so *(INFERRED (llll): a phone that lists fewer widgets is one whose order the author is setting apart)*.
 
     **Step 21, built 2026-12-22 — Put back inside a container.** A container's contents at a size with a layout of
     their own now list in its settings what a larger layout shows and this one does not, and *Put back at this size*
@@ -1235,6 +1235,43 @@ read in §4, and grows as each widget is built.
     kinds, and for it a total or a count of a field, with a label; a total of a field that is not a number is refused
     at the field *(INFERRED (nnnn): a total and a count only, the two the survey uses)*. The features are still drawn
     on the map, and a summary lists none of them *(INFERRED (oooo))*.
+
+    **The thirteenth ux review (2026-12-22, of 26c1909d) shipped the twelfth's three minors and sent steps 20 and 22
+    back.** A move at the large size replayed the swap in a phone's own list, which made an order nobody set: a move
+    is now made in the list of the size it is made at, which the sizes that follow share, and a move at the large size
+    says that a size with its own order keeps it. The reader's controller buttons were still 36 px on a phone, because
+    the 44 px rule stood before the base rule of the same weight; it stands after it. Near Me's summary wrote
+    `SUM({reading})` as the label of a total whose label was left empty, and readers saw it: an empty label is now the
+    statistic and the field (*Total of reading*). Its add form was crushed to 80 px beside its labels: each label is
+    above a full-width control, and the kind of search has a row of its own. A total offers only fields of numbers, a
+    correction clears the refusal, and a label the summary already shows is refused at the label.
+
+    **Step 23, built 2026-12-22 — the Filter's `POPPER` arrangement, and the builder's arrangement and trigger.**
+    742 Filter widgets in the survey say `arrangeType: POPPER`, a button for each filter that opens what it asks.
+    Each filter is now a button with its name, which says *On* while the filter is on; it opens the filter's switch or
+    button and its asking clauses under it. One is open at a time, and Escape closes it and gives the focus back to
+    its button. It opens in place, pushing what is under it down, rather than floating over the page
+    *(INFERRED (pppp))*. The builder's Filter settings now offer the arrangement — *One under another*, *Side by side*,
+    *A button each that opens it* — and the trigger — *A switch* or *A button that stays pressed*.
+
+    **Step 24, built 2026-12-22 — Select by another layer's shapes.** `spatialSelection` is on in 119 of the survey's
+    530 Select widgets, 75 different: what is selected in one layer selects, in the others, the features that stand
+    to it in a relationship the reader picks, with a distance around it where `buffer` is on (59, in feet in 41). The
+    reader's Select widget now has a box for it: the layer whose selection is the shapes (the ones `useDataSources`
+    names among those the widget selects in, else any of them), the relationships the widget offers in Portal's
+    order (`Intersects` in 70 of the 75, then `Contains`, `Within`, `Touches`, `Overlaps`, `EnvelopeIntersects`,
+    `Crosses` and `IndexIntersects`), and the distance, which starts at the widget's and is in its unit. Each other
+    layer is asked on the server with the source's selected shapes as one geometry, within its own definition
+    expression and the page's filters, as a drawn shape is; the source keeps its own selection, and the message
+    names the source. A distance below 0 is refused at the field. The builder offers it on and off, the relationships
+    (one stays), and a distance with its unit. A relationship is said of the features being selected: *contain*
+    selects the features that contain the shapes *(INFERRED (qqqq))*. The builder does not name the source layers;
+    what came is kept, and one it writes selects from any.
+    **INFERRED (pppp):** a filter's popper opens in place: a panel floating over the page would cover the map or the
+    list the filter narrows, which is what the reader is turning it on to watch.
+    **INFERRED (qqqq):** the relationship is the selected features' to the shapes, because the box reads *selects the
+    features that …*; Esri's own `spatialRel` is the query geometry's to the features, so *Contains* is asked as
+    `esriSpatialRelWithin` and *Within* as `esriSpatialRelContains`.
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:
@@ -1564,7 +1601,7 @@ is held at runtime on the server, and no migration.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
   widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
-  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes, a controller's list included) and (nnnn) and (oooo) (step 22, Near Me's summary), for the owner's
+  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes, a controller's list included) and (nnnn) and (oooo) (step 22, Near Me's summary) and (pppp) (step 23, the Filter's `POPPER`) and (qqqq) (step 24, selection by another layer's shapes), for the owner's
   confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the

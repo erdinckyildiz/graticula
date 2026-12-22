@@ -564,8 +564,9 @@
   }
 
   /**
-   * Moves a widget one place in its controller's list: at the large size in every size's list that holds it, at a size
-   * with a list of its own in that list only (step 20, INFERRED: a phone's own order is the author's to set apart).
+   * Moves a widget one place in its controller's list: the list of the size it is moved at, which the sizes that follow
+   * it share; a size with a list of its own keeps its order (step 20, INFERRED (llll): a phone's own order is the
+   * author's to set apart; round 13 found a move at the large size replayed in the phone's own list).
    */
   function moveInController(w, id, step) {
     const ids = X.controllerWidgets(X.read(raw()), w, heldSize());
@@ -574,7 +575,9 @@
     snapshot();
     const lists = isObject(w.layouts) && isObject(w.layouts.controller) ? w.layouts.controller : {};
     const own = heldSize() !== "LARGE" && lists[heldSize()];
-    for (const lid of own ? [own] : new Set(Object.values(lists))) {
+    const large = lists.LARGE || Object.values(lists)[0];
+    const others = !own && Object.entries(lists).some(([size, lid]) => size !== "LARGE" && lid && lid !== large);
+    for (const lid of own ? [own] : large ? [large] : []) {
       const L = raw().layouts[lid];
       if (!isObject(L) || !isObject(L.content)) continue;
       const keys = X.elements(L).map(e => e.key);
@@ -585,7 +588,8 @@
     }
     const name = labelOf(raw().widgets[id]);
     changed("");
-    tell(!own ? t(step < 0 ? "Moved “{0}” up." : "Moved “{0}” down.", name)
+    tell(!own ? (others ? t(step < 0 ? "Moved “{0}” up. A size with its own order keeps it." : "Moved “{0}” down. A size with its own order keeps it.", name)
+        : t(step < 0 ? "Moved “{0}” up." : "Moved “{0}” down.", name))
       : heldSize() === "SMALL" ? t(step < 0 ? "Moved “{0}” up on phones." : "Moved “{0}” down on phones.", name)
       : t(step < 0 ? "Moved “{0}” up on medium screens." : "Moved “{0}” down on medium screens.", name));
     drawSettings();
@@ -2069,6 +2073,26 @@
           + `</fieldset><p class="xbHint" id="xbSetSelTools-hint" role="status" hidden></p>`
           + `<label class="xbCheck"><input id="xbSetSelPartly" type="checkbox"${o.partly ? " checked" : ""} aria-describedby="xbSetSelPartly-hint"> ${h(t("Select features partly inside a shape"))}</label>`
           + `<p class="xbHint" id="xbSetSelPartly-hint">${h(t("When off, a shape selects only the features wholly inside it. A line and a point select what they touch."))}</p>`;
+        // Selection by another layer's shapes (format §5.4, ADR-361 §5.35 step 24): on, the relationships offered, and
+        // a distance around the shapes. Its source is any layer the widget selects in (INFERRED (qqqq)).
+        const sc = isObject(w.config.spatialSelection) ? w.config.spatialSelection : {};
+        const sp = X.selectSpatial({ dataSources: raw().dataSources || {} }, { config: { ...w.config, spatialSelection: { ...sc, enable: true } } });
+        const relNames = { Intersects: "Intersect", Contains: "Contain", Crosses: "Cross", EnvelopeIntersects: "Envelopes intersect",
+          IndexIntersects: "Intersect, by index", Overlaps: "Overlap", Touches: "Touch", Within: "Are within" };
+        const unitNames = { Meters: "Meters", Kilometers: "Kilometers", Feet: "Feet", Miles: "Miles", NauticalMiles: "Nautical miles", Yards: "Yards" };
+        const bf = isObject(sc.buffer) ? sc.buffer : {};
+        body += `<label class="xbCheck"><input id="xbSetSelBy" type="checkbox"${sc.enable === true ? " checked" : ""} aria-describedby="xbSetSelBy-hint"> ${h(t("Select by another layer's shapes"))}</label>`
+          + `<p class="xbHint" id="xbSetSelBy-hint">${h(t("What is selected in one layer selects features in the others."))}</p>`;
+        if (sc.enable === true) {
+          body += `<fieldset class="xbWhen" id="xbSetSelRels" aria-describedby="xbSetSelRels-hint"><legend>${h(t("Relationships offered"))}</legend>`
+            + Object.keys(relNames).map(k => `<label class="xbCheck"><input type="checkbox" data-sel-rel="${k}"${sp.rels.some(r => r.key === k) ? " checked" : ""}> ${h(t(relNames[k]))}</label>`).join("")
+            + `</fieldset><p class="xbHint" id="xbSetSelRels-hint" role="status" hidden></p>`
+            + `<label class="xbCheck"><input id="xbSetSelBuf" type="checkbox"${bf.enable === true ? " checked" : ""}> ${h(t("Offer a distance around the shapes"))}</label>`;
+          if (bf.enable === true) {
+            body += field("xbSetSelBufDist", "Starting distance", `<input id="xbSetSelBufDist" type="number" min="0" step="any" inputmode="decimal" value="${h(sp.buffer ? sp.buffer.distance : 0)}">`)
+              + field("xbSetSelBufUnit", "Distance unit", `<select id="xbSetSelBufUnit">${options(Object.entries(unitNames).map(([k, v]) => [k, t(v)]), sp.buffer ? sp.buffer.unit : "Meters")}</select>`);
+          }
+        }
       }
       if (kind === "arcgis/near-me") {
         const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
@@ -2301,6 +2325,33 @@
       it.tools = picked;
       changed("");
     });
+    const selBy = () => (w.config.spatialSelection = isObject(w.config.spatialSelection) ? w.config.spatialSelection
+      : { enable: false, useDataSources: [], relationships: ["Intersects"], buffer: { enable: false, distance: 0, unit: "Meters" } });
+    $("xbSetSelBy")?.addEventListener("change", e => { before(); selBy().enable = e.target.checked; changed(""); drawSettings(); $("xbSetSelBy")?.focus(); });
+    $("xbSetSelRels")?.addEventListener("change", e => {
+      const box = e.target.closest("[data-sel-rel]");
+      if (!box) return;
+      const picked = [...$("xbSetSelRels").querySelectorAll("[data-sel-rel]")].filter(x => x.checked).map(x => x.dataset.selRel);
+      const hint = $("xbSetSelRels-hint");
+      if (!picked.length) {
+        box.checked = true;
+        hint.textContent = t("At least one relationship stays offered.");
+        hint.hidden = false;
+        return;
+      }
+      hint.hidden = true;
+      before();
+      selBy().relationships = picked;
+      changed("");
+    });
+    $("xbSetSelBuf")?.addEventListener("change", e => {
+      before();
+      const s = selBy();
+      s.buffer = { ...(isObject(s.buffer) ? s.buffer : { distance: 0, unit: "Meters" }), enable: e.target.checked };
+      changed(""); drawSettings(); $("xbSetSelBuf")?.focus();
+    });
+    on("xbSetSelBufDist", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), distance: bounded(el, 0, 1000000, 0) }; });
+    on("xbSetSelBufUnit", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), unit: el.value }; });
     on("xbSetSelPartly", "change", el => {
       const it = w.config.interactiveTools = isObject(w.config.interactiveTools) ? w.config.interactiveTools : { tools: ["rectangle"] };
       it.partiallyWithin = el.checked;
@@ -3244,6 +3295,8 @@
       const read = X.nearSummaryFields(list);
       const fields = fieldsByUse.get(l.useDataSource.dataSourceId) || [];
       const numeric = f => /Integer|Double|Single|SmallInteger|BigInteger/.test(String(f.type || ""));
+      const first = fields.some(numeric) ? "SUM" : "COUNT";
+      const pick = first === "SUM" ? (fields.find(numeric) || {}).name : (fields[0] || {}).name;
       return `<div class="xbNmSum" role="group" aria-labelledby="xbNmName${i} xbNmSumHead${i}"><p class="xbHint" id="xbNmSumHead${i}">${h(t("The summary shows:"))}</p>`
         + (list.length ? `<ul>${list.map((sf, k) => {
           const shown = read.find(x => x.label === (sf.fieldLabel || "").trim()) || null;
@@ -3251,9 +3304,9 @@
           return `<li><span id="xbNmSum${i}-${k}" translate="no" dir="auto">${h(name)}</span>`
             + `<button type="button" data-nm-sum-remove="${i}-${k}" aria-describedby="xbNmSum${i}-${k}">${h(t("Remove"))}</button></li>`;
         }).join("")}</ul>` : `<p class="xbHint">${h(t("Nothing yet: it shows how many features are found."))}</p>`)
-        + `<div class="xbNmSumAdd"><label for="xbNmSumStat${i}">${h(t("Statistic"))}</label><select id="xbNmSumStat${i}">${options(stats, "SUM")}</select>`
-        + `<label for="xbNmSumField${i}">${h(t("Field"))}</label><select id="xbNmSumField${i}">${fields.map(f => `<option value="${h(f.name)}" data-numeric="${numeric(f) ? 1 : 0}" translate="no">${h(f.alias || f.name)}</option>`).join("")}</select>`
-        + `<label for="xbNmSumLabel${i}">${h(t("Label"))}</label><input id="xbNmSumLabel${i}" type="text" translate="no">`
+        + `<div class="xbNmSumAdd"><label for="xbNmSumStat${i}">${h(t("Statistic"))}</label><select id="xbNmSumStat${i}" data-nm-sum-stat="${i}">${options(stats, first)}</select>`
+        + `<label for="xbNmSumField${i}">${h(t("Field"))}</label><select id="xbNmSumField${i}" data-nm-sum-field="${i}">${fields.map(f => `<option value="${h(f.name)}" data-numeric="${numeric(f) ? 1 : 0}"${first === "SUM" && !numeric(f) ? " disabled" : ""}${f.name === pick ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("")}</select>`
+        + `<label for="xbNmSumLabel${i}">${h(t("Label"))}</label><input id="xbNmSumLabel${i}" type="text" translate="no" data-nm-sum-label="${i}" aria-describedby="xbNmSumLabelHint${i}"><p class="xbHint" id="xbNmSumLabelHint${i}">${h(t("Left empty, it says the statistic and the field."))}</p>`
         + `<button type="button" data-nm-sum-add="${i}">${h(t("Add to the summary"))}</button>`
         + `<p class="xbFieldError" id="xbNmSumWhy${i}" hidden></p></div></div>`;
     };
@@ -3267,9 +3320,9 @@
       box.innerHTML = `<legend>${h(t("Layers to search"))}</legend>`
         + (rows.length ? `<ul class="xbNmRows">${rows.map((l, i) => {
           const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
-          return `<li><span class="xbNmName" id="xbNmName${i}" translate="no" dir="auto">${h(l.label || l.useDataSource.dataSourceId)}</span>
-            <select data-nm-kind="${i}" aria-labelledby="xbNmName${i} xbNmKindHint">${options(kinds, a.analysisType === "closest" || a.analysisType === "summary" ? a.analysisType : "proximity")}</select>
-            <button type="button" class="xbNmRemove" data-nm-remove="${i}" aria-describedby="xbNmName${i}">${h(t("Remove"))}</button>${a.analysisType === "summary" ? summaryRows(l, i) : ""}</li>`;
+          return `<li class="xbNmRow"><span class="xbNmName" id="xbNmName${i}" translate="no" dir="auto">${h(l.label || l.useDataSource.dataSourceId)}</span>
+            <button type="button" class="xbNmRemove" data-nm-remove="${i}" aria-describedby="xbNmName${i}">${h(t("Remove"))}</button>
+            <select data-nm-kind="${i}" aria-labelledby="xbNmName${i} xbNmKindHint">${options(kinds, a.analysisType === "closest" || a.analysisType === "summary" ? a.analysisType : "proximity")}</select>${a.analysisType === "summary" ? summaryRows(l, i) : ""}</li>`;
         }).join("")}</ul><p class="xbHint" id="xbNmKindHint">${h(t("What each search answers."))}</p>`
           : `<p class="xbHint">${h(t("No layer is searched yet."))}</p>`)
         + (choices.length ? `<div class="xbField"><label for="xbNmAdd">${h(t("Add a layer"))}</label><select id="xbNmAdd">${options(choices.map(x => [`${x.dsId}-${x.layerId}`, x.label]), "")}</select>
@@ -3296,6 +3349,18 @@
         tell(t("“{0}” taken out of the summary. Not saved yet.", name || ""));
         render(summaryOf(l).length ? `[data-nm-sum-remove="${i}-${Math.min(k, summaryOf(l).length - 1)}"]` : `#xbNmSumStat${i}`);
       });
+      const clearWhy = i => {
+        const why = $(`xbNmSumWhy${i}`);
+        if (why) { why.hidden = true; why.textContent = ""; }
+        for (const id of [`xbNmSumField${i}`, `xbNmSumLabel${i}`]) { const el = $(id); if (el && el.getAttribute("aria-invalid")) { el.removeAttribute("aria-invalid"); el.setAttribute("aria-describedby", id === `xbNmSumLabel${i}` ? `xbNmSumLabelHint${i}` : ""); if (!el.getAttribute("aria-describedby")) el.removeAttribute("aria-describedby"); } }
+      };
+      for (const s of box.querySelectorAll("[data-nm-sum-stat]")) s.addEventListener("change", () => {
+        const i = s.dataset.nmSumStat, f = $(`xbNmSumField${i}`);
+        for (const o of f.options) o.disabled = s.value === "SUM" && o.dataset.numeric !== "1";
+        if (f.selectedOptions[0] && f.selectedOptions[0].disabled) { const ok = [...f.options].find(o => !o.disabled); if (ok) f.value = ok.value; }
+        clearWhy(i);
+      });
+      for (const s of box.querySelectorAll("[data-nm-sum-field], [data-nm-sum-label]")) s.addEventListener(s.tagName === "INPUT" ? "input" : "change", () => clearWhy(s.dataset.nmSumField || s.dataset.nmSumLabel));
       for (const b of box.querySelectorAll("[data-nm-sum-add]")) b.addEventListener("click", () => {
         const i = Number(b.dataset.nmSumAdd);
         const l = list()[i];
@@ -3306,8 +3371,16 @@
         why.hidden = !bad; why.textContent = bad;
         if (bad) { fieldSel.setAttribute("aria-invalid", "true"); fieldSel.setAttribute("aria-describedby", why.id); fieldSel.focus(); return; }
         fieldSel.removeAttribute("aria-invalid"); fieldSel.removeAttribute("aria-describedby");
+        // 22-1: an empty label says the statistic and the field, never the expression; 22-4: a label shown twice is refused.
+        const labelIn = $(`xbNmSumLabel${i}`);
+        const alias = opt.textContent.trim() || opt.value;
+        const label = labelIn.value.trim() || t(stat === "SUM" ? "Total of {0}" : "Count of {0}", alias);
+        if (summaryOf(l).some(sf => isObject(sf) && String(sf.fieldLabel || "").trim() === label)) {
+          why.hidden = false; why.textContent = t("The summary already shows “{0}”.", label);
+          labelIn.setAttribute("aria-invalid", "true"); labelIn.setAttribute("aria-describedby", `${why.id} xbNmSumLabelHint${i}`); labelIn.focus();
+          return;
+        }
         snapshot();
-        const label = $(`xbNmSumLabel${i}`).value.trim();
         const entry = X.nearSummaryEntry(stat, opt.value, label, l.useDataSource.dataSourceId);
         summaryOf(l).push(entry);
         store();
@@ -3520,6 +3593,10 @@
     const c = w.config;
     const items = X.filterItems(w);
     let body = field("xbFJoin", "When more than one filter is on", `<select id="xbFJoin">${options([["AND", t("Show what matches all of them")], ["OR", t("Show what matches any of them")]], X.filterJoin(w))}</select>`);
+    // How the filters are shown (format §5.3: BLOCK 5,336, INLINE 1,896, POPPER 742) and turned on (TOGGLE, BUTTON).
+    body += field("xbFArrange", "Shown as", `<select id="xbFArrange">${options([["BLOCK", t("One under another")], ["INLINE", t("Side by side")], ["POPPER", t("A button each that opens it")]],
+      ["INLINE", "POPPER"].includes(c.arrangeType) ? c.arrangeType : "BLOCK")}</select>`)
+      + field("xbFTrigger", "Turned on with", `<select id="xbFTrigger">${options([["TOGGLE", t("A switch")], ["BUTTON", t("A button that stays pressed")]], c.triggerType === "BUTTON" ? "BUTTON" : "TOGGLE")}</select>`);
     const raws = Array.isArray(c.filterItems) ? c.filterItems : [];
     for (const f of items) {
       const i = f.index;
@@ -3545,6 +3622,8 @@
     c.filterItems = Array.isArray(c.filterItems) ? c.filterItems : [];
     const label = labelOf(w);
     $("xbFJoin").addEventListener("change", e => { snapshot(); c.logicalOperator = e.target.value; changed(""); });
+    $("xbFArrange").addEventListener("change", e => { snapshot(); c.arrangeType = e.target.value; changed(""); });
+    $("xbFTrigger").addEventListener("change", e => { snapshot(); c.triggerType = e.target.value; changed(""); });
     $("xbFAdd").addEventListener("click", () => {
       snapshot();
       c.filterItems.push({ type: "SINGLE", name: `${authored("Filter")} ${c.filterItems.length + 1}`, useDataSources: [], sqlExprObj: null, autoApplyWhenWidgetOpen: false, collapseFilterExprs: false });

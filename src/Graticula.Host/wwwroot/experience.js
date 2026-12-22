@@ -800,7 +800,10 @@
     // switches; side by side where the widget is `INLINE` (format §5.3).
     const buttons = c.triggerType === "BUTTON";
     const group = document.createElement("div");
-    group.className = "xbFilter" + (c.arrangeType === "INLINE" ? " xbFilterInline" : "");
+    // POPPER (742): each filter a button that opens what it holds, opened in place rather than floating, because the
+    // widget's box would cut off what floats out of it (INFERRED (pppp)); one open at a time.
+    const popper = c.arrangeType === "POPPER";
+    group.className = "xbFilter" + (c.arrangeType === "INLINE" ? " xbFilterInline" : "") + (popper ? " xbFilterPopper" : "");
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", D.stripTags(w.label || "") || t("Filter"));
     frame.appendChild(group);
@@ -846,15 +849,50 @@
         toggle.setAttribute("aria-describedby", why);
       }
       const isOn = () => (buttons ? toggle.getAttribute("aria-pressed") === "true" : toggle.checked);
-      const setOn = v => { if (buttons) toggle.setAttribute("aria-pressed", String(v)); else toggle.checked = v; if (v) on.add(f.index); else on.delete(f.index); };
+      // In a POPPER, the filter's button says whether it is on, so a closed one still tells.
+      let pop = null;
+      const mark = () => {
+        if (!pop) return;
+        const state = pop.querySelector(".xbFilterState");
+        state.textContent = isOn() ? tw("On") : "";
+        state.hidden = !isOn();
+        pop.classList.toggle("xbFilterPopOn", isOn());
+      };
+      const setOn = v => { if (buttons) toggle.setAttribute("aria-pressed", String(v)); else toggle.checked = v; if (v) on.add(f.index); else on.delete(f.index); mark(); };
       const changed = async () => {
         if (isOn()) on.add(f.index); else on.delete(f.index);
+        mark();
         const left = await applyFilters(w);
         heard(tn(isOn() ? "“{0}” is on." : "“{0}” is off.", what) + left);
       };
       if (buttons) toggle.addEventListener("click", () => { toggle.setAttribute("aria-pressed", String(!isOn())); changed(); });
       else toggle.addEventListener("change", changed);
-      group.appendChild(row);
+      if (popper) {
+        pop = document.createElement("details");
+        pop.className = "xbFilterPop";
+        const sum = document.createElement("summary");
+        const nm = document.createElement("span");
+        nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto");
+        nm.textContent = what;
+        const state = document.createElement("span");
+        state.className = "xbFilterState";
+        sum.append(nm, state);
+        row.classList.add("xbFilterPopBody");
+        pop.append(sum, row);
+        pop.addEventListener("toggle", () => {
+          if (!pop.open) return;
+          for (const other of group.querySelectorAll(".xbFilterPop[open]")) if (other !== pop) other.open = false;
+        });
+        // Escape closes it, back on its button.
+        pop.addEventListener("keydown", e => {
+          if (e.key !== "Escape" || !pop.open) return;
+          e.stopPropagation();
+          pop.open = false;
+          sum.focus();
+        });
+        group.appendChild(pop);
+        mark();
+      } else group.appendChild(row);
       controls.push({ f, setOn });
       if (!f.asks.length || !f.use) continue;
       // What the filter asks the reader, under its switch. An answer turns it on, as typing into a filter means to filter
@@ -4822,7 +4860,8 @@
     const id = Number(String(proj.getCode()).split(":")[1]);
     const esri = ESRI_JSON.writeGeometryObject(g, { featureProjection: viewProjection, dataProjection: proj });
     esri.spatialReference = { wkid: id };
-    const type = { Point: "esriGeometryPoint", LineString: "esriGeometryPolyline", Polygon: "esriGeometryPolygon" }[g.getType()] || "esriGeometryPolygon";
+    const type = { Point: "esriGeometryPoint", MultiPoint: "esriGeometryMultipoint", LineString: "esriGeometryPolyline", MultiLineString: "esriGeometryPolyline",
+      Polygon: "esriGeometryPolygon", MultiPolygon: "esriGeometryPolygon" }[g.getType()] || "esriGeometryPolygon";
     return { geometry: JSON.stringify(esri), geometryType: type, inSR: String(id) };
   }
 
@@ -4838,6 +4877,7 @@
     const viewBtn = wrap.querySelector(".xbSelectView"), clearBtn = wrap.querySelector(".xbSelectClear");
     const toolBtns = [...wrap.querySelectorAll("[data-tool]")];
     const chosen = new Map(); // operational layer id → selected object ids
+    const shapes = new Map(); // operational layer id → the selected features' shapes, Esri JSON in 4326 (step 24)
     const off = new Set();    // layers the reader has turned off for selecting
     const name = l => l.op.title || l.info.name || l.op.id;
     const uid = `xbSel-${String(w.id).replace(/[^\w-]/g, "_")}`;
@@ -4876,6 +4916,7 @@
       const mine = ++turn;
       ctx.xbSelected.getSource().clear();
       chosen.clear();
+      shapes.clear();
       if (!geometry) {
         for (const l of layers) await share(l, [], []);
         draw();
@@ -4914,10 +4955,12 @@
           }
         }
         chosen.set(l.op.id, ids);
+        shapes.set(l.op.id, geometries);
         total += ids.length;
         await share(l, ids, geometries, idField);
       }
       draw();
+      drawBy();
       says.dataset.how = "";
       says.textContent = [total === 0 && geometry && kind !== "view" ? t("Nothing is inside the shape.") : t(total === 1 ? "One feature selected." : "{0} features selected.", total),
         capped ? t("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
@@ -4931,6 +4974,106 @@
         await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true, act: false });
       }
     };
+    // Select by another layer's shapes (step 24): what is selected in one layer selects, in the others, the features
+    // that stand to it as the reader chooses, with a distance around it where the widget gives one.
+    const sp = X.selectSpatial(state.model, w);
+    const REL_WORDS = { Intersects: "intersect", Contains: "contain", Crosses: "cross", EnvelopeIntersects: "have envelopes that intersect",
+      IndexIntersects: "intersect, by their index", Overlaps: "overlap", Touches: "touch", Within: "are within" };
+    const UNIT_WORDS = { Meters: "Meters", Kilometers: "Kilometers", Feet: "Feet", Miles: "Miles", NauticalMiles: "Nautical miles", Yards: "Yards" };
+    const byBox = document.createElement("fieldset");
+    // A source is a layer this widget selects in, for its selection is what the shapes are; the ones the widget names, if
+    // it names any of them, else every one.
+    const sourcesOf = () => { const named = sp && sp.sources.length ? layers.filter(l => sp.sources.includes(String(l.op.id))) : []; return named.length ? named : layers; };
+    const drawBy = () => {
+      if (!sp) return;
+      const from = byBox.querySelector(`#${uid}-byFrom`);
+      const was = from ? from.value : "";
+      const list = sourcesOf();
+      const pick = list.find(l => String(l.op.id) === was) || list.find(l => (chosen.get(l.op.id) || []).length) || list[0];
+      if (!from) return;
+      from.innerHTML = list.map(l => `<option value="${h(l.op.id)}" translate="no"${l === pick ? " selected" : ""}>${h(name(l))} (${h(t("{0} selected", (chosen.get(l.op.id) || []).length))})</option>`).join("");
+    };
+    if (sp && layers.length > 1) {
+      byBox.className = "xbSelectBy";
+      byBox.innerHTML = `<legend>${h(t("Select by another layer's shapes"))}</legend>`
+        + `<label for="${uid}-byFrom">${h(t("What is selected in"))}</label><select id="${uid}-byFrom"></select>`
+        + `<label for="${uid}-byRel">${h(t("Selects the features that"))}</label><select id="${uid}-byRel">${sp.rels.map(r => `<option value="${r.key}">${h(t(REL_WORDS[r.key]))}</option>`).join("")}</select>`
+        + (sp.buffer ? `<label for="${uid}-byDist">${h(t("Distance around it"))}</label><span class="xbSelectByDist"><input type="number" id="${uid}-byDist" min="0" step="any" inputmode="decimal" value="${sp.buffer.distance}"> <span>${h(t(UNIT_WORDS[sp.buffer.unit] || sp.buffer.unit))}</span></span>` : "")
+        + `<button type="button" class="xbSelectByGo">${h(t("Select"))}</button>`;
+      wrap.insertBefore(byBox, says);
+      drawBy();
+      byBox.querySelector(".xbSelectByGo").addEventListener("click", async () => {
+        const fromId = byBox.querySelector(`#${uid}-byFrom`).value;
+        const src = all.find(l => String(l.op.id) === fromId);
+        const own = shapes.get(src && src.op.id) || [];
+        if (!src || !own.length) { says.textContent = tn("Nothing is selected in {0} yet: select there first.", src ? name(src) : ""); return; }
+        const relKey = byBox.querySelector(`#${uid}-byRel`).value;
+        const rel = (sp.rels.find(r => r.key === relKey) || sp.rels[0]).rel;
+        const distIn = byBox.querySelector(`#${uid}-byDist`);
+        const dist = distIn ? Number(distIn.value) : 0;
+        if (distIn && (!Number.isFinite(dist) || dist < 0 || distIn.value === "")) {
+          distIn.setAttribute("aria-invalid", "true");
+          says.textContent = t("Enter a distance of 0 or more.");
+          distIn.focus();
+          return;
+        }
+        distIn?.removeAttribute("aria-invalid");
+        // The selected shapes as one: every area of them, else every line, else every point.
+        // Read and sent in WGS 84, as they came: a round trip through the map's projection moves a point off itself, and a
+        // point then intersects nothing (fixture, step 24).
+        const view = ol.proj.get("EPSG:4326");
+        const read = own.map(g => { try { return ESRI_JSON.readGeometry(g, { dataProjection: "EPSG:4326", featureProjection: view }); } catch { return null; } }).filter(Boolean);
+        const polys = read.flatMap(g => (g.getType() === "Polygon" ? [g.getCoordinates()] : g.getType() === "MultiPolygon" ? g.getCoordinates() : []));
+        const lines = read.flatMap(g => (g.getType() === "LineString" ? [g.getCoordinates()] : g.getType() === "MultiLineString" ? g.getCoordinates() : []));
+        const points = read.flatMap(g => (g.getType() === "Point" ? [g.getCoordinates()] : g.getType() === "MultiPoint" ? g.getCoordinates() : []));
+        const geometry = polys.length ? new ol.geom.MultiPolygon(polys) : lines.length ? new ol.geom.MultiLineString(lines) : points.length ? new ol.geom.MultiPoint(points) : null;
+        if (!geometry) { says.textContent = t("Those shapes could not be read."); return; }
+        const mine = ++turn;
+        says.textContent = t("Selecting…");
+        const conditions = D.mapLayerConditions(Dash.state.model, ctx.widget.id, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
+        let total = 0, capped = false, failed = 0;
+        const targets = layers.filter(l => l !== src && !off.has(l.op.id));
+        // What the map marks as selected is the source's shapes and what they select, nothing older.
+        ctx.xbSelected.getSource().clear();
+        for (const g of own) { try { ctx.xbSelected.getSource().addFeature(new ol.Feature(ESRI_JSON.readGeometry(g, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" }))); } catch { /* a shape the map cannot draw */ } }
+        for (const l of layers) if (l !== src && off.has(l.op.id)) { chosen.set(l.op.id, []); shapes.set(l.op.id, []); await share(l, [], []); }
+        for (const l of targets) {
+          const idField = l.info.objectIdField || "OBJECTID";
+          const ownWhere = (l.op.layerDefinition && l.op.layerDefinition.definitionExpression) || "";
+          const cond = conditions[l.op.id] && conditions[l.op.id].where;
+          const where = [ownWhere, cond].filter(Boolean).map(x => `(${x})`).join(" AND ") || "1=1";
+          const params = { f: "json", where, ...geometryInLayer(geometry, view, l.info), spatialRel: rel, outFields: idField, returnGeometry: "true", outSR: "4326", resultRecordCount: String(CAP) };
+          if (sp.buffer && dist > 0) { params.distance = String(dist * sp.buffer.factor); params.units = sp.buffer.units; }
+          let feats = [];
+          try {
+            const body = await Dash.api(`${l.url}/query`, params);
+            feats = (body && body.features) || [];
+            if (body && body.exceededTransferLimit) capped = true;
+          } catch { failed++; }
+          if (mine !== turn) return;
+          const ids = [], geometries = [];
+          for (const f of feats) {
+            const a = f.attributes || {};
+            const k = Object.keys(a).find(x => x.toLowerCase() === idField.toLowerCase());
+            if (k !== undefined && a[k] !== null) ids.push(a[k]);
+            if (f.geometry) {
+              geometries.push(f.geometry);
+              try { ctx.xbSelected.getSource().addFeature(new ol.Feature(ESRI_JSON.readGeometry(f.geometry, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" }))); } catch { /* a shape the map cannot draw */ }
+            }
+          }
+          chosen.set(l.op.id, ids);
+          shapes.set(l.op.id, geometries);
+          total += ids.length;
+          await share(l, ids, geometries, idField);
+        }
+        draw();
+        drawBy();
+        says.textContent = [!targets.length ? t("There is no other layer to select in.")
+          : (total === 1 ? tn("One feature selected by the shapes of {0}.", name(src)) : tn("{0} features selected by the shapes of {1}.", total, name(src))),
+          capped ? t("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
+          failed ? t("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
+      });
+    }
     // One tool at a time holds the map's clicks (ctx.claimed), as every drawing widget here does.
     let active = null, interaction = null;
     const onMapBar = () => window.matchMedia("(pointer:coarse)").matches || window.innerWidth < 600;

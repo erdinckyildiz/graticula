@@ -271,7 +271,7 @@ A filter (`filterItems[]`), written by hand in the survey's shape — no value i
 Studio's runtime reads `name`, the layers, `autoApplyWhenWidgetOpen`, a group's clause and fields, and the clauses: a
 stored SQL that asks nothing and names no relative day is used as it is; otherwise the SQL is made from the parts as of
 the reader's now, and an asking clause from the reader's answer (ADR-361 §5.35 step 11). It draws `TOGGLE` as switches,
-`BUTTON` as buttons that stay pressed, `INLINE` side by side and `POPPER` as a column, and adds Reset and Turn all off
+`BUTTON` as buttons that stay pressed, `INLINE` side by side and `POPPER` as a button for each filter that opens it (step 23), and adds Reset and Turn all off
 where the widget asks for them. Studio's builder writes `type: "SINGLE"`, `useDataSources` and one clause.
 
 ### 5.4 Select (`common/select`)
@@ -291,9 +291,12 @@ filled in 410, keyed by the map's data source id, with `dataSourceItems` naming 
 `useDataSource` and, in 25, `syncWithMap: true`, which makes every layer of the map selectable. `interactiveTools.tools`
 names all five tools — `rectangle`, `polygon`, `circle`, `polyline`, `point` — in 269 and the rectangle alone in 141;
 `partiallyWithin` is true in 525. `dataAttributeInfo` carries an expression in 8, and `spatialSelection.enable` is
-true in 119.
+true in 119 (75 different). Those 75 name the layers whose selection is the shapes in `useDataSources` (their
+`selection` view; none in 7), offer `relationships` — `Intersects` 70, `Contains` 30, `Within` 24, `Touches` 22,
+`Overlaps` 19, `EnvelopeIntersects` 18, `Crosses` 17, `IndexIntersects` 13 — and turn `buffer` on in 59, in `Feet` 41,
+`Meters` 30 and `Miles` 4.
 Studio takes an empty `mapInfo` as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds`,
-`interactiveTools` and `mapInfo` (ADR-361 §5.35 step 8) and keeps the rest as it came.
+`interactiveTools` and `mapInfo` (ADR-361 §5.35 step 8) and `spatialSelection` (step 24), and keeps the rest as it came.
 
 ### 5.5 Menu (`common/menu`)
 

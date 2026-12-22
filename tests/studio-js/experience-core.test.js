@@ -1688,6 +1688,23 @@ test("a Select widget offers its own tools in Portal's order, and selects in the
   assert.equal(X.selectOptions(model, w).layers, null);
 });
 
+test("a Select widget's selection by another layer's shapes: its sources, its relationships in Portal's order, and its distance", () => {
+  const model = { dataSources: { ds: { id: "ds", type: "WEB_MAP", itemId: "wm" } } };
+  assert.equal(X.selectSpatial(model, { config: {} }), null);
+  assert.equal(X.selectSpatial(model, { config: { spatialSelection: { enable: false } } }), null);
+  const w = { config: { spatialSelection: { enable: true,
+    useDataSources: [{ dataSourceId: "ds-parcels-selection", mainDataSourceId: "ds-parcels", rootDataSourceId: "ds", dataViewId: "selection" }],
+    relationships: ["Within", "Intersects", "Contains", "Nonsense"], buffer: { enable: true, distance: 50, unit: "Yards" } } } };
+  const sp = X.selectSpatial(model, w);
+  assert.deepEqual(sp.sources, ["parcels"]);
+  // Contains selects the features that contain the shapes, which the query asks as the shapes being within them.
+  assert.deepEqual(sp.rels, [{ key: "Intersects", rel: "esriSpatialRelIntersects" }, { key: "Contains", rel: "esriSpatialRelWithin" },
+    { key: "Within", rel: "esriSpatialRelContains" }]);
+  assert.deepEqual(sp.buffer, { distance: 50, unit: "Yards", units: "esriSRUnit_Foot", factor: 3 });
+  const bare = X.selectSpatial(model, { config: { spatialSelection: { enable: true, buffer: { enable: false, distance: 5 } } } });
+  assert.deepEqual(bare, { sources: [], rels: [{ key: "Intersects", rel: "esriSpatialRelIntersects" }], buffer: null });
+});
+
 test("an Edit draws the web map's form: its fields under their labels, its text, and a group that keeps a field", () => {
   const fields = [{ name: "reading", alias: "reading" }, { name: "station", alias: "station" }];
   const form = { formElements: [
