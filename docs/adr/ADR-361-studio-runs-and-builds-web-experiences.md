@@ -351,9 +351,10 @@ read in §4, and grows as each widget is built.
     stays chosen after a drawing in `continuous` mode — the only one the survey showed — and in any other mode lets
     go after one *(INFERRED (cc))*. The drawings are the reader's, for that visit: nothing is saved, and a print
     does not carry them. The builder chooses the shapes (one is always kept), the mode and whether measurements are
-    said. **Not done:** `text`, symbols and colours, editing a drawing once made, the measurement labels on the map
-    and their decimal places, snapping and the other `drawOptions`, `arrangement` `Toolbar`, redo, freehand, and
-    3D. In Arabic an area's unit stays the symbol (`km²`) where a length's is translated, as in Measurement.
+    said. **Not done:** ~~`text`, symbols and colours,~~ editing a drawing once made, ~~the measurement labels on the map
+    and their decimal places,~~ snapping and the other `drawOptions`, ~~`arrangement` `Toolbar`, redo, freehand,~~ and
+    3D. *(Struck 2026-12-22: §5.35 step 13 draws text, a colour, freehand, Redo, the labels with their units and
+    decimals, and the Toolbar.)* In Arabic an area's unit stays the symbol (`km²`) where a length's is translated, as in Measurement.
 26. **Near Me.** *(Added 2026-12-17.)* **Near Me** (format §5.17) follows a map and searches the layers it names for
     the map's data source from a location — a point chosen on the map, or the map's centre — within a distance the
     reader can change, or, where the widget says `searchByActiveMapArea`, in the map's area. Each layer lists what it
@@ -1055,6 +1056,16 @@ read in §4, and grows as each widget is built.
     night's own check of Print found that a common DPI replaced the template's map size: export options are now merged as
     layout options are.
 
+    **The fifth ux round** sent the Filter widget back once more, and Print's *More options* with it. A pressed
+    filter button under the pointer took the dashboard's hover ink, 1.23:1 on its own colour. It now keeps its own
+    ink, and so do the pressed buttons of Query's drawing tools, Coordinate Conversion, Swipe, My Location and Near
+    Me, which had the same fault. Side by side, filters are 20 px apart. A box the author sized smaller than its
+    filters shades the edge that has more beyond it. Arabic counts its records with the plural the number takes.
+    Print keeps what the reader typed when the layout changes. A refused setting says why under the field, which
+    points to it, and the reason and the status go once it is mended. The scale and the spatial reference are asked
+    for as what they are, not as a range to infinity. *Map only* no longer offers the author, the copyright, the
+    legend and the scale bar units (INFERRED (hhhh)).
+
     **Step 12, built 2026-12-22 — what a Print template lets the reader change.** The survey's 25,728 templates (format
     §5.15) switch on what the reader may set, each with a value to start from. The Print widget now has *More options*,
     drawn for the chosen layout. It holds the author, the copyright, whether the legend is printed, the scale bar's
@@ -1068,6 +1079,33 @@ read in §4, and grows as each widget is built.
     attribution, the builder's own settings for these (it keeps what came), and a datum transformation.
     **INFERRED (dddd):** a scale bar unit of the widget's four stands for a pair of bars, its own and the nearest of
     the other system's, because the print service always draws one metric and one non-metric bar.
+    **INFERRED (hhhh):** *Map only* offers no author, copyright, legend or scale bar units, even where its template
+    switches them on, because a map printed alone has no page to carry them.
+
+    **Step 13, built 2026-12-22 — the Draw widget as the survey writes it.** The survey's 2,156 Draw widgets (format
+    §5.16) are now read beyond their five shapes:
+    - *Text and freehand.* `text` (1,323) places the words typed in the panel where the map is clicked, or at its
+      centre by Enter; without words it is refused and the field given the focus. `freehandPolyline` and
+      `freehandPolygon` (about 300 each) are drawn by dragging, and by the keys as a line is.
+    - *Measurements on the map.* Where the widget measures (1,138), each drawing's length, area or place is drawn
+      beside it in the widget's font size, colour and halo, and said. The units are the ones the widget switches on
+      (`activated`, or `actived` as most spell it). Where a kind has two or more, the reader chooses among them, and a
+      new choice relabels every drawing. The decimals are the widget's, 5 for a point and 3 for a line and an area
+      where it gives none, as 1,806 do. A point's place is in decimal degrees or degrees, minutes and seconds.
+    - *A colour.* Each drawing keeps the colour chosen when it was drawn, from five named ones.
+    - *Redo* puts back what Undo took; a new drawing or Clear forgets it.
+    - *Toolbar* (562) draws the tools, the style and the edits in one row that wraps.
+    - *The builder* lists the five shapes and text for a new widget, as 978 do, offers freehand and text, and writes
+      `arrangement`.
+    **Not done:** editing or moving a drawing once made, symbols beyond a colour (line width, fill, marker shape),
+    snapping, the grid, tooltips and the other `drawOptions`, import and export (`enableExport` 130,
+    `enableImport` 82), `layerListMode`, 3D, and the builder's own settings for units and decimals (it keeps what
+    came).
+    **INFERRED (eeee):** with no unit switched on, a length or an area is given in the metric unit its size suits and
+    a point in decimal degrees — the first as the runtime already measured — because the 1,562 widgets that switch
+    none on still measure. **INFERRED (ffff):** `decimalPlaces` is the most decimals shown, not a fixed count: *1,000 m*, not
+    *1,000.000 m*. **INFERRED (gggg):** the hemisphere letters of a place (N, S, E, W) stay as letters in every
+    language, as a map's labels do.
 
 ## 6. Consequences
 
@@ -1348,7 +1386,8 @@ is held at runtime on the server, and no migration.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
   widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
-  Filter widget) and (dddd) (step 12, the Print widget), for the owner's confirmation.
+  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget), for the owner's
+  confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`

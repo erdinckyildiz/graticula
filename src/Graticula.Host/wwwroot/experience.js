@@ -1455,14 +1455,19 @@
     const unitNames = { Miles: "Miles", Kilometers: "Kilometers", Meters: "Meters", Feet: "Feet" };
     const extentNames = { "CURRENT MAP EXTENT": "The map's current area", "CURRENT MAP SCALE": "The map's current scale", "SET MAP SCALE": "A scale I set" };
     const field = (key, label, input) => `<div class="xbPRow"><label for="${uid}-${key}">${h(t(label))}</label>${input}</div>`;
+    // What the reader typed or chose, by setting: a layout chosen again keeps it where the new layout has the setting
+    // too, rather than the template's value (fifth ux review).
+    const typed = {};
     const drawMore = () => {
       const tp = o.templates[Number(wrap.querySelector(".xbPLayout").value)] || o.templates[0];
       const op = tp.options || {};
+      // A map alone has no page to put an author, a copyright, a legend or a scale bar on (fifth ux review).
+      const page = tp.layout !== "MAP_ONLY";
       const rows = [];
-      if (op.author) rows.push(field("au", "Author", `<input type="text" id="${uid}-au" data-p="author" dir="auto" maxlength="200" value="${h(op.authorText)}">`));
-      if (op.copyright) rows.push(field("co", "Copyright", `<input type="text" id="${uid}-co" data-p="copyright" dir="auto" maxlength="200" value="${h(op.copyrightText)}">`));
-      if (op.legend) rows.push(`<div class="xbPRow xbPCheck"><input type="checkbox" id="${uid}-lg" data-p="legend"${op.legendOn ? " checked" : ""}><label for="${uid}-lg">${h(t("Include the legend"))}</label></div>`);
-      if (op.unit) rows.push(field("un", "Scale bar units", `<select id="${uid}-un" data-p="unit">${Object.keys(unitNames).map(u => `<option value="${u}"${u === op.unitValue ? " selected" : ""}>${h(t(unitNames[u]))}</option>`).join("")}</select>`));
+      if (op.author && page) rows.push(field("au", "Author", `<input type="text" id="${uid}-au" data-p="author" dir="auto" maxlength="200" value="${h(op.authorText)}">`));
+      if (op.copyright && page) rows.push(field("co", "Copyright", `<input type="text" id="${uid}-co" data-p="copyright" dir="auto" maxlength="200" value="${h(op.copyrightText)}">`));
+      if (op.legend && page) rows.push(`<div class="xbPRow xbPCheck"><input type="checkbox" id="${uid}-lg" data-p="legend"${op.legendOn ? " checked" : ""}><label for="${uid}-lg">${h(t("Include the legend"))}</label></div>`);
+      if (op.unit && page) rows.push(field("un", "Scale bar units", `<select id="${uid}-un" data-p="unit">${Object.keys(unitNames).map(u => `<option value="${u}"${u === op.unitValue ? " selected" : ""}>${h(t(unitNames[u]))}</option>`).join("")}</select>`));
       if (op.extent) {
         rows.push(field("ex", "What to print", `<select id="${uid}-ex" data-p="extent">${Object.keys(extentNames).map(x => `<option value="${x}"${x === op.extentType ? " selected" : ""}>${h(t(extentNames[x]))}</option>`).join("")}</select>`));
         rows.push(`<div class="xbPRow xbPScale"${op.extentType === "SET MAP SCALE" ? "" : " hidden"}><label for="${uid}-sc">${h(t("Scale 1:"))}</label><input type="number" id="${uid}-sc" data-p="scale" min="1" step="any" inputmode="decimal" value="${op.scale || ""}" data-name="${h(t("Scale 1:"))}"></div>`);
@@ -1474,14 +1479,40 @@
       }
       if (op.sr) rows.push(field("sr", "Spatial reference (WKID)", `<input type="number" id="${uid}-sr" data-p="wkid" min="1" step="1" inputmode="numeric" value="${op.wkid}" data-name="${h(t("Spatial reference (WKID)"))}">`));
       moreBody.innerHTML = rows.join("");
+      for (const el of moreBody.querySelectorAll("[data-p]")) {
+        if (!(el.dataset.p in typed)) continue;
+        if (el.type === "checkbox") el.checked = typed[el.dataset.p]; else el.value = typed[el.dataset.p];
+      }
+      const ex = moreBody.querySelector('[data-p="extent"]');
+      if (ex) moreBody.querySelector(".xbPScale").hidden = ex.value !== "SET MAP SCALE";
       more.hidden = !rows.length;
+    };
+    const keep = e => { const el = e.target; if (el.dataset && el.dataset.p) typed[el.dataset.p] = el.type === "checkbox" ? el.checked : el.value; };
+    moreBody.addEventListener("input", keep);
+    moreBody.addEventListener("change", keep);
+    // A setting refused says why under itself, and the field points to it (fifth ux review); fixed, both go.
+    let refused = "";
+    const unrefuse = el => {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+      el.closest(".xbPRow")?.querySelector(".xbFieldError")?.remove();
+      if (refused && says.textContent === refused) says.textContent = "";
+    };
+    const refuse = (el, text) => {
+      el.setAttribute("aria-invalid", "true");
+      const row = el.closest(".xbPRow");
+      let note = row.querySelector(".xbFieldError");
+      if (!note) { note = document.createElement("p"); note.className = "xbFieldError"; note.id = `${el.id}-e`; row.appendChild(note); }
+      note.textContent = text;
+      el.setAttribute("aria-describedby", note.id);
+      refused = text;
     };
     drawMore();
     wrap.querySelector(".xbPLayout").addEventListener("change", drawMore);
     moreBody.addEventListener("change", e => {
       if (e.target.dataset.p === "extent") moreBody.querySelector(".xbPScale").hidden = e.target.value !== "SET MAP SCALE";
     });
-    moreBody.addEventListener("input", e => { if (e.target.getAttribute("aria-invalid") && e.target.checkValidity()) e.target.removeAttribute("aria-invalid"); });
+    moreBody.addEventListener("input", e => { if (e.target.getAttribute("aria-invalid") && e.target.value !== "" && e.target.checkValidity()) unrefuse(e.target); });
     /** The reader's settings, or the first one that is not a number in its range, which is marked and said. */
     const settings = () => {
       const out = {};
@@ -1491,10 +1522,15 @@
         if (el.type === "number") {
           const n = Number(el.value);
           if (el.value === "" || el.validity.badInput || !el.checkValidity() || !Number.isFinite(n)) {
-            el.setAttribute("aria-invalid", "true");
+            const num = v => Number(v).toLocaleString(document.documentElement.lang || undefined);
+            // Said for what the setting is where it has no upper bound; a range where it has one (fifth ux review).
+            const text = el.dataset.p === "scale" ? tn("Enter a scale of 1 or more, for example {0}.", num(25000))
+              : el.dataset.p === "wkid" ? tn("Enter the number of a spatial reference, for example {0}.", "4326")
+                : tn("Enter a number from {0} to {1} in {2}.", num(el.min || 1), num(el.max), tw(el.dataset.name || ""));
+            refuse(el, text);
             more.open = true;
             el.focus();
-            return { bad: t("Enter a number from {0} to {1} in {2}.", el.min || "1", el.max || "∞", tw(el.dataset.name || "")) };
+            return { bad: text };
           }
           out[el.dataset.p] = n;
           continue;
@@ -1575,23 +1611,40 @@
 
   /**
    * A Draw (ADR-361 §5.25, format §5.16): a tool for each shape it lists, which draws on the map it follows. A line
-   * and an area are drawn point by point, a rectangle and a circle by dragging; without a pointer, the map's centre is
-   * marked, and Enter on the map adds it (Shift+Enter finishes), as Measurement does. Undo takes the last drawing
-   * away and Clear all of them. The drawings are the reader's, for this visit: nothing is saved.
+   * and an area are drawn point by point, freehand ones and a rectangle and a circle by dragging, and a text where it
+   * is clicked; without a pointer, the map's centre is marked, and Enter on the map adds it (Shift+Enter finishes), as
+   * Measurement does. Each drawing keeps the colour chosen and, where the widget measures, its measurement on the map
+   * in the units and decimals the widget sets. Undo takes the last drawing away, Redo puts it back, Clear takes all
+   * of them. The drawings are the reader's, for this visit: nothing is saved.
    */
   DRAW["arcgis/draw"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/draw");
     const o = X.drawOptions(w);
-    const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
+    const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle",
+      freehandPolyline: "Freehand line", freehandPolygon: "Freehand polygon", text: "Text" };
+    const uid = `xbDr-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const unitNames = { meters: "Meters", kilometers: "Kilometers", feet: "Feet", yards: "Yards", miles: "Miles", "nautical-miles": "Nautical miles",
+      "square-meters": "Square meters", "square-kilometers": "Square kilometers", hectares: "Hectares", acres: "Acres", "square-feet": "Square feet",
+      "square-yards": "Square yards", "square-miles": "Square miles", dd: "Decimal degrees", dms: "Degrees, minutes and seconds" };
+    const unitLabels = { Point: "Coordinates in", Polyline: "Lengths in", Polygon: "Areas in" };
+    // A kind measured in more than one unit the widget switches on lets the reader choose among them (§5.35 step 13).
+    const unitPicks = !o.measure ? "" : ["Polyline", "Polygon", "Point"].filter(k => o.units[k].length > 1 && (k !== "Point" || o.tools.includes("point")))
+      .map(k => `<span class="xbDrawUnit"><label for="${uid}-u-${k}">${h(t(unitLabels[k]))}</label><select id="${uid}-u-${k}" data-unit="${k}">${o.units[k].map(u =>
+        `<option value="${u}">${h(t(unitNames[u]))}</option>`).join("")}</select></span>`).join("");
+    const colours = [["#00796b", "Teal"], ["#c62828", "Red"], ["#1565c0", "Blue"], ["#e65100", "Orange"], ["#212121", "Black"]];
     const wrap = document.createElement("div");
-    wrap.className = "xbDraw";
+    wrap.className = "xbDraw" + (o.toolbar ? " xbDrawToolbar" : "");
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Draw"));
     wrap.innerHTML = `<div class="xbDrawTools">${o.tools.map(x => `<button type="button" data-tool="${x}" aria-pressed="false">${h(t(names[x]))}</button>`).join("")}</div>
+      <p class="xbDrawText" hidden><label for="${uid}-text">${h(t("Text to place"))}</label><input id="${uid}-text" type="text" maxlength="200" autocomplete="off"></p>
       <p class="xbDrawKeys" hidden><button type="button" data-key="add">${h(t("Add a point at the map's centre"))}</button>
         <button type="button" data-key="finish">${h(t("Finish"))}</button></p>
+      <div class="xbDrawStyle"><span class="xbDrawUnit"><label for="${uid}-colour">${h(t("Colour"))}</label><select id="${uid}-colour" data-colour>${colours.map(([v, n]) =>
+        `<option value="${v}">${h(t(n))}</option>`).join("")}</select></span>${unitPicks}</div>
       <div class="xbDrawEdit"><button type="button" data-edit="undo" disabled>${h(t("Undo"))}</button>
+        <button type="button" data-edit="redo" disabled>${h(t("Redo"))}</button>
         <button type="button" data-edit="clear" disabled>${h(t("Clear"))}</button></div>
       <p class="xbDrawSays" role="status" aria-live="polite">${h(t("Choose a shape to draw on the map."))}</p>`;
     frame.appendChild(wrap);
@@ -1604,39 +1657,72 @@
 
   /** The Draw widget's tools on one drawn map. */
   function drawTool(o, ctx, wrap) {
-    const ink = "#00796b";
     const source = new ol.source.Vector();
     const marks = new ol.source.Vector();
-    const look = new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink, width: 2 }), fill: new ol.style.Fill({ color: "rgba(0,121,107,.15)" }),
-      image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
-    ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 61, style: look }));
-    ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: look }));
+    const LOCALE = document.documentElement.lang || undefined;
+    const projection = ctx.map.getView().getProjection();
+    const unitOf = kind => { const s = wrap.querySelector(`[data-unit="${kind}"]`); return s ? s.value : o.units[kind][0] || (kind === "Point" ? "dd" : "metric"); };
+    // What a drawing measures, in the units chosen and to the widget's decimals: a point's place, a line's length, an
+    // area's size; a text has none.
+    const measured = f => {
+      if (!o.measure || f.get("kind") === "text") return "";
+      const g = f.getGeometry(), type = g.getType();
+      if (type === "Point") return X.drawPointText(ol.proj.toLonLat(g.getCoordinates(), projection), unitOf("Point"), o.decimals.point, LOCALE);
+      if (type === "LineString") return D.measureText("length", ol.sphere.getLength(g, { projection }), unitOf("Polyline"), LOCALE, o.decimals.line);
+      if (type === "Polygon") return D.measureText("area", ol.sphere.getArea(g, { projection }), unitOf("Polygon"), LOCALE, o.decimals.area);
+      return "";
+    };
+    const FONT = "system-ui,sans-serif";
+    const fillOf = hex => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},.15)`; };
+    // Each drawing in the colour it was drawn in, with its measurement — or its text — on the map, in the widget's
+    // font size, colour and halo (`measurementsInfo`, format §5.16).
+    const styleOf = f => {
+      const ink = f.get("colour") || "#00796b";
+      const kind = f.get("kind");
+      if (kind === "text") {
+        return new ol.style.Style({ text: new ol.style.Text({ text: f.get("text") || "", font: ["600", Math.max(14, o.label.size + 2) + "px", FONT].join(" "),
+          fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }), overflow: true }) });
+      }
+      const label = measured(f);
+      return new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink, width: 2 }), fill: new ol.style.Fill({ color: fillOf(ink) }),
+        image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
+        text: label ? new ol.style.Text({ text: label, font: o.label.size + "px " + FONT, fill: new ol.style.Fill({ color: o.label.colour }),
+          stroke: o.label.haloSize ? new ol.style.Stroke({ color: o.label.halo, width: o.label.haloSize * 2 }) : undefined,
+          offsetY: f.getGeometry().getType() === "Point" ? -16 : 0, overflow: true }) : undefined });
+    };
+    const markStyle = new ol.style.Style({ image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: "#00796b" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+    ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 61, style: styleOf, declutter: false }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: markStyle }));
     const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
+    const textRow = wrap.querySelector(".xbDrawText"), textIn = textRow.querySelector("input");
+    const colourIn = wrap.querySelector("[data-colour]");
     const finishKey = keys.querySelector('[data-key="finish"]');
-    const undo = wrap.querySelector('[data-edit="undo"]'), clear = wrap.querySelector('[data-edit="clear"]');
+    const undo = wrap.querySelector('[data-edit="undo"]'), redo = wrap.querySelector('[data-edit="redo"]'), clear = wrap.querySelector('[data-edit="clear"]');
     const target = ctx.map.getTargetElement();
     let cross = target.querySelector(":scope > .dbCrosshair");
     if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
-    const LOCALE = document.documentElement.lang || undefined;
     // `sketch`: a line or polygon has begun; `added`: the points the keys added to it, said one by one (twelfth ux review).
     let draw = null, tool = null, first = null, sketch = false, added = 0, last = null;
+    // What Undo took away, newest last, for Redo; a new drawing or Clear forgets it.
+    const undone = [];
     const count = () => source.getFeatures().length;
+    const pointwise = name => name === "polyline" || name === "polygon" || name === "freehandPolyline" || name === "freehandPolygon";
     const edits = () => {
       const none = !count();
       // A button about to be disabled under the focus hands it to the tools, so the focus is not dropped on the page.
       const off = none && !sketch;
-      if ((off && document.activeElement === undo) || (none && document.activeElement === clear))
+      if ((off && document.activeElement === undo) || (none && document.activeElement === clear) || (!undone.length && document.activeElement === redo))
         (wrap.querySelector('[data-tool][aria-pressed="true"]') || wrap.querySelector("[data-tool]"))?.focus();
-      undo.disabled = off; clear.disabled = none;
+      undo.disabled = off; clear.disabled = none; redo.disabled = !undone.length;
     };
     const stop = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
       first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
-      if (keys.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
-      keys.hidden = true; tool = null;
+      if (keys.contains(document.activeElement) || textRow.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
+      keys.hidden = true; textRow.hidden = true; tool = null;
       for (const b of wrap.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
     };
-    const add = geometry => {
+    const add = (geometry, kind) => {
       const type = geometry.getType();
       // A line or an area with no size is not a drawing: said, and not kept (twelfth ux review).
       if ((type === "LineString" && !ol.sphere.getLength(geometry)) || (type === "Polygon" && !ol.sphere.getArea(geometry))) {
@@ -1644,47 +1730,71 @@
         edits();
         return;
       }
-      source.addFeature(new ol.Feature(geometry));
-      const text = !o.measure ? "" : type === "LineString" ? D.measureText("length", ol.sphere.getLength(geometry), "metric", LOCALE)
-        : type === "Polygon" ? D.measureText("area", ol.sphere.getArea(geometry), "metric", LOCALE) : "";
-      says.textContent = text ? t("Drawn: {0}. Drawings on the map: {1}.", text, count()) : t("Drawn. Drawings on the map: {0}.", count());
+      const f = new ol.Feature(geometry);
+      f.set("kind", kind);
+      f.set("colour", colourIn.value);
+      if (kind === "text") f.set("text", textIn.value.trim());
+      source.addFeature(f);
+      undone.length = 0;
+      const text = measured(f);
+      says.textContent = kind === "text" ? t("Text placed. Drawings on the map: {0}.", count())
+        : text ? t("Drawn: {0}. Drawings on the map: {1}.", text, count()) : t("Drawn. Drawings on the map: {0}.", count());
       edits();
       if (!o.continuous) stop();
     };
+    const pointByPoint = "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
+    const freehand = "Drag on the map to draw freely; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
     const howTo = {
       point: "Click on the map to add a point, or press Enter on the map to add one at its centre.",
-      polyline: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
-      polygon: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+      polyline: pointByPoint, polygon: pointByPoint, freehandPolyline: freehand, freehandPolygon: freehand,
       rectangle: "Drag on the map to draw it; or press Enter on the map at one corner, pan to the opposite corner and press Enter again.",
       circle: "Drag on the map from its centre; or press Enter on the map at the centre, pan to the edge and press Enter again.",
+      text: "Type the text, then click on the map where it goes, or press Enter on the map to place it at the centre.",
     };
+    // A text needs its words before its place: said, and the field given the focus.
+    const textReady = () => {
+      if (tool !== "text" || textIn.value.trim()) return true;
+      textIn.setAttribute("aria-invalid", "true");
+      says.textContent = t("Type the text to place first.");
+      textIn.focus();
+      return false;
+    };
+    textIn.addEventListener("input", () => textIn.removeAttribute("aria-invalid"));
     const start = name => {
       stop();
       tool = name;
       wrap.querySelector(`[data-tool="${name}"]`).setAttribute("aria-pressed", "true");
-      const type = { point: "Point", polyline: "LineString", polygon: "Polygon", rectangle: "Circle", circle: "Circle" }[name];
-      draw = new ol.interaction.Draw({ type, ...(name === "rectangle" ? { geometryFunction: ol.interaction.Draw.createBox() } : {}) });
+      const type = { point: "Point", polyline: "LineString", polygon: "Polygon", rectangle: "Circle", circle: "Circle",
+        freehandPolyline: "LineString", freehandPolygon: "Polygon", text: "Point" }[name];
+      draw = new ol.interaction.Draw({ type, ...(name === "rectangle" ? { geometryFunction: ol.interaction.Draw.createBox() } : {}),
+        ...(name.startsWith("freehand") ? { freehand: true } : {}),
+        // A text is placed only once it has its words.
+        ...(name === "text" ? { condition: e => ol.events.condition.noModifierKeys(e) && textReady() } : {}) });
       draw.on("drawstart", () => { sketch = true; edits(); });
       draw.on("drawabort", () => { sketch = false; added = 0; last = null; edits(); });
       draw.on("drawend", ev => {
         sketch = false; added = 0; last = null;
         const g = ev.feature.getGeometry();
         // A circle is kept as the polygon it looks like, so it is measured, and could be printed, as one.
-        add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g);
+        add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g, name);
       });
       ctx.map.addInteraction(draw);
       ctx.claimed = true;
       cross.hidden = false;
       keys.hidden = false;
-      finishKey.hidden = !(name === "polyline" || name === "polygon");
+      textRow.hidden = name !== "text";
+      finishKey.hidden = !pointwise(name);
+      keys.querySelector('[data-key="add"]').textContent = t(name === "text" ? "Place the text at the map's centre" : "Add a point at the map's centre");
       says.textContent = t(howTo[name]);
+      if (name === "text") textIn.focus();
     };
     // The map's centre, used as the next point of what is being drawn.
     const centre = () => {
       if (!draw) return;
       const c = ctx.map.getView().getCenter();
-      if (tool === "point") return add(new ol.geom.Point(c));
-      if (tool === "polyline" || tool === "polygon") {
+      if (tool === "point") return add(new ol.geom.Point(c), "point");
+      if (tool === "text") return textReady() && add(new ol.geom.Point(c), "text");
+      if (pointwise(tool)) {
         if (last && last[0] === c[0] && last[1] === c[1]) { says.textContent = t("Pan the map before adding the next point: it would be on the last one."); return; }
         draw.appendCoordinates([c]);
         last = c; added += 1; sketch = true; edits();
@@ -1702,7 +1812,7 @@
       const g = tool === "circle" ? ol.geom.Polygon.fromCircle(new ol.geom.Circle(a, Math.hypot(c[0] - a[0], c[1] - a[1])), 64)
         : ol.geom.Polygon.fromExtent(ol.extent.boundingExtent([a, c]));
       if (!ol.extent.getArea(g.getExtent())) { says.textContent = t("Pan the map before pressing Enter again: the shape has no size yet."); first = a; marks.addFeature(new ol.Feature(new ol.geom.Point(a))); return; }
-      add(g);
+      add(g, tool);
     };
     // Escape takes back what is being drawn; with nothing begun, it lets the shape go.
     const cancel = () => {
@@ -1717,27 +1827,43 @@
       if (e.key === "Escape" && cancel()) { e.preventDefault(); return; }
       if (e.key !== "Enter") return;
       e.preventDefault();
-      if (e.shiftKey && (tool === "polyline" || tool === "polygon")) draw.finishDrawing(); else centre();
+      if (e.shiftKey && pointwise(tool)) draw.finishDrawing(); else centre();
     });
+    // Enter in the text field places the text at the map's centre, as the button beside it does.
+    textIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); centre(); } });
     wrap.addEventListener("keydown", e => { if (e.key === "Escape" && cancel()) e.preventDefault(); });
+    // A unit chosen again relabels every drawing, and the reader hears the newest in it.
+    wrap.addEventListener("change", e => {
+      if (!e.target.matches("[data-unit]")) return;
+      source.changed();
+      const all = source.getFeatures().filter(f => measured(f));
+      const newest = all[all.length - 1];
+      says.textContent = newest ? t("Measurements are shown in the unit chosen. The last: {0}.", measured(newest)) : t("Measurements are shown in the unit chosen.");
+    });
     wrap.addEventListener("click", e => {
       const b = e.target.closest("button");
       if (!b || b.disabled) return;
       if (b.dataset.tool) { if (b.getAttribute("aria-pressed") === "true") { stop(); says.textContent = t("Choose a shape to draw on the map."); } else start(b.dataset.tool); }
       else if (b.dataset.key === "add") centre();
       else if (b.dataset.key === "finish") draw && draw.finishDrawing();
-      else if (b.dataset.edit === "undo" && sketch && draw && (tool === "polyline" || tool === "polygon")) {
+      else if (b.dataset.edit === "undo" && sketch && draw && pointwise(tool)) {
         // While a line or an area is being drawn, Undo takes back its last point, as a sketch does.
         draw.removeLastPoint();
         added = Math.max(0, added - 1); last = null;
         says.textContent = t("Point removed.");
       } else if (b.dataset.edit === "undo") {
         const all = source.getFeatures();
-        if (all.length) source.removeFeature(all[all.length - 1]);
+        if (all.length) { const f = all[all.length - 1]; source.removeFeature(f); undone.push(f); }
         says.textContent = t("Undone. Drawings on the map: {0}.", count());
+        edits();
+      } else if (b.dataset.edit === "redo") {
+        const f = undone.pop();
+        if (f) source.addFeature(f);
+        says.textContent = t("Redone. Drawings on the map: {0}.", count());
         edits();
       } else if (b.dataset.edit === "clear") {
         source.clear();
+        undone.length = 0;
         says.textContent = t("Cleared.");
         edits();
       }

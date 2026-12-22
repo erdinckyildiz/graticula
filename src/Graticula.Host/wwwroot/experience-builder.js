@@ -134,7 +134,8 @@
       // The formats and layouts this server prints; no print service is named, as it is always this server's (INFERRED (bb)).
       case "common/print": return { formatList: [...X.PRINT_FORMATS], defaultFormat: "pdf", commonSetting: { layoutOptions: { titleText: "" }, exportOptions: { dpi: 96 } } };
       // The shapes Studio draws, kept on after each drawing, lengths and areas not said: the survey's common case (format §5.16).
-      case "arcgis/draw": return { drawMode: "continuous", drawingTools: [...X.DRAW_TOOLS], measurementsInfo: { enableMeasurements: false } };
+      // The five shapes and text, as 978 of the survey's 2,156 widgets list them (§5.35 step 13).
+      case "arcgis/draw": return { drawMode: "continuous", arrangement: X.DRAW_ARRANGE.panel, drawingTools: [...X.DRAW_FIRST, "text"], measurementsInfo: { enableMeasurements: false } };
       // Its search is per map, keyed by the map's data source, and written when a layer is chosen (format §5.17).
       // No tool yet: the author adds this server's, each kept with its task's description (format §5.32).
       case "arcgis/analysis": return { toolList: [] };
@@ -1870,11 +1871,13 @@
       }
       if (kind === "arcgis/draw") {
         const o = X.drawOptions(w);
-        const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
+        const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle",
+          freehandPolyline: "Freehand line", freehandPolygon: "Freehand polygon", text: "Text" };
         body += `<fieldset class="xbWhen" aria-describedby="xbDrToolsHint"><legend>${h(t("Shapes"))}</legend>${X.DRAW_TOOLS.map(x =>
             `<label class="xbCheck"><input type="checkbox" data-draw-tool="${x}"${o.tools.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbDrToolsHint">${h(t("At least one shape stays offered."))}</p></fieldset>`
           + `<label class="xbCheck"><input id="xbSetDrKeep" type="checkbox"${o.continuous ? " checked" : ""}> ${h(t("Keep a shape chosen after each drawing"))}</label>`
-          + `<label class="xbCheck"><input id="xbSetDrMeasure" type="checkbox"${o.measure ? " checked" : ""}> ${h(t("Say each drawing's length or area"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetDrMeasure" type="checkbox"${o.measure ? " checked" : ""}> ${h(t("Measure each drawing on the map"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetDrToolbar" type="checkbox"${o.toolbar ? " checked" : ""}> ${h(t("Show the tools as a toolbar"))}</label>`
           + `<p class="xbHint">${h(t("What a reader draws stays on their screen for that visit; it is not saved."))}</p>`;
       }
       if (kind === "arcgis/analysis") {
@@ -2197,6 +2200,7 @@
     on("xbSetLcStart", "change", el => { w.config.defaultActivation = el.checked; });
     on("xbSetLcAcc", "change", el => { w.config.highlightInfo = { ...(isObject(w.config.highlightInfo) ? w.config.highlightInfo : {}), showLocationAccuracy: el.checked }; });
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });
+    on("xbSetDrToolbar", "change", el => { w.config.arrangement = el.checked ? X.DRAW_ARRANGE.toolbar : X.DRAW_ARRANGE.panel; });
     on("xbSetDrMeasure", "change", el => { w.config.measurementsInfo = { ...(isObject(w.config.measurementsInfo) ? w.config.measurementsInfo : {}), enableMeasurements: el.checked }; });
     // One shape stays chosen: a Draw with none would offer nothing.
     for (const box of $("xbSettings").querySelectorAll("[data-draw-tool]")) box.addEventListener("change", () => {

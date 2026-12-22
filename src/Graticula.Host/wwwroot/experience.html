@@ -289,9 +289,12 @@
   /* The dashboard's button:hover turns text to the accent's ink, which on a filled accent button reads as nothing. */
   /* --on-primary, not --white: the dark theme remaps --white to its navy, which on the filled button is 3.3:1 (ux review
      1 of the calendar, the Apply button; the rest of the list carried the same fault). */
-  :is(.xbRpMake:not([aria-disabled="true"]), .xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply):hover:not(:disabled) {
+  :is(.xbRpMake:not([aria-disabled="true"]), .xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply,
+      .xbFilterButton[aria-pressed="true"], .xbQTools button[aria-pressed="true"], .xbConv button[aria-pressed="true"], .xbSwipe button[aria-pressed="true"],
+      .xbLoc button[aria-pressed="true"], .xbNear button[aria-pressed="true"]):hover:not(:disabled) {
     color: var(--on-primary, #fff); }
   .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
+  .xbPMore .xbFieldError { flex-basis: 100%; margin: 0; color: var(--danger, #a5342a); font-size: 13px; }
   .xbPHead { margin: 8px 0 0; font-size: 1rem; }
   .xbPResults { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
   .xbPrint :is(button, input, select, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -304,6 +307,16 @@
   .xbDraw button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDraw button[aria-pressed="true"]:hover:not(:disabled) { color: var(--white, #fff); }
   .xbDrawSays { margin: 0; color: var(--dark-800); }
+  .xbDrawText, .xbDrawStyle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; }
+  .xbDrawText[hidden] { display: none; }
+  .xbDrawText input { font: inherit; min-height: 34px; box-sizing: border-box; min-inline-size: 12em; flex: 1; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
+  .xbDrawText input[aria-invalid="true"] { border-color: var(--danger, #b3261e); box-shadow: inset 0 0 0 1px var(--danger, #b3261e); }
+  .xbDrawUnit { display: inline-flex; align-items: center; gap: 6px; }
+  .xbDrawUnit select { font: inherit; min-height: 34px; }
+  /* A Toolbar (`arrangement`, 562 of 2,156): the tools, the style and the edits in one row that wraps, without the panel's padding. */
+  .xbDrawToolbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; }
+  .xbDrawToolbar .xbDrawSays { flex-basis: 100%; font-size: 13px; }
+  @media (pointer:coarse) { .xbDraw button, .xbDrawText input, .xbDrawUnit select { min-height: 44px; } }
   .xbDraw button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   @media (forced-colors: active) { .xbDraw button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 2px solid Highlight; } }
   @media (max-width: 599px) { .xbDraw button { min-height: 44px; } }
@@ -782,7 +795,14 @@
   .xbFilterButton { font: inherit; align-self: flex-start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbFilterButton[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbFilterButton:disabled { cursor: default; opacity: .7; }
-  .xbFilterInline { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  /* Side by side, 20 px between filters, so a name is not read as the next switch's (fifth ux review). */
+  .xbFilterInline { flex-direction: row; flex-wrap: wrap; align-items: flex-start; column-gap: 20px; }
+  /* A box the author sized smaller than its filters shows a shade at the edge that has more beyond it: the shades
+     scroll with the content and the covers stay, so each shows only while there is more that way. */
+  .xbFilter { background: linear-gradient(var(--light, #fff) 30%, transparent) center top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--light, #fff) 70%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(0,0,0,.18), transparent) center top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(0,0,0,.18), transparent) center bottom / 100% 10px no-repeat scroll; }
   /* Side by side, a filter that asks takes the whole line, so its answer box does not push the others into a ragged
      third row (fourth ux review). */
   .xbFilterInline .xbFilterItem:has(.xbFilterAsks) { flex-basis: 100%; }

@@ -2299,20 +2299,92 @@
     return layer && layer.type === "closest" ? sorted.slice(0, 1) : sorted;
   }
 
-  /** The drawing tools Studio draws with, in the order Portal lists them (format §5.16); `text` is not one yet. */
-  const DRAW_TOOLS = Object.freeze(["point", "polyline", "polygon", "rectangle", "circle"]);
+  /**
+   * The drawing tools Studio draws with, in the order Portal lists them (format §5.16). The first five are what a
+   * widget listing none of them offers, as before freehand and text were drawn.
+   */
+  const DRAW_TOOLS = Object.freeze(["point", "polyline", "polygon", "rectangle", "circle", "freehandPolyline", "freehandPolygon", "text"]);
+  const DRAW_FIRST = Object.freeze(DRAW_TOOLS.slice(0, 5));
+  // A Draw's `arrangement` values. Capitalised here rather than written so, because the page's word list would take a
+  // written "Toolbar" for a word to translate, and these are values compared, never shown.
+  const DRAW_ARRANGE = Object.freeze(Object.fromEntries(["panel", "toolbar"].map(k => [k, k.charAt(0).toUpperCase() + k.slice(1)])));
 
   /**
-   * A Draw's choices (format §5.16): the tools it lists that Studio has, every one when it lists none of them; whether
-   * a tool stays on after a drawing — `continuous`, the only mode the survey showed, and any other read as one drawing
-   * at a time (INFERRED (cc)); and whether each drawing's length or area is said.
+   * The units a drawing's measurement may be given in, by its kind, in the order offered (`measurementsUnitsInfos`'
+   * `value`s, format §5.16): a point's place in decimal degrees or degrees, minutes and seconds, a line's length, an
+   * area's size. The names are the ones dashboard-core's LENGTH_UNITS and AREA_UNITS take.
+   */
+  const DRAW_UNITS = Object.freeze({
+    Point: ["dd", "dms"],
+    Polyline: ["meters", "kilometers", "feet", "yards", "miles", "nautical-miles"],
+    Polygon: ["square-meters", "square-kilometers", "hectares", "acres", "square-feet", "square-yards", "square-miles"],
+  });
+
+  /** An Experience Builder colour, [r, g, b, a] with a from 0 to 1, as CSS; `fallback` where it is not one. */
+  function rgbaCss(v, fallback) {
+    if (!Array.isArray(v) || v.length < 3 || !v.slice(0, 3).every(n => Number.isFinite(Number(n)))) return fallback;
+    const [r, g, b] = v.slice(0, 3).map(n => Math.max(0, Math.min(255, Math.round(Number(n)))));
+    const a = Number.isFinite(Number(v[3])) ? Math.max(0, Math.min(1, Number(v[3]))) : 1;
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  /**
+   * A Draw's choices (format §5.16): the tools it lists that Studio has, the first five when it lists none of them;
+   * whether a tool stays on after a drawing — `continuous`, the only mode the survey showed, and any other read as one
+   * drawing at a time (INFERRED (cc)); whether each drawing is measured, in which units and to how many decimals, and
+   * how its label is drawn on the map (`measurementsInfo`); and whether the tools are a `Toolbar` rather than a panel.
+   * A kind's units are the ones the widget switches on (`activated`, or `actived` as 4,452 entries spell it), the
+   * first of them chosen; none switched on, a length or an area takes the metric unit its size suits, and a point its
+   * degrees. The decimals not given are 5 for a point and 3 for a line and an area, as 1,806 of 2,156 widgets set them.
    */
   function drawOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const listed = (Array.isArray(c.drawingTools) ? c.drawingTools : []).map(String).filter(x => DRAW_TOOLS.includes(x));
-    return { tools: listed.length ? DRAW_TOOLS.filter(x => listed.includes(x)) : [...DRAW_TOOLS],
+    const mi = isObject(c.measurementsInfo) ? c.measurementsInfo : {};
+    const dp = isObject(mi.decimalPlaces) ? mi.decimalPlaces : {};
+    const places = (v, dflt) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 10 ? n : dflt; };
+    const units = { Point: [], Polyline: [], Polygon: [] };
+    for (const u of Array.isArray(c.measurementsUnitsInfos) ? c.measurementsUnitsInfos : []) {
+      if (!isObject(u) || !DRAW_UNITS[u.type]) continue;
+      const on = u.activated !== undefined ? u.activated === true : u.actived === true;
+      const value = String(u.value || "");
+      if (on && DRAW_UNITS[u.type].includes(value) && !units[u.type].includes(value)) units[u.type].push(value);
+    }
+    const size = Number(mi.fontsSize), halo = Number(mi.haloSize);
+    return { tools: listed.length ? DRAW_TOOLS.filter(x => listed.includes(x)) : [...DRAW_FIRST],
       continuous: c.drawMode === undefined || c.drawMode === "continuous",
-      measure: isObject(c.measurementsInfo) && c.measurementsInfo.enableMeasurements === true };
+      measure: mi.enableMeasurements === true,
+      units,
+      decimals: { point: places(dp.point, 5), line: places(dp.line, 3), area: places(dp.area, 3) },
+      label: { size: Number.isFinite(size) && size >= 6 && size <= 48 ? size : 12, colour: rgbaCss(mi.fontsColor, "rgba(0,0,0,1)"),
+        halo: rgbaCss(mi.haloColor, "rgba(255,255,255,1)"), haloSize: Number.isFinite(halo) && halo >= 0 && halo <= 10 ? halo : 2 },
+      toolbar: c.arrangement === DRAW_ARRANGE.toolbar };
+  }
+
+  /**
+   * A point's place in the unit a Draw measures it in: decimal degrees as `41.01234° N, 28.97654° E`, or degrees,
+   * minutes and seconds as `41° 0′ 44.4″ N, 28° 58′ 35.5″ E` with at most two decimals of a second. The hemisphere
+   * letters are left for the page to translate as words are.
+   */
+  function drawPointText(lonLat, unit, decimals, locale) {
+    const [lon, lat] = Array.isArray(lonLat) ? lonLat.map(Number) : [NaN, NaN];
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return "";
+    const d = Number.isInteger(decimals) && decimals >= 0 && decimals <= 10 ? decimals : 5;
+    const side = (v, pos, neg) => (v < 0 ? neg : pos);
+    if (unit === "dms") {
+      const digits = Math.min(2, d);
+      const dms = v => {
+        const a = Math.abs(v);
+        let deg = Math.floor(a), min = Math.floor((a - deg) * 60);
+        let sec = Number(((a - deg - min / 60) * 3600).toFixed(digits));
+        if (sec >= 60) { sec = 0; min += 1; }
+        if (min >= 60) { min = 0; deg += 1; }
+        return `${deg.toLocaleString(locale)}° ${min.toLocaleString(locale)}′ ${sec.toLocaleString(locale, { maximumFractionDigits: digits })}″`;
+      };
+      return `${dms(lat)} ${side(lat, "N", "S")}, ${dms(lon)} ${side(lon, "E", "W")}`;
+    }
+    const f = v => Math.abs(v).toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+    return `${f(lat)}° ${side(lat, "N", "S")}, ${f(lon)}° ${side(lon, "E", "W")}`;
   }
 
   /** The page layouts and file formats this server's print service writes (PrintEndpoints, ADR-265). */
@@ -3503,7 +3575,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, drawPointText, rgbaCss, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

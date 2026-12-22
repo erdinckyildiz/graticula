@@ -606,10 +606,30 @@ test("what a print draws is written as Export Web Map takes it", () => {
 });
 
 test("a Draw offers the tools it lists that Studio has, in Portal's order, and keeps a tool on only in continuous mode", () => {
-  assert.deepEqual(X.drawOptions({ config: { drawingTools: ["circle", "text", "point"], drawMode: "continuous", measurementsInfo: { enableMeasurements: true } } }),
-    { tools: ["point", "circle"], continuous: true, measure: true });
-  assert.deepEqual(X.drawOptions({ config: { drawingTools: ["text"], drawMode: "single" } }), { tools: [...X.DRAW_TOOLS], continuous: false, measure: false });
-  assert.deepEqual(X.drawOptions({}), { tools: [...X.DRAW_TOOLS], continuous: true, measure: false });
+  const pick = o => ({ tools: o.tools, continuous: o.continuous, measure: o.measure });
+  assert.deepEqual(pick(X.drawOptions({ config: { drawingTools: ["circle", "text", "point", "freehandPolygon"], drawMode: "continuous", measurementsInfo: { enableMeasurements: true } } })),
+    { tools: ["point", "circle", "freehandPolygon", "text"], continuous: true, measure: true });
+  assert.deepEqual(pick(X.drawOptions({ config: { drawingTools: ["mesh"], drawMode: "single" } })), { tools: [...X.DRAW_FIRST], continuous: false, measure: false });
+  assert.deepEqual(pick(X.drawOptions({})), { tools: [...X.DRAW_FIRST], continuous: true, measure: false });
+});
+
+test("a Draw's measurements: the units it switches on, its decimals, its label, and whether it is a toolbar", () => {
+  const o = X.drawOptions({ config: { arrangement: "Toolbar", measurementsInfo: { enableMeasurements: true, decimalPlaces: { point: 4, line: 1, area: 2 },
+    fontsColor: [10, 20, 30, 0.5], fontsSize: 14, haloColor: [255, 255, 255, 1], haloSize: 3 },
+    measurementsUnitsInfos: [{ type: "Polyline", value: "miles", activated: true }, { type: "Polyline", value: "meters", activated: false, actived: true },
+      { type: "Polygon", value: "acres", actived: true }, { type: "Polygon", value: "furlongs", actived: true }, { type: "Point", value: "dms", activated: true }] } });
+  assert.deepEqual(o.units, { Point: ["dms"], Polyline: ["miles"], Polygon: ["acres"] }, "activated wins over actived; an unknown unit is left out");
+  assert.deepEqual(o.decimals, { point: 4, line: 1, area: 2 });
+  assert.deepEqual(o.label, { size: 14, colour: "rgba(10,20,30,0.5)", halo: "rgba(255,255,255,1)", haloSize: 3 });
+  assert.equal(o.toolbar, true);
+  const plain = X.drawOptions({ config: {} });
+  assert.deepEqual([plain.decimals, plain.toolbar, plain.label.size], [{ point: 5, line: 3, area: 3 }, false, 12], "the survey's usual decimals");
+  assert.equal(X.drawPointText([28.976543, 41.012345], "dd", 3, "en"), "41.012° N, 28.977° E");
+  assert.equal(X.drawPointText([-0.5, -33.5], "dms", 5, "en"), "33° 30′ 0″ S, 0° 30′ 0″ W");
+  assert.equal(X.drawPointText([28.9999999, 41], "dms", 1, "en"), "41° 0′ 0″ N, 29° 0′ 0″ E", "a second rounded to 60 carries");
+  const D = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "dashboard-core.js"));
+  assert.equal(D.measureText("length", 1234.5678, "kilometers", "en", 1), "1.2 km");
+  assert.equal(D.measureText("area", 20000, "hectares", "en", 3), "2 ha");
 });
 
 test("a template named as one of the server's layouts is the server's, said in the reader's language; another name is the author's", () => {

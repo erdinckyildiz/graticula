@@ -2808,8 +2808,11 @@
     "square-yards": ["yd²", 0.83612736, 0], "square-miles": ["mi²", 2589988.110336, 2],
   };
 
-  /** A length in metres or an area in square metres, said in a unit, as 1.25 km. An unknown unit is `metric`. */
-  function measureText(kind, value, unit, locale) {
+  /**
+   * A length in metres or an area in square metres, said in a unit, as 1.25 km. An unknown unit is `metric`.
+   * `decimals`, where a widget chose them, is the most shown; else the unit's own.
+   */
+  function measureText(kind, value, unit, locale, decimals) {
     const area = kind === "area";
     const table = area ? AREA_UNITS : LENGTH_UNITS;
     let u = table[unit] ? unit : null;
@@ -2820,7 +2823,9 @@
     }
     const [symbol, size, digits] = table[u];
     const n = Number(value) / size;
-    return `${(Number.isFinite(n) ? n : 0).toLocaleString(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits && n < 100 ? digits : 0 })} ${symbol}`;
+    const chosen = Number.isInteger(decimals) && decimals >= 0 && decimals <= 10;
+    const options = chosen ? { maximumFractionDigits: decimals } : { maximumFractionDigits: digits, minimumFractionDigits: digits && n < 100 ? digits : 0 };
+    return `${(Number.isFinite(n) ? n : 0).toLocaleString(locale, options)} ${symbol}`;
   }
 
   /** A file name from a widget's name: letters, digits, spaces, dashes and underscores, never empty. */

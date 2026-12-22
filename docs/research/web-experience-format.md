@@ -459,6 +459,20 @@ listed `point`, `polyline`, `polygon`, `rectangle` and `circle` in all three and
 `measurementsInfo` is `{ enableMeasurements, decimalPlaces: { point, line, area }, fontsColor, fontsSize, haloColor,
 haloSize }`; `drawOptions` (one) carries the sketch's tooltip, snapping, grid, guide and import/export switches.
 
+*Survey of 2026-12-22* (the 10,002 public items): 2,156 Draw widgets, every one `drawMode: continuous`.
+`drawingTools` lists six tools in 978 (the five shapes and `text`), five in 800 and eight in 273; `text` is in 1,323,
+`freehandPolyline` in 293 and `freehandPolygon` in 303. `arrangement` is `Panel` in 1,594 and `Toolbar` in 562.
+`measurementsInfo.enableMeasurements` is true in 1,138. `decimalPlaces` is `{ point: 5, line: 3, area: 3 }` in 1,806,
+`{ 2, 2, 2 }` in 118 and other values in the rest; the label is black, 12 px, with a 2 px white halo in 1,964.
+`measurementsUnitsInfos` is a list of `{ type: Point | Polyline | Polygon, value, label, note, activated }` — the
+switch spelled `actived` in 4,452 entries, `activated` in 2,769 and both in 468. The values are `dd` and `dms` for a
+point; `meters`, `kilometers`, `feet`, `yards`, `miles` and `nautical-miles` for a line; `square-meters`,
+`square-kilometers`, `hectares`, `acres`, `square-feet`, `square-yards` and `square-miles` for an area. 1,562
+widgets switch none on. `drawOptions` (995) holds `snappingMode` (`Flexible` 915, `Prescriptive` 80), the sketch's
+`tooltipEnabled`, `gridEnabled`, `geometryGuidesEnabled`, `featureToFeatureEnabled` and `segmentLabelEnabled` with a
+`default…` twin of each, `defaultSnappingLayers`, and `enableExport` (130 true) and `enableImport` (82 true).
+`drawingElevationMode3D` is `on-the-ground` in 2,117; `layerListMode` is `hide` in 1,444 and `show` in 352.
+
 ### 5.17 Near Me (`arcgis/near-me`)
 
 134 in the public survey, 121 distinct configurations; it follows a map (118) and names its layers' data sources
