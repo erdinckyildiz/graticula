@@ -1163,16 +1163,16 @@ read in §4, and grows as each widget is built.
     are now edited at that size. Where they follow a larger layout the canvas says so and nothing moves, and the
     settings offer *Give this size its own layout*, a copy of the one followed; *Follow the larger layout again*
     removes it, and every widget placed only there. Remove at this size works inside as on the page, and Back returns
-    to the size the page was shown at. **Not done:** a controller's widgets at a size of their own (3,988 controller
-    layouts have a phone one; Studio edits and draws its list once), and *Put back at this size* inside a container (on
-    the page only).
+    to the size the page was shown at. **Not done:** ~~a controller's widgets at a size of their own (3,988 controller
+    layouts have a phone one; Studio edits and draws its list once)~~ *(step 20)*, and ~~*Put back at this size* inside
+    a container (on the page only)~~ *(step 21)*.
 
     **Step 18, built 2026-12-22 — a window's size on a phone.** 1,658 of the survey's 5,033 windows have a phone size
     (`sizeMode.SMALL`) and 810 a medium one. A window opened in the builder at a medium or phone size is now drawn at
     the size it takes there, and its width and height are those of that size. Where it takes a larger size's, the two
     fields are disabled and say so, and *Give this size its own window size* copies that size for the author to
-    change; *Follow the larger size again* removes it. The reader already drew each size. **Not done:** a window's
-    layout at a size of its own (1,655 have a phone one), which the builder edits at the large size only.
+    change; *Follow the larger size again* removes it. The reader already drew each size. **Not done:** ~~a window's
+    layout at a size of its own (1,655 have a phone one), which the builder edits at the large size only~~ *(step 19)*.
 
     **The ninth ux round** passed Directions and the builder's sizes inside containers, and sent step 18 back. The
     phone canvas drew a 600 px window at 600 px, while the reader opens a window no wider than 96 % of the screen, so
@@ -1191,6 +1191,30 @@ read in §4, and grows as each widget is built.
     left in English in every language: the catalogue's extractor reads a sentence that begins with a value and a
     colon as code, so it now begins with the window's name. A refused field is marked by its border as well as by
     its message.
+
+    **Step 19, built 2026-12-22 — a window's widgets at a size of their own.** 1,655 of the survey's 5,033 windows
+    have a phone layout (`layout.SMALL`) of their own. The reader drew it already; the builder edited a window's
+    widgets at the large size only. A window opened at a medium or phone size is now edited at that size: where it
+    follows the larger layout the canvas says so and nothing moves, and its settings offer *Give this size its own
+    layout*, a copy of the one followed, beside the window's own size. *Remove at this size*, *Put back at this size*
+    and *Follow the larger layout again* work in a window as on the page. A page, a window and a container's slot
+    each hold the same `{ LARGE, MEDIUM, SMALL }` map of layouts, so the four things done with it — give a size its
+    own, follow again, what a size lacks, put it back — are written once for any of the three, and the page's and the
+    container's own functions call them.
+
+    **Step 20, built 2026-12-22 — a controller's widgets at a size of their own.** 3,988 of the survey's controller
+    layouts have a phone one, which the reader read and the builder did not: a controller was always opened at the
+    large size. It is opened at the size the page is edited at now, as any container is (step 17), and the size bar
+    keeps it open. Its list follows the larger one until it is given its own; then a widget can be left off the phone's
+    list, and put back. The order set with *Move up* and *Move down* at the large size is set in every size's list; at
+    a size with a list of its own it is that list's alone *(INFERRED (llll): a phone that lists fewer widgets is one
+    whose order the author is setting apart)*.
+
+    **Step 21, built 2026-12-22 — Put back inside a container.** A container's contents at a size with a layout of
+    their own now list in its settings what a larger layout shows and this one does not, and *Put back at this size*
+    places it as on the page: where it was when both layouts are free-form, otherwise where the layout puts what is
+    added — at the end of a row, a column or a controller's list *(INFERRED (mmmm): the end, not the place it had in
+    the larger list)*.
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:
@@ -1520,7 +1544,7 @@ is held at runtime on the server, and no migration.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
   widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
-  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget), for the owner's
+  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes), for the owner's
   confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the

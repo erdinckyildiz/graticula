@@ -6647,7 +6647,7 @@
         main.classList.add("xbCtlHeld");
         const list = document.createElement("ol");
         list.className = "xbCtlList";
-        for (const id of X.controllerWidgets(m, holder)) {
+        for (const id of X.controllerWidgets(m, holder, state.held.size || "LARGE")) {
           const kind = X.kindOf(m.widgets[id].uri);
           const li = document.createElement("li");
           const frame = document.createElement("div");
@@ -6698,7 +6698,7 @@
       main.style.height = size.height;
       main.dataset.window = state.window;
       main.setAttribute("aria-label", D.stripTags(editing.label || "") || t("Window"));
-      main.appendChild(drawLayout(X.layoutFor(editing.layout, "LARGE"), document.createElement("div")));
+      main.appendChild(drawLayout(X.layoutFor(editing.layout, state.editSize || "LARGE"), document.createElement("div")));
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
       return;

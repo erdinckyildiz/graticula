@@ -383,6 +383,51 @@ test("what a container holds gets a layout of its own at a size, and follows the
   assert.deepEqual(X.followWidgetLayout(raw, "row", "DEFAULT", "LARGE"), [], "the large layout is never removed");
 });
 
+test("a window gets a layout of its own at a size, puts back what it lacks, and follows again (step 19)", () => {
+  const raw = X.blank();
+  const id = X.addDialog(raw, "Window 1");
+  const large = raw.dialogs[id].layout.LARGE;
+  raw.widgets.a = { id: "a", uri: "widgets/common/text/" };
+  raw.widgets.b = { id: "b", uri: "widgets/common/text/" };
+  raw.layouts[large].content = { 0: { type: "WIDGET", widgetId: "a", bbox: { left: "0%", top: "0%", width: "50%", height: "50%" } },
+    1: { type: "WIDGET", widgetId: "b", bbox: { left: "50%", top: "0%", width: "50%", height: "50%" } } };
+  raw.layouts[large].order = ["0", "1"];
+  assert.equal(X.dialogLayoutFollows(raw.dialogs[id], "SMALL"), true);
+  assert.equal(X.dialogLayoutFollows(raw.dialogs[id], "LARGE"), false);
+  assert.equal(X.ownDialogLayout(raw, "nope", "SMALL"), null);
+  const small = X.ownDialogLayout(raw, id, "SMALL");
+  assert.equal(raw.dialogs[id].layout.SMALL, small);
+  assert.deepEqual(raw.layouts[small], raw.layouts[large], "a copy of the large one");
+  assert.equal(X.dialogLayoutFollows(raw.dialogs[id], "SMALL"), false);
+  assert.equal(X.layoutFor(raw.dialogs[id].layout, "SMALL"), small, "the reader draws it on a phone");
+  assert.equal(X.layoutFor(raw.dialogs[id].layout, "MEDIUM"), large, "a medium screen still follows the large");
+  X.removeFromLayout(raw.layouts[small], "b");
+  assert.deepEqual(X.missingIn(raw, raw.dialogs[id].layout, "SMALL"), [{ id: "b", from: large }]);
+  const key = X.putBackIn(raw, raw.dialogs[id].layout, "SMALL", "b");
+  assert.deepEqual(raw.layouts[small].content[key].bbox, { left: "50%", top: "0%", width: "50%", height: "50%" });
+  raw.widgets.c = { id: "c", uri: "widgets/common/text/" };
+  raw.layouts[small].content.z = { type: "WIDGET", widgetId: "c" };
+  assert.deepEqual(X.followDialogLayout(raw, id, "SMALL"), ["c"], "what was only on the phone goes");
+  assert.equal(raw.dialogs[id].layout.SMALL, undefined);
+  assert.ok(raw.widgets.a && raw.widgets.b);
+  assert.deepEqual(X.followDialogLayout(raw, id, "LARGE"), [], "the large layout is never removed");
+});
+
+test("a container puts back at a size what its larger layout shows (step 21)", () => {
+  const raw = X.blank();
+  raw.widgets.col = { id: "col", uri: "widgets/layout/column/", layouts: { DEFAULT: { LARGE: "layout_9" } } };
+  raw.widgets.a = { id: "a", uri: "widgets/common/text/" };
+  raw.widgets.b = { id: "b", uri: "widgets/common/text/" };
+  raw.layouts.layout_9 = { type: "COLUMN", content: { 0: { type: "WIDGET", widgetId: "a" }, 1: { type: "WIDGET", widgetId: "b" } }, order: ["0", "1"] };
+  const small = X.ownWidgetLayout(raw, "col", "DEFAULT", "SMALL");
+  X.removeFromLayout(raw.layouts[small], "a");
+  const sizes = raw.widgets.col.layouts.DEFAULT;
+  assert.deepEqual(X.missingIn(raw, sizes, "SMALL"), [{ id: "a", from: "layout_9" }]);
+  assert.ok(X.putBackIn(raw, sizes, "SMALL", "a"), "a column puts it where it puts what is added");
+  assert.deepEqual(X.missingIn(raw, sizes, "SMALL"), []);
+  assert.ok(X.elements(raw.layouts[small]).some(el => el.widgetId === "a"));
+});
+
 test("a widget is removed at one size and put back there, where it was at the size it came from", () => {
   const raw = X.blank();
   raw.widgets.widget_0 = { id: "widget_0", uri: "widgets/common/text/" };

@@ -3278,44 +3278,18 @@
    */
   function ownLayout(raw, pageId, size) {
     const p = raw.pages && raw.pages[pageId];
-    if (!isObject(p) || !SIZES.includes(size)) return null;
+    if (!isObject(p)) return null;
     p.layout = isObject(p.layout) ? p.layout : {};
-    if (p.layout[size]) return p.layout[size];
-    const from = layoutFor(p.layout, size);
-    const source = from && raw.layouts[from];
-    const id = nextId(raw.layouts, "layout");
-    raw.layouts[id] = source ? JSON.parse(JSON.stringify(source)) : { type: "FIXED", content: {}, order: [] };
-    p.layout[size] = id;
-    return id;
+    return ownIn(raw, p.layout, size);
   }
 
   /**
-   * A size made to follow the larger one again: its own layout gone, and every widget that was placed only there with
-   * it. The large layout is never removed. Returns the ids of the widgets removed.
+   * A layout of its own at a size, for whatever holds a `{ LARGE, MEDIUM, SMALL }` map of layout ids — a page, a
+   * window, a container's slot (ADR-361 §5.35 step 19): a copy of the layout the size follows now. Returns its id, or
+   * the one it already had.
    */
-  function followLayout(raw, pageId, size) {
-    const p = raw.pages && raw.pages[pageId];
-    if (!isObject(p) || !isObject(p.layout) || size === "LARGE" || !p.layout[size]) return [];
-    const id = p.layout[size];
-    const held = Object.values((raw.layouts[id] || {}).content || {}).map(el => isObject(el) && el.widgetId).filter(Boolean);
-    delete p.layout[size];
-    delete raw.layouts[id];
-    const placed = new Set();
-    for (const l of Object.values(raw.layouts)) for (const el of Object.values((isObject(l) && l.content) || {})) if (isObject(el) && el.widgetId) placed.add(el.widgetId);
-    const gone = held.filter(w => !placed.has(w));
-    for (const w of gone) delete raw.widgets[w];
-    return gone;
-  }
-
-  /**
-   * What a container holds, given a layout of its own at a screen size (ADR-361 §5.35 step 17): a copy of the layout
-   * that size follows now. 51,559 of the survey's 139,600 container layouts have a phone layout of their own. Returns
-   * its id, or the one it already had.
-   */
-  function ownWidgetLayout(raw, widgetId, slot, size) {
-    const w = raw.widgets && raw.widgets[widgetId];
-    if (!isObject(w) || !isObject(w.layouts) || !isObject(w.layouts[slot]) || !SIZES.includes(size)) return null;
-    const sizes = w.layouts[slot];
+  function ownIn(raw, sizes, size) {
+    if (!isObject(sizes) || !SIZES.includes(size)) return null;
     if (sizes[size]) return sizes[size];
     const from = layoutFor(sizes, size);
     const source = from && raw.layouts[from];
@@ -3326,12 +3300,10 @@
   }
 
   /**
-   * A container's layout at a size made to follow the larger one again: the size's layout gone, and every widget that
-   * was placed only there with it, as `followLayout` does for a page. Returns the ids of the widgets removed.
+   * `ownIn`'s undoing: the size's layout gone, and every widget that was placed only there with it. The large layout is
+   * never removed. Returns the ids of the widgets removed.
    */
-  function followWidgetLayout(raw, widgetId, slot, size) {
-    const w = raw.widgets && raw.widgets[widgetId];
-    const sizes = isObject(w) && isObject(w.layouts) ? w.layouts[slot] : null;
+  function followIn(raw, sizes, size) {
     if (!isObject(sizes) || size === "LARGE" || !sizes[size]) return [];
     const id = sizes[size];
     const held = elements(raw.layouts[id]).map(el => el.widgetId).filter(Boolean);
@@ -3339,9 +3311,55 @@
     delete raw.layouts[id];
     const placed = new Set();
     for (const l of Object.values(raw.layouts)) for (const el of elements(l)) if (el.widgetId) placed.add(el.widgetId);
-    const gone = held.filter(x => !placed.has(x));
-    for (const x of gone) delete raw.widgets[x];
+    const gone = held.filter(w => !placed.has(w));
+    for (const w of gone) delete raw.widgets[w];
     return gone;
+  }
+
+  /** A window's own layout at a size (step 19): 1,655 of the survey's 5,033 windows have a phone one. */
+  function ownDialogLayout(raw, dialogId, size) {
+    const d = raw.dialogs && raw.dialogs[dialogId];
+    if (!isObject(d)) return null;
+    d.layout = isObject(d.layout) ? d.layout : {};
+    return ownIn(raw, d.layout, size);
+  }
+
+  /** A window's layout at a size made to follow the larger one again; the widgets placed only there go with it. */
+  function followDialogLayout(raw, dialogId, size) {
+    const d = raw.dialogs && raw.dialogs[dialogId];
+    return isObject(d) ? followIn(raw, d.layout, size) : [];
+  }
+
+  /** Whether a window's layout at a size is the larger one's it follows. */
+  const dialogLayoutFollows = (dialog, size) => size !== "LARGE" && !(isObject(dialog) && isObject(dialog.layout) && dialog.layout[size]);
+
+  /**
+   * A size made to follow the larger one again: its own layout gone, and every widget that was placed only there with
+   * it. The large layout is never removed. Returns the ids of the widgets removed.
+   */
+  function followLayout(raw, pageId, size) {
+    const p = raw.pages && raw.pages[pageId];
+    return isObject(p) ? followIn(raw, p.layout, size) : [];
+  }
+
+  /**
+   * What a container holds, given a layout of its own at a screen size (ADR-361 §5.35 step 17): a copy of the layout
+   * that size follows now. 51,559 of the survey's 139,600 container layouts have a phone layout of their own. Returns
+   * its id, or the one it already had.
+   */
+  function ownWidgetLayout(raw, widgetId, slot, size) {
+    const w = raw.widgets && raw.widgets[widgetId];
+    if (!isObject(w) || !isObject(w.layouts) || !isObject(w.layouts[slot])) return null;
+    return ownIn(raw, w.layouts[slot], size);
+  }
+
+  /**
+   * A container's layout at a size made to follow the larger one again: the size's layout gone, and every widget that
+   * was placed only there with it, as `followLayout` does for a page. Returns the ids of the widgets removed.
+   */
+  function followWidgetLayout(raw, widgetId, slot, size) {
+    const w = raw.widgets && raw.widgets[widgetId];
+    return isObject(w) && isObject(w.layouts) ? followIn(raw, w.layouts[slot], size) : [];
   }
 
   /**
@@ -3373,7 +3391,13 @@
    */
   function missingAt(raw, pageId, size) {
     const p = raw.pages && raw.pages[pageId];
-    const own = isObject(p) && isObject(p.layout) ? p.layout[size] : null;
+    return isObject(p) ? missingIn(raw, p.layout, size) : [];
+  }
+
+  /** `missingAt` for any holder's `{ LARGE, MEDIUM, SMALL }` map: a page's, a window's, a container slot's. */
+  function missingIn(raw, sizes, size) {
+    const p = { layout: sizes };
+    const own = isObject(sizes) ? sizes[size] : null;
     if (!own || !isObject(raw.layouts[own])) return [];
     const here = new Set(elements(raw.layouts[own]).map(el => el.widgetId || el.sectionId).filter(Boolean));
     const out = [];
@@ -3396,9 +3420,14 @@
    */
   function putBack(raw, pageId, size, id) {
     const p = raw.pages && raw.pages[pageId];
-    const hit = missingAt(raw, pageId, size).find(x => x.id === id);
+    return isObject(p) ? putBackIn(raw, p.layout, size, id) : null;
+  }
+
+  /** `putBack` for any holder's `{ LARGE, MEDIUM, SMALL }` map. */
+  function putBackIn(raw, sizes, size, id) {
+    const hit = missingIn(raw, sizes, size).find(x => x.id === id);
     if (!hit) return null;
-    const layout = raw.layouts[p.layout[size]];
+    const layout = raw.layouts[sizes[size]];
     const source = raw.layouts[hit.from];
     const was = Object.values(source.content || {}).find(el => isObject(el) && (el.widgetId === id || el.sectionId === id));
     const ref = { type: was && was.type ? was.type : raw.sections && raw.sections[id] ? "SECTION" : "WIDGET", ...(raw.sections && raw.sections[id] ? { sectionId: id } : { widgetId: id }) };
@@ -3838,7 +3867,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout,
+    addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
