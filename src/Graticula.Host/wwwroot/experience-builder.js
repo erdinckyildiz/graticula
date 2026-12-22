@@ -1998,7 +1998,7 @@
       }
       for (const input of box.querySelectorAll("[data-bm]")) {
         const i = on.findIndex(e => e.id === input.dataset.bm);
-        if (i >= 0) input.setAttribute("aria-description", authored(t("{0} of {1}", "{0}", "{1}")).replace("{0}", String(i + 1)).replace("{1}", String(on.length)));
+        if (i >= 0) input.setAttribute("aria-description", authored(t("Position {0} of {1}", "{0}", "{1}")).replace("{0}", String(i + 1)).replace("{1}", String(on.length)));
       }
     };
     draw();

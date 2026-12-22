@@ -4716,7 +4716,7 @@
         add.dataset.label = label;
         const shown = on => {
           add.textContent = on ? t("Added to the map") : t("Add");
-          add.setAttribute("aria-label", on ? t("{0} is added", label) : t("Add {0}", label));
+          add.setAttribute("aria-label", on ? t("{0} is added to the map", label) : t("Add {0}", label));
           if (on) add.setAttribute("aria-disabled", "true"); else add.removeAttribute("aria-disabled");
         };
         shown(isOn());
