@@ -954,7 +954,14 @@
         label: str(q.attributeFilterLabel), desc: str(q.attributeFilterDesc), fixed: str(expr.sql).trim(),
         join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
         title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [],
-        sort: querySort(q.sortOptions), spatial: querySpatial(q) };
+        sort: querySort(q.sortOptions), spatial: querySpatial(q),
+        // How its results are shown (format §5.14): each with every field open (`resultExpandByDefault` true, 429), or
+        // closed until asked (false, 72), or as before with three (unset, 1,426); the fields chosen or the pop-up's
+        // (`resultFieldsType: PopupSetting`, 95); one chosen at a time or several (`resultSelectMode: Multiple`, 116);
+        // and whether they may be downloaded (`allowExport`).
+        expand: q.resultExpandByDefault === true ? true : q.resultExpandByDefault === false ? false : null,
+        popupFields: /^PopupSetting$/.test(String(q.resultFieldsType || "")), multiple: /^Multiple$/.test(String(q.resultSelectMode || "")),
+        exportable: q.allowExport === true };
     }).filter(Boolean);
   }
 
@@ -978,18 +985,45 @@
    * there is no filter, or nothing to choose.
    */
   function querySpatial(q) {
-    if (!isObject(q) || q.useSpatialFilter !== true) return null;
+    // Off only where it says so: 339 queries of the survey name their filter types and write no `useSpatialFilter` at
+    // all, as Experience Builder's later versions do (INFERRED (tttt)).
+    if (!isObject(q) || q.useSpatialFilter === false) return null;
     const types = Array.isArray(q.spatialFilterTypes) ? q.spatialFilterTypes : [];
     const named = (Array.isArray(q.spatialInteractiveCreateToolTypes) ? q.spatialInteractiveCreateToolTypes : []).filter(x => QUERY_SHAPES.includes(x));
     const shapes = types.some(x => /^InteractiveDrawMode$/.test(x)) ? (named.length ? QUERY_SHAPES.filter(x => named.includes(x)) : QUERY_SHAPES.slice()) : [];
     const extent = types.some(x => /^CurrentMapExtent$/.test(x)); // regular expressions: tools/i18n.py reads no name of code
-    if (!extent && !shapes.length) return null;
+    const relation = queryRelation(q);
+    if (!extent && !shapes.length && !relation) return null;
     const unit = BUFFER_UNITS[q.spatialInteractiveBufferUnit] ? q.spatialInteractiveBufferUnit : "Meters";
     const distance = Number(q.spatialInteractiveBufferDistance);
     const relations = (Array.isArray(q.spatialRelations) ? q.spatialRelations : []).map(r => String(r).toLowerCase());
-    return { extent, shapes, within: relations.length > 0 && relations.every(r => r === "within"),
+    return { extent, shapes, within: relations.length > 0 && relations.every(r => r === "within"), relation,
       buffer: q.spatialInteractiveEnableBuffer === true ? { distance: Number.isFinite(distance) && distance > 0 ? distance : 0, unit } : null,
       maps: Array.isArray(q.spatialMapWidgetIds) ? q.spatialMapWidgetIds.filter(x => typeof x === "string") : [] };
+  }
+
+
+  /**
+   * A query's filter by what is selected in other layers (`spatialRelationUseDataSources`, 127 of the survey's 1,927
+   * queries): the layers whose selection is the shapes (their data sources, without the `selection` view), the
+   * relationships offered (`spatialRelations`; intersects where it names none), and a distance around the shapes
+   * (`spatialRelationEnableBuffer`). Null where it names no layer.
+   */
+  function queryRelation(q) {
+    const uses = (Array.isArray(q && q.spatialRelationUseDataSources) ? q.spatialRelationUseDataSources : []).filter(isObject)
+      .map(u => ({ dataSourceId: String(u.mainDataSourceId || String(u.dataSourceId || "").replace(/-selection$/, "")), mainDataSourceId: String(u.mainDataSourceId || ""),
+        rootDataSourceId: u.rootDataSourceId ? String(u.rootDataSourceId) : undefined }))
+      .filter(u => u.dataSourceId);
+    if (!uses.length) return null;
+    // A relationship as the query writes it (`envelope-intersects`) by the Select widget's name for it
+    // (`EnvelopeIntersects`), in the order Portal's builder lists them, which is SELECT_RELS's.
+    const order = Object.keys(SELECT_RELS);
+    const byName = Object.fromEntries(order.map(k => [k.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), k]));
+    const named = (Array.isArray(q.spatialRelations) ? q.spatialRelations : []).map(r => byName[String(r).toLowerCase()]).filter(Boolean);
+    const rels = (named.length ? order.filter(r => named.includes(r)) : order.slice(0, 1)).map(key => ({ key, rel: SELECT_RELS[key] }));
+    const unit = BUFFER_UNITS[q.spatialRelationBufferUnit] ? q.spatialRelationBufferUnit : "Meters";
+    const distance = Number(q.spatialRelationBufferDistance);
+    return { uses, rels, buffer: q.spatialRelationEnableBuffer === true ? { distance: Number.isFinite(distance) && distance > 0 ? distance : 0, unit } : null };
   }
 
   /** A buffer distance in a unit, as the query REST call's `distance` and `units`. */
@@ -1562,8 +1596,10 @@
     // In the last or next so many units, from the reader's now (format §5.3: days, weeks, months, years, hours, minutes).
     if (/_IN_THE_(LAST|NEXT)$/.test(op)) {
       const a = isObject(answer) && !Array.isArray(answer) ? answer : null;
-      const amount = a ? Number(a.amount) : NaN;
-      if (!Number.isFinite(amount) || amount < 0) return "";
+      // An empty amount is no answer, as an empty answer is elsewhere, and so is 0: "in the last 0 days" would match
+      // nothing, which no reader who has not typed a number means (ux review 20).
+      const amount = a && a.amount !== null && a.amount !== undefined && String(a.amount).trim() !== "" ? Number(a.amount) : NaN;
+      if (!Number.isFinite(amount) || amount <= 0) return "";
       const unit = String(a.unit || "DAY").toUpperCase();
       const back = op.includes("_LAST") ? -1 : 1;
       const at = new Date(now.getTime());
@@ -2592,7 +2628,33 @@
   }
 
   /**
-   * A Draw's choices (format §5.16): the tools it lists that Studio has, the first five when it lists none of them;
+   * A number as a reader typed it, in the page's language (`locale`): where both marks are, the last is the decimal
+   * one; a mark written more than once between threes of digits is grouping ("1,000,000" in either language); one mark
+   * is the language's decimal mark, or grouping where it is the other mark before three digits ("1,250" in English,
+   * "1.250" in Turkish), else a decimal mark still, as a reader who types "12,5" means. Arabic-Indic and Persian
+   * digits are digits, and their decimal and grouping signs are marks. Digits with at most one decimal point and
+   * nothing else: Number() would also take "0x10" as 16 and "1e3" as 1000, which no reader means. `value` is NaN for
+   * what is not a number; `reread` says whether a mark that could have been read the other way was (ux reviews 16–20;
+   * moved here from the builder so a Query, a Filter and a Select read numbers as the builder does).
+   */
+  function typedNumber(text, locale) {
+    let v = String(text == null ? "" : text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "")
+      .replace(/[\u0660-\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, ch => String(ch.charCodeAt(0) - 0x06F0));
+    let dec = null;
+    try { dec = /[,.]/.exec((1.5).toLocaleString(locale || undefined)); } catch { dec = null; }
+    const mark = dec ? dec[0] : ".", other = mark === "." ? "," : ".";
+    v = v.replace(/\u066B/g, mark).replace(/\u066C/g, "");
+    const c = v.lastIndexOf(","), d = v.lastIndexOf(".");
+    const grouped = m => new RegExp(`^-?\\d{1,3}(\\${m}\\d{3}){2,}$`).test(v);
+    let reread = true;
+    if (c >= 0 && d >= 0) v = c > d ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
+    else if (grouped(",") || grouped(".")) v = v.replace(/[,.]/g, "");
+    else if (v.includes(other) && new RegExp(`^-?\\d{1,3}(\\${other}\\d{3})+$`).test(v)) v = v.split(other).join("");
+    else { reread = v.includes(other); v = v.replace(/,/g, "."); }
+    return { value: /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : NaN, reread };
+  }
+
+  /** A Draw's choices (format §5.16): the tools it lists that Studio has, the first five when it lists none of them;
    * whether a tool stays on after a drawing — `continuous`, the only mode the survey showed, and any other read as one
    * drawing at a time (INFERRED (cc)); whether each drawing is measured, in which units and to how many decimals, and
    * how its label is drawn on the map (`measurementsInfo`); and whether the tools are a `Toolbar` rather than a panel.
@@ -2614,7 +2676,17 @@
       if (on && DRAW_UNITS[u.type].includes(value) && !units[u.type].includes(value)) units[u.type].push(value);
     }
     const size = Number(mi.fontsSize), halo = Number(mi.haloSize);
+    // `drawOptions` (§5.35 step 29): snapping to the map's features and the measurement shown while drawing are offered
+    // where the widget switches them on, on at first where its `default…` says so; `Prescriptive` snapping fixes both
+    // at those defaults rather than letting the reader change them (17 of 457). A widget writing no `drawOptions`
+    // (812 of 1,288, all older) offers neither, nor a file in or out (INFERRED (vvvv)).
+    const d = isObject(c.drawOptions) ? c.drawOptions : {};
+    const fixed = /^prescriptive$/i.test(String(d.snappingMode || ""));
+    const offer = (on, start) => d[on] === true ? { on: d[start] === true, fixed } : null;
     return { tools: listed.length ? DRAW_TOOLS.filter(x => listed.includes(x)) : [...DRAW_FIRST],
+      snap: offer("featureToFeatureEnabled", "defaultFeatureToFeatureEnabled"),
+      tip: offer("tooltipEnabled", "defaultTooltipEnabled"),
+      importing: d.enableImport === true, exporting: d.enableExport === true,
       continuous: c.drawMode === undefined || c.drawMode === "continuous",
       measure: mi.enableMeasurements === true,
       units,
@@ -2622,6 +2694,33 @@
       label: { size: Number.isFinite(size) && size >= 6 && size <= 48 ? size : 12, colour: rgbaCss(mi.fontsColor, "rgba(0,0,0,1)"),
         halo: rgbaCss(mi.haloColor, "rgba(255,255,255,1)"), haloSize: Number.isFinite(halo) && halo >= 0 && halo <= 10 ? halo : 2 },
       toolbar: c.arrangement === DRAW_ARRANGE.toolbar };
+  }
+
+  /** The widths a drawing's outline may take, in pixels, and the fills an area may take, as opacities (§5.35 step 29). */
+  const DRAW_WIDTHS = Object.freeze([1, 2, 4, 6]);
+  const DRAW_FILLS = Object.freeze([0, 0.15, 0.45]);
+  const DRAW_SHAPES = Object.freeze(["circle", "square", "triangle"]);
+
+  /**
+   * What a drawing read from a file keeps (§5.35 step 29): its kind, from its own `kind` where that names a tool that
+   * draws its geometry, else from the geometry; a colour written `#rrggbb`; a width, a fill and a point's shape from
+   * the ones offered, the nearest width where another is written; and a text's words, at most 200 of its characters.
+   * `null` for a geometry Draw does not draw, or a text with no words.
+   */
+  function drawingFromFile(props, type) {
+    const p = isObject(props) ? props : {};
+    const base = { Point: "point", LineString: "polyline", Polygon: "polygon" }[type];
+    if (!base) return null;
+    const fits = { point: "Point", text: "Point", polyline: "LineString", freehandPolyline: "LineString",
+      polygon: "Polygon", rectangle: "Polygon", circle: "Polygon", freehandPolygon: "Polygon" };
+    const kind = fits[p.kind] === type ? p.kind : base;
+    const text = kind === "text" ? String(p.text == null ? "" : p.text).trim().slice(0, 200) : "";
+    if (kind === "text" && !text) return null;
+    const w = p.width == null ? NaN : Number(p.width);
+    const width = Number.isFinite(w) ? DRAW_WIDTHS.reduce((a, b) => Math.abs(b - w) < Math.abs(a - w) ? b : a) : 2;
+    const f = p.fill == null ? NaN : Number(p.fill);
+    return { kind, colour: /^#[0-9a-f]{6}$/i.test(String(p.colour || "")) ? String(p.colour).toLowerCase() : "#00796b",
+      width, fill: DRAW_FILLS.includes(f) ? f : 0.15, shape: DRAW_SHAPES.includes(p.shape) ? p.shape : "circle", ...(text ? { text } : {}) };
   }
 
   /**
@@ -3174,7 +3273,8 @@
         const layer = opLayerOf(model, item.useDataSource);
         if (!layer) continue;
         out.push({ layer: String(layer), hint: typeof item.sqlHint === "string" ? item.sqlHint : "", parts,
-          join: String(e.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", sql: typeof e.sql === "string" ? e.sql.trim() : "", asks: askingClauses(parts) });
+          join: String(e.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", sql: typeof e.sql === "string" ? e.sql.trim() : "",
+          display: typeof e.displaySQL === "string" && e.displaySQL.trim() ? e.displaySQL.trim() : typeof e.sql === "string" ? e.sql.trim() : "", asks: askingClauses(parts) });
       }
     };
     for (const v of Object.values(isObject(c.mapInfo) ? c.mapInfo : {})) if (isObject(v) && v.enableAttributeSelection === true) read(v.dataSourceItems);
@@ -4064,11 +4164,11 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, drawPointText, rgbaCss, nearMeOptions, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
-    querySort, querySpatial, QUERY_SHAPES, bufferParams, queryMessages,
+    querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,

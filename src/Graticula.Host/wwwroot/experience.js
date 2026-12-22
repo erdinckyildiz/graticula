@@ -992,6 +992,9 @@
         said[f.index] = answersOf(box, f.asks);
         clearTimeout(wait);
         wait = setTimeout(async () => {
+          // Not a number where one is asked: said at the field, and the filter left as it was until it reads.
+          const wrong = askProblem(box);
+          if (wrong) { heard(wrong.message); return; }
           await recascade(box, f.asks, uidOf(f), fieldOf, distinct);
           said[f.index] = answersOf(box, f.asks);
           const any = Object.values(said[f.index]).some(v => (Array.isArray(v) ? v.length : v && typeof v === "object" ? v.from || v.to || String(v.amount || "").trim() : String(v || "").trim()));
@@ -1055,6 +1058,27 @@
         `<li><button type="button" data-q="${i}" translate="no">${h(q.name || t("Query {0}", i + 1))}</button></li>`).join("")}</ul>`;
       wrap.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => openQuery(w, wrap, items[Number(b.dataset.q)], size, lazy, () => { list(); wrap.querySelector(`[data-q="${b.dataset.q}"]`)?.focus(); })));
     };
+    // Side by side (`INLINE`, 18) or as buttons that open each (`POPPER`, 23): a row of the queries, the one chosen
+    // under it. A popper is drawn as the row too, as a panel that closed when the reader drew a shape on the map would
+    // lose the shape (INFERRED (uuuu)).
+    if (items.length > 1 && /^(INLINE|POPPER)$/.test(String(c.arrangeType))) {
+      const bar = document.createElement("div");
+      bar.className = "xbQTabs";
+      bar.setAttribute("role", "group");
+      bar.setAttribute("aria-label", t("Queries"));
+      bar.innerHTML = items.map((q, i) => `<button type="button" data-q="${i}" aria-pressed="false" translate="no">${h(q.name || t("Query {0}", i + 1))}</button>`).join("");
+      const pane = document.createElement("div");
+      pane.className = "xbQPane";
+      wrap.append(bar, pane);
+      const choose = i => {
+        if (typeof pane.xbLeave === "function") pane.xbLeave();
+        for (const b of bar.querySelectorAll("[data-q]")) b.setAttribute("aria-pressed", String(Number(b.dataset.q) === i));
+        openQuery(w, pane, items[i], size, lazy, null);
+      };
+      bar.addEventListener("click", e => { const b = e.target.closest("[data-q]"); if (b && b.getAttribute("aria-pressed") !== "true") choose(Number(b.dataset.q)); });
+      choose(0);
+      return;
+    }
     if (items.length > 1) list(); else openQuery(w, wrap, items[0], size, lazy, null);
   };
 
@@ -1067,13 +1091,15 @@
       + (q.label && !q.asks.some(a => String(a.label || "").replace(/\s*:\s*$/, "") === String(q.label).replace(/\s*:\s*$/, "")) ? `<p class="xbQLabel" translate="no"><bdi>${h(q.label)}</bdi></p>` : "")
       + (q.desc ? `<p class="xbHint" translate="no" dir="auto">${h(q.desc)}</p>` : "")
       + `<form class="xbQForm" novalidate aria-labelledby="${uid}-h"><p class="dbToolNote">${h(t("Loading the layer…"))}</p></form>`
-      + `<p class="xbQSays" id="${uid}-says" role="status" aria-live="polite"></p><ul class="xbQResults" aria-label="${h(t("Results"))}" hidden></ul>`
-      + `<div class="xbQPager" hidden><button type="button" data-page="-1">${h(t("Previous"))}</button> <span class="xbQAt"></span> <button type="button" data-page="1">${h(t(lazy ? "Show more" : "Next"))}</button></div>`;
+      + `<p class="xbQSays" id="${uid}-says" role="status" aria-live="polite"></p><ul class="xbQResults${/^horizontal$/i.test(String((w.config || {}).resultListDirection)) ? " xbQResultsRow" : ""}" aria-label="${h(t("Results"))}" hidden></ul>`
+      + `<div class="xbQPager" hidden><button type="button" data-page="-1">${h(t("Previous"))}</button> <span class="xbQAt"></span> <button type="button" data-page="1">${h(t(lazy ? "Show more" : "Next"))}</button></div>`
+      + (q.exportable ? `<button type="button" class="xbQExport" hidden>${h(t("Download the results (CSV)"))}</button>` : "");
     if (back) wrap.querySelector(".xbQBack").addEventListener("click", () => { clearQueried(q); if (typeof leaveQuery === "function") leaveQuery(); back(); });
     let leaveQuery = null;
     // Opened from the list, the query's name has the focus, so where the reader is is said (tenth ux review, 2.4.3).
     if (back) wrap.querySelector(".xbQHead").focus();
     const form = wrap.querySelector("form"), says = wrap.querySelector(".xbQSays"), results = wrap.querySelector(".xbQResults"), pager = wrap.querySelector(".xbQPager");
+    const exportBtn = wrap.querySelector(".xbQExport");
     let layer;
     try { layer = await Dash.layerFor(X.layerSource(state.model, q.use)); }
     catch (e) { form.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; return; }
@@ -1092,6 +1118,17 @@
     const rows = await askControls(q.asks, uid, fieldOf, distinct);
     // The spatial filter (ADR-361 §5.35 step 10): anywhere, the map's current area, or a shape drawn on the map.
     const sp = q.spatial;
+    // Its filter by what is selected in other layers (step 27): each layer named, as the page reads it.
+    let rel = null;
+    if (sp && sp.relation) {
+      const layers = [];
+      for (const use of sp.relation.uses) {
+        const src = X.layerSource(state.model, use);
+        if (!src) continue;
+        try { const l = await Dash.layerFor(src); layers.push({ name: l.title || (l.info && l.info.name) || use.dataSourceId, url: l.url, info: l.info || {} }); } catch { /* a layer that cannot be read is not offered */ }
+      }
+      if (layers.length) rel = { ...sp.relation, layers };
+    }
     const shapeNames = { Point: "Draw a point", Polyline: "Draw a line", Polygon: "Draw a polygon", Rectangle: "Draw a rectangle", Circle: "Draw a circle" };
     const unitNames = { Meters: "Meters", Kilometers: "Kilometers", Feet: "Feet", Miles: "Miles", NauticalMiles: "Nautical miles", Yards: "Yards" };
     const where1 = (v, label, on) => `<label class="xbQWhere"><input type="radio" name="${uid}-where" value="${v}"${on ? " checked" : ""}> ${h(t(label))}</label>`;
@@ -1101,6 +1138,14 @@
         + `<div class="xbQShape" hidden><p class="xbQTools" role="group" aria-label="${h(t("Draw a shape"))}">${sp.shapes.map(s => `<button type="button" data-shape="${s}" aria-pressed="false" aria-keyshortcuts="Escape">${h(t(shapeNames[s]))}</button>`).join("")}</p>`
         + `<p class="xbHint xbQShapeSays" aria-live="polite">${h(t("No shape is drawn yet."))}</p>`
         + (sp.buffer ? `<label class="xbQBufRow">${h(t("Distance around the shape"))} <input type="number" class="xbQBuf" id="${uid}-buf" min="0" step="any" inputmode="decimal" value="${sp.buffer.distance}" data-name="${h(t("Distance around the shape"))}" aria-describedby="${uid}-says"> <span>${h(t(unitNames[sp.buffer.unit] || sp.buffer.unit))}</span></label>` : "")
+        + `</div>` : "")
+      + (rel ? where1("related", "Related to what is selected in another layer", false)
+        + `<div class="xbQRelated" hidden>`
+        + (rel.layers.length > 1 ? `<label for="${uid}-rl">${h(t("Selected in"))}</label><select id="${uid}-rl" class="xbQRelLayer">${rel.layers.map((l, i) => `<option value="${i}" translate="no">${h(l.name)}</option>`).join("")}</select>`
+          : `<p class="xbHint">${h(t("Selected in"))} <span translate="no"><bdi>${h(rel.layers[0].name)}</bdi></span></p>`)
+        + (rel.rels.length > 1 ? `<label for="${uid}-rr">${h(t("Finds the features that"))}</label><select id="${uid}-rr" class="xbQRelRel">${rel.rels.map(r => `<option value="${r.key}">${h(t(REL_WORDS[r.key]))}</option>`).join("")}</select>`
+          : `<p class="xbHint">${h(t("Finds the features that"))} ${h(t(REL_WORDS[rel.rels[0].key]))}</p>`)
+        + (rel.buffer ? `<label class="xbQBufRow">${h(t("Distance around it"))} <input type="number" class="xbQRelBuf" id="${uid}-rb" min="0" step="any" inputmode="decimal" value="${rel.buffer.distance}" data-name="${h(t("Distance around it"))}" aria-describedby="${uid}-says"> <span>${h(t(unitNames[rel.buffer.unit] || rel.buffer.unit))}</span></label>` : "")
         + `</div>` : "")
       + `</fieldset>`;
     form.innerHTML = rows.join("") + spatialHtml + `<div class="xbQActions"><button type="submit" class="primary">${h(t("Apply"))}</button>`
@@ -1155,6 +1200,8 @@
         if (e.target.name !== `${uid}-where`) return;
         const box = form.querySelector(".xbQShape");
         if (box) box.hidden = e.target.value !== "shape";
+        const relBox = form.querySelector(".xbQRelated");
+        if (relBox) relBox.hidden = e.target.value !== "related";
         if (e.target.value !== "shape") stopDraw();
       });
       form.querySelector(".xbQSpatial").addEventListener("click", async e => {
@@ -1265,6 +1312,23 @@
     const spatialParams = async () => {
       const mode = sp ? (form.querySelector(`input[name="${uid}-where"]:checked`) || {}).value || "" : "";
       if (!mode) return {};
+      if (mode === "related" && rel) {
+        const l = rel.layers[Number((form.querySelector(".xbQRelLayer") || { value: 0 }).value) || 0];
+        const own = await selectedShapes(l.url, l.info);
+        if (!own.length) return { noSelection: l.name };
+        // The selected shapes as one, read and sent in WGS 84 as they came (step 24): every area, else every line, else every point.
+        const geoms = own.map(g => { try { return ESRI_JSON.readGeometry(g, { dataProjection: "EPSG:4326", featureProjection: "EPSG:4326" }); } catch { return null; } }).filter(Boolean);
+        const polys = geoms.flatMap(g => (g.getType() === "Polygon" ? [g.getCoordinates()] : g.getType() === "MultiPolygon" ? g.getCoordinates() : []));
+        const lines = geoms.flatMap(g => (g.getType() === "LineString" ? [g.getCoordinates()] : g.getType() === "MultiLineString" ? g.getCoordinates() : []));
+        const points = geoms.flatMap(g => (g.getType() === "Point" ? [g.getCoordinates()] : g.getType() === "MultiPoint" ? g.getCoordinates() : []));
+        const geometry = polys.length ? new ol.geom.MultiPolygon(polys) : lines.length ? new ol.geom.MultiLineString(lines) : points.length ? new ol.geom.MultiPoint(points) : null;
+        if (!geometry) return { noSelection: l.name };
+        const key = (form.querySelector(".xbQRelRel") || { value: rel.rels[0].key }).value;
+        const spatialRel = (rel.rels.find(r => r.key === key) || rel.rels[0]).rel;
+        const bufIn = form.querySelector(".xbQRelBuf");
+        const d = bufIn && bufIn.value !== "" ? Number(bufIn.value) : 0;
+        return { ...geometryInLayer(geometry, ol.proj.get("EPSG:4326"), info), spatialRel, ...(d > 0 && rel.buffer ? X.bufferParams(d, rel.buffer.unit) : {}) };
+      }
       if (mode === "extent") {
         const c = await spMap();
         if (!c) return { noMap: true };
@@ -1283,6 +1347,8 @@
     let geo = {};
     const msgs = X.queryMessages(state.model, w.id);
     leaveQuery = () => { if (sp) clearShape(); };
+    // Left for another query of the same row: its outlines and its shape go with it.
+    wrap.xbLeave = () => { clearQueried(q); leaveQuery(); };
     const bufEl = form.querySelector(".xbQBuf");
     if (bufEl) {
       let wait = 0;
@@ -1297,7 +1363,19 @@
     }
     const answers = () => answersOf(form, q.asks);
     let where = null, total = 0, page = 0, shown = [];
-    const title = attrs => X.queryTitle(q.title, attrs) || String((attrs[info.displayField] ?? attrs[q.fields[0]] ?? "") || "") || t("Record {0}", attrs[idField]);
+    // The pop-up's title and fields where the query shows its results as the pop-up does (step 28).
+    const pop = q.popupFields && layer.popupInfo ? layer.popupInfo : null;
+    const popFields = pop && Array.isArray(pop.fieldInfos) ? pop.fieldInfos.filter(f => f && f.visible !== false && f.fieldName && !/^expression\//.test(f.fieldName))
+      .map(f => ({ name: f.fieldName, label: f.label || fieldOf(f.fieldName).alias || f.fieldName })) : null;
+    const titleOf = pop && typeof pop.title === "string" && pop.title ? pop.title : q.title;
+    const title = attrs => X.queryTitle(titleOf, attrs) || String((attrs[info.displayField] ?? attrs[q.fields[0]] ?? "") || "") || t("Record {0}", attrs[idField]);
+    const resultFields = () => {
+      const list = popFields || q.fields.map(n => ({ name: n, label: fieldOf(n).alias || n }));
+      const titled = String(titleOf || "").replace(/[{}]/g, "").trim().toLowerCase();
+      const rest = list.filter(f => f.name.toLowerCase() !== titled);
+      return q.expand === null ? rest.slice(0, 3) : rest;
+    };
+    const chosenR = new Set(); // the results chosen where several may be (`resultSelectMode: Multiple`)
     const run = async () => {
       says.textContent = t("Searching…");
       // The query's own order (`sortOptions`), then the object id, so a page holds the same rows every time.
@@ -1306,12 +1384,20 @@
         orderByFields: order, resultOffset: page * size, resultRecordCount: size, ...geo });
       const feats = body.features || [];
       shown = lazy && page > 0 ? shown.concat(feats) : feats;
+      if (!(lazy && page > 0)) chosenR.clear();
+      const fieldsShown = resultFields();
       results.innerHTML = shown.map((ft, i) => {
         const a = ft.attributes || {};
-        const more = q.fields.filter(n => n.toLowerCase() !== String(q.title).replace(/[{}]/g, "").trim().toLowerCase()).slice(0, 3)
-          .map(n => `<span><span class="k">${h(fieldOf(n).alias || n)}</span> <span translate="no">${h(a[n] ?? "")}</span></span>`).join("");
-        return `<li><button type="button" data-r="${i}" translate="no">${h(title(a))}</button>${more ? `<span class="xbQMore">${more}</span>` : ""}</li>`;
+        const val = n => { const k = Object.keys(a).find(x => x.toLowerCase() === n.toLowerCase()); return k === undefined ? "" : a[k] ?? ""; };
+        const more = fieldsShown.map(f => `<span><span class="k" translate="no" dir="auto">${h(f.label)}</span> <span translate="no">${h(val(f.name))}</span></span>`).join("");
+        const pressed = q.multiple ? ` aria-pressed="${chosenR.has(i)}"` : "";
+        // Closed until asked (`resultExpandByDefault: false`): a button that opens the result's fields.
+        const fields = !more ? "" : q.expand === false
+          ? `<button type="button" class="xbQDetails" data-d="${i}" aria-expanded="false" aria-controls="${uid}-r${i}">${h(t("Show details"))}</button><span class="xbQMore" id="${uid}-r${i}" hidden>${more}</span>`
+          : `<span class="xbQMore">${more}</span>`;
+        return `<li><button type="button" data-r="${i}"${pressed} translate="no">${h(title(a))}</button>${fields}</li>`;
       }).join("");
+      exportBtn && (exportBtn.hidden = !total);
       results.hidden = !shown.length;
       const pages = Math.ceil(total / size);
       pager.hidden = total <= size;
@@ -1328,15 +1414,24 @@
       e.preventDefault();
       // A number or a day the browser could not read is empty to the script: said, not run as "no bound" (3.3.1).
       for (const el of form.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
+      const wrong = askProblem(form);
+      if (wrong) { says.textContent = wrong.message; wrong.el.focus(); return; }
       const bad = [...form.querySelectorAll("input")].find(el => el.validity && el.validity.badInput);
       if (bad) {
         bad.setAttribute("aria-invalid", "true");
-        says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", tw(bad.dataset.name || ""));
+        says.textContent = t(/^date/.test(bad.type) ? "Enter a date in {0}." : "Enter a number in {0}.", tw(bad.dataset.name || ""));
         bad.focus();
         return;
       }
       const bufIn = form.querySelector(".xbQBuf");
       const whereNow = sp ? (form.querySelector(`input[name="${uid}-where"]:checked`) || {}).value || "" : "";
+      const relBuf = form.querySelector(".xbQRelBuf");
+      if (relBuf && whereNow === "related" && relBuf.value !== "" && !(Number(relBuf.value) >= 0)) {
+        relBuf.setAttribute("aria-invalid", "true");
+        says.textContent = t("Enter a distance of 0 or more.");
+        relBuf.focus();
+        return;
+      }
       if (bufIn && whereNow === "shape" && bufIn.value !== "" && !(Number(bufIn.value) >= 0)) {
         bufIn.setAttribute("aria-invalid", "true");
         says.textContent = t("Enter a distance of 0 or more.");
@@ -1345,7 +1440,8 @@
       }
       for (const from of form.querySelectorAll('[data-end="from"]')) {
         const to = form.querySelector(`[data-ask="${from.dataset.ask}"][data-end="to"]`);
-        const a = from.type === "number" ? Number(from.value) : from.value, b = to && (to.type === "number" ? Number(to.value) : to.value);
+        const read = el => "number" in el.dataset ? Number(numberOf(el)) : el.value;
+        const a = read(from), b = to && read(to);
         if (from.value !== "" && to && to.value !== "" && a > b) {
           from.setAttribute("aria-invalid", "true");
           says.textContent = t("From is after To in {0}.", from.dataset.name || "");
@@ -1364,6 +1460,7 @@
         return;
       }
       if (geo.noMap) { says.textContent = t("There is no map to take the area from."); geo = {}; return; }
+      if (geo.noSelection) { says.textContent = tn("Nothing is selected in {0} yet: select there first.", geo.noSelection); geo = {}; return; }
       // An empty distance searches inside the shape only, and says so (ux review 3 of step 10).
       const bufNow = form.querySelector(".xbQBuf");
       if (bufNow && geo.geometry && !bufNow.closest(".xbQShape").hidden && bufNow.value.trim() === "" && shapeSays) shapeSays.textContent = t("No distance: searching inside the shape only.");
@@ -1384,8 +1481,9 @@
       // After the form's own reset has emptied the controls.
       setTimeout(() => { fillAsks(form, q.asks, opening); if (q.asks.some(a => a.cascade)) recascade(form, q.asks, uid, fieldOf, distinct); }, 0);
       where = null; total = 0; shown = []; geo = {};
-      if (sp) { clearShape(); const box = form.querySelector(".xbQShape"); if (box) box.hidden = true; }
+      if (sp) { clearShape(); const box = form.querySelector(".xbQShape"); if (box) box.hidden = true; const relBox = form.querySelector(".xbQRelated"); if (relBox) relBox.hidden = true; }
       results.innerHTML = ""; results.hidden = true; pager.hidden = true;
+      if (exportBtn) exportBtn.hidden = true;
       says.textContent = t("Cleared.");
       clearQueried(q);
     });
@@ -1399,17 +1497,57 @@
       (at || b).focus();
     });
     results.addEventListener("click", async e => {
+      const d = e.target.closest("[data-d]");
+      if (d) {
+        const box = document.getElementById(d.getAttribute("aria-controls"));
+        const open = d.getAttribute("aria-expanded") !== "true";
+        d.setAttribute("aria-expanded", String(open));
+        d.textContent = t(open ? "Hide details" : "Show details");
+        if (box) box.hidden = !open;
+        return;
+      }
       const b = e.target.closest("[data-r]");
       if (!b) return;
-      const g = shown[Number(b.dataset.r)] && shown[Number(b.dataset.r)].geometry;
-      for (const was of results.querySelectorAll("[aria-current]")) was.removeAttribute("aria-current");
-      b.setAttribute("aria-current", "true");
+      const i = Number(b.dataset.r);
+      const g = shown[i] && shown[i].geometry;
+      let gs = g ? [g] : [];
+      if (q.multiple) {
+        // Several may be chosen: a result is a switch, and the maps go to all that are chosen.
+        if (chosenR.has(i)) chosenR.delete(i); else chosenR.add(i);
+        b.setAttribute("aria-pressed", String(chosenR.has(i)));
+        says.textContent = tn(chosenR.size === 1 ? "One result chosen." : "{0} results chosen.", chosenR.size);
+        if (!chosenR.has(i)) return;
+        gs = [...chosenR].map(x => shown[x] && shown[x].geometry).filter(Boolean);
+      } else {
+        for (const was of results.querySelectorAll("[aria-current]")) was.removeAttribute("aria-current");
+        b.setAttribute("aria-current", "true");
+      }
       if (!g) return;
       const pick = msgs.pick || { zoom: true, flash: true };
       for (const ctx of await queryMaps(q)) {
-        if (pick.zoom) ctx.zoom([g]); else if (pick.pan) ctx.pan([g]);
+        if (pick.zoom) ctx.zoom(gs); else if (pick.pan) ctx.pan(gs);
         if (pick.flash) ctx.flash([g]);
       }
+    });
+    // Download (`allowExport`): every result as a CSV file, the fields the results show, up to 2,000 rows.
+    exportBtn && exportBtn.addEventListener("click", async () => {
+      if (where === null) return;
+      const cols = [{ name: idField, label: idField }, ...resultFields().filter(f => f.name.toLowerCase() !== idField.toLowerCase())];
+      let feats = [];
+      try {
+        const body = await Dash.api(`${layer.url}/query`, { f: "json", where, outFields: "*", returnGeometry: false, resultRecordCount: 2000, ...geo });
+        feats = (body && body.features) || [];
+      } catch (err) { says.textContent = t("The query could not be run: {0}", failure(err)); return; }
+      const cell = v => { const s = v === null || v === undefined ? "" : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const rowsCsv = [cols.map(c => cell(c.label)).join(","), ...feats.map(f => { const a = f.attributes || {}; return cols.map(c => {
+        const k = Object.keys(a).find(x => x.toLowerCase() === c.name.toLowerCase()); return cell(k === undefined ? "" : a[k]); }).join(","); })];
+      const blob = new Blob(["\uFEFF" + rowsCsv.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${(q.name || "query").replace(/[^\p{L}\p{N}_-]+/gu, "_")}.csv`;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+      says.textContent = tn(feats.length === 1 ? "One result downloaded." : "{0} results downloaded.", feats.length);
     });
   }
 
@@ -4845,6 +4983,43 @@
     });
   }
 
+  /**
+   * A relationship to other features' shapes in the reader's words, said of the features found (Select step 24, Query
+   * step 27). Each more than one word: a single lower-case word is not in the page's catalogue, and stayed English (ux review 14).
+   */
+  const REL_WORDS = { Intersects: "intersect them", Contains: "contain them", Crosses: "cross them", EnvelopeIntersects: "have bounding boxes that overlap theirs",
+    IndexIntersects: "roughly intersect them (faster)", Overlaps: "overlap them", Touches: "touch them", Within: "are within them" };
+
+  /** A layer's address without its query or a trailing slash, lower case: the same layer however it was reached. */
+  const bareUrl = u => String(u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+  /** What a Select widget has selected in each layer, by its address: ids, and shapes in WGS 84. */
+  const picked = new Map();
+
+  /**
+   * The shapes selected in a layer (by its address), in WGS 84: what a Select widget selected there, else the rows a
+   * table, a list or a click selected on it, asked of the layer by their ids. [] when nothing is selected.
+   */
+  async function selectedShapes(url, info) {
+    const want = bareUrl(url);
+    const own = picked.get(want);
+    if (own && own.geometries.length) return own.geometries;
+    for (const [id, sel] of Object.entries(Dash.state.selections || {})) {
+      const ids = sel && Array.isArray(sel.objectIds) ? sel.objectIds.filter(v => v !== null && v !== undefined && v !== "") : [];
+      if (!ids.length) continue;
+      const src = Dash.state.model ? D.sourceOf(Dash.state.model, id) : null;
+      const ds = src && Array.isArray(src.datasets) ? src.datasets.find(d => d && d.source) : null;
+      let at = "";
+      try { at = ds ? bareUrl((await Dash.layerFor(ds.source)).url) : ""; } catch { at = ""; }
+      if (at !== want) continue;
+      try {
+        const body = await Dash.api(`${url}/query`, { f: "json", objectIds: ids.join(","), outFields: (info && info.objectIdField) || "OBJECTID", returnGeometry: "true", outSR: "4326" });
+        const gs = ((body && body.features) || []).map(f => f.geometry).filter(Boolean);
+        if (gs.length) return gs;
+      } catch { /* the next selection, if any */ }
+    }
+    return [];
+  }
+
   /** The farthest a Near Me searches, in metres: half the earth's circumference. */
   const NEAR_MAX = 20037508;
 
@@ -4855,6 +5030,9 @@
    * by what the author wrote, else by the field's alias — a text, a choice of the layer's own values (`distinct`), several
    * of them, or a range. Each carries `data-ask`; `answersOf` reads them back.
    */
+  // A number field's attributes, put together so the page's word list does not take them for a sentence.
+  const NUMBER_ATTRS = [" inputmode=\"decimal\"", "autocomplete=\"off\"", "data-number"].join(" ");
+
   async function askControls(asks, uid, fieldOf, distinct, answers = null) {
     const rows = [];
     // What the controls open with: the author's answers, or the reader's where they are given (a list narrowed again).
@@ -4884,13 +5062,16 @@
           DATE_OPERATOR_IS_IN_THE_NEXT: "In the next", DATE_OPERATOR_IS_NOT_IN_THE_NEXT: "Not in the next" }[a.operator] || "In the last";
         const units = { MINUTE: "Minutes", HOUR: "Hours", DAY: "Days", WEEK: "Weeks", MONTH: "Months", YEAR: "Years" };
         html = `<fieldset class="xbQField xbQRel"${row}${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
-          + `<label for="${id}">${h(t(words))}</label><span class="xbQRelRow"><input id="${id}" type="number" min="0" step="1" inputmode="numeric" data-ask="${a.key}" data-part="amount" data-name="${h(name)}"${described}>`
+          + `<label for="${id}">${h(t(words))}</label><span class="xbQRelRow"><input id="${id}" type="text" inputmode="numeric" autocomplete="off" data-ask="${a.key}" data-part="amount" data-whole data-name="${h(name)}"${described}>`
           + `<select data-ask="${a.key}" data-part="unit" aria-label="${h(t("Unit of time"))}">${X.TIME_UNITS.map(u => `<option value="${u}">${h(t(units[u]))}</option>`).join("")}</select></span>${hint}</fieldset>`;
       } else if (between) {
-        const type = date ? dateType : "number";
+        // A number is typed into a text field and read as the page's language writes numbers: a number field drops
+        // "1,5" in Turkish and "١٠" in any language to nothing (ux review 20).
+        const type = date ? dateType : "text";
+        const num = number ? NUMBER_ATTRS : "";
         html = `<fieldset class="xbQField xbQRange"${row}${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
-          + `<label>${h(t("From"))} <input type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>`
-          + `<label>${h(t("To"))} <input type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>${hint}</fieldset>`;
+          + `<label>${h(t("From"))} <input id="${id}-from" type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${num}${described}></label>`
+          + `<label>${h(t("To"))} <input id="${id}-to" type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${num}${described}></label>${hint}</fieldset>`;
       } else if (picks.length && many) {
         html = `<fieldset class="xbQField xbQMany"${row}${described}><legend translate="no"><bdi>${h(name)}</bdi></legend><div class="xbQChecks">`
           + picks.map(p => `<label><input type="checkbox" data-ask="${a.key}" value="${h(String(p.value))}"> <span translate="no">${h(p.label)}</span></label>`).join("")
@@ -4901,7 +5082,7 @@
           + picks.map(p => `<option value="${h(String(p.value))}" translate="no">${h(p.label)}</option>`).join("") + `</select>${hint}</div>`;
       } else {
         html = `<div class="xbQField"${row}><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
-          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? dateType : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
+          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? dateType : "text"}"${number ? NUMBER_ATTRS : ""}${described}>${hint}</div>`;
       }
       rows.push(html);
     }
@@ -4939,9 +5120,69 @@
       const row = tmp.firstElementChild;
       if (!row) continue;
       row.dataset.where = where;
+      // A list stays the element it was, its options swapped, so the reader's focus is not dropped to the page while
+      // the list they moved into is narrowed (ux review 20).
+      const was = old.querySelector("select"), now = row.querySelector("select");
+      if (was && now && !old.querySelector('input[type="checkbox"]')) {
+        was.innerHTML = now.innerHTML;
+        old.dataset.where = where;
+        fillAsks(form, [a], { [a.key]: answers[a.key] });
+        continue;
+      }
+      const active = old.contains(document.activeElement) ? document.activeElement : null;
+      const key = active && (active.id || (active.type === "checkbox" ? `[value="${CSS.escape(active.value)}"]` : ""));
       old.replaceWith(row);
       fillAsks(form, [a], { [a.key]: answers[a.key] });
+      if (active) (active.id ? row.querySelector(`#${CSS.escape(active.id)}`) : key ? row.querySelector(`[data-ask]${key}`) : null || row.querySelector("[data-ask]"))?.focus();
     }
+  }
+
+  /** A number field's value as the query is sent it: the number read in the page's language, else what was typed. */
+  function numberOf(el) {
+    if (!el) return undefined;
+    if (!("number" in el.dataset) && !("whole" in el.dataset)) return el.value;
+    if (String(el.value).trim() === "") return "";
+    const n = X.typedNumber(el.value, document.documentElement.lang || undefined).value;
+    return Number.isFinite(n) ? String(n) : el.value;
+  }
+
+  /**
+   * The first asking field whose answer is not a number where a number is asked — or not a whole number of 1 or more
+   * where so many minutes or days are — marked invalid with the reason under it; `null` where every answer reads. A
+   * field given a number again loses the mark (ux review 20: the reason was a script's English, said of the query).
+   */
+  function askProblem(form) {
+    let first = null;
+    for (const el of form.querySelectorAll("input[data-number], input[data-whole]")) {
+      const raw = String(el.value).trim();
+      const n = raw === "" ? NaN : X.typedNumber(raw, document.documentElement.lang || undefined).value;
+      const whole = "whole" in el.dataset;
+      const bad = raw !== "" && (!Number.isFinite(n) || (whole && (!Number.isInteger(n) || n < 1)));
+      const whyId = `${el.id || ""}-why`;
+      let why = el.id ? form.querySelector(`#${CSS.escape(whyId)}`) : null;
+      const described = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(x => x && x !== whyId);
+      if (!bad) {
+        el.removeAttribute("aria-invalid");
+        if (why) why.remove();
+        if (described.length) el.setAttribute("aria-describedby", described.join(" ")); else el.removeAttribute("aria-describedby");
+        continue;
+      }
+      const name = tw(el.dataset.name || "");
+      const message = whole ? t("“{0}” needs a whole number of 1 or more.", name) : t("“{0}” needs a number.", name);
+      el.setAttribute("aria-invalid", "true");
+      if (el.id) {
+        if (!why) {
+          why = document.createElement("p");
+          why.className = "xbFieldError";
+          why.id = whyId;
+          (el.closest("label") || el.closest(".xbQRelRow") || el).insertAdjacentElement("afterend", why);
+        }
+        why.textContent = message;
+        el.setAttribute("aria-describedby", [...described, whyId].join(" "));
+      }
+      if (!first) first = { el, message };
+    }
+    return first;
   }
 
   /** The answers in a form's asking controls, by clause key: a text, a list (several), or `{ from, to }` (a range). */
@@ -4949,10 +5190,10 @@
     const out = {};
     for (const a of asks) {
       const els = [...form.querySelectorAll(`[data-ask="${a.key}"]`)];
-      if (els.some(e => e.dataset.end)) out[a.key] = { from: (els.find(e => e.dataset.end === "from") || {}).value, to: (els.find(e => e.dataset.end === "to") || {}).value };
-      else if (els.some(e => e.dataset.part)) out[a.key] = { amount: (els.find(e => e.dataset.part === "amount") || {}).value, unit: (els.find(e => e.dataset.part === "unit") || {}).value };
+      if (els.some(e => e.dataset.end)) out[a.key] = { from: numberOf(els.find(e => e.dataset.end === "from")), to: numberOf(els.find(e => e.dataset.end === "to")) };
+      else if (els.some(e => e.dataset.part)) out[a.key] = { amount: numberOf(els.find(e => e.dataset.part === "amount")), unit: (els.find(e => e.dataset.part === "unit") || {}).value };
       else if (els.some(e => e.type === "checkbox")) out[a.key] = els.filter(e => e.checked).map(e => e.value);
-      else out[a.key] = els[0] ? els[0].value : "";
+      else out[a.key] = els[0] ? numberOf(els[0]) : "";
     }
     return out;
   }
@@ -5105,6 +5346,7 @@
     const readers = new Set();
     /** Hands a layer's selection to every table and list reading it, as its own (format §5.4). */
     const share = async (l, ids, geometries, idField = l.info.objectIdField || "OBJECTID") => {
+      picked.set(bareUrl(l.url), { ids: ids.slice(), geometries: geometries.slice() });
       for (const id of X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
         readers.add(id);
         await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true, act: false });
@@ -5113,9 +5355,6 @@
     // Select by another layer's shapes (step 24): what is selected in one layer selects, in the others, the features
     // that stand to it as the reader chooses, with a distance around it where the widget gives one.
     const sp = X.selectSpatial(state.model, w);
-    // Each more than one word: a single lower-case word is not in the page's catalogue, and stayed English (ux review 14).
-    const REL_WORDS = { Intersects: "intersect them", Contains: "contain them", Crosses: "cross them", EnvelopeIntersects: "have bounding boxes that overlap theirs",
-      IndexIntersects: "roughly intersect them (faster)", Overlaps: "overlap them", Touches: "touch them", Within: "are within them" };
     const UNIT_WORDS = { Meters: "Meters", Kilometers: "Kilometers", Feet: "Feet", Miles: "Miles", NauticalMiles: "Nautical miles", Yards: "Yards" };
     const byBox = document.createElement("fieldset");
     // A source is a layer this widget selects in, for its selection is what the shapes are; the ones the widget names, if
@@ -5249,8 +5488,13 @@
         const e = current(), l = layerOf(e);
         const fields = Array.isArray(l.info.fields) ? l.info.fields : [];
         const fieldOf = n => fields.find(x => String(x.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
-        const hint = e.hint ? `<p class="xbHint" translate="no" dir="auto">${h(e.hint)}</p>` : "";
-        asksBox.innerHTML = hint + (await askControls(e.asks, `${aid}-${e.layer}`.replace(/[^\w-]/g, "_"), fieldOf, distinctOf(l))).join("");
+        const hid = `${aid}-hint`;
+        const hint = e.hint ? `<p class="xbHint" id="${hid}" translate="no" dir="auto">${h(e.hint)}</p>` : "";
+        // A layer that asks nothing says what it selects, rather than a button with no reason beside it (ux review 20).
+        const plain = !e.asks.length && e.display ? `<p class="xbHint" id="${aid}-what">${h(t("Selects the features where:"))} <code translate="no" dir="ltr">${h(e.display)}</code></p>` : "";
+        const describedBy = [e.hint ? hid : "", plain ? `${aid}-what` : ""].filter(Boolean).join(" ");
+        if (describedBy) attrBox.setAttribute("aria-describedby", describedBy); else attrBox.removeAttribute("aria-describedby");
+        asksBox.innerHTML = hint + plain + (await askControls(e.asks, `${aid}-${e.layer}`.replace(/[^\w-]/g, "_"), fieldOf, distinctOf(l))).join("");
         fillAsks(asksBox, e.asks, Object.fromEntries(e.asks.map(a => [a.key, X.askOpening(a)])));
         if (e.asks.some(a => a.cascade)) {
           let wait = 0;
@@ -5264,6 +5508,8 @@
         ev.preventDefault();
         const e = current(), l = layerOf(e);
         let sql = "";
+        const wrong = askProblem(asksBox);
+        if (wrong) { says.textContent = wrong.message; wrong.el.focus(); return; }
         try { sql = X.selectAttributeWhere(e, answersOf(asksBox, e.asks)); }
         catch (err) { says.textContent = t("The query could not be run: {0}", err.message); return; }
         if (!sql) { says.textContent = t("Answer at least one question first."); asksBox.querySelector("[data-ask]")?.focus(); return; }
@@ -5301,6 +5547,8 @@
         drawBy();
         says.textContent = [ids.length === 0 ? tn("No feature of {0} matches.", name(l)) : ids.length === 1 ? tn("One feature of {0} selected.", name(l)) : tn("{0} features of {1} selected.", ids.length, name(l)),
           capped ? tn("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : ""].filter(Boolean).join(" ");
+        // The only word on what was selected is not left below the widget's scroll (ux review 20).
+        says.scrollIntoView({ block: "nearest" });
       });
     }
     // One tool at a time holds the map's clicks (ctx.claimed), as every drawing widget here does.

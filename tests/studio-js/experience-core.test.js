@@ -1735,7 +1735,7 @@ test("a query's order, its spatial filter and its messages are read as Portal wr
   assert.equal(X.querySpatial({ useSpatialFilter: true, spatialFilterTypes: [] }), null);
   assert.deepEqual(X.querySpatial({ useSpatialFilter: true, spatialFilterTypes: ["InteractiveDrawMode"], spatialInteractiveCreateToolTypes: ["Circle", "Point", "Lasso"],
     spatialInteractiveEnableBuffer: true, spatialInteractiveBufferDistance: 2, spatialInteractiveBufferUnit: "Miles", spatialRelations: ["within"], spatialMapWidgetIds: ["widget_2"] }),
-  { extent: false, shapes: ["Point", "Circle"], within: true, buffer: { distance: 2, unit: "Miles" }, maps: ["widget_2"] });
+  { extent: false, shapes: ["Point", "Circle"], within: true, relation: null, buffer: { distance: 2, unit: "Miles" }, maps: ["widget_2"] });
   const all = X.querySpatial({ useSpatialFilter: true, spatialFilterTypes: ["CurrentMapExtent", "InteractiveDrawMode"], spatialInteractiveBufferUnit: "Parsecs" });
   assert.deepEqual([all.extent, all.shapes, all.buffer, all.within], [true, X.QUERY_SHAPES, null, false]);
   assert.deepEqual(X.bufferParams(10, "Yards"), { distance: 9.144, units: "esriSRUnit_Meter" });
@@ -1804,6 +1804,9 @@ test("the survey's other conditions as SQL: blanks, none of, not between, days b
   assert.equal(c("DATE_OPERATOR_IS_IN", ["THIS_YEAR"]), "x >= TIMESTAMP '2026-01-01 00:00:00' AND x < TIMESTAMP '2027-01-01 00:00:00'");
   assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 1, unit: "MONTH" }).replace(/ \d\d:\d\d:\d\d/g, ""), "x BETWEEN TIMESTAMP '2026-11-22' AND TIMESTAMP '2026-12-22'");
   assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", null), "", "no amount, no clause");
+  // An empty or zero amount is no answer, not "the last 0 years" that hid every row (ux review 20).
+  assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: "", unit: "YEAR" }), "", "an empty amount, no clause");
+  assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: "0", unit: "YEAR" }), "", "zero, no clause");
   assert.throws(() => c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 1, unit: "FORTNIGHT" }));
 });
 
@@ -1925,4 +1928,60 @@ test("step 26: a Select's layers with an expression in mapInfo are selected by t
   assert.equal(X.selectAttributeWhere(list[0], {}), "h >= 5", "unanswered: only what it always carries");
   assert.equal(X.selectAttributeWhere(list[0], { a0: "Elm" }), "(UPPER(name) = 'ELM') OR (h >= 5)");
   assert.equal(X.selectAttributeWhere(list[1]), "h >= 5", "a stored SQL that stands is used as it is");
+});
+
+test("step 27: a query's spatial filter is on unless it says off, and a filter by other layers' selections is read", () => {
+  // No `useSpatialFilter` written at all, as 339 of the survey's queries: the types it names are offered.
+  assert.deepEqual(X.querySpatial({ spatialFilterTypes: ["CurrentMapExtent"] }).extent, true);
+  assert.equal(X.querySpatial({ spatialFilterTypes: [] }), null);
+  const q = { spatialRelationUseDataSources: [{ dataSourceId: "ds-a-selection", mainDataSourceId: "ds-a", rootDataSourceId: "ds", dataViewId: "selection" }],
+    spatialRelations: ["within", "contains", "bogus"], spatialRelationEnableBuffer: true, spatialRelationBufferDistance: 3, spatialRelationBufferUnit: "Feet" };
+  const sp = X.querySpatial(q);
+  assert.deepEqual([sp.extent, sp.shapes], [false, []]);
+  assert.deepEqual(sp.relation.uses, [{ dataSourceId: "ds-a", mainDataSourceId: "ds-a", rootDataSourceId: "ds" }]);
+  assert.deepEqual(sp.relation.rels.map(r => [r.key, r.rel]), [["Contains", "esriSpatialRelWithin"], ["Within", "esriSpatialRelContains"]]);
+  assert.deepEqual(sp.relation.buffer, { distance: 3, unit: "Feet" });
+  assert.deepEqual(X.queryRelation({ spatialRelationUseDataSources: [{ dataSourceId: "ds-b-selection", rootDataSourceId: "ds" }] }).rels.map(r => r.key), ["Intersects"]);
+  assert.equal(X.querySpatial({ useSpatialFilter: false, ...q }), null, "said off, it is off");
+});
+
+test("a typed number is read as the page's language writes numbers, and nothing but digits and one mark is one (ux review 20)", () => {
+  const v = (x, l) => X.typedNumber(x, l).value;
+  assert.equal(v("1,5", "tr"), 1.5, "the Turkish decimal comma");
+  assert.equal(v("1.250", "tr"), 1250, "a Turkish grouping point");
+  assert.equal(v("1,250", "en"), 1250);
+  assert.equal(v("12,5", "en"), 12.5, "one comma not before three digits is a decimal mark still");
+  assert.equal(v("\u0661\u0660", "ar"), 10, "Arabic-Indic digits");
+  assert.equal(v("\u0661\u0660", "en"), 10, "in every language");
+  assert.equal(v("1,000,000", "tr"), 1000000);
+  assert.equal(v("\u22125", "en"), -5, "a minus sign");
+  for (const no of ["0x5", "5e0", "abc", "12.5.3", ""]) assert.ok(Number.isNaN(v(no, "en")), no);
+  assert.equal(X.typedNumber("1,250", "en").reread, true);
+  assert.equal(X.typedNumber("12.50", "en").reread, false);
+});
+
+test("a Draw offers snapping, the measurement while drawing and a file in and out only where it says so (§5.35 step 29)", () => {
+  const plain = X.drawOptions({ config: {} });
+  assert.deepEqual([plain.snap, plain.tip, plain.importing, plain.exporting], [null, null, false, false], "no drawOptions, none of them");
+  const o = X.drawOptions({ config: { drawOptions: { snappingMode: "Flexible", featureToFeatureEnabled: true, defaultFeatureToFeatureEnabled: false,
+    tooltipEnabled: true, defaultTooltipEnabled: true, enableImport: true, enableExport: true } } });
+  assert.deepEqual(o.snap, { on: false, fixed: false });
+  assert.deepEqual(o.tip, { on: true, fixed: false });
+  assert.equal(o.importing && o.exporting, true);
+  const fixed = X.drawOptions({ config: { drawOptions: { snappingMode: "Prescriptive", featureToFeatureEnabled: true, defaultFeatureToFeatureEnabled: true, tooltipEnabled: false } } });
+  assert.deepEqual(fixed.snap, { on: true, fixed: true }, "Prescriptive fixes it at its default");
+  assert.equal(fixed.tip, null);
+});
+
+test("a drawing read from a file keeps what Draw draws and nothing else (§5.35 step 29)", () => {
+  assert.deepEqual(X.drawingFromFile({ kind: "circle", colour: "#C62828", width: 5, fill: 0.45 }, "Polygon"),
+    { kind: "circle", colour: "#c62828", width: 4, fill: 0.45, shape: "circle" }, "the nearest width");
+  assert.deepEqual(X.drawingFromFile({ kind: "circle" }, "LineString"), { kind: "polyline", colour: "#00796b", width: 2, fill: 0.15, shape: "circle" },
+    "a kind that does not draw the geometry is the geometry's own");
+  assert.deepEqual(X.drawingFromFile({ kind: "text", text: "  Gate  ", shape: "square", colour: "red" }, "Point"),
+    { kind: "text", colour: "#00796b", width: 2, fill: 0.15, shape: "square", text: "Gate" });
+  assert.equal(X.drawingFromFile({ kind: "text", text: " " }, "Point"), null, "a text with no words");
+  assert.equal(X.drawingFromFile({}, "GeometryCollection"), null);
+  assert.equal(X.drawingFromFile(null, "Point").kind, "point");
+  assert.equal(X.drawingFromFile({ fill: null }, "Polygon").fill, 0.15, "null is not none");
 });

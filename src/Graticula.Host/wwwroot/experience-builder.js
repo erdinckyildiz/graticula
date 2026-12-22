@@ -2301,21 +2301,9 @@
     // 12.5 is not, nor a space or U+066C dropped, which can only be grouping (ux reviews 18 and 19).
     let reread = false;
     const typed = text => {
-      let v = String(text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "")
-        .replace(/[\u0660-\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, ch => String(ch.charCodeAt(0) - 0x06F0));
-      const dec = /[,.]/.exec((1.5).toLocaleString(document.documentElement.lang || undefined));
-      const mark = dec ? dec[0] : ".", other = mark === "." ? "," : ".";
-      v = v.replace(/\u066B/g, mark).replace(/\u066C/g, "");
-      const c = v.lastIndexOf(","), d = v.lastIndexOf(".");
-      const grouped = m => new RegExp(`^-?\\d{1,3}(\\${m}\\d{3}){2,}$`).test(v);
-      reread = true;
-      if (c >= 0 && d >= 0) v = c > d ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
-      else if (grouped(",") || grouped(".")) v = v.replace(/[,.]/g, "");
-      else if (v.includes(other) && new RegExp(`^-?\\d{1,3}(\\${other}\\d{3})+$`).test(v)) v = v.split(other).join("");
-      else { reread = v.includes(other); v = v.replace(/,/g, "."); }
-      // Digits with at most one decimal point and nothing else: Number() would also take "0x10" as 16 and "1e3" as
-      // 1000, which no author typing a distance means (ux review 19).
-      return /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : NaN;
+      const r = X.typedNumber(text, document.documentElement.lang || undefined);
+      reread = r.reread;
+      return r.value;
     };
     const bounded = (el, lo, hi, dflt, decimals) => {
       const raw = decimals ? typed(el.value) : Number(el.value);
@@ -2395,7 +2383,9 @@
       s.buffer = { ...(isObject(s.buffer) ? s.buffer : { distance: 0, unit: "Meters" }), enable: e.target.checked };
       changed(""); drawSettings(); $("xbSetSelBuf")?.focus();
     });
-    on("xbSetSelBufDist", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), distance: bounded(el, 0, 1000000, 0, true) }; });
+    // A distance refused keeps the one stored before it, as the sentence that refuses it says (ux review 20).
+    on("xbSetSelBufDist", "change", el => { const s = selBy(); const was = Number(isObject(s.buffer) ? s.buffer.distance : NaN);
+      s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), distance: bounded(el, 0, 1000000, Number.isFinite(was) && was >= 0 && was <= 1000000 ? was : 0, true) }; });
     // What the last value was read as is not said of the next one being typed: a value typed again unchanged fires no
     // change, and the status went on naming the reading before it (ux review 19).
     on("xbSetSelBufDist", "input", () => { if ($("xbBarSays").textContent) tell(""); });

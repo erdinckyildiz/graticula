@@ -321,9 +321,9 @@ read in §4, and grows as each widget is built.
     query as it came and says so. **Not done:** ~~writing or editing a query in the builder~~ *(built 2026-12-21, §5.35
     step 1, one asking clause a query)*; ~~the spatial filter
     (`useSpatialFilter`, buffers, drawing)~~ *(built in §5.35 step 10, apart from `spatialRelationUseDataSources`)*;
-    `cascade` between asking clauses; ~~sort options~~ *(step 10)*; the result's own data
-    source (`outputDataSourceId`), so other widgets cannot act on a query's results; `arrangeType` `INLINE`; and
-    the date-and-time editor, read as days.
+    ~~`cascade` between asking clauses~~ *(step 25)*; ~~sort options~~ *(step 10)*; the result's own data
+    source (`outputDataSourceId`), so other widgets cannot act on a query's results; ~~`arrangeType` `INLINE`~~
+    *(step 27)*; and ~~the date-and-time editor, read as days~~ *(step 25)*.
 24. **Print.** *(Added 2026-12-17.)* **Print** (format §5.15) follows a map and asks for a title, a layout and a file
     format; Print sends what the map shows — its extent, the layers switched on, each with the condition it is drawn
     with (its own definition and any filter on it), and the basemap in use — to this server's print service
@@ -978,7 +978,8 @@ read in §4, and grows as each widget is built.
     found, and shows the results (`showOnMap`, 595). A chosen result's `DATA_RECORDS_SELECTION_CHANGE` zooms (711),
     pans (288) or flashes (442). A drawn shape, and the Select widget's (step 8), are now sent in the layer's own
     spatial reference, because the server does not reproject a geometry it is given. A Select on a Web Mercator layer
-    was refused before this. **Not done:** `spatialRelationUseDataSources` (a filter by another layer's features), the
+    was refused before this. **Not done:** ~~`spatialRelationUseDataSources` (a filter by another layer's features)~~
+    *(step 27)*, the
     builder's settings for the order and the spatial filter (it keeps both as they came), and the actions on data
     sources rather than widgets.
     **INFERRED (xxx):** the spatial filter starts at *anywhere*. A query opens with no shape drawn, and an area
@@ -1399,6 +1400,45 @@ read in §4, and grows as each widget is built.
     whose layers are in `dataAttributeInfo` and whose selection would go to readers that no map names, and
     `allowGenerated`, which would let it select in another widget's results — no widget here publishes its results
     as a data source yet.
+
+    **The fifth-round repairs of steps 25 and 26 (ux review 20, 2026-12-22).** A number asked of the reader — by a
+    Filter, a Query or a Select — is typed into a text field and read as the page's language writes numbers, by the
+    same reader the builder's distance field uses (`typedNumber`, moved into the runtime from the builder): "1,5" is
+    one and a half in Turkish, Arabic-Indic digits are digits, and "0x5" and "5e0" are refused as they are there. A
+    number field had dropped "1,5" and "١٠" to nothing, and the script's own English sentence reached the reader. What
+    is not a number is now marked at its field, with the reason under it in the page's words, and nothing is run; a
+    Filter keeps what it had until the field reads. *So many days* with no number, or 0, is no answer rather than
+    "the last 0 years", which had hidden every row. A list narrowed by another answer keeps its element, so the
+    reader's focus is not dropped while it is narrowed. In Select by attributes the author's hint describes the form,
+    a layer that asks nothing says the expression it selects by, and the sentence saying what was selected is scrolled
+    into the widget's view. The builder's distance field, refusing a value, keeps the distance it had rather than 0.
+
+    **Step 27, built 2026-12-22 — a Query by what another layer has selected, and its arrangement.** 3,070 Query
+    widgets in the survey:
+    - *The spatial filter's own flag* (`useSpatialFilter`): 339 queries name spatial filter types and write no flag.
+      The filter is now off only where the flag says `false` *(INFERRED (tttt))*.
+    - *`spatialRelationUseDataSources`* (127 queries): the Where choice gains *Related to what is selected in
+      another layer*. The reader picks the layer, the relationship (among the query's `spatialRelations`, in Portal's
+      order; *intersects* where it names none) and, where `spatialRelationEnableBuffer` allows one, a distance. The query is asked with the other layer's
+      selected shapes, as Select's selection-by-shapes asks (step 24); nothing selected there is said, not run.
+    - *`arrangeType` `INLINE` and `POPPER`* (18 and 23 with more than one query): a row of buttons, one a query, with
+      the query chosen under it *(INFERRED (uuuu))*.
+    **INFERRED (tttt):** a query that names spatial filter types and writes no `useSpatialFilter` uses them: the flag
+    is written only by builders newer than those types, and 339 queries would otherwise lose a filter their author set.
+    **INFERRED (uuuu):** a `POPPER` arrangement is drawn as the row of an `INLINE` one: a panel that closed when the
+    reader drew a shape on the map would lose the shape.
+
+    **Step 28, built 2026-12-22 — what a Query's results show.** The results are now read as the widget sets them:
+    - *The pop-up's title and fields* (`resultDisplayType` `PopupSetting`): a result is titled as the web map's
+      pop-up titles it and lists its visible fields; Arcade expressions in it are not run.
+    - *Expanded or not* (`resultExpandByDefault`): `false` gives each result *Show details*, a button that says
+      whether it is open; with no setting the first three fields are shown, as before.
+    - *Several results chosen* (`resultSelectMode` `Multiple`): each result is a pressed-or-not button, and the count
+      chosen is said.
+    - *Download* (`allowExport`): *Download the results (CSV)* writes up to 2,000 rows, with a byte-order mark so a
+      spreadsheet reads the page's letters.
+    Not done: a result's own symbol on the map (`resultSymbol`), and the results as a data source other widgets
+    read (`outputDataSourceId`, read by 12 of 3,070 experiences).
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:
