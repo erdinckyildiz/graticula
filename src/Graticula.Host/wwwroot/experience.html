@@ -248,7 +248,7 @@
   .xbQuery { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px 12px 64px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
   .xbQHead:focus { outline: none; }
   .xbQHead:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-  .xbQField [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbQField [aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .xbQHead { margin: 0; font-size: 1rem; }
   .xbQLabel { margin: 0; }
   .xbQList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -294,7 +294,7 @@
       .xbLoc button[aria-pressed="true"], .xbNear button[aria-pressed="true"], .xbDraw button[aria-pressed="true"]):hover:not(:disabled) {
     color: var(--on-primary, #fff); }
   .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
-  .xbPMore .xbFieldError { flex-basis: 100%; margin: 0; color: var(--danger, #a5342a); font-size: 13px; }
+  .xbPMore .xbFieldError { flex-basis: 100%; margin: 0; color: var(--alert); font-size: 13px; }
   .xbPHead { margin: 8px 0 0; font-size: 1rem; }
   .xbPResults { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
   .xbPrint :is(button, input, select, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -309,10 +309,10 @@
   .xbDrawText, .xbDrawStyle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; }
   .xbDrawText[hidden] { display: none; }
   .xbDrawText input { font: inherit; min-height: 34px; box-sizing: border-box; min-inline-size: 12em; flex: 1; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
-  .xbDrawText input[aria-invalid="true"] { border-color: var(--danger, #b3261e); box-shadow: inset 0 0 0 1px var(--danger, #b3261e); }
+  .xbDrawText input[aria-invalid="true"] { border-color: var(--alert); box-shadow: inset 0 0 0 1px var(--alert); }
   .xbDrawUnit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-inline-size: 100%; }
   .xbDrawUnit select { font: inherit; min-height: 34px; max-inline-size: 100%; }
-  .xbDrawText .xbFieldError { flex-basis: 100%; margin: 0; color: var(--danger, #a5342a); font-size: 13px; }
+  .xbDrawText .xbFieldError { flex-basis: 100%; margin: 0; color: var(--alert); font-size: 13px; }
   .xbDrawText .xbFieldError[hidden] { display: none; }
   /* A Toolbar (`arrangement`, 562 of 2,156): the tools, the style and the edits in one row that wraps, without the panel's padding. */
   .xbDrawToolbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; }
@@ -327,7 +327,7 @@
   .xbConv form { display: flex; flex-direction: column; gap: 4px; margin: 0; }
   .xbConvRow { display: flex; gap: 6px; }
   .xbConvRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
-  .xbConvRow input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbConvRow input[aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .xbConv button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbConv button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbConv button[aria-pressed="true"]:hover { color: var(--white, #fff); }
@@ -344,7 +344,7 @@
   .xbAddTabs [role=tab][aria-selected=true] { border-block-end-color: var(--primary); font-weight: 600; }
   .xbAddRow { display: flex; gap: 6px; }
   .xbAdd input[type=search], .xbAdd input[type=url], .xbAdd select { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
-  .xbAdd input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbAdd input[aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .xbAdd button:not([role=tab]) { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbAdd .xbHint { margin: 0; }
   .xbAdd .xbFieldError { margin: 0; }
@@ -359,7 +359,7 @@
   .xbAddHead { font-size: 14px; margin: 8px 0 0; }
   .xbAddNone[hidden] { display: none; }
   .xbAddDrop { outline: 2px dashed var(--primary); outline-offset: 2px; }
-  .xbAdd .xbFieldError { color: var(--danger, #a5342a); }
+  .xbAdd .xbFieldError { color: var(--alert); }
   .xbAdd .xbFieldError[hidden] { display: none; }
   /* Analysis (ADR-361 §5.35 step 5): a list of tools, one tool's form, and the results it made. */
   .xbAn { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
@@ -382,8 +382,8 @@
   .xbAnDist { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .xbAnDist > legend { flex-basis: 100%; margin-block-end: 4px; }
   .xbAnDist > input { width: 9em; }
-  .xbAn [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
-  .xbAn .xbFieldError { margin: 0; color: var(--danger, #a5342a); }
+  .xbAn [aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
+  .xbAn .xbFieldError { margin: 0; color: var(--alert); }
   .xbAn .xbFieldError[hidden], .xbAnStop[hidden], .xbAnResults[hidden], .xbAnHead[hidden] { display: none; }
   .xbAnActs { display: flex; gap: 6px; flex-wrap: wrap; }
   .xbAnRun { font: inherit; min-height: 36px; padding: 4px 18px; border-radius: 4px; border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); cursor: pointer; }
@@ -407,7 +407,7 @@
   .xbDirStops li { display: flex; flex-direction: column; gap: 2px; }
   .xbDirRow { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbDirRow input { flex: 1 1 12em; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
-  .xbDir input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbDir input[aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .xbDir button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbDir button[aria-pressed="true"], .xbDir .xbDirGo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDir button:disabled { cursor: default; opacity: .7; }
@@ -415,7 +415,7 @@
   @media (pointer: coarse) { .xbDir button, .xbDir input { min-height: 44px; } }
   .xbDirHintOwn { display: block; }
   .xbDirGo { margin-inline-start: auto; }
-  .xbDir .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
+  .xbDir .xbFieldError { color: var(--alert); font-size: 13px; }
   .xbDir .xbFieldError[hidden], .xbDirChoices[hidden], .xbDirOut[hidden] { display: none; }
   .xbDirChoices { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .xbDirChoices > .xbHint { flex-basis: 100%; }
@@ -439,10 +439,10 @@
   .xbEdit button[aria-pressed="true"], .xbEdit .xbEditSave { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbEdit .xbEditSave[aria-disabled="true"] { opacity: .7; cursor: progress; }
   .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .xbEdit .xbEditDel { margin-inline-start: auto; color: var(--danger, #a5342a); border-color: var(--danger, #a5342a); }
+  .xbEdit .xbEditDel { margin-inline-start: auto; color: var(--alert); border-color: var(--alert); }
   /* A destructive button keeps its colour on hover, which the dashboard's button:hover would turn to the accent's. */
-  .xbEdit .xbEditActs .xbEditDel:hover:not(:disabled) { color: var(--danger, #a5342a); border-color: var(--danger, #a5342a); background: #fbeceb; }
-  .xbEdit .xbEditSure .xbEditYes { background: var(--danger, #a5342a); border-color: var(--danger, #a5342a); color: var(--white, #fff); }
+  .xbEdit .xbEditActs .xbEditDel:hover:not(:disabled) { color: var(--alert); border-color: var(--alert); background: #fbeceb; }
+  .xbEdit .xbEditSure .xbEditYes { background: var(--alert); border-color: var(--alert); color: var(--white, #fff); }
   .xbEdit .xbEditSure .xbEditYes:hover:not(:disabled) { background: #8a2b22; border-color: #8a2b22; color: var(--white, #fff); }
   .xbEdit :is(.xbEditSave, button[aria-pressed="true"]):hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); }
   .xbEdit .xbEditAdd .xbEditAddOne { display: flex; align-items: center; gap: 8px; color: var(--primary); border-color: var(--primary); font-weight: 600; }
@@ -456,7 +456,7 @@
   .xbEditBar p { margin: 0; }
   .xbEditBar .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbEditBar button { font: inherit; min-height: 44px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
-  .xbEditSure { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--danger, #a5342a); border-radius: 4px; }
+  .xbEditSure { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--alert); border-radius: 4px; }
   .xbEditSure > span { flex-basis: 100%; }
   .xbEditField { display: flex; flex-direction: column; gap: 2px; }
   .xbQSpatial { display: flex; flex-direction: column; gap: 4px; }
@@ -474,10 +474,10 @@
   .xbPRow input, .xbPRow select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
   .xbPRow.xbPCheck { flex-direction: row; align-items: center; gap: 8px; min-height: 34px; }
   .xbPRow.xbPCheck input { min-height: 0; inline-size: 18px; block-size: 18px; margin: 0; }
-  .xbPRow input[aria-invalid="true"] { border-color: var(--danger, #a5342a); outline: 2px solid var(--danger, #a5342a); outline-offset: 1px; }
+  .xbPRow input[aria-invalid="true"] { border-color: var(--alert); outline: 2px solid var(--alert); outline-offset: 1px; }
   @media (pointer: coarse) { .xbPMore > summary, .xbPRow input, .xbPRow select, .xbPRow.xbPCheck { min-height: 44px; } }
   .xbQSpatial .xbQWhere { font-weight: 400; }
-  .xbQBuf[aria-invalid="true"] { border-color: var(--danger, #a5342a); outline: 2px solid var(--danger, #a5342a); outline-offset: 1px; }
+  .xbQBuf[aria-invalid="true"] { border-color: var(--alert); outline: 2px solid var(--alert); outline-offset: 1px; }
   @media (pointer: coarse) { .xbQTools button, .xbQActions button, .xbQField input.xbQBuf, .xbQWhere { min-height: 44px; } }
   .xbEditGroup { border: 1px solid var(--light-500); border-radius: 4px; padding: 0 8px; }
   .xbEditGroup[open] { padding-block-end: 8px; display: flex; flex-direction: column; gap: 8px; }
@@ -488,13 +488,13 @@
   .xbEditField :is(input, select, textarea) { font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; width: 100%; }
   .xbEditField :is(input, textarea)[readonly] { background: var(--light-300, #eef2f6); border-style: dashed; }
   @media (max-width: 599px) { .xbEdit button, .xbEditField :is(input, select) { min-height: 44px; } }
-  .xbEdit [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbEdit [aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .xbEditReq { color: var(--dark-600, #4a5560); font-size: 12px; font-weight: 400; margin-inline-start: 4px; padding: 0 6px; border: 1px solid var(--light-500); border-radius: 8px; }
   .xbEditField [readonly] { cursor: default; }
   .xbEditText > * { unicode-bidi: plaintext; text-align: match-parent; }
   .xbEditFields { display: flex; flex-direction: column; gap: 8px; }
   @media (max-width: 599px) { .xbEditGroup > summary { min-height: 44px; } }
-  .xbEdit .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
+  .xbEdit .xbFieldError { color: var(--alert); font-size: 13px; }
   .xbEdit .xbHint { margin: 0; }
   .xbEditSays > span, .xbEditTitle { unicode-bidi: plaintext; }
   .xbElev { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
@@ -552,7 +552,7 @@
   .xbNearAddr[hidden] { display: none; }
   .xbNearAddrRow { display: flex; gap: 6px; }
   .xbNearAddrRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
-  .xbNearAddrRow input[aria-invalid="true"] { border-color: var(--danger, #a5342a); }
+  .xbNearAddrRow input[aria-invalid="true"] { border-color: var(--alert); }
   .xbNearGroup { margin: 8px 0 2px; font-size: 13px; font-weight: 600; }
   h5.xbNearGroup { margin-inline-start: 12px; font-weight: 500; }
   @media (pointer:coarse) { .xbNearAddrRow input, .xbNearAddrRow button { min-height: 44px; } }
@@ -561,9 +561,9 @@
   .xbNearDist { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
   .xbNearDist input, .xbNearDist select { font: inherit; min-height: 34px; box-sizing: border-box; min-width: 0; }
   .xbNearDist .xbNearError { grid-column: 2; }
-  .xbNearError { margin: 0; color: var(--danger, #a5342a); }
+  .xbNearError { margin: 0; color: var(--alert); }
   .xbNearError[hidden] { display: none; }
-  .xbNearDist [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbNearDist [aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .xbNearSays { margin: 0; color: var(--dark-800); }
   .xbNearResults { display: flex; flex-direction: column; gap: 6px; }
   .xbNearLayer summary { cursor: pointer; font-weight: 600; min-height: 28px; }
@@ -826,7 +826,14 @@
   .xbFilterInline { flex-direction: row; flex-wrap: wrap; align-items: flex-start; column-gap: 20px; }
   .xbFilterPopper { flex-direction: column; }
   .xbFilterPopBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .xbFilterPopPanels:empty { display: none; }
+  .xbFilter > * { flex-shrink: 0; }
+  /* A full line is a row's width; in a column it would be the widget's whole height (round 15). */
+  .xbFilter:not(.xbFilterInline) > .xbFilterActs { flex-basis: auto; }
+  .xbFilterPopBody[popover] { position: fixed; inset: auto; margin: 0; box-sizing: border-box; inline-size: max-content;
+    max-inline-size: min(360px, calc(100vw - 16px)); max-block-size: calc(100vh - 16px); overflow: auto; color: var(--dark-800);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); }
+  /* The row's own display would otherwise beat the browser's hiding of a closed popover. */
+  .xbFilterPopBody[popover]:not(:popover-open) { display: none; }
   .xbFilterPop { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; box-sizing: border-box;
     border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbFilterPop > summary::-webkit-details-marker { display: none; }

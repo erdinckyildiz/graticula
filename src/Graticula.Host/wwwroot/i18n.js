@@ -240,8 +240,9 @@
 
   /**
    * The sentences t() has already put in the reader's language. The page's own translation would read one again as if
-   * it were English and match it against a pattern: "henüz" became "saenüz" (ux review 14 of ADR-361 §5.35 step 24),
-   * so a text that holds one of them is left as it is. A script often joins several, so it is found inside a text too.
+   * it were English and match it against a pattern: "henüz" became "saenüz" (ux review 14 of ADR-361 §5.35 step 24).
+   * A text that holds one is translated with it held out, as a value is: "“reading toplamı” added to the summary." is
+   * still the English sentence around a value, and stayed English while the whole text was left alone (ux review 15).
    */
   var said = [];
   function remember(out) {
@@ -249,9 +250,49 @@
     said.push(out);
     if (said.length > 400) said.splice(0, 100);
   }
-  function alreadySaid(value) {
-    for (var i = said.length - 1; i >= 0; i--) if (value.indexOf(said[i]) >= 0) return true;
-    return false;
+  var HOLD_OPEN = "\uE000", HOLD_CLOSE = "\uE001";
+  /** The text with each sentence t() already said put aside behind a mark, and what was put aside; null for none. */
+  function holdSaid(value) {
+    var found = [];
+    for (var i = 0; i < said.length; i++) if (value.indexOf(said[i]) >= 0) found.push(said[i]);
+    if (!found.length) return null;
+    found.sort(function (a, b) { return b.length - a.length; });
+    var text = value, kept = [];
+    for (var j = 0; j < found.length; j++) {
+      if (text.indexOf(found[j]) < 0) continue;
+      text = text.split(found[j]).join(HOLD_OPEN + kept.length + HOLD_CLOSE);
+      kept.push(found[j]);
+    }
+    return { text: text, kept: kept };
+  }
+  function putBack(text, kept) {
+    return text.replace(/\uE000(\d+)\uE001/g, function (m, k) { return kept[Number(k)]; });
+  }
+  /** A text with sentences of the reader's language in it: the rest translated whole, else sentence by sentence. */
+  function translateHeld(held) {
+    var out = translate(held.text);
+    // The whole text is taken only where it kept every sentence put aside and left none of its English words: a
+    // pattern "{0} layers could not be asked." read "(a sentence) Some" as its value, and in Arabic dropped the
+    // sentence (round 15). Otherwise each sentence is translated alone.
+    if (out === held.text || !keptWhole(out, held)) {
+      // A sentence put aside ends with its own full stop, inside its mark: the mark ends a sentence too.
+      var parts = held.text.split(/([.!?\u2026]\s+|\uE001\s+)/);
+      for (var i = 0; i < parts.length; i += 2) parts[i] = translate(parts[i]);
+      out = parts.join("");
+    }
+    return putBack(out, held.kept);
+  }
+  function keptWhole(out, held) {
+    for (var k = 0; k < held.kept.length; k++) if (out.indexOf(HOLD_OPEN + k + HOLD_CLOSE) < 0) return false;
+    var english = held.text.replace(/\uE000\d+\uE001/g, " ").match(/[A-Za-z]{3,}/g) || [];
+    var left = " " + out.replace(/\uE000\d+\uE001/g, " ").replace(/[^A-Za-z]+/g, " ") + " ";
+    for (var i = 0; i < english.length; i++) if (left.indexOf(" " + english[i] + " ") >= 0) return false;
+    return true;
+  }
+  /** What the page writes for a text: translated around what t() already said in it. */
+  function translateText(value) {
+    var held = said.length ? holdSaid(String(value)) : null;
+    return held ? translateHeld(held) : translate(value);
   }
 
   /** For a script that builds a sentence itself: t("{0} of {1}", a, b) in the reader's language. */
@@ -307,8 +348,7 @@
     if (!parent || parent.nodeType !== 1 || leftAlone(parent)) return;
     var value = node.nodeValue;
     if (written && written.get(node) === value) return;
-    if (said.length && alreadySaid(value)) { if (written) written.set(node, value); return; }
-    var out = translate(value);
+    var out = translateText(value);
     if (out === value) return;
     // An option with no value attribute has its words for a value, and those are what a form or a script sends:
     // "Point" became "Nokta" on its way to the server. The English is kept as the value before the words change.
@@ -471,7 +511,7 @@
   }
 
   root.GraticulaI18n = {
-    lang: lang, languages: LANGUAGES, t: t, translate: translate, setLanguage: setLanguage, chosen: chosen,
+    lang: lang, languages: LANGUAGES, t: t, translate: translate, _translateText: translateText, setLanguage: setLanguage, chosen: chosen,
     numberStyle: numberStyle, setNumberStyle: setNumberStyle, organization: ORG,
     _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
   };

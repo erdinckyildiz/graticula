@@ -2290,9 +2290,10 @@
     }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
     // What is saved is what the field shows: a value past its bounds is brought inside them, and said (ux review 1).
-    const bounded = (el, lo, hi, dflt) => {
-      const n = Math.min(hi, Math.max(lo, Math.round(Number(el.value) || dflt)));
-      if (String(n) !== el.value) { el.value = n; const num = v => Number(v).toLocaleString(document.documentElement.lang || undefined);
+    const bounded = (el, lo, hi, dflt, decimals) => {
+      const v = el.value === "" || !Number.isFinite(Number(el.value)) ? dflt : Number(el.value);
+      const n = Math.min(hi, Math.max(lo, decimals ? v : Math.round(v)));
+      if (String(n) !== el.value && !(decimals && n === Number(el.value))) { el.value = n; const num = v => Number(v).toLocaleString(document.documentElement.lang || undefined);
         tell(t("“{0}” goes from {1} to {2}, so {3} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), num(lo), num(hi), num(n))); }
       return n;
     };
@@ -2351,7 +2352,7 @@
       s.buffer = { ...(isObject(s.buffer) ? s.buffer : { distance: 0, unit: "Meters" }), enable: e.target.checked };
       changed(""); drawSettings(); $("xbSetSelBuf")?.focus();
     });
-    on("xbSetSelBufDist", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), distance: bounded(el, 0, 1000000, 0) }; });
+    on("xbSetSelBufDist", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), distance: bounded(el, 0, 1000000, 0, true) }; });
     on("xbSetSelBufUnit", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), unit: el.value }; });
     on("xbSetSelPartly", "change", el => {
       const it = w.config.interactiveTools = isObject(w.config.interactiveTools) ? w.config.interactiveTools : { tools: ["rectangle"] };

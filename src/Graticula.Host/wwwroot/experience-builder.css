@@ -99,7 +99,7 @@ body.xbDesigning #xbApp[data-size="MEDIUM"] > :not(.xbAsWindow) { min-inline-siz
 body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size: 390px; box-sizing: border-box; }
 /* A window is drawn at its own width on a phone, which may be narrower than the screen (ADR-361 §5.35 step 18). */
 .xbTile[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
-.xbClosed { color: var(--danger, #a5342a); font-weight: 600; }
+.xbClosed { color: var(--alert); font-weight: 600; }
 #xbSizes { display: inline-flex; border: 1px solid var(--control-edge); border-radius: 4px; }
 #xbSizes button { min-height: 32px; padding: 4px 10px; border: 0; border-inline-start: 1px solid var(--control-edge); background: var(--surface);
   color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }

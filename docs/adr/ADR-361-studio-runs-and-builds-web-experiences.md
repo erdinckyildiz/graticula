@@ -1260,12 +1260,28 @@ read in §4, and grows as each widget is built.
     page now leaves alone any text that holds a sentence the script put in the reader's language, which covers every
     script that writes one, not only this widget's.
 
+    **The fifteenth ux review (2026-12-22, of b87fd911) found two of the fourteenth's fixes wrong, and both were
+    this branch's own.** The page left alone any text that held a sentence the script had already translated, so a
+    sentence half in the reader's language and half English stayed English (*“reading toplamı” added to the
+    summary.*); the page now holds those sentences out as values, translates the rest whole, and takes the whole only
+    where it kept every held sentence and no English word, else sentence by sentence — measured in Turkish and Arabic
+    on the joined Select message, the summary's announcement and Coordinate Conversion's *Copied*. The filter's
+    panel under the row of buttons opened below the widget's view, and Tab went along the row instead of into it:
+    each panel is now a popover under its own button (`popover="auto"`, a group named by the button), in the top
+    layer, next in the Tab order after its button, with Escape and one-at-a-time the popover's own. The builder had
+    rounded a distance of 12.5 to 13 and called it out of range; a distance keeps its decimals. Every refused field's
+    colour is the page's alert colour, which is defined for the dark theme, in 36 rules that named an undefined
+    `--danger`. **Before the round's fixes went back for review they were measured on the fixture in three
+    languages, and that measuring found two more of them wrong**: a closed popover was drawn, because the filter
+    row's own `display` beats the browser's hiding of it, and `flex-shrink: 0` let the filters' Reset row take the
+    widget's whole height. Both are fixed, and the checks now test them.
+
     **Step 23, built 2026-12-22 — the Filter's `POPPER` arrangement, and the builder's arrangement and trigger.**
     742 Filter widgets in the survey say `arrangeType: POPPER`, a button for each filter that opens what it asks.
     Each filter is now a button with its name, which says *On* while the filter is on; it opens the filter's switch or
     button and its asking clauses under it. One is open at a time, and Escape closes it and gives the focus back to
-    its button. It opens in place, pushing what is under it down, rather than floating over the page
-    *(INFERRED (pppp))*, under the row of buttons, which do not move. The builder's Filter settings now offer the arrangement — *One under another*, *Side by side*,
+    its button. It opens as a popover under its own button, over the page, and no button moves (rounds 14 and 15);
+    ~~it opened in place, pushing what was under it down *(INFERRED (pppp))*~~. The builder's Filter settings now offer the arrangement — *One under another*, *Side by side*,
     *A button each that opens it* — and the trigger — *A switch* or *A button that stays pressed*.
 
     **Step 24, built 2026-12-22 — Select by another layer's shapes.** `spatialSelection` is on in 119 of the survey's
@@ -1281,8 +1297,11 @@ read in §4, and grows as each widget is built.
     (one stays), and a distance with its unit. A relationship is said of the features being selected: *contain*
     selects the features that contain the shapes *(INFERRED (qqqq))*. The builder does not name the source layers;
     what came is kept, and one it writes selects from any.
-    **INFERRED (pppp):** a filter's popper opens in place: a panel floating over the page would cover the map or the
-    list the filter narrows, which is what the reader is turning it on to watch.
+    ~~**INFERRED (pppp):** a filter's popper opens in place: a panel floating over the page would cover the map or the
+    list the filter narrows, which is what the reader is turning it on to watch.~~ **Withdrawn 2026-12-22, by
+    measurement rather than by the owner:** in place, the panel moved the buttons after it (ux review 14) and then,
+    under the row, opened out of the widget's view (ux review 15). It floats, as the arrangement's name says; it is
+    no longer an inference to confirm.
     **INFERRED (qqqq):** the relationship is the selected features' to the shapes, because the box reads *selects the
     features that …*; Esri's own `spatialRel` is the query geometry's to the features, so *Contains* is asked as
     `esriSpatialRelWithin` and *Within* as `esriSpatialRelContains`.
@@ -1615,7 +1634,7 @@ is held at runtime on the server, and no migration.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
   widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
-  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes, a controller's list included) and (nnnn) and (oooo) (step 22, Near Me's summary) and (pppp) (step 23, the Filter's `POPPER`) and (qqqq) (step 24, selection by another layer's shapes), for the owner's
+  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes, a controller's list included) and (nnnn) and (oooo) (step 22, Near Me's summary) and (qqqq) (step 24, selection by another layer's shapes), for the owner's
   confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the

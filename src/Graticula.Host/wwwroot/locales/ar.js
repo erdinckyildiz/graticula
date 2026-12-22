@@ -10688,7 +10688,7 @@
 "“{0}” deleted. Not saved yet.": "حُذف «{0}». لم يُحفظ بعد.",
 "“{0}” duplicated as “{1}”. Not saved yet.": "نُسخ «{0}» باسم «{1}». لم يُحفظ بعد.",
 "“{0}” filters by what you entered.": "«{0}» يرشّح حسب ما أدخلته.",
-"“{0}” goes from {1} to {2}, so {3} was kept.": "“{0}” من {1} إلى {2}، لذا حُفظ {3}.",
+"“{0}” goes from {1} to {2}, so {3} was kept.": "«{0}» من {1} إلى {2}، لذا حُفظ {3}.",
 "“{0}” had values of its own. Its values are now the subtype codes.": "كانت لـ «{0}» قيم خاصة به. قيمه الآن هي رموز الأنواع الفرعية.",
 "“{0}” is answered in Map Viewer or Field Maps.": "تتم الإجابة عن “{0}” في Map Viewer أو Field Maps.",
 "“{0}” is back. Not saved yet.": "عاد «{0}». لم يُحفظ بعد.",

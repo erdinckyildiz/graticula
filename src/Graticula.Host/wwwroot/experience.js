@@ -869,18 +869,17 @@
       if (buttons) toggle.addEventListener("click", () => { toggle.setAttribute("aria-pressed", String(!isOn())); changed(); });
       else toggle.addEventListener("change", changed);
       if (popper) {
-        // The buttons in a row of their own, and the open one's filter under the whole row: a button that moved when
-        // it was pressed left the pointer over another (ux review 14, F1).
-        let bar = group.querySelector(":scope > .xbFilterPopBar"), panels = group.querySelector(":scope > .xbFilterPopPanels");
-        if (!bar) {
-          bar = document.createElement("div"); bar.className = "xbFilterPopBar";
-          panels = document.createElement("div"); panels.className = "xbFilterPopPanels";
-          group.append(bar, panels);
-        }
+        // The buttons in a row of their own, each filter a popover under its button: a button that moved when it was
+        // pressed left the pointer over another (ux review 14, F1), a panel under the whole row opened out of the
+        // widget's view, and Tab went on along the row rather than into it (ux review 15). A popover is in the top
+        // layer, where no widget clips it, and is next in the Tab order after the button that opened it.
+        let bar = group.querySelector(":scope > .xbFilterPopBar");
+        if (!bar) { bar = document.createElement("div"); bar.className = "xbFilterPopBar"; group.append(bar); }
         pop = document.createElement("button");
         pop.type = "button";
         pop.className = "xbFilterPop";
-        const panelId = `${group.id || "xbFilter"}-pop${f.index}`;
+        const panelId = `${group.id || `xbFilter-${String(w.id).replace(/[^\w-]/g, "_")}`}-pop${f.index}`;
+        pop.id = `${panelId}-btn`;
         pop.setAttribute("aria-expanded", "false");
         pop.setAttribute("aria-controls", panelId);
         const nm = document.createElement("span");
@@ -891,28 +890,28 @@
         pop.append(nm, " ", state);
         row.classList.add("xbFilterPopBody");
         row.id = panelId;
-        row.hidden = true;
-        const show = open => {
-          for (const other of bar.querySelectorAll(".xbFilterPop[aria-expanded=\"true\"]")) if (other !== pop) {
-            other.setAttribute("aria-expanded", "false");
-            const p = document.getElementById(other.getAttribute("aria-controls"));
-            if (p) p.hidden = true;
-          }
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-labelledby", pop.id);
+        // One open at a time, light dismiss and Escape back on the button are the popover's own (`auto`).
+        row.setAttribute("popover", "auto");
+        pop.setAttribute("popovertarget", panelId);
+        // Under its button, inside the window: placed when it opens and while the page moves under it.
+        const place = () => {
+          if (!row.matches(":popover-open")) return;
+          const b = pop.getBoundingClientRect(), r = row.getBoundingClientRect();
+          const rtl = getComputedStyle(pop).direction === "rtl";
+          const left = Math.max(8, Math.min(rtl ? b.right - r.width : b.left, window.innerWidth - r.width - 8));
+          const below = b.bottom + 4, above = b.top - 4 - r.height;
+          row.style.left = `${left}px`;
+          row.style.top = `${below + r.height <= window.innerHeight - 8 || above < 8 ? below : above}px`;
+        };
+        row.addEventListener("toggle", e => {
+          const open = e.newState === "open";
           pop.setAttribute("aria-expanded", String(open));
-          row.hidden = !open;
-        };
-        pop.addEventListener("click", () => show(pop.getAttribute("aria-expanded") !== "true"));
-        // Escape closes it, back on its button.
-        const close = e => {
-          if (e.key !== "Escape" || row.hidden) return;
-          e.stopPropagation();
-          show(false);
-          pop.focus();
-        };
-        pop.addEventListener("keydown", close);
-        row.addEventListener("keydown", close);
-        bar.appendChild(pop);
-        panels.appendChild(row);
+          if (open) { place(); window.addEventListener("resize", place); window.addEventListener("scroll", place, true); }
+          else { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); }
+        });
+        bar.append(pop, row);
         mark();
       } else group.appendChild(row);
       controls.push({ f, setOn });
@@ -2774,7 +2773,7 @@
       } else if (b.dataset.cc === "centre") { stopPick(); fromMap(view.getCenter(), "centre"); }
       else if (b.dataset.ccCopy) {
         const text = (out.querySelector(`[data-cc-out="${b.dataset.ccCopy}"]`) || {}).textContent || "";
-        try { await navigator.clipboard.writeText(text); says.textContent = t("Copied: {0}", tw(CONVERSION_NAMES[b.dataset.ccCopy])); }
+        try { await navigator.clipboard.writeText(text); says.textContent = tn("Copied: {0}", tw(CONVERSION_NAMES[b.dataset.ccCopy])); }
         catch (x) { says.textContent = t("Could not copy. Select the text and copy it yourself."); }
       }
     });
@@ -5099,10 +5098,10 @@
         }
         draw();
         drawBy();
-        says.textContent = [!targets.length ? t("There is no other layer to select in.")
+        says.textContent = [!targets.length ? tn("There is no other layer to select in.")
           : (total === 1 ? tn("One feature selected by the shapes of {0}.", name(src)) : tn("{0} features selected by the shapes of {1}.", total, name(src))),
-          capped ? t("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
-          failed ? t("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
+          capped ? tn("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
+          failed ? tn("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
       });
     }
     // One tool at a time holds the map's clicks (ctx.claimed), as every drawing widget here does.
