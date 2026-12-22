@@ -2296,8 +2296,9 @@
     // "1.250" in Turkish), else a decimal mark still, as an author who types "12,5" means (ux reviews 16 and 17).
     // What it was read as is said wherever it reads differently from what was typed.
     // Arabic-Indic and Persian digits are digits, and their decimal and grouping signs are marks (ux review 18).
-    // `reread` says whether a mark was read as other than the language writes it — grouping dropped, or another
-    // language's decimal mark taken — which is what is worth saying; "12.50" read as 12.5 is not (ux review 18).
+    // `reread` says whether a mark that could have been read the other way was — a comma or point taken as
+    // grouping, or the other language's decimal mark taken as one — which is what is worth saying; "12.50" read as
+    // 12.5 is not, nor a space or U+066C dropped, which can only be grouping (ux reviews 18 and 19).
     let reread = false;
     const typed = text => {
       let v = String(text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "")
@@ -2312,8 +2313,9 @@
       else if (grouped(",") || grouped(".")) v = v.replace(/[,.]/g, "");
       else if (v.includes(other) && new RegExp(`^-?\\d{1,3}(\\${other}\\d{3})+$`).test(v)) v = v.split(other).join("");
       else { reread = v.includes(other); v = v.replace(/,/g, "."); }
-      if ((v.match(/\./g) || []).length > 1) return NaN;
-      return v === "" ? NaN : Number(v);
+      // Digits with at most one decimal point and nothing else: Number() would also take "0x10" as 16 and "1e3" as
+      // 1000, which no author typing a distance means (ux review 19).
+      return /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : NaN;
     };
     const bounded = (el, lo, hi, dflt, decimals) => {
       const raw = decimals ? typed(el.value) : Number(el.value);
@@ -2394,6 +2396,9 @@
       changed(""); drawSettings(); $("xbSetSelBuf")?.focus();
     });
     on("xbSetSelBufDist", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), distance: bounded(el, 0, 1000000, 0, true) }; });
+    // What the last value was read as is not said of the next one being typed: a value typed again unchanged fires no
+    // change, and the status went on naming the reading before it (ux review 19).
+    on("xbSetSelBufDist", "input", () => { if ($("xbBarSays").textContent) tell(""); });
     on("xbSetSelBufUnit", "change", el => { const s = selBy(); s.buffer = { ...(isObject(s.buffer) ? s.buffer : {}), unit: el.value }; });
     on("xbSetSelPartly", "change", el => {
       const it = w.config.interactiveTools = isObject(w.config.interactiveTools) ? w.config.interactiveTools : { tools: ["rectangle"] };

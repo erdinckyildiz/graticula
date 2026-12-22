@@ -1320,6 +1320,12 @@ read in §4, and grows as each widget is built.
     an attribute that took an English tail as a value, the Arabic dual after نشر — is
     [D-652](../architecture-debt.md).
 
+    **The nineteenth ux review (2026-12-22, of 2cc8bc97) answered *ship*,** with three notes, which this follows:
+    the distance takes digits with at most one decimal mark and nothing else (it had taken *0x10* as 16 and *1e3*
+    as 1000), what a value was read as is cleared as soon as the next one is typed (one typed again unchanged fires
+    no change and left the last reading said), and D-652 is scheduled for after this branch rather than waiting
+    on an event that had already happened twice.
+
     **Step 23, built 2026-12-22 — the Filter's `POPPER` arrangement, and the builder's arrangement and trigger.**
     742 Filter widgets in the survey say `arrangeType: POPPER`, a button for each filter that opens what it asks.
     Each filter is now a button with its name, which says *On* while the filter is on; it opens the filter's switch or
