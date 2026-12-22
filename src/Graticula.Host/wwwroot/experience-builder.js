@@ -2077,12 +2077,12 @@
         // a distance around the shapes. Its source is any layer the widget selects in (INFERRED (qqqq)).
         const sc = isObject(w.config.spatialSelection) ? w.config.spatialSelection : {};
         const sp = X.selectSpatial({ dataSources: raw().dataSources || {} }, { config: { ...w.config, spatialSelection: { ...sc, enable: true } } });
-        const relNames = { Intersects: "Intersect", Contains: "Contain", Crosses: "Cross", EnvelopeIntersects: "Envelopes intersect",
-          IndexIntersects: "Intersect, by index", Overlaps: "Overlap", Touches: "Touch", Within: "Are within" };
+        const relNames = { Intersects: "Intersect them", Contains: "Contain them", Crosses: "Cross them", EnvelopeIntersects: "Have bounding boxes that overlap theirs",
+          IndexIntersects: "Roughly intersect them (faster)", Overlaps: "Overlap them", Touches: "Touch them", Within: "Are within them" };
         const unitNames = { Meters: "Meters", Kilometers: "Kilometers", Feet: "Feet", Miles: "Miles", NauticalMiles: "Nautical miles", Yards: "Yards" };
         const bf = isObject(sc.buffer) ? sc.buffer : {};
         body += `<label class="xbCheck"><input id="xbSetSelBy" type="checkbox"${sc.enable === true ? " checked" : ""} aria-describedby="xbSetSelBy-hint"> ${h(t("Select by another layer's shapes"))}</label>`
-          + `<p class="xbHint" id="xbSetSelBy-hint">${h(t("What is selected in one layer selects features in the others."))}</p>`;
+          + `<p class="xbHint" id="xbSetSelBy-hint">${h(t("What is selected in one layer selects features in the others. It needs at least two layers to select in."))}</p>`;
         if (sc.enable === true) {
           body += `<fieldset class="xbWhen" id="xbSetSelRels" aria-describedby="xbSetSelRels-hint"><legend>${h(t("Relationships offered"))}</legend>`
             + Object.keys(relNames).map(k => `<label class="xbCheck"><input type="checkbox" data-sel-rel="${k}"${sp.rels.some(r => r.key === k) ? " checked" : ""}> ${h(t(relNames[k]))}</label>`).join("")
@@ -2292,7 +2292,8 @@
     // What is saved is what the field shows: a value past its bounds is brought inside them, and said (ux review 1).
     const bounded = (el, lo, hi, dflt) => {
       const n = Math.min(hi, Math.max(lo, Math.round(Number(el.value) || dflt)));
-      if (String(n) !== el.value) { el.value = n; tell(t("“{0}” goes from {1} to {2}, so {3} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), lo, hi, n)); }
+      if (String(n) !== el.value) { el.value = n; const num = v => Number(v).toLocaleString(document.documentElement.lang || undefined);
+        tell(t("“{0}” goes from {1} to {2}, so {3} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), num(lo), num(hi), num(n))); }
       return n;
     };
     on("xbSetGap", "change", el => { const n = bounded(el, 0, 200, 0); w.config.space = kind === "layout/column" && isObject(w.config.space) ? { ...w.config.space, distance: n } : n; });
@@ -3306,9 +3307,8 @@
         }).join("")}</ul>` : `<p class="xbHint">${h(t("Nothing yet: it shows how many features are found."))}</p>`)
         + `<div class="xbNmSumAdd"><label for="xbNmSumStat${i}">${h(t("Statistic"))}</label><select id="xbNmSumStat${i}" data-nm-sum-stat="${i}">${options(stats, first)}</select>`
         + `<label for="xbNmSumField${i}">${h(t("Field"))}</label><select id="xbNmSumField${i}" data-nm-sum-field="${i}">${fields.map(f => `<option value="${h(f.name)}" data-numeric="${numeric(f) ? 1 : 0}"${first === "SUM" && !numeric(f) ? " disabled" : ""}${f.name === pick ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("")}</select>`
-        + `<label for="xbNmSumLabel${i}">${h(t("Label"))}</label><input id="xbNmSumLabel${i}" type="text" translate="no" data-nm-sum-label="${i}" aria-describedby="xbNmSumLabelHint${i}"><p class="xbHint" id="xbNmSumLabelHint${i}">${h(t("Left empty, it says the statistic and the field."))}</p>`
-        + `<button type="button" data-nm-sum-add="${i}">${h(t("Add to the summary"))}</button>`
-        + `<p class="xbFieldError" id="xbNmSumWhy${i}" hidden></p></div></div>`;
+        + `<label for="xbNmSumLabel${i}">${h(t("Label"))}</label><input id="xbNmSumLabel${i}" type="text" translate="no" data-nm-sum-label="${i}" aria-describedby="xbNmSumLabelHint${i}"><p class="xbFieldError" id="xbNmSumWhy${i}" hidden></p><p class="xbHint" id="xbNmSumLabelHint${i}">${h(t("Left empty, it says the statistic and the field."))}</p>`
+        + `<button type="button" data-nm-sum-add="${i}">${h(t("Add to the summary"))}</button></div></div>`;
     };
     const store = () => {
       const seen = new Set();
@@ -3374,8 +3374,11 @@
         // 22-1: an empty label says the statistic and the field, never the expression; 22-4: a label shown twice is refused.
         const labelIn = $(`xbNmSumLabel${i}`);
         const alias = opt.textContent.trim() || opt.value;
-        const label = labelIn.value.trim() || t(stat === "SUM" ? "Total of {0}" : "Count of {0}", alias);
-        if (summaryOf(l).some(sf => isObject(sf) && String(sf.fieldLabel || "").trim() === label)) {
+        const T = window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t : t;
+        const label = labelIn.value.trim() || T(stat === "SUM" ? "Total of {0}" : "Count of {0}", alias);
+        // Turkish dotted and dotless i fold to one letter: "READING TOPLAMI" is "reading toplamı" (ux review 14, R2).
+        const same = v => String(v || "").trim().replace(/\s+/g, " ").toLowerCase().replace(/\u0131/g, "i").replace(/\u0307/g, "");
+        if (summaryOf(l).some(sf => isObject(sf) && same(sf.fieldLabel) === same(label))) {
           why.hidden = false; why.textContent = t("The summary already shows “{0}”.", label);
           labelIn.setAttribute("aria-invalid", "true"); labelIn.setAttribute("aria-describedby", `${why.id} xbNmSumLabelHint${i}`); labelIn.focus();
           return;

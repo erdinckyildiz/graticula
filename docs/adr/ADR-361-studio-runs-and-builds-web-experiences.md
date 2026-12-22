@@ -1246,12 +1246,26 @@ read in §4, and grows as each widget is built.
     above a full-width control, and the kind of search has a row of its own. A total offers only fields of numbers, a
     correction clears the refusal, and a label the summary already shows is refused at the label.
 
+    **The fourteenth ux review (2026-12-22, of 0c08fdbe) shipped the thirteenth's controller fixes and sent the rest
+    back, most of it for Turkish and Arabic.** The summary's label left empty was stored in English whatever the
+    author's language, so readers saw *Total of reading*: it is written in the author's language now, and a label that
+    differs only in case or spaces is refused as the same one, under the field it is about. A filter's popper button
+    moved to another line when it opened, away from the pointer that pressed it: the buttons are a row of their own
+    and the open filter is under the whole row; its chevron points down and up in Arabic too, its name and state are
+    apart, and the state is *Active*, because Turkish *Açık* also means *open*. Selecting by another layer's shapes
+    left single words and the selected count in English: each relationship is a phrase in plain words (*have bounding
+    boxes that overlap theirs* for `EnvelopeIntersects`), the count is the reader's, a corrected distance clears its
+    refusal and the refusal is tied to the field, and the builder says the box needs two layers. **A sentence the
+    script had already put in Turkish was translated again by the page and garbled** (*henüz* became *saenüz*): the
+    page now leaves alone any text that holds a sentence the script put in the reader's language, which covers every
+    script that writes one, not only this widget's.
+
     **Step 23, built 2026-12-22 — the Filter's `POPPER` arrangement, and the builder's arrangement and trigger.**
     742 Filter widgets in the survey say `arrangeType: POPPER`, a button for each filter that opens what it asks.
     Each filter is now a button with its name, which says *On* while the filter is on; it opens the filter's switch or
     button and its asking clauses under it. One is open at a time, and Escape closes it and gives the focus back to
     its button. It opens in place, pushing what is under it down, rather than floating over the page
-    *(INFERRED (pppp))*. The builder's Filter settings now offer the arrangement — *One under another*, *Side by side*,
+    *(INFERRED (pppp))*, under the row of buttons, which do not move. The builder's Filter settings now offer the arrangement — *One under another*, *Side by side*,
     *A button each that opens it* — and the trigger — *A switch* or *A button that stays pressed*.
 
     **Step 24, built 2026-12-22 — Select by another layer's shapes.** `spatialSelection` is on in 119 of the survey's

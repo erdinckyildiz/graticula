@@ -238,6 +238,22 @@
     return lead + out + tail;
   }
 
+  /**
+   * The sentences t() has already put in the reader's language. The page's own translation would read one again as if
+   * it were English and match it against a pattern: "henüz" became "saenüz" (ux review 14 of ADR-361 §5.35 step 24),
+   * so a text that holds one of them is left as it is. A script often joins several, so it is found inside a text too.
+   */
+  var said = [];
+  function remember(out) {
+    if (!out || out.length < 8 || said.indexOf(out) >= 0) return;
+    said.push(out);
+    if (said.length > 400) said.splice(0, 100);
+  }
+  function alreadySaid(value) {
+    for (var i = said.length - 1; i >= 0; i--) if (value.indexOf(said[i]) >= 0) return true;
+    return false;
+  }
+
   /** For a script that builds a sentence itself: t("{0} of {1}", a, b) in the reader's language. */
   function t(key) {
     var values = Array.prototype.slice.call(arguments, 1);
@@ -247,7 +263,9 @@
       var all = root.GRATICULA_I18N[lang];
       template = all && typeof all[key] === "string" ? all[key] : null;
     }
-    return fill(template === null ? key : template, values.map(String));
+    var out = fill(template === null ? key : template, values.map(String));
+    if (template !== null && out !== key) remember(out);
+    return out;
   }
 
   // ------------------------------------------------------------------------------------------------ the page itself
@@ -289,6 +307,7 @@
     if (!parent || parent.nodeType !== 1 || leftAlone(parent)) return;
     var value = node.nodeValue;
     if (written && written.get(node) === value) return;
+    if (said.length && alreadySaid(value)) { if (written) written.set(node, value); return; }
     var out = translate(value);
     if (out === value) return;
     // An option with no value attribute has its words for a value, and those are what a form or a script sends:

@@ -854,7 +854,8 @@
       const mark = () => {
         if (!pop) return;
         const state = pop.querySelector(".xbFilterState");
-        state.textContent = isOn() ? tw("On") : "";
+        // Its own word: "On" is "Açık" in Turkish, which on a button that opens reads as "open" (ux review 14).
+        state.textContent = isOn() ? tw("Active") : "";
         state.hidden = !isOn();
         pop.classList.toggle("xbFilterPopOn", isOn());
       };
@@ -868,29 +869,50 @@
       if (buttons) toggle.addEventListener("click", () => { toggle.setAttribute("aria-pressed", String(!isOn())); changed(); });
       else toggle.addEventListener("change", changed);
       if (popper) {
-        pop = document.createElement("details");
+        // The buttons in a row of their own, and the open one's filter under the whole row: a button that moved when
+        // it was pressed left the pointer over another (ux review 14, F1).
+        let bar = group.querySelector(":scope > .xbFilterPopBar"), panels = group.querySelector(":scope > .xbFilterPopPanels");
+        if (!bar) {
+          bar = document.createElement("div"); bar.className = "xbFilterPopBar";
+          panels = document.createElement("div"); panels.className = "xbFilterPopPanels";
+          group.append(bar, panels);
+        }
+        pop = document.createElement("button");
+        pop.type = "button";
         pop.className = "xbFilterPop";
-        const sum = document.createElement("summary");
+        const panelId = `${group.id || "xbFilter"}-pop${f.index}`;
+        pop.setAttribute("aria-expanded", "false");
+        pop.setAttribute("aria-controls", panelId);
         const nm = document.createElement("span");
         nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto");
         nm.textContent = what;
         const state = document.createElement("span");
         state.className = "xbFilterState";
-        sum.append(nm, state);
+        pop.append(nm, " ", state);
         row.classList.add("xbFilterPopBody");
-        pop.append(sum, row);
-        pop.addEventListener("toggle", () => {
-          if (!pop.open) return;
-          for (const other of group.querySelectorAll(".xbFilterPop[open]")) if (other !== pop) other.open = false;
-        });
+        row.id = panelId;
+        row.hidden = true;
+        const show = open => {
+          for (const other of bar.querySelectorAll(".xbFilterPop[aria-expanded=\"true\"]")) if (other !== pop) {
+            other.setAttribute("aria-expanded", "false");
+            const p = document.getElementById(other.getAttribute("aria-controls"));
+            if (p) p.hidden = true;
+          }
+          pop.setAttribute("aria-expanded", String(open));
+          row.hidden = !open;
+        };
+        pop.addEventListener("click", () => show(pop.getAttribute("aria-expanded") !== "true"));
         // Escape closes it, back on its button.
-        pop.addEventListener("keydown", e => {
-          if (e.key !== "Escape" || !pop.open) return;
+        const close = e => {
+          if (e.key !== "Escape" || row.hidden) return;
           e.stopPropagation();
-          pop.open = false;
-          sum.focus();
-        });
-        group.appendChild(pop);
+          show(false);
+          pop.focus();
+        };
+        pop.addEventListener("keydown", close);
+        row.addEventListener("keydown", close);
+        bar.appendChild(pop);
+        panels.appendChild(row);
         mark();
       } else group.appendChild(row);
       controls.push({ f, setOn });
@@ -4977,8 +4999,9 @@
     // Select by another layer's shapes (step 24): what is selected in one layer selects, in the others, the features
     // that stand to it as the reader chooses, with a distance around it where the widget gives one.
     const sp = X.selectSpatial(state.model, w);
-    const REL_WORDS = { Intersects: "intersect", Contains: "contain", Crosses: "cross", EnvelopeIntersects: "have envelopes that intersect",
-      IndexIntersects: "intersect, by their index", Overlaps: "overlap", Touches: "touch", Within: "are within" };
+    // Each more than one word: a single lower-case word is not in the page's catalogue, and stayed English (ux review 14).
+    const REL_WORDS = { Intersects: "intersect them", Contains: "contain them", Crosses: "cross them", EnvelopeIntersects: "have bounding boxes that overlap theirs",
+      IndexIntersects: "roughly intersect them (faster)", Overlaps: "overlap them", Touches: "touch them", Within: "are within them" };
     const UNIT_WORDS = { Meters: "Meters", Kilometers: "Kilometers", Feet: "Feet", Miles: "Miles", NauticalMiles: "Nautical miles", Yards: "Yards" };
     const byBox = document.createElement("fieldset");
     // A source is a layer this widget selects in, for its selection is what the shapes are; the ones the widget names, if
@@ -4991,7 +5014,7 @@
       const list = sourcesOf();
       const pick = list.find(l => String(l.op.id) === was) || list.find(l => (chosen.get(l.op.id) || []).length) || list[0];
       if (!from) return;
-      from.innerHTML = list.map(l => `<option value="${h(l.op.id)}" translate="no"${l === pick ? " selected" : ""}>${h(name(l))} (${h(t("{0} selected", (chosen.get(l.op.id) || []).length))})</option>`).join("");
+      from.innerHTML = list.map(l => `<option value="${h(l.op.id)}" translate="no"${l === pick ? " selected" : ""}>${h(name(l))} (${h(tn("{0} selected", (chosen.get(l.op.id) || []).length))})</option>`).join("");
     };
     if (sp && layers.length > 1) {
       byBox.className = "xbSelectBy";
@@ -4999,9 +5022,16 @@
         + `<label for="${uid}-byFrom">${h(t("What is selected in"))}</label><select id="${uid}-byFrom"></select>`
         + `<label for="${uid}-byRel">${h(t("Selects the features that"))}</label><select id="${uid}-byRel">${sp.rels.map(r => `<option value="${r.key}">${h(t(REL_WORDS[r.key]))}</option>`).join("")}</select>`
         + (sp.buffer ? `<label for="${uid}-byDist">${h(t("Distance around it"))}</label><span class="xbSelectByDist"><input type="number" id="${uid}-byDist" min="0" step="any" inputmode="decimal" value="${sp.buffer.distance}"> <span>${h(t(UNIT_WORDS[sp.buffer.unit] || sp.buffer.unit))}</span></span>` : "")
-        + `<button type="button" class="xbSelectByGo">${h(t("Select"))}</button>`;
+        + `<button type="button" class="xbSelectByGo">${h(t("Select them"))}</button>`;
       wrap.insertBefore(byBox, says);
       drawBy();
+      const distField = byBox.querySelector(`#${uid}-byDist`);
+      if (!says.id) says.id = `${uid}-says`;
+      distField?.addEventListener("input", () => {
+        if (distField.getAttribute("aria-invalid") !== "true") return;
+        distField.removeAttribute("aria-invalid"); distField.removeAttribute("aria-describedby");
+        says.textContent = "";
+      });
       byBox.querySelector(".xbSelectByGo").addEventListener("click", async () => {
         const fromId = byBox.querySelector(`#${uid}-byFrom`).value;
         const src = all.find(l => String(l.op.id) === fromId);
@@ -5013,11 +5043,12 @@
         const dist = distIn ? Number(distIn.value) : 0;
         if (distIn && (!Number.isFinite(dist) || dist < 0 || distIn.value === "")) {
           distIn.setAttribute("aria-invalid", "true");
+          distIn.setAttribute("aria-describedby", says.id);
           says.textContent = t("Enter a distance of 0 or more.");
           distIn.focus();
           return;
         }
-        distIn?.removeAttribute("aria-invalid");
+        distIn?.removeAttribute("aria-invalid"); distIn?.removeAttribute("aria-describedby");
         // The selected shapes as one: every area of them, else every line, else every point.
         // Read and sent in WGS 84, as they came: a round trip through the map's projection moves a point off itself, and a
         // point then intersects nothing (fixture, step 24).

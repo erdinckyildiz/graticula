@@ -819,24 +819,28 @@
   .xbSelectBy select, .xbSelectBy input { min-width: 0; min-height: 32px; font: inherit; }
   .xbSelectByDist { display: flex; align-items: center; gap: 6px; }
   .xbSelectByDist input { inline-size: 8em; }
-  .xbSelectBy input[aria-invalid="true"] { border-color: var(--danger, #a5342a); box-shadow: inset 0 0 0 1px var(--danger, #a5342a); }
+  .xbSelectBy input[aria-invalid="true"] { border-color: var(--alert); box-shadow: inset 0 0 0 1px var(--alert); }
   .xbSelectByGo { justify-self: start; min-height: 32px; margin-block-start: 4px; }
   .xbSelectBy label { font-weight: 600; margin-block-start: 4px; }
   @media (pointer: coarse) { .xbSelectBy select, .xbSelectBy input, .xbSelectByGo { min-height: 44px; } }
   .xbFilterInline { flex-direction: row; flex-wrap: wrap; align-items: flex-start; column-gap: 20px; }
-  .xbFilterPopper { flex-direction: row; flex-wrap: wrap; align-items: flex-start; column-gap: 8px; row-gap: 8px; }
-  .xbFilterPop > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; box-sizing: border-box;
+  .xbFilterPopper { flex-direction: column; }
+  .xbFilterPopBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .xbFilterPopPanels:empty { display: none; }
+  .xbFilterPop { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; box-sizing: border-box;
     border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbFilterPop > summary::-webkit-details-marker { display: none; }
-  .xbFilterPop > summary::after { content: ""; inline-size: 6px; block-size: 6px; border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
-  .xbFilterPop[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
-  .xbFilterPop > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-  .xbFilterPopOn > summary { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+  .xbFilterPop::after { content: ""; inline-size: 6px; block-size: 6px; border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+  .xbFilterPop[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+  /* The corner is on the other side in a right-to-left page: turned the other way, it still points down, and up when open (ux review 14, F2). */
+  .xbFilterPop:dir(rtl)::after { transform: translateY(-2px) rotate(-45deg); }
+  .xbFilterPop[aria-expanded="true"]:dir(rtl)::after { transform: translateY(2px) rotate(135deg); }
+  .xbFilterPop:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbFilterPopOn { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
   .xbFilterState { font-size: 12px; font-weight: 600; color: var(--primary); }
-  .xbFilterPop[open] { flex-basis: 100%; }
   .xbFilterPopBody { margin-block-start: 6px; padding: 8px; border: 1px solid var(--light-400); border-radius: 4px; background: var(--light); }
-  @media (pointer: coarse) { .xbFilterPop > summary { min-height: 44px; } }
-  @media (forced-colors: active) { .xbFilterPopOn > summary { border: 2px solid Highlight; } }
+  @media (pointer: coarse) { .xbFilterPop { min-height: 44px; } }
+  @media (forced-colors: active) { .xbFilterPopOn { border: 2px solid Highlight; } }
   /* A box the author sized smaller than its filters shows a shade at the edge that has more beyond it: the shades
      scroll with the content and the covers stay, so each shows only while there is more that way. */
   .xbFilter { background: linear-gradient(var(--light, #fff) 30%, transparent) center top / 100% 24px no-repeat local,
