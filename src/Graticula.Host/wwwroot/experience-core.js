@@ -2332,6 +2332,59 @@
    * (INFERRED (dd)) — whether it searches the map's area instead of around a location, and each layer it searches,
    * with what it shows of each. `closest` shows only the nearest feature; `proximity` every one within reach.
    */
+  /** The statistics a summary analysis may ask for, and the SQL name of each (format §5.17). */
+  const NEAR_STATS = { SUM: "sum", COUNT: "count", AVG: "avg", MIN: "min", MAX: "max" };
+
+  /**
+   * A summary analysis's fields (`summaryFields`, format §5.17): each a label and an expression of parts. Every one of
+   * the survey's 36 is a statistic of one field — `SUM({hectares})` in 22, `COUNT({OBJECTID})` in 14 — and one adds a
+   * text after it (`+ " hectares"`). Those are read; an expression of another shape is passed over, and counted.
+   */
+  function nearSummaryFields(list) {
+    const out = [];
+    for (const sf of Array.isArray(list) ? list : []) {
+      const info = isObject(sf) && isObject(sf.summaryFieldInfo) ? sf.summaryFieldInfo : {};
+      const parts = Array.isArray(info.parts) ? info.parts.filter(isObject) : [];
+      const [fn, open, field, close, plus, text] = parts;
+      const stat = fn && fn.type === "FUNCTION" ? String(fn.exp || "").toUpperCase() : "";
+      const name = field && field.type === "FIELD" ? String(field.jimuFieldName || String(field.exp || "").replace(/^\{|\}$/g, "")) : "";
+      const shaped = NEAR_STATS[stat] && open && open.exp === "(" && close && close.exp === ")" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+        && (parts.length === 4 || (parts.length === 6 && plus.exp === "+" && text.type === "STRING"));
+      if (!shaped) continue;
+      const nf = isObject(info.numberFormat) ? info.numberFormat : {};
+      const digits = v => (Number.isInteger(v) && v >= 0 && v <= 20 ? v : undefined);
+      const format = { useGrouping: nf.useGrouping !== false };
+      if (digits(nf.minimumFractionDigits) !== undefined) format.minimumFractionDigits = nf.minimumFractionDigits;
+      if (digits(nf.maximumFractionDigits) !== undefined) format.maximumFractionDigits = Math.max(nf.maximumFractionDigits, format.minimumFractionDigits || 0);
+      out.push({ label: typeof sf.fieldLabel === "string" && sf.fieldLabel.trim() ? sf.fieldLabel.trim() : `${stat}(${name})`, stat, field: name,
+        suffix: parts.length === 6 ? String(text.exp || "").replace(/^"|"$/g, "") : "", format });
+    }
+    return out;
+  }
+
+  /** A summary's values worked out from the features found, where the server's statistics could not be asked for. */
+  function nearSummaryOf(rows, fields) {
+    return fields.map(f => {
+      const values = rows.map(r => (r && isObject(r.attributes) ? r.attributes[f.field] : null)).filter(v => v !== null && v !== undefined && v !== "");
+      if (f.stat === "COUNT") return values.length;
+      const nums = values.map(Number).filter(Number.isFinite);
+      if (!nums.length) return null;
+      if (f.stat === "SUM") return nums.reduce((a, b) => a + b, 0);
+      if (f.stat === "AVG") return nums.reduce((a, b) => a + b, 0) / nums.length;
+      return f.stat === "MIN" ? Math.min(...nums) : Math.max(...nums);
+    });
+  }
+
+  /** The `outStatistics` a summary asks the server for: one value a field, named s0, s1… */
+  const nearSummaryStatistics = fields => fields.map((f, i) => ({ statisticType: NEAR_STATS[f.stat], onStatisticField: f.field, outStatisticFieldName: `s${i}` }));
+
+  /** A summary field as the format writes it: a label, and the statistic of one field of a data source. */
+  function nearSummaryEntry(stat, field, label, dataSourceId) {
+    const name = `${stat}({${field}})`;
+    return { fieldLabel: label || name, fieldColor: "#FFFFFF00", summaryFieldInfo: { name, parts: [{ type: "FUNCTION", exp: stat }, { type: "OPERATOR", exp: "(" },
+      { type: "FIELD", exp: `{${field}}`, dataSourceId, jimuFieldName: field }, { type: "OPERATOR", exp: ")" }] } };
+  }
+
   function nearMeOptions(widget, mapSourceId) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const infos = isObject(c.configInfo) ? c.configInfo : {};
@@ -2353,7 +2406,8 @@
       const sortField = a.sortFeaturesByDistance === false ? fieldName(sort.sortFeaturesByField) : "";
       const groupField = a.groupFeaturesEnabled === true ? fieldName(group.groupFeaturesByField) : "";
       const subField = groupField && a.subGroupFeaturesEnabled === true ? fieldName(sub.subGroupFeaturesByField) : "";
-      return { label: String(l.label || ""), use: l.useDataSource, type: a.analysisType === "closest" ? "closest" : "proximity",
+      const type = a.analysisType === "closest" ? "closest" : a.analysisType === "summary" ? "summary" : "proximity";
+      return { label: String(l.label || ""), use: l.useDataSource, type, summary: type === "summary" ? nearSummaryFields(a.summaryFields) : [],
         displayField: typeof a.displayField === "string" ? a.displayField : "", count: a.displayFeatureCount !== false,
         approx: a.includeApproxDistance === true || a.analysisType === "closest", open: a.expandOnOpen === true,
         byDistance: a.sortFeaturesByDistance !== false, highlight: a.highlightResultsOnMap !== false,
@@ -3869,7 +3923,7 @@
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
-    SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,
+    SHARE_ITEMS, shareItems, shareTarget, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;

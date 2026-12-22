@@ -2066,7 +2066,7 @@
       let total = 0;
       const counts = [], failures = [];
       for (const [li, l] of layers.entries()) {
-        let rows = [];
+        let rows = [], values = null;
         try {
           const layer = await Dash.layerFor(X.layerSource(state.model, l.use));
           const info = layer.info || {};
@@ -2091,6 +2091,18 @@
             return { name: f.attributes ? f.attributes[name] : "", geometry: f.geometry, distance, attributes: f.attributes || {} };
           });
           rows = X.nearSorted(rows, l);
+          // A summary (step 22) is the server's statistics over every feature found, not only the first thousand; where
+          // they cannot be asked for, the features that came are added up instead.
+          if (l.type === "summary" && l.summary.length) {
+            try {
+              const sp = { ...params, outFields: "", returnGeometry: "false", outStatistics: JSON.stringify(X.nearSummaryStatistics(l.summary)) };
+              delete sp.resultRecordCount; delete sp.outSR;
+              const sb = await Dash.api(`${layer.url}/query`, sp);
+              const a = ((sb.features || [])[0] || {}).attributes || {};
+              const at = i => (a[`s${i}`] !== undefined ? a[`s${i}`] : a[`S${i}`]);
+              values = l.summary.map((f, i) => (at(i) === null || at(i) === undefined ? (f.stat === "COUNT" ? 0 : null) : Number(at(i))));
+            } catch { values = X.nearSummaryOf(rows, l.summary); }
+          }
         } catch (e) {
           failures.push([l.label, failure(e)]);
           const box = document.createElement("details");
@@ -2165,7 +2177,26 @@
           }
           return frag;
         };
-        if (rows.length) {
+        if (rows.length && l.type === "summary") {
+          // What the features found add up to, each with the author's label; a count where nothing else is asked.
+          const dl = document.createElement("dl");
+          dl.className = "xbNearSummary";
+          const pairs = l.summary.length ? l.summary.map((f, i) => [f.label, values[i] === null || !Number.isFinite(values[i]) ? "—"
+            : new Intl.NumberFormat(lang, f.stat === "COUNT" ? {} : f.format).format(values[i]) + f.suffix, true])
+            : [[t("Features found"), rows.length.toLocaleString(lang), false]];
+          for (const [label, value, authored] of pairs) {
+            const dt = document.createElement("dt");
+            if (authored) { dt.setAttribute("translate", "no"); dt.setAttribute("dir", "auto"); }
+            dt.textContent = label;
+            const dd = document.createElement("dd");
+            const v = document.createElement("bdi");
+            v.setAttribute("translate", "no");
+            v.textContent = value;
+            dd.append(v);
+            dl.append(dt, dd);
+          }
+          box.append(dl);
+        } else if (rows.length) {
           const groups = X.nearGroups(rows, l.group);
           box.append(groups ? grouped(groups, 0) : listOf(rows));
         } else {

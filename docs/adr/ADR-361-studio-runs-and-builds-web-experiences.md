@@ -1216,6 +1216,26 @@ read in §4, and grows as each widget is built.
     added — at the end of a row, a column or a controller's list *(INFERRED (mmmm): the end, not the place it had in
     the larger list)*.
 
+    **The twelfth ux round** passed steps 19 and 21 and sent step 20 back for one Major: at the phone size, while the
+    controller's list still followed the large one, *Move up* and *Move down* reordered the large list, and said only
+    *Moved*. A list that follows is not reordered from a smaller size now: the buttons say why, and the first thing
+    offered when it opens is *Give this size its own layout*. A move in a list of its own names the size. The window's
+    two fieldsets are *Size on phones* and *Layout on phones*, the outline is headed *In this window* while a window is
+    edited, a Text is listed to put back by what it says as well as its name, and the reader's controller buttons
+    are 44 px on a phone.
+
+    **Step 22, built 2026-12-22 — Near Me's summary.** A layer searched for a summary (`analysisType: summary`, 245
+    of the survey's analyses, 26 different) shows what the features found add up to rather than a list of them: each
+    of its `summaryFields`, with the author's label and the number formatted as `numberFormat` says, and the count
+    alone where it names none. Every one of the survey's 36 summary fields is a statistic of one field — `SUM` in 22,
+    `COUNT` in 14 — and one adds a text after it (`+ " hectares"`); those are read, and an expression of any other
+    shape is passed over. The numbers are the server's (`outStatistics` over everything the search finds, with the
+    same place and distance), not a sum of the first thousand features sent; where the statistics cannot be asked
+    for, the features that came are added up. The builder offers *A summary of what is found* beside the two other
+    kinds, and for it a total or a count of a field, with a label; a total of a field that is not a number is refused
+    at the field *(INFERRED (nnnn): a total and a count only, the two the survey uses)*. The features are still drawn
+    on the map, and a summary lists none of them *(INFERRED (oooo))*.
+
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:
     - *A line and an area as the location* (`sketchTools`: `showPolyline` true in 906, `showPolygon` in 975). Each is
@@ -1233,7 +1253,7 @@ read in §4, and grows as each widget is built.
       of the field, with its count, in the field's order or largest first (`sortGroupsByCount`) *(INFERRED (jjjj))*;
       a record with no value is under the widget's `noValueGroupLabel`, or *No value*. A subgroup is a second heading
       level, read the same way.
-    **Not done:** the `summary` analysis type (245), the reader's own location, the builder's own settings for these
+    **Not done:** ~~the `summary` analysis type (245)~~ *(step 22)*, the reader's own location, the builder's own settings for these
     (it keeps what came), and the rest of the list above.
     **INFERRED (jjjj):** groups sorted by count put the largest first, because a reader who asks for groups by count
     is asking where most of what was found is.
@@ -1544,7 +1564,7 @@ is held at runtime on the server, and no migration.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
   widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
-  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes), for the owner's
+  Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes, a controller's list included) and (nnnn) and (oooo) (step 22, Near Me's summary), for the owner's
   confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the

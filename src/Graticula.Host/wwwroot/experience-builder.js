@@ -517,7 +517,8 @@
     tell(at === "SMALL" ? t(heldFollowing() ? "Editing what is in “{0}” on phones, which follow the larger layout. To place widgets differently, give this size its own layout in the settings." : "Editing what is in “{0}” on phones.", labelOf(w))
       : at === "MEDIUM" ? t(heldFollowing() ? "Editing what is in “{0}” on medium screens, which follow the large layout. To place widgets differently, give this size its own layout in the settings." : "Editing what is in “{0}” on medium screens.", labelOf(w))
       : slot === "HOVER" ? `Editing what “${labelOf(w)}” shows when pointed at.` : `Editing what is in “${labelOf(w)}”.`);
-    focusSettings();
+    if (heldFollowing()) requestAnimationFrame(() => $("xbTgHeldOwn")?.focus());
+    else focusSettings();
   }
 
   function leaveHeld() {
@@ -539,18 +540,27 @@
   function ctlOrder(w) {
     const ids = X.controllerWidgets(X.read(raw()), w, heldSize());
     if (!ids.length) return "";
+    // At a size whose list follows a larger one, the order is the larger one's: it is not changed from here (ux review
+    // 12, 20-1), and the buttons say why.
+    const held = S.held && S.held.widget === w.id;
+    const follows = held && heldFollowing();
+    const off = follows ? [' aria-disabled="true"', ' aria-describedby="xbCtlOrderWhy"'].join("") : "";
     return `<p class="xbHint" id="xbCtlOrderHead">${h(t("It opens, in this order:"))}</p><ol class="xbCtlOrder" aria-labelledby="xbCtlOrderHead">`
       + ids.map((id, i) => {
         const name = labelOf(raw().widgets[id]);
         return `<li><span translate="no">${h(name)}</span>`
-          + `<button type="button" data-ctl-move="${h(id)}" data-step="-1" aria-label="${h(t("Move {0} up", name))}"${i === 0 ? " disabled" : ""}>↑</button>`
-          + `<button type="button" data-ctl-move="${h(id)}" data-step="1" aria-label="${h(t("Move {0} down", name))}"${i === ids.length - 1 ? " disabled" : ""}>↓</button></li>`;
-      }).join("") + "</ol>";
+          + `<button type="button" data-ctl-move="${h(id)}" data-step="-1" aria-label="${h(t("Move {0} up", name))}"${i === 0 ? " disabled" : off}>↑</button>`
+          + `<button type="button" data-ctl-move="${h(id)}" data-step="1" aria-label="${h(t("Move {0} down", name))}"${i === ids.length - 1 ? " disabled" : off}>↓</button></li>`;
+      }).join("") + "</ol>"
+      + (follows ? `<p class="xbHint" id="xbCtlOrderWhy">${h(t("This size follows the larger list. Give this size its own layout to set its order here."))}</p>` : "");
   }
 
   function wireCtlOrder(w) {
     if (!w) return;
-    for (const b of $("xbSettings").querySelectorAll("[data-ctl-move]")) b.addEventListener("click", () => moveInController(w, b.dataset.ctlMove, Number(b.dataset.step)));
+    for (const b of $("xbSettings").querySelectorAll("[data-ctl-move]")) b.addEventListener("click", () => {
+      if (b.getAttribute("aria-disabled") === "true") { tell(t("This size follows the larger list. Give this size its own layout to set its order here.")); return; }
+      moveInController(w, b.dataset.ctlMove, Number(b.dataset.step));
+    });
   }
 
   /**
@@ -575,7 +585,9 @@
     }
     const name = labelOf(raw().widgets[id]);
     changed("");
-    tell(t(step < 0 ? "Moved “{0}” up." : "Moved “{0}” down.", name));
+    tell(!own ? t(step < 0 ? "Moved “{0}” up." : "Moved “{0}” down.", name)
+      : heldSize() === "SMALL" ? t(step < 0 ? "Moved “{0}” up on phones." : "Moved “{0}” down on phones.", name)
+      : t(step < 0 ? "Moved “{0}” up on medium screens." : "Moved “{0}” down on medium screens.", name));
     drawSettings();
     const sel = `[data-ctl-move="${CSS.escape(id)}"]`;
     ($("xbSettings").querySelector(`${sel}[data-step="${step}"]:not(:disabled)`) || $("xbSettings").querySelector(`${sel}:not(:disabled)`))?.focus();
@@ -794,6 +806,8 @@
     const top = $("xbApp").querySelector(".xbPage > .xbLayout");
     if (top && following()) top.dataset.layoutType = "FOLLOWS";
     $("xbApp").classList.toggle("xbFollows", following());
+    const outlineHead = $("xbOutlineHead");
+    if (outlineHead) outlineHead.textContent = S.window ? "In this window" : "On this page";
     for (const b of document.querySelectorAll("#xbSizes [data-size]")) b.setAttribute("aria-pressed", String(b.dataset.size === size()));
     // A widget chosen in a tab not shown brings its tab forward, so what is chosen is seen (eighth ux review, 2.4.11).
     const hiddenChosen = chosen && $("xbApp").querySelector(`.xbTabPanel[hidden] .xbWidget[data-widget="${CSS.escape(chosen)}"]`);
@@ -1309,7 +1323,7 @@
       const off = follows ? [" disabled", ' aria-describedby="xbTgWinWhy"'].join("") : "";
       return `<h2>${h(t("Window"))}</h2>`
         + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(d.label || "")}" translate="no">`)
-        + (at === "LARGE" ? "" : `<fieldset class="xbWhen"><legend>${h(t(at === "MEDIUM" ? "Medium screens" : "Phones"))}</legend>`
+        + (at === "LARGE" ? "" : `<fieldset class="xbWhen"><legend>${h(t(at === "MEDIUM" ? "Size on medium screens" : "Size on phones"))}</legend>`
           + (follows
             ? `<p class="xbHint" id="xbTgWinWhy">${h(t("At this size the window takes the larger size."))}</p><button type="button" id="xbTgWinOwn">${h(t("Give this size its own window size"))}</button>`
             : `<p class="xbHint">${h(t("The window has a size of its own at this size."))}</p><button type="button" id="xbTgWinFollow">${h(t("Follow the larger size again"))}</button>`)
@@ -1477,8 +1491,16 @@
   function putBackField(missing) {
     if (!missing.length) return "";
     return field("xbTgMissing", "Shown at another size, not here", `<select id="xbTgMissing">${missing.map(x =>
-      `<option value="${h(x.id)}" translate="no">${h(labelOf(itemOf(x.id)))}</option>`).join("")}</select>`)
+      `<option value="${h(x.id)}" translate="no">${h(pickName(x.id))}</option>`).join("")}</select>`)
       + `<div class="xbActions"><button type="button" id="xbTgPutBack">${h(t("Put back at this size"))}</button></div>`;
+  }
+
+  /** A widget's name with what a Text says, so that several Texts are told apart in a list (ux review 12, 21-a). */
+  function pickName(id) {
+    const w = itemOf(id);
+    const base = labelOf(w);
+    const said = w && X.kindOf(w.uri) === "common/text" && isObject(w.config) ? D.stripTags(String(w.config.text || "")).replace(/\s+/g, " ").trim() : "";
+    return said && said !== base ? `${base} – ${said.length > 40 ? `${said.slice(0, 39)}…` : said}` : base;
   }
 
   /** The page's layout at the size being edited: its own, or the larger one's it follows. */
@@ -3205,7 +3227,36 @@
     const choices = (await layerChoices()).filter(x => x.dsId === ds);
     if ($("xbSetNmLayers") !== box) return;
     const list = () => { const n = nearOf(); return n ? n.ci.analysisSettings.layersInfo = (n.ci.analysisSettings.layersInfo || []).filter(l => isObject(l) && isObject(l.useDataSource)) : []; };
-    const kinds = [["proximity", t("Every feature within the distance")], ["closest", t("Only the nearest feature")]];
+    const kinds = [["proximity", t("Every feature within the distance")], ["closest", t("Only the nearest feature")], ["summary", t("A summary of what is found")]];
+    // A summary's statistics (step 22): a total or a count of one field, as all 36 of the survey's are (INFERRED (nnnn)).
+    const stats = [["SUM", t("Total of")], ["COUNT", t("Count of")]];
+    const fieldsByUse = new Map();
+    const urlOf = use => (choices.find(x => `${x.dsId}-${x.layerId}` === (use && use.dataSourceId)) || {}).url;
+    const loadFields = async l => {
+      const key = l.useDataSource.dataSourceId;
+      if (fieldsByUse.has(key) || !urlOf(l.useDataSource)) return;
+      try { fieldsByUse.set(key, ((await page.api(urlOf(l.useDataSource), { f: "json" })) || {}).fields || []); }
+      catch { fieldsByUse.set(key, []); }
+    };
+    const summaryOf = l => (isObject(l.analysisInfo) && Array.isArray(l.analysisInfo.summaryFields) ? l.analysisInfo.summaryFields : []);
+    const summaryRows = (l, i) => {
+      const list = summaryOf(l);
+      const read = X.nearSummaryFields(list);
+      const fields = fieldsByUse.get(l.useDataSource.dataSourceId) || [];
+      const numeric = f => /Integer|Double|Single|SmallInteger|BigInteger/.test(String(f.type || ""));
+      return `<div class="xbNmSum" role="group" aria-labelledby="xbNmName${i} xbNmSumHead${i}"><p class="xbHint" id="xbNmSumHead${i}">${h(t("The summary shows:"))}</p>`
+        + (list.length ? `<ul>${list.map((sf, k) => {
+          const shown = read.find(x => x.label === (sf.fieldLabel || "").trim()) || null;
+          const name = (isObject(sf) && sf.fieldLabel) || (shown && shown.label) || "";
+          return `<li><span id="xbNmSum${i}-${k}" translate="no" dir="auto">${h(name)}</span>`
+            + `<button type="button" data-nm-sum-remove="${i}-${k}" aria-describedby="xbNmSum${i}-${k}">${h(t("Remove"))}</button></li>`;
+        }).join("")}</ul>` : `<p class="xbHint">${h(t("Nothing yet: it shows how many features are found."))}</p>`)
+        + `<div class="xbNmSumAdd"><label for="xbNmSumStat${i}">${h(t("Statistic"))}</label><select id="xbNmSumStat${i}">${options(stats, "SUM")}</select>`
+        + `<label for="xbNmSumField${i}">${h(t("Field"))}</label><select id="xbNmSumField${i}">${fields.map(f => `<option value="${h(f.name)}" data-numeric="${numeric(f) ? 1 : 0}" translate="no">${h(f.alias || f.name)}</option>`).join("")}</select>`
+        + `<label for="xbNmSumLabel${i}">${h(t("Label"))}</label><input id="xbNmSumLabel${i}" type="text" translate="no">`
+        + `<button type="button" data-nm-sum-add="${i}">${h(t("Add to the summary"))}</button>`
+        + `<p class="xbFieldError" id="xbNmSumWhy${i}" hidden></p></div></div>`;
+    };
     const store = () => {
       const seen = new Set();
       w.useDataSources = list().map(l => l.useDataSource).filter(u => !seen.has(u.dataSourceId) && seen.add(u.dataSourceId));
@@ -3217,8 +3268,8 @@
         + (rows.length ? `<ul class="xbNmRows">${rows.map((l, i) => {
           const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
           return `<li><span class="xbNmName" id="xbNmName${i}" translate="no" dir="auto">${h(l.label || l.useDataSource.dataSourceId)}</span>
-            <select data-nm-kind="${i}" aria-labelledby="xbNmName${i} xbNmKindHint">${options(kinds, a.analysisType === "closest" ? "closest" : "proximity")}</select>
-            <button type="button" class="xbNmRemove" data-nm-remove="${i}" aria-describedby="xbNmName${i}">${h(t("Remove"))}</button></li>`;
+            <select data-nm-kind="${i}" aria-labelledby="xbNmName${i} xbNmKindHint">${options(kinds, a.analysisType === "closest" || a.analysisType === "summary" ? a.analysisType : "proximity")}</select>
+            <button type="button" class="xbNmRemove" data-nm-remove="${i}" aria-describedby="xbNmName${i}">${h(t("Remove"))}</button>${a.analysisType === "summary" ? summaryRows(l, i) : ""}</li>`;
         }).join("")}</ul><p class="xbHint" id="xbNmKindHint">${h(t("What each search answers."))}</p>`
           : `<p class="xbHint">${h(t("No layer is searched yet."))}</p>`)
         + (choices.length ? `<div class="xbField"><label for="xbNmAdd">${h(t("Add a layer"))}</label><select id="xbNmAdd">${options(choices.map(x => [`${x.dsId}-${x.layerId}`, x.label]), "")}</select>
@@ -3229,7 +3280,39 @@
         const l = list()[Number(sel.dataset.nmKind)];
         if (!l) return;
         l.analysisInfo = { ...(isObject(l.analysisInfo) ? l.analysisInfo : {}), analysisType: sel.value };
+        if (sel.value === "summary" && !Array.isArray(l.analysisInfo.summaryFields)) l.analysisInfo.summaryFields = [];
         store();
+        if (sel.value === "summary") loadFields(l).then(() => render(`[data-nm-kind="${sel.dataset.nmKind}"]`));
+        else if (box.querySelector(`[data-nm-sum-add="${sel.dataset.nmKind}"]`)) render(`[data-nm-kind="${sel.dataset.nmKind}"]`);
+      });
+      for (const b of box.querySelectorAll("[data-nm-sum-remove]")) b.addEventListener("click", () => {
+        const [i, k] = b.dataset.nmSumRemove.split("-").map(Number);
+        const l = list()[i];
+        if (!l) return;
+        snapshot();
+        const name = summaryOf(l)[k] && summaryOf(l)[k].fieldLabel;
+        summaryOf(l).splice(k, 1);
+        store();
+        tell(t("“{0}” taken out of the summary. Not saved yet.", name || ""));
+        render(summaryOf(l).length ? `[data-nm-sum-remove="${i}-${Math.min(k, summaryOf(l).length - 1)}"]` : `#xbNmSumStat${i}`);
+      });
+      for (const b of box.querySelectorAll("[data-nm-sum-add]")) b.addEventListener("click", () => {
+        const i = Number(b.dataset.nmSumAdd);
+        const l = list()[i];
+        const stat = $(`xbNmSumStat${i}`).value, fieldSel = $(`xbNmSumField${i}`), why = $(`xbNmSumWhy${i}`);
+        const opt = fieldSel.selectedOptions[0];
+        // A total is of numbers; a count is of any field.
+        const bad = !opt ? t("This layer's fields could not be read.") : stat === "SUM" && opt.dataset.numeric !== "1" ? t("A total needs a field of numbers.") : "";
+        why.hidden = !bad; why.textContent = bad;
+        if (bad) { fieldSel.setAttribute("aria-invalid", "true"); fieldSel.setAttribute("aria-describedby", why.id); fieldSel.focus(); return; }
+        fieldSel.removeAttribute("aria-invalid"); fieldSel.removeAttribute("aria-describedby");
+        snapshot();
+        const label = $(`xbNmSumLabel${i}`).value.trim();
+        const entry = X.nearSummaryEntry(stat, opt.value, label, l.useDataSource.dataSourceId);
+        summaryOf(l).push(entry);
+        store();
+        tell(t("“{0}” added to the summary. Not saved yet.", entry.fieldLabel));
+        render(`[data-nm-sum-remove="${i}-${summaryOf(l).length - 1}"]`);
       });
       for (const b of box.querySelectorAll("[data-nm-remove]")) b.addEventListener("click", () => {
         snapshot();
@@ -3252,6 +3335,8 @@
       });
       if (focus) box.querySelector(focus)?.focus();
     };
+    for (const l of list()) if (isObject(l.analysisInfo) && l.analysisInfo.analysisType === "summary") await loadFields(l);
+    if ($("xbSetNmLayers") !== box) return;
     render();
   }
 

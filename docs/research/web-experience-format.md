@@ -495,7 +495,11 @@ analyses, `sortFeaturesByDistance` is false in 624, each naming `sortFeatures: {
 sortFeaturesOrder }` (`ASC` or `DESC`). `groupFeaturesEnabled` is true in 320, with `groupFeatures:
 { groupFeaturesByField, groupFeaturesOrder, sortGroupsByCount, noValueGroupLabel }`; 31 add `subGroupFeaturesEnabled`
 and `subGroupFeatures` of the same shape (`subGroupFeaturesByField`, `subGroupFeaturesOrder`,
-`sortSubGroupsByCount`). `analysisType` is `summary` in 245, beside `proximity` and `closest`.
+`sortSubGroupsByCount`). `analysisType` is `summary` in 245, beside `proximity` and `closest`. A summary's `summaryFields` are each a `fieldLabel`, a
+`fieldColor` and a `summaryFieldInfo` of `parts` — in all 36 of the survey's (26 distinct analyses, 10 with none)
+`FUNCTION`, `(`, `FIELD`, `)`, the function `SUM` (22) or `COUNT` (14), and in one a `+` and a `STRING` after it —
+with an optional `numberFormat` (`useGrouping`, `notation`, `minimumFractionDigits`, `maximumFractionDigits`, in
+one). `displayFeatureCount` is beside them in 13. Read 2026-12-22 for ADR-361 §5.35 step 22.
 
 ### 5.18 Swipe (`arcgis/swipe`)
 

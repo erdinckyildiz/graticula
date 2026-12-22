@@ -1811,3 +1811,26 @@ test("a Print template's settings for the reader: what it offers and starts with
   assert.deepEqual(json.layoutOptions, { titleText: "Plan", authorText: "Survey team", scaleBarOptions: { metricUnit: "esriMeters", nonMetricUnit: "esriFeet" }, legendOptions: { operationalLayers: [] } });
   assert.deepEqual(X.printWebMap({ extent: [1, 2, 3, 4], layers: [] }).layoutOptions, { titleText: "" }, "nothing asked, nothing sent");
 });
+
+test("Near Me's summary analysis: a statistic of one field, read, worked out and written (step 22)", () => {
+  const sum = { fieldLabel: "Total Area", summaryFieldInfo: { name: "Total Area", parts: [{ type: "FUNCTION", exp: "SUM" }, { type: "OPERATOR", exp: "(" },
+    { type: "FIELD", exp: "{hectares}", jimuFieldName: "hectares" }, { type: "OPERATOR", exp: ")" }, { type: "OPERATOR", exp: "+" }, { type: "STRING", exp: "\" hectares\"" }],
+    numberFormat: { useGrouping: true, minimumFractionDigits: 0, maximumFractionDigits: 0 } } };
+  const count = X.nearSummaryEntry("COUNT", "OBJECTID", "", "ds_1");
+  const odd = { fieldLabel: "x", summaryFieldInfo: { parts: [{ type: "FIELD", exp: "{a}" }] } };
+  const f = X.nearSummaryFields([sum, count, odd, null]);
+  assert.equal(f.length, 2, "an expression of another shape is passed over");
+  assert.deepEqual(f[0], { label: "Total Area", stat: "SUM", field: "hectares", suffix: " hectares", format: { useGrouping: true, minimumFractionDigits: 0, maximumFractionDigits: 0 } });
+  assert.equal(f[1].label, "COUNT({OBJECTID})");
+  assert.equal(count.summaryFieldInfo.parts[2].dataSourceId, "ds_1");
+  const rows = [{ attributes: { hectares: 2.5, OBJECTID: 1 } }, { attributes: { hectares: null, OBJECTID: 2 } }, { attributes: { hectares: "4", OBJECTID: 3 } }];
+  assert.deepEqual(X.nearSummaryOf(rows, f), [6.5, 3]);
+  assert.deepEqual(X.nearSummaryOf([], f), [null, 0], "nothing found: no total, a count of none");
+  assert.deepEqual(X.nearSummaryStatistics(f), [{ statisticType: "sum", onStatisticField: "hectares", outStatisticFieldName: "s0" },
+    { statisticType: "count", onStatisticField: "OBJECTID", outStatisticFieldName: "s1" }]);
+  const w = { config: { configInfo: { ds: { analysisSettings: { layersInfo: [{ label: "Crops", useDataSource: { dataSourceId: "ds-0" },
+    analysisInfo: { analysisType: "summary", summaryFields: [sum] } }] } } } } };
+  const l = X.nearMeOptions(w, "ds").layers[0];
+  assert.equal(l.type, "summary");
+  assert.equal(l.summary[0].field, "hectares");
+});
