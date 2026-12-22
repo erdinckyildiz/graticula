@@ -7168,6 +7168,7 @@
 "The picture {0} is uploaded and used behind the page.": "La imagen {0} se ha subido y se usa detrás de la página.",
 "The pill was appended to it, so on a long layer name the ellipsis ate the one fact a reader arriving from a link cannot get anywhere else: whether what they are about to restyle is public. -->": "La píldora se le añadía al final, así que con un nombre de capa largo los puntos suspensivos se comían el único dato que quien llega desde un vínculo no puede obtener en otro sitio: si lo que va a cambiar de estilo es público. -->",
 "The pixel type's full range{0}": "Rango completo del tipo de píxel{0}",
+"The placed point is removed.": "Se quitó el punto.",
 "The platform store could not be read.": "No se pudo leer el almacén de la plataforma.",
 "The platform store is not reachable.": "No se puede acceder al almacén de la plataforma.",
 "The point cloud": "La nube de puntos",

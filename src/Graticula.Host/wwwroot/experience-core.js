@@ -484,7 +484,7 @@
           let d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 60 - m) * 60;
           if (Number(s.toFixed(places)) >= 60) { s = 0; m += 1; }
           if (m >= 60) { m = 0; d += 1; }
-          return `${d}° ${String(m).padStart(2, "0")}′ ${num(s, places)}″`;
+          return `${d}° ${String(m).padStart(2, "0")}′ ${Number(s.toFixed(places)) < 10 ? new Intl.NumberFormat(lang, { useGrouping: false }).format(0) : ""}${num(s, places)}″`;
         }
         if (system.unit === "ddm") {
           const places = fixed === null ? 3 : fixed;
@@ -2435,7 +2435,7 @@
    * What an Edit's control holds, read as its field's value: `{ value }`, or `{ error, args }` with the sentence that
    * says why not. Empty is no value, which a required field refuses; a number may be written with a decimal comma.
    */
-  function readFieldValue(field, raw) {
+  function readFieldValue(field, raw, locale) {
     const text = String(raw ?? "");
     const bare = text.trim();
     if (!bare) return field.required ? { error: "Fill this in.", args: [] } : { value: null };
@@ -2444,11 +2444,13 @@
       return hit ? { value: hit.code } : { error: "Choose one of the listed values.", args: [] };
     }
     let value;
+    // Numbers are read as the page's language writes them, with its grouping and its digits (ux review 22, E1).
     if (field.type === "integer") {
-      if (!/^[+-]?\d+$/.test(bare) || !Number.isSafeInteger(Number(bare))) return { error: "Enter a whole number.", args: [] };
-      value = Number(bare);
+      const n = typedNumber(bare.replace(/^\+/, ""), locale).value;
+      if (!Number.isSafeInteger(n)) return { error: "Enter a whole number.", args: [] };
+      value = n;
     } else if (field.type === "number") {
-      const n = Number(/^[+-]?\d+,\d+$/.test(bare) ? bare.replace(",", ".") : bare);
+      const n = typedNumber(bare.replace(/^\+/, ""), locale).value;
       if (!Number.isFinite(n)) return { error: "Enter a number.", args: [] };
       value = n;
     } else if (field.type === "date") {

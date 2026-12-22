@@ -281,6 +281,10 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbBaseRow { display: flex; align-items: center; gap: 8px; }
 .dbBaseThumb { flex: none; width: 48px; height: 32px; border-radius: 3px; object-fit: cover; background: var(--surface-2); border: 1px solid var(--rule-strong); }
 .dbBaseRow[aria-pressed="true"] .dbBaseThumb { outline: 2px solid var(--accent); outline-offset: 1px; }
+span.dbBaseThumb { display: inline-flex; align-items: center; justify-content: center; }
+span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: var(--muted, #5b6472); opacity: .6;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M1 2.5 7 1l6 1.5L19 1v12.5L13 15l-6-1.5L1 15z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M7 1v12.5M13 2.5V15' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M1 2.5 7 1l6 1.5L19 1v12.5L13 15l-6-1.5L1 15z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M7 1v12.5M13 2.5V15' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (forced-colors: active) { .dbToolRow[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 .dbChecks label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
 .dbSearch label { display: block; font-size: 12.5px; margin-bottom: 4px; }

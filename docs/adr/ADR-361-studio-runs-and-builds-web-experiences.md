@@ -1766,6 +1766,34 @@ read in §4, and grows as each widget is built.
     on the author's own words, not on the buttons around them, which are in the reader's Studio language (WCAG 3.1.2);
     a heading of author's words is isolated rather than turned by `dir="auto"`; switching queries says the last
     results were cleared.
+    **The ux review of steps 29–40 (round 22, four reviewers) shipped** Print, My Location, Coordinate Conversion and
+    Elevation, **and sent back** Draw, Edit, Directions, Near Me, Coordinates, Swipe, Add Data and the builder's
+    basemap list. What it asked for and got: Draw's measurement no longer stays on the map after its sketch ends — the
+    sketch's listeners were left on the geometry that became the drawing — nor falls outside the map on a right-to-left
+    page, where an OpenLayers overlay is placed from the right edge (Edit's too); what Draw says is written a sentence
+    to a node, so it is translated; the controls Draw shows on demand are brought into its view. Edit reads a number
+    as the page's language writes it, as Print's scale already did ("1.234" in Turkish is 1234, where an integer field
+    refused it and a decimal one would have stored 1.234); Escape closes an attachment's question; an attachment's
+    Delete looks as the feature's does. Directions leaves out a barrier point a stop stands on — the route goes to
+    it, and says so — where the solve failed and blamed the street; what it says of barriers is shown and printed,
+    not only spoken, and counts only the barriers near the route; printing takes the page's width; on a phone the map
+    is brought into view when a step is chosen or a point is to be picked; suggestions are a list the arrow keys walk;
+    Clear goes back to the author's stops. Near Me counts and draws, dashed, the walk from the search point to the
+    street and from the street to the feature, which the route service leaves out; nothing found is said once, with
+    "Try a larger distance". Coordinates keeps a coordinate out of the page's translator, which turned its order and
+    its unit round in Arabic; says the value the server answers when it comes; lets Escape go from anywhere in the
+    widget; does not copy "Not available"; and reads no point more than 45° from a UTM zone's central meridian
+    *(INFERRED (ggggg): the zone is stretched round the world past that, and a value there means nothing; a system
+    the server projects is not yet held to the same bound, which is **not done**)*. Swipe's side names are
+    translated; a scroll opens with its first layer whole *(INFERRED (hhhhh))*; the handle stays whole inside the map
+    at the ends; across the map, Up moves the divider up. Add Data's Export is a visible disclosure; its buttons are
+    named in the reader's language; adding from a search keeps the focus; a refusal is marked as one; a rename can be
+    cancelled by touch; a CSV of lines or areas says it keeps no shapes; every control is 44 px on touch. The builder's
+    basemap list shows the order readers get, numbered, with Move up and Move down, and marks one not on this portal;
+    the reader says why a basemap is not listed — not on the portal, or a web map with no basemap. **Not done from
+    the round:** Draw's crosshair after a mouse click, Edit's touch sizes beyond its search and checkboxes, Elevation's
+    readout beside the chart, its axis units and its joining note, Directions' scroll inside a scroll, My Location's
+    disabled track button, and the Swipe across-style's value counting from the bottom.
 
 ## 6. Consequences
 

@@ -7168,6 +7168,7 @@
 "The picture {0} is uploaded and used behind the page.": "Das Bild {0} ist hochgeladen und wird hinter der Seite verwendet.",
 "The pill was appended to it, so on a long layer name the ellipsis ate the one fact a reader arriving from a link cannot get anywhere else: whether what they are about to restyle is public. -->": "Die Pille war angehängt, sodass bei einem langen Layer-Namen die Auslassungspunkte genau die Tatsache verschluckten, die jemand, der über einen Link kommt, nirgends sonst erfährt: ob das, was er gleich umgestaltet, öffentlich ist. -->",
 "The pixel type's full range{0}": "Gesamter Bereich des Pixeltyps{0}",
+"The placed point is removed.": "Der Punkt wurde freigegeben.",
 "The platform store could not be read.": "Der Plattformspeicher konnte nicht gelesen werden.",
 "The platform store is not reachable.": "Der Plattformspeicher ist nicht erreichbar.",
 "The point cloud": "Die Punktwolke",

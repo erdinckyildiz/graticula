@@ -7168,6 +7168,7 @@
 "The picture {0} is uploaded and used behind the page.": "चित्र {0} अपलोड हो गया है और पेज के पीछे उपयोग किया जा रहा है।",
 "The pill was appended to it, so on a long layer name the ellipsis ate the one fact a reader arriving from a link cannot get anywhere else: whether what they are about to restyle is public. -->": "पिल इसमें जोड़ी गई थी, इसलिए लंबे लेयर नाम पर दीर्घवृत्त वह एक तथ्य खा जाता था जो लिंक से आने वाला पाठक कहीं और नहीं पा सकता: कि जिसकी शैली वे बदलने वाले हैं वह सार्वजनिक है या नहीं। -->",
 "The pixel type's full range{0}": "पिक्सेल प्रकार की पूरी सीमा{0}",
+"The placed point is removed.": "बिंदु हटा दिया गया।",
 "The platform store could not be read.": "प्लेटफ़ॉर्म स्टोर पढ़ा नहीं जा सका।",
 "The platform store is not reachable.": "प्लेटफ़ॉर्म स्टोर तक नहीं पहुँचा जा सकता।",
 "The point cloud": "पॉइंट क्लाउड",

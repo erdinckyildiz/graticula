@@ -607,7 +607,7 @@
       const pick = document.createElement("select");
       pick.setAttribute("aria-label", t("Coordinate system"));
       pick.innerHTML = systems.map((s, i) => `<option value="${i}"${s.named ? ' translate="no"' : ""}>${h(s.named ? s.name : t(s.name))}</option>`).join("");
-      pick.addEventListener("change", () => { system = systems[Number(pick.value)]; show(last); });
+      pick.addEventListener("change", () => { system = systems[Number(pick.value)]; said.textContent = ""; sayWhenRead = !!pinned; show(last); if (pinned && out.textContent !== "…") { sayWhenRead = false; sayWith("Point placed: {0}", out.textContent); } });
       box.appendChild(pick);
     }
     const acts = document.createElement("span");
@@ -619,6 +619,13 @@
     box.append(acts, said);
     host.appendChild(box);
     const pinButton = acts.querySelector('[data-co="pin"]');
+    const sayWith = (sentence, value) => {
+      const sp = document.createElement("span");
+      sp.setAttribute("translate", "no");
+      sp.textContent = tn(sentence, `\u2066${value}\u2069`);
+      said.replaceChildren(sp);
+    };
+    let sayWhenRead = false;
     // The point placed, drawn on the map as a ring until it is let go.
     const pinSource = new ol.source.Vector();
     ctx.map.addLayer(new ol.layer.Vector({ source: pinSource, zIndex: 60, style: new ol.style.Style({ image: new ol.style.Circle({ radius: 7,
@@ -630,7 +637,11 @@
       const ll = ol.proj.toLonLat(at, view.getProjection());
       if (system.how === "degrees" || (system.how === "mercator" && ["dd", "dms", "ddm"].includes(system.unit))) return ll;
       if (system.how === "mercator") return ol.proj.transform(at, view.getProjection(), "EPSG:3857");
-      if (system.how === "utm") { const u = X.toUtm(ll[1], ll[0], system.utm.zone); return u ? [u.easting, u.northing - (u.north ? 0 : 10000000) + (system.utm.south ? 10000000 : 0)] : "none"; }
+      if (system.how === "utm") {
+        const cm = system.utm.zone * 6 - 183, off = Math.abs(((ll[0] - cm + 540) % 360) - 180);
+        if (off > 45) return "none";
+        const u = X.toUtm(ll[1], ll[0], system.utm.zone); return u ? [u.easting, u.northing - (u.north ? 0 : 10000000) + (system.utm.south ? 10000000 : 0)] : "none";
+      }
       return grid.get(`${system.wkid}:${ll[0].toFixed(7)},${ll[1].toFixed(7)}`) || null;
     };
     const fromServer = async (at, mine) => {
@@ -644,7 +655,10 @@
         const g = r && r.geometries && r.geometries[0];
         grid.set(key, g && Number.isFinite(g.x) ? [g.x, g.y] : "none");
       } catch { grid.set(key, "none"); }
-      if (mine === asked) show(last);
+      if (mine === asked) {
+        show(last);
+        if (sayWhenRead && out.textContent !== "…") { sayWhenRead = false; sayWith("Point placed: {0}", out.textContent); }
+      }
     };
     const show = at => {
       last = at;
@@ -677,11 +691,12 @@
       pinSource.clear();
       pinSource.addFeature(new ol.Feature(new ol.geom.Point(at)));
       show(at);
-      said.textContent = t("Point placed: {0}", out.textContent);
+      if (out.textContent === "…") { sayWhenRead = true; said.textContent = t("Point placed."); }
+      else { sayWhenRead = false; sayWith("Point placed: {0}", out.textContent); }
     };
     const release = quiet => {
       if (pinning) { ctx.map.un("singleclick", pinning); pinning = null; ctx.claimed = false; }
-      pinned = null;
+      pinned = null; sayWhenRead = false;
       pinSource.clear();
       pinButton.setAttribute("aria-pressed", "false");
       ctx.map.getTargetElement().style.cursor = "";
@@ -702,10 +717,15 @@
       if (e.key === "Enter") { e.preventDefault(); place(view.getCenter()); }
       else if (e.key === "Escape") { e.preventDefault(); release(false); pinButton.focus(); }
     });
+    box.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || !(pinned || pinning) || e.target.closest("select")) return;
+      e.preventDefault(); release(false); pinButton.focus();
+    });
     acts.querySelector('[data-co="copy"]').addEventListener("click", async () => {
       const text = out.textContent;
-      if (!text || text === "…") { said.textContent = t("There is nothing to copy yet."); return; }
-      try { await navigator.clipboard.writeText(text); said.textContent = t("Copied: {0}", text); }
+      // K7: what is not a position is not copied.
+      if (!text || text === "…" || text === tn("Not available in this system")) { said.textContent = t("There is nothing to copy yet."); return; }
+      try { await navigator.clipboard.writeText(text); sayWith("Copied: {0}", text); }
       catch { said.textContent = t("The browser did not allow copying."); }
     });
     centre();
@@ -1950,7 +1970,7 @@
         // The scale as the reader writes a number: "25.000" in Turkish is twenty-five thousand (ux review 21's rule).
         if (el.dataset.p === "scale") {
           const n = distanceOf(el);
-          if (String(el.value).trim() === "" || !(n >= 1)) {
+          if (String(el.value).trim() === "" || !(n >= 1) || !Number.isInteger(n)) {
             const text = tn("Enter a scale of 1 or more, for example {0}.", Number(25000).toLocaleString(document.documentElement.lang || undefined));
             refuse(el, text);
             more.open = true;
@@ -2184,6 +2204,11 @@
     ctx.map.addLayer(shapesLayer);
     ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: markStyle }));
     const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
+    const sayAll = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
     const textRow = wrap.querySelector(".xbDrawText"), textIn = textRow.querySelector("input");
     const colourIn = wrap.querySelector("[data-colour]");
     const widthIn = wrap.querySelector("[data-width]"), fillIn = wrap.querySelector("[data-fill]"), shapeIn = wrap.querySelector("[data-shape]");
@@ -2198,6 +2223,15 @@
     tipEl.className = "xbDrawTip"; tipEl.hidden = true; tipEl.setAttribute("aria-hidden", "true");
     const tip = new ol.Overlay({ element: tipEl, offset: [14, -14], positioning: "bottom-left", stopEvent: false });
     ctx.map.addOverlay(tip);
+    // The sketch's listeners, taken off when it ends: its geometry becomes the kept drawing (ux review 22, D1).
+    const sketchKeys = [];
+    // A row shown on demand is scrolled into the widget's own box — not the page, which would move the map under the pointer.
+    const reveal = el => {
+      const a = el.getBoundingClientRect(), b = wrap.getBoundingClientRect();
+      if (a.bottom > b.bottom) wrap.scrollTop += a.bottom - b.bottom + 4;
+      else if (a.top < b.top) wrap.scrollTop -= b.top - a.top + 4;
+    };
+    const unSketch = () => { ol.Observable.unByKey(sketchKeys.splice(0)); };
     // Snapping to the drawings and to the features of the layers the map shows, where the reader has it on.
     let snaps = [];
     const finishKey = keys.querySelector('[data-key="finish"]');
@@ -2294,7 +2328,7 @@
       setTimeout(() => { if (!draw && !changing) ctx.claimed = false; }, 400);
     };
     const startChange = () => {
-      stop();
+      stop(); tipEl.hidden = true;
       changing = true; ctx.claimed = true;
       change.setAttribute("aria-pressed", "true"); pickRow.hidden = false;
       picker = new ol.interaction.Select({ layers: [shapesLayer], style: null, hitTolerance: 6 });
@@ -2314,15 +2348,17 @@
       refreshSnap();
       const all = order();
       choose(all[all.length - 1], false);
-      says.textContent = t(coarse() ? "Tap a drawing to choose it, then drag it to move it or its corners to reshape it."
-        : "Click a drawing to choose it, then drag it to move it or its corners to reshape it; or choose one with Previous and Next.") + " " + describe(chosen);
+      sayAll(t(coarse() ? "Tap a drawing to choose it, then drag it to move it or its corners to reshape it."
+        : "Click a drawing to choose it, then drag it to move it or its corners to reshape it; or choose one with Previous and Next."), describe(chosen));
+      // D3: the controls this shows are brought into the widget's view.
+      reveal(pickRow);
     };
     const stop = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw && !changing) ctx.claimed = false; }, 400); }
       refreshSnap(); tipEl.hidden = true;
       first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
       if (keys.contains(document.activeElement) || textRow.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
-      keys.hidden = true; textRow.hidden = true; tool = null; unrefuse();
+      keys.hidden = true; textRow.hidden = true; tool = null; unrefuse(); unSketch();
       for (const b of wrap.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
     };
     const add = (geometry, kind) => {
@@ -2389,26 +2425,28 @@
         if (name !== "point" && name !== "text") {
           const at = () => g.getType() === "Polygon" ? (g.getCoordinates()[0] || []).slice(-2)[0] || g.getFirstCoordinate() : g.getLastCoordinate();
           const show = () => {
-            const text = tipOn ? measureGeom(g, true) : "";
+            // An area is measured once it has three corners; before that it has none (D7).
+            const thin = g.getType() === "Polygon" && ((g.getCoordinates()[0] || []).length < 4);
+            const text = tipOn && !thin ? measureGeom(g, true) : "";
             tipEl.textContent = text; tipEl.hidden = !text;
             if (text) tip.setPosition(at());
           };
-          g.on("change", show); show();
+          sketchKeys.push(g.on("change", show)); show();
         }
         if (name !== "polyline" && name !== "polygon") return;
         const points = () => { const c = g.getCoordinates(); return name === "polygon" ? Math.max(0, (c[0] || []).length - 2) : Math.max(0, c.length - 1); };
-        g.on("change", () => {
+        sketchKeys.push(g.on("change", () => {
           if (byKey) return;
           const n = points();
           if (n > added) {
             added = n;
             says.textContent = t(coarse() ? "Point {0} added. Tap Finish to end." : "Point {0} added. Double-click, or press Finish, to end.", added);
           } else if (n < added) added = n;
-        });
+        }));
       });
-      draw.on("drawabort", () => { sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
+      draw.on("drawabort", () => { unSketch(); sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
       draw.on("drawend", ev => {
-        sketch = false; added = 0; last = null; tipEl.hidden = true;
+        unSketch(); sketch = false; added = 0; last = null; tipEl.hidden = true;
         const g = ev.feature.getGeometry();
         // A circle is kept as the polygon it looks like, so it is measured, and could be printed, as one.
         add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g, name);
@@ -2422,6 +2460,8 @@
       addLabel();
       showCross();
       says.textContent = t(coarse() ? touchHow[name] : howTo[name]);
+      // D3: the keys this shows (Finish among them) are brought into the widget's view.
+      requestAnimationFrame(() => reveal(keys));
       if (name === "text") textIn.focus();
     };
     // The map's centre, used as the next point of what is being drawn.
@@ -2485,9 +2525,8 @@
       record({ remove: [f] });
       source.removeFeature(f);
       const rest = order();
-      says.textContent = t("Deleted. Drawings on the map: {0}.", rest.length);
-      if (rest.length) { choose(rest[Math.min(i, rest.length - 1)], false); says.textContent += " " + describe(chosen); }
-      else { chosen = null; edits(); }
+      if (rest.length) { choose(rest[Math.min(i, rest.length - 1)], false); sayAll(t("Deleted. Drawings on the map: {0}.", rest.length), describe(chosen)); }
+      else { sayAll(t("Deleted. Drawings on the map: {0}.", rest.length)); chosen = null; edits(); }
     };
     // A drawing chosen in Undo's or Redo's wake that is no longer on the map is chosen no longer.
     const settle = () => { if (chosen && !has(chosen)) choose(null, false); else source.changed(); };
@@ -2666,6 +2705,7 @@
     const src = new ol.source.Vector();
     ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 58, style: f => {
       const colour = f.get("colour") || "#7a3ff2";
+      if (f.get("leg")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 3, lineDash: [4, 6] }) });
       if (f.get("route")) return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 7 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 4 }) })];
       if (f.get("area")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1565d8", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.06)" }) });
       if (f.get("here")) return new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
@@ -2707,7 +2747,9 @@
       const tooFar = around && dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1] > NEAR_MAX;
       const bad = where.point ? !(dist.value > 0) : where.shape ? !(dist.value >= 0) : false;
       if (around && (bad || tooFar)) {
-        const text = tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit)) : where.shape ? t("Enter a distance of 0 or more.") : t("Enter a distance greater than 0.");
+        const notNumber = dist.input && String(dist.input.value).trim() !== "" && !Number.isFinite(dist.value);
+        const text = notNumber ? t("Enter a number, such as 2 or 0.5.") : tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit))
+          : where.shape ? t("Enter a distance of 0 or more.") : t("Enter a distance greater than 0.");
         if (dist.input && fieldError) {
           fieldError.textContent = text;
           fieldError.hidden = false;
@@ -2935,7 +2977,14 @@
       clear.hidden = false;
       const parts = [];
       if (counts.length) {
-        if (!total) parts.push(t(o.noResults || "No results found."));
+        if (!total) {
+          parts.push(t(o.noResults || "No results found."));
+          // Said once, in the status line, not again in empty groups (ux review 22, N3).
+          results.replaceChildren();
+          if (where.point || where.shape) parts.push(" ", t("Try a larger distance."));
+          const area = src.getFeatures().find(f => f.get("area"));
+          if (area) view.fit(area.getGeometry().getExtent(), { padding: [32, 32, 32, 32], duration: 300 });
+        }
         else if (counts.length === 1) parts.push(where.point || (where.shape && metres > 0) ? t("Found: {0}, within {1}.", total.toLocaleString(lang), lengthText(metres, dist.unit))
           : where.shape ? t("Found where the shape is: {0}.", total.toLocaleString(lang)) : t("Found in this map area: {0}.", total.toLocaleString(lang)));
         else {
@@ -3012,14 +3061,25 @@
       } catch { answer = null; }
       b.removeAttribute("aria-disabled");
       const route = answer && X.routeSteps(answer);
-      if (!route || !route.paths.length) { out.textContent = t("No route was found to this feature."); return; }
+      if (!route || !route.paths.length) { out.replaceChildren(...[t("No route was found to this feature."), t("The place may be too far from a street.")].flatMap((x, i) => { const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp]; })); return; }
       for (const f of src.getFeatures().filter(f => f.get("route"))) src.removeFeature(f);
       const line = new ol.Feature({ geometry: new ol.geom.MultiLineString(route.paths).transform("EPSG:4326", proj), route: true, colour: "#0b62a4" });
       src.addFeature(line);
-      view.fit(line.getGeometry().getExtent(), { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
+      // The route service counts from the street nearest each end; the walk to and from it is drawn dashed and counted
+      // (ux review 22, N1).
+      const first = route.paths[0][0], lastPath = route.paths[route.paths.length - 1], end = lastPath[lastPath.length - 1];
+      const fromLl = [ends[0].x, ends[0].y], toLl = [ends[1].x, ends[1].y];
+      const walk = X.geodesicMetres(fromLl, first) + X.geodesicMetres(end, toLl);
+      for (const [p, q] of [[fromLl, first], [end, toLl]]) {
+        if (X.geodesicMetres(p, q) < 1) continue;
+        src.addFeature(new ol.Feature({ geometry: new ol.geom.LineString([p, q]).transform("EPSG:4326", proj), route: true, leg: true }));
+      }
+      const seen = ol.extent.clone(line.getGeometry().getExtent());
+      ol.extent.extendCoordinate(seen, fromAt); ol.extent.extendCoordinate(seen, toAt);
+      view.fit(seen, { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
       const unit = distanceIn().unit;
       const m = Math.max(1, Math.round(route.minutes));
-      out.textContent = t("The route is {0} long and takes about {1} min.", lengthText(route.km * 1000, unit), m.toLocaleString(lang));
+      out.textContent = t("The route is {0} long and takes about {1} min.", lengthText(route.km * 1000 + walk, unit), m.toLocaleString(lang));
     }
 
     /** A layer's results as a CSV file, with the fields the widget names and the distance where it names it. */
@@ -3138,7 +3198,7 @@
         if (sketching && sketching.kind === b.dataset.near) { stopPick(); says.textContent = t("Drawing cancelled."); return; }
         sketch(b.dataset.near);
       } else if (b.dataset.near === "pick") {
-        if (picking) { stopPick(); says.textContent = ""; return; }
+        if (picking) { stopPick(); says.textContent = t("Choosing a point is stopped."); return; }
         stopPick();
         pick.setAttribute("aria-pressed", "true");
         ctx.map.getTargetElement().style.cursor = "crosshair";
@@ -3176,7 +3236,7 @@
         firstWay()?.focus();
       }
     });
-    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && (picking || sketching)) { const was = sketching; stopPick(); says.textContent = was ? t("Drawing cancelled.") : ""; } });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && (picking || sketching)) { const was = sketching; stopPick(); says.textContent = was ? t("Drawing cancelled.") : t("Choosing a point is stopped."); } });
     // Without a pointer: Enter on the map searches from its centre, or adds it to the line or the area being drawn;
     // Shift+Enter finishes that; Escape on it stops, as Draw does.
     ctx.map.getTargetElement().addEventListener("keydown", e => {
@@ -3235,10 +3295,10 @@
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Swipe"));
     const [first, second] = o.vertical ? [t("Above the divider"), t("Below the divider")] : [t("Left of the divider"), t("Right of the divider")];
-    const named = (alias, plain) => (alias ? `<bdi translate="no">${h(alias)}</bdi> <span class="xbHint">(${h(plain)})</span>` : h(plain));
+    const named = (alias, plain) => (alias ? `<bdi translate="no">${h(alias)}</bdi> <span class="xbHint">(<span>${h(plain)}</span>)</span>` : h(plain));
     wrap.innerHTML = `<button type="button" class="xbSwipeOn" aria-pressed="${o.on}">${h(t("Swipe"))}</button>
       <label for="${uid}-p">${h(scroll ? t("Swipe through the layers") : t("Divider position"))}</label>
-      <input type="range" id="${uid}-p" dir="ltr" min="0" max="${scroll ? 100 * scroll.length : 100}" step="1" value="${scroll ? 0 : Math.round(o.position)}">
+      <input type="range" id="${uid}-p" dir="ltr" min="0" max="${scroll ? 100 * scroll.length : 100}" step="1" value="${scroll ? 100 : Math.round(o.position)}">
       ${scroll ? `<p class="xbSwipeNow" aria-hidden="true"></p>
         <p class="xbSwipeSteps"><button type="button" data-sw="prev">${h(t("Previous layer"))}</button> <button type="button" data-sw="next">${h(t("Next layer"))}</button></p>` : ""}
       <details class="xbSwipeDetails"${o.details ? " open" : ""}><summary>${h(t("Layers"))}</summary>
@@ -3281,7 +3341,7 @@
     const on = wrap.querySelector(".xbSwipeOn"), range = wrap.querySelector(`#${uid}-p`), says = wrap.querySelector(".xbSwipeSays");
     const lang = document.documentElement.lang || undefined;
     const scroll = o.scroll;
-    let at = scroll ? 0 : o.position, active = o.on;
+    let at = scroll ? 100 : o.position, active = o.on;
     const keys = [];
     const lists = { first: wrap.querySelector(".xbSwipeL"), second: wrap.querySelector(".xbSwipeR"), scroll: wrap.querySelector(".xbSwipeL") };
     // The layers swiped are turned on while the swipe is (`toggleLayerVisibility`), and back as they were after.
@@ -3378,6 +3438,9 @@
       bar.hidden = !active;
       bar.style.left = o.vertical ? "" : `${cut}%`;
       bar.style.top = o.vertical ? `${cut}%` : "";
+      const vp = ctx.map.getViewport(), size = o.vertical ? vp.clientHeight : vp.clientWidth, half = 18, px = size * cut / 100;
+      const shift = !size ? 0 : px < half ? half - px : px > size - half ? size - half - px : 0;
+      handle.style.setProperty("--xb-swipe-shift", shift + "px");
       range.value = String(Math.round(at));
       if (s) {
         const e = entries[s.index];
@@ -3394,6 +3457,13 @@
     showAll(active);
     place();
     range.addEventListener("input", () => { at = Number(range.value); place(); });
+    if (o.vertical && !scroll) range.addEventListener("keydown", e => {
+      const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!step || range.disabled) return;
+      e.preventDefault();
+      at = Math.max(0, Math.min(100, at + step));
+      place();
+    });
     wrap.addEventListener("click", e => {
       const b = e.target.closest("[data-sw]");
       if (!b || !scroll) return;
@@ -3446,7 +3516,7 @@
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("My location"));
     wrap.innerHTML = `<div class="xbLocActs"><button type="button" class="xbLocGo" aria-pressed="false">${h(t("Show my location"))}</button>
       <button type="button" class="xbLocFollow" hidden>${h(t("Follow me again"))}</button>
-      ${o.track && o.track.manual ? `<button type="button" class="xbLocTrack" aria-pressed="false" disabled>${h(t("Record a track"))}</button>` : ""}</div>
+      ${o.track && o.track.manual ? `<button type="button" class="xbLocTrack" disabled>${h(t("Record a track"))}</button>` : ""}</div>
       <p class="xbLocAcc"></p><p class="xbLocSays" role="status" aria-live="polite"></p>
       ${o.track ? `<div class="xbLocTrackBox" hidden><p class="xbLocTrackSays"></p>
         <p class="xbLocTrackActs"><button type="button" data-loc="csv">${h(t("Download the track (CSV)"))}</button>
@@ -3593,12 +3663,12 @@
       recording = on;
       if (on) { line += 1; if (lastFix) keep(lastFix); }
       if (trackBtn) {
-        trackBtn.setAttribute("aria-pressed", String(on));
+        trackBtn.classList.toggle("on", on);
         trackBtn.textContent = on ? t("Stop the track") : t("Record a track");
       }
     };
     if (trackBtn) trackBtn.addEventListener("click", () => {
-      record(trackBtn.getAttribute("aria-pressed") !== "true");
+      record(!trackBtn.classList.contains("on"));
       say(recording ? t("Your track is being recorded.") : t("The track is stopped. It stays on the map until you clear it."));
     });
     if (trackBox) trackBox.addEventListener("click", e => {
@@ -3661,7 +3731,7 @@
   }
 
   /** The forms Coordinate Conversion's hint shows, each kept on one line. */
-  const CONVERSION_EXAMPLES = [["39.9208", "32.8541"].join(", "), ["39° 55′ 15″ N", "32° 51′ 15″ E"].join(", "), ["36S", "487814", "4418555"].join(" "), ["36SVK", "87814", "18555"].join("")];
+  const CONVERSION_EXAMPLES = [["39.9208", "32.8541"].join(", "), ["39° 55′ 15″ N", "32° 51′ 15″ E"].join(", "), ["36S", "487531", "4418977"].join(" "), ["36SVK", "87531", "18977"].join("")];
 
   /** What each of Coordinate Conversion's notations is called. */
   const CONVERSION_NAMES = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds",
@@ -3730,7 +3800,8 @@
     const addressOf = async (lat, lon, el, at) => {
       const g = await geocoderOf();
       if (at !== shownAt) return;
-      if (!g) { el.textContent = tn("This organization has no geocoder."); return; }
+      if (!g) { el.textContent = tn("This organization has no geocoder."); el.dataset.empty = "true"; return; }
+      delete el.dataset.empty;
       el.textContent = tn("Finding the address…");
       let a = null;
       try { a = await Dash.api(`${g}/reverseGeocode`, { f: "json", location: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }), outSR: "4326" }); } catch { a = null; }
@@ -3739,6 +3810,7 @@
       const text = ad ? (o.address.full ? ad.LongLabel || ad.Match_addr : ad.ShortLabel || ad.Address || ad.Match_addr) || ad.Match_addr : "";
       // The value is the place's own words (translate="no"), so what Studio says in its place is translated here.
       el.textContent = text || tn("No address was found here.");
+      if (!text) el.dataset.empty = "true";
     };
     const show = (lat, lon, go, how, named) => {
       const c = ol.proj.fromLonLat([lon, lat], view.getProjection());
@@ -3844,7 +3916,9 @@
         ctx.map.on("singleclick", picking);
       } else if (b.dataset.cc === "centre") { stopPick(); fromMap(view.getCenter(), "centre"); }
       else if (b.dataset.ccCopy) {
-        const text = (out.querySelector(`[data-cc-out="${b.dataset.ccCopy}"]`) || {}).textContent || "";
+        const cell = out.querySelector(`[data-cc-out="${b.dataset.ccCopy}"]`);
+        if (!cell || cell.dataset.empty || !cell.textContent.trim() || cell.textContent === tn("Finding the address…")) { says.textContent = t("There is no address to copy."); return; }
+        const text = cell.textContent;
         const named = o.labels[b.dataset.ccCopy];
         try { await navigator.clipboard.writeText(text); says.textContent = named ? t("Copied: {0}", named) : tn("Copied: {0}", tw(CONVERSION_NAMES[b.dataset.ccCopy])); }
         catch (x) { says.textContent = t("Could not copy. Select the text and copy it yourself."); }
@@ -3882,15 +3956,15 @@
         <select id="${uid}-m">${maps.map(([id, m]) => `<option value="${h(id)}" translate="no">${h(D.stripTags(m.label || "") || id)}</option>`).join("")}</select></p>` : ""}
       ${ways.length > 1 ? `<div class="xbAddTabs" role="tablist" aria-label="${h(t("Ways to add data"))}">${ways.map(([k, name], i) =>
         `<button type="button" role="tab" id="${uid}-t-${k}" aria-controls="${uid}-p-${k}" aria-selected="${i ? "false" : "true"}"${i ? ' tabindex="-1"' : ""}>${h(name)}</button>`).join("")}</div>` : ""}
-      ${o.search ? `<form class="xbAddPanel" id="${uid}-p-search" data-way="search">
+      ${o.search ? `<div class="xbAddPanel" id="${uid}-p-search" data-way="search"><form class="xbAddSearch">
         <p><label for="${uid}-s">${h(t("Search in"))}</label> <select id="${uid}-s">${o.scopes.map((s, i) => `<option value="${i}">${h(scopeName(s))}</option>`).join("")}</select></p>
         <p class="xbAddRow"><label class="xbSr" for="${uid}-q">${h(t("Search for layers"))}</label><input id="${uid}-q" type="search" placeholder="${h(t("Name or tag"))}">
-        <button type="submit">${h(t("Search"))}</button></p></form>` : ""}
-      ${o.url ? `<form class="xbAddPanel" id="${uid}-p-url" data-way="url" novalidate>
+        <button type="submit">${h(t("Search"))}</button></p></form></div>` : ""}
+      ${o.url ? `<div class="xbAddPanel" id="${uid}-p-url" data-way="url"><form novalidate>
         <p><label for="${uid}-u">${h(t("Address of a layer or file on this server"))}</label></p>
         <p class="xbAddRow"><input id="${uid}-u" type="url" dir="ltr" aria-describedby="${uid}-uh" spellcheck="false"><button type="submit">${h(t("Add"))}</button></p>
         <p class="xbHint" id="${uid}-uh">${h(t("A feature layer or service, or a GeoJSON, CSV, KML or GPX file."))}</p>
-        <p class="xbFieldError" id="${uid}-ue" hidden></p></form>` : ""}
+        <p class="xbFieldError" id="${uid}-ue" hidden></p></form></div>` : ""}
       ${o.file ? `<div class="xbAddPanel" id="${uid}-p-file" data-way="file">
         <p><label for="${uid}-f">${h(t("Choose a file"))}</label></p>
         <p><input id="${uid}-f" type="file" accept=".geojson,.json,.csv,.kml,.gpx,.zip" aria-describedby="${uid}-fh"></p>
@@ -4247,9 +4321,13 @@
     const name = s => `\u2066${s}\u2069`;
     const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
       const sp = document.createElement("span");
-      sp.textContent = x;
+      sp.textContent = x.no || x;
+      if (x.no) sp.className = "xbSaysNo";
       return i ? [" ", sp] : [sp];
     }));
+    /** A sentence saying something was not done, shown as such (ux review 22, A6). */
+    const no = x => (x ? { no: x } : x);
+    const sayNo = (...sentences) => say(...sentences.map(no));
     let added = 0;
     const onMap = new Map();   // key -> { li, from } for what this widget added and has not removed
     const recount = () => { head.textContent = onMap.size ? t("Added ({0})", count(onMap.size)) : t("Added"); };
@@ -4295,8 +4373,8 @@
     /** The layer drawn on the map and listed, from features already in the map's projection. */
     const place = async (title, features, look, extra = {}) => {
       const ctx = await ctxOf();
-      if (!ctx) { say(t("The map is not drawn here.")); return null; }
-      if (!features.length) { say(t("{0} has nothing to draw.", name(title))); return null; }
+      if (!ctx) { sayNo(t("The map is not drawn here.")); return null; }
+      if (!features.length) { sayNo(t("{0} has nothing to draw.", name(title))); return null; }
       const source = new ol.source.Vector({ features });
       const layer = new ol.layer.Vector({ source, style: look, zIndex: 40 });
       ctx.map.addLayer(layer);
@@ -4308,7 +4386,7 @@
       li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span>
         <span class="xbAddActs"><button type="button" data-act="zoom"></button>${o.rename ? '<button type="button" data-act="rename"></button>' : ""}<button type="button" data-act="remove"></button></span>
         ${o.exports.length ? `<details class="xbAddExport"><summary></summary><span class="xbAddExportWays">${o.exports.map(f =>
-          `<button type="button" data-export="${h(f)}" translate="no">${h(f)}</button>`).join("")}</span></details>` : ""}`;
+          `<button type="button" data-export="${h(f)}"><span translate="no">${h(f)}</span></button>`).join("")}</span></details>` : ""}`;
       li.querySelector(".xbAddName").textContent = title;
       li.querySelector(".xbHint").textContent = features.length === 1 ? t("1 feature") : t("{0} features", count(features.length));
       const zoom = li.querySelector('[data-act="zoom"]'), remove = li.querySelector('[data-act="remove"]');
@@ -4338,7 +4416,17 @@
         input.value = title;
         input.setAttribute("dir", "auto");
         input.setAttribute("aria-label", t("New name for {0}", title));
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "xbAddRenameCancel";
+        cancel.textContent = t("Cancel");
+        const hint = document.createElement("span");
+        hint.className = "xbSr";
+        hint.id = `${id}-rh`;
+        hint.textContent = t("Enter keeps the name, Escape cancels.");
+        input.setAttribute("aria-describedby", hint.id);
         span.replaceWith(input);
+        input.after(cancel, hint);
         renameButton.hidden = true;
         input.focus();
         input.select();
@@ -4356,6 +4444,8 @@
             named();
           }
           input.replaceWith(span);
+          cancel.remove();
+          hint.remove();
           renameButton.hidden = false;
           renameButton.focus();
           say(changed ? t("Renamed to {0}.", name(title)) : t("The name is unchanged."));
@@ -4364,7 +4454,10 @@
           if (e.key === "Enter") { e.preventDefault(); finish(true); }
           else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
         });
-        input.addEventListener("blur", () => finish(true));
+        // Leaving the field keeps the name, unless it is left for Cancel.
+        input.addEventListener("blur", e => { if (e.relatedTarget !== cancel) finish(true); });
+        cancel.addEventListener("pointerdown", e => e.preventDefault());
+        cancel.addEventListener("click", () => finish(false));
       });
       if (exportBox) exportBox.addEventListener("click", e => {
         const b = e.target.closest("[data-export]");
@@ -4397,13 +4490,13 @@
     /** Features read from a file or address, by its kind. */
     const readText = async (kind, text, title, key = null, from = null) => {
       const ctx = await ctxOf();
-      if (!ctx) { say(t("The map is not drawn here.")); return; }
+      if (!ctx) { sayNo(t("The map is not drawn here.")); return; }
       const proj = ctx.map.getView().getProjection();
       const colour = ADD_COLOURS[added % ADD_COLOURS.length];
       let features;
       if (kind === "csv") {
         const read = X.csvPoints(text);
-        if (!read) { say(t("{0} has no latitude and longitude columns.", name(title)), t("Name them latitude and longitude, or lat and lon.")); return; }
+        if (!read) { sayNo(t("{0} has no latitude and longitude columns.", name(title)), t("Name them latitude and longitude, or lat and lon.")); return; }
         features = read.rows.map(r => { const f = new ol.Feature({ ...r.attrs }); f.setGeometry(new ol.geom.Point(ol.proj.fromLonLat([r.lon, r.lat], proj))); return f; });
         const n = await place(title, features, window.GraticulaEsriSymbols.plainStyle(ol, colour), { key, from });
         if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)),
@@ -4413,7 +4506,7 @@
       const format = kind === "kml" ? new ol.format.KML({ extractStyles: false, showPointNames: false })
         : kind === "gpx" ? new ol.format.GPX() : new ol.format.GeoJSON();
       try { features = format.readFeatures(text, { dataProjection: "EPSG:4326", featureProjection: proj }); }
-      catch { say(t("{0} could not be read as {1}.", name(title), kind.toUpperCase())); return; }
+      catch { sayNo(t("{0} could not be read as {1}.", name(title), kind.toUpperCase())); return; }
       const n = await place(title, features.filter(f => f.getGeometry()), window.GraticulaEsriSymbols.plainStyle(ol, colour), { key, from });
       if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)));
     };
@@ -4422,14 +4515,14 @@
     const addLayer = async (url, fallbackTitle, from = null) => {
       if (already(url, fallbackTitle || url)) return 0;
       const ctx = await ctxOf();
-      if (!ctx) { say(t("The map is not drawn here.")); return; }
+      if (!ctx) { sayNo(t("The map is not drawn here.")); return; }
       let info;
-      try { info = await Dash.api(url, { f: "json" }); } catch (e) { say(t("{0} could not be read.", name(fallbackTitle || url)), e.status === 403 || e.status === 498 || e.status === 499 ? t("You may not have access to it.") : ""); return; }
+      try { info = await Dash.api(url, { f: "json" }); } catch (e) { sayNo(t("{0} could not be read.", name(fallbackTitle || url)), e.status === 403 || e.status === 498 || e.status === 499 ? t("You may not have access to it.") : ""); return; }
       const title = (info && info.name) || fallbackTitle || url;
-      if (!info || !info.geometryType) { say(t("{0} is not a layer with features to draw.", name(title))); return; }
+      if (!info || !info.geometryType) { sayNo(t("{0} is not a layer with features to draw.", name(title))); return; }
       say(t("Reading {0}…", name(title)));
       const features = await readPages(url, info, ctx.map.getView().getProjection());
-      if (!features) { say(t("{0} could not be read.", name(title))); return; }
+      if (!features) { sayNo(t("{0} could not be read.", name(title))); return; }
       const look = Dash.rendererStyle(info.drawingInfo, ADD_COLOURS[added % ADD_COLOURS.length]);
       const n = await place(title, features, look.style, { info, url, key: url, from });
       if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)), n >= 10000 ? t("Only the first 10,000 are drawn.") : "");
@@ -4439,9 +4532,9 @@
     /** A service of this server: each of its feature layers. */
     const addService = async (url, fallbackTitle, from = null) => {
       let info;
-      try { info = await Dash.api(url, { f: "json" }); } catch { say(t("{0} could not be read.", name(fallbackTitle || url))); return; }
+      try { info = await Dash.api(url, { f: "json" }); } catch { sayNo(t("{0} could not be read.", name(fallbackTitle || url))); return; }
       const layers = (info && Array.isArray(info.layers) ? info.layers : []).filter(l => l && !(Array.isArray(l.subLayerIds) && l.subLayerIds.length)).slice(0, 10);
-      if (!layers.length) { say(t("{0} has no layers to add.", name(fallbackTitle || url))); return; }
+      if (!layers.length) { sayNo(t("{0} has no layers to add.", name(fallbackTitle || url))); return; }
       let n = 0;
       for (const l of layers) n += await addLayer(`${url}/${l.id}`, l.name, from);
       return n;
@@ -4450,8 +4543,8 @@
     /** A file's text, read here, by its name's extension. */
     const addFile = async file => {
       const kind = { geojson: "geojson", json: "geojson", csv: "csv", kml: "kml", gpx: "gpx", zip: "zip" }[(/\.([a-z]+)$/i.exec(file.name) || [])[1]?.toLowerCase()];
-      if (!kind) { say(t("{0} is not a GeoJSON, CSV, KML, GPX or zipped shapefile.", name(file.name))); return; }
-      if (file.size > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(file.name))); return; }
+      if (!kind) { sayNo(t("{0} is not a GeoJSON, CSV, KML, GPX or zipped shapefile.", name(file.name))); return; }
+      if (file.size > 20 * 1024 * 1024) { sayNo(t("{0} is larger than 20 MB.", name(file.name))); return; }
       const title = file.name.replace(/\.[^.]+$/, "");
       const key = `file:${file.name}:${file.size}:${file.lastModified}`;
       if (already(key, title)) return;
@@ -4468,9 +4561,9 @@
     const addShapefiles = async (file, title, key) => {
       const all = new Uint8Array(await file.arrayBuffer());
       const entries = X.zipEntries(all);
-      if (!entries) { say(t("{0} could not be read as a zip.", name(file.name))); return; }
+      if (!entries) { sayNo(t("{0} could not be read as a zip.", name(file.name))); return; }
       const sets = X.shapefilesIn(entries);
-      if (!sets.length) { say(t("{0} has no shapefile in it.", name(file.name)), t("A shapefile is a .shp file, with its .dbf and .prj beside it.")); return; }
+      if (!sets.length) { sayNo(t("{0} has no shapefile in it.", name(file.name)), t("A shapefile is a .shp file, with its .dbf and .prj beside it.")); return; }
       const unzip = async e => {
         const packed = all.subarray(e.start, e.start + e.packed);
         if (e.method === 0) return packed;
@@ -4478,7 +4571,7 @@
         return new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
       };
       const ctx = await ctxOf();
-      if (!ctx) { say(t("The map is not drawn here.")); return; }
+      if (!ctx) { sayNo(t("The map is not drawn here.")); return; }
       const proj = ctx.map.getView().getProjection();
       let total = 0;
       const lines = [];
@@ -4497,11 +4590,11 @@
             table = X.dbfTable(bytes, b => decoder.decode(b));
           }
           if (hasPrj) system = X.prjSystem(new TextDecoder().decode(await unzip(set.prj)));
-        } catch { lines.push(t("{0} could not be read.", name(layerTitle))); continue; }
-        if (!geoms) { lines.push(t("{0} could not be read.", name(layerTitle))); continue; }
+        } catch { lines.push(no(t("{0} could not be read.", name(layerTitle)))); continue; }
+        if (!geoms) { lines.push(no(t("{0} could not be read.", name(layerTitle)))); continue; }
         if (!system) {
-          if (hasPrj) { lines.push(t("{0} is in a coordinate system this page cannot read.", name(layerTitle)), t("Save it in WGS 84 and add it again.")); continue; }
-          if (!X.looksLikeDegrees(geoms)) { lines.push(t("{0} has no .prj file and its coordinates are not degrees.", name(layerTitle))); continue; }
+          if (hasPrj) { lines.push(no(t("{0} is in a coordinate system this page cannot read.", name(layerTitle))), no(t("Save it in WGS 84 and add it again."))); continue; }
+          if (!X.looksLikeDegrees(geoms)) { lines.push(no(t("{0} has no .prj file and its coordinates are not degrees.", name(layerTitle)))); continue; }
           system = { degrees: true };
         }
         let data = "EPSG:4326";
@@ -4509,7 +4602,7 @@
         else if (system.utm) geoms = geoms.map(g => X.mapCoordinates(g, ([e, n]) => { const [lat, lon] = X.fromUtm(system.utm, !system.south, e, n); return [lon, lat]; }));
         else if (system.epsg || system.wkt) {
           geoms = await projectHere(geoms, system.epsg || JSON.stringify({ wkt: system.wkt }));
-          if (!geoms) { lines.push(t("{0} could not be projected by the server.", name(layerTitle))); continue; }
+          if (!geoms) { lines.push(no(t("{0} could not be projected by the server.", name(layerTitle)))); continue; }
         }
         const rows = table ? table.rows : [];
         const collection = { type: /FeatureCollection/.source, features: geoms.map((g, i) => (g && rows[i] !== null ? { type: "Feature", geometry: g, properties: rows[i] || {} } : null)).filter(Boolean) };
@@ -4562,7 +4655,8 @@
       link.download = `${layerTitle.replace(/[^\p{L}\p{N}_-]+/gu, "_") || "layer"}.${ext}`;
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-      say(t("{0} exported as {1}.", name(layerTitle), format));
+      const shapesLost = format === "CSV" && features.some(f => { const g = f.getGeometry(); return g && g.getType() !== "Point"; });
+      say(t("{0} exported as {1}.", name(layerTitle), format), shapesLost ? t("A CSV keeps only points' locations; use GeoJSON or KML to keep the shapes.") : "");
     };
 
     const fileInput = wrap.querySelector(`#${uid}-f`);
@@ -4574,7 +4668,7 @@
       panel.addEventListener("drop", async e => { e.preventDefault(); panel.classList.remove("xbAddDrop"); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) await addFile(f); });
     }
 
-    const urlForm = wrap.querySelector('[data-way="url"]');
+    const urlForm = wrap.querySelector('[data-way="url"] form');
     if (urlForm) {
       const input = urlForm.querySelector(`#${uid}-u`), err = urlForm.querySelector(`#${uid}-ue`);
       const refuse = text => { err.textContent = text; err.hidden = false; input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", [uid + "-ue", uid + "-uh"].join(" ")); input.focus(); };
@@ -4592,18 +4686,18 @@
         say(t("Reading {0}…", name(title)));
         let text;
         try { const r = await fetch(at.url, { credentials: "same-origin" }); if (!r.ok) throw new Error(String(r.status)); text = await r.text(); }
-        catch { say(t("{0} could not be read.", name(title))); return; }
-        if (text.length > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(title))); return; }
+        catch { sayNo(t("{0} could not be read.", name(title))); return; }
+        if (text.length > 20 * 1024 * 1024) { sayNo(t("{0} is larger than 20 MB.", name(title))); return; }
         await readText(at.kind, text, title, at.url);
       });
     }
 
-    const searchForm = wrap.querySelector('[data-way="search"]');
+    const searchForm = wrap.querySelector('[data-way="search"] form');
     const buttons = new Map();   // item id -> its Add button, while it is listed
     /** An item's Add button once nothing it added is on the map any more. */
     function freed(from) {
       const b = buttons.get(from);
-      if (b) { b.disabled = false; b.textContent = t("Add"); }
+      if (b) { b.removeAttribute("aria-disabled"); b.textContent = t("Add"); b.setAttribute("aria-label", t("Add {0}", b.dataset.label)); }
     }
     if (searchForm) {
       const found = wrap.querySelector(".xbAddFound"), more = wrap.querySelector(".xbAddMore"), scope = searchForm.querySelector(`#${uid}-s`), q = searchForm.querySelector(`#${uid}-q`);
@@ -4617,18 +4711,23 @@
         const add = li.querySelector("button");
         const label = item.title || item.id;
         const isOn = () => [...onMap.values()].some(x => x.from === item.id);
-        add.setAttribute("aria-label", t("Add {0}", label));
-        add.textContent = isOn() ? t("Added") : t("Add");
-        add.disabled = isOn();
+        add.dataset.label = label;
+        const shown = on => {
+          add.textContent = on ? t("Added") : t("Add");
+          add.setAttribute("aria-label", on ? t("{0} is added", label) : t("Add {0}", label));
+          if (on) add.setAttribute("aria-disabled", "true"); else add.removeAttribute("aria-disabled");
+        };
+        shown(isOn());
         buttons.set(item.id, add);
         add.addEventListener("click", async () => {
-          add.disabled = true;
+          if (add.getAttribute("aria-disabled") === "true") return;
+          add.setAttribute("aria-disabled", "true");
           let n = 0;
           if (item.type === "Feature Service" && item.url) {
             const at = X.addDataUrl(item.url, location.origin);
             if (at.kind === "layer") n = await addLayer(at.url, item.title, item.id);
             else if (at.kind === "service") n = await addService(at.url, item.title, item.id);
-            else say(t("{0} is on another server and cannot be added here.", name(label)));
+            else sayNo(t("{0} is on another server and cannot be added here.", name(label)));
           } else {
             const kind = { GeoJson: "geojson", CSV: "csv", KML: "kml" }[item.type];
             say(t("Reading {0}…", name(label)));
@@ -4636,18 +4735,17 @@
               const r = await fetch(`${location.origin}/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { credentials: "same-origin", headers: token ? { Authorization: "Bearer " + token } : {} });
               if (!r.ok) throw new Error(String(r.status));
               await readText(kind, await r.text(), label, `item:${item.id}`, item.id);
-            } catch { say(t("{0} could not be read.", name(label))); }
+            } catch { sayNo(t("{0} could not be read.", name(label))); }
           }
           // Added, the button says so and stays off until what it added is removed; otherwise it can be tried again.
-          if (isOn() || n) { add.textContent = t("Added"); add.disabled = true; }
-          else { add.disabled = false; add.focus(); }
+          shown(!!(isOn() || n));
         });
         return li;
       };
       const fetchPage = async start => {
         let body;
         try { body = await Dash.api(`${location.origin}/sharing/rest/search`, { f: "json", q: query, num: "20", start: String(start), sortField: "title" }); }
-        catch { say(t("The search could not be made.")); return null; }
+        catch { sayNo(t("The search could not be made.")); return null; }
         const items = body && Array.isArray(body.results) ? body.results : [];
         total = Math.max(Number(body && body.total) || 0, items.length);
         next = Number(body && body.nextStart) || -1;
@@ -5401,17 +5499,21 @@
       drawing = { r, button, tpl }; placed = 0; last = null;
       draw = new ol.interaction.Draw({ type: r.type });
       sketchFeature = null;
+      let tipKey = null;
       draw.on("drawstart", ev => {
         sketchFeature = ev.feature;
         refreshSnap();
         if (r.type === "Point") return;
         const g = ev.feature.getGeometry();
         const at = () => g.getType() === "Polygon" ? (g.getCoordinates()[0] || []).slice(-2)[0] || g.getFirstCoordinate() : g.getLastCoordinate();
-        const show = () => { const text = tipOn ? measureNow(g) : ""; tipEl.textContent = text; tipEl.hidden = !text; if (text) tip.setPosition(at()); };
-        g.on("change", show); show();
+        const show = () => {
+          const thin = g.getType() === "Polygon" && ((g.getCoordinates()[0] || []).length < 4);
+          const text = tipOn && !thin ? measureNow(g) : ""; tipEl.textContent = text; tipEl.hidden = !text; if (text) tip.setPosition(at());
+        };
+        tipKey = g.on("change", show); show();
       });
-      draw.on("drawabort", () => { sketchFeature = null; tipEl.hidden = true; refreshSnap(); });
-      draw.on("drawend", ev => { sketchFeature = null; tipEl.hidden = true; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button, tpl), 0); });
+      draw.on("drawabort", () => { ol.Observable.unByKey(tipKey); sketchFeature = null; tipEl.hidden = true; refreshSnap(); });
+      draw.on("drawend", ev => { ol.Observable.unByKey(tipKey); sketchFeature = null; tipEl.hidden = true; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button, tpl), 0); });
       ctx.map.addInteraction(draw);
       refreshSnap();
       ctx.claimed = true;
@@ -5584,7 +5686,7 @@
       catch (err) { if (current === c) attList.innerHTML = `<li class="xbHint">${h(t("The attachments could not be read: {0}", err.message || ""))}</li>`; return; }
       if (current !== c) return;
       attList.innerHTML = infos.length ? infos.map(a => `<li data-att="${h(String(a.id))}"><button type="button" class="xbLinkish" data-ed="attget" data-att="${h(String(a.id))}" data-name="${h(a.name || "")}"><span translate="no" dir="auto">${h(a.name || String(a.id))}</span></button>`
-        + ` <span class="xbHint">${h(sizeText(Number(a.size) || 0))}</span>${c.fixed ? "" : ` <button type="button" data-ed="attdel" data-att="${h(String(a.id))}" data-name="${h(a.name || "")}">${h(t("Delete"))}</button>`}</li>`).join("")
+        + ` <span class="xbHint">${h(sizeText(Number(a.size) || 0))}</span>${c.fixed ? "" : ` <button type="button" class="xbEditDel" data-ed="attdel" data-att="${h(String(a.id))}" data-name="${h(a.name || "")}">${h(t("Delete"))}</button>`}</li>`).join("")
         : `<li class="xbHint">${h(t("No file is attached."))}</li>`;
     };
     const attachTo = async (r, oid, files) => {
@@ -5656,7 +5758,7 @@
       r.fields.forEach((f, i) => {
         const el = form.querySelector(`#${uid}-f${i}`);
         if (!el) return;
-        const got = X.readFieldValue({ ...f, required: false }, el.value);
+        const got = X.readFieldValue({ ...f, required: false }, el.value, document.documentElement.lang);
         if (!got.error) values[f.name] = got.value;
       });
       let res;
@@ -5712,7 +5814,7 @@
       const i = Number(String(el.id).split("-f").pop());
       const f = current.r.fields[i];
       const s = current.states ? [...current.states.values()].find(x => x.type === "field" && x.field && x.field.name === f.name) : null;
-      if (!f || X.readFieldValue(s ? { ...f, required: !!s.required } : f, el.value).error) return;
+      if (!f || X.readFieldValue(s ? { ...f, required: !!s.required } : f, el.value, document.documentElement.lang).error) return;
       el.removeAttribute("aria-invalid");
       form.querySelector(`#${el.id}-e`).hidden = true;
       describe(el);
@@ -5731,7 +5833,7 @@
         const s = byName.get(f.name);
         // A field the form hides is not read, and one it makes required is, while it is shown.
         if (s && !s.visible) return;
-        const got = X.readFieldValue(s ? { ...f, required: !!s.required } : f, el.value);
+        const got = X.readFieldValue(s ? { ...f, required: !!s.required } : f, el.value, document.documentElement.lang);
         const hint = el.dataset.hint || "";
         if (got.error) {
           err.textContent = t(got.error, ...got.args.map(a => Number(a).toLocaleString(lang)));
@@ -5760,10 +5862,10 @@
       esri.spatialReference = { wkid: 102100, latestWkid: 3857 };
       return esri;
     };
-    const settle = async (sentence, r0) => {
+    const settle = async (sentences, r0) => {
       const back = close();
       if (typeof Dash.refreshLayer === "function") await Dash.refreshLayer(r0.url); else await ctx.refilter();
-      say(sentence);
+      say(...[].concat(sentences));
       (back && back.isConnected && !back.closest("[hidden]") ? back : pick.closest("[hidden]") ? addList.querySelector("button") : pick)?.focus();
     };
     form.addEventListener("submit", async e => {
@@ -5792,7 +5894,7 @@
         // The files chosen for a new feature are attached once it has its number.
         const failed = isNew && queued.length && result.objectId !== undefined ? await attachTo(r, result.objectId, queued) : [];
         await settle([isNew ? t("The feature is added to {0}.", iso(r.title)) : t("The feature is saved."),
-          isNew && queued.length ? (failed.length ? t("Not attached: {0}.", failed.join(", ")) : t("Files attached: {0}.", queued.length)) : ""].filter(Boolean).join(" "), r);
+          isNew && queued.length ? (failed.length ? t("Not attached: {0}.", failed.join(", ")) : t("Files attached: {0}.", queued.length)) : ""], r);
       } catch (err) {
         say(t("Not saved."), err.status === 403 || err.status === 498 || err.status === 499 ? t("You may not have access to it.") : err.message || "");
       } finally {
@@ -5835,6 +5937,10 @@
       if (drawing) { e.preventDefault(); cancelDraw(); }
       else if (picking) { e.preventDefault(); stopPick(); say(t("Choosing a feature is stopped.")); pick.focus(); }
       else if (!sure.hidden) { e.preventDefault(); sure.hidden = true; say(""); wrap.querySelector(".xbEditDel").focus(); }
+      else {
+        const ask = e.target.closest("li")?.querySelector(".xbEditAttSure");
+        if (ask) { e.preventDefault(); const li = ask.closest("li"); ask.remove(); li.querySelector('[data-ed="attdel"]')?.focus(); }
+      }
     });
     wrap.addEventListener("click", async e => {
       const b = e.target.closest("button");
@@ -5861,7 +5967,7 @@
         if (li.querySelector(".xbEditAttSure")) return;
         const q = document.createElement("span");
         q.className = "xbEditAttSure";
-        q.innerHTML = `<span id="${uid}-aq${h(b.dataset.att)}">${h(t("Delete “{0}”? This cannot be undone.", b.dataset.name || ""))}</span> <button type="button" data-ed="attyes" data-att="${h(b.dataset.att)}" data-name="${h(b.dataset.name || "")}" aria-describedby="${uid}-aq${h(b.dataset.att)}">${h(t("Delete it"))}</button> <button type="button" data-ed="attno" aria-describedby="${uid}-aq${h(b.dataset.att)}">${h(t("Keep it"))}</button>`;
+        q.innerHTML = `<span id="${uid}-aq${h(b.dataset.att)}">${h(t("Delete “{0}”? This cannot be undone.", b.dataset.name || ""))}</span> <button type="button" class="xbEditYes" data-ed="attyes" data-att="${h(b.dataset.att)}" data-name="${h(b.dataset.name || "")}" aria-describedby="${uid}-aq${h(b.dataset.att)}">${h(t("Delete it"))}</button> <button type="button" data-ed="attno" aria-describedby="${uid}-aq${h(b.dataset.att)}">${h(t("Keep it"))}</button>`;
         li.appendChild(q);
         q.querySelector('[data-ed="attno"]').focus();
         return;
@@ -5927,7 +6033,7 @@
         <p class="xbDirActs"><button type="button" data-dir="add">${h(t("Add a stop"))}</button><button type="button" data-dir="reverse">${h(t("Reverse the stops"))}</button>
         <button type="submit" class="xbDirGo">${h(t("Get directions"))}</button></p></form>
       <p class="xbDirSays" role="status" aria-live="polite"></p>
-      <div class="xbDirOut" hidden><p class="xbDirPrintStops" translate="no" dir="auto"></p><p class="xbDirSum"></p><h3 class="xbDirHead" tabindex="-1">${h(t("Steps"))}</h3><ol class="xbDirSteps"></ol>
+      <div class="xbDirOut" hidden><p class="xbDirPrintStops" translate="no" dir="auto"></p><p class="xbDirSum"></p><p class="xbDirNotes xbHint" hidden></p><h3 class="xbDirHead" tabindex="-1">${h(t("Steps"))}</h3><ol class="xbDirSteps"></ol>
         <p class="xbDirOutActs"><button type="button" data-dir="print">${h(t("Print the directions"))}</button><button type="button" data-dir="clear">${h(t("Clear the route"))}</button></p></div>`;
     frame.appendChild(wrap);
     whenMap(mapId).then(async ok => {
@@ -5970,6 +6076,10 @@
     const lang = document.documentElement.lang || undefined;
     const view = ctx.map.getView(), proj = view.getProjection();
     let staleSaid = false;
+    const showMap = () => {
+      const el = ctx.map.getTargetElement(), box = el.getBoundingClientRect();
+      if (innerWidth < 600 && (box.bottom < 48 || box.top > innerHeight - 48)) el.scrollIntoView({ block: "nearest" });
+    };
     const say = (...sentences) => {
       if (staleSaid) { sentences.push(t("The route no longer matches the stops. Get directions again.")); staleSaid = false; }
       says.classList.remove("xbSr");
@@ -6032,15 +6142,27 @@
         input.value = s.text;
         input.dataset.i = String(i);
         input.addEventListener("input", () => {
-          stops[i] = { text: input.value, point: null }; unsay(input); li.querySelector(".xbDirChoices").hidden = true; mark();
+          stops[i] = { text: input.value, point: null }; unsay(input); li.querySelector(".xbDirChoices").hidden = true; input.setAttribute("aria-expanded", "false"); mark();
           if (!out.hidden) { stale(); say(t("The route no longer matches the stops. Get directions again.")); }
           suggestSoon(i, input.value);
         });
         // Down from the field goes to its first suggestion.
+        const choicesBox = li.querySelector(".xbDirChoices");
+        choicesBox.id = `${id}-c`;
+        input.setAttribute("aria-controls", choicesBox.id);
+        input.setAttribute("aria-expanded", "false");
         input.addEventListener("keydown", e => {
+          if (e.key === "Escape" && !choicesBox.hidden) { e.preventDefault(); e.stopPropagation(); choicesBox.hidden = true; input.setAttribute("aria-expanded", "false"); return; }
           if (e.key !== "ArrowDown") return;
           const first = li.querySelector(".xbDirChoices:not([hidden]) .xbDirChoice");
           if (first) { e.preventDefault(); first.focus(); }
+        });
+        choicesBox.addEventListener("keydown", e => {
+          const all = [...choicesBox.querySelectorAll(".xbDirChoice")], k = all.indexOf(document.activeElement);
+          if (k < 0) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); all[Math.min(k + 1, all.length - 1)].focus(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); (k ? all[k - 1] : input).focus(); }
+          else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); choicesBox.hidden = true; input.setAttribute("aria-expanded", "false"); input.focus(); }
         });
         const pick = li.querySelector('[data-dir="pick"]');
         // The visible words are the name (WCAG 2.5.3); which stop it is, is said by the stop's own label.
@@ -6202,6 +6324,7 @@
         // More match than the widget offers: said, with how to narrow them (ux review 7, R3).
         ...(more ? [Object.assign(document.createElement("span"), { className: "xbHint", textContent: t("More places match: type more of the name.") })] : []));
       box.hidden = false;
+      list.children[i].querySelector("input")?.setAttribute("aria-expanded", "true");
     }
     // Suggestions while typing (`searchConfig.suggestionConfig`, §5.35 step 31): from three letters, a pause after
     // the last key, the places the widget's sources name, under the field; a coordinate needs none. The count is
@@ -6328,6 +6451,9 @@
       go.setAttribute("aria-disabled", "true");
       const by = wrap.querySelector(".xbDirByIn").value;
       const fence = await barrierPoints();
+      const onStop = p => stops.some(st => st.point && X.geodesicMetres([st.point.x, st.point.y], p) <= 25);
+      const kept = fence.points.filter(p => !onStop(p)), onBarrier = fence.points.length - kept.length;
+      fence.points = kept;
       let answer;
       try {
         answer = await Dash.api(`${url}/solve`, { f: "json", stops: JSON.stringify(X.routeStops(stops.map(s => s.point && { ...s.point, name: s.point.name || s.text.trim() }))),
@@ -6338,7 +6464,8 @@
         solving = false;
         go.removeAttribute("aria-disabled");
         clearRoute();
-        say(t("No route was found between these stops."), t("A stop may be too far from a street: move it closer to one, or choose it on the map."));
+        say(t("No route was found between these stops."), fence.points.length ? t("A stop may be too far from a street, or the barriers may close every way.")
+          : t("A stop may be too far from a street: move it closer to one, or choose it on the map."));
         return;
       }
       solving = false;
@@ -6369,10 +6496,20 @@
       out.querySelector(".xbDirSum").replaceChildren(...[lengthSentence(r.km), timeSentence(r.minutes)].flatMap((x, i) => {
         const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp];
       }));
+      const near = ol.extent.buffer(ol.extent.boundingExtent(r.paths.flat()), 0.01);
+      const round = fence.points.filter(p => ol.extent.containsCoordinate(near, p)).length;
+      const fenceSaid = [round ? (round === 1 ? t("It goes round 1 barrier.") : t("It goes round {0} barriers.", round.toLocaleString(lang))) : "",
+        onBarrier ? (onBarrier === 1 ? t("A stop is on a barrier, so the route goes to it.") : t("{0} stops are on barriers, so the route goes to them.", onBarrier.toLocaleString(lang))) : "",
+        fence.skipped.length ? t("{0} has lines or areas, which this route service cannot go round.", "\u2068" + fence.skipped.join(", ") + "\u2069") : "",
+        fence.failed ? t("Some barrier layers could not be read.") : ""].filter(Boolean);
+      const notes = out.querySelector(".xbDirNotes");
+      notes.hidden = !fenceSaid.length;
+      notes.replaceChildren(...fenceSaid.flatMap((x, i) => { const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp]; }));
       stepsList.onclick = ev => {
         const b = ev.target.closest(".xbDirStep");
         if (!b) return;
         const step = r.steps[Number(b.dataset.step)];
+        showMap();
         for (const x of stepsList.querySelectorAll("[aria-current]")) x.removeAttribute("aria-current");
         b.setAttribute("aria-current", "step");
         for (const f of routeLayer.getFeatures().filter(f => f.get("step"))) routeLayer.removeFeature(f);
@@ -6388,10 +6525,7 @@
         }
       };
       out.querySelector(".xbDirPrintStops").textContent = stops.map(s => s.text.trim()).join(" → ");
-      say(t("Route found."), lengthSentence(r.km), timeSentence(r.minutes), r.steps.length === 1 ? t("It has 1 step.") : t("It has {0} steps.", r.steps.length.toLocaleString(lang)),
-        fence.points.length ? (fence.points.length === 1 ? t("It goes round 1 barrier.") : t("It goes round {0} barriers.", fence.points.length.toLocaleString(lang))) : "",
-        fence.skipped.length ? t("{0} has lines or areas, which this route service cannot go round.", "\u2068" + fence.skipped.join(", ") + "\u2069") : "",
-        fence.failed ? t("Some barrier layers could not be read.") : "");
+      say(t("Route found."), lengthSentence(r.km), timeSentence(r.minutes), r.steps.length === 1 ? t("It has 1 step.") : t("It has {0} steps.", r.steps.length.toLocaleString(lang)), ...fenceSaid);
       says.classList.add("xbSr");
       out.querySelector(".xbDirHead").focus();
     });
@@ -6411,6 +6545,7 @@
         picking = { i, handler: ev => { stopPick(); chosen(i, ev.coordinate); } };
         ctx.claimed = true;
         ctx.map.on("singleclick", picking.handler);
+        showMap();
       } else if (act === "here") {
         // The reader's own place, for the start (`isUseCurrentLoation`): asked of the browser, said when refused.
         stopPick();
@@ -6454,9 +6589,9 @@
       } else if (act === "clear") {
         stopPick();
         clearRoute();
-        stops = [blank(), blank()];
+        stops = [from(o.start), from(o.end)];
         draw(0);
-        say(t("The route is cleared."));
+        say(t("The route is cleared, and the stops are as they were at the start."));
       }
     });
   }

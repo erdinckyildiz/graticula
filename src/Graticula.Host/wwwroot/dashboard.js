@@ -3030,15 +3030,20 @@
     // An experience's gallery may list its own basemaps (ADR-361 §5.35 step 39, `basemapsType: CUSTOM`): those that
     // are web maps of this portal are listed, in its order; one that is not — Esri's, which most lists name — is
     // passed over and counted. With none of them here, the organisation's gallery stands in, and says why.
-    let gallery, note = "", custom = false;
+    let gallery, note = "", note2 = "", custom = false;
     if (Array.isArray(options.custom) && options.custom.length) {
-      const read = (await Promise.all(options.custom.map(customBasemap))).filter(Boolean);
-      const away = options.custom.length - read.length;
+      const all = await Promise.all(options.custom.map(customBasemap));
+      const read = all.filter(x => x && !x.missing);
+      // Not on this portal, or a web map of it with no basemap: each said as what it is (ux review 22, B3).
+      const away = all.filter(x => !x || x.missing === "away").length, empty = all.filter(x => x && x.missing === "empty").length;
       if (read.length) {
         gallery = read;
         custom = true;
         if (away === 1) note = "One of this gallery's basemaps is not on this portal, so it is not listed.";
         else if (away > 1) note = `${away} of this gallery's basemaps are not on this portal, so they are not listed.`;
+        // A second sentence is its own node, so the page's translator matches each whole.
+        if (empty === 1) note2 = "One of this gallery's web maps has no basemap, so it is not listed.";
+        else if (empty > 1) note2 = `${empty} of this gallery's web maps have no basemap, so they are not listed.`;
       } else {
         gallery = await loadGallery();
         note = "None of this gallery's basemaps is on this portal, so the organization's basemaps are listed.";
@@ -3054,7 +3059,7 @@
       .filter((c, i, all) => all.findIndex(x => x.title === c.title) === i);
     const on = ctx.baseChoice || "map";
     // Each row with its item's thumbnail where it has one, read with the reader's token, as the console reads them.
-    panel.innerHTML = `${note ? `<p class="dbToolNote">${h(note)}</p>` : ""}<ul class="dbList dbBaseList" aria-label="Basemap">${choices.map((c, i) =>
+    panel.innerHTML = `${note ? `<p class="dbToolNote">${h(note)}</p>` : ""}${note2 ? `<p class="dbToolNote">${h(note2)}</p>` : ""}<ul class="dbList dbBaseList" aria-label="Basemap">${choices.map((c, i) =>
       `<li><button type="button" class="dbToolRow dbBaseRow" data-base="${i}" aria-pressed="${c.id === on}"><span class="dbBaseThumb" aria-hidden="true"></span><span>${h(c.title)}</span></button></li>`).join("")}</ul>`;
     choices.forEach((c, i) => {
       if (!c.thumb) return;
@@ -3087,19 +3092,22 @@
       ctx.baseMap = choice.id === "map" ? null : choice.baseMap
         || { title: "OpenStreetMap", baseMapLayers: [{ id: "osm", layerType: "OpenStreetMap", visibility: true, opacity: 1 }] };
       for (const other of panel.querySelectorAll("[data-base]")) other.setAttribute("aria-pressed", String(other === b));
-      say(`Basemap: ${choice.title}.`);
+      say(`Basemap: ${choice.title}.`, false, true);
     });
   }
 
-  /** A basemap an experience's gallery names by its item: a web map of this portal with a basemap, else null. */
+  /**
+   * A basemap an experience's gallery names by its item: a web map of this portal with a basemap; `{missing: "away"}`
+   * where it is not a web map here, `{missing: "empty"}` where it is one with no basemap.
+   */
   async function customBasemap(entry) {
     try {
       const item = await api(`/sharing/rest/content/items/${encodeURIComponent(entry.id)}`, { f: "json" });
-      if (!item || item.type !== "Web Map") return null;
+      if (!item || item.type !== "Web Map") return { missing: "away" };
       const data = await api(`/sharing/rest/content/items/${encodeURIComponent(entry.id)}/data`, { f: "json" });
-      if (!data || !data.baseMap || !(data.baseMap.baseMapLayers || []).length) return null;
+      if (!data || !data.baseMap || !(data.baseMap.baseMapLayers || []).length) return { missing: "empty" };
       return { id: entry.id, title: entry.title || item.title || data.baseMap.title || "Basemap", baseMap: data.baseMap, thumb: thumbOf(item) };
-    } catch { return null; }
+    } catch { return { missing: "away" }; }
   }
 
   /** The address of an item's thumbnail on this portal, or null where it has none. */

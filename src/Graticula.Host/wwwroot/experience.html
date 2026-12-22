@@ -342,6 +342,10 @@
   .xbDrawOpt input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
   .xbDrawTip { background: rgba(26,26,26,.88); color: #fff; padding: 3px 8px; border-radius: 4px; font: 13px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
   .xbDrawTip[hidden] { display: none; }
+  .xbMap .ol-overlay-container, .ol-viewport .ol-overlay-container { left: 0; }
+  .xbDrawTip { direction: ltr; unicode-bidi: isolate; }
+  @media (pointer: coarse) { .xbDrawOpt { min-height: 44px; } }
+  @media (pointer: coarse) { .xbEdit input[type=search], .xbEdit .xbCheck, .xbEdit label:has(input[type=checkbox]) { min-height: 44px; } }
   .xbEditFind { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
   .xbEditFind[hidden], .xbEditVertex[hidden], .xbEditAtt[hidden], .xbEditRel[hidden], .xbEditOpts[hidden] { display: none; }
   .xbEditFind input { font: inherit; min-height: 34px; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
@@ -399,7 +403,16 @@
   .xbAddActs button[hidden] { display: none; }
   .xbAddRename { font: inherit; font-weight: 600; min-height: 34px; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; flex: 1 1 12em; min-width: 0; }
   .xbAddExport { flex-basis: 100%; }
-  .xbAddExport > summary { cursor: pointer; min-height: 34px; display: inline-flex; align-items: center; padding: 0 4px; }
+  .xbAddExport > summary { cursor: pointer; min-height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; list-style: none;
+    border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); }
+  .xbAddExport > summary::-webkit-details-marker { display: none; }
+  .xbAddExport > summary::before { content: ""; width: 0; height: 0; border-block: 5px solid transparent; border-inline-start: 6px solid currentColor; transition: transform .15s; }
+  .xbAddExport[open] > summary::before { transform: rotate(90deg); }
+  .xbAddExport[open] > summary:dir(rtl)::before { transform: rotate(-90deg); }
+  .xbAddFound button[aria-disabled=true] { cursor: default; opacity: .7; }
+  .xbAddRenameCancel { flex: none; }
+  .xbAdd .xbSaysNo { color: var(--alert); font-weight: 600; }
+  @media (pointer: coarse), (max-width: 599px) { .xbAdd button, .xbAdd input, .xbAdd select, .xbAddExport > summary, .xbAddRename { min-height: 44px; } }
   .xbAddExportWays { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 4px; }
   .xbAddHead { font-size: 14px; margin: 8px 0 0; }
   .xbAddNone[hidden] { display: none; }
@@ -466,7 +479,10 @@
     body.xbPrintDir .xbDir.xbPrinting .xbDirOut, body.xbPrintDir .xbDir.xbPrinting .xbDirOut * { visibility: visible; }
     body.xbPrintDir .xbDir.xbPrinting .xbDirOut { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 100%; background: #fff; color: #000; }
     body.xbPrintDir .xbDirPrintStops { display: block; font-weight: 600; }
-    body.xbPrintDir .xbDirPrintMap { display: block; max-width: 100%; max-height: 45vh; margin-block-end: 8px; }
+    body.xbPrintDir :has(.xbDir.xbPrinting), body.xbPrintDir .xbDir.xbPrinting { position: static !important; inset: auto !important; width: auto !important;
+      max-width: none !important; height: auto !important; max-height: none !important; overflow: visible !important; transform: none !important; }
+    body.xbPrintDir .xbDirPrintMap { display: block; width: 100%; height: auto; max-height: 45vh; object-fit: contain; margin-block-end: 8px; }
+    body.xbPrintDir .xbDirNotes { color: #000; }
     body.xbPrintDir .xbDirOutActs { display: none; }
     body.xbPrintDir .xbDirStep { border: 0; background: none; padding: 0; text-align: start; color: #000; }
   }
@@ -526,14 +542,18 @@
   .xbQBufRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .xbQBuf { width: 8em; }
   .xbPMore { border: 1px solid var(--light-500); border-radius: 4px; padding: 0 8px; }
-  .xbPMore > summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+  .xbPMore > summary { min-height: 36px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; list-style: none; }
+  .xbPMore > summary::-webkit-details-marker { display: none; }
+  .xbPMore > summary::before { content: ""; border-block: 5px solid transparent; border-inline-start: 6px solid currentColor; transition: transform .15s; }
+  .xbPMore[open] > summary::before { transform: rotate(90deg); }
+  .xbPMore[open] > summary:dir(rtl)::before { transform: rotate(-90deg); }
   .xbPMoreBody { display: flex; flex-direction: column; gap: 8px; padding-block: 4px 10px; }
   .xbPRow { display: flex; flex-direction: column; gap: 2px; }
   .xbPRow input, .xbPRow select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
   .xbPRow.xbPCheck { flex-direction: row; align-items: center; gap: 8px; min-height: 34px; }
   .xbPRow.xbPCheck input { min-height: 0; inline-size: 18px; block-size: 18px; margin: 0; }
   .xbPRow input[aria-invalid="true"] { border-color: var(--alert); outline: 2px solid var(--alert); outline-offset: 1px; }
-  @media (pointer: coarse) { .xbPMore > summary, .xbPRow input, .xbPRow select, .xbPRow.xbPCheck { min-height: 44px; } }
+  @media (pointer: coarse) { .xbPMore > summary, .xbPRow input, .xbPRow select, .xbPRow.xbPCheck, .xbPrint input:not([type=checkbox]), .xbPrint select, .xbPrint button { min-height: 44px; } }
   .xbQSpatial .xbQWhere { font-weight: 400; }
   .xbQBuf[aria-invalid="true"] { border-color: var(--alert); outline: 2px solid var(--alert); outline-offset: 1px; }
   @media (pointer: coarse) { .xbQTools button, .xbQActions button, .xbQField input.xbQBuf, .xbQWhere { min-height: 44px; } }
@@ -571,7 +591,7 @@
   .xbElevStats dt { font-size: 12px; color: var(--dark-600, #4a5560); }
   .xbElevStats dd { margin: 0; font-weight: 600; }
   .xbElevSays:empty { margin-block-end: -8px; }
-  @media (max-width: 599px) { .xbElev button { min-height: 44px; } }
+  @media (pointer: coarse), (max-width: 599px) { .xbElev button { min-height: 44px; } }
   body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint, .xbAdd, .xbDir, .xbEdit, .xbElev, .xbAn) { padding-block-end: 64px; }
   .xbConvSays { margin: 0; color: var(--dark-800); }
   .xbElevPick[hidden] { display: none; }
@@ -597,8 +617,10 @@
   .xbSwipe, .xbLoc { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
   .xbSwipe button, .xbLoc button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; align-self: flex-start; }
   .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .xbLoc button.xbLocTrack.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbSwipe button[aria-pressed="true"]:hover, .xbLoc button[aria-pressed="true"]:hover { color: var(--white, #fff); }
-  .xbSwipe input[type=range] { width: 100%; min-height: 24px; }
+  .xbSwipe input[type=range] { width: 100%; min-height: 24px; margin-inline: 0; box-sizing: border-box; }
+  @media (pointer: coarse) { .xbSwipeSides li label { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; } .xbSwipeDetails summary { min-height: 44px; display: flex; align-items: center; } }
   .xbSwipeSides { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
   .xbSwipeSides h3 { margin: 0 0 4px; font-size: .875rem; }
   .xbSwipeSides ul { margin: 0; padding-inline-start: 18px; }
@@ -608,6 +630,8 @@
   .xbSwipeBar[hidden] { display: none; }
   .xbSwipeBar.xbSwipeAcross { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 3px; transform: translateY(-50%); }
   .xbSwipeAcross .xbSwipeHandle { top: 50%; left: 33%; width: 44px; height: 32px; cursor: ns-resize; }
+  .xbSwipeHandle { translate: var(--xb-swipe-shift, 0px) 0; }
+  .xbSwipeAcross .xbSwipeHandle { translate: 0 var(--xb-swipe-shift, 0px); }
   .xbSwipeAcross .xbSwipeHandle::before { inset: 10px 12px; border-inline: 0; border-block: 2px solid #fff; }
   .xbSwipeAcross .xbSwipeHandle::after { inset: -8px 0; }
   .xbSwipeDetails summary { cursor: pointer; font-weight: 600; min-height: 24px; }
@@ -628,6 +652,7 @@
   .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
   .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  @media (pointer: coarse) { .xbNear summary { min-height: 44px; display: flex; align-items: center; } }
   .xbNearAddr { display: flex; flex-direction: column; gap: 4px; margin: 0; }
   .xbNearAddr[hidden] { display: none; }
   .xbNearAddrRow { display: flex; gap: 6px; }
@@ -975,12 +1000,13 @@
   @container (max-width: 220px) { .xbCoordsAt { font-size: 0.86em; } }
   .xbCoordsWhere { color: var(--muted, #5b6472); font-size: 0.86em; }
   .xbCoords select { min-height: 24px; }
+  @media (pointer: coarse) { .xbCoords select { min-height: 44px; } }
   .xbCoordsActs { display: inline-flex; gap: 6px; }
   .xbCoordsActs button { font: inherit; font-size: 0.86em; min-height: 28px; padding: 2px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbCoordsActs button[aria-pressed=true] { background: var(--primary); color: var(--light); border-color: var(--primary); }
   @media (pointer: coarse) { .xbCoordsActs button { min-height: 44px; } }
   .xbCoordsSays { flex-basis: 100%; font-size: 0.86em; color: var(--muted, #5b6472); }
-  .xbCoordsSays:empty { display: none; }
+  .xbCoordsSays:empty { flex-basis: 0; width: 0; overflow: hidden; }
   .xbPanel { width: 100%; height: 100%; overflow: auto; background: var(--surface, #fff); padding: 8px; box-sizing: border-box; }
   .xbSidebar { display: flex; width: 100%; height: 100%; position: relative; }
   .xbSidebar.down { flex-direction: column; }

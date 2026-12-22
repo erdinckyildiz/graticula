@@ -1963,22 +1963,71 @@
         .filter(x => x && typeof x.id === "string");
     } catch { /* the list says nothing was found */ }
     if (!$("xbSetBmList")) return;
+    // A listed web map the searches did not find may still be on the portal; one that is not is marked, since readers
+    // will not see it (ux review 22, B2).
+    const missing = new Set();
+    await Promise.all(listed.filter(e => !found.some(x => x.id === e.id)).map(async e => {
+      try { const it = await page.api(`/sharing/rest/content/items/${encodeURIComponent(e.id)}`, { f: "json" }); if (!it || it.error || !it.id) missing.add(e.id); }
+      catch { missing.add(e.id); }
+    }));
+    if (!$("xbSetBmList")) return;
     const rows = [...listed.map(e => ({ id: e.id, title: e.title || (found.find(x => x.id === e.id) || {}).title || e.id })),
       ...found.filter(x => !listed.some(e => e.id === x.id)).map(x => ({ id: x.id, title: x.title || x.id }))];
-    box.innerHTML = `<legend>${h(t("Basemaps"))}</legend>` + (rows.length
-      ? rows.map(r => `<label class="xbCheck"><input type="checkbox" data-bm="${h(r.id)}"${listed.some(e => e.id === r.id) ? " checked" : ""}> <bdi translate="no">${h(r.title)}</bdi></label>`).join("")
-      : `<p class="xbHint">${h(t("No web maps were found to choose from."))}</p>`);
+    const titleOf = id => (rows.find(r => r.id === id) || {}).title || id;
+    const chosenNow = () => (Array.isArray(w.config.customBasemaps) ? w.config.customBasemaps : []).filter(e => isObject(e) && typeof e.id === "string");
+    // The list is drawn again after every change: those chosen first, numbered in the order readers get them, each
+    // with Move up and Move down; then the rest (ux review 22, B1).
+    const draw = () => {
+      const on = chosenNow();
+      const order = [...on.map(e => rows.find(r => r.id === e.id) || { id: e.id, title: e.title || e.id }), ...rows.filter(r => !on.some(e => e.id === r.id))];
+      box.innerHTML = `<legend>${h(t("Basemaps"))}</legend>` + (order.length
+        ? `<ol class="xbBmChoices">${order.map(r => {
+          const i = on.findIndex(e => e.id === r.id);
+          const gone = missing.has(r.id) ? ` <span class="xbHint">${h(t("not on this portal"))}</span>` : "";
+          return `<li${i < 0 ? ' class="xbBmOff"' : ""}><label class="xbCheck"><input type="checkbox" data-bm="${h(r.id)}"${i < 0 ? "" : " checked"}>`
+            + (i < 0 ? "" : ` <span class="xbBmPos" aria-hidden="true">${h(new Intl.NumberFormat(document.documentElement.lang || undefined).format(i + 1))}.</span>`)
+            + ` <bdi translate="no">${h(r.title)}</bdi>${gone}</label>`
+            + (i < 0 ? "" : `<span class="xbBmMoves"><button type="button" data-bm-move="-1" data-bm-id="${h(r.id)}"${i === 0 ? ' aria-disabled="true"' : ""}>${h(t("Move up"))}</button>`
+              + `<button type="button" data-bm-move="1" data-bm-id="${h(r.id)}"${i === on.length - 1 ? ' aria-disabled="true"' : ""}>${h(t("Move down"))}</button></span>`)
+            + `</li>`;
+        }).join("")}</ol>`
+        : `<p class="xbHint">${h(t("No web maps were found to choose from."))}</p>`);
+      for (const b of box.querySelectorAll("[data-bm-move]")) {
+        const title = titleOf(b.dataset.bmId);
+        b.setAttribute("aria-label", t(b.dataset.bmMove === "-1" ? "Move {0} up" : "Move {0} down", title));
+      }
+      for (const input of box.querySelectorAll("[data-bm]")) {
+        const i = on.findIndex(e => e.id === input.dataset.bm);
+        if (i >= 0) input.setAttribute("aria-description", t("{0} of {1}", i + 1, on.length));
+      }
+    };
+    draw();
     box.addEventListener("change", e => {
       const input = e.target.closest("[data-bm]");
       if (!input) return;
       before();
-      const now = (Array.isArray(w.config.customBasemaps) ? w.config.customBasemaps : []).filter(x => isObject(x) && x.id !== input.dataset.bm);
-      if (input.checked) {
-        const r = rows.find(x => x.id === input.dataset.bm);
-        now.push({ id: r.id, title: r.title, type: "Web Map" });
-      }
+      const id = input.dataset.bm;
+      const now = chosenNow().filter(x => x.id !== id);
+      if (input.checked) now.push({ id, title: titleOf(id), type: "Web Map" });
       w.config.customBasemaps = now;
       changed("");
+      draw();
+      box.querySelector(`[data-bm="${CSS.escape(id)}"]`)?.focus();
+    });
+    box.addEventListener("click", e => {
+      const b = e.target.closest("[data-bm-move]");
+      if (!b || b.getAttribute("aria-disabled") === "true") return;
+      const id = b.dataset.bmId, step = Number(b.dataset.bmMove);
+      const now = chosenNow();
+      const i = now.findIndex(x => x.id === id), j = i + step;
+      if (i < 0 || j < 0 || j >= now.length) return;
+      before();
+      [now[i], now[j]] = [now[j], now[i]];
+      w.config.customBasemaps = now;
+      changed("");
+      draw();
+      const again = box.querySelector(`[data-bm-move="${step}"][data-bm-id="${CSS.escape(id)}"]`);
+      (again && again.getAttribute("aria-disabled") !== "true" ? again : box.querySelector(`[data-bm-move="${-step}"][data-bm-id="${CSS.escape(id)}"]`))?.focus();
     });
   }
 
