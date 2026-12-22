@@ -1795,6 +1795,17 @@ read in §4, and grows as each widget is built.
     readout beside the chart, its axis units and its joining note, Directions' scroll inside a scroll, My Location's
     disabled track button, and the Swipe across-style's value counting from the bottom.
 
+    **The round's re-checks shipped all twelve** (2026-12-23). Most of what the first re-check still sent back was
+    English in Turkish and Arabic, and the cause was the order the locale tools were run in: built before the new
+    words were extracted, so the new keys never reached the files the page loads. In the same pass: stop inputs
+    became comboboxes, so the expanded state they carry is allowed on them; printing waits for the map picture; Near
+    Me adds the walk to the route's time; an added search result is named with the words its button shows; and the
+    builder's position description is "Position {0} of {1}", because a bare "{0} of {1}" reduced to "of" once its
+    values were taken out, which the extractor reads as code. A drawn or edited ring with no area shows no measure,
+    where it showed nought. **Still not done:** a Directions barrier far from the street network can change the
+    route without being counted, Conversion's C2 and C4, and the page-level landmark findings axe reports on every
+    experience.
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
