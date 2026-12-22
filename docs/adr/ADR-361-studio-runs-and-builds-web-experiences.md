@@ -1174,6 +1174,15 @@ read in §4, and grows as each widget is built.
     change; *Follow the larger size again* removes it. The reader already drew each size. **Not done:** a window's
     layout at a size of its own (1,655 have a phone one), which the builder edits at the large size only.
 
+    **The ninth ux round** passed Directions and the builder's sizes inside containers, and sent step 18 back. The
+    phone canvas drew a 600 px window at 600 px, while the reader opens a window no wider than 96 % of the screen, so
+    the author saw a window no phone shows: the canvas now draws it as the reader does at the medium and phone sizes,
+    and under the fields a line says how wide it is shown there. Disabled fields now look disabled and not only act
+    it. A width under 120 or a height under 80 was dropped without a word: it is refused at its field, which says
+    the range, and a size that is kept is said. Pressing a size while a window is open left the window: it stays in
+    it now, as a container does. Arabic makes the adjective agree with the dual and the plural in the two sentences
+    that count removed widgets; Turkish says *only* one way.
+
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:
     - *A line and an area as the location* (`sketchTools`: `showPolyline` true in 906, `showPolygon` in 975). Each is

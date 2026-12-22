@@ -94,6 +94,8 @@ body.xbDesigning #xbApp[data-size="MEDIUM"] { justify-self: center; inline-size:
 body.xbDesigning #xbApp[data-size="SMALL"] { justify-self: center; inline-size: min(390px, calc(100% - 32px)); }
 /* The page is drawn at the size's own width even where the column is narrower; the canvas then scrolls sideways (ux review 2). */
 body.xbDesigning #xbApp[data-size="MEDIUM"] > :not(.xbAsWindow) { min-inline-size: 820px; box-sizing: border-box; }
+/* A disabled setting looks it, not only its cursor (ux review 9, W2). */
+#xbSettings input:disabled { background: var(--light-200, #eef0f3); color: var(--dark-600, #4a5568); border-style: dashed; }
 body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size: 390px; box-sizing: border-box; }
 /* A window is drawn at its own width on a phone, which may be narrower than the screen (ADR-361 §5.35 step 18). */
 .xbTile[aria-disabled=true] { opacity: .55; cursor: not-allowed; }

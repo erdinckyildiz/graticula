@@ -1079,6 +1079,17 @@
   /** Edits the page at another screen size: the canvas that size's width, its own layout or the one it follows. */
   function editSize(next) {
     if (!["LARGE", "MEDIUM", "SMALL"].includes(next) || next === size()) return;
+    // In a window, the size bar changes the size it is edited at, and stays in it (ux review 9, W4).
+    const win = S.window && raw().dialogs && raw().dialogs[S.window];
+    if (win && !S.held) {
+      S.editSize = next;
+      chosen = null;
+      page.render();
+      drawSettings();
+      const name = D.stripTags(win.label || "") || S.window;
+      tell(next === "SMALL" ? t("Editing the window “{0}” on phones.", name) : next === "MEDIUM" ? t("Editing the window “{0}” on medium screens.", name) : t("Editing the window “{0}” on large screens.", name));
+      return;
+    }
     // Inside a container, the size bar changes the size its contents are edited at, and stays inside (ux review 8, B1).
     const holder = S.held && raw().widgets[S.held.widget];
     if (holder && X.kindOf(holder.uri) !== "common/controller") {
@@ -1287,6 +1298,7 @@
           + `</fieldset>`)
         + field("xbTgW", "Width in pixels", `<input id="xbTgW" type="number" min="120" max="2000" step="10" value="${h(px(dims.width))}"${off}>`)
         + field("xbTgH", "Height in pixels", `<input id="xbTgH" type="number" min="80" max="2000" step="10" value="${h(px(dims.height))}"${off}>`)
+        + windowShown(at, Number(px(dims.width)))
         + `<label class="xbCheck"><input id="xbTgSplash" type="checkbox"${d.isSplash ? " checked" : ""}> ${h(t("Opens when the experience starts"))}</label>`
         + `<label class="xbCheck"><input id="xbTgBlock" type="checkbox"${d.mode !== "ANCHORED" && d.blockPage !== false ? " checked" : ""}> ${h(t("Covers the page until it is closed"))}</label>`
         + `<p class="xbHint">${h(t("A button opens it: choose the button, then this window under When clicked, opens."))}</p>`
@@ -1418,6 +1430,16 @@
       + `</fieldset>`;
   }
 
+  /**
+   * How wide a window is shown on the screen size being edited, where that is narrower than its width: the reader opens
+   * a window no wider than 96 % of the screen (ux review 9, W1).
+   */
+  function windowShown(at, width) {
+    if (at === "LARGE" || !width) return "";
+    const screen = at === "SMALL" ? 390 : 820, shown = Math.round(screen * 0.96);
+    return width > shown ? `<p class="xbHint" id="xbTgWinShown">${h(t(at === "SMALL" ? "On a phone {0} px wide it is shown {1} px wide." : "On a medium screen {0} px wide it is shown {1} px wide.", screen, shown))}</p>` : "";
+  }
+
   /** What the page shows at another size and not at this one, offered back (ADR-361 §5.35 step 16). */
   function putBackField(missing) {
     if (!missing.length) return "";
@@ -1544,12 +1566,27 @@
     if (S.window) {
       const d = raw().dialogs[S.window];
       const at = S.editSize || "LARGE";
+      const refuse = (input, text) => {
+        let why = $(`${input.id}-why`);
+        if (!text) { input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); why?.remove(); return; }
+        if (!why) { why = document.createElement("p"); why.className = "xbFieldError"; why.id = `${input.id}-why`; input.insertAdjacentElement("afterend", why); }
+        why.textContent = text;
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", why.id);
+      };
       const resize = () => {
         if (X.dialogFollows(d, at)) return;
+        const wIn = $("xbTgW"), hIn = $("xbTgH");
+        const w = Number(wIn.value), hh = Number(hIn.value);
+        const okW = wIn.value !== "" && w >= 120 && w <= 2000, okH = hIn.value !== "" && hh >= 80 && hh <= 2000;
+        refuse(wIn, okW ? "" : t("Enter a width from {0} to {1}.", (120).toLocaleString(document.documentElement.lang || undefined), (2000).toLocaleString(document.documentElement.lang || undefined)));
+        refuse(hIn, okH ? "" : t("Enter a height from {0} to {1}.", (80).toLocaleString(document.documentElement.lang || undefined), (2000).toLocaleString(document.documentElement.lang || undefined)));
+        if (!okW || !okH) { tell(t("The window's size was not changed.")); return; }
         const m = X.ownDialogSize(d, at);
-        const w = Number($("xbTgW").value), hh = Number($("xbTgH").value);
-        if (w >= 120) m.width = `${Math.round(w)}px`;
-        if (hh >= 80) m.height = `${Math.round(hh)}px`;
+        m.width = `${Math.round(w)}px`;
+        m.height = `${Math.round(hh)}px`;
+        const name = D.stripTags(d.label || "") || d.id;
+        tell(t(at === "SMALL" ? "{0}: {1} × {2} px on phones. Not saved yet." : at === "MEDIUM" ? "{0}: {1} × {2} px on medium screens. Not saved yet." : "{0}: {1} × {2} px. Not saved yet.", name, Math.round(w), Math.round(hh)));
       };
       on("xbTgName", el => { d.label = el.value.trim() || d.id; });
       on("xbTgW", resize); on("xbTgH", resize);

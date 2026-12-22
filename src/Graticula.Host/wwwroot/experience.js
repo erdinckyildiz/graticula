@@ -6694,7 +6694,7 @@
       // The window at the screen size being edited: its own size there, or the larger one it takes.
       const size = X.dialogSize(editing, state.editSize || "LARGE");
       main.classList.add("xbAsWindow");
-      main.style.width = size.width;
+      main.style.width = (state.editSize || "LARGE") === "LARGE" ? size.width : `min(${size.width}, 96%)`;
       main.style.height = size.height;
       main.dataset.window = state.window;
       main.setAttribute("aria-label", D.stripTags(editing.label || "") || t("Window"));
