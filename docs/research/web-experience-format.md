@@ -439,6 +439,17 @@ elementOverrides }, enable… }`; the layouts named were the eight paper sizes `
 in `Landscape` and `Portrait`, and `MAP_ONLY`. `formatList` (one widget) listed `pdf`, `png32`, `png8`, `jpg`, `gif`,
 `eps`, `svg`, `svgz`, `aix` and `tiff`; `defaultFormat` was `pdf`.
 
+*Added 2026-12-22, from the survey of 10,002 items:* 3,791 Print widgets with 25,728 templates. A template's
+`overrideCommonSetting` is false in 24,443, and then `commonSetting`'s values stand for it; it is true in 1,268. What the
+`enable…` switches offer the reader, counted over the templates: custom text elements 25,666, map size 25,635, title
+25,620, quality 25,550, map print extents 25,546, feature attribution 25,275, output spatial reference 24,279, legend
+24,222, author 23,226, copyright 21,199, north arrow 19,893, scale bar unit 18,215. The values they start with:
+`legendEnabled` (true in 25,666 — the public API's `TemplateOptions` name), `layoutOptions.authorText` and
+`copyrightText` (filled in 1,529 and 1,756), `layoutOptions.scalebarUnit` (`Miles` 16,844, `Kilometers` 703, `Meters`
+518, `Feet` 440), `exportOptions.dpi` (96 in 25,257, then 150, 300, 250, 200, 100) with `width` and `height` for the map
+alone (3,164), `printExtentType` (`CURRENT MAP EXTENT` 25,093, `SET MAP SCALE` 389, `CURRENT MAP SCALE` 206) with
+`outScale`, and `wkid` (102100 in 13,520, missing in 11,993, then local references such as 2193 and 2177).
+
 ### 5.16 Draw (`arcgis/draw`)
 
 Twelve in the templates and samples, three distinct configurations, each following a map. The config is

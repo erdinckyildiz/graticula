@@ -14,6 +14,11 @@
   const h = D.escapeHtml;
   // English, filled in; i18n.js translates what reaches the page, patterns included, as on every Studio page.
   const t = (s, ...a) => String(s).replace(/\{(\d+)\}/g, (m, i) => (a[i] ?? m));
+  // A word put into another sentence's {0} is translated now: the page matches the sentence, and leaves what fills it
+  // as it was given (fourth ux review of ADR-361 §5.35).
+  const tw = s => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(String(s)) : String(s));
+  // A sentence translated now, filled: for one said after another, where the page would match the two as one.
+  const tn = (s, ...a) => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(String(s), ...a.map(String)) : t(s, ...a));
   const QUERY = new URLSearchParams(location.search);
   const ITEM_ID = (QUERY.get("id") || "").trim();
   const WANT_DRAFT = QUERY.get("draft") === "true";
@@ -808,6 +813,7 @@
       // A filter that can filter: it has a layer and SQL, stored or asked; one with neither is shown, and cannot be turned on.
       const usable = f.uses.length > 0 && (f.asks.length > 0 || !!X.filterItemSql(f, f.uses[0].mainDataSourceId || f.uses[0].dataSourceId, {}));
       let toggle;
+      const why = usable ? null : `${uidOf(f)}-why`;
       if (buttons) {
         toggle = document.createElement("button");
         toggle.type = "button";
@@ -816,6 +822,7 @@
         toggle.innerHTML = `<span translate="no">${h(what)}</span>`;
         if (!usable) toggle.disabled = true;
         row.appendChild(toggle);
+        toggle.classList.add("xbFilterToggle");
       } else {
         const label = document.createElement("label");
         label.className = "xbFilterSwitch";
@@ -827,15 +834,23 @@
         const name = document.createElement("span");
         name.setAttribute("translate", "no");
         name.textContent = what;
-        label.append(toggle, name);
+        const track = document.createElement("span");
+        track.className = "xbFilterTrack";
+        track.setAttribute("aria-hidden", "true");
+        label.append(toggle, track, name);
         row.appendChild(label);
+      }
+      // A filter that cannot be turned on says why, rather than standing greyed out (fourth ux review).
+      if (why) {
+        row.insertAdjacentHTML("beforeend", `<p class="xbHint xbFilterWhy" id="${why}">${h(t("No condition is set up for this filter."))}</p>`);
+        toggle.setAttribute("aria-describedby", why);
       }
       const isOn = () => (buttons ? toggle.getAttribute("aria-pressed") === "true" : toggle.checked);
       const setOn = v => { if (buttons) toggle.setAttribute("aria-pressed", String(v)); else toggle.checked = v; if (v) on.add(f.index); else on.delete(f.index); };
       const changed = async () => {
         if (isOn()) on.add(f.index); else on.delete(f.index);
-        await applyFilters(w);
-        heard(t(isOn() ? "“{0}” is on: the map and what reads its layers show only what it lets through." : "“{0}” is off: everything is shown again.", what));
+        const left = await applyFilters(w);
+        heard(tn(isOn() ? "“{0}” is on." : "“{0}” is off.", what) + left);
       };
       if (buttons) toggle.addEventListener("click", () => { toggle.setAttribute("aria-pressed", String(!isOn())); changed(); });
       else toggle.addEventListener("change", changed);
@@ -843,7 +858,8 @@
       controls.push({ f, setOn });
       if (!f.asks.length || !f.use) continue;
       // What the filter asks the reader, under its switch. An answer turns it on, as typing into a filter means to filter
-      // by it (INFERRED (aaaa)); emptying every answer leaves it on and filtering nothing.
+      // by it, and emptying every answer turns it off again (INFERRED (aaaa)): a filter left on that filters nothing
+      // would say the opposite of what the map shows (fourth ux review).
       const box = document.createElement("div");
       box.className = "xbFilterAsks";
       box.id = `${uidOf(f)}-asks`;
@@ -877,9 +893,11 @@
         clearTimeout(wait);
         wait = setTimeout(async () => {
           const any = Object.values(said[f.index]).some(v => (Array.isArray(v) ? v.length : v && typeof v === "object" ? v.from || v.to : String(v || "").trim()));
-          if (any && !isOn()) setOn(true);
-          await applyFilters(w);
-          if (isOn()) heard(t("“{0}” filters by what you entered.", what));
+          const was = isOn();
+          if (any !== was) setOn(any);
+          const left = await applyFilters(w);
+          if (any) heard(tn("“{0}” filters by what you entered.", what) + left);
+          else if (was) heard(tn("“{0}” is off.", what) + left);
         }, 400);
       };
       box.addEventListener("input", answered);
@@ -892,7 +910,8 @@
       acts.className = "xbFilterActs";
       if (c.resetAll) acts.insertAdjacentHTML("beforeend", `<button type="button" data-filter-act="reset">${h(t("Reset"))}</button>`);
       if (c.turnOffAll) acts.insertAdjacentHTML("beforeend", `<button type="button" data-filter-act="off">${h(t("Turn all off"))}</button>`);
-      group.appendChild(acts);
+      // First, not last: below the filters they were scrolled out of a box sized to the page (fourth ux review).
+      group.prepend(acts);
       acts.addEventListener("click", async e => {
         const b = e.target.closest("[data-filter-act]");
         if (!b) return;
@@ -902,8 +921,8 @@
           for (const k of Object.keys(said)) delete said[k];
           for (const el of group.querySelectorAll("[data-ask]")) { if (el.type === "checkbox") el.checked = false; else el.value = ""; }
         }
-        await applyFilters(w);
-        heard(t(reset ? "The filters are as they were when the page opened." : "Every filter is off: everything is shown again."));
+        const left = await applyFilters(w);
+        heard(tn(reset ? "The filters are as they were when the page opened." : "Every filter is off: everything is shown again.") + left);
       });
     }
   };
@@ -1192,7 +1211,7 @@
       const bad = [...form.querySelectorAll("input")].find(el => el.validity && el.validity.badInput);
       if (bad) {
         bad.setAttribute("aria-invalid", "true");
-        says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", t(bad.dataset.name || ""));
+        says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", tw(bad.dataset.name || ""));
         bad.focus();
         return;
       }
@@ -1335,13 +1354,33 @@
     }
   }
 
-  /** A Filter widget's switches changed: each of its layers' sources selects again, and what reads them is drawn again. */
+  /**
+   * A Filter widget's switches changed: each of its layers' sources selects again, and what reads them is drawn again.
+   * Answers what is left to say — how many records each layer now shows of how many, or that nothing matches — as a
+   * sentence to follow the change's own (fourth ux review); empty when the counts could not be had.
+   */
   async function applyFilters(w) {
+    const parts = [];
     for (const s of X.filterSources(state.model, w).values()) {
       let where = "";
       try { where = X.filterWhere(w, s, filtersOn(w), filterAnswers(w)); } catch { where = ""; }
       await Dash.select(s.id, where ? { where } : null, [], { quiet: true });
+      // Only a layer something filters is counted: the others show all they had.
+      if (!where) continue;
+      try {
+        const layer = await Dash.layerFor(X.layerSource(state.model, s.use));
+        const base = layer.definitionExpression || "";
+        const both = base ? `(${base}) AND (${where})` : where;
+        const [shown, all] = await Promise.all([
+          Dash.api(`${layer.url}/query`, { f: "json", where: both, returnCountOnly: true }),
+          Dash.api(`${layer.url}/query`, { f: "json", where: base || "1=1", returnCountOnly: true })]);
+        const n = Number(shown && shown.count), of = Number(all && all.count);
+        if (!Number.isFinite(n) || !Number.isFinite(of)) continue;
+        const name = (layer.info && layer.info.name) || "";
+        parts.push(n === 0 ? tn("No record of {0} matches.", name) : tn("{0} of {1} records of {2} shown.", n.toLocaleString(document.documentElement.lang || undefined), of.toLocaleString(document.documentElement.lang || undefined), name));
+      } catch { /* the count is a courtesy: the filter itself was applied */ }
     }
+    return parts.length ? " " + parts.join(" ") : "";
   }
 
   /**
@@ -1402,6 +1441,7 @@
         `<option value="${i}" dir="auto" translate="${tp.own ? "no" : "yes"}">${h(layoutName(tp))}</option>`).join("")}</select>
       <label for="${uid}-f">${h(t("File format"))}</label><select id="${uid}-f" class="xbPFormat">${o.formats.map(f =>
         `<option value="${f}"${f === o.format ? " selected" : ""}>${h(t(fmtName(f)))}</option>`).join("")}</select>
+      <details class="xbPMore" hidden><summary>${h(t("More options"))}</summary><div class="xbPMoreBody"></div></details>
       <div class="xbPActions"><button type="submit" class="xbPGo">${h(t("Print"))}</button></div>
       <p class="xbPSays" role="status" aria-live="polite"></p>
       <h3 class="xbPHead" hidden>${h(t("Printed files"))}</h3><ul class="xbPResults" hidden></ul>
@@ -1409,6 +1449,60 @@
     frame.appendChild(wrap);
     const title = wrap.querySelector(".xbPTitle"), says = wrap.querySelector(".xbPSays"), go = wrap.querySelector(".xbPGo");
     title.value = o.title;
+    // The settings the chosen template lets the reader change (format §5.15, §5.35 group 2), drawn again when the
+    // layout changes; a template that offers none shows no More options.
+    const more = wrap.querySelector(".xbPMore"), moreBody = wrap.querySelector(".xbPMoreBody");
+    const unitNames = { Miles: "Miles", Kilometers: "Kilometers", Meters: "Meters", Feet: "Feet" };
+    const extentNames = { "CURRENT MAP EXTENT": "The map's current area", "CURRENT MAP SCALE": "The map's current scale", "SET MAP SCALE": "A scale I set" };
+    const field = (key, label, input) => `<div class="xbPRow"><label for="${uid}-${key}">${h(t(label))}</label>${input}</div>`;
+    const drawMore = () => {
+      const tp = o.templates[Number(wrap.querySelector(".xbPLayout").value)] || o.templates[0];
+      const op = tp.options || {};
+      const rows = [];
+      if (op.author) rows.push(field("au", "Author", `<input type="text" id="${uid}-au" data-p="author" dir="auto" maxlength="200" value="${h(op.authorText)}">`));
+      if (op.copyright) rows.push(field("co", "Copyright", `<input type="text" id="${uid}-co" data-p="copyright" dir="auto" maxlength="200" value="${h(op.copyrightText)}">`));
+      if (op.legend) rows.push(`<div class="xbPRow xbPCheck"><input type="checkbox" id="${uid}-lg" data-p="legend"${op.legendOn ? " checked" : ""}><label for="${uid}-lg">${h(t("Include the legend"))}</label></div>`);
+      if (op.unit) rows.push(field("un", "Scale bar units", `<select id="${uid}-un" data-p="unit">${Object.keys(unitNames).map(u => `<option value="${u}"${u === op.unitValue ? " selected" : ""}>${h(t(unitNames[u]))}</option>`).join("")}</select>`));
+      if (op.extent) {
+        rows.push(field("ex", "What to print", `<select id="${uid}-ex" data-p="extent">${Object.keys(extentNames).map(x => `<option value="${x}"${x === op.extentType ? " selected" : ""}>${h(t(extentNames[x]))}</option>`).join("")}</select>`));
+        rows.push(`<div class="xbPRow xbPScale"${op.extentType === "SET MAP SCALE" ? "" : " hidden"}><label for="${uid}-sc">${h(t("Scale 1:"))}</label><input type="number" id="${uid}-sc" data-p="scale" min="1" step="any" inputmode="decimal" value="${op.scale || ""}" data-name="${h(t("Scale 1:"))}"></div>`);
+      }
+      if (op.quality) rows.push(field("dp", "Quality (DPI)", `<input type="number" id="${uid}-dp" data-p="dpi" min="48" max="300" step="1" inputmode="numeric" value="${op.dpi}" data-name="${h(t("Quality (DPI)"))}">`));
+      if (op.size && tp.layout === "MAP_ONLY") {
+        rows.push(field("wd", "Width (pixels)", `<input type="number" id="${uid}-wd" data-p="width" min="50" max="4000" step="1" inputmode="numeric" value="${op.width}" data-name="${h(t("Width (pixels)"))}">`));
+        rows.push(field("ht", "Height (pixels)", `<input type="number" id="${uid}-ht" data-p="height" min="50" max="4000" step="1" inputmode="numeric" value="${op.height}" data-name="${h(t("Height (pixels)"))}">`));
+      }
+      if (op.sr) rows.push(field("sr", "Spatial reference (WKID)", `<input type="number" id="${uid}-sr" data-p="wkid" min="1" step="1" inputmode="numeric" value="${op.wkid}" data-name="${h(t("Spatial reference (WKID)"))}">`));
+      moreBody.innerHTML = rows.join("");
+      more.hidden = !rows.length;
+    };
+    drawMore();
+    wrap.querySelector(".xbPLayout").addEventListener("change", drawMore);
+    moreBody.addEventListener("change", e => {
+      if (e.target.dataset.p === "extent") moreBody.querySelector(".xbPScale").hidden = e.target.value !== "SET MAP SCALE";
+    });
+    moreBody.addEventListener("input", e => { if (e.target.getAttribute("aria-invalid") && e.target.checkValidity()) e.target.removeAttribute("aria-invalid"); });
+    /** The reader's settings, or the first one that is not a number in its range, which is marked and said. */
+    const settings = () => {
+      const out = {};
+      for (const el of moreBody.querySelectorAll("[data-p]")) {
+        if (el.closest("[hidden]")) continue;
+        if (el.type === "checkbox") { out[el.dataset.p] = el.checked; continue; }
+        if (el.type === "number") {
+          const n = Number(el.value);
+          if (el.value === "" || el.validity.badInput || !el.checkValidity() || !Number.isFinite(n)) {
+            el.setAttribute("aria-invalid", "true");
+            more.open = true;
+            el.focus();
+            return { bad: t("Enter a number from {0} to {1} in {2}.", el.min || "1", el.max || "∞", tw(el.dataset.name || "")) };
+          }
+          out[el.dataset.p] = n;
+          continue;
+        }
+        out[el.dataset.p] = el.value.trim();
+      }
+      return out;
+    };
     let busy = false;
     wrap.querySelector(".xbPClear").addEventListener("click", () => {
       wrap.querySelector(".xbPResults").replaceChildren();
@@ -1419,6 +1513,8 @@
     wrap.addEventListener("submit", async e => {
       e.preventDefault();
       if (busy) return;
+      const set = settings();
+      if (set.bad) { says.textContent = set.bad; return; }
       const ok = await whenMap(mapId);
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx || !ctx.map.getSize()) { says.textContent = t("The map this widget follows is not drawn here."); return; }
@@ -1435,8 +1531,14 @@
           id: l.op.id, title: l.op.title, url: l.url, opacity: l.layer.getOpacity(),
           where: D.and((l.op.layerDefinition || {}).definitionExpression || "", conditions[l.op.id] || ""),
           drawingInfo: (l.op.layerDefinition || {}).drawingInfo }));
-        const json = X.printWebMap({ extent: ctx.map.getView().calculateExtent(size), wkid: 102100, layers, dpi: o.dpi,
-          baseMap: ctx.baseMap || (ctx.webmap && ctx.webmap.baseMap), title: name, width: size[0], height: size[1] });
+        // What to print: the map's area, the map's scale around its centre, or a scale the reader set (`printExtentType`).
+        const view = ctx.map.getView();
+        const scaleNow = () => view.getResolution() * ol.proj.getPointResolution(view.getProjection(), 1, view.getCenter()) * view.getProjection().getMetersPerUnit() * 39.37 * 96;
+        const scale = set.extent === "SET MAP SCALE" ? set.scale : set.extent === "CURRENT MAP SCALE" ? Math.round(scaleNow()) : 0;
+        const json = X.printWebMap({ extent: view.calculateExtent(size), wkid: 102100, layers, dpi: set.dpi || o.dpi,
+          baseMap: ctx.baseMap || (ctx.webmap && ctx.webmap.baseMap), title: name,
+          width: set.width || size[0], height: set.height || size[1], author: set.author, copyright: set.copyright,
+          unit: set.unit, legend: set.legend, scale, outWkid: set.wkid });
         const body = await Dash.api(`${location.origin}/rest/services/Utilities/PrintingTools/GPServer/Export%20Web%20Map%20Task/execute`,
           { f: "json", Web_Map_as_JSON: JSON.stringify(json), Format: format.toUpperCase(), Layout_Template: tp.layout });
         const out = (Array.isArray(body && body.results) ? body.results : []).find(r => r && /^output_file$/i.test(r.paramName));
@@ -2251,7 +2353,7 @@
       } else if (b.dataset.cc === "centre") { stopPick(); fromMap(view.getCenter(), "centre"); }
       else if (b.dataset.ccCopy) {
         const text = (out.querySelector(`[data-cc-out="${b.dataset.ccCopy}"]`) || {}).textContent || "";
-        try { await navigator.clipboard.writeText(text); says.textContent = t("Copied: {0}", t(CONVERSION_NAMES[b.dataset.ccCopy])); }
+        try { await navigator.clipboard.writeText(text); says.textContent = t("Copied: {0}", tw(CONVERSION_NAMES[b.dataset.ccCopy])); }
         catch (x) { says.textContent = t("Could not copy. Select the text and copy it yourself."); }
       }
     });

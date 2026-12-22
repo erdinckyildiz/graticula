@@ -2452,11 +2452,12 @@
     const c = isObject(widget && widget.config) ? widget.config : {};
     const common = isObject(c.commonSetting) ? c.commonSetting : {};
     const own = (Array.isArray(c.printCustomTemplate) ? c.printCustomTemplate : []).filter(isObject)
-      .map(t => ({ label: String(t.label || t.layout || ""), layout: String(t.layout || t.layoutTemplate || ""), title: isObject(t.layoutOptions) ? t.layoutOptions.titleText : undefined, format: t.format }))
+      .map(t => ({ label: String(t.label || t.layout || ""), layout: String(t.layout || t.layoutTemplate || ""), title: isObject(t.layoutOptions) ? t.layoutOptions.titleText : undefined, format: t.format,
+        options: printTemplateOptions(t, common) }))
       // A server layout's own name, as the builder writes it, is said in the reader's language; any other is the author's.
       .map(t => ({ ...t, label: t.label === "MAP_ONLY" ? "Map only" : t.label, own: !(PRINT_LAYOUTS.includes(t.label) || t.label === "MAP_ONLY" || t.label === "Map only") }))
       .filter(t => PRINT_LAYOUTS.includes(t.layout));
-    const templates = own.length ? own : PRINT_LAYOUTS.map(l => ({ label: l === "MAP_ONLY" ? "Map only" : l, layout: l, own: false }));
+    const templates = own.length ? own : PRINT_LAYOUTS.map(l => ({ label: l === "MAP_ONLY" ? "Map only" : l, layout: l, own: false, options: printTemplateOptions({}, common) }));
     const listed = (Array.isArray(c.formatList) ? c.formatList : []).map(f => String(f).toLowerCase()).filter(f => PRINT_FORMATS.includes(f));
     const formats = listed.length ? listed : [...PRINT_FORMATS];
     const wanted = [c.defaultFormat, own[0] && own[0].format].map(f => String(f || "").toLowerCase()).find(f => formats.includes(f));
@@ -2464,6 +2465,44 @@
     return { templates, formats, format: wanted || formats[0],
       title: titleOf(isObject(common.layoutOptions) ? common.layoutOptions.titleText : undefined) || titleOf(own[0] && own[0].title),
       dpi: Math.max(48, Math.min(300, Number(isObject(common.exportOptions) ? common.exportOptions.dpi : 0) || 96)) };
+  }
+
+  /** The settings `commonSetting` holds for every template, unless a template overrides them (format §5.15). */
+  const PRINT_COMMON = ["enableTitle", "enableMapPrintExtents", "enableQuality", "enableOutputSpatialReference", "enableFeatureAttribution",
+    "printExtentType", "outScale", "scalePreserved", "exportOptions", "wkid", "wkidLabel", "forceFeatureAttributes"];
+  /** A scale bar's unit as the widget names it, and the two bars the print service draws for it. */
+  const PRINT_UNITS = Object.freeze({ Miles: ["esriKilometers", "esriMiles"], Kilometers: ["esriKilometers", "esriMiles"],
+    Meters: ["esriMeters", "esriFeet"], Feet: ["esriMeters", "esriFeet"] });
+  const PRINT_EXTENTS = Object.freeze(["CURRENT MAP EXTENT", "CURRENT MAP SCALE", "SET MAP SCALE"]);
+
+  /**
+   * What one Print template lets the reader change, and what it starts with (format §5.15): each `enable…` flag offers
+   * a setting, and its value comes from the template, or from `commonSetting` where the template does not override it
+   * (`overrideCommonSetting`, false in 24,443 of 25,728). The names are the public API's `TemplateOptions`
+   * (`legendEnabled`, `authorText`, `copyrightText`, `dpi`, `scale`). A north arrow is not offered: this server's
+   * layouts have none to turn off.
+   */
+  function printTemplateOptions(template, common = {}) {
+    const t = isObject(template) ? template : {};
+    const pick = isObject(common) && t.overrideCommonSetting !== true ? Object.fromEntries(PRINT_COMMON.filter(k => k in common).map(k => [k, common[k]])) : {};
+    const e = { ...t, ...pick };
+    const lo = { ...(isObject(t.layoutOptions) ? t.layoutOptions : {}), ...(isObject(pick.layoutOptions) ? pick.layoutOptions : {}) };
+    // Merged as the layout's options are: a common DPI leaves the template's own map size standing.
+    const ex = { ...(isObject(t.exportOptions) ? t.exportOptions : {}), ...(isObject(pick.exportOptions) ? pick.exportOptions : {}) };
+    const text = v => (typeof v === "string" ? v : "");
+    const num = (v, lo2, hi, dflt) => { const n = Number(v); return Number.isFinite(n) && n >= lo2 && n <= hi ? n : dflt; };
+    const extent = PRINT_EXTENTS.includes(e.printExtentType) ? e.printExtentType : "CURRENT MAP EXTENT";
+    return {
+      title: e.enableTitle !== false,
+      author: e.enableAuthor === true, authorText: text(lo.authorText),
+      copyright: e.enableCopyright === true, copyrightText: text(lo.copyrightText),
+      legend: e.enableLegend === true, legendOn: e.legendEnabled !== false,
+      unit: e.enableScalebarUnit === true, unitValue: PRINT_UNITS[lo.scalebarUnit] ? lo.scalebarUnit : "Miles",
+      quality: e.enableQuality === true, dpi: num(ex.dpi, 48, 300, 96),
+      size: e.enableMapSize === true, width: num(ex.width, 50, 4000, 800), height: num(ex.height, 50, 4000, 1100),
+      sr: e.enableOutputSpatialReference === true, wkid: num(e.wkid, 1, 999999, 102100),
+      extent: e.enableMapPrintExtents === true, extentType: extent, scale: num(e.outScale, 1, 1e9, 0),
+    };
   }
 
   /**
@@ -2474,15 +2513,23 @@
     const v = isObject(view) ? view : {};
     const sr = { wkid: Number(v.wkid) || 102100 };
     const e = Array.isArray(v.extent) ? v.extent : [0, 0, 0, 0];
+    // The reader's settings (§5.35, group 2): the reference the map is drawn in, a scale to print at, who made it, the
+    // scale bar's units and whether the legend is there.
+    const out = Number(v.outWkid) > 0 ? { wkid: Number(v.outWkid) } : sr;
+    const units = PRINT_UNITS[v.unit];
     return {
-      mapOptions: { extent: { xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: sr }, spatialReference: sr },
+      mapOptions: { extent: { xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: sr }, spatialReference: out,
+        ...(Number(v.scale) > 0 ? { scale: Number(v.scale) } : {}) },
       operationalLayers: (Array.isArray(v.layers) ? v.layers : []).filter(l => isObject(l) && l.url).map(l => ({
         id: String(l.id || ""), title: String(l.title || ""), url: String(l.url), opacity: Number.isFinite(l.opacity) ? l.opacity : 1, visibility: true,
         ...(l.where || l.drawingInfo ? { layerDefinition: { ...(l.where ? { definitionExpression: l.where } : {}), ...(l.drawingInfo ? { drawingInfo: l.drawingInfo } : {}) } } : {}),
       })),
       ...(isObject(v.baseMap) ? { baseMap: v.baseMap } : {}),
       exportOptions: { dpi: Number(v.dpi) || 96, ...(v.width && v.height ? { outputSize: [Math.round(v.width), Math.round(v.height)] } : {}) },
-      layoutOptions: { titleText: String(v.title || "") },
+      layoutOptions: { titleText: String(v.title || ""),
+        ...(v.author ? { authorText: String(v.author) } : {}), ...(v.copyright ? { copyrightText: String(v.copyright) } : {}),
+        ...(units ? { scaleBarOptions: { metricUnit: units[0], nonMetricUnit: units[1] } } : {}),
+        ...(v.legend === false ? { legendOptions: { operationalLayers: [] } } : {}) },
     };
   }
 
@@ -3461,7 +3508,7 @@
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, QUERY_SHAPES, bufferParams, queryMessages,
-    queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
+    printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,

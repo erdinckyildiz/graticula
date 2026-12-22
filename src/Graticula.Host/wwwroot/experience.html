@@ -451,6 +451,15 @@
   .xbQTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbQBufRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .xbQBuf { width: 8em; }
+  .xbPMore { border: 1px solid var(--light-500); border-radius: 4px; padding: 0 8px; }
+  .xbPMore > summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+  .xbPMoreBody { display: flex; flex-direction: column; gap: 8px; padding-block: 4px 10px; }
+  .xbPRow { display: flex; flex-direction: column; gap: 2px; }
+  .xbPRow input, .xbPRow select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
+  .xbPRow.xbPCheck { flex-direction: row; align-items: center; gap: 8px; min-height: 34px; }
+  .xbPRow.xbPCheck input { min-height: 0; inline-size: 18px; block-size: 18px; margin: 0; }
+  .xbPRow input[aria-invalid="true"] { border-color: var(--danger, #a5342a); outline: 2px solid var(--danger, #a5342a); outline-offset: 1px; }
+  @media (pointer: coarse) { .xbPMore > summary, .xbPRow input, .xbPRow select, .xbPRow.xbPCheck { min-height: 44px; } }
   .xbQSpatial .xbQWhere { font-weight: 400; }
   .xbQBuf[aria-invalid="true"] { border-color: var(--danger, #a5342a); outline: 2px solid var(--danger, #a5342a); outline-offset: 1px; }
   @media (pointer: coarse) { .xbQTools button, .xbQActions button, .xbQField input.xbQBuf, .xbQWhere { min-height: 44px; } }
@@ -757,14 +766,28 @@
     background: var(--white); color: var(--dark-800); }
   .xbFilterItem { display: flex; flex-direction: column; gap: 6px; }
   .xbFilterSwitch { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
-  .xbFilterSwitch input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
-  .xbFilterSwitch:has(input:disabled) { cursor: default; opacity: .7; }
+  /* A switch drawn as one, a track and a thumb whose side says the state as well as its colour (fourth ux review). */
+  .xbFilterSwitch { position: relative; }
+  .xbFilterSwitch input { position: absolute; inline-size: 36px; block-size: 20px; margin: 0; opacity: 0; cursor: inherit; }
+  .xbFilterTrack { flex: none; position: relative; pointer-events: none; inline-size: 36px; block-size: 20px; box-sizing: border-box; border: 2px solid var(--dark-400, #6b6b6b); border-radius: 10px; background: var(--light); }
+  .xbFilterTrack::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 12px; block-size: 12px; border-radius: 50%; background: var(--dark-400, #6b6b6b); transition: inset-inline-start .12s; }
+  .xbFilterSwitch input:checked + .xbFilterTrack { background: var(--primary); border-color: var(--primary); }
+  .xbFilterSwitch input:checked + .xbFilterTrack::after { inset-inline-start: 18px; background: var(--on-primary, #fff); }
+  .xbFilterSwitch input:focus-visible + .xbFilterTrack { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbFilterSwitch:has(input:disabled) { cursor: default; }
+  .xbFilterSwitch input:disabled + .xbFilterTrack { border-style: dashed; }
+  .xbFilterWhy { margin: 0; font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { .xbFilterTrack::after { transition: none; } }
+  @media (forced-colors: active) { .xbFilterSwitch input:checked + .xbFilterTrack::after { background: CanvasText; } }
   .xbFilterButton { font: inherit; align-self: flex-start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbFilterButton[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbFilterButton:disabled { cursor: default; opacity: .7; }
   .xbFilterInline { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
-  .xbFilterAsks { display: flex; flex-direction: column; gap: 8px; padding-inline-start: 26px; }
-  .xbFilterActs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding-block-start: 4px; flex-basis: 100%; }
+  /* Side by side, a filter that asks takes the whole line, so its answer box does not push the others into a ragged
+     third row (fourth ux review). */
+  .xbFilterInline .xbFilterItem:has(.xbFilterAsks) { flex-basis: 100%; }
+  .xbFilterAsks { display: flex; flex-direction: column; gap: 8px; padding-inline-start: 44px; }
+  .xbFilterActs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding-block-end: 4px; flex-basis: 100%; border-block-end: 1px solid var(--light-500); }
   .xbFilterActs button { font: inherit; min-height: 32px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   @media (pointer: coarse) { .xbFilterSwitch, .xbFilterButton, .xbFilterActs button, .xbFilterAsks .xbQField input, .xbFilterAsks select { min-height: 44px; } }
   /* A data widget the dashboard runtime draws fills its cell; its own frame keeps its padding and title line. */

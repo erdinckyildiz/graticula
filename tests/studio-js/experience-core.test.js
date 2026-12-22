@@ -1610,3 +1610,25 @@ test("the survey's other conditions as SQL: blanks, none of, not between, days b
   assert.equal(c("DATE_OPERATOR_IS_IN_THE_LAST", null), "", "no amount, no clause");
   assert.throws(() => c("DATE_OPERATOR_IS_IN_THE_LAST", { amount: 1, unit: "FORTNIGHT" }));
 });
+
+test("a Print template's settings for the reader: what it offers and starts with, the widget's common ones unless it overrides them", () => {
+  const common = { enableTitle: true, enableQuality: true, enableMapPrintExtents: true, enableOutputSpatialReference: false,
+    printExtentType: "SET MAP SCALE", outScale: 5000, exportOptions: { dpi: 150 }, wkid: 102100 };
+  const t = { label: "A4 Landscape", layout: "A4 Landscape", overrideCommonSetting: false, enableAuthor: true, enableCopyright: false,
+    enableLegend: true, legendEnabled: false, enableScalebarUnit: true, enableOutputSpatialReference: true, wkid: 2193,
+    enableQuality: false, exportOptions: { dpi: 300 }, layoutOptions: { authorText: "Survey team", scalebarUnit: "Meters" } };
+  const o = X.printTemplateOptions(t, common);
+  assert.deepEqual([o.author, o.authorText, o.copyright, o.legend, o.legendOn, o.unit, o.unitValue], [true, "Survey team", false, true, false, true, "Meters"]);
+  assert.deepEqual([o.quality, o.dpi, o.sr, o.wkid, o.extent, o.extentType, o.scale], [true, 150, false, 102100, true, "SET MAP SCALE", 5000], "the common settings win");
+  const own = X.printTemplateOptions({ ...t, overrideCommonSetting: true }, common);
+  assert.deepEqual([own.quality, own.dpi, own.sr, own.wkid, own.extent], [false, 300, true, 2193, false], "an overriding template keeps its own");
+  assert.equal(X.printOptions({ config: { commonSetting: common, printCustomTemplate: [t] } }).templates[0].options.author, true);
+  const sized = X.printTemplateOptions({ ...t, enableMapSize: true, exportOptions: { dpi: 96, width: 640, height: 480 } }, common);
+  assert.deepEqual([sized.dpi, sized.width, sized.height], [150, 640, 480], "a common DPI leaves the template's map size standing");
+  const json = X.printWebMap({ extent: [1, 2, 3, 4], layers: [], title: "Plan", author: "Survey team", unit: "Meters", legend: false, scale: 5000, outWkid: 2193 });
+  assert.deepEqual(json.mapOptions.spatialReference, { wkid: 2193 });
+  assert.deepEqual(json.mapOptions.extent.spatialReference, { wkid: 102100 }, "the extent stays in the view's reference");
+  assert.equal(json.mapOptions.scale, 5000);
+  assert.deepEqual(json.layoutOptions, { titleText: "Plan", authorText: "Survey team", scaleBarOptions: { metricUnit: "esriMeters", nonMetricUnit: "esriFeet" }, legendOptions: { operationalLayers: [] } });
+  assert.deepEqual(X.printWebMap({ extent: [1, 2, 3, 4], layers: [] }).layoutOptions, { titleText: "" }, "nothing asked, nothing sent");
+});

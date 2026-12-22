@@ -67,6 +67,10 @@ def is_word(text, markup=False):
     # A field and a direction, as an orderByFields clause writes them ("N DESC", "COUNT_KIND ASC"): a query's, never read.
     if re.fullmatch(r"[A-Z_][A-Z0-9_]* (ASC|DESC)", t):
         return False
+    # A constant of a format written in capitals with spaces ("CURRENT MAP EXTENT", a Print's extent type): a value the
+    # page compares, never shown (2026-12-22).
+    if re.fullmatch(r"[A-Z][A-Z0-9_]*( [A-Z][A-Z0-9_]*)+", t):
+        return False
     letters = sum(ch.isalpha() for ch in t)
     if letters < 2:
         return False

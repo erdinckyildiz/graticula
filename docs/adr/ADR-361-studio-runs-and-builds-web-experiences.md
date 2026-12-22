@@ -335,9 +335,10 @@ read in §4, and grows as each widget is built.
     no other print service to reach; a new widget names none)*. The builder sets the title, the layout the reader
     starts on — written as the widget's templates with that one first, as Portal lists them — the formats offered
     and the one it starts on. Each print's link carries the time it was made, and the list can be cleared.
-    **Not done:** the template's own options (author, copyright, legend, scale bar units, north arrow, output
-    spatial reference, DPI and size per print), `printExtentType` other than the current extent, the preview and
-    `modeType`, and a basemap from outside this server, which the print service leaves out with a note.
+    **Not done:** ~~the template's own options (author, copyright, legend, scale bar units, north arrow, output
+    spatial reference, DPI and size per print), `printExtentType` other than the current extent~~ *(built in §5.35 step
+    12, apart from the north arrow)*, the preview and `modeType`, and a basemap from outside this server, which the
+    print service leaves out with a note.
 25. **Draw.** *(Added 2026-12-17.)* **Draw** (format §5.16) follows a map and offers a button for each shape it
     lists that Studio draws — point, line, polygon, rectangle, circle, in that order, and all five when it lists
     none of them. A line and a polygon are drawn point by point, a rectangle and a circle by dragging; without a
@@ -1035,12 +1036,38 @@ read in §4, and grows as each widget is built.
     **Not done:** `POPPER` arrangement (742, drawn as a column), `cascade` between asking clauses, an asking clause on
     a date relative to today (28), date-only and time-only fields (their stored SQL is used), `collapseFilterExprs`,
     `groupByLayer` and the filters' icons.
-    **INFERRED (aaaa):** an answer turns its filter on. Typing into a filter's question means filtering by it, and a
-    switch the reader must find and turn on as well would make the answer seem to do nothing.
+    **INFERRED (aaaa):** an answer turns its filter on, and emptying every answer turns it off again. Typing into a
+    filter's question means filtering by it, and a switch the reader must find and turn on as well would make the
+    answer seem to do nothing; a filter left on with nothing to filter by would say the opposite of what the map shows.
     **INFERRED (bbbb):** a day picked in Experience Builder, stored in milliseconds, is read as the UTC day nearest to
     it. It is the author's midnight, which is within twelve hours of that day's UTC midnight in any time zone.
     **INFERRED (cccc):** Today, Yesterday, Tomorrow and *in the last* are reckoned from the reader's clock, not the
     author's, and a day from 00:00:00 to 23:59:59 as the Query widget already reckons one.
+
+    **The fourth ux round** passed the Query widget and sent the Filter widget back. Reset and Turn all off sat below
+    the visible edge of a widget sized to the page: they now come first. Side by side, a filter with a question took
+    a third of the row and pushed the rest into a ragged third one: such a filter now takes the whole line. Emptying
+    the question left the filter on while it filtered nothing, and said it was filtering (INFERRED (aaaa) now covers
+    both ways). A filter that cannot be turned on says why. Each change now says how many records each filtered layer
+    shows of how many, or that none matches. The switches are drawn as switches, a track and a thumb whose side shows
+    the state, where they had been checkboxes with the switch role. A field's name put into a message — the Query
+    widget's *Enter a number in …*, Print's range message — is now translated, where it had stayed English. The same
+    night's own check of Print found that a common DPI replaced the template's map size: export options are now merged as
+    layout options are.
+
+    **Step 12, built 2026-12-22 — what a Print template lets the reader change.** The survey's 25,728 templates (format
+    §5.15) switch on what the reader may set, each with a value to start from. The Print widget now has *More options*,
+    drawn for the chosen layout. It holds the author, the copyright, whether the legend is printed, the scale bar's
+    units, what to print (the map's area, its current scale, or a scale the reader sets), the quality in DPI, the map's
+    size for *Map only*, and the spatial reference of the output. Each setting is offered only where its template
+    switches it on. Where the template does not override them (24,443), the widget's `commonSetting` values stand. A
+    number out of its range is marked and said, and nothing is sent. The print service already took all of these
+    (`WebMapPrintRequest`). One unit choice gives the service's two bars: Miles and Kilometers give kilometres and
+    miles, and Meters and Feet give metres and feet. A legend left out is sent as no layers. **Not done:** the north
+    arrow (19,893 templates offer it, and this server's layouts have none to turn off), custom text elements, feature
+    attribution, the builder's own settings for these (it keeps what came), and a datum transformation.
+    **INFERRED (dddd):** a scale bar unit of the widget's four stands for a pair of bars, its own and the nearest of
+    the other system's, because the print service always draws one metric and one non-metric bar.
 
 ## 6. Consequences
 
@@ -1320,8 +1347,8 @@ is held at runtime on the server, and no migration.
   would be recorded so unless the owner said otherwise.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
-  widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), and (aaaa), (bbbb) and (cccc) (step 11, the
-  Filter widget), for the owner's confirmation.
+  widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
+  Filter widget) and (dddd) (step 12, the Print widget), for the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
