@@ -1290,6 +1290,24 @@ read in §4, and grows as each widget is built.
     was stored as 125), and an emptied field shows what was kept. Arabic *Active* is the neutral *نشط* and 49 Arabic
     strings took the « » the rest use. The owner's Edit link is *Edit this experience* and 44 px on touch.
 
+    **The seventeenth ux review (2026-12-22, of 3a49fa86) found a regression of the sixteenth's own making.** The
+    test for a key with no word of its own was *nothing left once the values are taken out*, which `{0} item{1}`
+    also passes, so every counted word in the console stayed English in Turkish and Arabic (*44 items*). It is now
+    *no two letters together once the values are taken out*, and a test runs every glued key of the real Turkish
+    catalogue against its English plural, and fails with the old rule. Measuring the console in Turkish and Arabic
+    before this went back to review found three more, older: a service's facts said *3 layers, 1 group* as one
+    text, read as `{0} layer{1}, {2}` with the group left English; the services count had its number alone in
+    bold, so *services* was never a sentence; and a sentence around a short Turkish value went back to English
+    whole, because the check for English left behind read *grup* as English. Each count is now its own text, the
+    count is bold as a whole, the reasons are made in the reader's language and joined as that language joins a
+    list, and a word of the reader's own catalogue is not taken for English (a word the English keys use as well
+    still is, since the check cannot tell them apart). On a phone the filter's panel, opened above the buttons,
+    covered Reset and Turn all off; it now opens above those too, and a check opens every panel at 390 px and
+    fails on the old placement. A panel closes when less than half its button is in view. The builder's distance
+    reads a mark the way the page's language writes numbers — *1,250* is 1250 in English and 1,25 in Turkish, a
+    mark written twice between threes of digits is grouping in either — and whenever the reading differs from
+    what was typed it says what was stored: *“1,250” was read as 1250.*
+
     **Step 23, built 2026-12-22 — the Filter's `POPPER` arrangement, and the builder's arrangement and trigger.**
     742 Filter widgets in the survey say `arrangeType: POPPER`, a button for each filter that opens what it asks.
     Each filter is now a button with its name, which says *On* while the filter is on; it opens the filter's switch or

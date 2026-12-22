@@ -88,7 +88,9 @@
       // A key with no word of its own — "{0} h{1}", an hour — is tried against every text. There a value glued to a
       // letter begins with something other than a letter, or "her katmanı" was "{0} h" + "er…" and read "saer" in
       // Turkish (ux review 16). A key with words of its own keeps its plural glue: "membership{1}" + "s".
-      var bare = !literal.length;
+      // Bare is no two letters together once the values are taken out: "{0} item{1}" has a word of its own, "item",
+      // though the value is glued to it (ux review 17: counting it bare left every plural English).
+      var bare = !/[A-Za-z]{2}/.test(key.replace(/\{\d+\}/g, ""));
       var parts = key.split(/(\{\d+\})/);
       var source = "^" + parts.map(function (part, i) {
         var m = /^\{(\d+)\}$/.exec(part);
@@ -297,12 +299,36 @@
     var back = putBack(out, held.kept);
     return /[\uE000\uE001]/.test(back) ? original : back;
   }
-  function keptWhole(out, held) {
+  function keptWhole(out, held, own) {
     for (var k = 0; k < held.kept.length; k++) if (out.indexOf(HOLD_OPEN + k + HOLD_CLOSE) < 0) return false;
+    own = own === undefined ? ownWords() : own;
     var english = held.text.replace(/\uE000\d+\uE001/g, " ").match(/[A-Za-z]{3,}/g) || [];
     var left = " " + out.replace(/\uE000\d+\uE001/g, " ").replace(/[^A-Za-z]+/g, " ") + " ";
-    for (var i = 0; i < english.length; i++) if (left.indexOf(" " + english[i] + " ") >= 0) return false;
+    // A word the reader's language writes in its own sentences is not English left behind: "1 grup" was a value too
+    // short to be put aside, and "grup" read as English sent the whole Turkish sentence back (ux review 17).
+    for (var i = 0; i < english.length; i++)
+      if (left.indexOf(" " + english[i] + " ") >= 0 && !(own && own[english[i].toLowerCase()])) return false;
     return true;
+  }
+  /** Every word of three Latin letters or more in the reader's language's own sentences, made once. */
+  var own = null;
+  function ownWords() {
+    if (own || lang === "en") return own;
+    var all = root.GRATICULA_I18N && root.GRATICULA_I18N[lang];
+    return all ? (own = wordsOf(all)) : null;
+  }
+  function wordsOf(all) {
+    var set = Object.create(null), english = Object.create(null), keys = Object.keys(all);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i].toLowerCase().match(/[a-z]{3,}/g) || [];
+      for (var j = 0; j < k.length; j++) english[k[j]] = true;
+    }
+    for (var m = 0; m < keys.length; m++) {
+      var v = typeof all[keys[m]] === "string" ? all[keys[m]].replace(/\{\d+[^{}]*\}/g, " ").toLowerCase().match(/[a-z]{3,}/g) || [] : [];
+      // A word the English keys use too ("form", "web") stays English to this test: it cannot tell which it is.
+      for (var n = 0; n < v.length; n++) if (!english[v[n]]) set[v[n]] = true;
+    }
+    return set;
   }
   /** What the page writes for a text: translated around what t() already said in it. */
   function translateText(value) {
@@ -526,7 +552,7 @@
   }
 
   root.GraticulaI18n = {
-    lang: lang, languages: LANGUAGES, t: t, translate: translate, _translateText: translateText, setLanguage: setLanguage, chosen: chosen,
+    lang: lang, languages: LANGUAGES, t: t, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
     numberStyle: numberStyle, setNumberStyle: setNumberStyle, organization: ORG,
     _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
   };

@@ -10723,6 +10723,7 @@
 "“{0}” was created. {1}": "„{0}“ wurde erstellt. {1}",
 "“{0}” was deleted.": "„{0}“ wurde gelöscht.",
 "“{0}” was not added.": "„{0}“ wurde nicht hinzugefügt.",
+"“{0}” was read as {1}.": "„{0}“ wurde als {1} gelesen.",
 "“{0}” was saved{1}.": "„{0}“ wurde gespeichert{1}.",
 "“{0}” will be removed when you save.": "„{0}“ wird beim Speichern entfernt.",
 "“{0}”, sent {1}": "„{0}“, gesendet {1}",

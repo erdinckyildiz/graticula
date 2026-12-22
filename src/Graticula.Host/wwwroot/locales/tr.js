@@ -10723,6 +10723,7 @@
 "“{0}” was created. {1}": "“{0}” oluşturuldu. {1}",
 "“{0}” was deleted.": "“{0}” silindi.",
 "“{0}” was not added.": "“{0}” eklenmedi.",
+"“{0}” was read as {1}.": "“{0}”, {1} olarak okundu.",
 "“{0}” was saved{1}.": "“{0}” kaydedildi{1}.",
 "“{0}” will be removed when you save.": "“{0}” kaydettiğinizde kaldırılacak.",
 "“{0}”, sent {1}": "“{0}”, gönderim {1}",

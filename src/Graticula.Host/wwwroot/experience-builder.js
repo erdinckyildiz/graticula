@@ -2290,14 +2290,22 @@
     }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
     // What is saved is what the field shows: a value past its bounds is brought inside them, and said (ux review 1).
-    // A number as typed: one comma and no point is a decimal comma ("12,5"), as a Turkish or Arabic author writes it;
-    // where both are, the last is the decimal mark (ux review 16: "12,5" was stored as 125).
+    // A number as typed, in the page's language: where both marks are, the last is the decimal one; a mark written
+    // more than once between threes of digits is grouping ("1,000,000" in either language); one mark is the
+    // language's decimal mark, or grouping where it is the other mark before three digits ("1,250" in English,
+    // "1.250" in Turkish), else a decimal mark still, as an author who types "12,5" means (ux reviews 16 and 17).
+    // What it was read as is said wherever it reads differently from what was typed.
     const typed = text => {
       let v = String(text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "");
+      const dec = /[,.]/.exec((1.5).toLocaleString(document.documentElement.lang || undefined));
+      const mark = dec ? dec[0] : ".", other = mark === "." ? "," : ".";
       const c = v.lastIndexOf(","), d = v.lastIndexOf(".");
-      if (c >= 0 && d < 0 && (v.match(/,/g) || []).length === 1) v = v.replace(",", ".");
-      else if (c > d) v = v.replace(/\./g, "").replace(",", ".");
-      else v = v.replace(/,/g, "");
+      const grouped = m => new RegExp(`^-?\\d{1,3}(\\${m}\\d{3}){2,}$`).test(v);
+      if (c >= 0 && d >= 0) v = c > d ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
+      else if (grouped(",") || grouped(".")) v = v.replace(/[,.]/g, "");
+      else if (v.includes(other) && new RegExp(`^-?\\d{1,3}(\\${other}\\d{3})+$`).test(v)) v = v.split(other).join("");
+      else v = v.replace(/,/g, ".");
+      if ((v.match(/\./g) || []).length > 1) return NaN;
       return v === "" ? NaN : Number(v);
     };
     const bounded = (el, lo, hi, dflt, decimals) => {
@@ -2309,7 +2317,11 @@
         if (n !== raw) { el.value = shown; const num = x => Number(x).toLocaleString(document.documentElement.lang || undefined);
           tell(el.value === "" || !Number.isFinite(raw) ? t("“{0}” needs a number, so {1} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), num(n))
             : t("“{0}” goes from {1} to {2}, so {3} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), num(lo), num(hi), num(n))); }
-        else el.value = shown;
+        else {
+          const was = el.value.trim();
+          el.value = shown;
+          if (was !== "" && was.replace(/\s/g, "") !== shown) tell(t("“{0}” was read as {1}.", was, shown));
+        }
         return n;
       }
       if (String(n) !== el.value) { el.value = n; const num = v => Number(v).toLocaleString(document.documentElement.lang || undefined);

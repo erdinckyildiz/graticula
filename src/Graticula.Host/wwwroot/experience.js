@@ -901,12 +901,17 @@
           if (!row.matches(":popover-open")) return;
           const b = pop.getBoundingClientRect(), r = row.getBoundingClientRect(), g = bar.getBoundingClientRect();
           const scroller = group.getBoundingClientRect();
-          // Its button scrolled out of its widget: a panel left floating over other content is closed (ux review 16).
-          if (b.bottom <= scroller.top || b.top >= scroller.bottom) { row.hidePopover(); return; }
+          // Its button scrolled out of its widget, or more than half out: a panel left floating over other content is
+          // closed (ux reviews 16 and 17).
+          const seen = Math.min(b.bottom, scroller.bottom) - Math.max(b.top, scroller.top);
+          if (seen < b.height / 2) { row.hidePopover(); return; }
           const rtl = getComputedStyle(pop).direction === "rtl";
           const left = Math.max(8, Math.min(rtl ? b.right - r.width : b.left, window.innerWidth - r.width - 8));
           // Under (or over) the whole row, not the button: over the row below it hid the other filters (ux review 16).
-          const below = g.bottom + 4, above = g.top - 4 - r.height;
+          // Above, it is above the Reset row too, which it covered on a phone (ux review 17).
+          const acts = group.querySelector(":scope > .xbFilterActs");
+          const top = acts ? Math.min(g.top, acts.getBoundingClientRect().top) : g.top;
+          const below = g.bottom + 4, above = top - 4 - r.height;
           row.style.left = `${left}px`;
           row.style.top = `${below + r.height <= window.innerHeight - 8 || above < 8 ? below : above}px`;
         };

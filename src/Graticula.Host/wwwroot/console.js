@@ -18432,7 +18432,8 @@ function drawServiceSummary(rows) {
   const refusing = rows.filter(r => r.refusing).length;
   const failing = rows.filter(r => failingOf(r)).length;
   line.innerHTML = rows.length === 0 ? "" : [
-    `<b>${num(rows.length)}</b> service${rows.length === 1 ? "" : "s"}`,
+    // One text, so it is translated as one: the number alone in <b> left "services" English (ux review 17).
+    `<b>${num(rows.length)} service${rows.length === 1 ? "" : "s"}</b>`,
     `<span class="dot ok" aria-hidden="true"></span>${num(rows.length - stopped - failing)} started`,
     ...(failing ? [`<span class="failword">${icon("failing")}${num(failing)} failing</span>`] : []),
     `<span class="dot ${stopped ? "degraded" : "unknown"}" aria-hidden="true"></span>${num(stopped)} stopped`,
@@ -18806,10 +18807,17 @@ async function loadServices() {
           ? `No service in any folder matches <b>${h(serviceFilter)}</b>.`
           : `No service here is ${h([typePick, statusWords[statusPick]].filter(Boolean).join(" and "))}.`}</td></tr>`
     : onPage.map(r => {
-      const held = [
+      const heldParts = [
         r.layers ? `${r.layers} layer${r.layers === 1 ? "" : "s"}` : "",
         r.groups ? `${r.groups} group${r.groups === 1 ? "" : "s"}` : "",
-      ].filter(Boolean).join(", ");
+      ].filter(Boolean);
+      // Said in the reader's language before it goes into the sentence, so the sentence around it is translated
+      // with these kept whole, and joined as that language joins a list (ux review 17).
+      const say = (key, n) => typeof GraticulaI18n !== "undefined" && GraticulaI18n.t
+        ? GraticulaI18n.t(key, n, n === 1 ? "" : "s") : key.replace("{0}", n).replace("{1}", n === 1 ? "" : "s");
+      const said = [r.layers ? say("{0} layer{1}", r.layers) : "", r.groups ? say("{0} group{1}", r.groups) : ""].filter(Boolean);
+      const held = said.length < 2 ? said.join("")
+        : new Intl.ListFormat(document.documentElement.lang || undefined, { type: "conjunction" }).format(said);
 
       const stopped = r.status === "stopped";
       const failing = failingOf(r);
@@ -18838,7 +18846,10 @@ async function loadServices() {
         `<span class="dup">${icon(r.folder ? "folder" : "root")}${h(r.folder || "Site (root)")}</span>`,
         sharingFact,
         r.owner ? `<span><span class="sr-only">Owner </span>${h(r.owner)}</span>` : "",
-        r.system ? "" : `<span>${r.kind === "ImageServer" ? "1 image" : held || "empty"}</span>`,
+        // Each count is its own text, so each is translated as a whole: joined, "3 layers, 1 group" was read as
+        // "{0} layer{1}, {2}" and the group was left English (ux review 17).
+        r.system ? "" : `<span>${r.kind === "ImageServer" ? "1 image" : heldParts.length
+          ? heldParts.map(x => `<span>${x}</span>`).join(", ") : "empty"}</span>`,
       ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
       // <b>No disabled destructive button, and no reason kept in a tooltip</b> (UX sweep 2026-10-19, findings 2 and 3).
