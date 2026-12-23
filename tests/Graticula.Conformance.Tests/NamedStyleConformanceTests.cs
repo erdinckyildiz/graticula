@@ -26,6 +26,8 @@ namespace Graticula.Conformance.Tests;
 /// </para>
 /// </remarks>
 [Collection("tile service state")]
+// Reads the browser's files from the server: CI runs it for a change to nothing else (ADR-365).
+[Trait("Reads", "Web")]
 public sealed class NamedStyleConformanceTests : ArcGisClient, IAsyncLifetime
 {
     private const string ServiceVariable = "GRATICULA_TEST_TILE_SERVICE";

@@ -21,6 +21,8 @@ namespace Graticula.Conformance.Tests;
 /// published configuration as the item's data, each answered as it was given.
 /// </remarks>
 [Collection("catalogue walk")]
+// Reads the browser's files from the server: CI runs it for a change to nothing else (ADR-365).
+[Trait("Reads", "Web")]
 public sealed class AnExperienceOpensInStudioTests : ArcGisClient
 {
     private static readonly JsonNode Config = JsonNode.Parse("""

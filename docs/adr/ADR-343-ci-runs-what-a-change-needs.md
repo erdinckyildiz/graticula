@@ -8,6 +8,8 @@
 | **Supersedes** | — |
 | **Superseded by** | — |
 
+> **Amended 2026-12-23 by [ADR-365](ADR-365-ci-tests-a-change-once-and-by-what-it-touched.md), by owner decision.** A change to the browser's files is now a class of its own, `web`, which skips the server's suites. A dispatch measures from the branch's last green run, not from where the branch left main. A push to main whose tree a full run already passed runs only the registers. Test jobs no longer wait for `build and audit`. §5 below is otherwise as decided.
+
 ---
 
 ## 1. Context

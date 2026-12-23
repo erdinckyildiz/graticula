@@ -11,6 +11,8 @@ namespace Graticula.Conformance.Tests;
 /// A stand-alone ArcGIS Server's address (<c>/arcgis/rest</c>) and ArcGIS Enterprise's hosting server's
 /// (<c>/server/rest</c>) answer what the root does, and the Server screens under <c>/server/</c> are still pages.
 /// </summary>
+// Reads the browser's files from the server: CI runs it for a change to nothing else (ADR-365).
+[Trait("Reads", "Web")]
 public sealed class ArcGisAddressesConformanceTests : ArcGisClient
 {
     [Theory]

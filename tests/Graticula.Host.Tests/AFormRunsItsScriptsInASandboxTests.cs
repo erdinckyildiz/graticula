@@ -17,6 +17,8 @@ namespace Graticula.Host.Tests;
 /// What a form shared with everyone does (refused at publish and at sharing) is in the endpoints, which need a database;
 /// the browser's side is <c>FormFillScriptTests</c> in the console suite.
 /// </summary>
+// Reads the browser's files from the server: CI runs it for a change to nothing else (ADR-365).
+[Trait("Reads", "Web")]
 public sealed class AFormRunsItsScriptsInASandboxTests
 {
     private static readonly string[] Header = ["type", "name", "label", "calculation"];
