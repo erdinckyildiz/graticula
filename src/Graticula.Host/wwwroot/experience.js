@@ -8379,6 +8379,8 @@
     const showLabel = isObj(c.appearance) && isObj(c.appearance.card) && c.appearance.card.showLabel === true;
     const bar = document.createElement("div");
     bar.className = `xbController ${be.vertical ? "down" : "across"}`;
+    // Where its buttons sit when it is longer than they are (ADR-361 §5.35 step 44): `start`, `center` or `end`.
+    bar.style.justifyContent = { center: "center", end: "flex-end" }[be.alignment] || "flex-start";
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", D.stripTags(w.label || "") || t("Widget controller"));
     if (!ids.length) { bar.innerHTML = `<p class="xbBox">${h(t("No widget is in this controller yet."))}</p>`; frame.appendChild(bar); return; }
@@ -8391,7 +8393,8 @@
       panel.close();
       panel.remove();
       const btn = bar.querySelector(`[data-opens="${CSS.escape(id)}"]`);
-      if (btn) { btn.setAttribute("aria-expanded", "false"); if (back) btn.focus(); }
+      // A button moved into More widgets gives the focus to More widgets (step 44).
+      if (btn) { btn.setAttribute("aria-expanded", "false"); if (back) (btn.hidden ? bar.querySelector(".xbCtlMore") || btn : btn).focus(); }
     };
     const openOne = (id, btn, focus) => {
       if (be.onlyOpenOne !== false) for (const other of [...open.keys()]) if (other !== id) closeOne(other, false);
@@ -8413,6 +8416,8 @@
       body.className = "xbCtlBody";
       body.appendChild(drawWidget(id));
       panel.append(head, close, body);
+      // A floating panel the reader makes larger or smaller (step 44), by its corner or by the keyboard (WCAG 2.5.7).
+      if (be.arrangement !== "fixed") panel.appendChild(panelGrip(panel, name));
       panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); closeOne(id, true); } });
       // Tab from its last control goes on to what follows its button, as if the panel were beside it (third ux review).
       panel.addEventListener("keydown", e => {
@@ -8425,13 +8430,17 @@
       ($("xbApp") || document.body).appendChild(panel);
       panel.show();
       placePanel(panel, btn, bar, wanted, !!be.vertical);
+      // Side by side (step 44, 724 of 13,124): a panel opened while others are opens beyond the last of them, along
+      // the bar, rather than over them, as long as the screen has room; else it is placed as one alone is.
+      if (be.displayType === "SIDEBYSIDE" && be.onlyOpenOne === false && !panel.classList.contains("sheet")) besidePanels(panel, [...open.values()], !!be.vertical);
       // The keyboard going elsewhere closes it, so it never covers what has the focus (fourth ux review). A pointer
       // on the map does not: a legend stays open beside the map it explains.
       const away = e => { if (!panel.contains(e.target) && e.target !== btn && e.target.matches(":focus-visible")) closeOne(id, false); };
       document.addEventListener("focusin", away);
       panel._off = () => document.removeEventListener("focusin", away);
       open.set(id, panel);
-      btn.setAttribute("aria-expanded", "true");
+      // The widget's own button is the one marked open, also when More widgets opened it (step 44).
+      (bar.querySelector(`[data-opens="${CSS.escape(id)}"]`) || btn).setAttribute("aria-expanded", "true");
       if (focus) close.focus();
     };
     for (const id of ids) {
@@ -8451,11 +8460,169 @@
       bar.appendChild(b);
     }
     frame.appendChild(bar);
+    if (be.overflownStyle === "ARROWS" || be.overflownStyle === "POPUP_WINDOW") overflowControls(bar, be, (id, from) => (open.has(id) ? closeOne(id, true) : openOne(id, from, true)));
     if (!state.designing && Array.isArray(be.openStarts)) {
       // After the page is drawn, so each panel finds its button where it is.
       requestAnimationFrame(() => { for (const id of be.openStarts) { const b = bar.querySelector(`[data-opens="${CSS.escape(String(id))}"]`); if (b && b.isConnected) openOne(String(id), b, false); } });
     }
   };
+
+  /**
+   * A floating panel's corner (step 44): dragged, it makes the panel larger or smaller; with the focus on it, the arrow
+   * keys do, twenty pixels at a time, and it says the size it is (WCAG 2.5.7, a single pointer is not required).
+   */
+  function panelGrip(panel, name) {
+    const g = document.createElement("button");
+    g.type = "button";
+    g.className = "xbCtlGrip";
+    g.setAttribute("aria-label", t("Size of “{0}”", name));
+    g.setAttribute("aria-describedby", `${panel.id}-grip`);
+    g.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M14 6 6 14M14 10l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+      + `<span class="xbSr" id="${h(panel.id)}-grip">${h(t("Arrow keys make it wider, narrower, taller or shorter."))}</span>`;
+    const set = (w, hgt) => {
+      const vw = window.innerWidth, vh = window.innerHeight, r = panel.getBoundingClientRect();
+      const width = Math.round(Math.max(200, Math.min(w, vw - r.left - 8)));
+      const height = Math.round(Math.max(80, Math.min(hgt, vh - r.top - 8)));
+      Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, maxHeight: "none", bottom: "auto", top: `${r.top}px` });
+      return [width, height];
+    };
+    g.addEventListener("keydown", e => {
+      const r = panel.getBoundingClientRect();
+      const by = { ArrowRight: [20, 0], ArrowLeft: [-20, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      const [w2, h2] = set(r.width + by[0], r.height + by[1]);
+      heard(t("{0} by {1} pixels.", w2, h2));
+    });
+    g.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const r0 = panel.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+      g.setPointerCapture(e.pointerId);
+      const move = ev => set(r0.width + ev.clientX - x0, r0.height + ev.clientY - y0);
+      const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up); };
+      g.addEventListener("pointermove", move);
+      g.addEventListener("pointerup", up);
+      g.addEventListener("pointercancel", up);
+    });
+    return g;
+  }
+
+  /** A panel opened beside the others open, along the bar, where the screen has room for it (step 44). */
+  function besidePanels(panel, others, vertical) {
+    const shown = others.filter(o => o !== panel && o.isConnected && !o.classList.contains("sheet"));
+    if (!shown.length) return;
+    const gap = 8, edge = 8, r = panel.getBoundingClientRect();
+    const rtl = getComputedStyle(panel).direction === "rtl";
+    if (vertical) {
+      const lowest = Math.max(...shown.map(o => o.getBoundingClientRect().bottom));
+      if (lowest + gap + r.height <= window.innerHeight - edge) Object.assign(panel.style, { top: `${lowest + gap}px`, bottom: "auto" });
+      return;
+    }
+    // Beyond them in the reading direction, or on their other side where the screen ends first.
+    const leftmost = Math.min(...shown.map(o => o.getBoundingClientRect().left));
+    const rightmost = Math.max(...shown.map(o => o.getBoundingClientRect().right));
+    const toLeft = leftmost - gap - r.width >= edge ? `${leftmost - gap - r.width}px` : null;
+    const toRight = rightmost + gap + r.width <= window.innerWidth - edge ? `${rightmost + gap}px` : null;
+    const at = rtl ? toLeft || toRight : toRight || toLeft;
+    if (at) panel.style.left = at;
+  }
+
+  /**
+   * A controller whose buttons do not all fit (step 44, `overflownStyle`): arrows at its ends that move along them
+   * (`ARROWS`, 817), or the buttons that fit and a *More widgets* button that lists the rest (`POPUP_WINDOW`, 2,132).
+   * Measured again whenever the controller changes size.
+   */
+  function overflowControls(bar, be, toggle) {
+    const down = !!be.vertical;
+    const buttons = [...bar.querySelectorAll(":scope > button[data-opens]")];
+    if (be.overflownStyle === "ARROWS") {
+      bar.classList.add("xbCtlArrows");
+      const arrow = (cls, label, sign) => {
+        const a = document.createElement("button");
+        a.type = "button";
+        a.className = `xbCtlScroll ${cls}`;
+        a.setAttribute("aria-label", t(label));
+        a.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${down ? (sign < 0 ? "M3 10l5-5 5 5" : "M3 6l5 5 5-5") : (sign < 0 ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5")}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        a.addEventListener("click", () => {
+          const rtl = getComputedStyle(bar).direction === "rtl";
+          const step = Math.max(40, (down ? bar.clientHeight : bar.clientWidth) * 0.7) * sign * (!down && rtl ? -1 : 1);
+          bar.scrollBy(down ? { top: step, behavior: "smooth" } : { left: step, behavior: "smooth" });
+        });
+        return a;
+      };
+      const back = arrow("back", "Earlier widgets", -1), on = arrow("on", "Later widgets", 1);
+      bar.prepend(back);
+      bar.append(on);
+      const fit = () => {
+        const over = down ? bar.scrollHeight > bar.clientHeight + 1 : bar.scrollWidth > bar.clientWidth + 1;
+        back.hidden = on.hidden = !over;
+        if (!over) return;
+        const pos = Math.abs(down ? bar.scrollTop : bar.scrollLeft), most = (down ? bar.scrollHeight - bar.clientHeight : bar.scrollWidth - bar.clientWidth) - 1;
+        back.disabled = pos <= 0;
+        on.disabled = pos >= most;
+      };
+      bar.addEventListener("scroll", fit, { passive: true });
+      new ResizeObserver(fit).observe(bar);
+      return;
+    }
+    // More widgets: the buttons that fit, then one that opens the rest in a list beside it.
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "xbCtlMore";
+    more.setAttribute("aria-haspopup", "true");
+    more.setAttribute("aria-expanded", "false");
+    more.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="3" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="13" cy="8" r="1.5" fill="currentColor"/></svg>'
+      + `<span class="xbSr">${h(t("More widgets"))}</span>`;
+    more.title = t("More widgets");
+    bar.append(more);
+    let list = null;
+    const shut = back => {
+      if (!list) return;
+      // The focus moved before the list goes, so it never falls to the page with it.
+      const gone = list;
+      list = null;
+      more.setAttribute("aria-expanded", "false");
+      if (back) more.focus();
+      gone.remove();
+    };
+    more.addEventListener("click", () => {
+      if (state.designing) return;
+      if (list) { shut(true); return; }
+      list = document.createElement("div");
+      list.className = "xbCtlMoreList";
+      list.setAttribute("role", "group");
+      list.setAttribute("aria-label", t("More widgets"));
+      for (const b of buttons.filter(x => x.hidden)) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.innerHTML = b.innerHTML;
+        item.querySelector(".xbSr")?.classList.remove("xbSr");
+        item.addEventListener("click", () => { const id = b.dataset.opens; shut(false); toggle(id, more); });
+        list.appendChild(item);
+      }
+      list.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); shut(true); } });
+      list.addEventListener("focusout", e => { if (list && !list.contains(e.relatedTarget) && e.relatedTarget !== more) shut(false); });
+      ($("xbApp") || document.body).appendChild(list);
+      const r = more.getBoundingClientRect(), lw = list.offsetWidth, lh = list.offsetHeight;
+      const rtl = getComputedStyle(bar).direction === "rtl";
+      const left = down ? (rtl ? r.left - lw - 6 : r.right + 6) : (rtl ? r.right - lw : r.left);
+      const top = down ? r.top : (r.bottom + 6 + lh <= window.innerHeight ? r.bottom + 6 : r.top - 6 - lh);
+      Object.assign(list.style, { left: `${Math.max(8, Math.min(left, window.innerWidth - lw - 8))}px`, top: `${Math.max(8, top)}px` });
+      more.setAttribute("aria-expanded", "true");
+      list.querySelector("button")?.focus();
+    });
+    const fit = () => {
+      for (const b of buttons) b.hidden = false;
+      more.hidden = true;
+      const over = () => (down ? bar.scrollHeight > bar.clientHeight + 1 : bar.scrollWidth > bar.clientWidth + 1);
+      if (!over()) return;
+      more.hidden = false;
+      // An open widget's button stays; the others go from the end until the rest and More widgets fit.
+      for (let i = buttons.length - 1; i > 0 && over(); i--) if (buttons[i].getAttribute("aria-expanded") !== "true") buttons[i].hidden = true;
+    };
+    new ResizeObserver(() => { if (!list) fit(); }).observe(bar);
+  }
 
   /**
    * The Menu (ADR-361 §5.13, §5.35 step 41): the experience's pages in a row (`nav`), a column (`vertical`) or behind a

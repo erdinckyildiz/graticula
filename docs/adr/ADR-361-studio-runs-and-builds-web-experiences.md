@@ -251,8 +251,9 @@ read in §4, and grows as each widget is built.
     nothing, 320 × 420 pixels *(INFERRED (v): 16 of the 18 controllers in the templates carry an empty `size`, and
     what Portal then uses was not measured)*. Its buttons show the widget's name in words when
     `appearance.card.showLabel` is on and otherwise carry it as the button's accessible name, with the icon alone
-    seen. **Not done:** a panel dragged or resized by the reader, `displayType` other than `STACK` (every one
-    observed is), `alignment`, `arrangement`, `overflownStyle` and `appearance.space`, and the widget icons the
+    seen. **Not done:** a panel dragged ~~or resized~~ by the reader, ~~`displayType` other than `STACK` (every one
+    observed is), `alignment`,~~ `arrangement`, ~~`overflownStyle`~~ *(built 2026-12-23, §5.35 step 44; `arrangement`
+    only as far as a fixed one's panel is not resized)* and `appearance.space`, and the widget icons the
     templates carry — a widget's icon is drawn from Studio's own set by its kind.
 18. **The Basemap Gallery.** *(Added 2026-12-17.)* A **Basemap Gallery** (format §5.10) follows a map as a legend
     does and lists the basemaps the reader may put under it: the organisation's basemap gallery — the group the
@@ -1879,6 +1880,26 @@ read in §4, and grows as each widget is built.
     playing section paused, its button there to play it; the format's author asked for it to play, but a view that
     changes by itself is motion that reader asked not to have. **Not done:** a navigator's `variant` styles, its
     `previousIcon` and `nextIcon`, and a view's picture chosen from the builder.
+
+    **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
+    name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
+    they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
+    more than one open at a time, a panel opened while others are opens beyond them along the bar, on the far side
+    where the screen ends first, and over them only where the screen has no room either way. 2,949 say what is done
+    with buttons that do not fit (`overflownStyle`): `ARROWS` (817) puts an arrow at each end, held there as the
+    buttons move, each off where there is nothing further; `POPUP_WINDOW` (2,132) shows the buttons that fit and a
+    *More widgets* button that lists the rest — Esri's documentation names it so — measured again whenever the
+    controller changes size, an open widget's button never put behind it. A widget opened from that list is marked
+    open on its own button, and closed gives the focus back to *More widgets*. Esri's documentation says a reader
+    resizes a floating panel by its corners; a panel now has a corner the reader drags, and the same control takes
+    the arrow keys, twenty pixels at a time, saying the size reached (WCAG 2.5.7). It is a physical corner, as the
+    panel grows from its left and top edges in either reading direction. In the builder a controller's settings
+    choose where its buttons sit, what is done with those that do not fit, and — where more than one opens at a
+    time — whether they open over each other or side by side. **INFERRED (mmmmm):** a `fixed` controller (3,277)
+    opens its panels beside their buttons as a floating one does, but without the corner to resize them: Esri's
+    documentation places a fixed panel at one of nine points of the canvas with offsets, and no controller in the
+    corpus carries such a point, so there is nothing to place it by. **Not done:** a panel the reader moves, a fixed
+    panel's nine points, the controller's *expand* and *collapse*, and `appearance.space`.
 
 ## 6. Consequences
 

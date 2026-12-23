@@ -2359,7 +2359,11 @@
       const held = X.controllerWidgets(X.read(raw()), w);
       body += (held.length ? ctlOrder(w) : `<p class="xbHint">${h(t("It opens nothing yet. Add widgets to it with the button below."))}</p>`)
         + field("xbSetCtlDir", "Direction", `<select id="xbSetCtlDir">${options([["across", t("Across")], ["down", t("Up and down")]], be.vertical ? "down" : "across")}</select>`)
+        + field("xbSetCtlAlign", "Its buttons sit", `<select id="xbSetCtlAlign">${options([["start", t(be.vertical ? "At the top" : "At the start")], ["center", t("In the middle")], ["end", t(be.vertical ? "At the bottom" : "At the end")]], ["center", "end"].includes(be.alignment) ? be.alignment : "start")}</select>`, "Seen where the controller is longer than its buttons.")
+        + field("xbSetCtlOver", "Buttons that do not fit", `<select id="xbSetCtlOver">${options([["", t("Scroll")], ["ARROWS", t("Arrows at its ends")], ["POPUP_WINDOW", t("A More widgets button")]], ["ARROWS", "POPUP_WINDOW"].includes(be.overflownStyle) ? be.overflownStyle : "")}</select>`)
         + `<label class="xbCheck"><input id="xbSetCtlOne" type="checkbox"${be.onlyOpenOne !== false ? " checked" : ""}> ${h(t("One widget open at a time"))}</label>`
+        + (be.onlyOpenOne === false ? field("xbSetCtlSide", "Widgets open together", `<select id="xbSetCtlSide">${options([["STACK", t("Over each other")], ["SIDEBYSIDE", t("Side by side")]], be.displayType === "SIDEBYSIDE" ? "SIDEBYSIDE" : "STACK")}</select>`) : "")
+        + (be.arrangement !== "fixed" ? `<p class="xbHint">${h(t("A reader can make an open widget larger or smaller by its corner, or with the arrow keys."))}</p>` : "")
         + `<label class="xbCheck"><input id="xbSetCtlLabels" type="checkbox"${c.appearance && c.appearance.card && c.appearance.card.showLabel ? " checked" : ""}> ${h(t("Names beside the icons"))}</label>`;
     } else if (kind === "common/share") {
       const items = new Set(X.shareItems(w));
@@ -2997,7 +3001,10 @@
     } else if (kind === "common/controller") {
       const be = () => (c.behavior = isObject(c.behavior) ? c.behavior : {});
       on("xbSetCtlDir", "change", el => { be().vertical = el.value === "down"; });
-      on("xbSetCtlOne", "change", el => { be().onlyOpenOne = el.checked; });
+      on("xbSetCtlOne", "change", el => { be().onlyOpenOne = el.checked; requestAnimationFrame(() => { drawSettings(); $("xbSetCtlOne")?.focus(); }); });
+      on("xbSetCtlAlign", "change", el => { be().alignment = el.value; });
+      on("xbSetCtlOver", "change", el => { if (el.value) be().overflownStyle = el.value; else delete be().overflownStyle; });
+      on("xbSetCtlSide", "change", el => { be().displayType = el.value; });
       wireCtlOrder(w);
       on("xbSetCtlLabels", "change", el => {
         c.appearance = isObject(c.appearance) ? c.appearance : {};

@@ -922,6 +922,33 @@
   .xbController > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   /* After the base rule, which has the same weight (round 13, 20-4: placed before it, it did nothing). */
   @media (pointer: coarse), (max-width: 599px) { .xbController > button { min-width: 44px; min-height: 44px; } }
+  /* What does not fit (ADR-361 §5.35 step 44): arrows held at the ends as the buttons move, or More widgets and its list. */
+  .xbController > button[hidden] { display: none; }
+  .xbController.xbCtlArrows { overflow: hidden; }
+  .xbController.across.xbCtlArrows { padding-inline: 0; }
+  .xbController.down.xbCtlArrows { padding-block: 0; }
+  .xbController > button.xbCtlScroll { position: sticky; z-index: 1; flex: none; min-width: 32px; min-height: 32px; padding: 0; justify-content: center; border-radius: 50%; }
+  .xbController.across > .xbCtlScroll.back { inset-inline-start: 0; }
+  .xbController.across > .xbCtlScroll.on { inset-inline-end: 0; }
+  .xbController.down > .xbCtlScroll.back { inset-block-start: 0; }
+  .xbController.down > .xbCtlScroll.on { inset-block-end: 0; }
+  .xbController > button.xbCtlScroll:disabled { opacity: .45; cursor: default; }
+  .xbController.across:dir(rtl) > .xbCtlScroll svg { scale: -1 1; }
+  .xbController > button.xbCtlMore { flex: none; justify-content: center; }
+  .xbCtlMoreList { position: fixed; z-index: 80; display: flex; flex-direction: column; gap: 2px; padding: 6px; min-width: 180px; max-height: 60vh; overflow: auto;
+    background: var(--light); border: 1px solid var(--light-400); border-radius: 6px; box-shadow: 0 4px 16px rgba(16,24,38,.2); }
+  .xbCtlMoreList button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 4px; background: none;
+    color: var(--dark-800); font: inherit; text-align: start; cursor: pointer; }
+  .xbCtlMoreList button:hover { background: var(--light-300); }
+  .xbCtlMoreList button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbCtlMoreList svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  /* A floating panel's corner: physical, as the panel grows from its left and top edges in either reading direction. */
+  .xbCtlGrip { position: absolute; right: 0; bottom: 0; z-index: 6; width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
+    border: 0; border-radius: 4px 0 6px 0; background: var(--light); color: var(--dark-600); cursor: nwse-resize; touch-action: none; }
+  .xbCtlGrip:hover { color: var(--dark-800); background: var(--light-300); }
+  .xbCtlGrip:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  @media (forced-colors: active) { .xbCtlMoreList { border-color: CanvasText; } .xbCtlGrip { color: ButtonText; } }
+  dialog.xbCtlPanel.sheet .xbCtlGrip { display: none; }
   .xbCtlHeld { min-height: 160px; }
   .xbCtlList { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .xbCtlList > li > .xbWidget { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px;
