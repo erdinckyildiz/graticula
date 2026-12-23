@@ -862,6 +862,10 @@
   const markedOnMap = new Map(); // `${source}|${map}` → the layer Add marker added
   const recordSources = new Map(); // widget id → () => its groups, for the widgets the dashboard runtime does not draw
   const nearSetters = new Map();   // Near Me widget id → records → its search from them
+  const directionSetters = new Map(); // Directions widget id → (how, places) → its stops from them (step 58)
+  const editSetters = new Map();      // Edit widget id → { takes(url), open(url, ids) } (step 58)
+  const profileSetters = new Map();   // Elevation Profile widget id → shapes → its profile of them (step 58)
+  const analysisSetters = new Map();  // Analysis widget id → a layer → one its tools can be given (step 58)
   const tableSheetsOf = new Map(); // Table widget id → its sheets and the one shown
   const filterSet = new Map();     // Set filter's source id → the condition the reader set
   const ALL_CAP = 10000;           // the most records an action reads of a whole layer (INFERRED (ttttt))
@@ -891,6 +895,14 @@
       closeActionsMenu(false);
       let got = [];
       try { got = (await groups()) || []; } catch { got = []; }
+      // How many records all the data holds, where the widget says to show it (`showAllDataCount`, step 58).
+      if (widget.showAllDataCount === true) for (const g of got) {
+        if (g.level !== "all") continue;
+        try {
+          g.count = g.local ? g.local.features.length : g.layer && g.layer.url
+            ? Number((await Dash.api(`${g.layer.url}/query`, { f: "json", where: g.where || "1=1", returnCountOnly: "true", ...(g.params || {}) })).count) : null;
+        } catch { g.count = null; }
+      }
       openActionsMenu(id, widget, got, button, name);
     });
     return button;
@@ -977,6 +989,11 @@
     const maps = drawnMaps();
     const tables = drawnOf("common/table").filter(x => x.id !== id || acts.viewInTable);
     const nears = drawnOf("arcgis/near-me").filter(x => nearSetters.has(x.id) && x.id !== id);
+    const dirs = drawnOf("arcgis/directions").filter(x => directionSetters.has(x.id) && x.id !== id);
+    const editors = drawnOf("common/edit").filter(x => editSetters.has(x.id) && x.id !== id);
+    const profiles = drawnOf("arcgis/elevation-profile").filter(x => profileSetters.has(x.id) && x.id !== id);
+    const analyses = drawnOf("arcgis/analysis").filter(x => analysisSetters.has(x.id) && x.id !== id);
+    const tg = acts.targets || {};
     const signedIn = !!(state.me && state.me.authenticated);
     const items = [];
     const item = (label, run) => {
@@ -1002,8 +1019,9 @@
       return g;
     };
     const on = (list, x) => (list.length > 1 ? ` (${x.name})` : "");
+    const lang = document.documentElement.lang || undefined;
     for (const scope of groups) {
-      const g = group(scope.label);
+      const g = group(Number.isFinite(scope.count) ? `${scope.label} (${scope.count.toLocaleString(lang)})` : scope.label);
       const records = RECORD_LEVEL.has(scope.level);
       const hasShape = scope.local ? !!scope.local.geometryType : !!(scope.layer && scope.layer.info && scope.layer.info.geometryType);
       if (hasShape) for (const m of maps) {
@@ -1014,6 +1032,20 @@
         if (records && acts.showPopup) g.appendChild(item(t("Show pop-up") + on(maps, m), () => showPopups(scope, m)));
       }
       if (hasShape && acts.locate) for (const n of nears) g.appendChild(item(t("Set location") + on(nears, n), () => setNearLocation(scope, n)));
+      // The targets' own actions (step 58): a stop or a route of points, a line's profile, records to edit, a layer to analyse.
+      const shape = scope.local ? scope.local.geometryType : scope.layer && scope.layer.info && scope.layer.info.geometryType;
+      const many = scope.ids ? scope.ids.length : scope.local ? scope.local.features.length : 0;
+      if (records && shape === "esriGeometryPoint") for (const d of dirs) {
+        if (many === 1 && tg.DirectionsFrom) g.appendChild(item(t("Directions from") + on(dirs, d), () => sendToDirections(scope, d, "from")));
+        if (many === 1 && tg.DirectionsTo) g.appendChild(item(t("Directions to") + on(dirs, d), () => sendToDirections(scope, d, "to")));
+        if (many > 1 && tg.PlanRoute) g.appendChild(item(t("Plan route") + on(dirs, d), () => sendToDirections(scope, d, "plan")));
+      }
+      if (records && tg.view && shape === "esriGeometryPolyline") for (const p of profiles) g.appendChild(item(t("View elevation profile") + on(profiles, p), () => sendToProfile(scope, p)));
+      if (records && tg.edit && !scope.local && scope.ids && scope.layer && scope.layer.url) {
+        const can = editors.filter(e => editSetters.get(e.id).takes(scope.layer.url));
+        for (const e of can) g.appendChild(item(t("Edit") + on(can, e), () => sendToEdit(scope, e)));
+      }
+      if (tg.setAsAnalysisInput && !scope.local && scope.layer && analysisLayer(scope.layer.url)) for (const a of analyses) g.appendChild(item(t("Set as analysis input") + on(analyses, a), () => sendToAnalysis(scope, a)));
       if (records && acts.related && scope.layer && ((scope.layer.info || {}).relationships || []).length) g.appendChild(item(t("Related records"), b => showRelated(scope, b)));
       if (records && acts.viewInTable) for (const x of tables) g.appendChild(item(t("View in table") + on(tables, x), () => sendToTable(id, scope, x)));
       if (!records && acts.addToTable) for (const x of tables.filter(x => x.id !== id)) g.appendChild(item(t("Add to table") + on(tables, x), () => sendToTable(id, scope, x)));
@@ -1511,6 +1543,69 @@
       await nearSetters.get(near.id)(geometries);
       heard(tn("{0} searches around the records.", near.name));
     } catch (e) { say(tn("The records could not be read: {0}", e.message || e), true); }
+  }
+
+  /** An attribute by its name in any case. */
+  const attrOf = (a, k) => { const key = Object.keys(a || {}).find(x => x.toLowerCase() === String(k || "").toLowerCase()); return key === undefined ? null : a[key]; };
+  /** A layer's address where an analysis tool here may be given it: a layer of this server's, else "". */
+  const analysisLayer = url => {
+    try { const u = new URL(url, location.href); return u.origin === location.origin && /\/(FeatureServer|MapServer)\/\d+$/.test(u.pathname) ? u.href : ""; } catch { return ""; }
+  };
+
+  /**
+   * Directions from, Directions to and Plan route (step 58): one point record is the start or the destination, several
+   * are the stops in their order, at most the ten Directions takes, each named by its layer's display field.
+   */
+  async function sendToDirections(g, dir, how) {
+    try {
+      const cap = how === "plan" ? 10 : 1;
+      const total = g.ids ? g.ids.length : g.local ? g.local.features.length : 0;
+      const part = g.ids ? { ...g, ids: g.ids.slice(0, cap) } : g.local ? { ...g, local: { ...g.local, features: g.local.features.slice(0, cap) } } : g;
+      const { features } = await groupFeatures(part);
+      const df = g.local ? "" : ((g.layer && g.layer.info && g.layer.info.displayField) || "");
+      const places = features.filter(f => f.geometry && Number.isFinite(f.geometry.x) && Number.isFinite(f.geometry.y)).map(f => {
+        const n = df ? attrOf(f.attributes, df) : null;
+        return { x: f.geometry.x, y: f.geometry.y, name: n === null || n === undefined ? "" : String(n) };
+      });
+      if (!places.length) { say(t("These records have no shape to show on the map."), true); return; }
+      directionSetters.get(dir.id)(how, places);
+      heard(how === "from" ? tn("{0} starts from the record.", dir.name) : how === "to" ? tn("{0} goes to the record.", dir.name)
+        : total > cap ? tn("{0} plans a route through the first {1} records.", dir.name, cap) : tn("{0} plans a route through the records.", dir.name));
+    } catch (e) { say(tn("The records could not be read: {0}", e.message || e), true); }
+  }
+
+  /** View elevation profile (step 58): the records' lines, joined end to end where there are several, profiled. */
+  async function sendToProfile(g, prof) {
+    try {
+      const { features } = await groupFeatures(g);
+      const lines = features.map(f => f.geometry).filter(x => x && Array.isArray(x.paths) && x.paths.length);
+      if (!lines.length) { say(t("These records have no shape to show on the map."), true); return; }
+      const ok = await profileSetters.get(prof.id)(lines);
+      if (ok) heard(tn("{0} shows the profile of the records.", prof.name));
+    } catch (e) { say(tn("The records could not be read: {0}", e.message || e), true); }
+  }
+
+  /** Edit (step 58): one record is opened in the Edit widget, several together where it edits several at once. */
+  async function sendToEdit(g, ed) {
+    const ids = (g.ids || []).filter(x => /^-?\d+$/.test(String(x)));
+    if (!ids.length) return;
+    const n = await editSetters.get(ed.id).open(g.layer.url, ids);
+    if (!n) return;
+    heard(ids.length === 1 ? tn("{0} opens the record.", ed.name) : n > 1 ? tn("{0} opens the {1} records to edit together.", ed.name, n)
+      : tn("{0} opens the first record: it edits one record at a time.", ed.name));
+  }
+
+  /**
+   * Set as analysis input (step 58): the layer, with the records' condition — their ids, or the condition of all of it
+   * — is offered in every layer field of the Analysis widget's tools, and chosen in the open tool's first empty one.
+   */
+  function sendToAnalysis(g, an) {
+    const url = analysisLayer(g.layer.url);
+    const nums = (g.ids || []).filter(x => /^-?\d+$/.test(String(x))).slice(0, 1000);
+    const filter = g.ids ? `${g.idField || (g.layer.info && g.layer.info.objectIdField) || "OBJECTID"} IN (${nums.join(",") || "-1"})` : (g.where || "1=1");
+    const title = (g.layer.info && g.layer.info.name) || g.name || "";
+    analysisSetters.get(an.id)({ url, filter, label: [D.stripTags(g.name || title || ""), g.label].filter(Boolean).join(": ") });
+    heard(tn("{0} can now give the records to a tool.", an.name));
   }
 
   /** The records of a group as a file's text, in one of the export formats. */
@@ -5440,6 +5535,16 @@
     const ctxOf = async () => (mapIds.length && (await whenMap(mapIds[0])) ? Dash.state.maps.get(mapIds[0]) : null);
     let run = null;      // { url, job } while a job runs, which Cancel stops
     let made = 0;
+    // Layers other widgets set as the input (Set as analysis input, step 58): offered in every layer field, newest last.
+    const given = [];
+    let fillLayers = null;  // the open tool's layer fields, filled again
+    analysisSetters.set(w.id, layer => {
+      const at = given.findIndex(x => x.url === layer.url && x.filter === layer.filter);
+      if (at >= 0) given.splice(at, 1);
+      given.push(layer);
+      if (fillLayers) fillLayers(given.length - 1);
+      say(t("{0} can be given to a tool.", own(layer.label)));
+    });
     const resultRuns = new Map();   // a result's name -> how many times it came back
 
     // ---------------------------------------------------------------- the list of tools
@@ -5496,14 +5601,26 @@
       const form = body.querySelector("form"), go = form.querySelector(".xbAnRun"), stop = form.querySelector(".xbAnStop");
       form.querySelector(".xbAnBack")?.addEventListener("click", () => { if (!run) showList(i); });
       // The map's layers that have an address of this server: those a tool can be given.
+      // With those other widgets set (step 58), in a group of their own; the newest is chosen in the first empty field.
+      fillLayers = null;
       if (form.querySelector("[data-layer]")) ctxOf().then(ctx => {
         const choices = ctx ? [...ctx.layers.values()].filter(l => l.url && /\/(FeatureServer|MapServer)\/\d+$/.test(new URL(l.url, location.href).pathname)
           && new URL(l.url, location.href).origin === location.origin) : [];
-        for (const sel of form.querySelectorAll("[data-layer]")) {
-          sel.innerHTML = choices.length
-            ? `<option value="">${h(t("Choose a layer"))}</option>${choices.map(l => `<option value="${h(new URL(l.url, location.href).href)}" translate="no">${h((l.op && l.op.title) || l.url)}</option>`).join("")}`
-            : `<option value="">${h(t(ctx ? "The map has no layer a tool can be given." : "No map is drawn here to choose a layer from."))}</option>`;
-        }
+        fillLayers = choose => {
+          if (!form.isConnected) { fillLayers = null; return; }
+          let placed = choose === undefined;
+          for (const sel of form.querySelectorAll("[data-layer]")) {
+            const was = sel.value;
+            const mapPart = choices.map(l => `<option value="${h(new URL(l.url, location.href).href)}" translate="no">${h((l.op && l.op.title) || l.url)}</option>`).join("");
+            const givenPart = given.length ? `<optgroup label="${h(t("Set from other widgets"))}">${given.map((x, gi) => `<option value="given:${gi}" translate="no">${h(x.label)}</option>`).join("")}</optgroup>` : "";
+            sel.innerHTML = choices.length || given.length
+              ? `<option value="">${h(t("Choose a layer"))}</option>${mapPart}${givenPart}`
+              : `<option value="">${h(t(ctx ? "The map has no layer a tool can be given." : "No map is drawn here to choose a layer from."))}</option>`;
+            sel.value = [...sel.options].some(op => op.value === was) ? was : "";
+            if (!placed && !sel.value) { sel.value = `given:${choose}`; placed = true; sel.dispatchEvent(new Event("input", { bubbles: true })); }
+          }
+        };
+        fillLayers();
       });
       const fieldOf = x => form.querySelector(`[data-in="${CSS.escape(x.name)}"]`);
       const rawOf = x => {
@@ -5512,6 +5629,7 @@
         if (x.kind === "boolean") return el.checked;
         if (x.kind === "multi") return [...el.querySelectorAll("input:checked")].map(b => b.value);
         if (x.kind === "distance") return { distance: el.querySelector(`#${fid(x.name)}-n`).value, units: el.querySelector(`#${fid(x.name)}-u`).value };
+        if (x.kind === "layer" && /^given:\d+$/.test(el.value)) return given[Number(el.value.slice(6))] || "";
         return el.value;
       };
       const messages = { required: "Enter a value: it is required.", number: "Enter a number.", integer: "Enter a whole number.",
@@ -6236,7 +6354,7 @@
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx) { wrap.querySelector(".xbElevSays").textContent = t("The map this widget follows is not drawn here."); return; }
-      elevTool(o, ctx, wrap, uid);
+      elevTool(o, ctx, wrap, uid, w.id);
     });
   };
   let elevCount = 0;
@@ -6244,7 +6362,7 @@
   let elevHelper = null;
 
   /** An Elevation Profile on one drawn map. */
-  async function elevTool(o, ctx, wrap, uid) {
+  async function elevTool(o, ctx, wrap, uid, wid = "") {
     const says = wrap.querySelector(".xbElevSays"), home = wrap.querySelector(".xbElevHome"), drawBox = wrap.querySelector(".xbElevDraw");
     const out = wrap.querySelector(".xbElevOut"), chart = wrap.querySelector(".xbElevChart"), svg = chart.querySelector("svg"), stats = wrap.querySelector(".xbElevStats");
     const drawButton = wrap.querySelector('[data-el="draw"]');
@@ -6478,6 +6596,17 @@
       wrap.querySelector(".xbElevHead").focus();
     };
 
+    // View elevation profile from another widget's records (step 58): their lines, in WGS 84, joined where several.
+    if (wid) profileSetters.set(wid, async shapes => {
+      const proj = view.getProjection();
+      const lines = shapes.flatMap(s => (s.paths || []).map(p => p.map(c => ol.proj.fromLonLat([c[0], c[1]], proj)))).filter(p => p.length > 1);
+      if (!lines.length) return false;
+      stopDraw(); stopPick(); chosen = [];
+      home.hidden = true; out.hidden = true;
+      await sample(new ol.geom.LineString(lines.length === 1 ? lines[0] : X.joinLines(lines)));
+      return true;
+    });
+
     // ---- the chart, its statistics and the place it points at
     const NS = "http://www.w3.org/2000/svg";
     const el = (name, attrs, text) => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); if (text !== undefined) e.textContent = text; return e; };
@@ -6675,19 +6804,19 @@
     if (attrMode) {
       // No map: the edit tool on a map of its own that is never shown, so the two modes cannot drift apart.
       const map = new ol.Map({ target: document.createElement("div"), layers: [], controls: [], interactions: [], view: new ol.View({ center: [0, 0], zoom: 1 }) });
-      editTool(o, wanted, { map, layers: new Map(), widget: { id: `xbed:${w.id}`, raw: {} }, claimed: false, refilter: async () => {} }, wrap, uid, true);
+      editTool(o, wanted, { map, layers: new Map(), widget: { id: `xbed:${w.id}`, raw: {} }, claimed: false, refilter: async () => {} }, wrap, uid, true, w.id);
       return;
     }
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx) { wrap.querySelector(".xbEditSays").textContent = t("The map this widget follows is not drawn here."); return; }
-      editTool(o, wanted, ctx, wrap, uid);
+      editTool(o, wanted, ctx, wrap, uid, false, w.id);
     });
   };
   let editCount = 0;
 
   /** The Edit widget on one drawn map: adding a feature by drawing it, and changing or deleting one chosen on the map. */
-  async function editTool(o, wanted, ctx, wrap, uid, attrMode = false) {
+  async function editTool(o, wanted, ctx, wrap, uid, attrMode = false, wid = "") {
     const home = wrap.querySelector(".xbEditHome"), drawBox = wrap.querySelector(".xbEditDraw"), form = wrap.querySelector(".xbEditForm");
     const says = wrap.querySelector(".xbEditSays"), fieldsBox = wrap.querySelector(".xbEditFields"), title = wrap.querySelector(".xbEditTitle");
     const pick = wrap.querySelector('[data-ed="pick"]'), save = wrap.querySelector(".xbEditSave"), sure = wrap.querySelector(".xbEditSure");
@@ -6966,6 +7095,19 @@
         open(r, f.attributes || {}, g || new ol.geom.Point([0, 0]), false, numId(oid), button);
       } catch (err) { say(t("The record could not be read: {0}", err.message || "")); }
     };
+    // Edit from another widget's records (step 58): a layer it may change; one record opened, several edited together
+    // where the widget edits several at once (`batchEditing`), else the first. Answers how many it opened.
+    if (wid) editSetters.set(wid, {
+      takes: url => pickable.some(r => r.update && bareUrl(r.url) === bareUrl(url)),
+      open: async (url, ids) => {
+        const r = pickable.find(x => x.update && bareUrl(x.url) === bareUrl(url));
+        if (!r || !ids.length) return 0;
+        stopPick(); if (draw) stopDraw(); if (current) close();
+        if (ids.length > 1 && o.batch && r.attributes) { open(r, {}, new ol.geom.Point([0, 0]), false, null, null, null, ids.slice(0, 2000)); return Math.min(ids.length, 2000); }
+        await openById(r, ids[0], null);
+        return 1;
+      },
+    });
 
     // ---- what is being drawn or changed, over the map's own layers
     const ink = "#1565d8";
@@ -7865,7 +8007,7 @@
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx) { wrap.querySelector(".xbDirSays").textContent = t("The map this widget follows is not drawn here."); return; }
-      directionsTool(o, ctx, wrap, uid);
+      directionsTool(o, ctx, wrap, uid, w.id);
     });
   };
   let directionsCount = 0;
@@ -7895,7 +8037,7 @@
   }
 
   /** Directions on one drawn map. */
-  function directionsTool(o, ctx, wrap, uid) {
+  function directionsTool(o, ctx, wrap, uid, wid = "") {
     const form = wrap.querySelector(".xbDirForm"), list = wrap.querySelector(".xbDirStops"), says = wrap.querySelector(".xbDirSays");
     form.hidden = false;
     const out = wrap.querySelector(".xbDirOut"), stepsList = wrap.querySelector(".xbDirSteps"), go = wrap.querySelector(".xbDirGo");
@@ -8016,6 +8158,19 @@
       if (focusAt !== undefined) list.children[Math.min(focusAt, stops.length - 1)].querySelector("input").focus();
     };
     draw();
+    // Directions from, Directions to and Plan route from another widget's records (step 58): the route is asked for
+    // once every stop has a place, as a stop chosen here does not ask, because the reader sent them to be routed.
+    if (wid) directionSetters.set(wid, (how, places) => {
+      stopPick();
+      const ss = places.slice(0, 10).map(p => ({ text: p.name || X.coordinateFormats(p.y, p.x, "en").dd, point: p }));
+      if (how === "from") stops[0] = ss[0];
+      else if (how === "to") stops[stops.length - 1] = ss[0];
+      else stops = ss.length > 1 ? ss : [ss[0], blank()];
+      draw();
+      stale();
+      if (stops.every(s => s.point)) form.requestSubmit();
+      else say(how === "to" ? t("The destination is set.") : t("The start is set."));
+    });
 
     // ---- choosing a stop on the map, as Coordinate Conversion chooses a point: a click, or Enter on the map for its centre
     let picking = null;

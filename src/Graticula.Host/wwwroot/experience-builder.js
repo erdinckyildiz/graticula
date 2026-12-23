@@ -2714,11 +2714,52 @@
     }
     // Nothing is chosen in a Feature Info: it pages (fourth ux review).
     if (READS_LAYER.has(kind) && kind !== "arcgis/feature-info") body += actionsSettings(w);
+    if (X.DATA_ACTION_MATRIX[kind]) body += dataActionSettings(w);
     const slots = heldSlots(w);
     if (slots.length) body += `<div class="xbActions xbHeld">${slots.map(([slot, label]) => `<button type="button" data-edit-held="${h(slot)}">${h(t(label))}</button>`).join("")}</div>`;
     body += `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">${h(t("Bring to front"))}</button><button type="button" id="xbBack2">${h(t("Send to back"))}</button>` : ""}${removeButtons(chosen)}</div>`;
     panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
     wireSettings(w, kind);
+    if (X.DATA_ACTION_MATRIX[kind]) wireDataActions(w);
+  }
+
+  /**
+   * The Actions button's settings (Portal's builder's Action tab for data actions, format §6.1, step 58): whether the
+   * widget offers the button (`enableDataAction`), each action it may offer (`dataActions[name].enabled`) — the
+   * matrix's for its kind, and the actions of the target widgets on the page — and whether all the data's group says
+   * how many records it holds (`showAllDataCount`).
+   */
+  function dataActionSettings(w) {
+    const kind = X.kindOf(w.uri);
+    const offered = X.DATA_ACTION_MATRIX[kind] || [];
+    const set = isObject(w.dataActions) ? w.dataActions : {};
+    const on = w.enableDataAction !== false;
+    const kinds = new Set(Object.values(raw().widgets).filter(isObject).map(x => X.kindOf(x.uri)));
+    const targets = X.TARGET_ACTIONS.filter(([, , k]) => kinds.has(k));
+    const box = (key, label) => `<label class="xbCheck"><input type="checkbox" data-da-act="${h(key)}"${isObject(set[key]) && set[key].enabled === false ? "" : " checked"}> ${h(t(label))}</label>`;
+    return `<fieldset class="xbWhen"><legend>${h(t("Actions on its records"))}</legend>
+      <label class="xbCheck"><input type="checkbox" id="xbSetDaOn"${on ? " checked" : ""}> ${h(t("Offer an Actions button"))}</label>
+      <fieldset class="xbMapActs" id="xbSetDaList"${on ? "" : " disabled"}><legend>${h(t("The actions it offers"))}</legend>
+      ${offered.map(k => box(k, X.DATA_ACTION_NAMES[k] || k)).join("")}${targets.map(([k, label]) => box(k, label)).join("")}
+      <label class="xbCheck"><input type="checkbox" id="xbSetDaCount"${w.showAllDataCount === true ? " checked" : ""}> ${h(t("Show how many records all the data holds"))}</label></fieldset></fieldset>`;
+  }
+
+  function wireDataActions(w) {
+    const list = $("xbSetDaList");
+    $("xbSetDaOn")?.addEventListener("change", e => {
+      snapshot();
+      w.enableDataAction = e.target.checked;
+      if (list) list.disabled = !e.target.checked;
+      changed("");
+    });
+    for (const b of document.querySelectorAll("#xbSettings [data-da-act]")) b.addEventListener("change", () => {
+      snapshot();
+      const key = b.dataset.daAct;
+      w.dataActions = isObject(w.dataActions) ? w.dataActions : {};
+      w.dataActions[key] = { ...(isObject(w.dataActions[key]) ? w.dataActions[key] : {}), enabled: b.checked };
+      changed("");
+    });
+    $("xbSetDaCount")?.addEventListener("change", e => { snapshot(); w.showAllDataCount = e.target.checked; changed(""); });
   }
 
   /**

@@ -2143,11 +2143,51 @@ read in §4, and grows as each widget is built.
     `showOnMap` names (10,721 maps of the survey carry one), else in the step 49 colour, because the map's setting is
     what Portal's builder writes where the author chose a symbol on the map.
 
-    **Not done:** Directions' *Directions from*, *Directions to* and *Plan route*, Edit's *Edit* and Elevation
+    **Not done:** ~~Directions' *Directions from*, *Directions to* and *Plan route*, Edit's *Edit* and Elevation
     Profile's *View elevation profile* as data actions, which are the target widgets' own and are next; Portal's
-    *Show all data count*; *Set as Analysis input*, for which no tool here takes a layer from another widget; and
-    exporting to a shapefile, a file geodatabase or KML, which needs the layer's `createReplica` — this server's is a
-    sync replica, not an export.
+    *Show all data count*; *Set as Analysis input*, for which no tool here takes a layer from another widget~~
+    *(step 58; the reason given for the last was wrong — an Analysis tool's layer field already took a map's layer, and
+    the server's toolbox reads a layer with a `filter`)*; and exporting to a shapefile, a file geodatabase or KML, which
+    needs the layer's `createReplica` — this server's is a sync replica, not an export.
+
+    **Step 58, built 2026-12-24 — the target widgets' data actions, all data counted, and the builder's Actions
+    settings.** The owner's *"experience builderin tüm kalanlarını gece modunda bitir"*. A source widget's
+    `dataActions` keys for them were counted in the corpus of 2026-12-24: `DirectionsFrom` 21, `DirectionsTo` 19,
+    `PlanRoute` 17, `edit` 22, `setAsAnalysisInput` 11, and `view` 34 *(INFERRED (tttttt))*. They are
+    `TARGET_ACTIONS`, offered from every source of the matrix where a widget of the target's kind is drawn on the page
+    and the records fit it *(INFERRED (yyyyyy))*:
+
+    - *Directions from* and *Directions to*: one point record is the start or the destination; *Plan route*: several
+      are the stops, in their order, at most the ten Directions takes, each named by its layer's display field
+      *(INFERRED (uuuuuu))*. Once every stop has a place the route is asked for.
+    - *View elevation profile*: the records' lines, joined end to end where there are several, are profiled as a line
+      chosen on the map is.
+    - *Edit*: offered where the Edit widget may change the records' layer; one record opens in it, several together
+      where it edits several at once (`batchEditing`), else the first *(INFERRED (vvvvvv))*.
+    - *Set as analysis input*: the layer — a layer of this server's, the one a tool can read — is offered in every
+      layer field of the Analysis widget's tools, in a group of its own, and chosen in the open tool's first empty
+      field. It is sent as `{ url, filter }`: the records' ids where records were chosen, the layer's condition where
+      all of it was *(INFERRED (wwwwww))*.
+    - *Show all data count* (`showAllDataCount`, at the widget's top level, true in 330 and false in 400 of the
+      widgets of the corpus that write it): the group of all the data says how many records it holds, counted when
+      the menu is opened *(INFERRED (xxxxxx))*.
+    - *The builder's Actions settings*, which there were none of: for every source widget, whether it offers the
+      Actions button (`enableDataAction`), each action it may offer — the matrix's for its kind, and the targets'
+      where such a widget is in the experience — written as `dataActions[name].enabled`, keeping any settings the
+      entry already had, and whether all the data's group is counted.
+
+    INFERRED (tttttt): the key `view` is Elevation Profile's *View elevation profile*; the corpus writes it on maps,
+    tables, lists, Select, Query and Near Me — the sources of a line — and no public page names the key.
+    INFERRED (uuuuuu): *Directions from* and *Directions to* are offered on one record and *Plan route* on several,
+    because a start is one place and a route of one record has nowhere to go; a route sent from more than ten records
+    takes the first ten, and says so.
+    INFERRED (vvvvvv): Edit on several records where the widget does not edit several at once opens the first and says
+    it edits one at a time, rather than offering nothing.
+    INFERRED (wwwwww): the condition sent for chosen records is their ids, at most 1,000, as `objectid IN (…)`; the
+    records' layer is given, not a copy of them, so the tool reads them as they are when it runs.
+    INFERRED (xxxxxx): `showAllDataCount` absent is off, because a count is a query each time the menu opens.
+    INFERRED (yyyyyy): the targets' actions are offered on every source the matrix names, not only on those the
+    corpus shows them on, because each depends on the records and the target rather than on the source.
 
     **Step 51, built 2026-12-24 — widget outputs, and a Select with no map.** Two items of the step 49 list.
 
@@ -2702,6 +2742,9 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (tttttt) to (yyyyyy) (§5.35 step 58: `view` as View elevation profile, Directions on one record and a
+  route on several, Edit on several without batch editing, the analysis input's condition, `showAllDataCount` off
+  when absent, the targets' actions on every source).
 - INFERRED (rrrrrr) and (ssssss) (§5.35 step 55: the grid in the map's units and spacing with the zoom, the two
   guides).
 - INFERRED (oooooo) to (qqqqqq) (§5.35 step 54: the reader's drawings always snapped to, no labels on a freehand

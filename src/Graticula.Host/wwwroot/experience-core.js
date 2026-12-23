@@ -3827,6 +3827,10 @@
     }
     if (blank) return input.required ? { error: "required" } : { value: "" };
     if (input.kind === "multi") return { value: JSON.stringify(raw.map(String)) };
+    if (input.kind === "layer" && isObject(raw) && raw.url) {
+      // A layer another widget set as the input (Set as analysis input): its address, and the records' condition.
+      return { value: JSON.stringify(raw.filter && raw.filter !== "1=1" ? { url: String(raw.url), filter: String(raw.filter) } : { url: String(raw.url) }) };
+    }
     if (input.kind === "layer" || input.kind === "address") {
       const text = String(raw).trim();
       if (input.kind === "address" && !/^https:\/\//i.test(text)) return { error: "address" };
@@ -5406,6 +5410,23 @@
     "common/chart": ["export", "dataStatistics", "addToTable", "viewInTable"],
     "arcgis/arcgis-map": ["export", "relatedData", "zoomToFeature", "panTo", "showOnMap", "addMarker", "locate", "viewInTable"],
   };
+  /**
+   * The actions another widget takes records with — a target's own, offered on every source above where a widget of its
+   * kind is on the page (format §6.1): its key in a source's `dataActions` (the corpus's: 21 DirectionsFrom, 19
+   * DirectionsTo, 17 PlanRoute, 22 edit, 11 setAsAnalysisInput, and `view`, INFERRED (tttttt) Elevation Profile's), its
+   * name in the menu, and the target's kind.
+   */
+  const TARGET_ACTIONS = [
+    ["DirectionsFrom", "Directions from", "arcgis/directions"], ["DirectionsTo", "Directions to", "arcgis/directions"],
+    ["PlanRoute", "Plan route", "arcgis/directions"], ["edit", "Edit", "common/edit"],
+    ["view", "View elevation profile", "arcgis/elevation-profile"], ["setAsAnalysisInput", "Set as analysis input", "arcgis/analysis"],
+  ];
+  /** The names of the source actions, as the builder's Actions settings list them. */
+  const DATA_ACTION_NAMES = {
+    zoomToFeature: "Zoom to", panTo: "Pan to", showOnMap: "Show on map", addMarker: "Add marker", showPopup: "Show pop-up",
+    setFilter: "Set filter", dataStatistics: "Statistics", relatedData: "Related records", viewInTable: "View in table",
+    addToTable: "Add to table", locate: "Set location", export: "Export",
+  };
   /** The widgets whose Actions button runs data actions here: every one of Portal's but Analysis, which has no records here. */
   const DATA_ACTION_KINDS = new Set(Object.keys(DATA_ACTION_MATRIX));
   /** The export formats this page writes, in Portal's names and order; Shapefile, FGDB and KML are not written. */
@@ -5471,8 +5492,14 @@
       exports,
       // An item is written where the reader may keep one: the formats a portal reads back, of those the source allows.
       toItem: exports.filter(f => ITEM_FORMATS[f]),
+      // The targets' actions, each the source's to turn off; a local layer is not a layer another widget can edit or analyse.
+      targets: Object.fromEntries(TARGET_ACTIONS.map(([key]) => [key, !(isObject(set[key]) && set[key].enabled === false)
+        && !(local && (key === "edit" || key === "setAsAnalysisInput"))])),
+      // How many records all the data holds, beside its group (`showAllDataCount`, 330 of 730 widgets of the corpus that say).
+      countAll: widget.showAllDataCount === true,
     };
-    const any = Object.entries(out).some(([k, v]) => (k === "exports" || k === "toItem" ? v.length : k !== "symbol" && v === true));
+    const any = Object.entries(out).some(([k, v]) => (k === "exports" || k === "toItem" ? v.length : k === "targets" ? Object.values(v).some(Boolean)
+      : k !== "symbol" && k !== "countAll" && v === true));
     return any ? out : null;
   }
 
@@ -5606,7 +5633,7 @@
     addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
-    DATA_ACTION_KINDS, DATA_ACTION_MATRIX, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,
+    DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
