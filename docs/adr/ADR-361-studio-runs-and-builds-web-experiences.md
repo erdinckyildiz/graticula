@@ -2425,9 +2425,10 @@ is held at runtime on the server, and no migration.
   seconds and its pause for less motion, a `fixed` controller, and a flow layout's widths, heights and floating
   places), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written** (*"onaylıyorum"*),
   in answer to the v2.0.19 report, which listed each of the five by letter and what it decides.
-- INFERRED (ooooo) to (sssss) (§5.35 step 49: data actions — exporting on by default, the records' groups, the
+- ~~INFERRED (ooooo) to (sssss) (§5.35 step 49: data actions — exporting on by default, the records' groups, the
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
-  than added as a layer), for the owner's confirmation.
+  than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
+  (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
