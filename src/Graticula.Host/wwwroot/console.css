@@ -9589,5 +9589,6 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 
 /* An author's description is laid out by its own direction but aligned with the page's, so in Arabic an English one
    stays beside its name instead of drifting to the far side of the cell (D-652, ux review 2). */
-:root:not([dir="rtl"]) [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc) { text-align: left; }
-:root[dir="rtl"] [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc) { text-align: right; }
+/* Its own direction against the page's: end is then the page's start, and no side is named. */
+:root[dir="rtl"] [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc):dir(ltr),
+:root:not([dir="rtl"]) [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc):dir(rtl) { text-align: end; }

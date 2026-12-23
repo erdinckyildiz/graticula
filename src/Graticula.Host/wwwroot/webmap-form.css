@@ -179,5 +179,5 @@
 .wmrl-says.bad { color: var(--alert); }
 
 /* An author's description aligns with the page, not with its own direction (D-652, ux review 2). */
-:root:not([dir="rtl"]) :is(.wmf-desc, .hint)[translate="no"][dir="auto"] { text-align: left; }
-:root[dir="rtl"] :is(.wmf-desc, .hint)[translate="no"][dir="auto"] { text-align: right; }
+:root[dir="rtl"] :is(.wmf-desc, .hint)[translate="no"][dir="auto"]:dir(ltr),
+:root:not([dir="rtl"]) :is(.wmf-desc, .hint)[translate="no"][dir="auto"]:dir(rtl) { text-align: end; }
