@@ -4301,6 +4301,26 @@
     }
     // A Filter widget's layers, each a source that nothing draws, filtering every widget reading that layer (format §5.3).
     const filters = new Map();
+    // Set filter (ADR-361 §5.35 step 50): a source of its own for each widget that offers it, `xbs:<widget>:<data source>`,
+    // filtering every widget and map layer reading the same layer, as a Filter widget's does.
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || !dataActionsOf(model, w)) continue;
+      const acts = dataActionsOf(model, w);
+      if (!acts.setFilter) continue;
+      const kind = kindOf(w.uri);
+      const uses = kind === "arcgis/query" ? queryItems(w).map(q => q.use).filter(Boolean)
+        : kind === "common/table" ? tableSheets(model, w).map(sh => sh.use) : [useOf(w)].filter(Boolean);
+      for (const use of uses) {
+        const ds = use && (use.mainDataSourceId || use.dataSourceId);
+        if (!ds) continue;
+        const sid = `xbs:${id}:${ds}`;
+        if (filters.has(sid)) continue;
+        const targets = layerTargets(model, use);
+        filters.set(sid, { widgetId: id, targets });
+        if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
+          events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
+      }
+    }
     for (const [id, w] of Object.entries(model.widgets)) {
       if (!isObject(w) || kindOf(w.uri) !== "common/filter") continue;
       for (const s of filterSources(model, w).values()) {
@@ -5171,10 +5191,33 @@
 
   // ------------------------------------------------------------------------------------------------ data actions
 
-  /** The widgets whose Actions button runs data actions here (ADR-361 §5.35 step 49), of the twelve Portal offers them on. */
-  const DATA_ACTION_KINDS = new Set(["common/table", "common/list", "arcgis/feature-info"]);
-  /** The export formats this page writes, in Portal's names and order; Shapefile, FGDB, KML and an item are not written. */
+  /**
+   * The data actions each source widget offers, in Portal's matrix (ADR-361 §5.35 steps 49 and 50, format §6.1): the
+   * actions a widget's Actions button holds where nothing turns them off. `zoomToFeature`, `panTo`, `showOnMap`,
+   * `addMarker` and `showPopup` act on maps; `setFilter`, `dataStatistics`, `relatedData` and `export` are the page's
+   * own; `viewInTable` and `addToTable` send records to a Table; `locate` sets a Near Me's location.
+   */
+  const DATA_ACTION_MATRIX = {
+    "common/table": ["export", "relatedData", "setFilter", "dataStatistics", "zoomToFeature", "panTo", "showOnMap", "addMarker", "showPopup", "locate", "addToTable", "viewInTable"],
+    "common/list": ["export", "relatedData", "setFilter", "dataStatistics", "zoomToFeature", "panTo", "showOnMap", "addMarker", "showPopup", "locate", "addToTable", "viewInTable"],
+    "arcgis/feature-info": ["export", "relatedData", "setFilter", "dataStatistics", "zoomToFeature", "panTo", "showOnMap", "addMarker", "locate", "addToTable", "viewInTable"],
+    "arcgis/query": ["export", "relatedData", "setFilter", "dataStatistics", "zoomToFeature", "panTo", "showOnMap", "addMarker", "showPopup", "locate", "addToTable", "viewInTable"],
+    "common/select": ["export", "relatedData", "dataStatistics", "zoomToFeature", "panTo", "showOnMap", "addMarker", "showPopup", "locate", "viewInTable"],
+    "arcgis/near-me": ["export", "zoomToFeature", "panTo", "showOnMap", "addMarker", "showPopup", "locate"],
+    "arcgis/my-location": ["export", "dataStatistics", "zoomToFeature", "panTo", "showOnMap", "addMarker", "showPopup", "locate", "addToTable", "viewInTable"],
+    "common/add-data": ["export", "dataStatistics", "zoomToFeature", "panTo", "locate", "addToTable"],
+    "arcgis/map-layers": ["export", "setFilter", "dataStatistics", "locate", "addToTable"],
+    "common/chart": ["export", "dataStatistics", "addToTable", "viewInTable"],
+    "arcgis/arcgis-map": ["export", "relatedData", "zoomToFeature", "panTo", "showOnMap", "addMarker", "locate", "viewInTable"],
+  };
+  /** The widgets whose Actions button runs data actions here: every one of Portal's but Analysis, which has no records here. */
+  const DATA_ACTION_KINDS = new Set(Object.keys(DATA_ACTION_MATRIX));
+  /** The export formats this page writes, in Portal's names and order; Shapefile, FGDB and KML are not written. */
   const EXPORT_FORMATS = ["CSV", "JSON", "GeoJSON"];
+  /** The formats an export to an item writes, and the item type each becomes in the portal. */
+  const ITEM_FORMATS = { CSV: "CSV", GeoJSON: "GeoJson" };
+  /** The statistics the Statistics action gives a number field, in this order; a text or date field has the count only. */
+  const STATISTICS = ["count", "sum", "min", "max", "avg", "stddev"];
 
   /**
    * The data source's own settings for a use: the source itself, or a web map's or service's child as the root keeps it
@@ -5193,30 +5236,116 @@
     return isObject(child) ? child : {};
   }
 
+  /** The export formats a data source allows: none where `disableExport` is set, else those `exportOptions` names. */
+  function exportFormatsOf(model, use) {
+    const source = use ? dataSourceSettings(model, use) : {};
+    const named = isObject(source.exportOptions) && Array.isArray(source.exportOptions.formats)
+      ? source.exportOptions.formats.map(f => String(f).toLowerCase()) : null;
+    if (source.disableExport === true) return [];
+    return EXPORT_FORMATS.filter(f => !named || named.includes(f.toLowerCase()));
+  }
+
   /**
-   * The data actions a widget's Actions button offers, or null where it has none (format §5.33). Portal turns them on
+   * The data actions a widget's Actions button offers, or null where it has none (format §6.1). Portal turns them on
    * for a new widget, and `enableDataAction: false` turns the button off (8,446 maps, 3,735 lists and 455 tables of the
    * public survey say so). A widget's `dataActions` keeps each action's settings, and `{ enabled: false }` takes one
    * away. Export is the data source's: `disableExport` takes it away and `exportOptions.formats` names the formats.
-   * Answers `{ zoomTo, panTo, showOnMap, symbol, exports: [format] }`.
+   * Answers `{ zoomTo, panTo, showOnMap, addMarker, showPopup, setFilter, statistics, related, viewInTable,
+   * addToTable, locate, symbol, exports: [format], toItem: [format] }`; `use` is the data source the exports are of,
+   * where the widget's own is not the one (a Query's query, a map's layer).
    */
-  function dataActionsOf(model, widget) {
-    if (!isObject(widget) || !DATA_ACTION_KINDS.has(kindOf(widget.uri)) || widget.enableDataAction === false) return null;
+  function dataActionsOf(model, widget, use) {
+    if (!isObject(widget) || widget.enableDataAction === false) return null;
+    const kind = kindOf(widget.uri);
+    const offered = DATA_ACTION_MATRIX[kind];
+    if (!offered) return null;
     const c = isObject(widget.config) ? widget.config : {};
     const set = isObject(widget.dataActions) ? widget.dataActions : isObject(c.dataActions) ? c.dataActions : {};
-    const on = name => !(isObject(set[name]) && set[name].enabled === false);
+    const on = name => offered.includes(name) && !(isObject(set[name]) && set[name].enabled === false);
     const show = isObject(set.showOnMap) && isObject(set.showOnMap.config) ? set.showOnMap.config : {};
     const option = show.isUseCustomSymbol && isObject(show.symbolOption) ? show.symbolOption : null;
-    const source = dataSourceSettings(model, useOf(widget));
-    const named = isObject(source.exportOptions) && Array.isArray(source.exportOptions.formats)
-      ? source.exportOptions.formats.map(f => String(f).toLowerCase()) : null;
-    const exports = source.disableExport === true ? [] : EXPORT_FORMATS.filter(f => !named || named.includes(f.toLowerCase()));
+    // A local layer — Add Data's, My Location's — is the page's own: nothing in the data sources limits its export.
+    const local = kind === "common/add-data" || kind === "arcgis/my-location";
+    const exports = !on("export") ? [] : local ? EXPORT_FORMATS.slice() : exportFormatsOf(model, use || useOf(widget));
     const out = {
-      zoomTo: on("zoomToFeature"), panTo: on("panTo"), showOnMap: on("showOnMap"),
+      zoomTo: on("zoomToFeature"), panTo: on("panTo"), showOnMap: on("showOnMap"), addMarker: on("addMarker"), showPopup: on("showPopup"),
+      setFilter: on("setFilter") && !local, statistics: on("dataStatistics"), related: on("relatedData") && !local,
+      viewInTable: on("viewInTable"), addToTable: on("addToTable"), locate: on("locate"),
       symbol: option ? { point: option.pointSymbol || null, line: option.polylineSymbol || null, polygon: option.polygonSymbol || null } : null,
       exports,
+      // An item is written where the reader may keep one: the formats a portal reads back, of those the source allows.
+      toItem: exports.filter(f => ITEM_FORMATS[f]),
     };
-    return out.zoomTo || out.panTo || out.showOnMap || out.exports.length ? out : null;
+    const any = Object.entries(out).some(([k, v]) => (k === "exports" || k === "toItem" ? v.length : k !== "symbol" && v === true));
+    return any ? out : null;
+  }
+
+  /**
+   * A summary of numbers, as the Statistics action gives it: the count of values that are not empty, and for numbers
+   * their sum, least, greatest, mean and standard deviation — the sample's, as SQL's STDDEV and a layer's `stddev`
+   * statistic give it, so a figure the page computes agrees with one the layer is asked for.
+   */
+  function statisticsOf(values) {
+    const all = values.filter(v => v !== null && v !== undefined && v !== "");
+    const nums = all.filter(v => typeof v === "number" && Number.isFinite(v));
+    const out = { count: all.length };
+    if (!nums.length || nums.length !== all.length) return out;
+    const sum = nums.reduce((a, b) => a + b, 0);
+    const avg = sum / nums.length;
+    const variance = nums.length > 1 ? nums.reduce((a, b) => a + (b - avg) * (b - avg), 0) / (nums.length - 1) : 0;
+    return { count: all.length, sum, min: Math.min(...nums), max: Math.max(...nums), avg, stddev: Math.sqrt(variance) };
+  }
+
+  /** The fields the Statistics action offers: not the object id, nor a shape, nor a global id, nor a blob or raster. */
+  function statisticFields(fields) {
+    return (Array.isArray(fields) ? fields : []).filter(f => isObject(f) && f.name
+      && !/^esriFieldType(OID|Geometry|GlobalID|Blob|Raster|XML)$/.test(String(f.type)));
+  }
+
+  /** Whether a field holds numbers, for the statistics beyond the count. */
+  const numberField = f => isObject(f) && /^esriFieldType(SmallInteger|Integer|BigInteger|Single|Double)$/.test(String(f.type));
+
+  /**
+   * Where a marker stands for a record (Portal's Add marker, format §6.1): a point at itself, a line at the middle of
+   * its first path, an area at the middle of its first ring's box. Esri JSON in, `[x, y]` out, or null.
+   */
+  function markerPoint(g) {
+    if (!isObject(g)) return null;
+    if (Number.isFinite(g.x) && Number.isFinite(g.y)) return [g.x, g.y];
+    if (Array.isArray(g.points) && g.points.length) return g.points[0].slice(0, 2);
+    if (Array.isArray(g.paths) && g.paths.length && g.paths[0].length) {
+      const p = g.paths[0];
+      let total = 0;
+      const seg = [];
+      for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); seg.push(d); total += d; }
+      let left = total / 2;
+      for (let i = 1; i < p.length; i++) {
+        if (left <= seg[i - 1] || i === p.length - 1) {
+          const f = seg[i - 1] ? Math.min(1, left / seg[i - 1]) : 0;
+          return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * f, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f];
+        }
+        left -= seg[i - 1];
+      }
+      return p[0].slice(0, 2);
+    }
+    if (Array.isArray(g.rings) && g.rings.length && g.rings[0].length) {
+      const r = g.rings[0];
+      const xs = r.map(c => c[0]), ys = r.map(c => c[1]);
+      return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    }
+    if (Number.isFinite(g.xmin)) return [(g.xmin + g.xmax) / 2, (g.ymin + g.ymax) / 2];
+    return null;
+  }
+
+  /** A Table widget's sheets: one a layer of `layersConfig`, its name and its fields, as Portal's table lists them. */
+  function tableSheets(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const layers = Array.isArray(c.layersConfig) ? c.layersConfig.filter(l => isObject(l) && isObject(l.useDataSource)) : [];
+    return layers.map((l, i) => ({
+      index: i, id: String(l.id || `sheet-${i}`), name: typeof l.name === "string" && l.name ? l.name : "",
+      use: l.useDataSource,
+      fields: Array.isArray(l.tableFields) ? l.tableFields.filter(f => isObject(f) && typeof f.name === "string").map(f => ({ name: f.name, label: f.alias || f.name, visible: f.visible !== false })) : [],
+    }));
   }
 
   /** One CSV field, quoted where it holds a comma, a quote or a line break, as RFC 4180 says. */
@@ -5281,7 +5410,7 @@
     addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
-    DATA_ACTION_KINDS, EXPORT_FORMATS, dataSourceSettings, dataActionsOf, recordsCsv, exportName,
+    DATA_ACTION_KINDS, DATA_ACTION_MATRIX, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;

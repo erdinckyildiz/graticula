@@ -811,11 +811,35 @@ records, the loaded records or the current record.
 - A data source's `disableExport: true` (24 items) takes exporting away; `exportOptions.formats` narrows it to the
   formats listed.
 
-Studio reads them on a table, a list and a Feature Info (ADR-361 §5.35 step 49): Zoom to, Pan to, Show on map — in
-the author's symbol where `isUseCustomSymbol` is set — and Export to CSV, JSON (an Esri feature set in WGS84) and
-GeoJSON, on the records shown and on the records selected. The records shown on a map are drawn over it, not added as
-an operational layer, whatever `isOperationalLayer` says. Every other action, and data actions on every other widget,
-are kept as they came and not offered.
+Which widget offers which action is Portal's matrix, read from its public pages (the 12.0 *Add actions to widgets*
+page and the developer guide's pages of each widget, 2026-12-24). Each widget acts on its records at the levels it
+has — the record shown, the records selected, those loaded, and all the data source's:
+
+| Source | Records | Actions |
+|---|---|---|
+| Table, List | selected, all | Zoom to, Pan to, Show on map, Add marker, Show pop-up, Set location, Related data, View in table, Add to table, Set filter, Statistics, Export |
+| Feature Info | current, all | the same but Show pop-up |
+| Query | selected, loaded, all | the same, and *Select* |
+| Select | selected | Zoom to, Pan to, Show on map, Add marker, Show pop-up, Set location, Related data, View in table, Statistics, Export |
+| Near Me | selected, all | Zoom to, Pan to, Show on map, Add marker, Show pop-up, Set location, Export |
+| My Location | selected, all | Zoom to, Pan to, Show on map, Add marker, Show pop-up, Set location, View in table, Add to table, Statistics, Export |
+| Add Data | all | Zoom to, Pan to, Set location, Add to table, Add to map, Set filter, Statistics, Export |
+| Map Layers | all | Set location, Add to table, Set filter, Statistics, Export |
+| Chart | selected, all | View in table, Add to table, Statistics, Export |
+| Map | current | Zoom to, Pan to, Show on map, Add marker, Set location, Related data, View in table, Export |
+
+*Add marker* places a marker at a point, or at the middle of a line or an area; one is panned to and several framed.
+*View in table* sends the records it acts on; *Add to table* sends the whole data source; both open a sheet in a Table,
+with *Open in the same sheet* and *Use existing sheet field settings* as their settings. *Set filter* lets the reader
+write a SQL condition that filters every widget using the data. *Statistics* leaves out object id fields. Export's
+formats are the data source's; an *ArcGIS item* is among them where the reader is signed in. The pages name no
+action *Locate*; the `locate` key is read as *Set location* (ADR-361 INFERRED (xxxxx)).
+
+Studio offers every action of this matrix on every widget of it but Analysis (ADR-361 §5.35 steps 49 and 50), with
+these differences: records shown on a map are drawn over it, not added as an operational layer, whatever
+`isOperationalLayer` says; an item is written as CSV or GeoJSON, not as an Esri feature set; Add Data's *Set filter*
+and *Add to map* are not offered, its records being the page's own and already on the map; and shapefile, file
+geodatabase and KML exports are not written.
 
 ## 7. Not yet read
 

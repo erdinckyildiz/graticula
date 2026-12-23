@@ -2006,9 +2006,74 @@ read in §4, and grows as each widget is built.
     is critical or major. The one minor point left, a button the keyboard reached after every row of its table, is
     fixed: the button is now the widget's first control.
 
-    Not done: `setFilter`, `dataStatistics`, `relatedData`, `viewInTable`, `addMarker`, `showPopup`, `addToTable` and
+    Not done: ~~`setFilter`, `dataStatistics`, `relatedData`, `viewInTable`, `addMarker`, `showPopup`, `addToTable` and
     `locate`; export to an item in the portal; and data actions on a map, Map Layers, a chart, Query, Select, Near Me,
-    Add Data and My Location.
+    Add Data and My Location~~ *(step 50)*.
+
+    **Step 50, built 2026-12-24 — every data action, on every source widget.** The owner's *"experience builderin tüm
+    kalanlarını gece modunda bitir"*. Portal's matrix of which widget offers which action was read from its public
+    pages (the 12.0 *Add actions to widgets* page and the developer guide's widget pages, format §6.1) and is
+    `DATA_ACTION_MATRIX`; Analysis, which has no records here, is the one source left out. The actions:
+
+    - *Add marker*: a marker for each record — a point at itself, a line at the middle of its first path, an area at
+      the middle of its box — over every layer; one is panned to and several are framed, as the developer guide says.
+    - *Show pop-up*: the records' card on the map, as a click on them opens it, with Previous and Next; at most fifty.
+    - *Statistics*: a dialog where the reader picks a field — any but the object id, a shape, a global id, a blob or a
+      raster — and reads its count, and for a number its sum, least, greatest, mean and standard deviation (the
+      sample's, as SQL's and a layer's `stddev` are). The layer is asked (`outStatistics`) where the records are many;
+      the page counts them where they are its own or at most 2,000 by id.
+    - *Related records*: for each relationship of the layer, the related records of these, from the layer's
+      `queryRelatedRecords`, as a table under the relationship's name.
+    - *Set filter*: a condition in SQL the reader writes, with the layer's fields to insert, tried on the layer
+      before it is set — refused, it is said at its field — and then a source of its own (`xbs:<widget>:<source>`)
+      that filters every widget and map layer reading the layer, as a Filter widget's does. *Clear filter* takes it
+      away. A Query's offers its own condition to start from.
+    - *View in table* and *Add to table*: the records as a sheet of a Table on the page, named after the widget and
+      the group they came from, chosen and drawn, with a close button. This needed a Table of several sheets, which
+      it was not: a table's `layersConfig` was read for its first layer only. Every layer of it is now a tab, the
+      first drawn by the dashboard runtime as before and the others by the page, in their own fields.
+    - *Set location* (`locate`): a Near Me on the page searches around the records — one point as a point, anything
+      else as one shape of its kind, which needed Near Me to send a multipoint, a multi-path line and a multi-ring
+      area, as it now does.
+    - *Save to My content as CSV* and *as GeoJSON* (Portal's export to an ArcGIS item): the records as an item of the
+      reader's own, through the portal's `addItem`, titled with the widget's name and the time; offered to a reader
+      signed in, for each format the data source lets them export.
+
+    The sources: the table, the list and Feature Info as in step 49; the chart, on the records of the categories
+    selected in it and on all of them; the map, from a button in its pop-up, on the feature shown; Map Layers, a
+    button on each layer's row, on the whole layer; Query, beside its count once it has results, on the result
+    chosen, the results shown and all it found; Select, on what is selected, a group a layer; Near Me, on what it
+    found, a group a layer; My Location, on the reader's location and the track's points; and Add Data, a button on
+    each layer added, on all of it. Each widget's `dataActions` entries turn single actions off, as in step 49, and
+    each menu offers only what the matrix gives its widget: Statistics on a Near Me is not offered, because Portal
+    does not offer it. An action that acts on all of a layer reads at most 10,000 records and says so where it stops.
+    Query's own *Select* action is not a menu item: choosing a result already makes it the layer's selection (step 27).
+
+    INFERRED (ttttt): an action on every record of a layer reads at most 10,000 of them, ten times the Query's and
+    Near Me's own pages, because Portal names no ceiling and a browser that asked for a whole layer of millions would
+    stop answering; where it stops, the reader is told.
+    INFERRED (uuuuu): Show pop-up opens a card for records whose layer the map does not draw, listing every field,
+    where Portal's needs the layer visible on the map; a reader who asked to see the records is shown them.
+    INFERRED (vvvvv): Set filter on a layer of Map Layers filters that layer on that map only, where on any other
+    widget it filters every widget reading the layer, because Map Layers names a map's layer and not a data source a
+    table could share.
+    INFERRED (wwwww): View in table or Add to table sent again from the same widget and the same group replaces the
+    sheet it made rather than adding another, as Portal's *Open in the same sheet* does when it is set, which is the
+    one of its two behaviours that cannot fill a table with copies.
+    INFERRED (xxxxx): `locate` is Portal's *Set location* — the action that sends records to a Near Me — because it is
+    the one action of the matrix with no other key, and the pages name no data action *Locate*.
+    INFERRED (yyyyy): Save to My content is offered on every source that exports, where Portal's pages name it on
+    Query, My Location, Near Me and Add Data, because an item is the same records as the file the reader may already
+    download; JSON is not offered as an item, because an Esri feature set has no item type a portal reads back.
+    INFERRED (zzzzz): Show on map draws in the source widget's own symbol, else in the one the target map's
+    `showOnMap` names (10,721 maps of the survey carry one), else in the step 49 colour, because the map's setting is
+    what Portal's builder writes where the author chose a symbol on the map.
+
+    **Not done:** Directions' *Directions from*, *Directions to* and *Plan route*, Edit's *Edit* and Elevation
+    Profile's *View elevation profile* as data actions, which are the target widgets' own and are next; Portal's
+    *Show all data count*; *Set as Analysis input*, for which no tool here takes a layer from another widget; and
+    exporting to a shapefile, a file geodatabase or KML, which needs the layer's `createReplica` — this server's is a
+    sync replica, not an export.
 
     **UX review 23, 2026-12-23, over steps 41–48.** Four reviewers covered pages and the page as a whole, windows and
     sections, the widget controller and cards, and scrolling pages, grids and accordions. Steps 41 to 46 came back
@@ -2433,6 +2498,9 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (ttttt) to (zzzzz) (§5.35 step 50: the ceiling of 10,000 records, a pop-up for a layer not on the map,
+  Set filter on a map layer, a sheet sent again, `locate` as Set location, saving to My content, and the symbol of
+  records shown), for the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`

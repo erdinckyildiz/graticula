@@ -2573,6 +2573,12 @@
           const layerP = card.querySelector(".dbPopLayer");
           layerP.textContent = layerName;
           layerP.hidden = !layerName;
+          // An experience's map puts an Actions button in the card for the feature it shows (ADR-361 §5.35 step 50).
+          card.querySelector(".dbPopActs")?.remove();
+          if (typeof state.popupActions === "function") {
+            const extra = state.popupActions(ctx, f, held);
+            if (extra) { extra.classList.add("dbPopActs"); card.querySelector(".dbPopHead").appendChild(extra); }
+          }
           if (many) {
             card.querySelector(".dbPopNav bdi").textContent = `${at + 1} / ${hits.length}`;
             const set = (b, off) => { if (off) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); };
@@ -3013,10 +3019,12 @@
   }
 
   /** Map contents: each operational layer drawn here, with a box that shows or hides it. */
-  function layersPanel(ctx, panel) {
+  function layersPanel(ctx, panel, options = {}) {
     const held = [...ctx.layers.values()].filter(l => l.layer);
     if (!held.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
     panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${h(l.op.title || (l.info && l.info.name) || "Layer")}</label></li>`).join("")}</ul>`;
+    // An experience's Map Layers puts an Actions button on each layer's row (ADR-361 §5.35 step 50).
+    if (typeof options.layerActions === "function") [...panel.querySelectorAll(".dbChecks > li")].forEach((li, i) => options.layerActions(held[i], li, ctx));
     panel.addEventListener("change", e => {
       const box = e.target.closest("input[data-layer]");
       if (box) held[Number(box.dataset.layer)].layer.setVisible(box.checked);
@@ -3484,6 +3492,7 @@
     if (kind === "measure") { measurePanel(ctx, host, options.measure || {}); return true; }
     if (kind === "basemap") { basemapPanel(ctx, host, options.basemaps || {}); return true; }
     // An experience's bookmark widget keeps its own bookmarks rather than the web map's (web-experience-format.md §5.1).
+    if (kind === "layers") { layersPanel(ctx, host, options); return true; }
     draw(kind === "bookmarks" && Array.isArray(options.bookmarks) ? { ...ctx, webmap: { ...ctx.webmap, bookmarks: options.bookmarks } } : ctx, host);
     return true;
   }

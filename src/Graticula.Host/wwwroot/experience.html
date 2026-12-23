@@ -811,6 +811,46 @@
   @media (pointer: coarse) { .xbDaMenu button { min-height: 44px; } }
   .xbDaNone { margin: 0; padding: 10px; color: var(--dark-600, #555); }
   @media (forced-colors: active) { .xbDaButton, .xbDaMenu { border-color: CanvasText; } .xbDaMenu button:focus-visible { outline-color: Highlight; } }
+  /* An Actions button among a widget's own controls, where it is not the widget's first (ADR-361 §5.35 step 50). */
+  .xbDaButton.xbDaInline { position: static; vertical-align: middle; margin-inline-start: 4px; }
+  /* A widget's own button rules (padding, size) do not reach it: the three dots stay three dots (step 50). */
+  :is(.xbWidget, .dbPopup) .xbDaButton { padding: 0; width: 32px; min-width: 32px; height: 32px; min-height: 32px; flex: none; }
+  .xbDaButton svg { flex: none; width: 18px; height: 18px; }
+  @media (pointer: coarse) { :is(.xbWidget, .dbPopup) .xbDaButton { width: 44px; min-width: 44px; height: 44px; } }
+  .dbPopHead .xbDaButton.dbPopActs { position: static; float: inline-end; margin-inline-end: 4px; }
+  .dbChecks > li:has(> .xbDaButton) { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .xbDaDialog { max-width: min(720px, calc(100vw - 24px)); width: 100%; max-height: min(86vh, 760px); padding: 0; border: 1px solid var(--dark-300, #bbb); border-radius: 6px;
+    background: var(--white); color: var(--dark-800, #222); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+  .xbDaDialog::backdrop { background: rgb(0 0 0 / .35); }
+  .xbDaDialogHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-block-end: 1px solid var(--light-400, #ddd); }
+  .xbDaDialogHead h2 { margin: 0; font-size: 16px; }
+  .xbDaClose { min-width: 36px; min-height: 36px; border: 0; background: none; font-size: 20px; cursor: pointer; color: inherit; border-radius: 3px; }
+  .xbDaClose:focus-visible, .xbDaDialog button:focus-visible, .xbDaDialog textarea:focus-visible, .xbDaDialog select:focus-visible, .xbDaScroll:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbDaDialogBody { padding: 12px; overflow: auto; max-height: calc(min(86vh, 760px) - 60px); }
+  .xbDaDialog textarea { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .xbDaDialog select { min-height: 32px; max-width: 100%; }
+  .xbDaButtons { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px 0; }
+  .xbDaButtons button, .xbDaFields button { min-height: 32px; padding-inline: 12px; }
+  .xbDaFields ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 180px; overflow: auto; }
+  .xbDaFields li { margin-block: 2px; }
+  .xbDaFields li span { color: var(--dark-600, #555); }
+  .xbDaStats dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; }
+  .xbDaStats dt { color: var(--dark-600, #555); }
+  .xbDaStats dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+  .xbDaScroll { overflow: auto; max-height: 320px; border: 1px solid var(--light-400, #ddd); border-radius: 3px; }
+  .xbDaDialog h3 { margin: 14px 0 4px; font-size: 14px; }
+  @media (pointer: coarse) { .xbDaClose, .xbDaButtons button, .xbDaFields button, .xbDaDialog select { min-height: 44px; } }
+  /* A Table's sheets as tabs over it (ADR-361 §5.35 step 50). */
+  .xbSheets { display: flex; flex-wrap: wrap; gap: 2px; padding-inline-end: 40px; border-block-end: 1px solid var(--light-400, #ddd); }
+  .xbSheetTab { display: inline-flex; align-items: stretch; }
+  .xbSheets [role=tab] { min-height: 32px; padding-inline: 10px; border: 0; border-block-end: 2px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xbSheets [role=tab][aria-selected=true] { border-block-end-color: var(--primary); font-weight: 600; }
+  .xbSheets [role=tab]:focus-visible, .xbSheetClose:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbSheetClose { min-width: 28px; border: 0; background: none; color: inherit; cursor: pointer; font-size: 16px; }
+  @media (pointer: coarse) { .xbSheets [role=tab], .xbSheetClose { min-height: 44px; min-width: 44px; } .xbSheets { padding-inline-end: 52px; } }
+  .xbWidget > .xbSheet { overflow: auto; height: calc(100% - 36px); }
+  .xbWidget:has(> .xbSheets) > .xbDash { height: calc(100% - 36px); }
+  @media (forced-colors: active) { .xbSheets [role=tab][aria-selected=true] { border-block-end-color: Highlight; } .xbDaDialog { border-color: CanvasText; } }
   /* A column whose widgets are taller than its frame scrolls, rather than cutting off what is below (ADR-361 review 18). */
   .xbWidget:has(> .xbColumn) { overflow-y: auto; overflow-x: hidden; }
   .xbInner { width: 100%; height: 100%; }
