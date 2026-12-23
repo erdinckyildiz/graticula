@@ -1100,7 +1100,34 @@
     div.innerHTML = D.sanitizeHtml(c.text || "");
     authored(div);
     frame.appendChild(div);
+    reachable(div, D.stripTags(w.label || "") || t("Text"));
   };
+
+  /**
+   * A text that scrolls is reached by the keyboard (step 47, axe `scrollable-region-focusable`, WCAG 2.1.1): while
+   * its words are longer than its box it takes the focus, as a region named by its widget, and gives it up when
+   * they fit again. Not in the builder, where the widget is chosen rather than read, nor inside a link, which a
+   * second stop inside would break.
+   */
+  const reachWatch = typeof ResizeObserver === "function" ? new ResizeObserver(es => { for (const e of es) reach(e.target); }) : null;
+  function reach(el) {
+    if (!el.isConnected) { reachWatch?.unobserve(el); return; }
+    const over = el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+    if (over && !el.dataset.reached) {
+      el.dataset.reached = "1";
+      el.tabIndex = 0;
+      el.setAttribute("role", "region");
+      el.setAttribute("aria-label", el.dataset.reachName || "");
+    } else if (!over && el.dataset.reached) {
+      delete el.dataset.reached;
+      for (const a of ["tabindex", "role", "aria-label"]) el.removeAttribute(a);
+    }
+  }
+  function reachable(el, name) {
+    if (state.designing || !reachWatch) return;
+    el.dataset.reachName = name;
+    requestAnimationFrame(() => { if (el.closest("a, button")) return; reach(el); reachWatch.observe(el); });
+  }
 
   DRAW["common/image"] = (w, frame) => {
     const f = (w.config && w.config.functionConfig) || {};
@@ -9026,7 +9053,7 @@
       el.remove();
       // A window nothing opened (the splash) gives the focus to the page, not to the document's end (UX review 2).
       if (opener && opener.isConnected) opener.focus();
-      else { const main = document.querySelector("#xbApp main.xbPage"); if (main) main.focus({ preventScroll: true }); }
+      else { const main = document.querySelector("#xbApp .xbPage"); if (main) main.focus({ preventScroll: true }); }
     });
     if (modal && d.closeWhenClickOverlay !== false) el.addEventListener("click", e => { if (e.target === el) shut(); });
     if (!anchored) {
@@ -9497,6 +9524,8 @@
   function band(spec, cls) {
     const el = document.createElement(cls === "xbHeader" ? "header" : "footer");
     el.className = cls;
+    // In the builder the page's header is part of the canvas, not a second banner beside the builder's own bar (step 47).
+    if (state.designing) { el.setAttribute("role", "group"); el.setAttribute("aria-label", t(cls === "xbHeader" ? "Header" : "Footer")); }
     const hgt = X.length(X.layoutFor(spec.height, state.size, state.model.mainSize) || (spec.height && spec.height.LARGE)) || "60px";
     el.style.height = hgt;
     const bg = colour(spec.backgroundColor);
@@ -9563,11 +9592,14 @@
     app.classList.toggle("scrolls", page.mode && page.mode !== "FIT_WINDOW");
     const bandOnly = state.designing && (state.band === "header" || state.band === "footer") && isObj(m[state.band]) ? state.band : null;
     if (m.header && page.header !== false && !bandOnly) app.appendChild(band(m.header, "xbHeader"));
-    const main = document.createElement("main");
+    const main = document.createElement(state.designing ? "div" : "main");
     main.className = "xbPage";
     main.tabIndex = -1;
     main.dataset.page = state.page;
     main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
+    // In the builder the canvas is the builder's main region, holding the page with its header and footer; the page
+    // itself is a group in it, so nothing on the canvas is outside a landmark and there is one main (step 47).
+    if (state.designing) { main.setAttribute("role", "group"); app.setAttribute("role", "main"); } else app.removeAttribute("role");
     if (state.designing && !X.isDrawnPage(m, state.page) && !state.window && !state.view && !state.held && !state.band) {
       // A folder or a link has no page to place widgets on: the canvas says what it is instead (ADR-361 §5.35 step 41).
       main.classList.add("xbAsWindow", "xbPageNote");
@@ -9777,13 +9809,18 @@
   function drawEditLink() {
     let link = $("xbEdit");
     document.body.classList.toggle("hasEdit", !!(state.manages && !state.designing));
-    if (!state.manages || state.designing) { if (link) link.remove(); return; }
+    if (!state.manages || state.designing) { if (link) (link.closest("#xbEditNav") || link).remove(); return; }
     if (!link) {
       link = document.createElement("a");
       link.id = "xbEdit";
       link.href = `/studio/experience.html?id=${encodeURIComponent(ITEM_ID)}&draft=true#mode=edit`;
       link.textContent = t("Edit this experience");
-      document.body.appendChild(link);
+      // In a landmark of its own, so that no part of the page is outside one (step 47, axe `region`).
+      const nav = document.createElement("nav");
+      nav.id = "xbEditNav";
+      nav.setAttribute("aria-label", t("Edit"));
+      nav.appendChild(link);
+      document.body.appendChild(nav);
     }
   }
 

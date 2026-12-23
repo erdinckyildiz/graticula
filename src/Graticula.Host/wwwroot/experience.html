@@ -339,7 +339,7 @@
   /* The dashboard's button:hover turns text to the accent's ink, which on a filled accent button reads as nothing. */
   /* --on-primary, not --white: the dark theme remaps --white to its navy, which on the filled button is 3.3:1 (ux review
      1 of the calendar, the Apply button; the rest of the list carried the same fault). */
-  :is(.xbRpMake:not([aria-disabled="true"]), .xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply,
+  :is(.xbRpMake:not([aria-disabled="true"]), .xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], .xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply,
       .xbFilterButton[aria-pressed="true"], .xbQTools button[aria-pressed="true"], .xbConv button[aria-pressed="true"], .xbSwipe button[aria-pressed="true"],
       .xbLoc button[aria-pressed="true"], .xbNear button[aria-pressed="true"], .xbDraw button[aria-pressed="true"]):hover:not(:disabled) {
     color: var(--on-primary, #fff); }
@@ -785,10 +785,11 @@
 
   /* Widgets. */
   .xbSr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  main.xbPage:focus { outline: none; }
+  .xbPage:focus { outline: none; }
   /* The fixed Edit button covers nothing at the page's end (WCAG 2.4.11). */
   body.hasEdit #xbApp.stacked, body.hasEdit #xbApp.scrolls { padding-block-end: 56px; }
   .xbText { display: flex; flex-direction: column; height: 100%; overflow: auto; overflow-wrap: anywhere; }
+  .xbText[data-reached]:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   .xbText p { margin: 0; }
   .xbImage { display: block; width: 100%; height: 100%; }
   .xbImage.empty { background: var(--light-300); }
@@ -973,7 +974,8 @@
     .xbCT-box > .hover { transform: scale(.6); opacity: 0; }
     .xbCT-box:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-box > .rest { transform: scale(1.15); opacity: 0; }
   }
-  .xbWidget > a, .xbWidget > button.xbOpens { display: block; width: 100%; height: 100%; color: inherit; text-decoration: none; }
+  /* A Button widget that is a link keeps its own shape and colours (step 47: the link rule made its text 2.4:1). */
+  .xbWidget > a:not(.xbButton), .xbWidget > button.xbOpens { display: block; width: 100%; height: 100%; color: inherit; text-decoration: none; }
   /* Widget Controller (ADR-361 §5.17). */
   .xbController { box-sizing: border-box; width: 100%; height: 100%; display: flex; gap: 4px; align-items: center; padding: 4px; overflow: auto; }
   .xbController.down { flex-direction: column; }

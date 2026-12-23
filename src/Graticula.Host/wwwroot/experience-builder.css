@@ -61,7 +61,7 @@ body.xbDesigning .xbPlaceCell > .xbTools { pointer-events: auto; }
 #xbBack { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; color: var(--ink); font-size: 22px; text-decoration: none; }
 html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 #xbBack:hover { background: var(--surface-2); }
-#xbName { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
+#xbName { margin: 0; font-size: inherit; line-height: inherit; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
 #xbState { color: var(--muted); font-size: 12px; white-space: nowrap; }
 #xbBarSays { margin: 0; font-size: 13px; line-height: 1.3; white-space: normal; min-width: 12em; flex: 1 1 0; }
 #xbBarSays.bad { color: var(--alert); font-weight: 600; }

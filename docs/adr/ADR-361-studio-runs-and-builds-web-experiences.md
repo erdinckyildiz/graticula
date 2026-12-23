@@ -1807,8 +1807,8 @@ read in §4, and grows as each widget is built.
     builder's position description is "Position {0} of {1}", because a bare "{0} of {1}" reduced to "of" once its
     values were taken out, which the extractor reads as code. A drawn or edited ring with no area shows no measure,
     where it showed nought. **Still not done:** a Directions barrier far from the street network can change the
-    route without being counted, Conversion's C2 and C4, and the page-level landmark findings axe reports on every
-    experience.
+    route without being counted, Conversion's C2 and C4, and ~~the page-level landmark findings axe reports on every
+    experience~~ *(built 2026-12-23, §5.35 step 47)*.
 
     **Section 3 of the comparison, from 2026-12-23** — the builder's and the page's own gaps, the owner's *"3'ü de
     bitir"*. Measured first against 9,226 experiences (the public corpus and the QA items), as the widget steps were.
@@ -1943,6 +1943,20 @@ read in §4, and grows as each widget is built.
     puts into a new card in Esri's builder is not in Esri's documentation, so offering them would be inventing
     eleven looks under Esri's names. Also not done: a card's own `oneByOneEffect` (fewer than ten cards set an effect other than `NONE`), and a
     pointed-at state's picture and text colour chosen in the builder.
+
+    **Step 47, built 2026-12-23 — what axe reports on every page.** An experience with a header, a footer, a page
+    and a Button that opens another page was measured with axe in the reader and in the builder, in English,
+    Turkish and Arabic. In the reader it reported three things. A Button that is a link drew its words at 2.4:1:
+    the rule that makes a widget-sized link fill its widget also gave it the colour around it and a block's shape,
+    and it was more specific than the button's own; it now passes the Button by. A text whose words are longer than
+    its box scrolled without being reachable by the keyboard (WCAG 2.1.1): such a text now takes the focus as a
+    region named by its widget for as long as it scrolls, and gives it up when its words fit — not in the builder,
+    nor inside a link. And *Edit this experience* stood outside every landmark; it is now in a navigation region of
+    its own. In the builder the page's header was a second banner beside the builder's bar, and the page had no
+    level-one heading: the canvas is now the builder's one main region, holding the page, its header and its footer
+    as groups, and the experience's name in the bar is the page's heading. axe now reports nothing on either.
+    The measured page holds few kinds of widget, so this says nothing about findings inside the others: those are
+    each widget's own, and a run over a page holding every kind is still owed.
 
 ## 6. Consequences
 

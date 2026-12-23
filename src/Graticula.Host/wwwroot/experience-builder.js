@@ -704,7 +704,7 @@
     bar.innerHTML = `
       <a id="xbSkip" href="#xbApp">${h(t("Skip to the page"))}</a>
       <a id="xbBack" href="/studio/item/${encodeURIComponent(page.itemId)}" aria-label="${h(t("Back to the item"))}">‹</a>
-      <span id="xbName" translate="no">${h(S.item.title || "")}</span>
+      <h1 id="xbName" translate="no">${h(S.item.title || "")}</h1>
       <span id="xbState"></span>
       <p id="xbBarSays" role="status" aria-live="polite"></p>
       <span class="fill"></span>
