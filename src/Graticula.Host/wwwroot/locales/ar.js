@@ -6837,6 +6837,7 @@
 "Stopped: nobody sees it until it is started. Owner, group or organization only: people who cannot see it get the ground without it.": "متوقفة: لا يراها أحد حتى تُشغَّل. للمالك أو المجموعة أو المؤسسة فقط: من لا يستطيع رؤيتها يحصل على الأرضية بدونها.",
 "Stopping": "جارٍ الإيقاف",
 "Stopping…": "جارٍ الإيقاف…",
+"Stops": "المحطات",
 "Stops counting the moment the query returns, so a slow download never trips it.": "يتوقف العدّ لحظة عودة الاستعلام، لذا لا يؤدي التنزيل البطيء إلى تجاوزه أبدًا.",
 "Stops the service this layer is in — status belongs to the service, so a": "يوقف الخدمة التي تحتوي على هذه الطبقة — الحالة تخص الخدمة، لذا",
 "Store the override": "تخزين التجاوز",

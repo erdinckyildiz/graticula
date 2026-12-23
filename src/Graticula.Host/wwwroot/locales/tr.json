@@ -7020,6 +7020,7 @@
 "Stopped: nobody sees it until it is started. Owner, group or organization only: people who cannot see it get the ground without it.": "Durduruldu: başlatılana kadar kimse görmez. Yalnız sahibi, grup ya da kuruluş: onu göremeyenler zemini onsuz alır.",
 "Stopping": "Durduruluyor",
 "Stopping…": "Durduruluyor…",
+"Stops": "Duraklar",
 "Stops counting the moment the query returns, so a slow download never trips it.": "Sorgu döndüğü anda saymayı bırakır, bu yüzden yavaş bir indirme onu hiç tetiklemez.",
 "Stops the service this layer is in — status belongs to the service, so a": "Bu katmanın bulunduğu servisi durdurur — durum servise aittir, bu yüzden",
 "Store the override": "Geçersiz kılmayı sakla",

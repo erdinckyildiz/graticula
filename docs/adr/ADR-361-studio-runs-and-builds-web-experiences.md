@@ -1640,13 +1640,30 @@ read in §4, and grows as each widget is built.
     - *Print.* *Print the directions* prints the stops, the length and time, the steps and, where the map's pixels can
       be read, the map as drawn; the rest of the page is hidden for the print and given back after.
     **Not done:** saving the route (`enableRouteSaving`, true in 4 of 25), which in ArcGIS writes a Route Layer item —
-    nothing here reads one, nor a feature collection, so a saved route would be an item no map can open; line and
-    area barriers, for the server reason above; travel modes beyond time and distance (walking, trucking), since this
-    server's route service has one network and publishes no `supportedTravelModes`; `showRuntimeLayers` (3).
+    nothing here reads one, nor a feature collection, so a saved route would be an item no map can open; ~~line and
+    area barriers, for the server reason above~~ *(step 57)*; travel modes beyond time and distance (walking, trucking), since this
+    server's route service has one network and publishes no `supportedTravelModes`; ~~`showRuntimeLayers` (3)~~ *(step 57)*.
     **INFERRED (xxxx):** where the route service publishes no travel modes, the two costs it does have — time and
     distance — are offered as the reader's choice, time first, because ArcGIS's own default mode is the fastest and a
     choice of one would be no choice; the words are *Time (fastest)* and *Distance (shortest)*, which say what each
     does rather than naming a vehicle the network does not model.
+
+    **Step 57, built 2026-12-24 — line and area barriers, the barriers counted on the way, and the route among the
+    map's layers.**
+    - *Line and area barriers.* A barrier layer of lines or areas is no longer passed over: its features (at most 250
+      a layer) are sent as `polylineBarriers` and `polygonBarriers`, and this server's own route service now reads
+      them ([ADR-322](ADR-322-a-network-analysis-service-over-a-line-layer.md) §5.6, amended the same day): a line
+      closes every street it crosses, an area every street its edge crosses or that lies inside it. A route service
+      that still refuses them — one backed by the routing engine — is asked again without them, and the layers are
+      named as ones it cannot go round, as before.
+    - *The barriers counted.* *It goes round N barriers* counted the barriers within about a kilometre of the route
+      found, so one that closed a street the route would have taken, and sent it the long way far from there, was not
+      counted (the ux round's *still not done*). The count is now of the barriers standing on the route found with no
+      barriers — the way they turned it from — within 30 metres, or crossing it, or, for an area, holding part of it.
+      It costs a second solve, made only where there are barriers.
+    - *The route among the map's layers* (`showRuntimeLayers`, true in 3 of 28): the route and its stops are listed in
+      the map's Map Layers, to be hidden and shown there, as the drawings of a Draw are (step 54).
+    **Still not done:** saving the route and travel modes, for the reasons above.
 
     **Step 32, built 2026-12-22 — a print's north arrow, and its scale as the reader writes it.** Of the survey's
     25,930 Print templates:
@@ -1864,8 +1881,8 @@ read in §4, and grows as each widget is built.
     Me adds the walk to the route's time; an added search result is named with the words its button shows; and the
     builder's position description is "Position {0} of {1}", because a bare "{0} of {1}" reduced to "of" once its
     values were taken out, which the extractor reads as code. A drawn or edited ring with no area shows no measure,
-    where it showed nought. **Still not done:** a Directions barrier far from the street network can change the
-    route without being counted, Conversion's C2 and C4, and ~~the page-level landmark findings axe reports on every
+    where it showed nought. **Still not done:** ~~a Directions barrier far from the street network can change the
+    route without being counted~~ *(step 57)*, Conversion's C2 and C4, and ~~the page-level landmark findings axe reports on every
     experience~~ *(built 2026-12-23, §5.35 step 47)*.
 
     **Section 3 of the comparison, from 2026-12-23** — the builder's and the page's own gaps, the owner's *"3'ü de

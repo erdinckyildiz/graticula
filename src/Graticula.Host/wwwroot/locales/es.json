@@ -7020,6 +7020,7 @@
 "Stopped: nobody sees it until it is started. Owner, group or organization only: people who cannot see it get the ground without it.": "Detenido: nadie lo ve hasta que se inicie. Solo propietario, grupo u organización: quienes no pueden verlo reciben el fondo sin él.",
 "Stopping": "Deteniendo",
 "Stopping…": "Deteniendo…",
+"Stops": "Paradas",
 "Stops counting the moment the query returns, so a slow download never trips it.": "Deja de contar en cuanto la consulta devuelve el resultado, así que una descarga lenta nunca lo activa.",
 "Stops the service this layer is in — status belongs to the service, so a": "Detiene el servicio en el que está esta capa: el estado pertenece al servicio, así que",
 "Store the override": "Guardar la anulación",

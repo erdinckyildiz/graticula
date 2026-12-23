@@ -6837,6 +6837,7 @@
 "Stopped: nobody sees it until it is started. Owner, group or organization only: people who cannot see it get the ground without it.": "Beendet: Niemand sieht ihn, bis er gestartet wird. Nur Besitzer, Gruppe oder Organisation: Wer ihn nicht sehen kann, erhält den Grund ohne ihn.",
 "Stopping": "Wird angehalten",
 "Stopping…": "Wird angehalten…",
+"Stops": "Stopps",
 "Stops counting the moment the query returns, so a slow download never trips it.": "Hört auf zu zählen, sobald die Abfrage zurückkehrt, daher löst ein langsamer Download sie nie aus.",
 "Stops the service this layer is in — status belongs to the service, so a": "Hält den Service an, in dem dieser Layer liegt — der Status gehört zum Service, daher",
 "Store the override": "Überschreibung speichern",

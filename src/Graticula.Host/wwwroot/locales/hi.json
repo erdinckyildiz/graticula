@@ -7020,6 +7020,7 @@
 "Stopped: nobody sees it until it is started. Owner, group or organization only: people who cannot see it get the ground without it.": "रुकी हुई: शुरू होने तक इसे कोई नहीं देखता। केवल स्वामी, समूह या संगठन: जो लोग इसे नहीं देख सकते उन्हें इसके बिना आधार मिलता है।",
 "Stopping": "रोका जा रहा है",
 "Stopping…": "रोका जा रहा है…",
+"Stops": "पड़ाव",
 "Stops counting the moment the query returns, so a slow download never trips it.": "क्वेरी लौटते ही गिनती बंद कर देता है, इसलिए धीमा डाउनलोड इसे कभी ट्रिगर नहीं करता।",
 "Stops the service this layer is in — status belongs to the service, so a": "उस सेवा को रोकता है जिसमें यह लेयर है — स्थिति सेवा की होती है, इसलिए",
 "Store the override": "ओवरराइड संग्रहीत करें",

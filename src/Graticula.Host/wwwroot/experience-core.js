@@ -2399,6 +2399,8 @@
     const barriers = [];
     if (isObject(route.barrierLayers)) for (const list of Object.values(route.barrierLayers)) for (const id of Array.isArray(list) ? list : []) if (typeof id === "string" && id && !barriers.includes(id)) barriers.push(id);
     return { utility: utility ? { id, url: typeof utility.url === "string" ? utility.url : "", org: utility.source === "org" } : null,
+      // The route and its stops listed among the map's layers (`showRuntimeLayers`, true in 3 of 28; §5.35 step 57).
+      runtime: c.showRuntimeLayers === true,
       imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd), barriers, ...directionsSearch(c) };
   }
 

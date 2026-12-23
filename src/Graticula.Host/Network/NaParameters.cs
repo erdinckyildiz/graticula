@@ -135,8 +135,10 @@ internal sealed class NaParameters
     /// that means what this server does anyway is accepted.
     /// </summary>
     /// <param name="operation"><c>route</c>, <c>serviceArea</c> or <c>closestFacility</c>.</param>
+    /// <param name="shapeBarriers">Whether line and area barriers are read — this server's own network reads them
+    /// (amended 2026-12-24); the routing engine's endpoints do not.</param>
     /// <returns>The refusal, naming the parameter, or null.</returns>
-    public string? Refusal(string operation)
+    public string? Refusal(string operation, bool shapeBarriers = false)
     {
         static bool Empty(string? v) => v is null || v is "[]" or "{}" or "null" || v.Equals("none", StringComparison.OrdinalIgnoreCase);
         static bool NoFeatures(string? v)
@@ -162,8 +164,8 @@ internal sealed class NaParameters
 
         (string Name, bool Ok, string Why)[] rules =
         [
-            ("polylineBarriers", NoFeatures(this["polylineBarriers"]), "line barriers are not supported; send point barriers in 'barriers'"),
-            ("polygonBarriers", NoFeatures(this["polygonBarriers"]), "polygon barriers are not supported; send point barriers in 'barriers'"),
+            ("polylineBarriers", shapeBarriers || NoFeatures(this["polylineBarriers"]), "line barriers are not supported; send point barriers in 'barriers'"),
+            ("polygonBarriers", shapeBarriers || NoFeatures(this["polygonBarriers"]), "polygon barriers are not supported; send point barriers in 'barriers'"),
             ("restrictionAttributeNames", Empty(this["restrictionAttributeNames"]), "this network has no restrictions; send none or leave it out"),
             ("attributeParameterValues", Empty(this["attributeParameterValues"]), "this network has no attribute parameters"),
             // useHierarchy=true is not refused: a network without a hierarchy is solved exactly either way, and the ArcGIS API
@@ -341,6 +343,92 @@ internal sealed class NaParameters
 
         // The impedance and every attribute asked for; the totals are cheap, so all of the network's are written.
         attributes = offered;
+        return null;
+    }
+
+    /// <summary>
+    /// Line or area barriers sent as a feature set — <c>polylineBarriers</c> with <c>paths</c>, <c>polygonBarriers</c>
+    /// with <c>rings</c> — each feature's parts and its attributes (amended 2026-12-24).
+    /// </summary>
+    /// <param name="raw">The parameter's text.</param>
+    /// <param name="parameter">Its name, for the refusal.</param>
+    /// <param name="rings">True for areas.</param>
+    /// <param name="shapes">Each feature's parts, x then y, and its attributes.</param>
+    /// <param name="wkid">The spatial reference they are in.</param>
+    /// <returns>A refusal, or null.</returns>
+    public static string? TryShapes(string? raw, string parameter, bool rings, out List<(List<List<(double X, double Y)>> Parts, JsonObject Attributes)> shapes, out int wkid)
+    {
+        shapes = [];
+        wkid = 4326;
+
+        if (string.IsNullOrWhiteSpace(raw) || raw.Trim() is "[]" or "{}" or "null")
+        {
+            return null;
+        }
+
+        JsonNode? node;
+
+        try
+        {
+            node = JsonNode.Parse(raw);
+        }
+        catch (JsonException)
+        {
+            return $"'{parameter}' is not JSON.";
+        }
+
+        if (node is JsonObject o && (o["url"] is not null || o["type"] is not null))
+        {
+            return $"'{parameter}' given by url or as a layer is not supported here; send its features.";
+        }
+
+        JsonArray features = node switch
+        {
+            JsonObject set => set["features"] as JsonArray ?? [],
+            JsonArray array => array,
+            _ => [],
+        };
+
+        int? top = Reference((node as JsonObject)?["spatialReference"]);
+        string key = rings ? "rings" : "paths";
+
+        foreach (JsonNode? item in features)
+        {
+            if (item is not JsonObject feature || feature["geometry"] is not JsonObject geometry || geometry[key] is not JsonArray parts)
+            {
+                return $"'{parameter}' must be a feature set of {(rings ? "polygons, each with rings" : "lines, each with paths")}.";
+            }
+
+            List<List<(double X, double Y)>> read = [];
+
+            foreach (JsonNode? part in parts)
+            {
+                List<(double, double)> points = [];
+
+                foreach (JsonNode? vertex in part as JsonArray ?? [])
+                {
+                    if (vertex is JsonArray xy && xy.Count >= 2 && xy[0] is JsonValue xv && xy[1] is JsonValue yv
+                        && xv.TryGetValue(out double x) && yv.TryGetValue(out double y) && double.IsFinite(x) && double.IsFinite(y))
+                    {
+                        points.Add((x, y));
+                    }
+                    else
+                    {
+                        return $"'{parameter}' has a vertex that is not two numbers.";
+                    }
+                }
+
+                if (points.Count >= 2)
+                {
+                    read.Add(points);
+                }
+            }
+
+            top ??= Reference(geometry["spatialReference"]);
+            shapes.Add((read, feature["attributes"] as JsonObject is { } a ? (JsonObject)a.DeepClone() : []));
+        }
+
+        wkid = top ?? 4326;
         return null;
     }
 

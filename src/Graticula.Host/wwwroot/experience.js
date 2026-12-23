@@ -7937,6 +7937,15 @@
     ctx.map.addLayer(new ol.layer.Vector({ source: stopsLayer, zIndex: 73, style: f => new ol.style.Style({
       image: new ol.style.Circle({ radius: 10, fill: new ol.style.Fill({ color: "#0b62a4" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
       text: new ol.style.Text({ text: String(f.get("n")), fill: new ol.style.Fill({ color: "#fff" }), font: ["bold", "11px", "sans-serif"].join(" ") }) }) }));
+    // The route and its stops listed among the map's layers, to be hidden and shown there (`showRuntimeLayers`, step 57).
+    if (o.runtime) {
+      const held = ctx.map.getLayers().getArray().filter(l => l instanceof ol.layer.Vector && (l.getSource() === routeLayer || l.getSource() === stopsLayer));
+      const of = src => held.find(l => l.getSource() === src);
+      ctx.listed = ctx.listed || [];
+      ctx.listed.push({ title: t("Route"), getVisible: () => of(routeLayer).getVisible(), setVisible: v => of(routeLayer).setVisible(v) },
+        { title: t("Stops"), getVisible: () => of(stopsLayer).getVisible(), setVisible: v => of(stopsLayer).setVisible(v) });
+      document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
+    }
 
     const blank = () => ({ text: "", point: null });
     const from = p => (p ? { text: p.name || X.coordinateFormats(p.y, p.x, "en").dd, point: p } : blank());
@@ -8188,27 +8197,56 @@
     wrap.querySelector(".xbDirByIn").addEventListener("change", () => { if (!out.hidden) { stale(); say(t("The route no longer matches the stops. Get directions again.")); } });
 
     /**
-     * The points the route goes round: the features of the widget's barrier layers (`barrierLayers`), at most 250 a
-     * layer, in degrees. A line or an area layer is named in `skipped` — this server goes round points only.
+     * What the route goes round: the features of the widget's barrier layers (`barrierLayers`), at most 250 a layer, in
+     * degrees — points, lines (`paths`) and areas (`rings`), each line or area with the layer's name, so one the route
+     * service refuses can be named (§5.35 step 57; until then only points were sent).
      */
     async function barrierPoints() {
-      const points = [], skipped = [];
+      const points = [], lines = [], areas = [], skipped = [];
       let failed = 0;
       for (const id of o.barriers) {
         try {
           const layer = await Dash.layerFor(X.layerSource(state.model, { dataSourceId: id }));
           const kind = layer && layer.info && layer.info.geometryType;
           const name = (layer && ((layer.info && layer.info.name) || layer.title)) || "";
-          if (kind !== "esriGeometryPoint" && kind !== "esriGeometryMultipoint") { if (name) skipped.push(name); continue; }
+          if (!/^esriGeometry(Point|Multipoint|Polyline|Polygon)$/.test(kind || "")) continue;
           const body = await Dash.api(`${layer.url}/query`, { f: "json", where: layer.definitionExpression || "1=1", returnGeometry: true, outSR: "4326", outFields: "", resultRecordCount: 250 });
+          const ok = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
           for (const ft of (body && body.features) || []) {
             const g = ft.geometry || {};
             if (Number.isFinite(g.x) && Number.isFinite(g.y)) points.push([g.x, g.y]);
-            else if (Array.isArray(g.points)) for (const p of g.points) if (Number.isFinite(p[0]) && Number.isFinite(p[1])) points.push([p[0], p[1]]);
+            else if (Array.isArray(g.points)) for (const p of g.points) { if (ok(p)) points.push([p[0], p[1]]); }
+            else if (Array.isArray(g.paths)) lines.push({ name, parts: g.paths.map(path => path.filter(ok)).filter(path => path.length >= 2) });
+            else if (Array.isArray(g.rings)) areas.push({ name, parts: g.rings.map(ring => ring.filter(ok)).filter(ring => ring.length >= 4) });
           }
         } catch { failed += 1; }
       }
-      return { points, skipped, failed };
+      return { points, lines: lines.filter(l => l.parts.length), areas: areas.filter(a => a.parts.length), skipped, failed };
+    }
+
+    /**
+     * How many barriers stand on the way the route would have taken without them — those it goes round (§5.35 step 57).
+     * Counted against the route found with no barriers, so a barrier that closed a street far from the route it then
+     * took is counted, which one counted by its distance from that route was not. In Web Mercator, within 30 metres.
+     */
+    function barriersOnTheWay(paths, fence) {
+      const merc = p => ol.proj.fromLonLat(p);
+      const way = new ol.geom.MultiLineString(paths.map(path => path.map(merc)));
+      const near = p => {
+        const c = way.getClosestPoint(merc(p));
+        return X.geodesicMetres(ol.proj.toLonLat(c), p) <= 30;
+      };
+      const segments = paths.flatMap(path => path.slice(1).map((b, i) => [merc(path[i]), merc(b)]));
+      const cross = (a, b, c, d) => {
+        const r = [b[0] - a[0], b[1] - a[1]], q = [d[0] - c[0], d[1] - c[1]], den = r[0] * q[1] - r[1] * q[0];
+        if (Math.abs(den) < 1e-9) return false;
+        const t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+        return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+      };
+      const meets = parts => parts.some(part => part.slice(1).some((b, i) => segments.some(([c, d]) => cross(merc(part[i]), merc(b), c, d)))
+        || part.some(near));
+      const inside = parts => paths.some(path => path.some(p => new ol.geom.Polygon(parts.map(r => r.map(merc))).intersectsCoordinate(merc(p))));
+      return fence.points.filter(near).length + fence.lines.filter(l => meets(l.parts)).length + fence.areas.filter(a => meets(a.parts) || inside(a.parts)).length;
     }
 
     /**
@@ -8283,17 +8321,29 @@
       const onStop = p => stops.some(st => st.point && X.geodesicMetres([st.point.x, st.point.y], p) <= 25);
       const kept = fence.points.filter(p => !onStop(p)), onBarrier = fence.points.length - kept.length;
       fence.points = kept;
+      const base = { f: "json", stops: JSON.stringify(X.routeStops(stops.map(s => s.point && { ...s.point, name: s.point.name || s.text.trim() }))),
+        returnDirections: "true", returnRoutes: "true", outSR: "4326", directionsLanguage: "en", directionsLengthUnits: "esriNAUKilometers", impedanceAttributeName: by };
+      const fenced = shapes => ({ ...(fence.points.length ? { barriers: JSON.stringify({ features: fence.points.map(p => ({ geometry: { x: p[0], y: p[1], spatialReference: { wkid: 4326 } } })) }) } : {}),
+        ...(shapes && fence.lines.length ? { polylineBarriers: JSON.stringify({ features: fence.lines.map(l => ({ geometry: { paths: l.parts, spatialReference: { wkid: 4326 } } })) }) } : {}),
+        ...(shapes && fence.areas.length ? { polygonBarriers: JSON.stringify({ features: fence.areas.map(a => ({ geometry: { rings: a.parts, spatialReference: { wkid: 4326 } } })) }) } : {}) });
+      const anyFence = fence.points.length || fence.lines.length || fence.areas.length;
       let answer;
       try {
-        answer = await Dash.api(`${url}/solve`, { f: "json", stops: JSON.stringify(X.routeStops(stops.map(s => s.point && { ...s.point, name: s.point.name || s.text.trim() }))),
-          returnDirections: "true", returnRoutes: "true", outSR: "4326", directionsLanguage: "en", directionsLengthUnits: "esriNAUKilometers",
-          impedanceAttributeName: by, ...(fence.points.length ? { barriers: JSON.stringify({ features: fence.points.map(p => ({ geometry: { x: p[0], y: p[1], spatialReference: { wkid: 4326 } } })) }) } : {}) },
-          { method: "POST" });
+        try {
+          answer = await Dash.api(`${url}/solve`, { ...base, ...fenced(true) }, { method: "POST" });
+        } catch (err) {
+          // A route service that refuses lines and areas (the routing engine's) is asked again without them, and the
+          // layers they came from are named as ones it cannot go round.
+          if (!(fence.lines.length || fence.areas.length) || !/'(polylineBarriers|polygonBarriers)'/.test(String(err && err.message || err))) throw err;
+          for (const x of [...fence.lines, ...fence.areas]) if (x.name && !fence.skipped.includes(x.name)) fence.skipped.push(x.name);
+          fence.lines = []; fence.areas = [];
+          answer = await Dash.api(`${url}/solve`, { ...base, ...fenced(false) }, { method: "POST" });
+        }
       } catch (err) {
         solving = false;
         go.removeAttribute("aria-disabled");
         clearRoute();
-        say(t("No route was found between these stops."), fence.points.length ? t("A stop may be too far from a street, or the barriers may close every way.")
+        say(t("No route was found between these stops."), anyFence ? t("A stop may be too far from a street, or the barriers may close every way.")
           : t("A stop may be too far from a street: move it closer to one, or choose it on the map."));
         return;
       }
@@ -8325,8 +8375,14 @@
       out.querySelector(".xbDirSum").replaceChildren(...[lengthSentence(r.km), timeSentence(r.minutes)].flatMap((x, i) => {
         const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp];
       }));
-      const near = ol.extent.buffer(ol.extent.boundingExtent(r.paths.flat()), 0.01);
-      const round = fence.points.filter(p => ol.extent.containsCoordinate(near, p)).length;
+      // The barriers on the way it would have taken without them (step 57).
+      let round = 0;
+      if (fence.points.length || fence.lines.length || fence.areas.length) {
+        try {
+          const free = X.routeSteps(await Dash.api(`${url}/solve`, { ...base, returnDirections: "false" }, { method: "POST" }));
+          if (free && free.paths.length) round = barriersOnTheWay(free.paths, fence);
+        } catch { round = 0; }
+      }
       const fenceSaid = [round ? (round === 1 ? t("It goes round 1 barrier.") : t("It goes round {0} barriers.", round.toLocaleString(lang))) : "",
         onBarrier ? (onBarrier === 1 ? t("A stop is on a barrier, so the route goes to it.") : t("{0} stops are on barriers, so the route goes to them.", onBarrier.toLocaleString(lang))) : "",
         fence.skipped.length ? t("{0} has lines or areas, which this route service cannot go round.", "\u2068" + fence.skipped.join(", ") + "\u2069") : "",
