@@ -1777,8 +1777,20 @@ read in §4, and grows as each widget is built.
       accuracy, the line it is on) and is cleared by the reader. It stays in the page and is sent nowhere.
     - *Zoom and mark*: `zoomToLocation` false (4) leaves the scale as it is, `highlightLocation` false (11) leaves
       the mark off *(INFERRED (bbbbb))*; the widget's time-out (`timeOut`, 13) is how long a fix is waited for.
-    **Not done:** the track as a layer in the map's layer list (`showRuntimeLayers`, true in 4) and saving it to a
-    feature layer, which ArcGIS does from that layer's own menu.
+    **Not done:** ~~the track as a layer in the map's layer list (`showRuntimeLayers`, true in 4)~~ *(step 61)* and
+    ~~saving it to a feature layer, which ArcGIS does from that layer's own menu~~ *(step 50: My Location's data
+    actions act on the track's points, and Save to My content makes them an item of the reader's own, CSV or GeoJSON,
+    which the portal publishes as a hosted feature layer like any other file — INFERRED (bbbbbbb))*.
+
+    **Step 61, built 2026-12-24 — the track among the map's layers.** Where My Location records a track and says
+    `showRuntimeLayers`, the track is a row of every Map Layers on the same map, named *Track* in the reader's
+    language, and its box hides and shows it there, as Directions' route (step 57) and Draw's drawings (step 54) are.
+    Without the key nothing is listed, which is how the 231 other widgets of the survey have it.
+
+    INFERRED (bbbbbbb): saving the track to a feature layer is the item Save to My content makes from the track's
+    points (step 50) and the publishing every CSV or GeoJSON item already has, rather than a layer written in one
+    step from the track's own menu, because the page has no editable layer to write into that the reader did not
+    choose, and an item is the reader's to publish, keep or delete.
 
     **INFERRED (aaaaa):** a track the widget does not say is the reader's to start (`manualPathTracing` false or
     absent) is recorded from the moment the location is found until it is turned off, which is what a widget that
@@ -2772,6 +2784,7 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (bbbbbbb) (§5.35 step 61: saving the track is Save to My content and the item's own publishing).
 - INFERRED (aaaaaaa) (§5.35 step 60: Address offered among Coordinate Conversion's notations in the builder).
 - INFERRED (zzzzzz) (§5.35 step 59: the custom texts on one line under the title).
 - INFERRED (tttttt) to (yyyyyy) (§5.35 step 58: `view` as View elevation profile, Directions on one record and a

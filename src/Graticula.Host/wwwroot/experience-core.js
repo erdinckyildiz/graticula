@@ -3303,7 +3303,9 @@
       accuracy: info.showLocationAccuracy !== false, start: c.defaultActivation === true,
       colour: typeof info.symbolColor === "string" && /^#[0-9a-f]{3,8}$/i.test(info.symbolColor) ? info.symbolColor : "#007ac2",
       compass: info.showCompassOrientation === true, zoom: c.zoomToLocation !== false, mark: c.highlightLocation !== false,
-      timeout: Number.isFinite(timeout) && timeout > 0 ? Math.min(120, timeout) : 15, track, fields: fields.length ? fields : [...TRACK_FIELDS] };
+      timeout: Number.isFinite(timeout) && timeout > 0 ? Math.min(120, timeout) : 15, track, fields: fields.length ? fields : [...TRACK_FIELDS],
+      // The track listed among the map's layers (`showRuntimeLayers`, true in 4; §5.35 step 61).
+      runtime: c.showRuntimeLayers === true };
   }
 
   /** The fields a track's points have, as the widget names them (`selectedFields`, in 87 of 235). */

@@ -5010,8 +5010,16 @@
     const lang = document.documentElement.lang || undefined;
     const src = new ol.source.Vector();
     const trackSrc = new ol.source.Vector();
-    ctx.map.addLayer(new ol.layer.Vector({ source: trackSrc, zIndex: 71, style: [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 6 }) }),
-      new ol.style.Style({ stroke: new ol.style.Stroke({ color: o.colour, width: 3, lineDash: [8, 6] }) })] }));
+    const trackLayer = new ol.layer.Vector({ source: trackSrc, zIndex: 71, style: [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 6 }) }),
+      new ol.style.Style({ stroke: new ol.style.Stroke({ color: o.colour, width: 3, lineDash: [8, 6] }) })] });
+    ctx.map.addLayer(trackLayer);
+    // The track listed among the map's layers, to be hidden and shown there (`showRuntimeLayers`, step 61), as
+    // Directions' route and Draw's drawings are.
+    if (o.runtime && o.track) {
+      ctx.listed = ctx.listed || [];
+      ctx.listed.push({ title: t("Track"), getVisible: () => trackLayer.getVisible(), setVisible: v => trackLayer.setVisible(v) });
+      document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
+    }
     ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 72, style: f => f.get("accuracy")
       ? new ol.style.Style({ fill: new ol.style.Fill({ color: "rgba(0,122,194,.12)" }), stroke: new ol.style.Stroke({ color: o.colour, width: 1 }) })
       : f.get("heading") !== undefined
