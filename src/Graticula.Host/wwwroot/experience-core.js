@@ -282,6 +282,57 @@
   }
 
   /**
+   * An element of a FLOW layout (ADR-361 §5.35 step 45), the layout of 4,493 scrolling pages: as wide as its
+   * `setting.width` says (`100%` 3,843, `90%` 3,245, or pixels), the whole width where it says nothing; as tall as
+   * its `bbox` where its `heightMode` is `fixed`, and otherwise as its content, no shorter than its `bbox` so that a
+   * map or a table is not drawn with no height (INFERRED (nnnnn)). Centred across the page.
+   */
+  function flowItemStyle(el) {
+    const b = isObject(el && el.bbox) ? el.bbox : {};
+    const s = isObject(el && el.setting) ? el.setting : {};
+    const width = length(s.width);
+    const tall = length(b.height);
+    const fixed = s.heightMode === "fixed" && tall && tall !== "auto";
+    return {
+      width: width && width !== "auto" ? width : "100%",
+      maxWidth: "100%",
+      height: fixed ? tall : "auto",
+      minHeight: !fixed && tall && tall !== "auto" && !/%$/.test(tall) ? tall : null,
+    };
+  }
+
+  /**
+   * Where a floating element of a FLOW page stays as the page scrolls (step 45, `isFloating`, 538): one of nine areas,
+   * `floatingArea` 1 to 9 read across and down from the top left (INFERRED (nnnnn)), moved inward by `offsetX` and
+   * `offsetY`. Returns CSS for the edges and a transform, as a window's place is (§5.35 step 42).
+   */
+  function flowFloat(el) {
+    const s = isObject(el && el.setting) ? el.setting : {};
+    if (s.isFloating !== true) return null;
+    const n = Math.min(9, Math.max(1, Math.round(Number(s.floatingArea)) || 1)) - 1;
+    const across = ["LEFT", "CENTER", "RIGHT"][n % 3], down = ["TOP", "MIDDLE", "BOTTOM"][Math.floor(n / 3)];
+    const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const x = num(s.offsetX), y = num(s.offsetY);
+    const out = { top: "auto", bottom: "auto", left: "auto", right: "auto", transform: "" };
+    const shift = [];
+    if (across === "LEFT") out.left = `${x}px`;
+    else if (across === "RIGHT") out.right = `${x}px`;
+    else { out.left = `calc(50% + ${x}px)`; shift.push("translateX(-50%)"); }
+    if (down === "TOP") out.top = `${y}px`;
+    else if (down === "BOTTOM") out.bottom = `${y}px`;
+    else { out.top = `calc(50% + ${y}px)`; shift.push("translateY(-50%)"); }
+    out.transform = shift.join(" ");
+    return out;
+  }
+
+  /** How an element of a FLOW page arrives as it is scrolled into sight (`effect.SCROLL_IN`, 721 with one), or "". */
+  function flowScrollIn(el) {
+    const s = isObject(el && el.setting) ? el.setting : {};
+    const e = isObject(s.effect) && isObject(s.effect.SCROLL_IN) ? s.effect.SCROLL_IN : {};
+    return { FADE_IN: "fade", FLOAT_IN: "float", FLY_IN: "fly", ZOOM_IN: "zoom", WIPE_IN: "wipe" }[e.type] || "";
+  }
+
+  /**
    * The widgets an accordion opens with (format §4.3): those of `expandedItems` it holds, the first of them alone in
    * `singleMode`; none when it lists none (INFERRED (z)).
    */
@@ -5092,7 +5143,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, flowItemStyle, flowFloat, flowScrollIn, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,

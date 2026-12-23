@@ -2612,7 +2612,8 @@
     } else if (kind === "layout/grid") {
       const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE");
       const L = lid && raw().layouts[lid];
-      if (L) body += field("xbSetGridSplit", "Its places are", `<select id="xbSetGridSplit">${options([["across", t("Side by side")], ["down", t("One above the other")], ["tabs", t("Tabs, one shown at a time")]], X.gridSplit(L))}</select>`);
+      if (L) body += field("xbSetGridSplit", "Its places are", `<select id="xbSetGridSplit">${options([["across", t("Side by side")], ["down", t("One above the other")], ["tabs", t("Tabs, one shown at a time")]], X.gridSplit(L))}</select>`)
+        + (X.gridSplit(L) === "tabs" ? "" : `<label class="xbCheck"><input id="xbSetGridMove" type="checkbox"${isObject(L.setting) && L.setting.resizable === true ? " checked" : ""}> ${h(t("Readers can make its parts larger or smaller"))}</label>`);
     } else if (kind === "layout/fixed") {
       body += `<p class="xbHint">${h(t("A panel whose widgets are placed freely, as on the page."))}</p>`;
     } else {
@@ -2741,7 +2742,14 @@
     on("xbSetSideDir", "change", el => { w.config.direction = el.value; });
     on("xbSetSideFolds", "change", el => { w.config.collapseSide = el.value; });
     on("xbSetSideSize", "change", el => { w.config.size = `${bounded(el, 40, 2000, 300)}px`; });
-    on("xbSetGridSplit", "change", el => { const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE"); if (lid && raw().layouts[lid]) X.setGridSplit(raw().layouts[lid], el.value); });
+    on("xbSetGridSplit", "change", el => { const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE"); if (lid && raw().layouts[lid]) X.setGridSplit(raw().layouts[lid], el.value); drawSettings(); $("xbSetGridSplit")?.focus(); });
+    on("xbSetGridMove", "change", el => {
+      const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE");
+      const L = lid && raw().layouts[lid];
+      if (!L) return;
+      L.setting = isObject(L.setting) ? L.setting : {};
+      if (el.checked) L.setting.resizable = true; else delete L.setting.resizable;
+    });
     on("xbSetFiTitle", "change", el => { w.config.title = el.checked; });
     // One of distance and area stays on: a Measurement with neither would offer nothing.
     on("xbSetMeDist", "change", el => { w.config.enableDistance = el.checked; if (!el.checked) { w.config.enableArea = true; const a = $("xbSetMeArea"); if (a) a.checked = true; } });
@@ -3431,6 +3439,18 @@
       + `<p class="xbHint" id="xbArrangeSays">${h(t("Place {0} of {1}.", place.at, place.of))}</p>`
       + `<div class="xbActions"><button type="button" id="xbMoveEarlier" aria-describedby="xbArrangeSays"${place.at === 1 ? " disabled" : ""}>${h(t("Move earlier"))}</button>`
       + `<button type="button" id="xbMoveLater" aria-describedby="xbArrangeSays"${place.at === place.of ? " disabled" : ""}>${h(t("Move later"))}</button></div>`;
+    if (at.layout.type === "FLOW") {
+      // How wide and how tall an element of a scrolling page is (step 45): its width in percent of the page, and its
+      // height either its content's or fixed, as `setting.width` and `heightMode` write them.
+      const st = isObject(at.el.setting) ? at.el.setting : {};
+      const b = isObject(at.el.bbox) ? at.el.bbox : {};
+      const pct = /^\d+(\.\d+)?%$/.test(String(st.width || "")) ? Math.round(parseFloat(st.width)) : 100;
+      const fixed = st.heightMode === "fixed";
+      const tall = parseInt(b.height, 10) || 300;
+      out += `<div class="xbField"><label for="xbFlowWidth">${h(t("Width, in % of the page"))}</label><input id="xbFlowWidth" type="number" min="10" max="100" step="1" value="${pct}"></div>`
+        + `<div class="xbField"><label for="xbFlowTall">${h(t("Height"))}</label><select id="xbFlowTall">${options([["auto", t("As tall as its content")], ["fixed", t("A fixed height")]], fixed ? "fixed" : "auto")}</select></div>`
+        + (fixed ? `<div class="xbField"><label for="xbFlowPx">${h(t("Height, in pixels"))}</label><input id="xbFlowPx" type="number" min="40" max="4000" step="1" value="${tall}"></div>` : "");
+    }
     if (at.layout.type === "ROW") {
       const b = isObject(at.el.bbox) ? at.el.bbox : {};
       const left = Math.round(Number(b.left) || 0), span = Math.round(Number(b.width) || 12);
@@ -3477,6 +3497,31 @@
     };
     $("xbRowStart")?.addEventListener("change", span);
     $("xbRowSpan")?.addEventListener("change", span);
+    // A scrolling page's element (step 45): an emptied or unreadable number is put back as it was.
+    const flow = (fieldId, write, back) => $(fieldId)?.addEventListener("change", () => {
+      const at = placeOf(id);
+      if (!at) return;
+      const el = $(fieldId);
+      const n = Math.round(Number(el.value));
+      if (el.value === "" || !Number.isFinite(n) || n < Number(el.min) || n > Number(el.max)) { el.value = back(at); return; }
+      snapshot();
+      write(at, n);
+      changed(t("“{0}” was resized. Not saved yet.", labelOf(itemOf(id))));
+    });
+    const setting = at => (at.el.setting = isObject(at.el.setting) ? at.el.setting : {});
+    const box = at => (at.el.bbox = isObject(at.el.bbox) ? at.el.bbox : {});
+    flow("xbFlowWidth", (at, n) => { setting(at).width = `${n}%`; }, at => parseInt(setting(at).width, 10) || 100);
+    flow("xbFlowPx", (at, n) => { box(at).height = `${n}px`; }, at => parseInt(box(at).height, 10) || 300);
+    $("xbFlowTall")?.addEventListener("change", e => {
+      const at = placeOf(id);
+      if (!at) return;
+      snapshot();
+      setting(at).heightMode = e.target.value === "fixed" ? "fixed" : "auto";
+      if (e.target.value === "fixed" && !parseInt(box(at).height, 10)) box(at).height = "300px";
+      changed(t("“{0}” was resized. Not saved yet.", labelOf(itemOf(id))));
+      drawSettings();
+      $("xbFlowTall")?.focus();
+    });
   }
 
   /** An empty place's settings: its position where it is placed freely, Remove, and Escape back to it. */

@@ -241,6 +241,36 @@
   .xbRow { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; width: 100%; height: 100%; }
   .xbColumn { display: flex; flex-direction: column; width: 100%; height: 100%; }
   .xbFlow, .xbGrid, .xbFlex_row, .xbAccordion { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  /* ADR-361 step 45: a FLOW page's elements one under another, centred when narrower than the page; a floating one
+     stays in its area of the screen (of the canvas while it is being designed); a scroll-in one arrives in sight. */
+  .xbFlow { align-items: center; position: relative; gap: 0; }
+  .xbFlowItem { flex: 0 0 auto; }
+  .xbFlowItem.floating { position: fixed; z-index: 30; }
+  body.xbDesigning .xbFlowItem.floating { position: absolute; }
+  @media (prefers-reduced-motion: no-preference) {
+    .xbScrollIn { opacity: 0; transition: opacity .6s ease-out, transform .6s ease-out, clip-path .6s ease-out; }
+    .xbScrollIn.xbIn-float { transform: translateY(24px); }
+    .xbScrollIn.xbIn-fly { transform: translateX(-48px); }
+    .xbScrollIn.xbIn-fly:dir(rtl) { transform: translateX(48px); }
+    .xbScrollIn.xbIn-zoom { transform: scale(.9); }
+    .xbScrollIn.xbIn-wipe { opacity: 1; clip-path: inset(0 100% 0 0); }
+    .xbScrollIn.xbIn-wipe:dir(rtl) { clip-path: inset(0 0 0 100%); }
+    .xbScrollIn.seen { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+  }
+  /* A grid's split the reader may move (step 45): a thin bar with a wider place to take hold of. */
+  .xbSplitBar { position: relative; flex: 0 0 max(var(--xb-split, 1px), 6px); align-self: stretch; background: var(--light-500);
+    cursor: col-resize; touch-action: none; }
+  .xbSplitBar[aria-orientation=horizontal] { cursor: row-resize; }
+  .xbSplitBar::before { content: ""; position: absolute; inset: 0 -6px; }
+  .xbSplitBar[aria-orientation=horizontal]::before { inset: -6px 0; }
+  .xbSplitBar:hover, .xbSplitBar:focus-visible { background: var(--primary); }
+  .xbSplitBar::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 32px; border-radius: 2px;
+    transform: translate(-50%, -50%); background: var(--dark-600); }
+  .xbSplitBar[aria-orientation=horizontal]::after { width: 32px; height: 4px; }
+  .xbSplitBar:hover::after, .xbSplitBar:focus-visible::after { background: var(--light-100, #fff); }
+  .xbSplitBar:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  @media (max-width: 599px) { .xbSplitBar { display: none; } }
+  @media (forced-colors: active) { .xbSplitBar { forced-color-adjust: none; background: CanvasText; } .xbSplitBar::after { background: Canvas; } .xbSplitBar:focus-visible { background: Highlight; outline-color: Highlight; } }
   .xbCell { box-sizing: border-box; min-width: 0; min-height: 0; }
   .xbCell > .xbWidget { width: 100%; height: 100%; }
   /* ADR-361 §5.23: the Query widget */
@@ -717,7 +747,10 @@
   .xbAccItem { flex: 0 0 auto; border: 1px solid var(--light-500); border-radius: 4px; overflow: hidden; }
   .xbAccHead { margin: 0; font: inherit; }
   .xbAccHead > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; font: inherit;
-    font-weight: 600; text-align: start; background: var(--light-200); color: var(--dark-900); cursor: pointer; }
+    font-weight: 600; text-align: start; background: var(--xb-acc-bg, var(--light-200)); color: var(--xb-acc-ink, var(--dark-900)); cursor: pointer; }
+  .xbAccHead > button[aria-expanded=true] { background: var(--xb-acc-bg-open, var(--xb-acc-bg, var(--light-200))); }
+  .xbAccIcon:not([width]) { width: 20px; height: 20px; }
+  .xbAccIcon { flex: 0 0 auto; color: var(--xb-acc-icon, currentColor); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   .xbAccHead > button.lead { flex-direction: row-reverse; justify-content: flex-end; }
   .xbAccHead > button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   .xbAccName { flex: 1 1 auto; min-width: 0; }

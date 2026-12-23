@@ -299,9 +299,10 @@ read in §4, and grows as each widget is built.
     their settings changed, and a widget removed from a grid leaves its place empty, as the format keeps one, so
     the other parts keep their shares. **Not done:** ~~adding a widget into any of the three — where it would go is
     not decided, and the builder says so rather than placing it where the reader would not find it~~ *(built
-    2026-12-21, §5.35 step 1)*; dragging a
-    split (`resizable`); a grid's `style`, `expandable` and `paddingColor`; an accordion's header colours,
-    icons and widget icons; the `FLOW` layout, still drawn stacked.
+    2026-12-21, §5.35 step 1)*; ~~dragging a
+    split (`resizable`)~~ *(built 2026-12-23, §5.35 step 45)*; a grid's `style`, `expandable` and `paddingColor`;
+    ~~an accordion's header colours, icons and widget icons~~ *(built 2026-12-23, §5.35 step 45, except the header's
+    own icons)*; ~~the `FLOW` layout, still drawn stacked~~ *(built 2026-12-23, §5.35 step 45)*.
 22. **Measurement.** *(Added 2026-12-17.)* **Measurement** (format §5.13) follows a map and is the dashboard
     runtime's measure panel (ADR-320), which an experience now configures: distance, area or both, each in the unit
     the widget names — `metric` and `imperial` choose the smaller or larger unit by the size measured — and the
@@ -1900,6 +1901,29 @@ read in §4, and grows as each widget is built.
     documentation places a fixed panel at one of nine points of the canvas with offsets, and no controller in the
     corpus carries such a point, so there is nothing to place it by. **Not done:** a panel the reader moves, a fixed
     panel's nine points, the controller's *expand* and *collapse*, and `appearance.space`.
+
+    **Step 45, built 2026-12-23 — scrolling pages, splits the reader moves, an accordion's look.** The corpus has
+    7,691 `FLOW` layouts, the layout of its 4,493 `AUTO_SCROLL` pages, which were drawn as a plain stack. A FLOW page
+    now lays its elements one under another `gutter` pixels apart (976 set one), each centred and as wide as its
+    `setting.width` says (`100%` 3,843, `90%` 3,245) and as tall as its content, or as its box where its
+    `heightMode` is `fixed` (16,885 against 24,837 `auto`). 538 elements float (`isFloating`): one stays in its area
+    of the screen as the page scrolls, and of the canvas while it is designed. 721 arrive with an effect as they are
+    scrolled into sight (`SCROLL_IN`: fade, float, fly, zoom, wipe), except for a reader who asked for less motion
+    and in the builder; a floating element does not take one, since it is in sight from the start. Its 187 screen
+    groups are still not drawn. In the builder an element of a FLOW page has its width in percent and its height
+    chosen beside the buttons that move it. 248 grids are `resizable`: between their parts the reader now has a bar
+    with a grip, dragged or moved by the arrow keys, Home and End — the ARIA window splitter — from a tenth to nine
+    tenths of the pair, kept while the page is open and not offered on a screen narrower than 600 pixels. The
+    builder offers it for a grid whose places are side by side or one above the other. Of 3,204 accordions, 1,001
+    show their widgets' icons in their headers, which they now do, at `widgetIconSize`; a header takes its closed
+    and open colours, its text colour, weight and size, padding, corners and top and bottom lines, and a panel its
+    text colour. **INFERRED (nnnnn):** an element with no `setting.width` is the page's whole width; one whose
+    height is its content's is no shorter than its box, so that a map or a table is not drawn with no height;
+    `floatingArea` 1 to 9 is read across and down from the top left, and `offsetX` and `offsetY` move it inward
+    from the edges it is held to. None of the four is in Esri's documentation or measured against a rendered page;
+    each is a reading of the stored values, to be checked when a FLOW page is opened beside its ArcGIS original. **Not done:**
+    screen groups, an accordion header's own expand and collapse icons, and the header colours chosen in the
+    builder.
 
 ## 6. Consequences
 

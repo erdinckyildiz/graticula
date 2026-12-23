@@ -90,6 +90,7 @@
     filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
     views: new Map(),    // a section's id → the view it shows
     playing: new Map(),  // a section's id → its autoplay: { timer, on, ended } (step 43)
+    splits: new Map(),   // a grid split's bar → the share the reader gave the part before it (step 45)
     folds: new Map(),    // an accordion's id → the set of its widgets the reader has open
     tabs: new Map(),     // a grid's tabs (layout id + node key) → the tab the reader chose
     view: null,          // the builder's: the view being edited, { section, view, width, height }
@@ -146,6 +147,7 @@
     if (pad) host.style.padding = pad;
     if (type === "ROW" || type === "COLUMN") host.style.gap = X.space(cfg.space);
     if (type === "GRID") return drawGrid(layout, layoutId, host, owner ? D.stripTags(owner.label || "") : "");
+    if (type === "FLOW") return drawFlow(layout, host);
     if (type === "ACCORDION") return drawAccordion(layout, host, owner);
     if (type === "FLEX_ROW") {
       host.style.gap = X.space(cfg.space);
@@ -178,6 +180,94 @@
     return host;
   }
 
+  /**
+   * A FLOW layout (ADR-361 §5.35 step 45), the page of 4,493 scrolling pages: its elements one under another in
+   * their order, `gutter` pixels apart, each as wide and as tall as its setting says; a floating one stays in its
+   * area of the screen as the page scrolls; one with a scroll-in effect arrives as it comes into sight, for a reader
+   * who has not asked for less motion. A screen group is not drawn yet.
+   */
+  function drawFlow(layout, host) {
+    const st = isObj(layout.setting) ? layout.setting : {};
+    const gutter = Number(st.gutter);
+    host.style.rowGap = Number.isFinite(gutter) && gutter >= 0 ? `${Math.min(gutter, 400)}px` : "0px";
+    const pad = X.padding(isObj(st.style) ? st.style.padding : null);
+    if (pad) host.style.padding = pad;
+    const arriving = [];
+    for (const el of X.elements(layout)) {
+      const section = el.type === "SECTION" && el.sectionId ? String(el.sectionId) : null;
+      if (!el.widgetId && !section) continue;
+      const cell = document.createElement("div");
+      cell.className = "xbCell xbFlowItem";
+      cell.dataset.key = el.key;
+      const float = X.flowFloat(el);
+      if (float) {
+        cell.classList.add("floating");
+        styleOf(cell, { ...float, width: X.length(el.setting && el.setting.width) || X.length(el.bbox && el.bbox.width) || null, height: X.length(el.bbox && el.bbox.height) || null });
+      } else styleOf(cell, X.flowItemStyle(el));
+      cell.appendChild(section ? drawSection(section) : drawWidget(el.widgetId));
+      const fx = state.designing ? "" : X.flowScrollIn(el);
+      if (fx && !float && !calmReader()) { cell.classList.add("xbScrollIn", `xbIn-${fx}`); arriving.push(cell); }
+      host.appendChild(cell);
+    }
+    if (arriving.length && typeof window.IntersectionObserver === "function") {
+      const seen = new IntersectionObserver(entries => {
+        for (const e of entries) if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); }
+      }, { threshold: 0.15 });
+      for (const c of arriving) seen.observe(c);
+    } else for (const c of arriving) c.classList.add("seen");
+    return host;
+  }
+
+  /**
+   * A bar between two parts of a GRID split the reader may move (step 45, `resizable`, 248 grids): dragged, or with
+   * the focus on it the arrow keys move it five in a hundred at a time, Home and End to its ends — the ARIA window
+   * splitter. The parts keep the share the reader gave them while the page is open.
+   */
+  function splitBar(box, before, after, down, memo, name) {
+    const bar = document.createElement("div");
+    bar.className = "xbSplitBar";
+    bar.tabIndex = 0;
+    bar.setAttribute("role", "separator");
+    bar.setAttribute("aria-orientation", down ? "horizontal" : "vertical");
+    bar.setAttribute("aria-valuemin", "10");
+    bar.setAttribute("aria-valuemax", "90");
+    bar.setAttribute("aria-label", t("Size of the parts of “{0}”", name || t("Grid")));
+    const grow = el => Number(el.style.flexGrow) || 1;
+    const share = () => grow(before) / (grow(before) + grow(after));
+    const set = f => {
+      const sum = grow(before) + grow(after);
+      const k = Math.min(0.9, Math.max(0.1, f));
+      before.style.flexGrow = String(sum * k);
+      after.style.flexGrow = String(sum * (1 - k));
+      bar.setAttribute("aria-valuenow", String(Math.round(k * 100)));
+      state.splits.set(memo, k);
+    };
+    const kept = state.splits.get(memo);
+    if (Number.isFinite(kept)) set(kept); else bar.setAttribute("aria-valuenow", String(Math.round(share() * 100)));
+    bar.addEventListener("keydown", e => {
+      const rtl = !down && getComputedStyle(box).direction === "rtl";
+      const by = { ArrowRight: rtl ? -0.05 : 0.05, ArrowLeft: rtl ? 0.05 : -0.05, ArrowDown: 0.05, ArrowUp: -0.05 }[e.key];
+      if (by !== undefined && (down ? /Up|Down/.test(e.key) : /Left|Right/.test(e.key))) { e.preventDefault(); set(share() + by); return; }
+      if (e.key === "Home") { e.preventDefault(); set(0.1); } else if (e.key === "End") { e.preventDefault(); set(0.9); }
+    });
+    bar.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      const a = before.getBoundingClientRect(), z = after.getBoundingClientRect();
+      const rtl = !down && getComputedStyle(box).direction === "rtl";
+      const move = ev => {
+        const f = down ? (ev.clientY - a.top) / (z.bottom - a.top) : rtl ? (a.right - ev.clientX) / (a.right - z.left) : (ev.clientX - a.left) / (z.right - a.left);
+        set(f);
+      };
+      const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up); window.dispatchEvent(new Event("resize")); };
+      bar.addEventListener("pointermove", move);
+      bar.addEventListener("pointerup", up);
+      bar.addEventListener("pointercancel", up);
+    });
+    return bar;
+  }
+
   /** A cell holding a widget or a section; an empty one holds nothing, and says so only to the builder. */
   function gridLeaf(node) {
     const cell = document.createElement("div");
@@ -201,8 +291,8 @@
 
   /**
    * A GRID layout (ADR-361 §5.21, format §4.1): splits share their side by `bbox.width`, `splitSize` apart in
-   * `splitColor`; tabs are a tab list over one panel at a time, opening on `activeTab`. Dragging a split is not
-   * offered — `resizable` is kept as it came.
+   * `splitColor`; tabs are a tab list over one panel at a time, opening on `activeTab`. A grid whose `resizable` is
+   * true (248 grids) has a bar between its parts that the reader moves (step 45).
    */
   function drawGrid(layout, layoutId, host, name = "") {
     const s = layout.setting || {};
@@ -217,11 +307,17 @@
       box.style.gap = gap;
       if (line) box.style.background = line;
       const total = n.children.reduce((a, c) => a + (c.share || 0), 0) || n.children.length;
-      for (const c of n.children) {
+      const movable = s.resizable === true && !state.designing && n.children.length > 1;
+      let last = null;
+      n.children.forEach((c, i) => {
         const part = node(c);
         part.style.flex = `${(c.share || total / n.children.length) / total} 1 0`;
+        // A bar the reader moves stands where the split line is (step 45), as wide as the line or wider.
+        if (movable && last) box.appendChild(splitBar(box, last, part, n.kind === "down", `${layoutId}#${n.key}#${i}`, name));
         box.appendChild(part);
-      }
+        last = part;
+      });
+      if (movable) { box.classList.add("movable"); box.style.setProperty("--xb-split", gap); box.style.gap = "0px"; }
       return box;
     };
     if (tree) host.appendChild(node(tree));
@@ -347,11 +443,15 @@
       btn.id = `${base}-h${i}`;
       btn.setAttribute("aria-controls", `${base}-p${i}`);
       if (c.header && c.header.togglePosition === "left") btn.classList.add("lead");
+      accLook(btn, head, c.header);
       // Every panel is open while designing, so a heading opens nothing then, and says so (eighth ux review).
       // Every panel is open while designing, so a heading is no stop on the way (ninth ux review, 2.4.3).
       if (state.designing) { head.inert = true; btn.title = t("Every panel is open while you design."); }
       const w = state.model.widgets[wid];
-      btn.innerHTML = `<span class="xbAccName" translate="no">${h((w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : wid))}</span>`
+      // The widget's icon before its name where the header says so (step 45, 1,001 of 3,204).
+      const hd = isObj(c.header) ? c.header : {};
+      const icon = hd.showWidgetIcon === true && w ? `<svg class="xbAccIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"${Number(hd.widgetIconSize) >= 10 && Number(hd.widgetIconSize) <= 48 ? ` width="${Number(hd.widgetIconSize)}" height="${Number(hd.widgetIconSize)}"` : ""}>${X.iconOf(X.kindOf(w.uri))}</svg>` : "";
+      btn.innerHTML = `${icon}<span class="xbAccName" translate="no">${h((w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : wid))}</span>`
         + `<svg class="xbAccMark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>`;
       head.appendChild(btn);
       const panel = document.createElement("div");
@@ -365,6 +465,8 @@
       if (panelPad) panel.style.padding = panelPad;
       const bg = colour(c.panel && c.panel.backgroundColor);
       if (bg) panel.style.background = bg;
+      const ink = colour(c.panel && c.panel.textColor);
+      if (ink) panel.style.color = ink;
       panel.appendChild(drawWidget(wid));
       item.append(head, panel);
       host.appendChild(item);
@@ -386,6 +488,36 @@
     });
     sync();
     return host;
+  }
+
+  /**
+   * An accordion header's own look (step 45, every one of the corpus's 3,204 carries it): its colour closed and open
+   * (`collapsedColor`, `expandedColor`), its text's colour, weight and size, its corners, its padding, the lines above
+   * and below it, and the colour of its widget's icon. Given to CSS as variables, so the open colour follows
+   * `aria-expanded` and forced colours still win.
+   */
+  function accLook(btn, head, hd) {
+    if (!isObj(hd)) return;
+    const set = (k, v) => { if (v) btn.style.setProperty(k, v); };
+    set("--xb-acc-bg", colour(hd.collapsedColor));
+    set("--xb-acc-bg-open", colour(hd.expandedColor) || colour(hd.collapsedColor));
+    const ts = isObj(hd.textStyle) ? hd.textStyle : {};
+    set("--xb-acc-ink", colour(ts.color));
+    if (ts.bold === true) btn.style.fontWeight = "600"; else if (ts.bold === false) btn.style.fontWeight = "400";
+    const size = X.length(ts.size);
+    if (size && /px$/.test(size) && parseFloat(size) >= 10 && parseFloat(size) <= 40) btn.style.fontSize = size;
+    set("--xb-acc-icon", colour(hd.widgetIconColor));
+    const pad = X.padding(hd.padding);
+    if (pad) btn.style.padding = pad;
+    const r = X.padding(hd.borderRadius);
+    if (r) { btn.style.borderRadius = r; head.style.borderRadius = r; }
+    const line = b => {
+      if (!isObj(b)) return "";
+      const w = X.length(b.width);
+      return w && w !== "0px" ? `${w} ${["solid", "dashed", "dotted", "double"].includes(b.type) ? b.type : "solid"} ${colour(b.color) || "var(--light-500)"}` : "";
+    };
+    if (line(hd.borderTop)) head.style.borderTop = line(hd.borderTop);
+    if (line(hd.borderBottom)) head.style.borderBottom = line(hd.borderBottom);
   }
 
   /** A FIXED layout read top to bottom at full width, for a phone the page has no layout for (X.stacked). */
