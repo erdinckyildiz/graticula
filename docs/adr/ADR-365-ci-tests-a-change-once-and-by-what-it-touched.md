@@ -86,6 +86,9 @@ A fourth cost was in every run. Each test job waited for `build and audit` (5.7 
    - **INFERRED (b):** the scheduled workflows (`security.yml`, `cite.yml`, `spec-drift.yml`) are not branch testing.
      They watch what changes outside the repository: advisories, the OGC suite, the specification. So they stay.
    - **INFERRED (c):** a ux review of a changed screen is a design review, not a test run, and is not affected.
+   - **(a)–(c) confirmed by the owner 2026-12-23, all as written** (*"kalsın"*). The same day the owner also narrowed
+     ux reviews (*"geç"*): one review per finished piece of work, another round only for a critical or major finding,
+     every new screen reviewed, and a small change to an existing screen not sent to review.
 
 ## 6. Consequences
 
