@@ -273,7 +273,10 @@
       const off = down ? e.clientY - (b.top + b.height / 2) : e.clientX - (b.left + b.width / 2);
       const move = ev => {
         const x = ev.clientX - (down ? 0 : off), y = ev.clientY - (down ? off : 0);
-        const f = down ? (y - a.top) / (z.bottom - a.top) : rtl ? (a.right - x) / (a.right - z.left) : (x - a.left) / (z.right - a.left);
+        // The parts share what the bar leaves, so the bar's centre is mapped over that span, not over the bar too:
+        // otherwise it jumps a few pixels at its ends (ux round 26, F26-1).
+        const f = down ? (y - b.height / 2 - a.top) / (z.bottom - a.top - b.height)
+          : rtl ? (a.right - x - b.width / 2) / (a.right - z.left - b.width) : (x - b.width / 2 - a.left) / (z.right - a.left - b.width);
         set(f);
       };
       const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up); window.dispatchEvent(new Event("resize")); };
@@ -8761,7 +8764,7 @@
       + `<span class="xbSr" id="${h(panel.id)}-grip">${h(t("Arrow keys make it wider, narrower, taller or shorter."))}</span>`;
     const rtl = () => getComputedStyle(panel).direction === "rtl";
     let first = null;
-    const set = (w, hgt) => {
+    const set = (w, hgt, dw, dh) => {
       const vw = window.innerWidth, vh = window.innerHeight, r = panel.getBoundingClientRect();
       if (!first) first = [r.width, r.height];
       const room = rtl() ? r.right - 8 : vw - r.left - 8;
@@ -8774,11 +8777,17 @@
       if (rtl()) Object.assign(panel.style, { left: `${r.right - width}px`, right: "auto" });
       // What it measures, not what was asked: a panel has a least height of its own (ux round 24, C-2).
       const now = panel.getBoundingClientRect();
-      return [Math.round(now.width), Math.round(now.height), width <= 200 || height <= least, w > room + 0.5 || hgt > vh - r.top - 8.5];
+      // A limit is said for the side that was asked to move: with the list open the panel sits at its least
+      // height, and a wider panel is not "the smallest it can be" (ux round 26, C26-1). Without a step (Original
+      // size), a limit is said only where the size asked for was cut.
+      const step = dw !== undefined;
+      const small = step ? (dw < 0 && width <= 200) || (dh < 0 && height <= least) : w < 199.5 || hgt < least - 0.5;
+      const large = step ? (dw > 0 && w > room + 0.5) || (dh > 0 && hgt > vh - r.top - 8.5) : w > room + 0.5 || hgt > vh - r.top - 8.5;
+      return [Math.round(now.width), Math.round(now.height), small, large];
     };
     const say = ([w2, h2, least, most]) => heard(t(least ? "{0} by {1} pixels, the smallest it can be."
       : most ? "{0} by {1} pixels, the largest it can be here." : "{0} by {1} pixels.", w2, h2));
-    const by = (dw, dh) => { const r = panel.getBoundingClientRect(); say(set(r.width + dw, r.height + dh)); };
+    const by = (dw, dh) => { const r = panel.getBoundingClientRect(); say(set(r.width + dw, r.height + dh, dw, dh)); };
     g.addEventListener("keydown", e => {
       const grow = rtl() ? -20 : 20;
       const step = { ArrowRight: [grow, 0], ArrowLeft: [-grow, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key];

@@ -2089,6 +2089,17 @@ read in §4, and grows as each widget is built.
     Sections:
     - A hold that ends gives the view its full time.
 
+    **UX review 26, 2026-12-23, over round 25's changes.** One reviewer. Cards, windows, the builder's refusal,
+    the split bar and sections were accepted. One major defect and one minor defect remained, and both are fixed:
+    - Controller (major): with the size list open, every Wider and Narrower was announced as "the smallest it can
+      be". The list grows the panel to its least height, and that height limit was reported for a change of
+      width. Each limit is now said only for the side that was asked to move. Original size says a limit only
+      where the size it asks for was cut.
+    - Split bar (minor): the bar moved about 2.4 pixels for a half-pixel drag at its ends. The bar's centre is now
+      mapped over the span the parts share, not over the bar as well.
+
+    Not done: the panel's body is 47 pixels rather than 48 just after the list opens. This is cosmetic.
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
