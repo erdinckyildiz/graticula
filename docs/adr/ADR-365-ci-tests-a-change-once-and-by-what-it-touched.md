@@ -111,5 +111,5 @@ None recorded.
    - a full dispatch runs everything;
    - the push of a release commit after a full run runs only `what changed` and `registers`.
 
-   **OPEN.**
+   **PARTLY DISCHARGED 2026-12-23.** The first runs after the change: 51361592144 (f8567fd6) and 51365545594 (eb34cb3a). Both ran everything, because the workflow itself had changed, and every test job started with the build. They took 12.4 and 14.1 minutes, against an 18-minute median before; the longest jobs were `conformance (suites)` at 11.8 and `datastore` at 13.4. The first failed in `datastore` on a product race: a backup still being written was listed. That race is fixed in eb34cb3a. Still to see: a `web` dispatch, and a release push that runs only the registers.
 2. **The mark is checked against a miss.** This stays open until either five full runs after `web` runs have passed with no failure in an unmarked class, or the trigger in §9 fires. **OPEN.**
