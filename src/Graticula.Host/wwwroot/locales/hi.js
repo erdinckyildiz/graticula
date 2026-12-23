@@ -2458,6 +2458,7 @@
 "Errors and above": "त्रुटियाँ और उससे ऊपर",
 "Escape": "Escape",
 "Esri JSON": "Esri JSON",
+"Esri's Experience Builder Developer Edition draws it, and can be used with this server": "Esri का Experience Builder Developer Edition इसे बनाता है, और इस सर्वर के साथ उपयोग किया जा सकता है",
 "Estimate": "अनुमान लगाएँ",
 "Estimate size": "आकार का अनुमान लगाएँ",
 "Estonian": "एस्टोनियाई",

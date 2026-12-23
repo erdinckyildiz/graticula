@@ -1225,7 +1225,8 @@
   .xbBox strong { font-size: 13px; }
   /* A box too small for its sentence keeps its name. */
   .xbUnknown { container-type: size; }
-  @container (max-height: 64px) { .xbBox span { display: none; } .xbBox { padding: 2px 6px; } .xbBox strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  .xbBoxRoad { font-size: 12px; color: var(--primary-700, var(--primary)); }
+  @container (max-height: 64px) { .xbBox span, .xbBox .xbBoxRoad { display: none; } .xbBox { padding: 2px 6px; } .xbBox strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
   .xbBox a { color: var(--primary-700); }
 
   #xbSays { position: fixed; z-index: 50; inset-block-end: 12px; inset-inline-start: 50%; translate: -50% 0; margin: 0; padding: 8px 14px;

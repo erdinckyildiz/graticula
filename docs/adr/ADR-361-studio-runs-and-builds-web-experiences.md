@@ -142,7 +142,8 @@ read in §4, and grows as each widget is built.
    third gallery beside Forms and Dashboards (*My experiences*, *Shared with me*, *New experience*), whose cards open the
    runtime and the builder. New item has an *Experience* tile, and an experience's item page has *Open experience* and,
    for someone who may edit it, *Edit experience*. The deployment page (ADR-321) is reached from `docs/deployment.md`
-   §9; the builder does not link to it yet (§8).
+   §9; ~~the builder does not link to it yet (§8)~~ *(it does since 2026-12-23, §5.35 step 48: from a widget drawn as a
+   box, to someone who may change the experience)*.
 10. **Choosing in one widget changes another.** *(Added 2026-12-16.)* A table, list or chart's selection is written as
     the format writes it — one `DATA_RECORDS_SELECTION_CHANGE` message of that widget in `messageConfigs`, with one
     action per target (format §6) — and the runtime reads it into the dashboard runtime's own `selectionChanged` events,
@@ -1958,6 +1959,16 @@ read in §4, and grows as each widget is built.
     The measured page holds few kinds of widget, so this says nothing about findings inside the others: those are
     each widget's own, and a run over a page holding every kind is still owed.
 
+    **Step 48, built 2026-12-23 — the road to a widget this runtime does not draw.** §5.7 keeps ADR-321 as that road,
+    and nothing pointed to it. A widget drawn as its box (§5.4) now says, to someone who may change the experience,
+    that Esri's Experience Builder Developer Edition draws it and can be used with this server, linking to
+    deployment.md §9 in a new tab, as the console links to that guide's other sections. It says *can be used with
+    this server* and not *edit it there*, because an experience the Developer Edition publishes is kept on its own
+    server (ADR-321 §5.4), so it does not open this item. A reader who may not change the experience is not sent to
+    a builder; the box drawn on the builder's canvas carries no link, the canvas's widgets being chosen rather than
+    followed, and the widget's settings carry it instead. A box waiting for a map or a layer, or one that failed,
+    has none: the Developer Edition is not the answer to either.
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
@@ -2228,8 +2239,8 @@ is held at runtime on the server, and no migration.
   each was reached.
 - The builder's first version (§5.3): ~~moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
-  a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
-  a new decision.
+  ~~a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built~~ *(built 2026-12-23, §5.35
+  step 48)*. It is a step of condition 4, not a new decision.
 - ~~INFERRED (kkk) and (lll) (§5.35, the Date Filter's calendar) and (mmm) (§5.35, the Feature Report's templates), for
   the owner's confirmation.~~ **Confirmed by the owner 2026-12-22, all as written** (*"tamam"*), in answer to the
   night's report, which asked for the three by letter and said what each decides; the reply after it said the answer

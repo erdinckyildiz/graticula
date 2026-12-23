@@ -1028,8 +1028,13 @@
       : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
       : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
+    // To someone who may change the experience, a widget Studio does not draw names the road to one that does:
+    // Esri's Developer Edition against this server (ADR-321, step 48). A reader is not sent to a builder.
+    const road = !why && !waiting && state.manages && !state.designing
+      ? `<a class="xbBoxRoad" href="${h(X.DEVELOPER_EDITION_GUIDE)}" target="_blank" rel="noopener">${h(t("Esri's Experience Builder Developer Edition draws it, and can be used with this server"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a>`
+      : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
-      + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
+      + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span>${road}</div>`;
     return frame;
   }
 

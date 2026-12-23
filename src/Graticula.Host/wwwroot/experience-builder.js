@@ -2665,7 +2665,8 @@
     } else if (kind === "layout/fixed") {
       body += `<p class="xbHint">${h(t("A panel whose widgets are placed freely, as on the page."))}</p>`;
     } else {
-      if (!heldSlots(w).length) body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
+      if (!heldSlots(w).length) body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`
+        + `<p class="xbHint"><a href="${h(X.DEVELOPER_EDITION_GUIDE)}" target="_blank" rel="noopener">${h(t("Esri's Experience Builder Developer Edition draws it, and can be used with this server"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a></p>`;
     }
     // Nothing is chosen in a Feature Info: it pages (fourth ux review).
     if (READS_LAYER.has(kind) && kind !== "arcgis/feature-info") body += actionsSettings(w);
