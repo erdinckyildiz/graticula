@@ -191,7 +191,7 @@ read in §4, and grows as each widget is built.
     to what opened it; the first window that opens with the experience opens once a visit. The Menu widget lists the
     pages a menu lists, the one shown marked current. Two shapes are Studio's own: the menu's `type` *(INFERRED (p): every
     menu is drawn as a row of links; the one template menu was a drawer)* and a window's `label` *(INFERRED (q): no window
-    read had a name)*. **Not done:** views and sections, a page in a folder of `pageStructure`, anchoring a window from the
+    read had a name)*. **Not done:** views and sections, ~~a page in a folder of `pageStructure`~~ *(built 2026-12-23, §5.35 step 41)*, anchoring a window from the
     builder, a window's position other than the middle, its `MEDIUM` and `SMALL` sizes, *confirm before closing*, and an
     image or text that opens a window.
 14. **Medium screens and phones.** *(Added 2026-12-16.)* The builder's bar chooses the size edited — *Large*, *Medium*,
@@ -1805,6 +1805,30 @@ read in §4, and grows as each widget is built.
     where it showed nought. **Still not done:** a Directions barrier far from the street network can change the
     route without being counted, Conversion's C2 and C4, and the page-level landmark findings axe reports on every
     experience.
+
+    **Section 3 of the comparison, from 2026-12-23** — the builder's and the page's own gaps, the owner's *"3'ü de
+    bitir"*. Measured first against 9,226 experiences (the public corpus and the QA items), as the widget steps were.
+
+    **Step 41, built 2026-12-23 — folders, link pages and the menu's two levels.** `pageStructure` lists each top-level
+    page or folder with the pages under it as ids (all 1,916 in the corpus; an older nested shape is read too). A
+    **folder** (`type: FOLDER`, 122) has no layout: a menu shows it as a heading for its pages, and an address naming
+    it shows its first page. A **link page** (`LINK`, 657) opens its `linkUrl` — a web address or `mailto:` only;
+    `#`, which 57 carry as a placeholder, is its name and no link — in a new tab unless `openTarget` is `_self` or
+    `_top`. Neither is ever the home page. The **Menu** draws its `type` and `vertical`: a row, a column, or a
+    **drawer** (`drawer`, 1,839 of 6,377 — *INFERRED (p)* is superseded) whose button opens the pages in a modal
+    panel at the side `anchor` names, a side of the screen and not of the reading direction. Pages under a folder or
+    a page drop down under a row and fold open in a column, or are always shown where `submenuMode` is `static` (337).
+    A folder is a button that shows its pages; a page with pages under it keeps its own link and gets a second button
+    beside it, named for the pages it shows. The drop-down closes on Escape, giving the focus back, on a click
+    elsewhere, and when the focus leaves the menu; a column opens the entry holding the page shown. `menuStyle`
+    `pills` fills the page shown in; the others underline it. In the builder, Insert lists the pages as the menu
+    has them; *Add a folder* and *Add a link* sit beside *Add a page*; a page's settings put it at the top or under a
+    top-level page or folder, and *Move earlier* and *Move later* order it without a drag. A page with pages under
+    it stays at the top, as a menu has two levels. A link's address is checked as it is written. A widget dropped on
+    a folder is refused and said. The Menu's own settings choose a row, a column or a drawer, how pages under others
+    show, and the side a drawer opens from. **INFERRED (iiiii):** removing a folder, or a page with pages under it,
+    moves those pages up to where it was rather than removing them; Portal's builder was not watched doing either.
+    **Not done:** a menu's `variant` colours, its icons, and `paper`.
 
 ## 6. Consequences
 

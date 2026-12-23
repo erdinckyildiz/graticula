@@ -118,6 +118,10 @@ body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size
 .xbTargets button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .xbTargets button:focus-visible, .xbAddTarget:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .xbHome { color: var(--muted); font-weight: 400; font-size: 12px; }
+/* The pages under a folder or a page, a level in (ADR-361 §5.35 step 41). */
+.xbTargets.xbTargetsUnder { margin: 2px 0 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--rule-strong); }
+.xbAddTargets { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 8px; }
+.xbAddTargets .xbAddTarget { margin: 0; }
 .xbAddTarget { min-height: 28px; padding: 4px 10px; margin-block-end: 8px; border: 1px solid var(--control-edge); border-radius: 4px;
   background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 #xbOutline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

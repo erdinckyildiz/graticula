@@ -194,7 +194,7 @@
       case "common/navigator": return JSON.parse('{"data":{"type":"AUTO","section":"","views":[]},"display":{"advanced":false,"vertical":false,'
         + '"type":"nav","navStyle":"default","standard":{"scrollable":true,"textAlign":"center","gap":"0px","showText":true,"showIcon":false,"iconPosition":"start"}}}');
       // A menu across the page; the templates' only one was a drawer (format §5.5, INFERRED (p)).
-      case "common/menu": return { type: "horizontal" };
+      case "common/menu": return { type: "nav", vertical: false, menuStyle: "default", standard: { submenuMode: "dropdown" } };
       // The Select widget's defaults as the templates write them (format §5.4).
       case "common/select": return JSON.parse('{"useMap":true,"dataAttributeInfo":{"allowGenerated":false,"dataSourceItems":[]},"mapInfo":{},'
         + '"interactiveTools":{"tools":["rectangle"],"partiallyWithin":true},"spatialSelection":{"enable":false,"useDataSources":[],'
@@ -383,6 +383,11 @@
     const offer = offered && S.band ? { ...offered, h: 80 } : offered;
     const layoutId = pageLayoutId();
     const layout = layoutId && raw().layouts[layoutId];
+    if (offer && !layout && !S.window && !S.view && !S.held && !S.band && !X.isDrawnPage(X.read(raw()), S.page)) {
+      // A folder or a link has nowhere to put a widget (ADR-361 §5.35 step 41): said, rather than nothing happening.
+      tell(t("A folder or a link has no page to put a widget on. Choose a page first."), true);
+      return;
+    }
     if (!offer || !layout) return;
     snapshot();
     if (kind === "placeholder") {
@@ -720,7 +725,9 @@
         `<button type="button" class="xbTile" data-kind="${h(i.kind)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i.icon]}</svg><span>${h(t(i.name))}</span></button>`).join("")}</div>`).join("")
       // The pages and windows, each edited here in turn (ADR-361 §5.13).
       + `<h3 id="xbPagesHead">Pages</h3><ul id="xbPages" class="xbTargets" aria-labelledby="xbPagesHead"></ul>`
-      + `<button type="button" id="xbAddPage" class="xbAddTarget">${h(t("Add a page"))}</button>`
+      + `<div class="xbAddTargets"><button type="button" id="xbAddPage" class="xbAddTarget">${h(t("Add a page"))}</button>`
+      + `<button type="button" id="xbAddFolder" class="xbAddTarget">${h(t("Add a folder"))}</button>`
+      + `<button type="button" id="xbAddLink" class="xbAddTarget">${h(t("Add a link"))}</button></div>`
       + `<h3 id="xbWindowsHead">Pop-up windows</h3><ul id="xbWindows" class="xbTargets" aria-labelledby="xbWindowsHead"></ul>`
       + `<button type="button" id="xbAddWindow" class="xbAddTarget">${h(t("Add a window"))}</button>`
       // Every widget on the page, in drawing order: the way to one hidden under another (ux review, 2026-12-16).
@@ -773,6 +780,8 @@
       const target = e.target.closest("[data-target-page], [data-target-window]");
       if (target) { editTarget(target.dataset.targetPage || null, target.dataset.targetWindow || null); return; }
       if (e.target.closest("#xbAddPage")) { addTarget("page"); return; }
+      if (e.target.closest("#xbAddFolder")) { addTarget("folder"); return; }
+      if (e.target.closest("#xbAddLink")) { addTarget("link"); return; }
       if (e.target.closest("#xbAddWindow")) { addTarget("window"); return; }
       const listed = e.target.closest("[data-outline]");
       if (listed) { choose(listed.dataset.outline); focusShield(listed.dataset.outline); return; }
@@ -1102,7 +1111,10 @@
   function drawTargets() {
     const m = X.read(raw());
     const had = document.activeElement && document.activeElement.dataset ? (document.activeElement.dataset.targetPage || document.activeElement.dataset.targetWindow) : null;
-    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && !S.view && !S.held && !S.band && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
+    // The pages as the menu has them (ADR-361 §5.35 step 41): a folder or a page, and the pages under it a level in.
+    const what = id => { const k = X.pageKind(m.pages[id]); return k === "FOLDER" ? ` <span class="xbHome">${h(authored("Folder"))}</span>` : k === "LINK" ? ` <span class="xbHome">${h(authored("Link"))}</span>` : ""; };
+    const entry = id => `<button type="button" data-target-page="${h(id)}"${!S.window && !S.view && !S.held && !S.band && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${what(id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button>`;
+    $("xbPages").innerHTML = m.pageTree.map(n => `<li>${entry(n.id)}${n.under.length ? `<ul class="xbTargets xbTargetsUnder">${n.under.map(u => `<li>${entry(u)}</li>`).join("")}</ul>` : ""}</li>`).join("");
     const windows = Object.values(m.dialogs).filter(isObject).sort((a, b) => (a.index || 0) - (b.index || 0));
     $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}"${S.window === d.id ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
       || `<li class="xbHint">${h(t("None yet. A window opens from a button, or when the experience starts."))}</li>`;
@@ -1169,7 +1181,8 @@
     drawSettings();
     const m = X.read(raw());
     const name = windowId ? D.stripTags((m.dialogs[windowId] || {}).label || "") || windowId : D.stripTags((m.pages[S.page] || {}).label || "") || S.page;
-    tell(windowId ? `Editing the window “${name}”.` : `Editing the page “${name}”.`);
+    const kind = windowId ? null : X.pageKind(m.pages[S.page]);
+    tell(windowId ? `Editing the window “${name}”.` : kind === "FOLDER" ? t("Editing the folder “{0}”.", name) : kind === "LINK" ? t("Editing the link “{0}”.", name) : `Editing the page “${name}”.`);
   }
 
   /**
@@ -1237,6 +1250,20 @@
       changed("", false);
       editTarget(id, null);
       tell(`The page “${raw().pages[id].label}” was added. Not saved yet.`);
+    } else if (kind === "folder") {
+      const n = Object.values(m.pages).filter(p => X.pageKind(p) === "FOLDER").length + 1;
+      const id = X.addFolder(raw(), `${authored("Folder")} ${n}`);
+      changed("", false);
+      editTarget(id, null);
+      tell(t("The folder “{0}” was added. Put pages under it from each page's settings. Not saved yet.", raw().pages[id].label));
+    } else if (kind === "link") {
+      const n = Object.values(m.pages).filter(p => X.pageKind(p) === "LINK").length + 1;
+      const id = X.addLinkPage(raw(), `${authored("Link")} ${n}`);
+      changed("", false);
+      editTarget(id, null);
+      tell(t("The link “{0}” was added. Write its address. Not saved yet.", raw().pages[id].label));
+      requestAnimationFrame(() => $("xbTgUrl")?.focus());
+      return;
     } else {
       const id = X.addDialog(raw(), `${authored("Window")} ${Object.keys(m.dialogs).length + 1}`);
       changed("", false);
@@ -1259,18 +1286,22 @@
       changed(`The window “${name}” was removed with what was in it. Undo brings it back. Not saved yet.`);
     } else {
       const m = X.read(raw());
-      if (m.pageOrder.length < 2) return;
       const p = raw().pages[S.page];
+      const kind = X.pageKind(p);
+      if (kind === "NORMAL" && m.pageOrder.filter(id => X.isDrawnPage(m, id)).length < 2) return;
+      const under = (m.pageTree.find(n => n.id === p.id) || { under: [] }).under.length;
       for (const lid of Object.values(isObject(p.layout) ? p.layout : {})) dropLayout(lid);
+      X.unlistPage(raw(), p.id);
       delete raw().pages[S.page];
       tidy();
-      const strip = list => (Array.isArray(list) ? list : []).filter(n => !(isObject(n) && Object.prototype.hasOwnProperty.call(n, p.id)))
-        .map(n => isObject(n) ? Object.fromEntries(Object.entries(n).map(([k, v]) => [k, strip(v)])) : n);
-      raw().pageStructure = strip(raw().pageStructure);
       const rest = X.read(raw());
-      if (p.isDefault && rest.pageOrder[0]) raw().pages[rest.pageOrder[0]].isDefault = true;
+      if (p.isDefault && rest.home) raw().pages[rest.home].isDefault = true;
       history.replaceState(null, "", `#mode=edit&page=${encodeURIComponent(X.read(raw()).home || "")}`);
-      changed(`The page “${D.stripTags(p.label || "") || p.id}” was removed with what was on it. Undo brings it back. Not saved yet.`);
+      const name = D.stripTags(p.label || "") || p.id;
+      changed(kind === "FOLDER" ? (under ? t("The folder “{0}” was removed; its pages are now at the top of the menu. Undo brings it back. Not saved yet.", name) : t("The folder “{0}” was removed. Undo brings it back. Not saved yet.", name))
+        : kind === "LINK" ? t("The link “{0}” was removed. Undo brings it back. Not saved yet.", name)
+        : under ? t("The page “{0}” was removed with what was on it; the pages under it are now at the top of the menu. Undo brings it back. Not saved yet.", name)
+        : `The page “${name}” was removed with what was on it. Undo brings it back. Not saved yet.`);
     }
     drawSettings();
     requestAnimationFrame(() => (document.querySelector('#xbPages [aria-current="true"]') || $("xbAddPage"))?.focus());
@@ -1345,16 +1376,51 @@
     const pid = S.page || m.home;
     const p = m.pages[pid];
     if (!p) return `<h2>${h(t("Settings"))}</h2>`;
-    const only = m.pageOrder.length < 2;
+    const kind = X.pageKind(p);
+    if (kind !== "NORMAL") {
+      const addr = String(p.linkUrl || "");
+      return `<h2>${h(t(kind === "FOLDER" ? "Folder" : "Link"))}</h2>`
+        + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(p.label || "")}" translate="no">`)
+        + (kind === "LINK"
+          ? field("xbTgUrl", "Address", `<input id="xbTgUrl" type="url" inputmode="url" spellcheck="false" autocomplete="off" value="${h(addr)}" dir="ltr"${addr && !X.linkAddress(p) ? ' aria-invalid="true"' : ""}>`, "A web address starting https:// or http://, or mailto: and an email address.")
+            + (addr && !X.linkAddress(p) ? `<p class="xbFieldError" id="xbTgUrl-why">${h(t("This is not an address a link can open; the menu shows the name without a link."))}</p>` : "")
+            + `<label class="xbCheck"><input id="xbTgNewTab" type="checkbox"${X.opensNewTab(p) ? " checked" : ""}> ${h(t("Opens in a new tab"))}</label>`
+          : `<p class="xbHint">${h(t(m.pageTree.find(n => n.id === pid)?.under.length ? "A folder shows its pages in a menu and opens on the first of them." : "A folder shows its pages in a menu. Put a page under it from that page's settings."))}</p>`)
+        + `<label class="xbCheck"><input id="xbTgMenu" type="checkbox"${p.isVisible !== false ? " checked" : ""}> ${h(t("Listed in a menu"))}</label>`
+        + placeSettings(m, pid)
+        + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger">${h(t(kind === "FOLDER" ? "Remove this folder" : "Remove this link"))}</button></div>`;
+    }
+    const only = m.pageOrder.filter(id => X.isDrawnPage(m, id)).length < 2;
     return `<h2>${h(t("Page"))}</h2>`
       + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(p.label || "")}" translate="no">`)
       + `<label class="xbCheck"><input id="xbTgHome" type="checkbox"${pid === m.home ? [" checked", " disabled"].join("") : ""}> ${h(t("The page the experience opens on"))}</label>`
       + `<label class="xbCheck"><input id="xbTgMenu" type="checkbox"${p.isVisible !== false ? " checked" : ""}> ${h(t("Listed in a menu"))}</label>`
+      + placeSettings(m, pid)
       + sizeSettings(p)
       + bandSettings(p, m)
       + `<p class="xbHint">${h(t("Choose a widget on the page to set it."))}</p>`
       + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger"${only ? [" disabled", ' aria-describedby="xbTgOnly"'].join("") : ""}>${h(t("Remove this page"))}</button></div>`
       + (only ? `<p class="xbHint" id="xbTgOnly">${h(t("An experience keeps at least one page."))}</p>` : "");
+  }
+
+  /**
+   * Where a page, a folder or a link is in the menu (ADR-361 §5.35 step 41): at the top or under a top-level page or
+   * folder, and earlier or later among those beside it — buttons, so the order changes without a drag. A page with
+   * pages under it stays at the top: the menu has two levels.
+   */
+  function placeSettings(m, pid) {
+    const node = m.pageTree.find(n => n.id === pid);
+    const parent = X.parentPage(m, pid);
+    const holds = !!(node && node.under.length);
+    const homes = m.pageTree.filter(n => n.id !== pid && X.pageKind(m.pages[n.id]) !== "LINK");
+    const siblings = parent ? m.pageTree.find(n => n.id === parent).under : m.pageTree.map(n => n.id);
+    const at = siblings.indexOf(pid);
+    const choices = [["", t("At the top of the menu")], ...homes.map(n => [n.id, t("Under “{0}”", D.stripTags(m.pages[n.id].label || "") || n.id)])];
+    return `<fieldset class="xbWhen"><legend>${h(t("Place in the menu"))}</legend>`
+      + field("xbTgUnder", "Placed", `<select id="xbTgUnder"${holds ? [" disabled", ' aria-describedby="xbTgUnderWhy"'].join("") : ""}>${options(choices, parent || "")}</select>`)
+      + (holds ? `<p class="xbHint" id="xbTgUnderWhy">${h(t("It has pages under it, so it stays at the top: a menu has two levels."))}</p>` : "")
+      + `<div class="xbActions"><button type="button" id="xbTgEarlier"${at <= 0 ? " disabled" : ""}>${h(t("Move earlier"))}</button>`
+      + `<button type="button" id="xbTgLater"${at < 0 || at >= siblings.length - 1 ? " disabled" : ""}>${h(t("Move later"))}</button></div></fieldset>`;
   }
 
   /** A colour as the colour field holds it, #rrggbb, or "" for one written another way (kept as it came). */
@@ -1690,7 +1756,39 @@
     } else {
       const p = raw().pages[S.page || X.read(raw()).home];
       if (!p) return;
+      const name = () => D.stripTags(p.label || "") || p.id;
       on("xbTgName", el => { p.label = el.value.trim() || p.id; });
+      $("xbTgUnder")?.addEventListener("change", e => {
+        snapshot();
+        const to = e.target.value || null;
+        if (!X.placePage(raw(), p.id, to)) { tell(t("“{0}” cannot go there.", name()), true); drawSettings(); return; }
+        const m2 = X.read(raw());
+        changed(to ? t("“{0}” is now under “{1}” in the menu. Not saved yet.", name(), D.stripTags(m2.pages[to].label || "") || to) : t("“{0}” is now at the top of the menu. Not saved yet.", name()));
+        drawSettings();
+        $("xbTgUnder")?.focus();
+      });
+      for (const [btn, by] of [["xbTgEarlier", -1], ["xbTgLater", 1]]) {
+        $(btn)?.addEventListener("click", () => {
+          snapshot();
+          if (!X.movePage(raw(), p.id, by)) return;
+          changed(by < 0 ? t("“{0}” moved earlier in the menu. Not saved yet.", name()) : t("“{0}” moved later in the menu. Not saved yet.", name()));
+          drawSettings();
+          // The button pressed keeps the focus; at an end, where it is disabled now, the other one takes it.
+          const back = $(btn);
+          (back && !back.disabled ? back : $(by < 0 ? "xbTgLater" : "xbTgEarlier"))?.focus();
+        });
+      }
+      $("xbTgUrl")?.addEventListener("change", e => {
+        snapshot();
+        p.linkUrl = e.target.value.trim();
+        const bad = !!p.linkUrl && !X.linkAddress(p);
+        changed(!p.linkUrl ? t("The link “{0}” has no address yet; the menu shows its name without a link. Not saved yet.", name())
+          : bad ? "" : t("The link “{0}” opens {1}. Not saved yet.", name(), p.linkUrl));
+        if (bad) tell(t("This is not an address a link can open; the menu shows the name without a link."), true);
+        drawSettings();
+        $("xbTgUrl")?.focus();
+      });
+      on("xbTgNewTab", el => { p.openTarget = el.checked ? "_blank" : "_self"; });
       on("xbTgHome", el => { if (el.checked) for (const x of Object.values(raw().pages)) if (isObject(x)) x.isDefault = x.id === p.id; });
       on("xbTgMenu", el => { p.isVisible = el.checked; });
       // Showing a header or footer there is none of makes it, empty; the page shows it from then on.
@@ -2094,10 +2192,21 @@
         + `<fieldset class="xbWhen"><legend>${h(t("Ways to share"))}</legend>`
         + X.SHARE_ITEMS.map(id => `<label class="xbCheck"><input type="checkbox" data-share-item="${h(id)}"${items.has(id) ? " checked" : ""}> ${["facebook", "twitter", "linkedin", "pinterest"].includes(id) ? `<span translate="no">${h(names[id])}</span>` : h(t(names[id]))}</label>`).join("")
         + `<p class="xbHint">${h(t("Facebook, X, LinkedIn and Pinterest open that site with this experience's address."))}</p></fieldset>`;
+    } else if (kind === "common/menu") {
+      // How the menu shows the pages (ADR-361 §5.35 step 41): a row, a column, or a button opening a side panel; and
+      // the pages under a folder or a page — dropped down under a row, folded or always open in a column.
+      const st = isObject(c.standard) ? c.standard : {};
+      const look = c.type === "drawer" ? "drawer" : c.vertical === true || /vertical/i.test(String(c.type || "")) ? "column" : "row";
+      const sub = st.submenuMode === "static" ? "static" : "foldable";
+      body += field("xbSetMenuLook", "Shown as", `<select id="xbSetMenuLook">${options([["row", t("A row of pages")], ["column", t("A column of pages")], ["drawer", t("A button that opens the pages at the side")]], look)}</select>`)
+        + (look === "row" ? `<p class="xbHint">${h(t("Pages under a folder or a page drop down under it."))}</p>`
+          : field("xbSetMenuSub", "Pages under a folder or a page", `<select id="xbSetMenuSub">${options([["foldable", t("Folded until opened")], ["static", t("Always shown")]], sub)}</select>`))
+        + (look === "drawer" ? field("xbSetMenuSide", "Opens from", `<select id="xbSetMenuSide">${options([["left", t("The left side")], ["right", t("The right side")]], st.anchor === "right" ? "right" : "left")}</select>`) : "")
+        + field("xbSetMenuStyle", "The page shown is marked", `<select id="xbSetMenuStyle">${options([["default", t("With a line under it")], ["pills", t("Filled in")]], String(c.menuStyle || "").toLowerCase() === "pills" ? "pills" : "default")}</select>`);
     } else if (kind === "common/login") {
       const f = c.functionConfig = isObject(c.functionConfig) ? c.functionConfig : {};
       const m = X.read(raw());
-      const pages = [["", t("The page the reader was on")], ...m.pageOrder.map(id => [id, t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)])];
+      const pages = [["", t("The page the reader was on")], ...m.pageOrder.filter(id => X.isDrawnPage(m, id)).map(id => [id, t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)])];
       const pageOf = l => (isObject(l) && l.linkType === "PAGE" ? l.value : "");
       body += field("xbSetLoginLook", "Shown as", `<select id="xbSetLoginLook">${options([["DEFAULT", t("An icon and its words")], ["ICON_ONLY", t("An icon only")]], f.quickStyleMode === "ICON_ONLY" ? "ICON_ONLY" : "DEFAULT")}</select>`)
         + field("xbSetLoginAfter", "After signing in, show", `<select id="xbSetLoginAfter">${options(pages, pageOf(f.afterLoginLinkParam))}</select>`)
@@ -2732,6 +2841,18 @@
           changed("");
         });
       }
+    } else if (kind === "common/menu") {
+      const st = () => (c.standard = isObject(c.standard) ? c.standard : {});
+      on("xbSetMenuLook", "change", el => {
+        c.type = el.value === "drawer" ? "drawer" : "nav";
+        c.vertical = el.value !== "row";
+        if (el.value === "row") st().submenuMode = "dropdown";
+        else if (st().submenuMode !== "static") st().submenuMode = "foldable";
+        drawSettings();
+      });
+      on("xbSetMenuSub", "change", el => { st().submenuMode = el.value; });
+      on("xbSetMenuSide", "change", el => { st().anchor = el.value; });
+      on("xbSetMenuStyle", "change", el => { c.menuStyle = el.value; });
     } else if (kind === "common/login") {
       const f = () => (c.functionConfig = isObject(c.functionConfig) ? c.functionConfig : {});
       const link = v => (v ? { linkType: "PAGE", value: v, openType: "_self" } : undefined);
@@ -3083,7 +3204,7 @@
     const now = lp.linkType === "WEB_ADDRESS" ? "url" : lp.linkType === "PAGE" ? opensValue("page", lp.value) : lp.linkType === "DIALOG" ? opensValue("window", lp.value)
       : lp.linkType === "VIEW" ? opensValue("view", lp.value) : "";
     return field("xbSetOpens", "When clicked, opens", `<select id="xbSetOpens">${options([["", t("Nothing")], ["url", t("A web address")],
-        ...m.pageOrder.map(id => [opensValue("page", id), t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)]),
+        ...m.pageOrder.filter(id => X.isDrawnPage(m, id)).map(id => [opensValue("page", id), t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)]),
         ...Object.values(m.dialogs).filter(isObject).map(d => [opensValue("window", d.id), t("The window “{0}”", D.stripTags(d.label || "") || d.id)]),
         // A view of a section on this page, written `"<page>,<view>"` (format §3.2).
         ...sectionsHere().flatMap(sid => sectionOf(sid).views.filter(v => isObject(raw().views[v])).map(v =>

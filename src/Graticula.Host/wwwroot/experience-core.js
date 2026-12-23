@@ -45,27 +45,38 @@
     const obj = k => (isObject(c[k]) ? c[k] : {});
     const pages = obj("pages");
     const pageIds = Object.keys(pages);
-    // `pageStructure` is `[{ "page_0": [ { "page_1": [] } ] }, …]`: a page and the pages under it, in menu order.
-    const ordered = [];
-    const walk = list => {
-      if (!Array.isArray(list)) return;
-      for (const p of list) {
+    // `pageStructure` is `[{ "page_0": ["page_1", "page_2"] }, …]`: a page or a folder and the pages under it, in menu
+    // order — the corpus writes those under as ids (all 1,916 of them), and an older shape nests `{ "page_1": [] }`.
+    // These are the menu's two levels (ADR-361 §5.35 step 41); a page nested deeper, which Portal's builder does not
+    // make, is listed under the top-level entry it is inside, and a page the structure forgets is listed last.
+    const tree = [];
+    const placed = new Set();
+    const under = list => {
+      const out = [];
+      const go = l => { if (!Array.isArray(l)) return; for (const p of l) { if (typeof p === "string") { if (pages[p] && !placed.has(p)) { placed.add(p); out.push(p); } continue; } if (!isObject(p)) continue; for (const [id, more] of Object.entries(p)) { if (pages[id] && !placed.has(id)) { placed.add(id); out.push(id); } go(more); } } };
+      go(list);
+      return out;
+    };
+    if (Array.isArray(c.pageStructure)) {
+      for (const p of c.pageStructure) {
         if (!isObject(p)) continue;
-        for (const [id, under] of Object.entries(p)) {
-          if (pages[id] && !ordered.includes(id)) ordered.push(id);
-          walk(under);
+        for (const [id, more] of Object.entries(p)) {
+          if (!pages[id] || placed.has(id)) continue;
+          placed.add(id);
+          tree.push({ id, under: under(more) });
         }
       }
-    };
-    walk(c.pageStructure);
-    for (const id of pageIds) if (!ordered.includes(id)) ordered.push(id);
-    const home = ordered.find(id => pages[id].isDefault) || ordered[0] || null;
+    }
+    for (const id of pageIds) if (!placed.has(id)) { placed.add(id); tree.push({ id, under: [] }); }
+    const order = tree.flatMap(n => [n.id, ...n.under]);
+    const drawn = id => pageKind(pages[id]) === "NORMAL";
+    const home = order.find(id => pages[id].isDefault && drawn(id)) || order.find(drawn) || null;
     return {
       raw: c,
       version: String(c.exbVersion || ""),
       mainSize: SIZES.includes(c.mainSizeMode) ? c.mainSizeMode : "LARGE",
       theme: String(c.theme || "themes/default/"),
-      pages, pageOrder: ordered, home,
+      pages, pageOrder: order, pageTree: tree, home,
       layouts: obj("layouts"), widgets: obj("widgets"), views: obj("views"), sections: obj("sections"),
       dataSources: obj("dataSources"), messageConfigs: obj("messageConfigs"), dialogs: obj("dialogs"),
       header: isObject(c.header) ? c.header : null,
@@ -75,6 +86,55 @@
 
   /** The pages a page menu lists, in their order: every page not hidden from it. */
   const visiblePages = model => model.pageOrder.filter(id => model.pages[id].isVisible !== false);
+
+  /**
+   * What a page is (format §3, ADR-361 §5.35 step 41): `NORMAL`, a page with a layout; `FOLDER`, a heading for the
+   * pages under it with nothing of its own to show (122 in the corpus); or `LINK`, an address (657).
+   */
+  function pageKind(p) {
+    const k = isObject(p) ? p.type : null;
+    return k === "FOLDER" || k === "LINK" ? k : "NORMAL";
+  }
+
+  /** Whether a page is drawn: a folder or a link has no layout to draw. */
+  const isDrawnPage = (model, id) => !!(model.pages[id] && pageKind(model.pages[id]) === "NORMAL");
+
+  /**
+   * The page an address naming this one shows: itself when it is drawn; a folder's first drawn page; else the home
+   * page — so a link to a folder, or one a folder replaced, still arrives somewhere.
+   */
+  function shownPage(model, id) {
+    if (isDrawnPage(model, id)) return id;
+    const node = model.pageTree.find(n => n.id === id);
+    const first = node ? node.under.find(u => isDrawnPage(model, u)) : null;
+    return first || model.home;
+  }
+
+  /**
+   * A link page's address, or null: web addresses and mail only — `#`, which 57 of the corpus's 657 carry as a
+   * placeholder, and any other scheme are no link.
+   */
+  function linkAddress(p) {
+    const s = isObject(p) ? String(p.linkUrl || "").trim() : "";
+    if (!/^(https?:\/\/|mailto:)/i.test(s)) return null;
+    try { return new URL(s.replace(/^(mailto:)\s+/i, "$1")).href; } catch { return null; }
+  }
+
+  /** Whether a link page opens in a new tab: `_blank` (362 of 601 that say), as Portal's builder writes by default. */
+  const opensNewTab = p => !isObject(p) || !["_self", "_top"].includes(p.openTarget);
+
+  /**
+   * The menu a reader sees (ADR-361 §5.35 step 41): the page tree with the hidden left out. A folder with nothing left
+   * under it is left out too, since it would open onto nothing.
+   */
+  function menuTree(model) {
+    const shown = id => model.pages[id] && model.pages[id].isVisible !== false;
+    return model.pageTree.filter(n => shown(n.id)).map(n => ({ id: n.id, under: n.under.filter(shown) }))
+      .filter(n => pageKind(model.pages[n.id]) !== "FOLDER" || n.under.length);
+  }
+
+  /** The top-level entry a page is under, or null. */
+  const parentPage = (model, id) => (model.pageTree.find(n => n.under.includes(id)) || {}).id || null;
 
   /** A layout's elements in drawing order, each with its key; an element the order forgets is drawn after. */
   function elements(layout) {
@@ -4212,6 +4272,77 @@
   }
 
   /**
+   * A new folder (ADR-361 §5.35 step 41): a heading in a menu for the pages put under it, with no layout — the keys the
+   * corpus's 122 folders carry. Listed last. Returns its id.
+   */
+  function addFolder(raw, label) {
+    raw.pages = isObject(raw.pages) ? raw.pages : {};
+    const id = nextId(raw.pages, "page");
+    raw.pages[id] = { id, label: String(label || id), type: "FOLDER", isVisible: true, isDefault: false };
+    raw.pageStructure = Array.isArray(raw.pageStructure) ? raw.pageStructure : [];
+    raw.pageStructure.push({ [id]: [] });
+    return id;
+  }
+
+  /** A new link in a menu (step 41): an address, empty until the author writes one, opening in a new tab. Returns its id. */
+  function addLinkPage(raw, label) {
+    raw.pages = isObject(raw.pages) ? raw.pages : {};
+    const id = nextId(raw.pages, "page");
+    raw.pages[id] = { id, label: String(label || id), type: "LINK", linkUrl: "", openTarget: "_blank", isVisible: true, isDefault: false };
+    raw.pageStructure = Array.isArray(raw.pageStructure) ? raw.pageStructure : [];
+    raw.pageStructure.push({ [id]: [] });
+    return id;
+  }
+
+  /** `pageStructure` written from a tree of `{ id, under }`, in the shape Portal writes: ids under each entry. */
+  const writeTree = (raw, tree) => { raw.pageStructure = tree.map(n => ({ [n.id]: n.under.slice() })); };
+
+  /**
+   * Puts a page at the top level or under a top-level page or folder, last there (step 41). A page with pages under it
+   * stays at the top: the menu has two levels. Returns false when the place is not one it may go.
+   */
+  function placePage(raw, id, parent) {
+    const tree = read(raw).pageTree.map(n => ({ id: n.id, under: n.under.slice() }));
+    const own = tree.find(n => n.id === id);
+    if (parent) {
+      const to = tree.find(n => n.id === parent);
+      if (!to || parent === id || (own && own.under.length) || pageKind(raw.pages[parent]) === "LINK") return false;
+    }
+    const rest = tree.filter(n => n.id !== id).map(n => ({ id: n.id, under: n.under.filter(u => u !== id) }));
+    if (parent) rest.find(n => n.id === parent).under.push(id);
+    else rest.push({ id, under: own ? own.under : [] });
+    writeTree(raw, rest);
+    return true;
+  }
+
+  /** Moves a page one place earlier (-1) or later (1) among those beside it (step 41). Returns false at an end. */
+  function movePage(raw, id, by) {
+    const tree = read(raw).pageTree.map(n => ({ id: n.id, under: n.under.slice() }));
+    const list = tree.some(n => n.id === id) ? tree : (tree.find(n => n.under.includes(id)) || {}).under;
+    if (!list) return false;
+    const at = list.findIndex(x => (typeof x === "string" ? x : x.id) === id);
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= list.length) return false;
+    [list[at], list[to]] = [list[to], list[at]];
+    writeTree(raw, tree);
+    return true;
+  }
+
+  /**
+   * Takes a page out of the menu's structure; the pages under it move up to where it was, so removing a folder or a page
+   * loses no other page (INFERRED (iiiii): Portal's builder was not watched removing one).
+   */
+  function unlistPage(raw, id) {
+    const tree = read(raw).pageTree.map(n => ({ id: n.id, under: n.under.slice() }));
+    const out = [];
+    for (const n of tree) {
+      if (n.id === id) { for (const u of n.under) out.push({ id: u, under: [] }); continue; }
+      out.push({ id: n.id, under: n.under.filter(u => u !== id) });
+    }
+    writeTree(raw, out.filter(n => raw.pages && raw.pages[n.id]));
+  }
+
+  /**
    * A new window (format §3.1): in the middle of the page, covering it until closed, its own empty FIXED layout. The keys
    * are the ones every observed window carries; `label` is Studio's, for its name (INFERRED (q)). Returns its id.
    */
@@ -4817,7 +4948,7 @@
     languagesOf, translationPath, translated, translatableTexts, readerLocale, LOCALE,
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
-    SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
+    SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,

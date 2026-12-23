@@ -7513,7 +7513,7 @@
     wrap.className = "xbLogin";
     const me = state.me && state.me.authenticated ? state.me : null;
     const icon = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf("common/login")}</svg>`;
-    const pageAfter = l => (isObj(l) && l.linkType === "PAGE" && state.model.pages[l.value] ? `#page=${encodeURIComponent(l.value)}` : "");
+    const pageAfter = l => (isObj(l) && l.linkType === "PAGE" && state.model.pages[l.value] && X.pageKind(state.model.pages[l.value]) !== "LINK" ? `#page=${encodeURIComponent(X.shownPage(state.model, l.value))}` : "");
     if (!me) {
       const a = document.createElement("a");
       a.className = "xbLoginBtn";
@@ -8346,24 +8346,178 @@
     }
   };
 
+  /**
+   * The Menu (ADR-361 §5.13, §5.35 step 41): the experience's pages in a row (`nav`), a column (`vertical`) or behind a
+   * button that opens them in a panel at the side (`drawer`, 1,839 of 6,377 in the corpus). A folder, or a page with
+   * pages under it, holds them one level down: under a row they drop down; in a column they fold open, or are always
+   * open where `submenuMode` is `static`. A folder is a button that shows its pages; a page with pages under it is its
+   * own link and a second button beside it. A link page opens its address. A page drop-down closes on Escape, on a
+   * click elsewhere and when the focus leaves it, as the disclosure navigation pattern has it.
+   */
+  let menuOutside = false;
   DRAW["common/menu"] = (w, frame) => {
     const c = w.config || {};
-    const nav = document.createElement("nav");
-    nav.className = `xbMenu ${/vertical/i.test(String(c.type || "")) ? "down" : "across"}`;
-    nav.setAttribute("aria-label", D.stripTags(w.label || "") || t("Pages"));
-    const ul = document.createElement("ul");
-    for (const id of X.visiblePages(state.model)) {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
+    const st = isObj(c.standard) ? c.standard : {};
+    const m = state.model;
+    const drawer = c.type === "drawer";
+    const down = drawer || c.vertical === true || /vertical/i.test(String(c.type || ""));
+    const mode = !down ? "dropdown" : st.submenuMode === "static" ? "static" : "foldable";
+    const name = D.stripTags(w.label || "") || t("Pages");
+    const style = { pills: "pills", underline: "underline" }[String(c.menuStyle || "").toLowerCase()] || "plain";
+    const holder = X.parentPage(m, state.page);
+    const nameOf = id => D.stripTags(m.pages[id].label || "") || id;
+    const uid = `xbMenu-${String(w.id || "m").replace(/[^A-Za-z0-9_-]/g, "")}`;
+    const closeAll = (except = null) => {
+      for (const b of nav.querySelectorAll("button[aria-expanded='true'][data-holds]")) {
+        if (b === except) continue;
+        b.setAttribute("aria-expanded", "false");
+        const sub = document.getElementById(b.getAttribute("aria-controls"));
+        if (sub) sub.hidden = true;
+      }
+    };
+    const entry = id => {
+      const p = m.pages[id];
+      const kind = X.pageKind(p);
+      if (kind === "LINK") {
+        const href = X.linkAddress(p);
+        if (!href) {
+          // An address not written yet, or not one a link may go to: its name, and no link.
+          const span = authored(document.createElement("span"));
+          span.className = "xbMenuDead";
+          span.textContent = nameOf(id);
+          span.setAttribute("translate", "no");
+          return span;
+        }
+        const a = document.createElement("a");
+        a.href = href;
+        const fresh = X.opensNewTab(p) && !/^mailto:/i.test(href);
+        if (fresh) { a.target = "_blank"; a.rel = "noopener"; }
+        a.innerHTML = `<span translate="no">${h(nameOf(id))}</span>${fresh ? `<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span>` : ""}`;
+        authored(a.firstElementChild);
+        return a;
+      }
+      const a = authored(document.createElement("a"));
       a.href = `#page=${encodeURIComponent(id)}`;
-      a.textContent = D.stripTags(state.model.pages[id].label || "") || id;
+      a.textContent = nameOf(id);
       a.setAttribute("translate", "no");
       if (id === state.page) a.setAttribute("aria-current", "page");
-      li.appendChild(a);
-      ul.appendChild(li);
+      return a;
+    };
+    const list = (nodes, top) => {
+      const ul = document.createElement("ul");
+      for (const n of nodes) {
+        const li = document.createElement("li");
+        const kind = X.pageKind(m.pages[n.id]);
+        if (!top || !n.under.length) {
+          if (kind !== "FOLDER") li.appendChild(entry(n.id));
+          ul.appendChild(li);
+          continue;
+        }
+        li.classList.add("xbMenuHolds");
+        if (n.id === holder || n.id === state.page) li.classList.add("xbMenuHere");
+        const subId = `${uid}-${String(n.id).replace(/[^A-Za-z0-9_-]/g, "")}`;
+        const sub = list(n.under.map(u => ({ id: u, under: [] })), false);
+        sub.id = subId;
+        sub.className = "xbMenuSub";
+        if (mode === "static") {
+          if (kind === "FOLDER") {
+            const head = authored(document.createElement("span"));
+            head.className = "xbMenuHead";
+            head.textContent = nameOf(n.id);
+            head.setAttribute("translate", "no");
+            head.id = `${subId}-h`;
+            sub.setAttribute("aria-labelledby", head.id);
+            li.appendChild(head);
+          } else li.appendChild(entry(n.id));
+          li.appendChild(sub);
+          ul.appendChild(li);
+          continue;
+        }
+        // Folded open where the page shown is, or is one of those under it.
+        const open = mode === "foldable" && (n.id === holder || n.id === state.page);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.holds = n.id;
+        btn.setAttribute("aria-expanded", String(open));
+        btn.setAttribute("aria-controls", subId);
+        const chevron = '<svg class="xbMenuChev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+        if (kind === "FOLDER") {
+          btn.className = "xbMenuFolder";
+          btn.innerHTML = `<span translate="no">${h(nameOf(n.id))}</span>${chevron}`;
+          authored(btn.firstElementChild);
+          li.appendChild(btn);
+        } else {
+          // A page with pages under it: the page is a link, the button beside it shows the ones under it.
+          btn.className = "xbMenuMore";
+          btn.innerHTML = `${chevron}<span class="xbSr">${h(t("Pages under “{0}”", nameOf(n.id)))}</span>`;
+          const row = document.createElement("span");
+          row.className = "xbMenuSplit";
+          row.append(entry(n.id), btn);
+          li.appendChild(row);
+        }
+        sub.hidden = !open;
+        btn.addEventListener("click", () => {
+          const opening = btn.getAttribute("aria-expanded") !== "true";
+          if (mode === "dropdown") closeAll(btn);
+          btn.setAttribute("aria-expanded", String(opening));
+          sub.hidden = !opening;
+        });
+        li.appendChild(sub);
+        ul.appendChild(li);
+      }
+      return ul;
+    };
+    const nav = document.createElement("nav");
+    nav.className = `xbMenu ${down ? "down" : "across"} ${mode} ${style}`;
+    nav.setAttribute("aria-label", name);
+    nav.appendChild(list(X.menuTree(m), true));
+    if (mode === "dropdown") {
+      nav.addEventListener("keydown", e => {
+        if (e.key !== "Escape") return;
+        const btn = e.target.closest(".xbMenuHolds")?.querySelector("button[data-holds]");
+        if (!btn || btn.getAttribute("aria-expanded") !== "true") return;
+        e.preventDefault();
+        closeAll();
+        btn.focus();
+      });
+      nav.addEventListener("focusout", e => { if (!nav.contains(e.relatedTarget)) closeAll(); });
+      if (!menuOutside) {
+        menuOutside = true;
+        // One listener for every row menu: a pointer pressed outside a menu closes what it dropped down.
+        document.addEventListener("pointerdown", e => {
+          for (const b of document.querySelectorAll(".xbMenu.dropdown button[aria-expanded='true'][data-holds]")) {
+            if (b.closest(".xbMenu").contains(e.target)) continue;
+            b.setAttribute("aria-expanded", "false");
+            const sub = document.getElementById(b.getAttribute("aria-controls"));
+            if (sub) sub.hidden = true;
+          }
+        });
+      }
     }
-    nav.appendChild(ul);
-    frame.appendChild(nav);
+    if (!drawer) { frame.appendChild(nav); return; }
+    // A drawer: a button that opens the pages in a panel at the side the menu says, which closes on ×, Escape, a click
+    // outside it or a page chosen, the focus going back to the button.
+    const side = st.anchor === "right" ? "right" : "left";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "xbMenuOpen";
+    open.setAttribute("aria-haspopup", "dialog");
+    open.setAttribute("aria-expanded", "false");
+    open.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="xbSr" translate="no">${h(name)}</span>`;
+    authored(open.lastElementChild);
+    const panel = document.createElement("dialog");
+    panel.className = `xbMenuDrawer ${side}`;
+    panel.setAttribute("aria-labelledby", `${uid}-t`);
+    panel.innerHTML = `<div class="xbMenuDrawerHead"><h2 id="${uid}-t" translate="no">${h(name)}</h2><button type="button" class="xbMenuClose">`
+      + `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2"/></svg><span class="xbSr">${h(t("Close"))}</span></button></div>`;
+    authored(panel.querySelector("h2"));
+    panel.appendChild(nav);
+    const shut = () => { if (panel.open) panel.close(); };
+    open.addEventListener("click", () => { panel.showModal(); open.setAttribute("aria-expanded", "true"); (nav.querySelector("[aria-current='page']") || nav.querySelector("a, button"))?.focus(); });
+    panel.addEventListener("close", () => { open.setAttribute("aria-expanded", "false"); if (open.isConnected) open.focus(); });
+    panel.querySelector(".xbMenuClose").addEventListener("click", shut);
+    panel.addEventListener("click", e => { if (e.target === panel || e.target.closest("a")) shut(); });
+    frame.append(open, panel);
   };
 
   /**
@@ -8823,7 +8977,12 @@
     }
     let href = null, target = null;
     if (l.linkType === "WEB_ADDRESS" && D.safeUrl(l.value)) { href = D.safeUrl(l.value); target = l.openType === "_self" ? null : "_blank"; }
-    else if (l.linkType === "PAGE" && state.model.pages[l.value]) href = `#page=${encodeURIComponent(l.value)}`;
+    else if (l.linkType === "PAGE" && state.model.pages[l.value]) {
+      // A link to a link page goes to its address; to a folder, to the folder's first page (ADR-361 §5.35 step 41).
+      const p = state.model.pages[l.value];
+      if (X.pageKind(p) === "LINK") { href = X.linkAddress(p); target = href && X.opensNewTab(p) && !/^mailto:/i.test(href) ? "_blank" : null; }
+      else href = `#page=${encodeURIComponent(X.shownPage(state.model, l.value))}`;
+    }
     else if (l.linkType === "PAGE_TOP") href = "#";
     else if (l.linkType === "VIEW") {
       // `"<page>,<view>"`: that page, showing that view (format §3.2).
@@ -8874,7 +9033,9 @@
   function pageFromAddress() {
     const m = /(?:^|[#&])page=([^&]+)/.exec(location.hash);
     const id = m ? decodeURIComponent(m[1]) : null;
-    return id && state.model.pages[id] ? id : state.model.home;
+    if (!id || !state.model.pages[id]) return state.model.home;
+    // The builder edits a folder's or a link's settings with it in the address; a reader is shown a page (step 41).
+    return state.designing ? id : X.shownPage(state.model, id);
   }
 
   function render() {
@@ -8921,6 +9082,19 @@
     main.tabIndex = -1;
     main.dataset.page = state.page;
     main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
+    if (state.designing && !X.isDrawnPage(m, state.page) && !state.window && !state.view && !state.held && !state.band) {
+      // A folder or a link has no page to place widgets on: the canvas says what it is instead (ADR-361 §5.35 step 41).
+      main.classList.add("xbAsWindow", "xbPageNote");
+      main.setAttribute("aria-label", pageName || state.page);
+      const note = document.createElement("p");
+      note.textContent = t(X.pageKind(page) === "FOLDER"
+        ? "A folder holds pages in a menu. It has no page of its own to place widgets on: choose a page under it, or set it here."
+        : "A link opens an address from a menu. It has no page of its own to place widgets on: set its address here.");
+      main.appendChild(note);
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
     // The builder edits a window as it opens: its own layout at its own size, on the page's colour (ADR-361 §5.13).
     // The builder edits what a widget holds — a card, a sidebar's pane, a row — at the size it has (ADR-361 §5.16).
     const holder = state.designing && state.held && isObj(m.widgets[state.held.widget]) ? m.widgets[state.held.widget] : null;
