@@ -74,13 +74,18 @@ public sealed class AnUploadOnlySyncIsNotEchoedTests(OneStartedNode started)
             // shared database another test's open writer can end the window before the two edits above, and they then come in
             // the next sync, which is right but not what this test holds (seen 2026-12-10 on night-1210, D-498). A second
             // download from the same generation cannot stand in, because the first forgets the uploads it left out, so the
-            // download waits, for at most ReplicaClient.WindowWait, until no writer older than the edits is still open.
+            // download waits, for at most ReplicaClient.WindowWait, until no writer older than the edits is still open. "Older
+            // than the edits" is measured from the moment they were done, by the database's clock: a margin of 50 milliseconds
+            // before the check let through a writer that began just before the last edit, and the test failed once in a
+            // local run of the replica tests (D-654).
+            long editsDone = await ReplicaClient.CountAsync(
+                started.Site.Database, "select (extract(epoch from clock_timestamp()) * 1000000)::bigint");
             for (int attempt = 0; attempt < ReplicaClient.WindowAttempts(TimeSpan.FromMilliseconds(100)); attempt++)
             {
                 long older = await ReplicaClient.CountAsync(
                     started.Site.Database,
                     "select count(*) from pg_stat_activity where datname = current_database() and backend_xid is not null "
-                    + "and pid <> pg_backend_pid() and xact_start <= now() - interval '50 milliseconds'");
+                    + $"and pid <> pg_backend_pid() and xact_start < to_timestamp({editsDone} / 1000000.0)");
 
                 if (older == 0)
                 {
