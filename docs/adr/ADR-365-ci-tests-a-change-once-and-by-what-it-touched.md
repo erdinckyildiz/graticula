@@ -72,6 +72,21 @@ A fourth cost was in every run. Each test job waited for `build and audit` (5.7 
 4. **A push to main whose tree a green full run has tested runs the registers and nothing else.** A full run is one in which `conformance (suites)`, `datastore`, `unit` and `build and audit` all passed. A `web` run cannot count, because its conformance job is named `conformance (web)`.
 5. **A release is preceded by a full run of the exact commit to be released.** Dispatch with `full: true`, which measures from nothing, so everything runs. The push of the release commit then finds that run by §4. Working rule, recorded in the session's memory.
 
+6. **Branch work does not run CI at all; the full suite runs only before a release.** By owner decision, 2026-12-23.
+   The owner said *"Ben bu kadar test driven bir şey istemiyorum. Test koşulmalı ama hep değil."* Offered three choices:
+   - before a release and nightly;
+   - only before a release;
+   - once a day on the branch, and before a release.
+
+   The owner chose *"Yalnız sürümden önce"*. So during work nothing is dispatched on the branch, and no full suite is run
+   locally. §5.5's full run before a release is then the one run that tests the branch. §5.1–5.4 stay as written: they
+   make that run, and any run somebody asks for, shorter. Dev does not wait for CI either.
+   - **INFERRED (a):** a change is still built locally before it goes to dev. A fix for a fault is still checked by the
+     one test that shows the fault, because without it nobody knows the fix works. Neither is a suite.
+   - **INFERRED (b):** the scheduled workflows (`security.yml`, `cite.yml`, `spec-drift.yml`) are not branch testing.
+     They watch what changes outside the repository: advisories, the OGC suite, the specification. So they stay.
+   - **INFERRED (c):** a ux review of a changed screen is a design review, not a test run, and is not affected.
+
 ## 6. Consequences
 
 **Positive.**
@@ -83,6 +98,7 @@ A fourth cost was in every run. Each test job waited for `build and audit` (5.7 
 - Server tests that read a browser file without the mark are skipped on the branch until the full run (§3).
 - The workflow now reads the Actions API, so the `changes` job needs `actions: read`. If the API fails, `--last-green` and `--tested-tree` print nothing and the run measures as before, so every job runs. That is slower, never less tested.
 - A release needs one deliberate full dispatch.
+- Under §5.6 a fault made during work is found at the release's run, possibly many commits after it was made. Placing it then costs time on the release day, and dev may carry it until then.
 
 **State.** None. The decision is in `ci.yml` and `tools/ci-changes.py`. What it reads at run time, GitHub's record of earlier runs, is GitHub's.
 
@@ -102,7 +118,7 @@ A fourth cost was in every run. Each test job waited for `build and audit` (5.7 
 
 ## 10. Dissent
 
-None recorded.
+None recorded. §5.6 trades how early a fault is found for how long work waits. The owner made that trade knowingly: the option that found faults earlier was offered, and was not chosen.
 
 ## Conditions
 
@@ -112,4 +128,4 @@ None recorded.
    - the push of a release commit after a full run runs only `what changed` and `registers`.
 
    **PARTLY DISCHARGED 2026-12-23.** The first runs after the change: 51361592144 (f8567fd6) and 51365545594 (eb34cb3a). Both ran everything, because the workflow itself had changed, and every test job started with the build. They took 12.4 and 14.1 minutes, against an 18-minute median before; the longest jobs were `conformance (suites)` at 11.8 and `datastore` at 13.4. The first failed in `datastore` on a product race: a backup still being written was listed. That race is fixed in eb34cb3a. Still to see: a `web` dispatch, and a release push that runs only the registers.
-2. **The mark is checked against a miss.** This stays open until either five full runs after `web` runs have passed with no failure in an unmarked class, or the trigger in §9 fires. **OPEN.**
+2. **The mark is checked against a miss.** This stays open until either five full runs after `web` runs have passed with no failure in an unmarked class, or the trigger in §9 fires. **OPEN.** Under §5.6 there are few `web` runs to count, so this condition may stay open for a long time. That is the honest state of it, not a reason to close it.
