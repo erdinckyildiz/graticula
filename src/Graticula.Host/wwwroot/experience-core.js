@@ -3911,6 +3911,25 @@
     return isObject(overrides) && off(Object.values(overrides));
   }
 
+  /**
+   * A template's `elementOverrides` as the print is sent them (§5.35 step 59): as the template wrote them, with each
+   * north arrow — alone or in a group — shown or not as the reader chose; an arrow the template does not name, turned
+   * off, is added under ArcGIS's own name for it.
+   */
+  function printOverrides(overrides, north) {
+    const has = { arrow: false };
+    const set = el => {
+      if (!isObject(el)) return el;
+      const out = { ...el };
+      if (out.type === "CIMMarkerNorthArrow") { has.arrow = true; if (typeof north === "boolean") out.visible = north; }
+      if (Array.isArray(out.elements)) out.elements = out.elements.map(set);
+      return out;
+    };
+    const all = isObject(overrides) ? Object.fromEntries(Object.entries(overrides).map(([k, v]) => [k, set(v)])) : {};
+    if (north === false && !has.arrow) all[ARROW_ELEMENT] = { name: ARROW_ELEMENT, type: "CIMMarkerNorthArrow", visible: false };
+    return Object.keys(all).length ? all : null;
+  }
+
   function printTemplateOptions(template, common = {}) {
     const t = isObject(template) ? template : {};
     const pick = isObject(common) && t.overrideCommonSetting !== true ? Object.fromEntries(PRINT_COMMON.filter(k => k in common).map(k => [k, common[k]])) : {};
@@ -3927,6 +3946,12 @@
       copyright: e.enableCopyright === true, copyrightText: text(lo.copyrightText),
       legend: e.enableLegend === true, legendOn: e.legendEnabled !== false,
       north: e.enableNorthArrow === true, northOn: !arrowOff(lo.elementOverrides),
+      overrides: isObject(lo.elementOverrides) ? lo.elementOverrides : null,
+      // The layout's named text elements and what they start with (`customTextElements`, named in about 70 of the
+      // survey's templates), offered where the template says (`enableCustomTextElements`, true in all 25,831).
+      texts: e.enableCustomTextElements === false ? [] : (Array.isArray(lo.customTextElements) ? lo.customTextElements : [])
+        .flatMap(x => (isObject(x) ? Object.entries(x) : [])).filter(([k]) => String(k).trim())
+        .map(([name, value]) => ({ name: String(name), value: typeof value === "string" ? value : value === null || value === undefined ? "" : String(value) })).slice(0, 6),
       unit: e.enableScalebarUnit === true, unitValue: PRINT_UNITS[lo.scalebarUnit] ? lo.scalebarUnit : "Miles",
       quality: e.enableQuality === true, dpi: num(ex.dpi, 48, 300, 96),
       size: e.enableMapSize === true, width: num(ex.width, 50, 4000, 800), height: num(ex.height, 50, 4000, 1100),
@@ -3960,8 +3985,10 @@
         ...(v.author ? { authorText: String(v.author) } : {}), ...(v.copyright ? { copyrightText: String(v.copyright) } : {}),
         ...(units ? { scaleBarOptions: { metricUnit: units[0], nonMetricUnit: units[1] } } : {}),
         ...(v.legend === false ? { legendOptions: { operationalLayers: [] } } : {}),
-        // The arrow left off as ArcGIS's print service is told it (`elementOverrides`, §5.35 step 32).
-        ...(v.north === false ? { elementOverrides: { [ARROW_ELEMENT]: { name: ARROW_ELEMENT, type: "CIMMarkerNorthArrow", visible: false } } } : {}) },
+        // The template's element overrides, with the arrow as the reader chose (`elementOverrides`, §5.35 steps 32 and 59).
+        ...(printOverrides(v.overrides, v.north) ? { elementOverrides: printOverrides(v.overrides, v.north) } : {}),
+        // The layout's named texts, each as the reader wrote it (§5.35 step 59).
+        ...(Array.isArray(v.texts) && v.texts.length ? { customTextElements: v.texts.map(x => ({ [String(x.name)]: String(x.value || "") })) } : {}) },
     };
   }
 

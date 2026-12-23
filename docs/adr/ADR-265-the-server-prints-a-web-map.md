@@ -80,6 +80,12 @@ second, slower drawing of what the renderer already draws. Not chosen (§5.3).
    `baseMap.baseMapLayers` with `url`, `visibility`, `visibleLayers`, sublayer and layer `definitionExpression`, a single
    feature layer's `drawingInfo`; `exportOptions.outputSize` and `dpi`; `layoutOptions` title, author, copyright,
    `scaleBarOptions`, `legendOptions`), `Format` and `Layout_Template` (`WebMapPrintRequest`).
+   *Amended 2026-12-24 (ADR-361 §5.35 steps 32 and 59):* `layoutOptions.elementOverrides` is read for the three
+   elements every page here has — a `CIMMarkerNorthArrow`, a scale bar or scale line (`CIM…ScaleBar`, `CIM…ScaleLine`)
+   and a `CIMLegend` — each left off where it, or a group holding it, is `visible: false`; the printed scale is a text
+   and stays. `layoutOptions.customTextElements` is read: the values given, in order, at most six, are set on one line
+   under the title, because these layouts have no named text boxes for them to fill. Any other element named there is
+   ignored, as before.
 3. **Only this server's own layers are drawn, and nothing is fetched** — **INFERRED**, the conservative reading of
    *"a layer at another origin is SSRF"*. A layer is this server's when its URL has this request's host and port (or no
    host), under `/rest/services` after the `/arcgis` and `/server/rest` addresses are mapped: a MapServer, FeatureServer

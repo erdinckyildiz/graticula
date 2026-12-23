@@ -545,7 +545,7 @@ internal static class PrintEndpoints
                 .ConfigureAwait(false);
 
             foreach (string note in PageComposer.DrawFurniture(page, layout, new PageFurniture(
-                         print.Title, print.Author, print.Copyright, metres, print.Units, legend, print.NorthArrow)))
+                         print.Title, print.Author, print.Copyright, metres, print.Units, legend, print.NorthArrow, print.Texts, print.ScaleBar)))
             {
                 messages.Add(Warning(note));
             }

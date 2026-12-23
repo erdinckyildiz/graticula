@@ -105,6 +105,23 @@ public sealed record WebMapPrintRequest
     public bool NorthArrow { get; init; } = true;
 
     /// <summary>
+    /// Whether the page has its scale bars: false where <c>layoutOptions.elementOverrides</c> turns off a scale bar or
+    /// scale line element (a <c>CIM…ScaleBar</c> or <c>CIM…ScaleLine</c> type), alone or in a group. The printed scale
+    /// beside them is a text, and stays.
+    /// </summary>
+    public bool ScaleBar { get; init; } = true;
+
+    /// <summary>
+    /// <c>layoutOptions.customTextElements</c>: the values the client gave its layout's named text elements, in their
+    /// order, at most <see cref="MaximumTexts"/>. This server's layouts have no named text boxes, so the values are set
+    /// under the title, one line (ADR-361 §5.35 step 59).
+    /// </summary>
+    public IReadOnlyList<string> Texts { get; init; } = [];
+
+    /// <summary>The most custom text values a page carries.</summary>
+    public const int MaximumTexts = 6;
+
+    /// <summary>
     /// <c>layoutOptions.legendOptions.operationalLayers</c>: the ids of the layers the legend shows, each with the
     /// sublayers it names or null for all of them; null when the client sent no legend options, which means every layer.
     /// </summary>
@@ -239,7 +256,8 @@ public sealed record WebMapPrintRequest
         }
 
         string? title = null, author = null, copyright = null;
-        bool northArrow = true;
+        bool northArrow = true, scaleBar = true, legendOff = false;
+        List<string> texts = [];
         ScaleBarUnits units = ScaleBarUnits.Default;
         Dictionary<string, IReadOnlyList<int>?>? legend = null;
 
@@ -249,9 +267,30 @@ public sealed record WebMapPrintRequest
             author = Text(layout["authorText"]);
             copyright = Text(layout["copyrightText"]);
 
-            if (layout["elementOverrides"] is JsonObject overrides && ArrowTurnedOff(Values(overrides)))
+            if (layout["elementOverrides"] is JsonObject overrides)
             {
-                northArrow = false;
+                northArrow = !TurnedOff(Values(overrides), type => type == "CIMMarkerNorthArrow");
+                scaleBar = !TurnedOff(Values(overrides), type => type.EndsWith("ScaleBar", StringComparison.Ordinal) || type.EndsWith("ScaleLine", StringComparison.Ordinal));
+                legendOff = TurnedOff(Values(overrides), type => type == "CIMLegend");
+            }
+
+            if (layout["customTextElements"] is JsonArray custom)
+            {
+                foreach (JsonNode? one in custom)
+                {
+                    if (one is not JsonObject named)
+                    {
+                        continue;
+                    }
+
+                    foreach (KeyValuePair<string, JsonNode?> pair in named)
+                    {
+                        if (Text(pair.Value) is { } value && value.Trim().Length > 0 && texts.Count < MaximumTexts)
+                        {
+                            texts.Add(value.Trim());
+                        }
+                    }
+                }
             }
 
             if (layout["scaleBarOptions"] is JsonObject bar)
@@ -275,6 +314,12 @@ public sealed record WebMapPrintRequest
                     }
                 }
             }
+
+            // A legend element turned off is no legend, as an empty list of layers is.
+            if (legendOff)
+            {
+                legend = new(StringComparer.Ordinal);
+            }
         }
 
         request = new WebMapPrintRequest
@@ -293,14 +338,16 @@ public sealed record WebMapPrintRequest
             Copyright = copyright,
             Units = units,
             NorthArrow = northArrow,
+            ScaleBar = scaleBar,
+            Texts = texts,
             LegendLayers = legend,
         };
 
         return true;
     }
 
-    /// <summary>Whether an <c>elementOverrides</c> object's elements, or a group among them, turn a north arrow off.</summary>
-    private static bool ArrowTurnedOff(IEnumerable<JsonNode?> elements)
+    /// <summary>Whether an <c>elementOverrides</c> object's elements, or a group among them, turn an element of a type off.</summary>
+    private static bool TurnedOff(IEnumerable<JsonNode?> elements, Func<string, bool> ofType)
     {
         foreach (JsonNode? node in elements)
         {
@@ -309,13 +356,13 @@ public sealed record WebMapPrintRequest
                 continue;
             }
 
-            if (string.Equals(Text(element["type"]), "CIMMarkerNorthArrow", StringComparison.Ordinal)
+            if (Text(element["type"]) is { } type && ofType(type)
                 && element["visible"] is JsonValue visible && visible.GetValueKind() == JsonValueKind.False)
             {
                 return true;
             }
 
-            if (element["elements"] is JsonArray members && ArrowTurnedOff(members))
+            if (element["elements"] is JsonArray members && TurnedOff(members, ofType))
             {
                 return true;
             }

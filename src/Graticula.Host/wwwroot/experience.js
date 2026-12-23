@@ -3185,6 +3185,9 @@
       const rows = [];
       if (op.author && page) rows.push(field("au", "Author", `<input type="text" id="${uid}-au" data-p="author" dir="auto" maxlength="200" value="${h(op.authorText)}">`));
       if (op.copyright && page) rows.push(field("co", "Copyright", `<input type="text" id="${uid}-co" data-p="copyright" dir="auto" maxlength="200" value="${h(op.copyrightText)}">`));
+      // The layout's own named texts — a subtitle, notes — each labelled with the name the author gave it (step 59).
+      if (page) (op.texts || []).forEach((x, i) => rows.push(`<div class="xbPRow"><label for="${uid}-ct${i}"><span translate="no" dir="auto">${h(x.name)}</span></label>`
+        + `<input type="text" id="${uid}-ct${i}" data-p="ct:${h(x.name)}" dir="auto" maxlength="200" value="${h(x.value)}"></div>`));
       if (op.legend && page) rows.push(`<div class="xbPRow xbPCheck"><input type="checkbox" id="${uid}-lg" data-p="legend"${op.legendOn ? " checked" : ""}><label for="${uid}-lg">${h(t("Include the legend"))}</label></div>`);
       if (op.north && page) rows.push(`<div class="xbPRow xbPCheck"><input type="checkbox" id="${uid}-na" data-p="north"${op.northOn ? " checked" : ""}><label for="${uid}-na">${h(t("Include a north arrow"))}</label></div>`);
       if (op.unit && page) rows.push(field("un", "Scale bar units", `<select id="${uid}-un" data-p="unit">${Object.keys(unitNames).map(u => `<option value="${u}"${u === op.unitValue ? " selected" : ""}>${h(t(unitNames[u]))}</option>`).join("")}</select>`));
@@ -3308,7 +3311,9 @@
         const json = X.printWebMap({ extent: view.calculateExtent(size), wkid: 102100, layers, dpi: set.dpi || o.dpi,
           baseMap: ctx.baseMap || (ctx.webmap && ctx.webmap.baseMap), title: name,
           width: set.width || size[0], height: set.height || size[1], author: set.author, copyright: set.copyright,
-          unit: set.unit, legend: set.legend, north: set.north, scale, outWkid: set.wkid });
+          unit: set.unit, legend: set.legend, north: set.north, scale, outWkid: set.wkid,
+          overrides: tp.layout === "MAP_ONLY" ? null : (tp.options || {}).overrides,
+          texts: tp.layout === "MAP_ONLY" ? [] : ((tp.options || {}).texts || []).map(x => ({ name: x.name, value: `ct:${x.name}` in set ? set[`ct:${x.name}`] : x.value })) });
         const body = await Dash.api(`${location.origin}/rest/services/Utilities/PrintingTools/GPServer/Export%20Web%20Map%20Task/execute`,
           { f: "json", Web_Map_as_JSON: JSON.stringify(json), Format: format.toUpperCase(), Layout_Template: tp.layout });
         const out = (Array.isArray(body && body.results) ? body.results : []).find(r => r && /^output_file$/i.test(r.paramName));

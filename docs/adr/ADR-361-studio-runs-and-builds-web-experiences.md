@@ -1675,12 +1675,28 @@ read in §4, and grows as each widget is built.
       had none to turn off was wrong, and is gone.
     - *The scale to print at* is typed as the reader writes a number — "30.000" in Turkish is thirty thousand —
       where a number field had read it as thirty or refused it.
-    **Not done:** custom text elements (`enableCustomTextElements` true in all 25,831, with names in about 70 — a
+    **Not done:** ~~custom text elements (`enableCustomTextElements` true in all 25,831, with names in about 70 — a
     subtitle, notes, a reference), which fill text boxes that Esri's layout files define and this server's layouts do
     not have; the legend, scale bar and other elements in `elementOverrides` beyond the arrow (the legend is already
-    turned off by `legendOptions`); a datum transformation (`enableDatumTransformation`, true in 6), which the print
-    service would have to apply when reprojecting; Esri's own layout items (`customLayoutItem`, 21) and reports
-    (`supportCustomReport`, 157).
+    turned off by `legendOptions`)~~ *(step 59)*; a datum transformation (`enableDatumTransformation`, true in 6),
+    which the print service would have to apply when reprojecting; Esri's own layout items (`customLayoutItem`, 21)
+    and reports (`supportCustomReport`, 157).
+
+    **Step 59, built 2026-12-24 — a template's custom texts, and its element overrides as written.**
+    - *Custom texts.* A template's `layoutOptions.customTextElements` — a list of one-name objects, `[{"Subtitle":
+      ""}]` — is offered under More options, a text field for each, labelled with the name the author gave it and
+      holding its value, where the template offers them (`enableCustomTextElements`); the print is sent them as
+      typed. This server's print service now reads them ([ADR-265](ADR-265-the-server-prints-a-web-map.md) §5.2,
+      amended the same day) and sets the values on one line under the title *(INFERRED (zzzzzz))*.
+    - *Element overrides.* The template's `elementOverrides` are sent as the template wrote them, with each north arrow
+      in them — alone or in a group — shown or not as the reader chose; before, only an arrow turned off was sent, under
+      a name of its own, and the template's other overrides were dropped. The print service now also reads a scale bar
+      or scale line turned off, and a legend turned off.
+    **Still not done:** a datum transformation, Esri's layout items and reports, as above.
+
+    INFERRED (zzzzzz): the custom texts are set under the title, joined with a middle dot, at most six — a layout of
+    this server's has one title band and no named boxes, and a value the reader typed and was not printed would be a
+    field that does nothing.
 
 
     **Step 33, built 2026-12-22 — Near Me from where the reader is, a result's details, the way there, and a download.**
@@ -2742,6 +2758,7 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (zzzzzz) (§5.35 step 59: the custom texts on one line under the title).
 - INFERRED (tttttt) to (yyyyyy) (§5.35 step 58: `view` as View elevation profile, Directions on one record and a
   route on several, Edit on several without batch editing, the analysis input's condition, `showAllDataCount` off
   when absent, the targets' actions on every source).

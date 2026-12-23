@@ -73,6 +73,8 @@ public sealed record LegendGroup(string Title, IReadOnlyList<LegendRow> Rows);
 /// <param name="Units">The scale bar's units.</param>
 /// <param name="Legend">The legend, top to bottom.</param>
 /// <param name="NorthArrow">Whether the north arrow is drawn; the client may turn it off.</param>
+/// <param name="Texts">The client's custom text values, set under the title on one line; null or empty for none.</param>
+/// <param name="ScaleBar">Whether the scale bars are drawn; the client may turn them off. The printed scale stays.</param>
 public sealed record PageFurniture(
     string? Title,
     string? Author,
@@ -80,7 +82,9 @@ public sealed record PageFurniture(
     double? MetresPerPagePixel,
     ScaleBarUnits Units,
     IReadOnlyList<LegendGroup> Legend,
-    bool NorthArrow = true);
+    bool NorthArrow = true,
+    IReadOnlyList<string>? Texts = null,
+    bool ScaleBar = true);
 
 /// <summary>
 /// Lays a page out and draws what surrounds its map — ADR-265 §5.5.
@@ -201,9 +205,30 @@ public static class PageComposer
         List<string> notes = [];
         double pt = layout.Dpi / 72;
 
-        if (furniture.Title is { Length: > 0 } title)
+        // The custom texts under the title, one line: the layouts here have no named text boxes to put them in.
+        List<string> texts = [];
+
+        foreach (string one in furniture.Texts ?? [])
         {
-            Text(page, Clip(title, 90), 18 * pt, layout.Title.MinX, (layout.Title.MinY + layout.Title.MaxY) / 2);
+            if (one is { Length: > 0 })
+            {
+                texts.Add(one);
+            }
+        }
+
+        bool titled = furniture.Title is { Length: > 0 };
+        double band = layout.Title.MaxY - layout.Title.MinY;
+
+        if (titled)
+        {
+            double y = texts.Count > 0 ? layout.Title.MinY + (band * 0.36) : (layout.Title.MinY + layout.Title.MaxY) / 2;
+            Text(page, Clip(furniture.Title!, 90), 18 * pt, layout.Title.MinX, y);
+        }
+
+        if (texts.Count > 0)
+        {
+            double y = titled ? layout.Title.MinY + (band * 0.84) : (layout.Title.MinY + layout.Title.MaxY) / 2;
+            Text(page, Clip(string.Join(" \u00B7 ", texts), 160), 9 * pt, layout.Title.MinX, y);
         }
 
         if (layout.HasLegend)
@@ -216,7 +241,10 @@ public static class PageComposer
 
         if (furniture.MetresPerPagePixel is { } metres && metres > 0 && double.IsFinite(metres))
         {
-            scaleBarRight = DrawScaleBars(page, layout, furniture.Units, metres, pt);
+            if (furniture.ScaleBar)
+            {
+                scaleBarRight = DrawScaleBars(page, layout, furniture.Units, metres, pt);
+            }
 
             // The paper's scale: the ground one page inch covers, over the inch.
             double denominator = metres * layout.Dpi / 0.0254;
@@ -224,7 +252,7 @@ public static class PageComposer
                 page,
                 "Scale 1:" + Math.Round(denominator).ToString("N0", CultureInfo.InvariantCulture),
                 8 * pt,
-                scaleBarRight + (0.3 * layout.Dpi),
+                furniture.ScaleBar ? scaleBarRight + (0.3 * layout.Dpi) : layout.Footer.MinX,
                 footerMiddle);
         }
         else
