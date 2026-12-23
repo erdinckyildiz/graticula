@@ -1856,7 +1856,7 @@ read in §4, and grows as each widget is built.
     box's and the button's words and their layout. A choice that changes which settings there are keeps the focus on
     it. Also fixed: an anchored window in a right-to-left page was put at the screen's right edge, its `left` dropped
     for the dialog's inline end. **INFERRED (jjjjj):** a box or a button whose words the author left empty reads *I
-    have read this and agree* for a confirmation, *Don't show this again* otherwise, and *OK*; `SPIN_IN` (2 windows)
+    have read this and agree* for a confirmation, *Don't show this again* otherwise, and *Okay* (ux review 23: the extractor takes an all-capitals word for a name, so *OK* could not be translated); `SPIN_IN` (2 windows)
     is drawn as `ZOOM_IN` and the builder offers no spin, a turning window being motion no reader needs. **Not
     done:** an effect's `direction` option, and a picture chosen from the builder.
 
