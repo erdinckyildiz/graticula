@@ -10307,6 +10307,7 @@
 "{0} behind": "{0} zurück",
 "{0} built · {1} already cached · {2} empty ·": "{0} erstellt · {1} bereits im Cache · {2} leer ·",
 "{0} built · {1} already cached · {2} empty · {3} failed{4}": "{0} erstellt · {1} bereits im Cache · {2} leer · {3} fehlgeschlagen{4}",
+"{0} by {1} pixels, the largest it can be here.": "{0} × {1} Pixel, hier die größte mögliche Größe.",
 "{0} by {1} pixels, the smallest it can be.": "{0} × {1} Pixel, die kleinste mögliche Größe.",
 "{0} by {1} pixels.": "{0} × {1} Pixel.",
 "{0} bytes": "{0} {0#Byte|Byte}",

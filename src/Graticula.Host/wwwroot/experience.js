@@ -268,10 +268,12 @@
       if (e.button !== 0) return;
       e.preventDefault();
       bar.setPointerCapture(e.pointerId);
-      const a = before.getBoundingClientRect(), z = after.getBoundingClientRect();
+      const a = before.getBoundingClientRect(), z = after.getBoundingClientRect(), b = bar.getBoundingClientRect();
       const rtl = !down && getComputedStyle(box).direction === "rtl";
+      const off = down ? e.clientY - (b.top + b.height / 2) : e.clientX - (b.left + b.width / 2);
       const move = ev => {
-        const f = down ? (ev.clientY - a.top) / (z.bottom - a.top) : rtl ? (a.right - ev.clientX) / (a.right - z.left) : (ev.clientX - a.left) / (z.right - a.left);
+        const x = ev.clientX - (down ? 0 : off), y = ev.clientY - (down ? off : 0);
+        const f = down ? (y - a.top) / (z.bottom - a.top) : rtl ? (a.right - x) / (a.right - z.left) : (x - a.left) / (z.right - a.left);
         set(f);
       };
       const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up); window.dispatchEvent(new Event("resize")); };
@@ -689,11 +691,19 @@
     if (!region._xbWatched) {
       region._xbWatched = true;
       region.addEventListener("pointerenter", e => { region._xbMouse = e.pointerType === "mouse" || e.pointerType === "pen"; });
-      region.addEventListener("pointerleave", () => { region._xbMouse = false; });
+      region.addEventListener("pointerleave", () => {
+        const was = region._xbMouse;
+        region._xbMouse = false;
+        // The mouse leaving gives the view its full time from now (S25-2).
+        const now = state.playing.get(sid);
+        if (was && now && now.on && typeof now.restart === "function") { now.wasHeld = false; now.restart(); }
+      });
     }
     const tick = () => {
       if (!region.isConnected) { clearInterval(run.timer); if (state.playing.get(sid) === run) state.playing.delete(sid); return; }
-      if (!run.on || document.hidden || held()) return;
+      if (!run.on || document.hidden) return;
+      if (held()) { run.wasHeld = true; return; }
+      if (run.wasHeld) { run.wasHeld = false; run.restart(); return; }
       const views = X.sectionViews(state.model, sid);
       const at = views.indexOf(currentView(sid));
       if (at === views.length - 1 && !play.loop) { run.on = false; run.ended = true; say(); return; }
@@ -7670,9 +7680,9 @@
     if (turn && card.classList.contains("swaps") && !(isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE")) {
       // A tap turns it and a second tap turns it back, away from a control on it; a mouse turns it by being over it.
       card.addEventListener("click", e => {
-        if (turn.mouse() && !card.classList.contains("plain")) return;
+        if (turn.mouse()) return;
         const hit = e.target.closest("a, button, input, select, textarea, [tabindex]");
-        if (hit && hit !== card) return;
+        if (hit && hit !== card && card.contains(hit)) return;
         turn.flip();
       });
     }
@@ -8756,14 +8766,18 @@
       if (!first) first = [r.width, r.height];
       const room = rtl() ? r.right - 8 : vw - r.left - 8;
       const width = Math.round(Math.max(200, Math.min(w, room)));
-      const height = Math.round(Math.max(80, Math.min(hgt, vh - r.top - 8)));
+      // The least height: 80, or with the size list open, everything but what it holds and 48 pixels of that (C25-1).
+      const body = panel.querySelector(".xbCtlBody");
+      const least = panel.querySelector(".xbCtlSizes") && body ? Math.max(80, Math.ceil(r.height - body.clientHeight + 48)) : 80;
+      const height = Math.round(Math.max(least, Math.min(hgt, vh - r.top - 8)));
       Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, maxHeight: "none", bottom: "auto", top: `${r.top}px` });
       if (rtl()) Object.assign(panel.style, { left: `${r.right - width}px`, right: "auto" });
       // What it measures, not what was asked: a panel has a least height of its own (ux round 24, C-2).
       const now = panel.getBoundingClientRect();
-      return [Math.round(now.width), Math.round(now.height), width <= 200 || height <= 80];
+      return [Math.round(now.width), Math.round(now.height), width <= 200 || height <= least, w > room + 0.5 || hgt > vh - r.top - 8.5];
     };
-    const say = ([w2, h2, least]) => heard(t(least ? "{0} by {1} pixels, the smallest it can be." : "{0} by {1} pixels.", w2, h2));
+    const say = ([w2, h2, least, most]) => heard(t(least ? "{0} by {1} pixels, the smallest it can be."
+      : most ? "{0} by {1} pixels, the largest it can be here." : "{0} by {1} pixels.", w2, h2));
     const by = (dw, dh) => { const r = panel.getBoundingClientRect(); say(set(r.width + dw, r.height + dh)); };
     g.addEventListener("keydown", e => {
       const grow = rtl() ? -20 : 20;
@@ -9217,7 +9231,8 @@
       const uid = `xbAsk-${String(id).replace(/[^A-Za-z0-9_-]/g, "")}`;
       const label = asks.text ? h(asks.text) : h(t(asks.confirm ? "I have read this and agree" : "Don't show this again"));
       foot.innerHTML = `<label class="xbDialogAskBox" for="${uid}"><input type="checkbox" id="${uid}"><span${asks.text ? ' translate="no" dir="auto"' : ""}>${label}</span></label>`
-        + `<p class="xbDialogAskWhy${asks.confirm ? " hint" : ""}" id="${uid}-why" role="status">${asks.confirm ? h(t("Tick the box to close this window.")) : ""}</p>`
+        + `<div class="xbDialogAskWhyBox">${asks.confirm ? `<span aria-hidden="true">${h(t("Tick the box to close this window."))}</span><span aria-hidden="true">${h(t("You can close this window now."))}</span>` : ""}`
+        + `<p class="xbDialogAskWhy${asks.confirm ? " hint" : ""}" id="${uid}-why" role="status">${asks.confirm ? h(t("Tick the box to close this window.")) : ""}</p></div>`
         + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo"${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("Okay"))}</button>`);
       if (asks.text) authored(foot.querySelector(".xbDialogAskBox span"));
       if (asks.button) authored(foot.querySelector(".xbDialogAskGo"));

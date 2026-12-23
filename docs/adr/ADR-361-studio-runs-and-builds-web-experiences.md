@@ -2059,6 +2059,36 @@ read in §4, and grows as each widget is built.
     - A text that overflows by a pixel or two is still a tab stop (A24-5). axe counts any overflow as a scrolling
       region that the keyboard must reach.
 
+    **UX review 25, 2026-12-23, over round 24's changes.** Two reviewers. Pages, the box and sections were accepted.
+    Cards, the controller, scrolling pages and windows came back with defects in the round-24 fixes themselves.
+
+    Cards:
+    - A tap never reached a card that holds a control. The test for "a control was tapped" took the page itself
+      for one, because the page has a tabindex.
+    - The face not shown was shrunk to a pixel. Its text then overflowed, became a scrolling region the keyboard
+      could reach, and dropped the focus to the page when the card turned and the text fitted again. The hidden
+      face now keeps its full size, clipped to nothing.
+    - A mouse click no longer turns away a card the pointer is turning.
+
+    Controller:
+    - With the size list open, the panel keeps room for the list and for a little of what it holds.
+    - A width the screen stops is announced as the largest the panel can be here.
+
+    Windows:
+    - The hint's place is as tall as the longer of its two sentences, which sit unseen beneath it. Before, the
+      row still jumped in Turkish, where the first sentence wraps.
+    - Beside the box, the box's words wrap in their own column, so the button keeps its place.
+
+    The builder:
+    - A refusal in the bar is cleared after the settings are drawn for another thing, whichever of the builder's
+      twenty-odd ways chose it. Clearing it in one of them had left the others.
+
+    Scrolling pages:
+    - The split bar follows from where it was grabbed.
+
+    Sections:
+    - A hold that ends gives the view its full time.
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing

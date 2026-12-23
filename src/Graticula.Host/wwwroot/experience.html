@@ -970,8 +970,10 @@
      tapped card would otherwise stay turned after a second tap (K-2). Both faces stay in the page, the one not shown
      clipped, so the keyboard reaches a control on the second face and a screen reader reads both (K-3). */
   .xbCard.swaps > :is(.rest, .hover) { display: block; }
+  /* At its full size, clipped to nothing: shrunk to a pixel its text overflowed, took the focus as a scrolling region,
+     and lost it to the page when the card turned and it fitted again (ux review 25, K25-2). */
   .xbCard.swaps:not(.on) > .hover, .xbCard.swaps.on > .rest, a:focus-visible > .xbCard.swaps > .rest {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    position: absolute; inset: 0; width: auto; height: auto; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
   a:focus-visible > .xbCard.swaps > .hover { position: static; width: 100%; height: 100%; overflow: visible; clip-path: none; white-space: normal; }
   .xbCard.swaps.plain:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   /* A card that turns to its pointed-at face (step 46): both faces stacked; the one not shown takes no pointer. */
@@ -1046,7 +1048,9 @@
   .xbCtlMoreList button:hover { background: var(--light-300); }
   .xbCtlMoreList button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   /* After the base rules, which have the same weight (ux 24, C-4, C-5). */
-  @media (pointer: coarse) { .xbCtlMoreList button { min-height: 44px; } .xbController > button { border-radius: 22px; } .xbCtlSizes { margin-block-end: 48px; } }
+  @media (pointer: coarse) { .xbCtlMoreList button { min-height: 44px; } .xbCtlSizes { margin-block-end: 48px; } }
+  /* Round where they are 44 pixels, which is a narrow window too (ux 25, C25-3). */
+  @media (pointer: coarse), (max-width: 599px) { .xbController > button { border-radius: 22px; } }
   .xbCtlMoreList svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   /* A floating panel's corner: physical, as the panel grows from its left and top edges in either reading direction. */
   .xbCtlGrip { position: absolute; inset-inline-end: 0; bottom: 0; z-index: 6; width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
@@ -1114,11 +1118,20 @@
   /* Beside the box, the button stays on its line and the hint goes under both; under the box, the hint comes before
      the button it explains (ux review 24, W2). */
   .xbDialogAsk.inline > .xbDialogAskGo { order: 1; }
-  .xbDialogAsk.inline > .xbDialogAskWhy { order: 2; }
+  .xbDialogAsk.inline > :is(.xbDialogAskWhy, .xbDialogAskWhyBox) { order: 2; }
   .xbDialogAskWhy.hint:not(.bad) { color: var(--dark-600, #4a4a4a); font-weight: 400; }
   .xbPage.xbAsWindow.xbAsks { display: flex; flex-direction: column; }
   .xbPage.xbAsWindow.xbAsks > .xbDialogBody { flex: none; }
   .xbDialogAskWhy:empty { display: none; }
+  /* Its sentences laid unseen in the same place, so ticking the box does not change the row's height (ux 25, W25-1). */
+  .xbDialogAskWhyBox { flex-basis: 100%; display: grid; }
+  .xbDialogAskWhyBox > * { grid-area: 1 / 1; }
+  .xbDialogAskWhyBox > span { visibility: hidden; }
+  .xbDialogAskWhyBox:not(:has(> span)):has(> p:empty) { display: none; }
+  /* Beside the box, the box's words wrap in their own column and the button keeps its place (W25-2). */
+  .xbDialogAsk.inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .xbDialogAsk.inline > .xbDialogAskBox { min-width: 0; }
+  .xbDialogAsk.inline > :is(.xbDialogAskWhyBox, .xbDialogAskWhy) { grid-column: 1 / -1; }
   /* How a window arrives, unless the reader asks for less motion. A spin arrives as a zoom: a turning window is the kind
      of motion that unsettles, and it says nothing a zoom does not. */
   @media (prefers-reduced-motion: no-preference) {

@@ -10672,6 +10672,7 @@
 "{0} behind": "{0} geride",
 "{0} built · {1} already cached · {2} empty ·": "{0} oluşturuldu · {1} zaten önbellekte · {2} boş ·",
 "{0} built · {1} already cached · {2} empty · {3} failed{4}": "{0} üretildi · {1} zaten önbellekte · {2} boş · {3} başarısız{4}",
+"{0} by {1} pixels, the largest it can be here.": "{0} × {1} piksel, burada olabileceği en büyük boyut.",
 "{0} by {1} pixels, the smallest it can be.": "{0} × {1} piksel, olabileceği en küçük boyut.",
 "{0} by {1} pixels.": "{0} × {1} piksel.",
 "{0} bytes": "{0} bayt",

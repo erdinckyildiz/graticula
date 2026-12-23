@@ -332,10 +332,12 @@
     if (redraw) page.render();
   }
 
+  let refusedFor;
   function tell(sentence, bad = false) {
     const p = $("xbBarSays");
     p.textContent = t(sentence);
     p.classList.toggle("bad", !!bad);
+    refusedFor = bad ? chosen : undefined;
   }
 
   function undo() {
@@ -2079,7 +2081,6 @@
   function choose(id) {
     if (chosen === id) return;
     chosen = id;
-    if ($("xbBarSays").classList.contains("bad")) tell("");
     page.render();
     drawSettings();
   }
@@ -2374,6 +2375,8 @@
   function drawSettings() {
     const panel = $("xbSettings");
     if (!panel) return;
+    // A refusal about one widget is not left standing under another (ux reviews 24 D5 and 25 F25-1).
+    if (refusedFor !== undefined && refusedFor !== chosen && $("xbBarSays").classList.contains("bad")) tell("");
     const sec = chosen && !raw().widgets[chosen] ? sectionOf(chosen) : null;
     if (sec) {
       panel.innerHTML = sectionSettings(sec);
