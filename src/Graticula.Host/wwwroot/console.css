@@ -573,6 +573,15 @@ tr:last-child td { border-bottom: 0; }
   their badges are wide, which is what `width: 1%` on a nowrap cell asks for.
 */
 #services .rowmeta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/*
+  <b>Server's pages take the width the frame allows (D-652).</b> `#main` is a column of flex items, and an item whose
+  inline margins are `auto` is not stretched: `main#app` was as wide as its widest content, so the Services table stood
+  at 676 pixels at 1440 and 1920 alike and left the service's name 57. Server is a manager's table of many columns, as
+  ArcGIS Server Manager's is. Only Server's three lists take it: a service's own page is sentences and settings, and at
+  1920 its hints ran to 1,500 pixels a line; Studio's pages keep the width they were drawn at until each is looked at.
+*/
+:root[data-surface="server"] main#app:has(> #view-services.on, > #view-sources.on, > #view-logs.on) { width: 100%; }
 #services td:nth-child(n+3):not(.svcbody) { width: 1%; white-space: nowrap; }
 
 /*

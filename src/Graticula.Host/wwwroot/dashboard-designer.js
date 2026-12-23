@@ -1505,7 +1505,7 @@
     const ruleRow = (r, gi, ri) => {
       const id = `ddFlt-${gi}-${ri}`;
       const at = prop => `data-flt="${gi}.${ri}" data-prop="${prop}"`;
-      const remove = `<button type="button" class="ddIcon" data-flt-remove="${gi}.${ri}" aria-label="Remove condition ${ri + 1}${groups.length > 1 ? ` of alternative ${gi + 1}` : ""}">×</button>`;
+      const remove = `<button type="button" class="ddIcon" data-flt-remove="${gi}.${ri}" aria-label="${groups.length > 1 ? `Remove condition ${ri + 1} of alternative ${gi + 1}` : `Remove condition ${ri + 1}`}">×</button>`;
       const name = r && r.field && r.field.name;
       const f = usable.find(x => x.name === name);
       const kind = fieldKind((f && f.type) || (r && r.field && r.field.type));

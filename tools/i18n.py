@@ -54,7 +54,10 @@ def is_word(text, markup=False):
     # refused as code until 2026-12-13.
     # A number beside a word in lower case — "{0} places" — is a count a reader sees, and was left in English.
     counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\})?", t) is not None
-    if not markup and not counted and CODEISH.search(re.sub(r"\{\d+\}", "", t).strip() or t):
+    # A state and its qualifier — "Started, failing" — is words, though a list of identifiers is written the same way;
+    # the capital that begins it is what a list of keys or classes does not have (D-652).
+    qualified = re.fullmatch(r"[A-Z][a-z]+(, [a-z]+( [a-z]+)*)+", t) is not None
+    if not markup and not counted and not qualified and CODEISH.search(re.sub(r"\{\d+\}", "", t).strip() or t):
         return False
     # Already another language's (the form app's Turkish words sit beside their English keys).
     if re.search(r"[ğışĞİŞ]|\b(ve|bir|için|değil|olarak|önce)\b", t):
@@ -254,12 +257,15 @@ def runs_of(parts):
             joined.append(p)
     text = "".join(joined)
     runs = []
-    # A tag may hold a value (href="${...}"): it is cut whole, values and all. A value inside a tag is not words.
+    # A tag may hold a value (href="${...}"): it is cut whole, values and all. A value inside a tag is not words; a value
+    # inside one of the attributes a person reads is, as it is in a text: aria-label="Select ${name}" is "Select {0}",
+    # which i18n.js matches as a pattern. Until 2026-12-23 those were left out, and 133 labels across the console stayed
+    # English in every language (D-652).
     for piece in re.split(r"(<[A-Za-z/!][^<>]*>)", text):
         if re.match(r"^<[A-Za-z/!][^<>]*>$", piece):
             runs.append("")
-            for value in re.findall(r'\b(?:title|placeholder|aria-label|alt|label)="([^"\x01]*)"', piece):
-                runs.append(value)
+            for value in re.findall(r'\b(?:title|placeholder|aria-label|alt|label)="([^"]*)"', piece):
+                runs.append(html.unescape(re.sub(r"\x01(\d+)\x01", r"{\1}", value)))
             continue
         runs.append(html.unescape(re.sub(r"\x01(\d+)\x01", r"{\1}", piece)))
     out = []

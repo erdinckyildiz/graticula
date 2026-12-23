@@ -303,7 +303,9 @@ const pill = value => {
  * The same scope was *Only you (private)* in the map viewer, *Owner* in Share and *private* in this pill.
  */
 const SCOPE_WORDS = { private: "Owner only", group: "Groups", organization: "Organization",
-  allorganizations: "All organizations", public: "Everyone (public)", failing: "Started, failing" };
+  allorganizations: "All organizations", public: "Everyone (public)", failing: "Started, failing",
+  // A service's state, in the words its status choice uses, so the badge is translated with them (D-652).
+  started: "Started", stopped: "Stopped" };
 
 /**
  * ADR-220's fifth level — *every organization on this server*, signed in, and not the public — and whether this reader
@@ -9521,7 +9523,7 @@ async function drawServiceDetails(qualified, knownKind) {
       // ADR-213: a table is counted as a table. The listing's `layers` counts both, so the document's split wins once
       // it has arrived; a service of tables alone has no Layers row to say 0 in.
       ...(kind === "ImageServer" || (serviceCounted()?.layers === 0 && serviceCounted()?.tables > 0) ? []
-        : [["Layers", `<span title="${num(serviceEntries)} entr${serviceEntries === 1 ? "y" : "ies"} in the service document, which counts a group layer and what is nested under it">${
+        : [["Layers", `<span title="${serviceEntries === 1 ? "1 entry in the service document, which counts a group layer and what is nested under it" : `${num(serviceEntries)} entries in the service document, which counts a group layer and what is nested under it`}">${
         num(serviceCounted()?.layers ?? (item.layers || serviceLayers.length || 0))}</span>`]]),
       ...(kind !== "ImageServer" && serviceCounted()?.tables > 0
         ? [["Tables", `<span title="Rows without a location, read and edited on Data and never drawn">${
@@ -18435,7 +18437,8 @@ function drawServiceSummary(rows) {
     // One text, so it is translated as one: the number alone in <b> left "services" English (ux review 17).
     `<b>${num(rows.length)} service${rows.length === 1 ? "" : "s"}</b>`,
     `<span class="dot ok" aria-hidden="true"></span>${num(rows.length - stopped - failing)} started`,
-    ...(failing ? [`<span class="failword">${icon("failing")}${num(failing)} failing</span>`] : []),
+    // The count and its word in a text of their own, as the others are, so "{0} failing" is one sentence (D-652).
+    ...(failing ? [`<span class="failword">${icon("failing")}<span>${num(failing)} failing</span></span>`] : []),
     `<span class="dot ${stopped ? "degraded" : "unknown"}" aria-hidden="true"></span>${num(stopped)} stopped`,
     ...(refusing ? [`<span class="dot degraded" aria-hidden="true"></span>${num(refusing)} refusing`] : []),
   ].join(`<span class="sep" aria-hidden="true">·</span>`)
@@ -18880,7 +18883,7 @@ async function loadServices() {
         <td class="thumbcell">${r.cover && !stopped
           ? `<img class="thumb" alt="" loading="lazy"
                data-thumb="${h(thumbnailFor(r.cover.url))}">`
-          : `<div class="thumb empty">${stopped ? "stopped" : r.cover ? "" : "no preview"}</div>`}</td>
+          : `<div class="thumb empty">${stopped ? "Stopped" : r.cover ? "" : "No preview"}</div>`}</td>
 
         <td class="svcbody">
           <div class="svctitle"><a class="name" translate="no" href="${page}">${h(r.name)}</a>
@@ -46998,7 +47001,8 @@ function imcDraw() {
         <div class="imcwho"><b>${h(c.owner || "—")}</b> <time class="hint" datetime="${h(imcIso(c.created))}">${
           h(imcWhen(c.created))}</time>
           ${canDelete(c) ? `<button type="button" class="tiny danger" data-imc-delete="${h(c.id)}"
-            data-imc-focus="delete-${h(c.id)}" aria-label="Delete ${signedInAs && c.owner === signedInAs ? "your" : `${h(c.owner || "")}'s`} comment ${h(imcOpening(c.comment))}, ${h(imcWhen(c.created))}"
+            data-imc-focus="delete-${h(c.id)}" aria-label="${signedInAs && c.owner === signedInAs ? `Delete your comment ${h(imcOpening(c.comment))}, ${h(imcWhen(c.created))}`
+              : `Delete the comment by ${h(c.owner || "")}: ${h(imcOpening(c.comment))}, ${h(imcWhen(c.created))}`}"
             >Delete</button>` : ""}</div>
         <p class="imctext" id="imcText-${h(c.id)}">${h(c.comment)}</p>
         <button type="button" class="tiny ghost imcmore" data-imc-more="${h(c.id)}" data-imc-focus="more-${h(c.id)}"
@@ -47138,9 +47142,11 @@ async function imcDelete(commentId) {
   // used to find nothing and so delete without a question.
   const mine = comment?.owner === signedInAs;
   if (!await askServerConfirm({
-    title: !comment ? "Delete this comment?" : mine ? "Delete your comment?" : `Delete ${comment.owner}'s comment?`,
-    body: `${comment ? `${mine ? "Your" : `${comment.owner}'s`} comment ${imcOpening(comment.comment)}, left ${imcWhen(comment.created)},`
-      : "The comment"} will be removed for everyone who can open this item. This cannot be undone.`,
+    // Whole sentences, with no English possessive written into a value, so each is translated whole (D-652).
+    title: !comment ? "Delete this comment?" : mine ? "Delete your comment?" : `Delete the comment by ${comment.owner}?`,
+    body: !comment ? "The comment will be removed for everyone who can open this item. This cannot be undone."
+      : mine ? `Your comment ${imcOpening(comment.comment)}, left ${imcWhen(comment.created)}, will be removed for everyone who can open this item. This cannot be undone.`
+      : `The comment by ${comment.owner}, ${imcOpening(comment.comment)}, left ${imcWhen(comment.created)}, will be removed for everyone who can open this item. This cannot be undone.`,
     action: "Delete comment",
   })) {
     // Cancel gives the cursor back to this comment's Delete — the one drawn now, if the list was read again behind the
