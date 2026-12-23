@@ -235,7 +235,7 @@
     if (S.held) return raw().widgets[S.held.widget] ? X.widgetLayout(raw().widgets[S.held.widget], S.held.slot, S.held.size || "LARGE", "LARGE") : null;
     if (S.band) return isObject(raw()[S.band]) ? X.layoutFor(raw()[S.band].layout, "LARGE", "LARGE") : null;
     const v = S.view && isObject(raw().views) ? raw().views[S.view.view] : null;
-    if (v) return X.layoutFor(v.layout, "LARGE", "LARGE");
+    if (v) return X.layoutFor(v.layout, size(), "LARGE");
     const d = S.window && isObject(raw().dialogs) ? raw().dialogs[S.window] : null;
     if (d) return X.layoutFor(d.layout, size(), "LARGE");
     const p = raw().pages[S.page];
@@ -253,6 +253,7 @@
   const sizesHere = () => {
     if (S.held) { const w = raw().widgets[S.held.widget]; return isObject(w) && isObject(w.layouts) ? w.layouts[S.held.slot] : null; }
     if (S.window) { const d = isObject(raw().dialogs) ? raw().dialogs[S.window] : null; return isObject(d) ? d.layout : null; }
+    if (S.view) { const v = isObject(raw().views) ? raw().views[S.view.view] : null; return isObject(v) ? v.layout : null; }
     const p = raw().pages[S.page];
     return isObject(p) ? p.layout : null;
   };
@@ -262,7 +263,8 @@
     if (S.held) return heldFollowing();
     // A window at a medium or phone size follows the larger layout until it has its own (ADR-361 §5.35 step 19).
     if (S.window) return X.dialogLayoutFollows(isObject(raw().dialogs) ? raw().dialogs[S.window] : null, size());
-    if (S.view || S.band || size() === "LARGE") return false;
+    if (S.view) return X.viewLayoutFollows(isObject(raw().views) ? raw().views[S.view.view] : null, size());
+    if (S.band || size() === "LARGE") return false;
     const p = raw().pages[S.page];
     return !(p && isObject(p.layout) && p.layout[size()]);
   };
@@ -1138,6 +1140,24 @@
         : t(next === "SMALL" ? "Editing the window “{0}” on phones." : "Editing the window “{0}” on medium screens.", name));
       return;
     }
+    // In a view, the size bar changes the size it is edited at, and stays in it (step 43): the canvas as wide as the
+    // section is at large sizes, and no wider than the screen at the others.
+    const vw = S.view && !S.held && raw().views && raw().views[S.view.view];
+    if (vw) {
+      S.editSize = next;
+      S.view.large = S.view.large || S.view.width;
+      const screen = next === "SMALL" ? 390 : next === "MEDIUM" ? 820 : 0;
+      S.view.width = screen ? `${Math.min(parseInt(S.view.large, 10) || 800, Math.round(screen * 0.96))}px` : S.view.large;
+      chosen = null;
+      page.render();
+      drawSettings();
+      const name = viewLabel(S.view.section, S.view.view);
+      tell(next === "LARGE" ? t("Editing the view “{0}” on large screens.", name)
+        : following() ? t(next === "SMALL" ? "Editing the view “{0}” on phones, which follow the larger layout. To place widgets differently, give this size its own layout in the settings."
+          : "Editing the view “{0}” on medium screens, which follow the large layout. To place widgets differently, give this size its own layout in the settings.", name)
+        : t(next === "SMALL" ? "Editing the view “{0}” on phones." : "Editing the view “{0}” on medium screens.", name));
+      return;
+    }
     // Inside a container, the size bar changes the size its contents are edited at, and stays inside (ux review 8, B1).
     const holder = S.held && raw().widgets[S.held.widget];
     if (holder) {
@@ -1199,7 +1219,7 @@
     S.window = null;
     S.held = null;
     S.band = null;
-    S.editSize = "LARGE";
+    // At the size the page was edited at (step 43): the section was measured there.
     S.views.set(sid, vid);
     chosen = null;
     page.render();
@@ -1230,6 +1250,7 @@
     for (const lid of Object.values(v && isObject(v.layout) ? v.layout : {})) dropLayout(lid);
     delete raw().views[vid];
     s.views = s.views.filter(x => x !== vid);
+    if (s.defaultView === vid) delete s.defaultView;
     for (const w of widgetsOfKind("common/navigator")) {
       const d = w.config && w.config.data;
       if (isObject(d) && Array.isArray(d.views)) d.views = d.views.filter(x => x !== vid);
@@ -1345,6 +1366,8 @@
       return `<h2>${h(t("View"))}</h2>`
         + `<p class="xbHint">${h(t("A view of “{0}”. Widgets added now go into it.", labelOf(sectionOf(S.view.section))))}</p>`
         + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(v.label || "")}" translate="no">`)
+        + viewLookSettings(v)
+        + viewLayoutSettings(v, size())
         + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button>`
         + `<button type="button" id="xbTgRemove" class="danger"${only ? [" disabled", ' aria-describedby="xbTgOnly"'].join("") : ""}>${h(t("Remove this view"))}</button></div>`
         + (only ? `<p class="xbHint" id="xbTgOnly">${h(t("A section keeps at least one view."))}</p>` : "");
@@ -1568,6 +1591,33 @@
       + `</fieldset>`;
   }
 
+  /** A view's colours (step 43): its own background and text, or the section's; a picture it came with is kept. */
+  function viewLookSettings(v) {
+    const bg = hexColour(v.backgroundColor), ink = hexColour(v.textColor);
+    const own = !!(v.backgroundColor || v.textColor);
+    const kept = c => typeof c === "string" && c && !hexColour(c) ? t("Kept as it came: {0}. Choosing a colour replaces it.", c) : "";
+    const pic = X.viewLook(v, "").picture;
+    return `<label class="xbCheck"><input id="xbTgViewOwn" type="checkbox"${own ? " checked" : ""}> ${h(t("Colours of its own"))}</label>`
+      + `<div id="xbTgViewColours"${own ? "" : " hidden"}>`
+      + field("xbTgViewBg", "Background colour", `<input id="xbTgViewBg" type="color" value="${h(bg || "#ffffff")}">`, kept(v.backgroundColor))
+      + field("xbTgViewInk", "Text colour", `<input id="xbTgViewInk" type="color" value="${h(ink || "#1a1a1a")}">`, kept(v.textColor))
+      + `<p class="xbHint" id="xbTgViewRead" aria-live="polite">${h(own && bg && ink ? readability(bg, ink) : "")}</p></div>`
+      + (pic ? `<p class="xbHint">${h(t("Its background picture is kept as it came."))}</p>` : "");
+  }
+
+  /** A view's layout at a medium or phone size: the larger one it follows, or its own (step 43), as a window's. */
+  function viewLayoutSettings(v, at) {
+    if (at === "LARGE") return "";
+    return `<fieldset class="xbWhen"><legend>${h(t(at === "MEDIUM" ? "Layout on medium screens" : "Layout on phones"))}</legend>`
+      + (X.viewLayoutFollows(v, at)
+        ? `<p class="xbHint">${h(t(at === "SMALL" ? "The view's widgets are read top to bottom at this size, in the larger layout's order." : "The view's widgets are placed as in the larger layout at this size."))}</p>`
+          + `<button type="button" id="xbTgViewLayOwn">${h(t("Give this size its own layout"))}</button>`
+        : `<p class="xbHint">${h(t("The view's widgets have a layout of their own at this size. Widgets added here are placed only at this size."))}</p>`
+          + putBackField(X.missingIn(raw(), v.layout, at))
+          + followButton("xbTgViewLayFollow", v.layout[at]))
+      + `</fieldset>`;
+  }
+
   function windowLayoutSettings(d, at) {
     if (at === "LARGE") return "";
     return `<fieldset class="xbWhen"><legend>${h(t(at === "MEDIUM" ? "Layout on medium screens" : "Layout on phones"))}</legend>`
@@ -1729,7 +1779,44 @@
     }
     if (S.view) {
       const v = raw().views[S.view.view];
+      const at = size();
       on("xbTgName", el => { v.label = el.value.trim() || v.id; });
+      // Its colours, kept readable as a band's are (step 43).
+      const said = note => { $("xbTgViewRead").textContent = note || readability($("xbTgViewBg").value, $("xbTgViewInk").value); };
+      const fitInk = () => {
+        const bg = $("xbTgViewBg").value;
+        if (contrastOf(bg, $("xbTgViewInk").value) >= 4.5) return "";
+        $("xbTgViewInk").value = inkFor(bg);
+        v.textColor = $("xbTgViewInk").value;
+        const hard = readability(bg, $("xbTgViewInk").value);
+        if (hard) return t($("xbTgViewInk").value === "#ffffff" ? "The text colour is now white, the most readable here." : "The text colour is now black, the most readable here.") + " " + hard;
+        return t($("xbTgViewInk").value === "#ffffff" ? "The text colour is now white, so that it can be read." : "The text colour is now black, so that it can be read.");
+      };
+      on("xbTgViewOwn", el => {
+        $("xbTgViewColours").hidden = !el.checked;
+        if (el.checked) { v.backgroundColor = $("xbTgViewBg").value; v.textColor = $("xbTgViewInk").value; said(fitInk()); }
+        else { delete v.backgroundColor; delete v.textColor; }
+      });
+      on("xbTgViewBg", el => { v.backgroundColor = el.value; if (!hexColour(v.textColor)) v.textColor = $("xbTgViewInk").value; said(fitInk()); });
+      on("xbTgViewInk", el => { v.textColor = el.value; if (!hexColour(v.backgroundColor)) v.backgroundColor = $("xbTgViewBg").value; said(""); });
+      $("xbTgViewLayOwn")?.addEventListener("click", () => {
+        snapshot();
+        X.ownViewLayout(raw(), S.view.view, at);
+        changed(at === "MEDIUM" ? "The view's widgets now have a layout of their own on medium screens, a copy of the larger one. Not saved yet."
+          : "The view's widgets now have a layout of their own on phones, a copy of the larger one. Not saved yet.");
+        drawSettings();
+        $("xbTgViewLayFollow")?.focus();
+      });
+      $("xbTgViewLayFollow")?.addEventListener("click", () => {
+        snapshot();
+        const gone = X.followViewLayout(raw(), S.view.view, at);
+        tidy();
+        changed(gone.length === 1 ? "This size follows the larger layout again; the one widget placed only here was removed. Not saved yet."
+          : gone.length ? t("This size follows the larger layout again; {0} widgets placed only here were removed. Not saved yet.", gone.length)
+          : "This size follows the larger layout again. Not saved yet.");
+        drawSettings();
+        $("xbTgViewLayOwn")?.focus();
+      });
       $("xbTgBack")?.addEventListener("click", leaveView);
       $("xbTgRemove")?.addEventListener("click", removeView);
       $("xbSettings").onkeydown = null;
@@ -3458,14 +3545,34 @@
     return `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(t("Section"))}</p>`
       + field("xbSetLabel", "Name", `<input id="xbSetLabel" type="text" value="${h(labelOf(s))}" translate="no">`)
       + placeFields(at) + arrangeFields(at)
-      + `<h3 id="xbViewsHead">${h(t("Views"))}</h3><p class="xbHint" id="xbViewsHint">${h(t("Choose a view to edit what is in it. The first is shown when the page opens."))}</p>`
+      + `<h3 id="xbViewsHead">${h(t("Views"))}</h3><p class="xbHint" id="xbViewsHint">${h(t("Choose a view to edit what is in it."))}</p>`
       + `<ul class="xbTargets" aria-labelledby="xbViewsHead" aria-describedby="xbViewsHint">${views.map(v => `<li><button type="button" data-edit-view="${h(v)}" translate="no">${h(viewLabel(s.id, v))}</button></li>`).join("")}</ul>`
       + `<button type="button" id="xbAddView" class="xbAddTarget">${h(t("Add a view"))}</button>`
       + `<fieldset class="xbWhen"><legend>${h(t("The reader changes the view with"))}</legend>`
       + `<label class="xbCheck"><input id="xbSetArrows" type="checkbox"${arrows ? " checked" : ""}> ${h(t("Arrows at its sides"))}</label>`
       + `<label class="xbCheck"><input id="xbSetDots" type="checkbox"${dots ? " checked" : ""}> ${h(t("Dots along its bottom"))}</label>`
       + `<p class="xbHint">${h(t("A Navigator widget, or a button that opens a view, changes it too."))}</p></fieldset>`
+      + sectionMoveSettings(s, views)
       + `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}${removeButtons(chosen)}</div>`;
+  }
+
+  /**
+   * The view a section opens on, how it goes from view to view, and whether it plays them by itself (ADR-361 §5.35
+   * step 43). A section that plays by itself always has a pause on the reader's page.
+   */
+  function sectionMoveSettings(s, views) {
+    const first = X.sectionStart(X.read(raw()), s.id) || "";
+    const tr = X.sectionTransition(s);
+    const type = tr ? tr.type : "NONE";
+    const plays = s.autoPlay === true;
+    const secs = Number.isFinite(Number(s.interval)) && Number(s.interval) >= 1 ? Math.round(Number(s.interval)) : 5;
+    return (views.length > 1 ? field("xbSetFirst", "Opens on", `<select id="xbSetFirst" translate="no">${views.map(v => `<option value="${h(v)}"${v === first ? " selected" : ""}>${h(viewLabel(s.id, v))}</option>`).join("")}</select>`, "The view shown when the page opens.") : "")
+      + field("xbSetMove", "From view to view", `<select id="xbSetMove">${options([["NONE", t("At once")], ["FADE", t("Fades")], ["PUSH", t("Slides, pushing the other out")], ["COVER", t("Slides over the other")], ["CUBE", t("Turns, as a cube")], ["BOX", t("Shrinks and grows")]], type)}</select>`, "A reader who asks for less motion sees it at once.")
+      + (["PUSH", "COVER", "CUBE"].includes(type) ? field("xbSetMoveWay", "Moving", `<select id="xbSetMoveWay">${options([["H", t("Across")], ["V", t("Up and down")]], tr.down ? "V" : "H")}</select>`) : "")
+      + `<label class="xbCheck"><input id="xbSetPlay" type="checkbox"${plays ? " checked" : ""}${views.length < 2 ? [" disabled", ' aria-describedby="xbSetPlayWhy"'].join("") : ""}> ${h(t("Plays its views by itself"))}</label>`
+      + (views.length < 2 ? `<p class="xbHint" id="xbSetPlayWhy">${h(t("A section with one view has nothing to play."))}</p>` : "")
+      + (plays && views.length > 1 ? field("xbSetEvery", "Seconds on each view", `<input id="xbSetEvery" type="number" min="1" max="3600" step="1" value="${h(String(secs))}">`, "The reader's page has a button that pauses it, and it waits while the reader is in it.")
+        + `<label class="xbCheck"><input id="xbSetLoop" type="checkbox"${s.loop === true ? " checked" : ""}> ${h(t("Starts again after the last view"))}</label>` : "");
   }
 
   function wireSection(s) {
@@ -3476,6 +3583,19 @@
     on("xbSetLabel", el => { s.label = el.value.trim() || s.id; });
     on("xbSetArrows", el => { s.arrowsNav = { ...(isObject(s.arrowsNav) ? s.arrowsNav : { size: 32, offset: 10 }), visible: el.checked }; });
     on("xbSetDots", el => { s.dotsNav = { ...(isObject(s.dotsNav) ? s.dotsNav : { size: 10, offset: 8 }), visible: el.checked }; });
+    on("xbSetFirst", el => { s.defaultView = el.value; });
+    on("xbSetMoveWay", el => { s.transition = { ...(isObject(s.transition) ? s.transition : {}), direction: el.value }; });
+    on("xbSetLoop", el => { s.loop = el.checked; });
+    on("xbSetEvery", el => {
+      const n = Number(el.value);
+      if (el.value === "" || !Number.isFinite(n) || n < 1 || n > 3600) { el.value = String(Number(s.interval) >= 1 ? Math.round(Number(s.interval)) : 5); return; }
+      s.interval = Math.round(n);
+    });
+    // Choices that change which settings there are draw them again, the focus kept on the choice.
+    for (const [id, fn] of [["xbSetMove", el => { s.transition = el.value === "NONE" ? { type: "None" } : { type: el.value, direction: (s.transition && s.transition.direction) || "H" }; }],
+                            ["xbSetPlay", el => { s.autoPlay = el.checked; if (el.checked && !(Number(s.interval) >= 1)) s.interval = 5; }]]) {
+      $(id)?.addEventListener("change", e => { before(); fn(e.target); changed(""); drawSettings(); $(id)?.focus(); });
+    }
     for (const b of $("xbSettings").querySelectorAll("[data-edit-view]")) b.addEventListener("click", () => editView(s.id, b.dataset.editView));
     $("xbAddView").addEventListener("click", () => {
       snapshot();

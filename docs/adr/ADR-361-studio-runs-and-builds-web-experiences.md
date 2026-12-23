@@ -218,9 +218,10 @@ read in §4, and grows as each widget is built.
     views, each opened to edit what is in it — the canvas shows that view alone at the section's size, as a window is
     edited — and *Add a view* adds one; removing a section removes its views and what was in them, and a section no
     layout places any more goes the same way. A button may open a view of a section on its page. **Not done:**
-    `transition` and `autoPlay` (a view that changes by itself needs a pause the format does not carry, WCAG 2.2.2), a
+    ~~`transition` and `autoPlay` (a view that changes by itself needs a pause the format does not carry, WCAG 2.2.2), a
     view's own `MEDIUM` and `SMALL` layouts in the builder (the reader's page uses them when they exist), a view's
-    background image, and a navigator's icons and `variant` styles.
+    background image, and a navigator's icons~~ *(built 2026-12-23, §5.35 step 43: the pause is the reader page's own)*
+    and `variant` styles.
 16. **Card and Share, and what a widget holds.** *(Added 2026-12-17.)* A **Card** (format §5.7) is a frame with a layout
     of its own; when its pointed-at state is on, a second layout replaces the first while it is pointed at **or has the
     focus**, so a keyboard reaches what a pointer does. Its link — a page, a view, a window, an address — makes the whole
@@ -1854,6 +1855,30 @@ read in §4, and grows as each widget is built.
     have read this and agree* for a confirmation, *Don't show this again* otherwise, and *OK*; `SPIN_IN` (2 windows)
     is drawn as `ZOOM_IN` and the builder offers no spin, a turning window being motion no reader needs. **Not
     done:** an effect's `direction` option, and a picture chosen from the builder.
+
+    **Step 43, built 2026-12-23 — a section's motion and a view's own look.** Of the corpus's 10,403 sections, 1,435
+    name the view they open on (`defaultView`), which the reader's page now opens on where the section still holds it.
+    600 name a `transition` — `PUSH` 198, `FADE` 169, `CUBE` 89, `BOX` 69, `COVER` 13, the rest `None` — across or,
+    with `direction` `V`, down; the view leaving and the one arriving are drawn together for a moment and move from
+    the side the reader is going to, on the screen's side in either reading direction, and not at all for a reader who
+    asked for less motion. 208 play their views by themselves (`autoPlay`), every `interval` seconds, round again only
+    with `loop`. The format carries no pause, so the reader's page gives one: a button at the section's top corner
+    that pauses and plays it, named for the section, and the section waits while the pointer or the focus is in it and
+    while the page is hidden (WCAG 2.2.2). One that does not loop stops on its last view, and the button then plays it
+    from the first. A view's `backgroundColor`, `textColor` (2,049) and picture (`backgroundIMage`, so spelled; 373
+    with an address, placed as `backgroundPosition` says) are drawn, the picture where it is on this server. A
+    Navigator whose `display.standard.showIcon` is on (1,129 of 6,474) shows each view's `icon` — an SVG string,
+    drawn as a mask over the text's colour so nothing in it runs — and where `showText` is off (719) keeps the view's
+    name for a screen reader and as the button's title. The section's dots now carry a light ring, so the one shown
+    is seen on a dark view. In the builder a section's settings choose the view it opens on, how it goes from view to
+    view and which way, and whether it plays by itself, for how many seconds and whether it starts again; a view's
+    settings give it colours of its own, kept readable as a band's are, and the size bar keeps the view, edited at
+    that size, with its own medium or phone layout or the larger one it follows (11,830 of 35,785 views have all
+    three). **INFERRED (kkkkk):** a section that plays with no `interval`, or one under a second, changes every five
+    seconds, the interval the corpus names most. **INFERRED (lllll):** a reader who asked for less motion finds a
+    playing section paused, its button there to play it; the format's author asked for it to play, but a view that
+    changes by itself is motion that reader asked not to have. **Not done:** a navigator's `variant` styles, its
+    `previousIcon` and `nextIcon`, and a view's picture chosen from the builder.
 
 ## 6. Consequences
 

@@ -4404,6 +4404,23 @@
     return gone;
   }
 
+  /** A view's own layout at a size (step 43): 11,830 of the corpus's 35,785 views have all three. */
+  function ownViewLayout(raw, viewId, size) {
+    const v = raw.views && raw.views[viewId];
+    if (!isObject(v)) return null;
+    v.layout = isObject(v.layout) ? v.layout : {};
+    return ownIn(raw, v.layout, size);
+  }
+
+  /** A view's layout at a size made to follow the larger one again; the widgets placed only there go with it. */
+  function followViewLayout(raw, viewId, size) {
+    const v = raw.views && raw.views[viewId];
+    return isObject(v) ? followIn(raw, v.layout, size) : [];
+  }
+
+  /** Whether a view's layout at a size is the larger one's it follows. */
+  const viewLayoutFollows = (view, size) => size !== "LARGE" && !(isObject(view) && isObject(view.layout) && view.layout[size]);
+
   /** A window's own layout at a size (step 19): 1,655 of the survey's 5,033 windows have a phone one. */
   function ownDialogLayout(raw, dialogId, size) {
     const d = raw.dialogs && raw.dialogs[dialogId];
@@ -4539,6 +4556,59 @@
     const views = isObject(model.views) ? model.views : {};
     return isObject(s) && Array.isArray(s.views) ? s.views.map(String).filter(v => isObject(views[v])) : [];
   }
+
+  /**
+   * The view a section opens on (ADR-361 §5.35 step 43): its `defaultView` where it still holds that view (1,435 of the
+   * corpus's 10,403 sections name one), else its first.
+   */
+  function sectionStart(model, sectionId) {
+    const views = sectionViews(model, sectionId);
+    const s = isObject(model.sections) ? model.sections[sectionId] : null;
+    const named = isObject(s) && s.defaultView != null ? String(s.defaultView) : "";
+    return views.includes(named) ? named : views[0] || null;
+  }
+
+  /**
+   * How a section goes from one view to the next (step 43): `FADE`, `PUSH`, `COVER`, `CUBE` or `BOX`, across (`H`, the
+   * default) or down (`V`); `null` for none — `None`, a missing transition, or a type not known.
+   */
+  function sectionTransition(section) {
+    const tr = isObject(section) && isObject(section.transition) ? section.transition : {};
+    const type = String(tr.type || "").toUpperCase();
+    if (!["FADE", "PUSH", "COVER", "CUBE", "BOX"].includes(type)) return null;
+    return { type, down: String(tr.direction || "").toUpperCase() === "V" };
+  }
+
+  /**
+   * Whether a section plays its views by itself (step 43), and how: every `interval` seconds — 5 where it names none or
+   * one below a second, the commonest the corpus names (INFERRED (kkkkk)) — round to the first after the last only when
+   * `loop` says so. `null` when it does not play or has fewer than two views.
+   */
+  function sectionPlay(model, sectionId) {
+    const s = isObject(model.sections) ? model.sections[sectionId] : null;
+    if (!isObject(s) || s.autoPlay !== true || sectionViews(model, sectionId).length < 2) return null;
+    const n = Number(s.interval);
+    return { seconds: Number.isFinite(n) && n >= 1 ? Math.min(n, 3600) : 5, loop: s.loop === true };
+  }
+
+  /**
+   * A view's own look (step 43): its colour, its text's colour and its picture — `backgroundIMage`, so spelled in the
+   * format — placed as `backgroundPosition` says (`fit` 6,728, `fill`, `center`, `stretch`). `null` parts are absent.
+   */
+  function viewLook(view, itemId) {
+    const v = isObject(view) ? view : {};
+    const im = isObject(v.backgroundIMage) ? v.backgroundIMage : {};
+    const url = String(im.url || im.originalUrl || "").trim();
+    const size = { fit: "contain", center: "auto", stretch: "100% 100%" }[v.backgroundPosition] || "cover";
+    return {
+      color: typeof v.backgroundColor === "string" && v.backgroundColor.trim() ? v.backgroundColor.trim() : null,
+      ink: typeof v.textColor === "string" && v.textColor.trim() ? v.textColor.trim() : null,
+      picture: url ? { url: resourceUrl(url, itemId), size } : null,
+    };
+  }
+
+  /** A view's icon as the format carries it, an SVG string (3,521 views), or "". It is drawn as an image, never run. */
+  const viewIcon = view => (isObject(view) && isObject(view.icon) && typeof view.icon.svg === "string" && /^\s*<svg[\s>]/i.test(view.icon.svg) ? view.icon.svg : "");
 
   /**
    * The views a Navigator steps through (format §5.6): every view of its section when `data.type` is `AUTO`, as all
@@ -5022,7 +5092,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,

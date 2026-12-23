@@ -89,6 +89,7 @@
     onRendered: null, // the builder's hook: the page was drawn again
     filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
     views: new Map(),    // a section's id → the view it shows
+    playing: new Map(),  // a section's id → its autoplay: { timer, on, ended } (step 43)
     folds: new Map(),    // an accordion's id → the set of its widgets the reader has open
     tabs: new Map(),     // a grid's tabs (layout id + node key) → the tab the reader chose
     view: null,          // the builder's: the view being edited, { section, view, width, height }
@@ -411,14 +412,17 @@
   const sectionName = sid => D.stripTags(((state.model.sections[sid] || {}).label) || "") || t("Section");
   /** A view's name: its `label`, or its place in the section, as the templates' views carry no name (INFERRED (s)). */
   const viewName = (sid, vid) => D.stripTags(((state.model.views[vid] || {}).label) || "") || t("View {0}", X.sectionViews(state.model, sid).indexOf(vid) + 1);
-  /** The view a section shows: the one last chosen, or its first. */
-  const currentView = sid => { const views = X.sectionViews(state.model, sid); const at = state.views.get(sid); return views.includes(at) ? at : views[0]; };
+  /** The view a section shows: the one last chosen, or the one it opens on (`defaultView`, step 43). */
+  const currentView = sid => { const views = X.sectionViews(state.model, sid); const at = state.views.get(sid); return views.includes(at) ? at : X.sectionStart(state.model, sid); };
+  /** Whether the reader has asked for less motion: a section then changes at once and does not play by itself. */
+  const calmReader = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   /**
    * A section (ADR-361 §5.15, format §3.2): its views drawn once, the one shown and the others hidden, so a map or a
    * selection in a view keeps its state when the reader comes back to it. Arrows and dots change the view when the
-   * section says so (`arrowsNav`, `dotsNav`); so do a Navigator and a link to a view. No transition and no autoplay:
-   * a view that changes by itself needs a pause the format does not carry (WCAG 2.2.2).
+   * section says so (`arrowsNav`, `dotsNav`); so do a Navigator and a link to a view. A view changes with the section's
+   * transition (step 43), unless the reader asked for less motion; a section that plays by itself has a button that
+   * pauses it, and pauses while the pointer or the focus is in it (WCAG 2.2.2).
    */
   function drawSection(sid) {
     const m = state.model;
@@ -445,8 +449,7 @@
       pane.className = "xbView";
       pane.dataset.view = vid;
       pane.hidden = vid !== shown;
-      const bg = colour(v.backgroundColor);
-      if (bg) pane.style.background = bg;
+      viewLookOn(pane, v);
       // A phone with no layout of its own for the view reads it top to bottom, as a page (§5.5).
       const stack = state.size === "SMALL" && !(isObj(v.layout) && v.layout.SMALL);
       pane.appendChild(drawLayout(X.layoutFor(v.layout, state.size, m.mainSize), document.createElement("div"), null, stack));
@@ -479,24 +482,119 @@
       }
       region.appendChild(dots);
     }
+    const play = state.designing ? null : X.sectionPlay(m, sid);
+    if (play) playSection(sid, region, play);
     frame.appendChild(region);
     return frame;
+  }
+
+  /** A view's colour, its text's colour and its picture (step 43); the picture only where it is on this server. */
+  function viewLookOn(el, v) {
+    const look = X.viewLook(v, state.item && state.item.id);
+    const bg = colour(look.color);
+    if (bg) el.style.background = bg;
+    const ink = colour(look.ink);
+    if (ink) el.style.color = ink;
+    const picUrl = look.picture && D.safeUrl(look.picture.url, true);
+    if (picUrl && ownUrl(picUrl)) {
+      el.style.backgroundImage = `url("${String(picUrl).replace(/["\\]/g, "")}")`;
+      el.style.backgroundSize = look.picture.size;
+      el.style.backgroundRepeat = "no-repeat";
+      el.style.backgroundPosition = "center";
+    }
+  }
+
+  /**
+   * A section that plays its views by itself (step 43, `autoPlay`): one view after another every so many seconds, round
+   * again only where it loops. A button pauses and plays it; it waits while the pointer or the focus is in the section
+   * and while the page is hidden; a reader who asked for less motion finds it paused, the button there to play it
+   * (INFERRED (lllll)). Ended — the last view of one that does not loop — the button plays it from the first view.
+   */
+  function playSection(sid, region, play) {
+    const old = state.playing.get(sid);
+    if (old) clearInterval(old.timer);
+    const run = { timer: 0, on: old ? old.on : !calmReader(), ended: false };
+    state.playing.set(sid, run);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "xbPlay";
+    const name = sectionName(sid);
+    const say = () => {
+      b.setAttribute("aria-label", run.on ? t("Pause “{0}”", name) : t("Play “{0}”", name));
+      b.dataset.on = run.on ? "1" : "";
+      b.innerHTML = run.on
+        ? '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+        : '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 3l8 5-8 5z" fill="currentColor"/></svg>';
+    };
+    const held = () => [...document.querySelectorAll(`.xbSection[data-section="${CSS.escape(sid)}"]`)].some(r => r.matches(":hover") || r.contains(document.activeElement));
+    const tick = () => {
+      if (!region.isConnected) { clearInterval(run.timer); if (state.playing.get(sid) === run) state.playing.delete(sid); return; }
+      if (!run.on || document.hidden || held()) return;
+      const views = X.sectionViews(state.model, sid);
+      const at = views.indexOf(currentView(sid));
+      if (at === views.length - 1 && !play.loop) { run.on = false; run.ended = true; say(); return; }
+      showView(sid, views[(at + 1) % views.length], false, 1);
+    };
+    b.addEventListener("click", () => {
+      run.on = !run.on;
+      if (run.on && run.ended) { run.ended = false; showView(sid, X.sectionViews(state.model, sid)[0], false, 1); }
+      say();
+    });
+    say();
+    run.timer = setInterval(tick, play.seconds * 1000);
+    region.appendChild(b);
   }
 
   /** The next or previous view, round to the first after the last: an arrow never goes dead under the focus. */
   function step(sid, by, views = X.sectionViews(state.model, sid)) {
     if (!views.length) return;
     const at = views.indexOf(currentView(sid));
-    showView(sid, views[(at + by + views.length) % views.length]);
+    showView(sid, views[(at + by + views.length) % views.length], true, by);
+  }
+
+  /**
+   * The views of a section changing with its transition (step 43): the view leaving and the one arriving drawn together
+   * for a moment, the way they move — from the side the reader is going to, the screen's side in either reading
+   * direction, or from below — given to CSS, which plays it only for a reader who has not asked for less motion.
+   */
+  function moveViews(region, from, to, tr, by) {
+    if (typeof region._xbMoved === "function") region._xbMoved();
+    if (!tr || !from || !to || from === to || calmReader()) return false;
+    const rtl = getComputedStyle(region).direction === "rtl";
+    const sign = (by < 0 ? -1 : 1) * (tr.down ? 1 : rtl ? -1 : 1);
+    region.style.setProperty("--xb-from", tr.down ? `0 ${sign * 100}%` : `${sign * 100}% 0`);
+    region.style.setProperty("--xb-to", tr.down ? `0 ${-sign * 100}%` : `${-sign * 100}% 0`);
+    region.style.setProperty("--xb-turn", `${tr.down ? "x" : "y"} ${(tr.down ? -sign : sign) * 90}deg`);
+    region.style.setProperty("--xb-turned", `${tr.down ? "x" : "y"} ${(tr.down ? sign : -sign) * 90}deg`);
+    region.classList.add("xbMoving", `xbT-${tr.type.toLowerCase()}`);
+    from.hidden = false;
+    from.classList.add("xbLeaving");
+    to.classList.add("xbArriving");
+    const done = () => {
+      clearTimeout(timer);
+      region._xbMoved = null;
+      region.classList.remove("xbMoving", `xbT-${tr.type.toLowerCase()}`);
+      from.classList.remove("xbLeaving");
+      to.classList.remove("xbArriving");
+      from.hidden = from.dataset.view !== currentView(region.dataset.section);
+    };
+    const timer = setTimeout(done, 520);
+    region._xbMoved = done;
+    return true;
   }
 
   /** A section shows another view: every drawing of it, its dots, and every navigator that follows it. */
-  function showView(sid, vid, announce = true) {
+  function showView(sid, vid, announce = true, by = 0) {
     const views = X.sectionViews(state.model, sid);
     if (!views.includes(vid)) return;
+    const was = currentView(sid);
     state.views.set(sid, vid);
+    const tr = state.designing ? null : X.sectionTransition(state.model.sections[sid]);
+    const toward = by || (views.indexOf(vid) < views.indexOf(was) ? -1 : 1);
     for (const region of document.querySelectorAll(`.xbSection[data-section="${CSS.escape(sid)}"]`)) {
-      for (const pane of region.querySelectorAll(":scope > .xbView")) pane.hidden = pane.dataset.view !== vid;
+      const pane = v => region.querySelector(`:scope > .xbView[data-view="${CSS.escape(v)}"]`);
+      for (const p of region.querySelectorAll(":scope > .xbView")) p.hidden = p.dataset.view !== vid;
+      moveViews(region, pane(was), pane(vid), tr, toward);
       for (const dot of region.querySelectorAll(":scope > .xbDots button")) {
         if (dot.dataset.view === vid) dot.setAttribute("aria-current", "true"); else dot.removeAttribute("aria-current");
       }
@@ -7277,7 +7375,20 @@
       nav.innerHTML = `<button type="button" data-step="-1">${h(t("Previous"))}</button><span class="xbStepAt" translate="no"></span>`
         + `<button type="button" data-step="1">${h(t("Next"))}</button>`;
     } else {
-      nav.innerHTML = `<ul>${views.map(v => `<li><button type="button" data-view="${h(v)}" translate="no">${h(viewName(section, v))}</button></li>`).join("")}</ul>`;
+      // A view's icon where the navigator shows icons (step 43, 1,129 of 6,474), drawn as a mask over the text's colour,
+      // so nothing in the SVG runs; its name kept for a screen reader where the navigator hides the text (719).
+      const st = isObj(d.standard) ? d.standard : {};
+      const icons = st.showIcon === true, words = st.showText !== false || !icons;
+      if (icons && st.iconPosition === "above") nav.classList.add("above");
+      nav.innerHTML = `<ul>${views.map(v => {
+        const svg = icons ? X.viewIcon(state.model.views[v]) : "";
+        const mark = svg ? '<span class="xbNavIcon" aria-hidden="true"></span>' : "";
+        return `<li><button type="button" data-view="${h(v)}" translate="no"${words ? "" : ` title="${h(viewName(section, v))}"`}>${mark}<span${words || !svg ? "" : ' class="xbSr"'}>${h(viewName(section, v))}</span></button></li>`;
+      }).join("")}</ul>`;
+      for (const mark of nav.querySelectorAll(".xbNavIcon")) {
+        const svg = X.viewIcon(state.model.views[mark.closest("[data-view]").dataset.view]);
+        mark.style.setProperty("--xb-icon", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+      }
     }
     nav.addEventListener("click", e => {
       const b = e.target.closest("button");
@@ -9200,10 +9311,11 @@
       main.style.width = state.view.width || "800px";
       main.style.height = state.view.height || "400px";
       main.dataset.view = state.view.view;
-      const bg = colour(view.backgroundColor);
-      if (bg) main.style.background = bg;
+      viewLookOn(main, view);
       main.setAttribute("aria-label", viewName(state.view.section, state.view.view));
-      main.appendChild(drawLayout(X.layoutFor(view.layout, "LARGE"), document.createElement("div")));
+      // At the size edited (step 43): its own layout there, or the larger one it follows, read top to bottom on a phone.
+      const stack = state.size === "SMALL" && X.viewLayoutFollows(view, "SMALL");
+      main.appendChild(drawLayout(X.layoutFor(view.layout, state.size, m.mainSize), document.createElement("div"), null, stack));
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
       return;
