@@ -1496,8 +1496,8 @@ read in §4, and grows as each widget is built.
       `arrangement`.
     **Not done:** ~~editing or moving a drawing once made, symbols beyond a colour (line width, fill, marker shape),
     snapping,~~ the grid, ~~tooltips~~ and the other `drawOptions`, ~~import and export (`enableExport` 130,
-    `enableImport` 82)~~, `layerListMode`, 3D, and the builder's own settings for units and decimals (it keeps what
-    came). *(Struck 2026-12-22: step 29.)*
+    `enableImport` 82)~~, ~~`layerListMode`~~, 3D, and ~~the builder's own settings for units and decimals (it keeps what
+    came)~~. *(Struck 2026-12-22: step 29; 2026-12-24: step 54.)*
     **INFERRED (eeee):** with no unit switched on, a length or an area is given in the metric unit its size suits and
     a point in decimal degrees — the first as the runtime already measured — because the 1,562 widgets that switch
     none on still measure. **INFERRED (ffff):** `decimalPlaces` is the most decimals shown, not a fixed count: *1,000 m*, not
@@ -1527,10 +1527,11 @@ read in §4, and grows as each widget is built.
       degrees with their kind, colour, width, fill, shape and words; *Add drawings from a file* reads a GeoJSON file
       of at most 5 MB — this one or another program's — each part of a multi-part geometry a drawing of its own, at
       most 1,000, and fits the map to them *(INFERRED (wwww))*.
-    **Not done:** the grid (`gridEnabled` 931) and geometry guides (`geometryGuidesEnabled` 949), which are the 3D-era
-    sketch aids of the ArcGIS Maps SDK and have no OpenLayers counterpart here; the snapping layers chosen one by one
-    (`defaultSnappingLayers`, a list in 153); segment labels (`segmentLabelEnabled`, 8); rotating and scaling a
-    shape as a whole.
+    **Not done:** the grid (`gridEnabled` 931) and geometry guides (`geometryGuidesEnabled` 949), ~~which are the 3D-era
+    sketch aids of the ArcGIS Maps SDK and have no OpenLayers counterpart here~~ *(corrected 2026-12-24: that reason
+    was wrong — the SDK offers both on a 2D map, and what OpenLayers lacks is only a ready-made one; they are step 55)*;
+    ~~the snapping layers chosen one by one (`defaultSnappingLayers`, a list in 153); segment labels
+    (`segmentLabelEnabled`, 8); rotating and scaling a shape as a whole~~ *(step 54)*.
     **INFERRED (vvvv):** a widget that writes no `drawOptions` (1,152 of 2,229, written before those settings existed)
     offers neither snapping nor the measurement while drawing, nor a file; and snapping takes in the reader's own
     drawings as well as the map's features, as one switch, because the survey's settings name no separate switch for
@@ -1538,6 +1539,39 @@ read in §4, and grows as each widget is built.
     **INFERRED (wwww):** the file is GeoJSON. Portal's documentation does not name the format its Draw widget writes,
     and GeoJSON is the one a reader can open elsewhere; a drawing's look travels in its properties under Draw's own
     names, and a file without them is drawn in the defaults.
+
+    **Step 54, built 2026-12-24 — the layers snapped to, each segment's length, turning and sizing a drawing, the
+    drawings among the map's layers, and the builder's units and decimals.** Counted again over 592 distinct Draw
+    widgets, of which 383 write `drawOptions`:
+    - *The layers snapped to* (`defaultSnappingLayers`, a list in 125 of 375). Read as Edit's `defaultSnapLayers` are
+      (step 52): the map's layers the list names are snapped to at first, and each of the map's layers is a switch
+      under *Layers to snap to* unless the widget is `Prescriptive`. The Draw's own drawing layer, which Portal names
+      in the list too, is not a switch: the reader's drawings are always snapped to *(INFERRED (oooooo))*.
+    - *Each segment's length* (`segmentLabelEnabled`, 6 of 218; on at first in 4). A switch, *Show each segment's
+      length*, puts the length of every side of a line or an area at its middle, on the drawings and on the one
+      being drawn, in the unit and decimals the widget gives lengths in. A shape of more than 60 segments — a
+      freehand one — is not labelled side by side *(INFERRED (pppppp))*.
+    - *Turning and sizing.* With a drawing chosen to change, *Turn left* and *Turn right* turn it 15° about its middle,
+      *Make larger* and *Make smaller* make it a quarter larger or a fifth smaller, each a step Undo takes back. Not
+      for a point or a text. Portal draws handles to drag for both; buttons are what a keyboard and a screen reader
+      can use, and a reader who drags still has the corners *(INFERRED (qqqqqq))*.
+    - *The drawings among the map's layers* (`layerListMode`, `show` in 180 of 535, `hide` in 355). The drawings are
+      listed in the map's Map Layers, and in its own layer list, under the widget's label, to be hidden and shown
+      there. The list now draws itself again when a layer comes or goes, so the layers Add Data and Analysis add
+      while the page is open are listed too, which until now they were only if they came before the list was drawn.
+    - *The builder* writes units for each kind (`measurementsUnitsInfos`, spelt `actived` as Experience Builder writes
+      it now, the older `activated` dropped so the two cannot disagree), decimals for each kind from 0 to 10, and
+      whether the reader is offered snapping, the measurement while drawing, each segment's length, a download and
+      a file to add from, and whether the drawings are listed among the map's layers. A switch taken off also takes
+      off its `default…`.
+
+    INFERRED (oooooo): the reader's own drawings are snapped to whatever the snapping list names, as before step 54,
+    because the list's drawing-layer entry names a layer that is made afresh on every visit, and a reader drawing
+    next to their own shape expects it to hold.
+    INFERRED (pppppp): a shape of more than 60 segments is not labelled segment by segment, because its segments are
+    the pointer's steps rather than sides the reader chose, and sixty labels cover what they label.
+    INFERRED (qqqqqq): turning and sizing are buttons, by 15° and by a quarter, rather than Portal's handles, because
+    a handle is for a pointer only; the steps are what a reader can count, and Undo takes each back.
 
     **Step 30, built 2026-12-22 — what an Edit widget adds with, snaps to, and keeps beside a feature.** Of the
     survey's 791 Edit widgets:
@@ -2623,6 +2657,8 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (oooooo) to (qqqqqq) (§5.35 step 54: the reader's drawings always snapped to, no labels on a freehand
+  shape, turning and sizing by buttons).
 - INFERRED (kkkkkk) to (nnnnnn) (§5.35 step 53: the advanced tools' switches, where a paste goes, a split piece's
   attributes, the feature a merge keeps).
 - INFERRED (ffffff) to (jjjjjj) (§5.35 step 52: `liveDataEditing` as runtime data editing, the reshape mode, a selected

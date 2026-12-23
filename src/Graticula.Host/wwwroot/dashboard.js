@@ -3020,15 +3020,34 @@
 
   /** Map contents: each operational layer drawn here, with a box that shows or hides it. */
   function layersPanel(ctx, panel, options = {}) {
-    const held = [...ctx.layers.values()].filter(l => l.layer);
-    if (!held.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
-    panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${h(l.op.title || (l.info && l.info.name) || "Layer")}</label></li>`).join("")}</ul>`;
-    // An experience's Map Layers puts an Actions button on each layer's row (ADR-361 §5.35 step 50).
-    if (typeof options.layerActions === "function") [...panel.querySelectorAll(".dbChecks > li")].forEach((li, i) => options.layerActions(held[i], li, ctx));
+    // The map's layers, then those a widget of an experience lists beside them (`ctx.listed`: a Draw's drawings,
+    // ADR-361 §5.35 step 54). Drawn again when a layer is added or removed while the page is open (`xb:layers-changed`),
+    // the focus kept on the same layer's box where it was on one.
+    let held = [], listed = [];
+    const render = () => {
+      held = [...ctx.layers.values()].filter(l => l.layer);
+      listed = Array.isArray(ctx.listed) ? ctx.listed : [];
+      const el = panel.contains(document.activeElement) ? document.activeElement : null;
+      const focused = el && el.dataset && el.dataset.layer != null ? `[data-layer="${el.dataset.layer}"]` : el && el.dataset && el.dataset.listed != null ? `[data-listed="${el.dataset.listed}"]` : null;
+      if (!held.length && !listed.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
+      panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${h(l.op.title || (l.info && l.info.name) || "Layer")}</label></li>`).join("")}${
+        listed.map((l, i) => `<li data-listed-row><label><input type="checkbox" data-listed="${i}"${l.getVisible() ? " checked" : ""}> ${h(l.title || "Layer")}</label></li>`).join("")}</ul>`;
+      // An experience's Map Layers puts an Actions button on each layer's row (ADR-361 §5.35 step 50).
+      if (typeof options.layerActions === "function") [...panel.querySelectorAll(".dbChecks > li:not([data-listed-row])")].forEach((li, i) => options.layerActions(held[i], li, ctx));
+      if (focused) panel.querySelector(focused)?.focus();
+    };
+    render();
     panel.addEventListener("change", e => {
       const box = e.target.closest("input[data-layer]");
       if (box) held[Number(box.dataset.layer)].layer.setVisible(box.checked);
+      const mine = e.target.closest("input[data-listed]");
+      if (mine && listed[Number(mine.dataset.listed)]) listed[Number(mine.dataset.listed)].setVisible(mine.checked);
     });
+    const again = e => {
+      if (!panel.isConnected) { document.removeEventListener("xb:layers-changed", again); return; }
+      if (e.detail && e.detail.map === ctx.map) render();
+    };
+    document.addEventListener("xb:layers-changed", again);
   }
 
   /** An extent in its own spatial reference as one in the map's (Web Mercator). */

@@ -3560,7 +3560,7 @@
    * first of them chosen; none switched on, a length or an area takes the metric unit its size suits, and a point its
    * degrees. The decimals not given are 5 for a point and 3 for a line and an area, as 1,806 of 2,156 widgets set them.
    */
-  function drawOptions(widget) {
+  function drawOptions(widget, model = null) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const listed = (Array.isArray(c.drawingTools) ? c.drawingTools : []).map(String).filter(x => DRAW_TOOLS.includes(x));
     const mi = isObject(c.measurementsInfo) ? c.measurementsInfo : {};
@@ -3584,6 +3584,15 @@
     return { tools: listed.length ? DRAW_TOOLS.filter(x => listed.includes(x)) : [...DRAW_FIRST],
       snap: offer("featureToFeatureEnabled", "defaultFeatureToFeatureEnabled"),
       tip: offer("tooltipEnabled", "defaultTooltipEnabled"),
+      // Step 54: each segment's length on a line or an area (`segmentLabelEnabled`, 6 of 218 writing it); the layers
+      // snapped to, named one by one (`defaultSnappingLayers`, a list in 125 of 375) — the map's layers they name, as
+      // Edit's `defaultSnapLayers` are read; the reader's own drawings are snapped to whatever the list says
+      // (INFERRED (oooooo)); and whether the drawings are listed among the map's layers (`layerListMode`, `show` in 180
+      // of 535).
+      segments: offer("segmentLabelEnabled", "defaultSegmentLabelEnabled"),
+      snapLayers: model ? (Array.isArray(d.defaultSnappingLayers) ? d.defaultSnappingLayers : []).filter(x => typeof x === "string" && !/jimu-draw/.test(x))
+        .map(id => opLayerOf(model, { dataSourceId: id, mainDataSourceId: id })).filter(Boolean).map(String) : [],
+      listed: c.layerListMode === "show",
       importing: d.enableImport === true, exporting: d.enableExport === true,
       continuous: c.drawMode === undefined || c.drawMode === "continuous",
       measure: mi.enableMeasurements === true,
@@ -3592,6 +3601,42 @@
       label: { size: Number.isFinite(size) && size >= 6 && size <= 48 ? size : 12, colour: rgbaCss(mi.fontsColor, "rgba(0,0,0,1)"),
         halo: rgbaCss(mi.haloColor, "rgba(255,255,255,1)"), haloSize: Number.isFinite(halo) && halo >= 0 && halo <= 10 ? halo : 2 },
       toolbar: c.arrangement === DRAW_ARRANGE.toolbar };
+  }
+
+  /**
+   * The segments of a line, or of an area's outer ring, each as `{ mid, a, b }` — its two ends and its middle — for a
+   * Draw's segment labels (§5.35 step 54). A ring's closing segment is one of them; a segment of no length is not.
+   */
+  function drawSegments(coords, ring) {
+    const pts = Array.isArray(coords) ? coords.filter(p => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite)) : [];
+    const out = [];
+    const last = ring && pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1] ? pts.length - 1 : pts.length;
+    for (let i = 0; i + 1 < pts.length && i < last; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (a[0] === b[0] && a[1] === b[1]) continue;
+      out.push({ a, b, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] });
+    }
+    return out;
+  }
+
+  /**
+   * A Draw's measurement settings as the builder writes them (§5.35 step 54): the units switched on for each kind,
+   * in the order the widget already lists them and then `DRAW_UNITS`' order, each written `actived` as Experience
+   * Builder writes it now (`activated`, the older spelling, is dropped so the two cannot disagree).
+   */
+  function drawUnitInfos(existing, on) {
+    const list = (Array.isArray(existing) ? existing : []).filter(u => isObject(u) && DRAW_UNITS[u.type] && DRAW_UNITS[u.type].includes(String(u.value)));
+    const out = [];
+    for (const type of Object.keys(DRAW_UNITS)) {
+      const mine = list.filter(u => u.type === type).map(u => String(u.value));
+      for (const v of [...mine, ...DRAW_UNITS[type].filter(v => !mine.includes(v))]) {
+        if (out.some(u => u.type === type && u.value === v)) continue;
+        const old = list.find(u => u.type === type && String(u.value) === v) || {};
+        const { activated, ...rest } = old;
+        out.push({ ...rest, type, value: v, actived: !!(on[type] && on[type].includes(v)) });
+      }
+    }
+    return out;
   }
 
   /** The widths a drawing's outline may take, in pixels, and the fills an area may take, as opacities (§5.35 step 29). */
@@ -5515,7 +5560,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

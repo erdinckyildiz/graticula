@@ -2615,6 +2615,25 @@
       }
       if (kind === "arcgis/draw") {
         const o = X.drawOptions(w);
+        // The builder's own settings for a Draw's units and decimals, what it offers the reader, and whether its
+        // drawings are listed among the map's layers (§5.35 step 54; until then it kept what came).
+        const drawMeasureSettings = (w2, o2) => {
+          const unitNames = { meters: "Meters", kilometers: "Kilometers", feet: "Feet", yards: "Yards", miles: "Miles", "nautical-miles": "Nautical miles",
+            "square-meters": "Square meters", "square-kilometers": "Square kilometers", hectares: "Hectares", acres: "Acres", "square-feet": "Square feet",
+            "square-yards": "Square yards", "square-miles": "Square miles", dd: "Decimal degrees", dms: "Degrees, minutes and seconds" };
+          const legends = { Point: "Units for coordinates", Polyline: "Units for lengths", Polygon: "Units for areas" };
+          const units = Object.keys(X.DRAW_UNITS).map(type => `<fieldset class="xbWhen"><legend>${h(t(legends[type]))}</legend>${X.DRAW_UNITS[type].map(v =>
+            `<label class="xbCheck"><input type="checkbox" data-draw-unit="${type}|${v}"${o2.units[type].includes(v) ? " checked" : ""}> ${h(t(unitNames[v]))}</label>`).join("")}</fieldset>`).join("");
+          const places = [["point", "Decimals for coordinates"], ["line", "Decimals for lengths"], ["area", "Decimals for areas"]].map(([k, label]) =>
+            field(`xbSetDrPlaces-${k}`, label, `<input id="xbSetDrPlaces-${k}" type="number" min="0" max="10" step="1" inputmode="numeric" data-draw-places="${k}" value="${o2.decimals[k]}">`)).join("");
+          const d = isObject(w2.config && w2.config.drawOptions) ? w2.config.drawOptions : {};
+          const offers = [["featureToFeatureEnabled", "Offer snapping to the map's features"], ["tooltipEnabled", "Offer the measurement while drawing"],
+            ["segmentLabelEnabled", "Offer each segment's length"], ["enableExport", "Let readers download their drawings"], ["enableImport", "Let readers add drawings from a file"]]
+            .map(([k, label]) => `<label class="xbCheck"><input type="checkbox" data-draw-offer="${k}"${d[k] === true ? " checked" : ""}> ${h(t(label))}</label>`).join("");
+          return `<p class="xbHint">${h(t("With no unit chosen, a length or an area is given in the metric unit its size suits, and a coordinate in decimal degrees. With more than one, the reader chooses."))}</p>`
+            + units + places + `<fieldset class="xbWhen"><legend>${h(t("What readers are offered"))}</legend>${offers}</fieldset>`
+            + `<label class="xbCheck"><input id="xbSetDrListed" type="checkbox"${o2.listed ? " checked" : ""}> ${h(t("List the drawings among the map's layers"))}</label>`;
+        };
         const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle",
           freehandPolyline: "Freehand line", freehandPolygon: "Freehand polygon", text: "Text" };
         body += `<fieldset class="xbWhen" aria-describedby="xbDrToolsHint"><legend>${h(t("Shapes"))}</legend>${X.DRAW_TOOLS.map(x =>
@@ -2622,6 +2641,7 @@
           + `<label class="xbCheck"><input id="xbSetDrKeep" type="checkbox"${o.continuous ? " checked" : ""}> ${h(t("Keep a shape chosen after each drawing"))}</label>`
           + `<label class="xbCheck"><input id="xbSetDrMeasure" type="checkbox"${o.measure ? " checked" : ""}> ${h(t("Measure each drawing on the map"))}</label>`
           + `<label class="xbCheck"><input id="xbSetDrToolbar" type="checkbox"${o.toolbar ? " checked" : ""}> ${h(t("Show the tools as a toolbar"))}</label>`
+          + drawMeasureSettings(w, o)
           + `<p class="xbHint">${h(t("What a reader draws stays on their screen for that visit; it is not saved."))}</p>`;
       }
       if (kind === "arcgis/analysis") {
@@ -3052,6 +3072,33 @@
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });
     on("xbSetDrToolbar", "change", el => { w.config.arrangement = el.checked ? X.DRAW_ARRANGE.toolbar : X.DRAW_ARRANGE.panel; });
     on("xbSetDrMeasure", "change", el => { w.config.measurementsInfo = { ...(isObject(w.config.measurementsInfo) ? w.config.measurementsInfo : {}), enableMeasurements: el.checked }; });
+    // A Draw's units, decimals and what it offers the reader (ADR-361 §5.35 step 54).
+    for (const box of $("xbSettings").querySelectorAll("[data-draw-unit]")) box.addEventListener("change", () => {
+      before();
+      const on = { Point: [], Polyline: [], Polygon: [] };
+      for (const b of $("xbSettings").querySelectorAll("[data-draw-unit]:checked")) { const [type, value] = b.dataset.drawUnit.split("|"); on[type].push(value); }
+      w.config.measurementsUnitsInfos = X.drawUnitInfos(w.config.measurementsUnitsInfos, on);
+      changed("");
+    });
+    for (const input of $("xbSettings").querySelectorAll("[data-draw-places]")) input.addEventListener("change", () => {
+      const n = Number(input.value);
+      if (!Number.isInteger(n) || n < 0 || n > 10) { input.value = String(X.drawOptions(w).decimals[input.dataset.drawPlaces]); return; }
+      before();
+      const mi = isObject(w.config.measurementsInfo) ? w.config.measurementsInfo : {};
+      w.config.measurementsInfo = { ...mi, decimalPlaces: { ...(isObject(mi.decimalPlaces) ? mi.decimalPlaces : {}), [input.dataset.drawPlaces]: n } };
+      changed("");
+    });
+    for (const box of $("xbSettings").querySelectorAll("[data-draw-offer]")) box.addEventListener("change", () => {
+      before();
+      const d = isObject(w.config.drawOptions) ? { ...w.config.drawOptions } : {};
+      d[box.dataset.drawOffer] = box.checked;
+      // What is offered is on at first only where it was before; what is no longer offered is not on.
+      const first = { featureToFeatureEnabled: "defaultFeatureToFeatureEnabled", tooltipEnabled: "defaultTooltipEnabled", segmentLabelEnabled: "defaultSegmentLabelEnabled" }[box.dataset.drawOffer];
+      if (first && !box.checked) d[first] = false;
+      w.config.drawOptions = d;
+      changed("");
+    });
+    on("xbSetDrListed", "change", el => { w.config.layerListMode = el.checked ? "show" : "hide"; });
     // One shape stays chosen: a Draw with none would offer nothing.
     for (const box of $("xbSettings").querySelectorAll("[data-draw-tool]")) box.addEventListener("change", () => {
       before();

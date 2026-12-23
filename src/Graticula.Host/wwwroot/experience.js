@@ -3259,7 +3259,8 @@
   DRAW["arcgis/draw"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/draw");
-    const o = X.drawOptions(w);
+    const o = X.drawOptions(w, state.model);
+    o.title = D.stripTags(w.label || "") || t("Drawings");
     const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle",
       freehandPolyline: "Freehand line", freehandPolygon: "Freehand polygon", text: "Text" };
     const uid = `xbDr-${String(w.id).replace(/[^\w-]/g, "_")}`;
@@ -3283,7 +3284,8 @@
     // What the widget lets the reader switch (`drawOptions`): snapping and the measurement while drawing, where they
     // are not fixed by a `Prescriptive` widget; a file of drawings out and in.
     const opts = [o.snap && !o.snap.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="snap"${o.snap.on ? " checked" : ""}> ${h(t("Snap to the map's features and drawings"))}</label>` : "",
-      o.tip && !o.tip.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="tip"${o.tip.on ? " checked" : ""}> ${h(t("Show the measurement while drawing"))}</label>` : ""].join("");
+      o.tip && !o.tip.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="tip"${o.tip.on ? " checked" : ""}> ${h(t("Show the measurement while drawing"))}</label>` : "",
+      o.segments && !o.segments.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="seg"${o.segments.on ? " checked" : ""}> ${h(t("Show each segment's length"))}</label>` : ""].join("");
     const files = o.exporting || o.importing ? `<div class="xbDrawFile">${o.exporting ? `<button type="button" data-file="export" disabled>${h(t("Download the drawings (GeoJSON)"))}</button>` : ""}`
       + `${o.importing ? `<button type="button" data-file="import">${h(t("Add drawings from a file"))}</button><input type="file" id="${uid}-file" accept=".geojson,.json,application/geo+json" hidden>` : ""}</div>` : "";
     const wrap = document.createElement("div");
@@ -3304,9 +3306,13 @@
       <p class="xbDrawPick" hidden><button type="button" data-pick="prev">${h(t("Previous drawing"))}</button>
         <button type="button" data-pick="next">${h(t("Next drawing"))}</button>
         <button type="button" data-pick="centre">${h(t("Move this drawing to the map's centre"))}</button>
+        <button type="button" data-pick="turnl">${h(t("Turn left"))}</button>
+        <button type="button" data-pick="turnr">${h(t("Turn right"))}</button>
+        <button type="button" data-pick="grow">${h(t("Make larger"))}</button>
+        <button type="button" data-pick="shrink">${h(t("Make smaller"))}</button>
         <button type="button" data-pick="delete">${h(t("Delete this drawing"))}</button></p>
       <div class="xbDrawStyle"><span class="xbDrawUnit"><label for="${uid}-colour">${h(t("Colour"))}</label><select id="${uid}-colour" data-colour>${colours.map(([v, n]) =>
-        `<option value="${v}">${h(t(n))}</option>`).join("")}</select></span>${looks}${unitPicks}</div>${opts ? `<div class="xbDrawOpts">${opts}</div>` : ""}${files}`;
+        `<option value="${v}">${h(t(n))}</option>`).join("")}</select></span>${looks}${unitPicks}</div><div class="xbDrawOpts"${opts ? "" : " hidden"}>${opts}</div>${files}`;
     frame.appendChild(wrap);
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
@@ -3341,6 +3347,20 @@
     };
     const measured = f => f.get("kind") === "text" ? "" : measureGeom(f.getGeometry(), false);
     const FONT = "system-ui,sans-serif";
+    // Each segment's length at its middle (`segmentLabelEnabled`, §5.35 step 54), in the unit and decimals lengths
+    // are given in, on a drawn line or area and on the one being drawn; a shape of more than 60 segments — a freehand
+    // one — is not labelled segment by segment, since its segments are the pointer's steps rather than the reader's.
+    let segOn = !!(o.segments && o.segments.on);
+    const segmentText = (a, b) => inLanguage(D.measureText("length", ol.sphere.getLength(new ol.geom.LineString([a, b]), { projection }), unitOf("Polyline"), LOCALE, o.decimals.line));
+    const segmentsOf = g => {
+      const type = g.getType();
+      const list = type === "LineString" ? X.drawSegments(g.getCoordinates(), false) : type === "Polygon" ? X.drawSegments((g.getCoordinates()[0] || []), true) : [];
+      return list.length > 60 ? [] : list;
+    };
+    const segmentStyles = g => segmentsOf(g).map(s => new ol.style.Style({ geometry: new ol.geom.Point(s.mid),
+      text: new ol.style.Text({ text: segmentText(s.a, s.b), font: Math.max(10, o.label.size - 1) + "px " + FONT, fill: new ol.style.Fill({ color: o.label.colour }),
+        stroke: new ol.style.Stroke({ color: o.label.halo, width: Math.max(2, o.label.haloSize * 2) }), overflow: true }) }));
+    const segSketch = new ol.source.Vector();
     const fillOf = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
     // The drawing chosen to change, drawn with a white band and a dashed dark line round it (step 29).
     let chosen = null;
@@ -3368,8 +3388,9 @@
         text: label ? new ol.style.Text({ text: label, font: o.label.size + "px " + FONT, fill: new ol.style.Fill({ color: o.label.colour }),
           stroke: o.label.haloSize ? new ol.style.Stroke({ color: o.label.halo, width: o.label.haloSize * 2 }) : undefined,
           offsetY: f.getGeometry().getType() === "Point" ? -16 : 0, overflow: true }) : undefined });
-      if (f !== chosen) return main;
-      return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: width + 8 }), image: new ol.style.Circle({ radius: 13, fill: new ol.style.Fill({ color: "rgba(255,255,255,.9)" }), declutterMode: "none" }) }),
+      const parts = segOn ? segmentStyles(f.getGeometry()) : [];
+      if (f !== chosen) return parts.length ? [main, ...parts] : main;
+      return [...parts, new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: width + 8 }), image: new ol.style.Circle({ radius: 13, fill: new ol.style.Fill({ color: "rgba(255,255,255,.9)" }), declutterMode: "none" }) }),
         main, new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1a1a1a", width: 1.5, lineDash: [6, 4] }),
           image: new ol.style.Circle({ radius: 13, stroke: new ol.style.Stroke({ color: "#1a1a1a", width: 1.5, lineDash: [4, 3] }), declutterMode: "none" }) })];
     };
@@ -3381,6 +3402,17 @@
     const shapesLayer = new ol.layer.Vector({ source, zIndex: 61, style: styleOf, declutter: true });
     ctx.map.addLayer(shapesLayer);
     ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: markStyle }));
+    const segLayer = new ol.layer.Vector({ source: segSketch, zIndex: 63, declutter: true, style: f => segmentStyles(f.getGeometry()) });
+    ctx.map.addLayer(segLayer);
+    // The drawings listed among the map's layers (`layerListMode: show`, §5.35 step 54), under the widget's label, to
+    // be hidden and shown there; the list draws itself again when a layer comes or goes.
+    if (o.listed) {
+      const mine = ctx.map.getLayers().getArray().filter(l => l instanceof ol.layer.Vector && l.getSource() === source);
+      ctx.listed = ctx.listed || [];
+      ctx.listed.push({ title: o.title, getVisible: () => shapesLayer.getVisible(),
+        setVisible: v => { for (const l of mine) l.setVisible(v); segLayer.setVisible(v); } });
+      document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
+    }
     const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
     const sayAll = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
       const sp = document.createElement("span");
@@ -3455,9 +3487,23 @@
       for (const s of snaps) ctx.map.removeInteraction(s);
       snaps = [];
       if (!snapOn || (!draw && !changing)) return;
-      const theirs = [...(ctx.layers ? ctx.layers.values() : [])].filter(l => l.layer && l.layer.getVisible()).map(l => l.source || l.features).filter(Boolean);
+      const theirs = [...(ctx.layers ? ctx.layers.entries() : [])].filter(([id, l]) => l.layer && l.layer.getVisible() && (!snapNamed || snapLayers.has(String(id))))
+        .map(([, l]) => (l.source && l.source !== true ? l.source : null) || l.features).filter(Boolean);
       for (const s of [source, ...theirs]) { const it = new ol.interaction.Snap({ source: s, pixelTolerance: 10 }); ctx.map.addInteraction(it); snaps.push(it); }
     };
+    // The layers snapped to (`defaultSnappingLayers`, step 54): where the widget names some, only those at first, and
+    // each of the map's layers a switch unless the settings are fixed. The reader's own drawings are always snapped to.
+    const snapLayers = new Set(o.snapLayers || []);
+    const snapNamed = snapLayers.size > 0;
+    if (o.snap && snapNamed && !o.snap.fixed) {
+      const named = [...ctx.layers.entries()].filter(([, l]) => l.layer && (l.source || l.features) && !l.added);
+      const box = wrap.querySelector(".xbDrawOpts");
+      if (named.length) {
+        box.insertAdjacentHTML("beforeend", `<fieldset class="xbDrawSnapLayers"><legend>${h(t("Layers to snap to"))}</legend>${named.map(([id, l]) =>
+          `<label class="xbDrawOpt"><input type="checkbox" data-snaplayer="${h(id)}"${snapLayers.has(String(id)) ? " checked" : ""}> <bdi translate="no">${h(l.op.title || id)}</bdi></label>`).join("")}</fieldset>`);
+        box.hidden = false;
+      }
+    }
     const pointwise = name => name === "polyline" || name === "polygon" || name === "freehandPolyline" || name === "freehandPolygon";
     const edits = () => {
       const none = !count();
@@ -3470,7 +3516,10 @@
       undo.disabled = off; clear.disabled = none; redo.disabled = !undone.length; change.disabled = none;
       if (exportB) exportB.disabled = none;
       const several = count() > 1;
-      for (const b of pickRow.querySelectorAll("button")) b.disabled = !chosen || ((b.dataset.pick === "prev" || b.dataset.pick === "next") && !several);
+      const solid = chosen && chosen.get("kind") !== "text" && chosen.getGeometry().getType() !== "Point";
+      const round = chosen && chosen.getGeometry().getType() === "Circle";
+      for (const b of pickRow.querySelectorAll("button")) b.disabled = !chosen || ((b.dataset.pick === "prev" || b.dataset.pick === "next") && !several)
+        || (/^(turnl|turnr|grow|shrink)$/.test(b.dataset.pick) && !solid) || (/^turn/.test(b.dataset.pick) && round);
     };
     // A drawing as the reader is told of it: its place in the order drawn, its kind, and its measurement or words.
     const describe = f => {
@@ -3536,7 +3585,7 @@
       refreshSnap(); tipEl.hidden = true;
       first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
       if (keys.contains(document.activeElement) || textRow.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
-      keys.hidden = true; textRow.hidden = true; tool = null; unrefuse(); unSketch();
+      keys.hidden = true; textRow.hidden = true; tool = null; unrefuse(); unSketch(); segSketch.clear();
       for (const b of wrap.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
     };
     const add = (geometry, kind) => {
@@ -3599,6 +3648,12 @@
       draw.on("drawstart", ev => {
         sketch = true; edits();
         const g = ev.feature.getGeometry();
+        // Each segment's length while drawing, where the reader has them on (step 54).
+        if (name !== "point" && name !== "text") {
+          const seg = new ol.Feature(g);
+          segSketch.clear(); segSketch.addFeature(seg);
+          sketchKeys.push(g.on("change", () => seg.changed()));
+        }
         // The measurement while drawing, at the newest point, where the reader has it on.
         if (name !== "point" && name !== "text") {
           const at = () => g.getType() === "Polygon" ? (g.getCoordinates()[0] || []).slice(-2)[0] || g.getFirstCoordinate() : g.getLastCoordinate();
@@ -3622,9 +3677,9 @@
           } else if (n < added) added = n;
         }));
       });
-      draw.on("drawabort", () => { unSketch(); sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
+      draw.on("drawabort", () => { unSketch(); segSketch.clear(); sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
       draw.on("drawend", ev => {
-        unSketch(); sketch = false; added = 0; last = null; tipEl.hidden = true;
+        unSketch(); segSketch.clear(); sketch = false; added = 0; last = null; tipEl.hidden = true;
         const g = ev.feature.getGeometry();
         // A circle is kept as the polygon it looks like, so it is measured, and could be printed, as one.
         add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g, name);
@@ -3712,7 +3767,13 @@
     wrap.addEventListener("change", e => {
       if (e.target.matches("[data-opt]")) {
         if (e.target.dataset.opt === "snap") { snapOn = e.target.checked; refreshSnap(); }
+        else if (e.target.dataset.opt === "seg") { segOn = e.target.checked; source.changed(); segSketch.changed(); }
         else { tipOn = e.target.checked; if (!tipOn) tipEl.hidden = true; }
+        return;
+      }
+      if (e.target.dataset.snaplayer) {
+        if (e.target.checked) snapLayers.add(e.target.dataset.snaplayer); else snapLayers.delete(e.target.dataset.snaplayer);
+        refreshSnap();
         return;
       }
       if (!e.target.matches("[data-colour], [data-width], [data-fill], [data-shape]") || !changing || !chosen) return;
@@ -3748,6 +3809,14 @@
         // Moved by the keys: pan the map to where it goes, then move it to the centre (the way the tools draw).
         const g = chosen.getGeometry(), was = g.clone(), c = ctx.map.getView().getCenter(), m = ol.extent.getCenter(g.getExtent());
         g.translate(c[0] - m[0], c[1] - m[1]);
+        record({ geom: true, f: chosen, before: was, after: g.clone() });
+        edits(); says.textContent = changedSay(chosen);
+      } else if (/^(turnl|turnr|grow|shrink)$/.test(b.dataset.pick) && chosen) {
+        // Turned 15° about its middle, or made a quarter larger or a fifth smaller, as a step Undo takes back (step 54).
+        const g = chosen.getGeometry(), was = g.clone(), m = ol.extent.getCenter(g.getExtent());
+        if (b.dataset.pick === "turnl") g.rotate(Math.PI / 12, m);
+        else if (b.dataset.pick === "turnr") g.rotate(-Math.PI / 12, m);
+        else g.scale(b.dataset.pick === "grow" ? 1.25 : 0.8, undefined, m);
         record({ geom: true, f: chosen, before: was, after: g.clone() });
         edits(); says.textContent = changedSay(chosen);
       } else if (b.dataset.pick === "delete" && chosen) removeChosen();
@@ -5495,6 +5564,7 @@
         ctx.map.addLayer(layer);
         const id = `analysis-${uid}-${++made}`;
         ctx.layers.set(id, { op: { id, title }, layer, info, url: url || null, added: true, features: source });
+        document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
         val.textContent = read.length === 1 ? t("1 feature") : t("{0} features", count(read.length));
         acts.innerHTML = `<button type="button" data-act="zoom"></button><button type="button" data-act="remove"></button>`;
         const zoom = acts.querySelector('[data-act="zoom"]'), remove = acts.querySelector('[data-act="remove"]');
@@ -5510,6 +5580,7 @@
         remove.addEventListener("click", () => {
           ctx.map.removeLayer(layer);
           ctx.layers.delete(id);
+          document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
           const next = li.nextElementSibling || li.previousElementSibling;
           li.remove();
           list.hidden = head.hidden = !list.children.length;
@@ -5614,6 +5685,7 @@
       const id = `added-${++added}`;
       ctx.layers.set(id, { op: { id, title }, layer, info: extra.info || null, url: extra.url || null, added: true, features: source });
       document.dispatchEvent(new CustomEvent("xb:layer-added", { detail: ctx.layers.get(id) }));
+      document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
       const li = document.createElement("li");
       li.dataset.added = id;
       if (extra.key) onMap.set(extra.key, { li, from: extra.from || null });
@@ -5712,6 +5784,7 @@
       remove.addEventListener("click", () => {
         ctx.map.removeLayer(layer);
         ctx.layers.delete(id);
+        document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
         const next = li.nextElementSibling || li.previousElementSibling;
         li.remove();
         if (extra.key) onMap.delete(extra.key);
