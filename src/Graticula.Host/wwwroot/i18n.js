@@ -374,8 +374,9 @@
   function leftAlone(element) {
     for (var e = element; e && e.nodeType === 1; e = e.parentNode) {
       if (SKIP[e.nodeName]) return true;
-      // A hint is ours even inside a person's words (a name cell's "off: nobody can sign in with it").
-      if (e.classList && e.classList.contains("hint")) return false;
+      // A hint is ours even inside a person's words (a name cell's "off: nobody can sign in with it") — unless the hint
+      // itself is marked as a person's words: a form's or a tool's description is drawn as a hint (D-652, ux review 2).
+      if (e.classList && e.classList.contains("hint") && e.getAttribute("translate") !== "no") return false;
       var no = e.getAttribute("translate");
       if (no === "no") return e.nodeName === "TD" && e.classList.contains("name") ? nameInCell(element, e) : true;
       if (no === "yes") return false;

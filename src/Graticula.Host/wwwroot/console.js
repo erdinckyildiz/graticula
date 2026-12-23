@@ -7517,12 +7517,12 @@ function drawMapAbout(editing = false) {
   // ADR-119: the summary and the description; the picture is in the head card, as a layer item's is.
   $("mapAbout").innerHTML = `
     <h4>Summary</h4>
-    <p>${map.snippet ? h(map.snippet) : `<span class="hint">No summary yet. A line on what the map shows makes it easier to find.</span>`}</p>
+    <p>${map.snippet ? `<span translate="no" dir="auto">${h(map.snippet)}</span>` : `<span class="hint">No summary yet. A line on what the map shows makes it easier to find.</span>`}</p>
     ${(map.tags || []).length ? `<p class="tagline">${map.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
     ${map.description ? `<div class="mapdescription" translate="no" dir="auto">${h(map.description).replace(/\n/g, "<br>")}</div>`
       : `<p class="hint">No description yet.<span class="widewords"> What the map is for, where its data comes from and how current it is.</span></p>`}
-    ${map.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(map.licenseInfo)}</p></details>` : ""}
+    ${map.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(map.licenseInfo)}</p></details>` : ""}
     ${map.manages ? `<button type="button" class="tiny ghost" id="mapEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
     ${itemCategoriesLine(itemOf("map") || map, "map")}
     <p class="hint" id="mapAboutSays" role="status" aria-live="polite"></p>`;
@@ -10651,7 +10651,7 @@ function describedAs(item) {
   // D-305: its terms of use (ADR-202's licenseInfo), which an open-data portal states and every ArcGIS client reads.
   // Folded, because they can run to pages, and as written: line breaks kept, nothing read as markup.
   const terms = item.licenseInfo
-    ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(item.licenseInfo)}</p></details>` : "";
+    ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(item.licenseInfo)}</p></details>` : "";
 
   const categories = itemCategoriesLine(item, "");
 
@@ -26296,7 +26296,7 @@ async function loadSources() {
     : pageOf("sources", dataSources).map(d => `<tr>
         <td class="name" translate="no">${h(d.name)}${d.name === "datastore"
             ? ` <span class="pill p-hosted" tabindex="0"
-                  title="This server's own hosted store: its connection comes from the Graticula:PlatformStore setting on every start, so it is neither edited here nor removed.">built-in</span>`
+                  title="This server's own hosted store: its connection comes from the Graticula:PlatformStore setting on every start, so it is neither edited here nor removed.">Built-in</span>`
             : ""}
           <div class="rowmeta">${sourcePlatformSays(d)}</div>
           ${d.publisherAddress ? `<div class="rowmeta">ArcGIS Pro reaches it at <code>${h(d.publisherAddress)}</code></div>` : ""}
@@ -35857,7 +35857,7 @@ function logRow(row) {
       aria-label="Show the detail of this entry">
     <td class="nowrap" data-l="When"><span class="val" title="${h(when.toISOString())}"
       >${h(when.toLocaleString())}</span></td>
-    <td data-l="What">${row.ok ? "" : `<span class="pill p-unusable">failed</span> `}<code>${h(row.what)}</code></td>
+    <td data-l="What">${row.ok ? "" : `<span class="pill p-unusable">Failed</span> `}<code>${h(row.what)}</code></td>
     <td data-l="Who · From">${row.who
       ? h(row.who)
       // A server entry has no caller; *anonymous* would say somebody unsigned did it.
@@ -36649,7 +36649,7 @@ function drawDocAbout(editing = false) {
 
   $("docAbout").innerHTML = `
     <h4>Summary</h4>
-    <p>${doc.snippet ? h(doc.snippet) : `<span class="hint">${!doc.manages
+    <p>${doc.snippet ? `<span translate="no" dir="auto">${h(doc.snippet)}</span>` : `<span class="hint">${!doc.manages
       // Advice to write a summary is for whoever can write one; a reader is told only that there is none (ux review 53).
       ? "No summary."
       : doc.link
@@ -36673,7 +36673,7 @@ function drawDocAbout(editing = false) {
         : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
-    ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
+    ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title and details</button>` : ""}
     <p class="hint" id="docAboutSays" role="status" aria-live="polite"></p>`;
 }

@@ -1197,6 +1197,7 @@
 "Building…": "Oluşturuluyor…",
 "Built from the address you opened this console at. If people reach this server at another address, register that one instead.": "Bu konsolu açtığınız adresten oluşturulur. Kişiler bu sunucuya başka bir adresten ulaşıyorsa onun yerine o adresi kaydedin.",
 "Built the first time somebody views an area, and cleared as soon as this service's data changes through this server.{0}": "Biri bir alanı ilk kez görüntülediğinde oluşturulur ve bu servisin verisi bu sunucu üzerinden değiştiği anda temizlenir.{0}",
+"Built-in": "Yerleşik",
 "Bulgarian": "Bulgarca",
 "Bulleted list": "Madde işaretli liste",
 "Butt": "Butt",

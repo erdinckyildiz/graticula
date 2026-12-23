@@ -1197,6 +1197,7 @@
 "Building…": "Creando…",
 "Built from the address you opened this console at. If people reach this server at another address, register that one instead.": "Se forma con la dirección en la que abrió esta consola. Si las personas llegan a este servidor por otra dirección, registre esa en su lugar.",
 "Built the first time somebody views an area, and cleared as soon as this service's data changes through this server.{0}": "Se genera la primera vez que alguien ve una zona y se borra en cuanto los datos de este servicio cambian a través de este servidor.{0}",
+"Built-in": "Integrado",
 "Bulgarian": "Búlgaro",
 "Bulleted list": "Lista con viñetas",
 "Butt": "Butt",

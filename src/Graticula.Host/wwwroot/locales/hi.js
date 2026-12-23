@@ -1197,6 +1197,7 @@
 "Building…": "बनाया जा रहा है…",
 "Built from the address you opened this console at. If people reach this server at another address, register that one instead.": "उस पते से बनाया गया जिस पर आपने यह कंसोल खोला। यदि लोग इस सर्वर तक किसी अन्य पते पर पहुँचते हैं, तो उसके बजाय वह पता पंजीकृत करें।",
 "Built the first time somebody views an area, and cleared as soon as this service's data changes through this server.{0}": "पहली बार किसी क्षेत्र को देखे जाने पर बनता है, और इस सर्वर के माध्यम से इस सेवा का डेटा बदलते ही साफ़ हो जाता है।{0}",
+"Built-in": "अंतर्निहित",
 "Bulgarian": "बल्गेरियाई",
 "Bulleted list": "बुलेट सूची",
 "Butt": "Butt",

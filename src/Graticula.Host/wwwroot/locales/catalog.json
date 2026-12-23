@@ -3818,7 +3818,7 @@
 "backups-restore.js:42"
 ],
 "Browser's language": [
-"i18n.js:570"
+"i18n.js:571"
 ],
 "Browse…": [
 "index.html:3431"
@@ -3897,6 +3897,9 @@
 ],
 "Built the first time somebody views an area, and cleared as soon as this service's data changes through this server.{0}": [
 "console.js:12755"
+],
+"Built-in": [
+"console.js:26298"
 ],
 "Bulgarian": [
 "console.js:42145"
@@ -6319,7 +6322,7 @@
 "webmap.js:4847"
 ],
 "Default ({0})": [
-"i18n.js:599"
+"i18n.js:600"
 ],
 "Default basemap": [
 "console.js:28543",
@@ -8683,6 +8686,7 @@
 ],
 "Failed": [
 "backups-restore.js:118",
+"console.js:35860",
 "console.js:45075"
 ],
 "Failed, retrying": [
@@ -17166,8 +17170,8 @@
 "index.html:2195"
 ],
 "Organization default ({0})": [
-"i18n.js:570",
-"i18n.js:598"
+"i18n.js:571",
+"i18n.js:599"
 ],
 "Organization only": [
 "console.js:28845"
@@ -20968,7 +20972,7 @@
 "console.js:22960"
 ],
 "Set by the organization ({0})": [
-"i18n.js:584"
+"i18n.js:585"
 ],
 "Set by the server administrator": [
 "console.js:11735"

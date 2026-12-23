@@ -9586,3 +9586,8 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 /* Disabled Undo and Redo on the band read as broken at .45 (UX review 49). */
 .formanalyzenav li.hint { list-style: none; margin-inline-start: -1.4em; }
 #view-formdesign .fdbar button:disabled { opacity: .6; }
+
+/* An author's description is laid out by its own direction but aligned with the page's, so in Arabic an English one
+   stays beside its name instead of drifting to the far side of the cell (D-652, ux review 2). */
+:root:not([dir="rtl"]) [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc) { text-align: left; }
+:root[dir="rtl"] [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc) { text-align: right; }
