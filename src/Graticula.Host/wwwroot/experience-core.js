@@ -2567,6 +2567,8 @@
     return { mode: c.editMode === "ATTRIBUTE" ? "attribute" : "geometry", layers,
       description: typeof c.description === "string" ? c.description : "", noData: typeof c.noDataMessage === "string" ? c.noDataMessage : "",
       snapSelf: offer("selfSnapping", "defaultSelfEnabled"), snapFeatures: offer("featureSnapping", "defaultFeatureEnabled"),
+      // Step 56: a grid to snap to (`gridSnapping`, 22 of 48) and each segment's length (`segmentLabel`, 6 of 85).
+      grid: offer("gridSnapping", "defaultGridEnabled"), segments: offer("segmentLabel", "defaultSegmentLabelEnabled"),
       tip: c.tooltip === true ? { on: c.defaultTooltipEnabled === true, fixed: false } : null,
       templateFilter: c.templateFilter === true, related: c.relatedRecords === true,
       // Step 52: several selected records edited together (`batchEditing`, true in 138 of 184); layers Add Data brings

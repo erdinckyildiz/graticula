@@ -3323,6 +3323,108 @@
     });
   };
 
+  /**
+   * The aids to drawing a shape on a map that Draw and Edit share (ADR-361 §5.35 steps 54–56): a grid to draw on and
+   * snap to, guides straight on from the last side and at right angles to it, and each segment's length at its middle.
+   * `opts`: what is on at first (`grid`, `guides`, `segments`), the layers' `z`, the label's look (`label`: size, colour,
+   * halo, haloSize) and `lengthText(a, b)`, a segment's length as the widget words lengths.
+   * The grid is drawn only while a shape is drawn or changed (`refresh(true)`), in steps of 1, 2 or 5 times a power of
+   * ten of the map's units, at least 32 pixels apart, every fifth line darker; the pointer is taken to a crossing, or to
+   * a line, within 10 pixels. A guide is a line through the sketch's last corner, straight on from the side before it
+   * or at a right angle to it, drawn dashed while the pointer is held to it. `refresh` adds its interaction after the
+   * snaps, so it is asked before them and a feature snapped to wins. A shape of more than 60 segments — a freehand one —
+   * is not labelled segment by segment.
+   */
+  function sketchAids(ctx, opts) {
+    const on = { grid: !!opts.grid, guides: !!opts.guides, segments: !!opts.segments };
+    const z = opts.z || { grid: 55, segments: 63, guide: 64 }, look = opts.label || { size: 12, colour: "#000", halo: "#fff", haloSize: 2 };
+    const FONT = "system-ui,sans-serif";
+    let active = false, geom = null, step = 0, keys = [];
+    const gridSource = new ol.source.Vector(), guideSource = new ol.source.Vector(), segSource = new ol.source.Vector();
+    const segmentsOf = g => {
+      const type = g ? g.getType() : "";
+      const list = type === "LineString" ? X.drawSegments(g.getCoordinates(), false) : type === "Polygon" ? X.drawSegments((g.getCoordinates()[0] || []), true) : [];
+      return list.length > 60 ? [] : list;
+    };
+    const segmentStyles = g => !on.segments ? [] : segmentsOf(g).map(sg => new ol.style.Style({ geometry: new ol.geom.Point(sg.mid),
+      text: new ol.style.Text({ text: opts.lengthText(sg.a, sg.b), font: Math.max(10, look.size - 1) + "px " + FONT, fill: new ol.style.Fill({ color: look.colour }),
+        stroke: new ol.style.Stroke({ color: look.halo, width: Math.max(2, look.haloSize * 2) }), overflow: true }) }));
+    const gridLayer = new ol.layer.Vector({ source: gridSource, zIndex: z.grid, visible: false,
+      style: f => new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get("major") ? "rgba(32,32,32,.38)" : "rgba(32,32,32,.16)", width: 1 }) }) });
+    const guideLayer = new ol.layer.Vector({ source: guideSource, zIndex: z.guide,
+      style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1a1a1a", width: 1.5, lineDash: [6, 4] }) }) });
+    const segmentLayer = new ol.layer.Vector({ source: segSource, zIndex: z.segments, declutter: true, style: f => segmentStyles(f.getGeometry()) });
+    for (const l of [gridLayer, guideLayer, segmentLayer]) ctx.map.addLayer(l);
+    const drawGrid = () => {
+      gridSource.clear(); step = 0;
+      const size = ctx.map.getSize(), view = ctx.map.getView();
+      if (!on.grid || !active || !size) { gridLayer.setVisible(false); return; }
+      const s = X.gridStep(view.getResolution()), ext = view.calculateExtent(size);
+      if (!s || (ext[2] - ext[0]) / s > 400 || (ext[3] - ext[1]) / s > 400) { gridLayer.setVisible(false); return; }
+      step = s;
+      const lines = [];
+      for (let x = Math.floor(ext[0] / s) * s; x <= ext[2]; x += s)
+        lines.push(new ol.Feature({ geometry: new ol.geom.LineString([[x, ext[1]], [x, ext[3]]]), major: Math.round(x / s) % 5 === 0 }));
+      for (let y = Math.floor(ext[1] / s) * s; y <= ext[3]; y += s)
+        lines.push(new ol.Feature({ geometry: new ol.geom.LineString([[ext[0], y], [ext[2], y]]), major: Math.round(y / s) % 5 === 0 }));
+      gridSource.addFeatures(lines);
+      gridLayer.setVisible(true);
+    };
+    ctx.map.on("moveend", () => { if (on.grid && active) drawGrid(); });
+    // The corners a sketch has fixed so far: a line's without the pointer's, an area's without the pointer's and the
+    // closing one.
+    const fixedCorners = () => {
+      if (!geom) return [];
+      const c = geom.getCoordinates();
+      return geom.getType() === "Polygon" ? (c[0] || []).slice(0, -2) : geom.getType() === "LineString" ? c.slice(0, -1) : [];
+    };
+    const adjuster = new ol.interaction.Interaction({ handleEvent: e => {
+      if (!e.coordinate || !/^(pointermove|pointerdown|pointerup|pointerdrag|click|singleclick|dblclick)$/.test(e.type)) return true;
+      const res = ctx.map.getView().getResolution(), tol = 10 * res;
+      guideSource.clear();
+      let at = null;
+      if (on.guides && geom) {
+        const corners = fixedCorners();
+        const g = corners.length >= 2 ? X.guidePoint(corners[corners.length - 2], corners[corners.length - 1], e.coordinate, tol) : null;
+        if (g) {
+          at = g.at;
+          const far = 4000 * res;
+          guideSource.addFeature(new ol.Feature(new ol.geom.LineString([[g.from[0] - g.dir[0] * far, g.from[1] - g.dir[1] * far], [g.from[0] + g.dir[0] * far, g.from[1] + g.dir[1] * far]])));
+        }
+      }
+      if (!at && on.grid && step) {
+        const [x, y] = e.coordinate, gx = Math.round(x / step) * step, gy = Math.round(y / step) * step;
+        const nx = Math.abs(gx - x) <= tol, ny = Math.abs(gy - y) <= tol;
+        if (nx || ny) at = [nx ? gx : x, ny ? gy : y];
+      }
+      if (at) { e.coordinate = at; e.pixel = ctx.map.getPixelFromCoordinate(at); }
+      return true;
+    } });
+    return {
+      segmentLayer, segmentStyles,
+      set(key, value) { on[key] = !!value; if (key === "segments") segSource.changed(); },
+      isOn: key => on[key],
+      /** A shape being drawn or changed, or not (`now`); call after the snaps are put on. */
+      refresh(now) {
+        active = !!now;
+        ctx.map.removeInteraction(adjuster);
+        guideSource.clear();
+        if ((on.grid || on.guides) && active) ctx.map.addInteraction(adjuster);
+        drawGrid();
+      },
+      /** The geometry being drawn, followed by its segment labels and guides; null when it ends. */
+      sketch(g) {
+        ol.Observable.unByKey(keys); keys = [];
+        segSource.clear(); guideSource.clear();
+        geom = g || null;
+        if (!geom) return;
+        const f = new ol.Feature(geom);
+        segSource.addFeature(f);
+        keys.push(geom.on("change", () => f.changed()));
+      },
+    };
+  }
+
   /** The Draw widget's tools on one drawn map. */
   function drawTool(o, ctx, wrap, unitWords, kindWords) {
     const source = new ol.source.Vector();
@@ -3349,32 +3451,11 @@
     };
     const measured = f => f.get("kind") === "text" ? "" : measureGeom(f.getGeometry(), false);
     const FONT = "system-ui,sans-serif";
-    // Each segment's length at its middle (`segmentLabelEnabled`, §5.35 step 54), in the unit and decimals lengths
-    // are given in, on a drawn line or area and on the one being drawn; a shape of more than 60 segments — a freehand
-    // one — is not labelled segment by segment, since its segments are the pointer's steps rather than the reader's.
-    let segOn = !!(o.segments && o.segments.on);
-    const segmentText = (a, b) => inLanguage(D.measureText("length", ol.sphere.getLength(new ol.geom.LineString([a, b]), { projection }), unitOf("Polyline"), LOCALE, o.decimals.line));
-    const segmentsOf = g => {
-      const type = g.getType();
-      const list = type === "LineString" ? X.drawSegments(g.getCoordinates(), false) : type === "Polygon" ? X.drawSegments((g.getCoordinates()[0] || []), true) : [];
-      return list.length > 60 ? [] : list;
-    };
-    const segmentStyles = g => segmentsOf(g).map(s => new ol.style.Style({ geometry: new ol.geom.Point(s.mid),
-      text: new ol.style.Text({ text: segmentText(s.a, s.b), font: Math.max(10, o.label.size - 1) + "px " + FONT, fill: new ol.style.Fill({ color: o.label.colour }),
-        stroke: new ol.style.Stroke({ color: o.label.halo, width: Math.max(2, o.label.haloSize * 2) }), overflow: true }) }));
-    const segSketch = new ol.source.Vector();
-    // The grid and the guides (`gridEnabled`, `geometryGuidesEnabled`, §5.35 step 55). The grid is drawn only while a
-    // shape is drawn or changed, in steps of 1, 2 or 5 times a power of ten of the map's units, at least 32 pixels
-    // apart, every fifth line darker; the pointer is taken to a crossing, or to a line, within 10 pixels. A guide is a
-    // line through the last corner, straight on from the side before it or at a right angle to it, shown dashed while
-    // the pointer is held to it. A feature or drawing snapped to wins over both.
-    let gridOn = !!(o.grid && o.grid.on), guidesOn = !!(o.guides && o.guides.on), sketchGeom = null;
-    const gridSource = new ol.source.Vector(), guideSource = new ol.source.Vector();
-    const gridLayer = new ol.layer.Vector({ source: gridSource, zIndex: 55, visible: false,
-      style: f => new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get("major") ? "rgba(32,32,32,.38)" : "rgba(32,32,32,.16)", width: 1 }) }) });
-    const guideLayer = new ol.layer.Vector({ source: guideSource, zIndex: 64,
-      style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1a1a1a", width: 1.5, lineDash: [6, 4] }) }) });
-    let gridAt = 0;
+    // The grid, the guides and each segment's length (steps 54–55), shared with Edit: lengths in the unit and decimals
+    // the widget gives lengths in.
+    const aids = sketchAids(ctx, { grid: !!(o.grid && o.grid.on), guides: !!(o.guides && o.guides.on), segments: !!(o.segments && o.segments.on),
+      z: { grid: 55, segments: 63, guide: 64 }, label: o.label,
+      lengthText: (a, b) => inLanguage(D.measureText("length", ol.sphere.getLength(new ol.geom.LineString([a, b]), { projection }), unitOf("Polyline"), LOCALE, o.decimals.line)) });
     const fillOf = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
     // The drawing chosen to change, drawn with a white band and a dashed dark line round it (step 29).
     let chosen = null;
@@ -3402,7 +3483,7 @@
         text: label ? new ol.style.Text({ text: label, font: o.label.size + "px " + FONT, fill: new ol.style.Fill({ color: o.label.colour }),
           stroke: o.label.haloSize ? new ol.style.Stroke({ color: o.label.halo, width: o.label.haloSize * 2 }) : undefined,
           offsetY: f.getGeometry().getType() === "Point" ? -16 : 0, overflow: true }) : undefined });
-      const parts = segOn ? segmentStyles(f.getGeometry()) : [];
+      const parts = aids.segmentStyles(f.getGeometry());
       if (f !== chosen) return parts.length ? [main, ...parts] : main;
       return [...parts, new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: width + 8 }), image: new ol.style.Circle({ radius: 13, fill: new ol.style.Fill({ color: "rgba(255,255,255,.9)" }), declutterMode: "none" }) }),
         main, new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1a1a1a", width: 1.5, lineDash: [6, 4] }),
@@ -3416,62 +3497,13 @@
     const shapesLayer = new ol.layer.Vector({ source, zIndex: 61, style: styleOf, declutter: true });
     ctx.map.addLayer(shapesLayer);
     ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: markStyle }));
-    const segLayer = new ol.layer.Vector({ source: segSketch, zIndex: 63, declutter: true, style: f => segmentStyles(f.getGeometry()) });
-    ctx.map.addLayer(segLayer);
-    ctx.map.addLayer(gridLayer); ctx.map.addLayer(guideLayer);
-    const drawGrid = () => {
-      gridSource.clear(); gridAt = 0;
-      const size = ctx.map.getSize(), view = ctx.map.getView();
-      if (!gridOn || (!draw && !changing) || !size) { gridLayer.setVisible(false); return; }
-      const step = X.gridStep(view.getResolution());
-      const ext = view.calculateExtent(size);
-      if (!step || (ext[2] - ext[0]) / step > 400 || (ext[3] - ext[1]) / step > 400) { gridLayer.setVisible(false); return; }
-      gridAt = step;
-      const lines = [];
-      for (let x = Math.floor(ext[0] / step) * step; x <= ext[2]; x += step)
-        lines.push(new ol.Feature({ geometry: new ol.geom.LineString([[x, ext[1]], [x, ext[3]]]), major: Math.round(x / step) % 5 === 0 }));
-      for (let y = Math.floor(ext[1] / step) * step; y <= ext[3]; y += step)
-        lines.push(new ol.Feature({ geometry: new ol.geom.LineString([[ext[0], y], [ext[2], y]]), major: Math.round(y / step) % 5 === 0 }));
-      gridSource.addFeatures(lines);
-      gridLayer.setVisible(true);
-    };
-    ctx.map.on("moveend", () => { if (gridOn && (draw || changing)) drawGrid(); });
-    // The corners a sketch has fixed so far: a line's without the pointer's, an area's without the pointer's and the
-    // closing one.
-    const fixedCorners = () => {
-      if (!sketchGeom) return [];
-      const c = sketchGeom.getCoordinates();
-      return sketchGeom.getType() === "Polygon" ? (c[0] || []).slice(0, -2) : sketchGeom.getType() === "LineString" ? c.slice(0, -1) : [];
-    };
-    const adjuster = new ol.interaction.Interaction({ handleEvent: e => {
-      if (!e.coordinate || !/^(pointermove|pointerdown|pointerup|pointerdrag|click|singleclick|dblclick)$/.test(e.type)) return true;
-      const res = ctx.map.getView().getResolution(), tol = 10 * res;
-      guideSource.clear();
-      let at = null;
-      if (guidesOn && draw) {
-        const corners = fixedCorners();
-        const g = corners.length >= 2 ? X.guidePoint(corners[corners.length - 2], corners[corners.length - 1], e.coordinate, tol) : null;
-        if (g) {
-          at = g.at;
-          const far = 4000 * res;
-          guideSource.addFeature(new ol.Feature(new ol.geom.LineString([[g.from[0] - g.dir[0] * far, g.from[1] - g.dir[1] * far], [g.from[0] + g.dir[0] * far, g.from[1] + g.dir[1] * far]])));
-        }
-      }
-      if (!at && gridOn && gridAt) {
-        const [x, y] = e.coordinate, gx = Math.round(x / gridAt) * gridAt, gy = Math.round(y / gridAt) * gridAt;
-        const nx = Math.abs(gx - x) <= tol, ny = Math.abs(gy - y) <= tol;
-        if (nx || ny) at = [nx ? gx : x, ny ? gy : y];
-      }
-      if (at) { e.coordinate = at; e.pixel = ctx.map.getPixelFromCoordinate(at); }
-      return true;
-    } });
     // The drawings listed among the map's layers (`layerListMode: show`, §5.35 step 54), under the widget's label, to
     // be hidden and shown there; the list draws itself again when a layer comes or goes.
     if (o.listed) {
       const mine = ctx.map.getLayers().getArray().filter(l => l instanceof ol.layer.Vector && l.getSource() === source);
       ctx.listed = ctx.listed || [];
       ctx.listed.push({ title: o.title, getVisible: () => shapesLayer.getVisible(),
-        setVisible: v => { for (const l of mine) l.setVisible(v); segLayer.setVisible(v); } });
+        setVisible: v => { for (const l of mine) l.setVisible(v); aids.segmentLayer.setVisible(v); } });
       document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
     }
     const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
@@ -3505,6 +3537,8 @@
     const unSketch = () => { ol.Observable.unByKey(sketchKeys.splice(0)); };
     // Snapping to the drawings and to the features of the layers the map shows, where the reader has it on.
     let snaps = [];
+    // The grid and the guides follow a tool or Change being taken up and put down (step 55), after the snaps.
+    const refreshAids = () => aids.refresh(!!(draw || changing));
     const finishKey = keys.querySelector('[data-key="finish"]');
     const undo = wrap.querySelector('[data-edit="undo"]'), redo = wrap.querySelector('[data-edit="redo"]'), clear = wrap.querySelector('[data-edit="clear"]');
     const target = ctx.map.getTargetElement();
@@ -3551,17 +3585,6 @@
       const theirs = [...(ctx.layers ? ctx.layers.entries() : [])].filter(([id, l]) => l.layer && l.layer.getVisible() && (!snapNamed || snapLayers.has(String(id))))
         .map(([, l]) => (l.source && l.source !== true ? l.source : null) || l.features).filter(Boolean);
       for (const s of [source, ...theirs]) { const it = new ol.interaction.Snap({ source: s, pixelTolerance: 10 }); ctx.map.addInteraction(it); snaps.push(it); }
-    };
-    // The grid and the guides follow a tool or Change being taken up and put down (step 55).
-    const refreshAids = () => {
-      ctx.map.removeInteraction(adjuster);
-      guideSource.clear();
-      if ((gridOn || guidesOn) && (draw || changing)) {
-        // Added after the snaps, so it is asked before them (a map asks its newest interaction first): the snaps then
-        // look from where the grid or a guide took the pointer, and a feature or drawing snapped to wins.
-        ctx.map.addInteraction(adjuster);
-      }
-      drawGrid();
     };
     // The layers snapped to (`defaultSnappingLayers`, step 54): where the widget names some, only those at first, and
     // each of the map's layers a switch unless the settings are fixed. The reader's own drawings are always snapped to.
@@ -3657,7 +3680,7 @@
       refreshSnap(); refreshAids(); tipEl.hidden = true;
       first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
       if (keys.contains(document.activeElement) || textRow.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
-      keys.hidden = true; textRow.hidden = true; tool = null; unrefuse(); unSketch(); segSketch.clear();
+      keys.hidden = true; textRow.hidden = true; tool = null; unrefuse(); unSketch(); aids.sketch(null);
       for (const b of wrap.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
     };
     const add = (geometry, kind) => {
@@ -3720,13 +3743,8 @@
       draw.on("drawstart", ev => {
         sketch = true; edits();
         const g = ev.feature.getGeometry();
-        sketchGeom = g;
-        // Each segment's length while drawing, where the reader has them on (step 54).
-        if (name !== "point" && name !== "text") {
-          const seg = new ol.Feature(g);
-          segSketch.clear(); segSketch.addFeature(seg);
-          sketchKeys.push(g.on("change", () => seg.changed()));
-        }
+        // Each segment's length while drawing, and the guides from its last side (steps 54–55).
+        if (name !== "point" && name !== "text") aids.sketch(g);
         // The measurement while drawing, at the newest point, where the reader has it on.
         if (name !== "point" && name !== "text") {
           const at = () => g.getType() === "Polygon" ? (g.getCoordinates()[0] || []).slice(-2)[0] || g.getFirstCoordinate() : g.getLastCoordinate();
@@ -3750,9 +3768,9 @@
           } else if (n < added) added = n;
         }));
       });
-      draw.on("drawabort", () => { unSketch(); segSketch.clear(); guideSource.clear(); sketchGeom = null; sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
+      draw.on("drawabort", () => { unSketch(); aids.sketch(null); sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
       draw.on("drawend", ev => {
-        unSketch(); segSketch.clear(); guideSource.clear(); sketchGeom = null; sketch = false; added = 0; last = null; tipEl.hidden = true;
+        unSketch(); aids.sketch(null); sketch = false; added = 0; last = null; tipEl.hidden = true;
         const g = ev.feature.getGeometry();
         // A circle is kept as the polygon it looks like, so it is measured, and could be printed, as one.
         add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g, name);
@@ -3840,9 +3858,9 @@
     wrap.addEventListener("change", e => {
       if (e.target.matches("[data-opt]")) {
         if (e.target.dataset.opt === "snap") { snapOn = e.target.checked; refreshSnap(); refreshAids(); }
-        else if (e.target.dataset.opt === "seg") { segOn = e.target.checked; source.changed(); segSketch.changed(); }
-        else if (e.target.dataset.opt === "grid") { gridOn = e.target.checked; refreshAids(); }
-        else if (e.target.dataset.opt === "guides") { guidesOn = e.target.checked; refreshAids(); }
+        else if (e.target.dataset.opt === "seg") { aids.set("segments", e.target.checked); source.changed(); }
+        else if (e.target.dataset.opt === "grid") { aids.set("grid", e.target.checked); refreshAids(); }
+        else if (e.target.dataset.opt === "guides") { aids.set("guides", e.target.checked); refreshAids(); }
         else { tipOn = e.target.checked; if (!tipOn) tipEl.hidden = true; }
         return;
       }
@@ -6952,9 +6970,10 @@
     // ---- what is being drawn or changed, over the map's own layers
     const ink = "#1565d8";
     const sketch = new ol.source.Vector();
-    ctx.map.addLayer(new ol.layer.Vector({ source: sketch, zIndex: 63, style: new ol.style.Style({
+    const sketchLook = new ol.style.Style({
       fill: new ol.style.Fill({ color: "rgba(21,101,216,.2)" }), stroke: new ol.style.Stroke({ color: ink, width: 2, lineDash: [6, 4] }),
-      image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) }));
+      image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+    ctx.map.addLayer(new ol.layer.Vector({ source: sketch, zIndex: 63, style: f => [sketchLook, ...(current && current.reshaping ? aids.segmentStyles(f.getGeometry()) : [])] }));
     let cross = target.querySelector(":scope > .dbCrosshair");
     if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
     let draw = null, drawing = null, placed = 0, last = null, picking = null, modify = null, current = null, saving = false, from = null;
@@ -6964,7 +6983,9 @@
     const optBox = (key, label, on) => `<label class="xbEditOpt"><input type="checkbox" data-opt="${key}"${on ? " checked" : ""}> ${h(t(label))}</label>`;
     opts.innerHTML = [o.snapSelf && !o.snapSelf.fixed ? optBox("self", "Snap to the feature's own points", snapSelf) : "",
       o.snapFeatures && !o.snapFeatures.fixed ? optBox("features", "Snap to the map's other features", snapFeatures) : "",
-      o.tip ? optBox("tip", "Show the measurement while drawing", tipOn) : ""].join("");
+      o.tip ? optBox("tip", "Show the measurement while drawing", tipOn) : "",
+      o.grid && !o.grid.fixed ? optBox("grid", "Show a grid and snap to it", o.grid.on) : "",
+      o.segments && !o.segments.fixed ? optBox("seg", "Show each segment's length", o.segments.on) : ""].join("");
     // The layers snapped to (`defaultSnapLayers`, step 52): where the widget names some, only those are snapped to at
     // first, and each of the map's layers is a switch unless the settings are fixed.
     const snapOn = new Set(o.snapLayers || []);
@@ -6978,17 +6999,21 @@
     const refreshSnap = () => {
       for (const s of snaps) ctx.map.removeInteraction(s);
       snaps = [];
-      if (!draw && !modify) return;
+      // The grid after the snaps, so it is asked before them (step 56).
+      if (!draw && !modify) { aids.refresh(false); return; }
       const add = it => { ctx.map.addInteraction(it); snaps.push(it); };
       if (snapFeatures) for (const [id, l] of ctx.layers.entries()) if (l.layer && l.layer.getVisible() && (l.source || l.features) && (!snapNamed || snapOn.has(String(id)))) add(new ol.interaction.Snap({ source: l.source || l.features, pixelTolerance: 10 }));
       if (snapSelf && modify) add(new ol.interaction.Snap({ source: sketch, pixelTolerance: 10 }));
       if (snapSelf && draw && sketchFeature) add(new ol.interaction.Snap({ features: new ol.Collection([sketchFeature]), pixelTolerance: 10 }));
+      aids.refresh(true);
     };
     opts.addEventListener("change", e => {
       const k = e.target.dataset.opt;
       if (e.target.dataset.snaplayer) { if (e.target.checked) snapOn.add(e.target.dataset.snaplayer); else snapOn.delete(e.target.dataset.snaplayer); refreshSnap(); return; }
       if (k === "self") snapSelf = e.target.checked; else if (k === "features") snapFeatures = e.target.checked;
       else if (k === "tip") { tipOn = e.target.checked; if (!tipOn) tipEl.hidden = true; }
+      else if (k === "grid") aids.set("grid", e.target.checked);
+      else if (k === "seg") { aids.set("segments", e.target.checked); sketch.changed(); }
       refreshSnap();
     });
     const tipEl = document.createElement("div");
@@ -6999,6 +7024,10 @@
     const inLanguage = text => { const m = /^(.+) (\S+)$/.exec(text); return m && SYMBOLS.includes("{0} " + m[2]) ? tn("{0} " + m[2], m[1]) : text; };
     const measureNow = g => g.getType() === "LineString" ? inLanguage(D.measureText("length", ol.sphere.getLength(g), "metric", lang))
       : g.getType() === "Polygon" ? inLanguage(D.measureText("area", ol.sphere.getArea(g), "metric", lang)) : "";
+    // A grid to snap to (`gridSnapping`, 22 of 48) and each segment's length (`segmentLabel`, 6 of 85), as Draw's
+    // (§5.35 step 56): on the feature being drawn and on the one whose points are being moved.
+    const aids = sketchAids(ctx, { grid: !!(o.grid && o.grid.on), segments: !!(o.segments && o.segments.on), z: { grid: 54, segments: 65, guide: 66 },
+      lengthText: (a, b) => inLanguage(D.measureText("length", ol.sphere.getLength(new ol.geom.LineString([a, b])), "metric", lang)) });
     // One point of a line's or an area's shape, chosen by the keys and moved to the map's centre (step 30).
     const vmarks = new ol.source.Vector();
     ctx.map.addLayer(new ol.layer.Vector({ source: vmarks, zIndex: 64, style: new ol.style.Style({ image: new ol.style.RegularShape({ points: 4, radius: 10, angle: Math.PI / 4,
@@ -7085,6 +7114,7 @@
     // ---- drawing a new feature: clicks, or Enter on the map for its centre and Shift+Enter to finish
     const stopDraw = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; release(); }
+      aids.sketch(null);
       refreshSnap(); tipEl.hidden = true;
       drawing = null; placed = 0; last = null; cross.hidden = true; drawBox.hidden = true;
       syncBar();
@@ -7120,6 +7150,7 @@
         refreshSnap();
         if (r.type === "Point") return;
         const g = ev.feature.getGeometry();
+        aids.sketch(g);
         const at = () => g.getType() === "Polygon" ? (g.getCoordinates()[0] || []).slice(-2)[0] || g.getFirstCoordinate() : g.getLastCoordinate();
         const show = () => {
           const thin = g.getType() === "Polygon" && ((g.getCoordinates()[0] || []).length < 4 || !(Math.abs(g.getArea()) > 0));
@@ -7127,8 +7158,8 @@
         };
         tipKey = g.on("change", show); show();
       });
-      draw.on("drawabort", () => { ol.Observable.unByKey(tipKey); sketchFeature = null; tipEl.hidden = true; refreshSnap(); });
-      draw.on("drawend", ev => { ol.Observable.unByKey(tipKey); sketchFeature = null; tipEl.hidden = true; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button, tpl), 0); });
+      draw.on("drawabort", () => { ol.Observable.unByKey(tipKey); aids.sketch(null); sketchFeature = null; tipEl.hidden = true; refreshSnap(); });
+      draw.on("drawend", ev => { ol.Observable.unByKey(tipKey); aids.sketch(null); sketchFeature = null; tipEl.hidden = true; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button, tpl), 0); });
       ctx.map.addInteraction(draw);
       refreshSnap();
       ctx.claimed = true;
@@ -7264,6 +7295,7 @@
       if (!current || !current.canShape) return;
       if (modify) { ctx.map.removeInteraction(modify); modify = null; }
       current.reshaping = reshape;
+      sketch.changed();
       if (reshape) {
         modify = new ol.interaction.Modify({ source: sketch });
         modify.on("modifyend", () => { if (current) { current.moved = true; markVertex(); formNow(); say(t("The shape is changed. Save to keep it.")); } });

@@ -1615,7 +1615,8 @@ read in §4, and grows as each widget is built.
     **Not done:** ~~attribute-only mode (`editMode: ATTRIBUTE`, 107), which picks a feature from a table or list rather
     than the map; adding, changing or removing a related record (the list is read-only); batch editing (`batchEditing`
     true in 138)~~ *(step 52)*, ~~copy and paste (50), split (22) and merge (2), which need the server's geometry operations wired to
-    the widget~~ *(step 53)*; grid snapping (24) and segment labels (6), for the same reason as Draw's grid; ~~editing other readers'
+    the widget~~ *(step 53)*; ~~grid snapping (24) and segment labels (6), for the same reason as Draw's grid~~ *(step 56;
+    the reason was withdrawn with Draw's, step 55)*; ~~editing other readers'
     changes as they arrive (`liveDataEditing`, 39); opening a chosen feature with its shape ready to reshape
     (`initialReshapeMode`, 69) — a chosen feature is reshaped at once here, so nothing is missing but the setting —
     and the snapping layers chosen one by one (`defaultSnapLayers`)~~ *(step 52; `liveDataEditing` was misread here,
@@ -2252,6 +2253,14 @@ read in §4, and grows as each widget is built.
     several pieces at once is the batch form, which would give them all the same values.
     INFERRED (nnnnnn): a merge keeps the feature with the lowest id, because the guide does not say which one Portal
     keeps, and the oldest record is the one other records are most likely to refer to.
+
+    **Step 56, built 2026-12-24 — Edit's grid and segment lengths.** Edit's `gridSnapping` (true in 22 of 48, on at
+    first in 10) and `segmentLabel` (true in 6 of 85) were left out *for the same reason as Draw's grid*, which step 55
+    found wrong. They are now Draw's own, not a copy: the grid, the guides and the segment lengths are one helper the
+    two widgets share (`sketchAids` in `experience.js`), so a change to one is a change to both. In Edit, *Show a grid
+    and snap to it* works while a feature is drawn or its shape changed, and *Show each segment's length* labels the
+    feature being drawn and, while Reshape is pressed, the one whose points are being moved. Edit writes no guides key,
+    so it offers none.
 
     **UX review 23, 2026-12-23, over steps 41–48.** Four reviewers covered pages and the page as a whole, windows and
     sections, the widget controller and cards, and scrolling pages, grids and accordions. Steps 41 to 46 came back
