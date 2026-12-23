@@ -2376,13 +2376,15 @@ is held at runtime on the server, and no migration.
   the owner's confirmation.~~ **Confirmed by the owner 2026-12-22, all as written** (*"tamam"*), in answer to the
   night's report, which asked for the three by letter and said what each decides; the reply after it said the answer
   would be recorded so unless the owner said otherwise.
-- INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
+- ~~INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
   widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), (aaaa), (bbbb) and (cccc) (step 11, the
   Filter widget), (dddd) and (hhhh) (step 12, the Print widget) and (eeee), (ffff) and (gggg) (step 13, the Draw widget) and (iiii) (step 14, the Directions widget) and (jjjj) and (kkkk) (step 15, the Near Me widget) and (llll) (step 20, a controller's order per size) and (mmmm) (step 21, where a widget put back goes, a controller's list included) and (nnnn) and (oooo) (step 22, Near Me's summary) and (qqqq) (step 24, selection by another layer's shapes), for the owner's
-  confirmation.
-- INFERRED (rrrr) to (iiiii) (§5.35 steps 25 to 41, the Filter, Query and Select asks and the fifteen widgets'
-  gaps), for the owner's confirmation. They were not listed here when they were written, which this line repairs.
+  confirmation.~~ **Confirmed by the owner 2026-12-23, all as written** (*"onayla"*), in answer to a list of
+  each by letter and what it decides. (pppp), withdrawn by measurement on 2026-12-22, was not among them.
+- ~~INFERRED (rrrr) to (iiiii) (§5.35 steps 25 to 41, the Filter, Query and Select asks and the fifteen widgets'
+  gaps), for the owner's confirmation. They were not listed here when they were written, which this line repairs.~~ **Confirmed by the owner 2026-12-23, all as
+  written** (*"onayla"*), with (nnn)–(qqqq) above, in answer to the same list.
 - ~~INFERRED (jjjjj) to (nnnnn) (§5.35 steps 42 to 45: a window's default words and `SPIN_IN`, a section's five
   seconds and its pause for less motion, a `fixed` controller, and a flow layout's widths, heights and floating
   places), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written** (*"onaylıyorum"*),
