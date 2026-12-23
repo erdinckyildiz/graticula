@@ -115,6 +115,7 @@ body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size
 .xbTargets button { width: 100%; min-height: 28px; padding: 4px 8px; text-align: start; border: 1px solid transparent; border-radius: 4px;
   background: transparent; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .xbTargets button:hover { background: var(--surface-2); }
+@media (pointer: coarse) { .xbTargets button, .xbAddTarget { min-height: 44px; } }
 .xbTargets button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .xbTargets button:focus-visible, .xbAddTarget:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .xbHome { color: var(--muted); font-weight: 400; font-size: 12px; }

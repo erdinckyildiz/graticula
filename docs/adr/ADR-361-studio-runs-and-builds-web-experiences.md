@@ -1961,13 +1961,65 @@ read in §4, and grows as each widget is built.
 
     **Step 48, built 2026-12-23 — the road to a widget this runtime does not draw.** §5.7 keeps ADR-321 as that road,
     and nothing pointed to it. A widget drawn as its box (§5.4) now says, to someone who may change the experience,
-    that Esri's Experience Builder Developer Edition draws it and can be used with this server, linking to
-    deployment.md §9 in a new tab, as the console links to that guide's other sections. It says *can be used with
-    this server* and not *edit it there*, because an experience the Developer Edition publishes is kept on its own
-    server (ADR-321 §5.4), so it does not open this item. A reader who may not change the experience is not sent to
+    that Studio can't show that kind yet, with a link — *How to show it with Esri's Experience Builder Developer
+    Edition* — to deployment.md §9 in a new tab, as the console links to that guide's other sections. The link says
+    *how to show it* and not *edit it there*, because an experience the Developer Edition publishes is kept on its own
+    server (ADR-321 §5.4), so it does not open this item. Anyone else is told only that this part of the page can't
+    be shown here: a widget's kind is a word for the person who built the page, not for the person reading it. A reader who may not change the experience is not sent to
     a builder; the box drawn on the builder's canvas carries no link, the canvas's widgets being chosen rather than
     followed, and the widget's settings carry it instead. A box waiting for a map or a layer, or one that failed,
     has none: the Developer Edition is not the answer to either.
+
+    **UX review 23, 2026-12-23, over steps 41–48.** Four reviewers covered pages and the page as a whole, windows and
+    sections, the widget controller and cards, and scrolling pages, grids and accordions. Steps 41 to 46 came back
+    to be reworked and 47 and 48 were accepted. What was changed:
+
+    - *Pages (41).* A menu link with no address says so to a screen reader. A folder that holds the page shown says
+      so too. An address naming a folder, a link or no page is rewritten to the page actually shown, including when
+      only the hash changes. The reader's page has a level-one heading, the experience's name, for a screen reader.
+      The builder no longer shows the empty-page note on a folder's or a link's page, which has a note of its own.
+      A vertical menu scrolls inside its widget, and menu rows and targets are 44 pixels on a touch screen.
+    - *Windows (42).* What a window asks is drawn under the author's height, not inside it: the window grows, up to
+      92 % of the screen, and the builder's canvas draws it the same way. Offsets that would carry a window off the
+      screen are held 8 pixels inside it. A window's name is the author's, which a page translator leaves alone. One
+      that must be confirmed says so before anyone tries to close it, and has no × until the box is ticked. The
+      control that opened it says it is open and which window it opens, and Escape there closes it. One beside what
+      opened it starts from the reading side, and a wipe comes in from there. The default button reads *Okay*,
+      because *OK* is refused by the extractor's rule against identifiers in capitals and was never translated. The
+      builder says each change, says an offset out of range rather than putting it back silently, and has no place
+      or offsets on a stretched window, which has neither.
+    - *Sections (43).* The play button no longer holds the section it plays: pointing at it or pressing it stopped
+      the views from moving at the moment they had been asked to. The focus in a navigator of the section holds it.
+      A view chosen by the reader, or the button pressed, gives the view its full time again. The button comes first
+      in the section and the views make room for it. The dots name their views in the author's words. Arrows, dots,
+      the button and a navigator's buttons are 44 pixels on a touch screen. The builder says each change, says that
+      under five seconds is too short for most readers, and says what a reader who asks for less motion gets.
+    - *Widget controller (44).* On a phone, one panel is open at a time. A panel's corner is a control in its own
+      right: named *Resize*, it opens a short list of sizes on a click (wider, narrower, taller, shorter, the original
+      size), works from the reading side, and says when the panel is as small as it can be. A panel opened where
+      there is no room beside the others goes under the lowest one. The scroll arrows are marked off rather than
+      disabled at their ends, so the focus stays on them, and a reader who asks for less motion gets no smooth
+      scroll. *More widgets* says what it controls, and Tab leaves its list for what follows it.
+    - *Cards (46).* A card turns on the pointer, on a keyboard focus that can be seen, and on a focus inside its
+      hover face — no longer on any focus inside it, which turned it under a click. A card with no link and no
+      controls is a named group that the keyboard can reach and turn with Enter or Space. Its hidden face is clipped,
+      not removed, so it is still read. The builder says when a picture on another site will not be shown.
+    - *Scrolling pages, grids and accordions (45).* A grid's bar says each part's share and names the part it sizes.
+      A section scrolls into view at a smaller threshold. A scrolling page keeps room at its end for the elements that
+      float there. An accordion's header keeps its colour under the pointer and draws its focus in it. A floating
+      element is sized in pixels in the builder, a width that is not a percentage is named and kept, a number out
+      of range is said, and turning on a grid's movable bar is said.
+
+    Not done, each for a reason. A folder under a page (A6) is not offered until Portal's builder is seen to allow
+    it. Where *Pages* sits in the Insert panel (A9) and numbering pages per kind (A11) are the builder's arrangement,
+    which the reviewer preferred and nothing requires. The controller's *arrangement* setting (C14) is kept as it
+    came. A card's padding (K4) is the author's layout, and its border and text colours (K5) are not offered yet.
+    A floating element's place stays physical in a right-to-left page (D9), because it is a place on the screen,
+    which Portal writes in pixels from the left. The link to the Developer Edition's guide is not marked as leaving
+    the site (item 2-7) — it tells a screen reader it opens in a new tab, and the console's links to the same guide
+    carry no mark either — and is not pinned to a
+    release tag (item 2-8), because the guide is kept on main and a tag would point at an old one. A kind's name in
+    the builder's heading is not translated for a kind Studio does not know, because it is Portal's identifier.
 
 ## 6. Consequences
 

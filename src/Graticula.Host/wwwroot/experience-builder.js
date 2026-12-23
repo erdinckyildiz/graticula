@@ -903,7 +903,7 @@
       for (const [id, v] of [["xbPosL", p.l], ["xbPosT", p.t], ["xbPosW", p.w], ["xbPosH", p.h]]) if (document.activeElement !== $(id)) $(id).value = v ?? "";
     }
     const lid = pageLayoutId();
-    const empty = !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId))));
+    const empty = !$("xbApp").querySelector(".xbPageNote") && !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId))));
     $("xbApp").classList.toggle("xbEmptyPage", empty);
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
       $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.band
@@ -1564,10 +1564,11 @@
     return field("xbTgOpens", "How it opens", `<select id="xbTgOpens">${options([["covers", t("Over the page, which waits")], ["fixed", t("In its place, the page usable")], ["anchored", t("Beside what opened it")]], how)}</select>`)
       + (how === "anchored" ? `<p class="xbHint">${h(t("It opens under what opened it, or above it where there is no room below."))}</p>`
         : `<fieldset class="xbWhen"><legend>${h(t("Where it opens"))}</legend>`
-          + (m.widthMode === "STRETCH" || m.heightMode === "STRETCH" ? `<p class="xbHint">${h(t("It is stretched across the screen between margins, as it was made in Portal."))}</p>` : "")
-          + field("xbTgPlace", "Place on the screen", `<select id="xbTgPlace"${off}>${options(X.DIALOG_PLACES.map(v => [v, t(names[v])]), place)}</select>`)
-          + field("xbTgOffX", "Moved across, in pixels", `<input id="xbTgOffX" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetX))}"${follows ? " disabled" : ""}>`, "Negative is to the left.")
-          + field("xbTgOffY", "Moved down, in pixels", `<input id="xbTgOffY" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetY))}"${follows ? " disabled" : ""}>`, "Negative is up.") + `</fieldset>`)
+          + (m.widthMode === "STRETCH" || m.heightMode === "STRETCH" ? `<p class="xbHint">${h(t("It is stretched across the screen between margins, as it was made in Portal."))}</p>`
+            : field("xbTgPlace", "Place on the screen", `<select id="xbTgPlace"${off}>${options(X.DIALOG_PLACES.map(v => [v, t(names[v])]), place)}</select>`)
+              + field("xbTgOffX", "Moved across, in pixels", `<input id="xbTgOffX" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetX))}"${follows ? " disabled" : ""}>`, "Negative is to the left.")
+              + field("xbTgOffY", "Moved down, in pixels", `<input id="xbTgOffY" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetY))}"${follows ? " disabled" : ""}>`, "Negative is up."))
+          + `</fieldset>`)
       + (how === "covers" ? `<label class="xbCheck"><input id="xbTgOutside" type="checkbox"${d.closeWhenClickOverlay !== false ? " checked" : ""}> ${h(t("A click outside it closes it"))}</label>` : "")
       + field("xbTgFx", "How it appears", `<select id="xbTgFx">${options([["NONE", t("At once")], ["FADE_IN", t("Fades in")], ["FLOAT_IN", t("Floats up")], ["FLY_IN", t("Flies in from below")], ["ZOOM_IN", t("Grows")], ["WIPE_IN", t("Wipes in")]], fx === "SPIN_IN" ? "ZOOM_IN" : fx)}</select>`, "A reader who asks for less motion sees it at once.");
   }
@@ -1582,10 +1583,10 @@
     const kind = !a ? "none" : a.confirm ? "confirm" : "hide";
     const lay = a ? a.layout : "BUTTON_INLINE";
     return `<fieldset class="xbWhen"><legend>${h(t("Before it closes"))}</legend>`
-      + field("xbTgAsk", "Asks", `<select id="xbTgAsk">${options([["none", t("Nothing")], ["hide", t("A box: Don't show this again")], ["confirm", t("A box that must be ticked before it closes")]], kind)}</select>`)
+      + field("xbTgAsk", "It asks", `<select id="xbTgAsk">${options([["none", t("Nothing")], ["hide", t("Don't show this again")], ["confirm", t("A box to tick before it closes")]], kind)}</select>`)
       + (a ? field("xbTgAskText", "The box's words", `<input id="xbTgAskText" type="text" value="${h(a.text)}" translate="no" placeholder="${h(t(a.confirm ? "I have read this and agree" : "Don't show this again"))}">`, "Left empty, the words shown are the ones in grey.")
-        + field("xbTgAskLay", "Its button", `<select id="xbTgAskLay">${options([["BUTTON_INLINE", t("Beside the box")], ["BUTTON_BLOCK", t("Under the box, as wide as the window")], ["NO_BUTTON", t("No button")]], lay)}</select>`)
-        + (lay === "NO_BUTTON" ? "" : field("xbTgAskGo", "The button's words", `<input id="xbTgAskGo" type="text" value="${h(a.button)}" translate="no" placeholder="${h(t("OK"))}">`))
+        + field("xbTgAskLay", "Its button", `<select id="xbTgAskLay">${options([["BUTTON_INLINE", t("Beside the box, where there is room")], ["BUTTON_BLOCK", t("Under the box, as wide as the window")], ["NO_BUTTON", t("No button")]], lay)}</select>`)
+        + (lay === "NO_BUTTON" ? "" : field("xbTgAskGo", "The button's words", `<input id="xbTgAskGo" type="text" value="${h(a.button)}" translate="no" placeholder="${h(t("Okay"))}">`))
         + (a.confirm ? `<label class="xbCheck"><input id="xbTgAskAlways" type="checkbox"${a.always ? " checked" : ""}> ${h(t("Opens on every visit, even once confirmed"))}</label>` : "")
         : "")
       + `</fieldset>`;
@@ -1618,12 +1619,18 @@
     const r = isObject(bs.borderRadius) && Array.isArray(bs.borderRadius.number) && bs.borderRadius.unit !== "%" ? bs.borderRadius.number[0] : null;
     const kept = colourNow && !hex ? t("Kept as it came: {0}. Choosing a colour replaces it.", colourNow) : "";
     return `<fieldset class="xbWhen"><legend>${h(t("Its look"))}</legend>`
-      + `<label class="xbCheck"><input id="xbCardBgOn" type="checkbox"${colourNow ? " checked" : ""}> ${h(t("A background colour"))}</label>`
-      + (colourNow ? field("xbCardBg", "Background colour", `<input id="xbCardBg" type="color" value="${h(hex || "#ffffff")}">`, kept) : "")
-      + field("xbCardPic", "Background picture address", `<input id="xbCardPic" type="url" value="${h(pic)}" translate="no">`, "A picture on this server. One on another site is not shown.")
-      + (pic ? field("xbCardFit", "The picture", `<select id="xbCardFit">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`) : "")
+      + `<label class="xbCheck"><input id="xbCardBgOn" type="checkbox"${colourNow ? " checked" : ""}> ${h(t("Fill with a colour"))}</label>`
+      + (colourNow ? field("xbCardBg", "Colour", `<input id="xbCardBg" type="color" value="${h(hex || "#ffffff")}">`, kept) : "")
+      + field("xbCardPic", "Background picture address", `<input id="xbCardPic" type="url" value="${h(pic)}" translate="no">`, offSite(pic) ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.")
+      + (pic ? field("xbCardFit", "How the picture fits", `<select id="xbCardFit">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`) : "")
       + field("xbCardRound", "Rounded corners, in pixels", `<input id="xbCardRound" type="number" min="0" max="200" step="1" value="${Number.isFinite(Number(r)) && r !== null ? Number(r) : ""}" placeholder="4">`)
       + `</fieldset>`;
+  }
+
+  /** An address on another site than this one (a picture there is not shown). */
+  function offSite(url) {
+    if (!url || /^\$\{appResourceUrl\}/.test(url)) return false;
+    try { return new URL(url, location.href).origin !== location.origin; } catch { return false; }
   }
 
   function wireCardLook(on, c) {
@@ -1945,16 +1952,27 @@
         again("xbTgOpens");
       });
       const placeAt = () => X.ownDialogSize(d, at);
+      const said = (id, sentence) => $(id)?.addEventListener("change", () => tell(typeof sentence === "function" ? sentence($(id)) : sentence));
       on("xbTgPlace", el => { placeAt().position = el.value; });
+      said("xbTgPlace", el => t("The window opens at “{0}”. Not saved yet.", el.selectedOptions[0] ? el.selectedOptions[0].textContent : el.value));
       for (const [id, k] of [["xbTgOffX", "offsetX"], ["xbTgOffY", "offsetY"]]) {
-        on(id, el => {
+        $(id)?.addEventListener("change", () => {
+          const el = $(id);
           const n = Number(el.value);
-          if (el.value === "" || !Number.isFinite(n) || Math.abs(n) > 2000) { el.value = String(Math.round(Number(placeAt()[k]) || 0)); return; }
+          if (el.value === "" || !Number.isFinite(n) || Math.abs(n) > 2000) {
+            el.value = String(Math.round(Number(placeAt()[k]) || 0));
+            tell(t("Between {0} and {1}. {2} was kept.", el.min, el.max, el.value), true);
+            return;
+          }
+          snapshot();
           placeAt()[k] = Math.round(n);
+          changed(t("The window is moved {0} pixels. Not saved yet.", Math.round(n)));
         });
       }
       on("xbTgOutside", el => { d.closeWhenClickOverlay = el.checked; });
+      said("xbTgOutside", el => el.checked ? "A click outside the window closes it. Not saved yet." : "A click outside the window leaves it open. Not saved yet.");
       on("xbTgFx", el => { d.effect = { type: el.value, option: { direction: null, configType: "DEFAULT" } }; });
+      said("xbTgFx", "How the window appears was set. Not saved yet.");
       $("xbTgAsk")?.addEventListener("change", e => {
         snapshot();
         const v = e.target.value;
@@ -2407,10 +2425,10 @@
       const held = X.controllerWidgets(X.read(raw()), w);
       body += (held.length ? ctlOrder(w) : `<p class="xbHint">${h(t("It opens nothing yet. Add widgets to it with the button below."))}</p>`)
         + field("xbSetCtlDir", "Direction", `<select id="xbSetCtlDir">${options([["across", t("Across")], ["down", t("Up and down")]], be.vertical ? "down" : "across")}</select>`)
-        + field("xbSetCtlAlign", "Its buttons sit", `<select id="xbSetCtlAlign">${options([["start", t(be.vertical ? "At the top" : "At the start")], ["center", t("In the middle")], ["end", t(be.vertical ? "At the bottom" : "At the end")]], ["center", "end"].includes(be.alignment) ? be.alignment : "start")}</select>`, "Seen where the controller is longer than its buttons.")
+        + field("xbSetCtlAlign", "Where its buttons sit", `<select id="xbSetCtlAlign">${options([["start", t(be.vertical ? "At the top" : "At the start")], ["center", t("In the middle")], ["end", t(be.vertical ? "At the bottom" : "At the end")]], ["center", "end"].includes(be.alignment) ? be.alignment : "start")}</select>`, "Seen where the controller is longer than its buttons.")
         + field("xbSetCtlOver", "Buttons that do not fit", `<select id="xbSetCtlOver">${options([["", t("Scroll")], ["ARROWS", t("Arrows at its ends")], ["POPUP_WINDOW", t("A More widgets button")]], ["ARROWS", "POPUP_WINDOW"].includes(be.overflownStyle) ? be.overflownStyle : "")}</select>`)
         + `<label class="xbCheck"><input id="xbSetCtlOne" type="checkbox"${be.onlyOpenOne !== false ? " checked" : ""}> ${h(t("One widget open at a time"))}</label>`
-        + (be.onlyOpenOne === false ? field("xbSetCtlSide", "Widgets open together", `<select id="xbSetCtlSide">${options([["STACK", t("Over each other")], ["SIDEBYSIDE", t("Side by side")]], be.displayType === "SIDEBYSIDE" ? "SIDEBYSIDE" : "STACK")}</select>`) : "")
+        + (be.onlyOpenOne === false ? field("xbSetCtlSide", "When several are open", `<select id="xbSetCtlSide">${options([["STACK", t("Over each other")], ["SIDEBYSIDE", t("Side by side")]], be.displayType === "SIDEBYSIDE" ? "SIDEBYSIDE" : "STACK")}</select>`) : "")
         + (be.arrangement !== "fixed" ? `<p class="xbHint">${h(t("A reader can make an open widget larger or smaller by its corner, or with the arrow keys."))}</p>` : "")
         + `<label class="xbCheck"><input id="xbSetCtlLabels" type="checkbox"${c.appearance && c.appearance.card && c.appearance.card.showLabel ? " checked" : ""}> ${h(t("Names beside the icons"))}</label>`;
     } else if (kind === "common/share") {
@@ -2666,13 +2684,13 @@
       body += `<p class="xbHint">${h(t("A panel whose widgets are placed freely, as on the page."))}</p>`;
     } else {
       if (!heldSlots(w).length) body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`
-        + `<p class="xbHint"><a href="${h(X.DEVELOPER_EDITION_GUIDE)}" target="_blank" rel="noopener">${h(t("Esri's Experience Builder Developer Edition draws it, and can be used with this server"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a></p>`;
+        + `<p class="xbHint"><a href="${h(X.DEVELOPER_EDITION_GUIDE)}" target="_blank" rel="noopener">${h(t("How to show it with Esri's Experience Builder Developer Edition"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a></p>`;
     }
     // Nothing is chosen in a Feature Info: it pages (fourth ux review).
     if (READS_LAYER.has(kind) && kind !== "arcgis/feature-info") body += actionsSettings(w);
     const slots = heldSlots(w);
     if (slots.length) body += `<div class="xbActions xbHeld">${slots.map(([slot, label]) => `<button type="button" data-edit-held="${h(slot)}">${h(t(label))}</button>`).join("")}</div>`;
-    body += `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}${removeButtons(chosen)}</div>`;
+    body += `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">${h(t("Bring to front"))}</button><button type="button" id="xbBack2">${h(t("Send to back"))}</button>` : ""}${removeButtons(chosen)}</div>`;
     panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
     wireSettings(w, kind);
   }
@@ -2798,6 +2816,7 @@
       if (!L) return;
       L.setting = isObject(L.setting) ? L.setting : {};
       if (el.checked) L.setting.resizable = true; else delete L.setting.resizable;
+      requestAnimationFrame(() => tell(t(el.checked ? "Readers can now make the parts of “{0}” larger or smaller. Not saved yet." : "Readers can no longer make the parts of “{0}” larger or smaller. Not saved yet.", labelOf(w))));
     });
     on("xbSetFiTitle", "change", el => { w.config.title = el.checked; });
     // One of distance and area stays on: a Measurement with neither would offer nothing.
@@ -3499,12 +3518,22 @@
       // height either its content's or fixed, as `setting.width` and `heightMode` write them.
       const st = isObject(at.el.setting) ? at.el.setting : {};
       const b = isObject(at.el.bbox) ? at.el.bbox : {};
-      const pct = /^\d+(\.\d+)?%$/.test(String(st.width || "")) ? Math.round(parseFloat(st.width)) : 100;
-      const fixed = st.heightMode === "fixed";
+      const w = String(st.width || "");
       const tall = parseInt(b.height, 10) || 300;
-      out += `<div class="xbField"><label for="xbFlowWidth">${h(t("Width, in % of the page"))}</label><input id="xbFlowWidth" type="number" min="10" max="100" step="1" value="${pct}"></div>`
-        + `<div class="xbField"><label for="xbFlowTall">${h(t("Height"))}</label><select id="xbFlowTall">${options([["auto", t("As tall as its content")], ["fixed", t("A fixed height")]], fixed ? "fixed" : "auto")}</select></div>`
-        + (fixed ? `<div class="xbField"><label for="xbFlowPx">${h(t("Height, in pixels"))}</label><input id="xbFlowPx" type="number" min="40" max="4000" step="1" value="${tall}"></div>` : "");
+      if (st.isFloating === true) {
+        // A floating element is as wide and as tall as its box, in pixels; its content does not size it (ux round 23, D3).
+        const px = /^\d+(\.\d+)?px$/.test(w) ? Math.round(parseFloat(w)) : parseInt(b.width, 10) || 200;
+        out += `<div class="xbField"><label for="xbFlowWpx">${h(t("Width, in pixels"))}</label><input id="xbFlowWpx" type="number" min="40" max="4000" step="1" value="${px}"></div>`
+          + `<div class="xbField"><label for="xbFlowPx">${h(t("Height, in pixels"))}</label><input id="xbFlowPx" type="number" min="40" max="4000" step="1" value="${tall}"></div>`
+          + `<p class="xbHint">${h(t("It floats: it stays in its place on the screen as the page scrolls."))}</p>`;
+      } else {
+        const pct = /^\d+(\.\d+)?%$/.test(w) ? Math.round(parseFloat(w)) : w ? "" : 100;
+        const fixed = st.heightMode === "fixed";
+        out += `<div class="xbField"><label for="xbFlowWidth">${h(t("Width, in % of the page"))}</label><input id="xbFlowWidth" type="number" min="10" max="100" step="1" value="${pct}"${pct === "" ? ' aria-describedby="xbFlowWidth-hint"' : ""}></div>`
+          + (pct === "" ? `<p class="xbHint" id="xbFlowWidth-hint">${h(t("Kept as it came: {0}. A percentage replaces it.", w))}</p>` : "")
+          + `<div class="xbField"><label for="xbFlowTall">${h(t("Height"))}</label><select id="xbFlowTall">${options([["auto", t("At least {0} pixels, taller if its content needs it", tall)], ["fixed", t("A fixed height")]], fixed ? "fixed" : "auto")}</select></div>`
+          + (fixed ? `<div class="xbField"><label for="xbFlowPx">${h(t("Height, in pixels"))}</label><input id="xbFlowPx" type="number" min="40" max="4000" step="1" value="${tall}"></div>` : "");
+      }
     }
     if (at.layout.type === "ROW") {
       const b = isObject(at.el.bbox) ? at.el.bbox : {};
@@ -3558,7 +3587,11 @@
       if (!at) return;
       const el = $(fieldId);
       const n = Math.round(Number(el.value));
-      if (el.value === "" || !Number.isFinite(n) || n < Number(el.min) || n > Number(el.max)) { el.value = back(at); return; }
+      if (el.value === "" || !Number.isFinite(n) || n < Number(el.min) || n > Number(el.max)) {
+        el.value = back(at);
+        tell(t("Between {0} and {1}. {2} was kept.", el.min, el.max, el.value), true);
+        return;
+      }
       snapshot();
       write(at, n);
       changed(t("“{0}” was resized. Not saved yet.", labelOf(itemOf(id))));
@@ -3567,6 +3600,7 @@
     const box = at => (at.el.bbox = isObject(at.el.bbox) ? at.el.bbox : {});
     flow("xbFlowWidth", (at, n) => { setting(at).width = `${n}%`; }, at => parseInt(setting(at).width, 10) || 100);
     flow("xbFlowPx", (at, n) => { box(at).height = `${n}px`; }, at => parseInt(box(at).height, 10) || 300);
+    flow("xbFlowWpx", (at, n) => { setting(at).width = `${n}px`; }, at => parseInt(setting(at).width, 10) || parseInt(box(at).width, 10) || 200);
     $("xbFlowTall")?.addEventListener("change", e => {
       const at = placeOf(id);
       if (!at) return;
@@ -3660,7 +3694,7 @@
       + `<label class="xbCheck"><input id="xbSetDots" type="checkbox"${dots ? " checked" : ""}> ${h(t("Dots along its bottom"))}</label>`
       + `<p class="xbHint">${h(t("A Navigator widget, or a button that opens a view, changes it too."))}</p></fieldset>`
       + sectionMoveSettings(s, views)
-      + `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}${removeButtons(chosen)}</div>`;
+      + `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">${h(t("Bring to front"))}</button><button type="button" id="xbBack2">${h(t("Send to back"))}</button>` : ""}${removeButtons(chosen)}</div>`;
   }
 
   /**
@@ -3679,6 +3713,8 @@
       + `<label class="xbCheck"><input id="xbSetPlay" type="checkbox"${plays ? " checked" : ""}${views.length < 2 ? [" disabled", ' aria-describedby="xbSetPlayWhy"'].join("") : ""}> ${h(t("Plays its views by itself"))}</label>`
       + (views.length < 2 ? `<p class="xbHint" id="xbSetPlayWhy">${h(t("A section with one view has nothing to play."))}</p>` : "")
       + (plays && views.length > 1 ? field("xbSetEvery", "Seconds on each view", `<input id="xbSetEvery" type="number" min="1" max="3600" step="1" value="${h(String(secs))}">`, "The reader's page has a button that pauses it, and it waits while the reader is in it.")
+        + (secs < 5 ? `<p class="xbHint">${h(t("Under 5 seconds, a view moves on before most readers have read it."))}</p>` : "")
+        + `<p class="xbHint">${h(t("A reader who asks for less motion finds it paused, with the button there to play it."))}</p>`
         + `<label class="xbCheck"><input id="xbSetLoop" type="checkbox"${s.loop === true ? " checked" : ""}> ${h(t("Starts again after the last view"))}</label>` : "");
   }
 
@@ -3686,22 +3722,35 @@
     let snapped = false;
     const before = () => { if (!snapped) { snapshot(); snapped = true; } };
     $("xbSettings").onfocusin = () => { snapped = false; };
-    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("change", () => { before(); fn(el); changed(""); }); };
+    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("change", () => { before(); const said = fn(el); changed(said === false ? "" : said || ""); }); };
     on("xbSetLabel", el => { s.label = el.value.trim() || s.id; });
-    on("xbSetArrows", el => { s.arrowsNav = { ...(isObject(s.arrowsNav) ? s.arrowsNav : { size: 32, offset: 10 }), visible: el.checked }; });
-    on("xbSetDots", el => { s.dotsNav = { ...(isObject(s.dotsNav) ? s.dotsNav : { size: 10, offset: 8 }), visible: el.checked }; });
-    on("xbSetFirst", el => { s.defaultView = el.value; });
-    on("xbSetMoveWay", el => { s.transition = { ...(isObject(s.transition) ? s.transition : {}), direction: el.value }; });
-    on("xbSetLoop", el => { s.loop = el.checked; });
+    on("xbSetArrows", el => { s.arrowsNav = { ...(isObject(s.arrowsNav) ? s.arrowsNav : { size: 32, offset: 10 }), visible: el.checked };
+      return el.checked ? "Readers can change the view with arrows. Not saved yet." : "The arrows were taken away. Not saved yet."; });
+    on("xbSetDots", el => { s.dotsNav = { ...(isObject(s.dotsNav) ? s.dotsNav : { size: 10, offset: 8 }), visible: el.checked };
+      return el.checked ? "Readers can change the view with dots. Not saved yet." : "The dots were taken away. Not saved yet."; });
+    on("xbSetFirst", el => { s.defaultView = el.value; return t("“{0}” opens on “{1}”. Not saved yet.", labelOf(s), viewLabel(s.id, el.value)); });
+    on("xbSetMoveWay", el => { s.transition = { ...(isObject(s.transition) ? s.transition : {}), direction: el.value };
+      return el.value === "V" ? "The views move up and down. Not saved yet." : "The views move across. Not saved yet."; });
+    on("xbSetLoop", el => { s.loop = el.checked; return el.checked ? "It starts again after the last view. Not saved yet." : "It stops at the last view. Not saved yet."; });
     on("xbSetEvery", el => {
       const n = Number(el.value);
-      if (el.value === "" || !Number.isFinite(n) || n < 1 || n > 3600) { el.value = String(Number(s.interval) >= 1 ? Math.round(Number(s.interval)) : 5); return; }
+      if (el.value === "" || !Number.isFinite(n) || n < 1 || n > 3600) {
+        el.value = String(Number(s.interval) >= 1 ? Math.round(Number(s.interval)) : 5);
+        tell(t("Between {0} and {1}. {2} was kept.", el.min, el.max, el.value), true);
+        return false;
+      }
+      const was = Number(s.interval) >= 1 ? Number(s.interval) : 5;
       s.interval = Math.round(n);
+      // Crossing five seconds shows or takes away the hint about it.
+      if ((was < 5) !== (s.interval < 5)) requestAnimationFrame(() => { drawSettings(); $("xbSetEvery")?.focus(); });
+      return t("Each view is shown for {0} seconds. Not saved yet.", s.interval);
     });
     // Choices that change which settings there are draw them again, the focus kept on the choice.
-    for (const [id, fn] of [["xbSetMove", el => { s.transition = el.value === "NONE" ? { type: "None" } : { type: el.value, direction: (s.transition && s.transition.direction) || "H" }; }],
-                            ["xbSetPlay", el => { s.autoPlay = el.checked; if (el.checked && !(Number(s.interval) >= 1)) s.interval = 5; }]]) {
-      $(id)?.addEventListener("change", e => { before(); fn(e.target); changed(""); drawSettings(); $(id)?.focus(); });
+    for (const [id, fn] of [["xbSetMove", el => { s.transition = el.value === "NONE" ? { type: "None" } : { type: el.value, direction: (s.transition && s.transition.direction) || "H" };
+                              return el.value === "NONE" ? "The views change at once. Not saved yet." : "How the views change was set. Not saved yet."; }],
+                            ["xbSetPlay", el => { s.autoPlay = el.checked; if (el.checked && !(Number(s.interval) >= 1)) s.interval = 5;
+                              return el.checked ? "The section plays its views by itself. Not saved yet." : "The section no longer plays by itself. Not saved yet."; }]]) {
+      $(id)?.addEventListener("change", e => { before(); changed(fn(e.target) || ""); drawSettings(); $(id)?.focus(); });
     }
     for (const b of $("xbSettings").querySelectorAll("[data-edit-view]")) b.addEventListener("click", () => editView(s.id, b.dataset.editView));
     $("xbAddView").addEventListener("click", () => {

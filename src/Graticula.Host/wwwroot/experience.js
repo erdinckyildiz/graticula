@@ -209,10 +209,14 @@
       if (fx && !float && !calmReader()) { cell.classList.add("xbScrollIn", `xbIn-${fx}`); arriving.push(cell); }
       host.appendChild(cell);
     }
+    const floor = X.elements(layout).map(el => X.flowFloat(el) && el.setting && Number(el.setting.floatingArea) >= 7
+      ? (parseFloat(X.length(el.bbox && el.bbox.height)) || 0) + (Number(el.setting.offsetY) || 0) : 0);
+    const room = Math.max(0, ...floor);
+    if (room && !state.designing) { host.style.paddingBlockEnd = `${Math.min(room + 8, 600)}px`; host.style.scrollPaddingBlockEnd = `${Math.min(room + 8, 600)}px`; }
     if (arriving.length && typeof window.IntersectionObserver === "function") {
       const seen = new IntersectionObserver(entries => {
         for (const e of entries) if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); }
-      }, { threshold: 0.15 });
+      }, { threshold: 0, rootMargin: ["0px", "0px", "-10%", "0px"].join(" ") });
       for (const c of arriving) seen.observe(c);
     } else for (const c of arriving) c.classList.add("seen");
     return host;
@@ -232,6 +236,8 @@
     bar.setAttribute("aria-valuemin", "10");
     bar.setAttribute("aria-valuemax", "90");
     bar.setAttribute("aria-label", t("Size of the parts of “{0}”", name || t("Grid")));
+    before.id = before.id || `xbPart-${memo.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+    bar.setAttribute("aria-controls", before.id);
     const grow = el => Number(el.style.flexGrow) || 1;
     const share = () => grow(before) / (grow(before) + grow(after));
     const set = f => {
@@ -239,11 +245,17 @@
       const k = Math.min(0.9, Math.max(0.1, f));
       before.style.flexGrow = String(sum * k);
       after.style.flexGrow = String(sum * (1 - k));
-      bar.setAttribute("aria-valuenow", String(Math.round(k * 100)));
+      say(k);
       state.splits.set(memo, k);
     };
+    // The value read out names each part's share (ux round 23, D6), the first part being the one before the bar.
+    function say(k) {
+      const a = Math.round(k * 100);
+      bar.setAttribute("aria-valuenow", String(a));
+      bar.setAttribute("aria-valuetext", t("First part {0}%, second part {1}%", a, 100 - a));
+    }
     const kept = state.splits.get(memo);
-    if (Number.isFinite(kept)) set(kept); else bar.setAttribute("aria-valuenow", String(Math.round(share() * 100)));
+    if (Number.isFinite(kept)) set(kept); else say(share());
     bar.addEventListener("keydown", e => {
       const rtl = !down && getComputedStyle(box).direction === "rtl";
       const by = { ArrowRight: rtl ? -0.05 : 0.05, ArrowLeft: rtl ? 0.05 : -0.05, ArrowDown: 0.05, ArrowUp: -0.05 }[e.key];
@@ -607,7 +619,9 @@
         const b = document.createElement("button");
         b.type = "button";
         b.dataset.view = vid;
-        b.setAttribute("aria-label", viewName(sid, vid));
+        const own = !!D.stripTags(((m.views[vid] || {}).label) || "");
+        b.innerHTML = `<span class="xbSr"${own ? ' translate="no"' : ""}>${h(viewName(sid, vid))}</span>`;
+        if (own) authored(b.firstElementChild);
         if (vid === shown) b.setAttribute("aria-current", "true");
         b.addEventListener("click", () => showView(sid, vid));
         dots.appendChild(b);
@@ -658,7 +672,15 @@
         ? '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
         : '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 3l8 5-8 5z" fill="currentColor"/></svg>';
     };
-    const held = () => [...document.querySelectorAll(`.xbSection[data-section="${CSS.escape(sid)}"]`)].some(r => r.matches(":hover") || r.contains(document.activeElement));
+    // The pointer or the focus in the section holds it — but not on its own button, which would stop it the moment it
+    // was pressed to play (ux review 23, S1) — and so does the focus in a navigator of it (S2).
+    const held = () => {
+      const a = document.activeElement;
+      const onPlay = a && a.classList && a.classList.contains("xbPlay");
+      const sel = `[data-section="${CSS.escape(sid)}"]`;
+      return [...document.querySelectorAll(`.xbSection${sel}`)].some(r => (r.matches(":hover") && !r.querySelector(":scope > .xbPlay:hover")) || (r.contains(a) && !onPlay))
+        || [...document.querySelectorAll(`.xbNav${sel}`)].some(n => n.contains(a));
+    };
     const tick = () => {
       if (!region.isConnected) { clearInterval(run.timer); if (state.playing.get(sid) === run) state.playing.delete(sid); return; }
       if (!run.on || document.hidden || held()) return;
@@ -667,14 +689,19 @@
       if (at === views.length - 1 && !play.loop) { run.on = false; run.ended = true; say(); return; }
       showView(sid, views[(at + 1) % views.length], false, 1);
     };
+    // A view chosen by the reader, or the play button pressed, gives the view its full time again (S1, S2).
+    run.restart = () => { clearInterval(run.timer); run.timer = setInterval(tick, play.seconds * 1000); };
     b.addEventListener("click", () => {
       run.on = !run.on;
       if (run.on && run.ended) { run.ended = false; showView(sid, X.sectionViews(state.model, sid)[0], false, 1); }
+      if (run.on) run.restart();
       say();
     });
     say();
     run.timer = setInterval(tick, play.seconds * 1000);
-    region.appendChild(b);
+    // First in the section, so the focus meets it before the views it moves (S6); the views make room for it (S5).
+    region.classList.add("plays");
+    region.insertBefore(b, region.firstChild);
   }
 
   /** The next or previous view, round to the first after the last: an arrow never goes dead under the focus. */
@@ -732,6 +759,8 @@
       }
     }
     for (const nav of document.querySelectorAll(`.xbNav[data-section="${CSS.escape(sid)}"]`)) syncNav(nav);
+    const run = state.playing.get(sid);
+    if (announce && run && typeof run.restart === "function") run.restart();
     if (announce) heard(t("“{0}” shows {1} of {2}: {3}.", sectionName(sid), views.indexOf(vid) + 1, views.length, viewName(sid, vid)));
   }
 
@@ -1031,10 +1060,14 @@
     // To someone who may change the experience, a widget Studio does not draw names the road to one that does:
     // Esri's Developer Edition against this server (ADR-321, step 48). A reader is not sent to a builder.
     const road = !why && !waiting && state.manages && !state.designing
-      ? `<a class="xbBoxRoad" href="${h(X.DEVELOPER_EDITION_GUIDE)}" target="_blank" rel="noopener">${h(t("Esri's Experience Builder Developer Edition draws it, and can be used with this server"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a>`
+      ? `<a class="xbBoxRoad" href="${h(X.DEVELOPER_EDITION_GUIDE)}" target="_blank" rel="noopener">${h(t("How to show it with Esri's Experience Builder Developer Edition"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a>`
       : "";
-    frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
-      + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span>${road}</div>`;
+    // To someone who may edit, the kind Studio does not show, its name kept as it is; to anyone else, only that this
+    // part cannot be shown here (ux round 23, A-2.2–2.4).
+    const says = why ? h(t("Could not be drawn: {0}", why)) : waiting ? h(t(waiting))
+      : state.manages || state.designing ? h(t("Studio can't show {0} yet.")).replace("{0}", `<bdi translate="no">${h(X.kindName(kind))}</bdi>`)
+      : h(t("This part of the page can't be shown here."));
+    frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong><span>${says}</span>${road}</div>`;
     return frame;
   }
 
@@ -1117,11 +1150,12 @@
   const reachWatch = typeof ResizeObserver === "function" ? new ResizeObserver(es => { for (const e of es) reach(e.target); }) : null;
   function reach(el) {
     if (!el.isConnected) { reachWatch?.unobserve(el); return; }
-    const over = el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+    // Any overflow at all: a region that scrolls by a pixel is still one the keyboard must reach (axe, step 47).
+    const over = el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
     if (over && !el.dataset.reached) {
       el.dataset.reached = "1";
       el.tabIndex = 0;
-      el.setAttribute("role", "region");
+      el.setAttribute("role", "group");
       el.setAttribute("aria-label", el.dataset.reachName || "");
     } else if (!over && el.dataset.reached) {
       delete el.dataset.reached;
@@ -7610,6 +7644,18 @@
       // Its turn to the pointed-at face (step 46), for a reader who has not asked for less motion.
       const move = X.cardTransition(c);
       if (move && !calmReader()) card.classList.add("moves", `xbCT-${move.type}`, ...(move.down ? ["down"] : []));
+      // A card of words alone, with no link and no control, is reached and turned without a mouse: it takes the
+      // focus, and a tap turns it; both faces stay readable to a screen reader (ux round 23, K2).
+      const lp0 = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE";
+      if (!lp0 && !X.holdsControls(state.model, w)) {
+        card.classList.add("plain");
+        card.tabIndex = 0;
+        card.setAttribute("role", "group");
+        card.setAttribute("aria-label", D.stripTags(w.label || "") || t("Card"));
+        card.addEventListener("click", () => card.classList.toggle("turned"));
+        card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.classList.toggle("turned"); } });
+        card.addEventListener("focusout", () => card.classList.remove("turned"));
+      }
     }
     const lp = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE" ? c.linkParam : null;
     if (!lp || state.designing || X.holdsControls(state.model, w)) { frame.appendChild(card); return; }
@@ -8608,6 +8654,8 @@
       // Side by side (step 44, 724 of 13,124): a panel opened while others are opens beyond the last of them, along
       // the bar, rather than over them, as long as the screen has room; else it is placed as one alone is.
       if (be.displayType === "SIDEBYSIDE" && be.onlyOpenOne === false && !panel.classList.contains("sheet")) besidePanels(panel, [...open.values()], !!be.vertical);
+      // On a phone every panel is the same sheet, so one open hides the rest: one at a time there (ux round 23, C9).
+      if (panel.classList.contains("sheet")) for (const other of [...open.keys()]) if (other !== id) closeOne(other, false);
       // The keyboard going elsewhere closes it, so it never covers what has the focus (fourth ux review). A pointer
       // on the map does not: a legend stays open beside the map it explains.
       const away = e => { if (!panel.contains(e.target) && e.target !== btn && e.target.matches(":focus-visible")) closeOne(id, false); };
@@ -8635,6 +8683,8 @@
       bar.appendChild(b);
     }
     frame.appendChild(bar);
+    // A button taking the focus is scrolled into the part of the bar the arrows do not cover (ux round 23, C3).
+    bar.addEventListener("focusin", e => { if (e.target.dataset && e.target.dataset.opens) e.target.scrollIntoView({ block: "nearest", inline: "nearest" }); });
     if (be.overflownStyle === "ARROWS" || be.overflownStyle === "POPUP_WINDOW") overflowControls(bar, be, (id, from) => (open.has(id) ? closeOne(id, true) : openOne(id, from, true)));
     if (!state.designing && Array.isArray(be.openStarts)) {
       // After the page is drawn, so each panel finds its button where it is.
@@ -8644,41 +8694,82 @@
 
   /**
    * A floating panel's corner (step 44): dragged, it makes the panel larger or smaller; with the focus on it, the arrow
-   * keys do, twenty pixels at a time, and it says the size it is (WCAG 2.5.7, a single pointer is not required).
+   * keys do, twenty pixels at a time, and it says the size it is. Pressed — a tap, a click, Enter — it opens buttons
+   * that do the same one press at a time, so a single pointer and a screen reader in browse mode can resize it too
+   * (WCAG 2.5.7; ux round 23, C4). The corner is at the panel's end in the reading direction, and the panel grows
+   * from its start edge (C12).
    */
   function panelGrip(panel, name) {
     const g = document.createElement("button");
     g.type = "button";
     g.className = "xbCtlGrip";
-    g.setAttribute("aria-label", t("Size of “{0}”", name));
+    g.setAttribute("aria-label", t("Resize “{0}”", name));
     g.setAttribute("aria-describedby", `${panel.id}-grip`);
+    g.setAttribute("aria-expanded", "false");
+    g.setAttribute("aria-controls", `${panel.id}-sizes`);
     g.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M14 6 6 14M14 10l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
       + `<span class="xbSr" id="${h(panel.id)}-grip">${h(t("Arrow keys make it wider, narrower, taller or shorter."))}</span>`;
+    const rtl = () => getComputedStyle(panel).direction === "rtl";
+    let first = null;
     const set = (w, hgt) => {
       const vw = window.innerWidth, vh = window.innerHeight, r = panel.getBoundingClientRect();
-      const width = Math.round(Math.max(200, Math.min(w, vw - r.left - 8)));
+      if (!first) first = [r.width, r.height];
+      const room = rtl() ? r.right - 8 : vw - r.left - 8;
+      const width = Math.round(Math.max(200, Math.min(w, room)));
       const height = Math.round(Math.max(80, Math.min(hgt, vh - r.top - 8)));
       Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, maxHeight: "none", bottom: "auto", top: `${r.top}px` });
+      if (rtl()) Object.assign(panel.style, { left: `${r.right - width}px`, right: "auto" });
       return [width, height];
     };
+    const say = ([w2, h2]) => heard(t(w2 <= 200 || h2 <= 80 ? "{0} by {1} pixels, the smallest it can be." : "{0} by {1} pixels.", w2, h2));
+    const by = (dw, dh) => { const r = panel.getBoundingClientRect(); say(set(r.width + dw, r.height + dh)); };
     g.addEventListener("keydown", e => {
-      const r = panel.getBoundingClientRect();
-      const by = { ArrowRight: [20, 0], ArrowLeft: [-20, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key];
-      if (!by) return;
+      const grow = rtl() ? -20 : 20;
+      const step = { ArrowRight: [grow, 0], ArrowLeft: [-grow, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key];
+      if (!step) return;
       e.preventDefault();
-      const [w2, h2] = set(r.width + by[0], r.height + by[1]);
-      heard(t("{0} by {1} pixels.", w2, h2));
+      by(...step);
     });
+    let dragged = false;
     g.addEventListener("pointerdown", e => {
       if (e.button !== 0) return;
       e.preventDefault();
-      const r0 = panel.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+      dragged = false;
+      const r0 = panel.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, sign = rtl() ? -1 : 1;
       g.setPointerCapture(e.pointerId);
-      const move = ev => set(r0.width + ev.clientX - x0, r0.height + ev.clientY - y0);
+      const move = ev => {
+        if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 3) dragged = true;
+        if (dragged) set(r0.width + (ev.clientX - x0) * sign, r0.height + ev.clientY - y0);
+      };
       const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up); };
       g.addEventListener("pointermove", move);
       g.addEventListener("pointerup", up);
       g.addEventListener("pointercancel", up);
+    });
+    g.addEventListener("click", () => {
+      if (dragged) { dragged = false; return; }
+      const shown = panel.querySelector(".xbCtlSizes");
+      if (shown) { shown.remove(); g.setAttribute("aria-expanded", "false"); return; }
+      const bar = document.createElement("div");
+      bar.className = "xbCtlSizes";
+      bar.id = `${panel.id}-sizes`;
+      bar.setAttribute("role", "group");
+      bar.setAttribute("aria-label", t("Resize “{0}”", name));
+      for (const [label, dw, dh] of [["Wider", 40, 0], ["Narrower", -40, 0], ["Taller", 0, 40], ["Shorter", 0, -40]]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = t(label);
+        b.addEventListener("click", () => by(dw, dh));
+        bar.appendChild(b);
+      }
+      const back = document.createElement("button");
+      back.type = "button";
+      back.textContent = t("Original size");
+      back.addEventListener("click", () => { if (first) say(set(first[0], first[1])); });
+      bar.appendChild(back);
+      panel.insertBefore(bar, g);
+      g.setAttribute("aria-expanded", "true");
+      bar.querySelector("button").focus();
     });
     return g;
   }
@@ -8700,7 +8791,14 @@
     const toLeft = leftmost - gap - r.width >= edge ? `${leftmost - gap - r.width}px` : null;
     const toRight = rightmost + gap + r.width <= window.innerWidth - edge ? `${rightmost + gap}px` : null;
     const at = rtl ? toLeft || toRight : toRight || toLeft;
-    if (at) panel.style.left = at;
+    if (at) { panel.style.left = at; return; }
+    // No room on either side (ux round 23, C8): under the lowest of them where the screen has room, else a step down
+    // and in from the last, so that no panel is hidden whole behind another.
+    const lowest = Math.max(...shown.map(o => o.getBoundingClientRect().bottom));
+    if (lowest + gap + r.height <= window.innerHeight - edge) { Object.assign(panel.style, { top: `${lowest + gap}px`, bottom: "auto" }); return; }
+    const last = shown[shown.length - 1].getBoundingClientRect();
+    const left = Math.max(edge, Math.min(last.left + (rtl ? -24 : 24), window.innerWidth - r.width - edge));
+    Object.assign(panel.style, { left: `${left}px`, top: `${Math.max(edge, Math.min(last.top + 24, window.innerHeight - r.height - edge))}px`, bottom: "auto" });
   }
 
   /**
@@ -8720,9 +8818,12 @@
         a.setAttribute("aria-label", t(label));
         a.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${down ? (sign < 0 ? "M3 10l5-5 5 5" : "M3 6l5 5 5-5") : (sign < 0 ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5")}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         a.addEventListener("click", () => {
+          // Off at its end, it keeps the focus and does nothing (ux round 23, C1: a disabled button lost the focus).
+          if (a.getAttribute("aria-disabled") === "true") return;
           const rtl = getComputedStyle(bar).direction === "rtl";
           const step = Math.max(40, (down ? bar.clientHeight : bar.clientWidth) * 0.7) * sign * (!down && rtl ? -1 : 1);
-          bar.scrollBy(down ? { top: step, behavior: "smooth" } : { left: step, behavior: "smooth" });
+          const behavior = calmReader() ? "auto" : "smooth";
+          bar.scrollBy(down ? { top: step, behavior } : { left: step, behavior });
         });
         return a;
       };
@@ -8734,8 +8835,8 @@
         back.hidden = on.hidden = !over;
         if (!over) return;
         const pos = Math.abs(down ? bar.scrollTop : bar.scrollLeft), most = (down ? bar.scrollHeight - bar.clientHeight : bar.scrollWidth - bar.clientWidth) - 1;
-        back.disabled = pos <= 0;
-        on.disabled = pos >= most;
+        back.setAttribute("aria-disabled", String(pos <= 0));
+        on.setAttribute("aria-disabled", String(pos >= most));
       };
       bar.addEventListener("scroll", fit, { passive: true });
       new ResizeObserver(fit).observe(bar);
@@ -8745,7 +8846,8 @@
     const more = document.createElement("button");
     more.type = "button";
     more.className = "xbCtlMore";
-    more.setAttribute("aria-haspopup", "true");
+    const listId = `xbCtlMore-${bar.closest(".xbWidget")?.dataset.widget || Math.random().toString(36).slice(2)}`;
+    more.setAttribute("aria-controls", listId);
     more.setAttribute("aria-expanded", "false");
     more.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="3" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="13" cy="8" r="1.5" fill="currentColor"/></svg>'
       + `<span class="xbSr">${h(t("More widgets"))}</span>`;
@@ -8766,6 +8868,7 @@
       if (list) { shut(true); return; }
       list = document.createElement("div");
       list.className = "xbCtlMoreList";
+      list.id = listId;
       list.setAttribute("role", "group");
       list.setAttribute("aria-label", t("More widgets"));
       for (const b of buttons.filter(x => x.hidden)) {
@@ -8773,10 +8876,18 @@
         item.type = "button";
         item.innerHTML = b.innerHTML;
         item.querySelector(".xbSr")?.classList.remove("xbSr");
+        item.setAttribute("aria-expanded", b.getAttribute("aria-expanded") || "false");
         item.addEventListener("click", () => { const id = b.dataset.opens; shut(false); toggle(id, more); });
         list.appendChild(item);
       }
-      list.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); shut(true); } });
+      list.addEventListener("keydown", e => {
+        if (e.key === "Escape") { e.preventDefault(); shut(true); return; }
+        if (e.key !== "Tab") return;
+        // Out of the list, the focus goes on from More widgets, not to the end of the page (ux round 23, C2).
+        const all = [...list.querySelectorAll("button")];
+        if (e.shiftKey && document.activeElement === all[0]) { e.preventDefault(); shut(true); }
+        else if (!e.shiftKey && document.activeElement === all[all.length - 1]) { e.preventDefault(); const next = focusableAfter(more, list); shut(!next); next?.focus(); }
+      });
       list.addEventListener("focusout", e => { if (list && !list.contains(e.relatedTarget) && e.relatedTarget !== more) shut(false); });
       ($("xbApp") || document.body).appendChild(list);
       const r = more.getBoundingClientRect(), lw = list.offsetWidth, lh = list.offsetHeight;
@@ -8839,6 +8950,12 @@
           span.className = "xbMenuDead";
           span.textContent = nameOf(id);
           span.setAttribute("translate", "no");
+          // Told apart from a link by more than its colour, and by a screen reader (ux round 23, A4).
+          const why = document.createElement("span");
+          why.className = "xbSr";
+          why.setAttribute("translate", "yes");
+          why.textContent = ` ${t("(no address yet)")}`;
+          span.appendChild(why);
           return span;
         }
         const a = document.createElement("a");
@@ -8868,6 +8985,7 @@
         }
         li.classList.add("xbMenuHolds");
         if (n.id === holder || n.id === state.page) li.classList.add("xbMenuHere");
+        const here = n.id === holder && n.id !== state.page;
         const subId = `${uid}-${String(n.id).replace(/[^A-Za-z0-9_-]/g, "")}`;
         const sub = list(n.under.map(u => ({ id: u, under: [] })), false);
         sub.id = subId;
@@ -8896,7 +9014,7 @@
         const chevron = '<svg class="xbMenuChev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
         if (kind === "FOLDER") {
           btn.className = "xbMenuFolder";
-          btn.innerHTML = `<span translate="no">${h(nameOf(n.id))}</span>${chevron}`;
+          btn.innerHTML = `<span translate="no">${h(nameOf(n.id))}</span>${here ? `<span class="xbSr"> ${h(t("(holds this page)"))}</span>` : ""}${chevron}`;
           authored(btn.firstElementChild);
           li.appendChild(btn);
         } else {
@@ -8990,7 +9108,19 @@
     const el = document.createElement("dialog");
     el.className = "xbDialog";
     el.dataset.dialog = id;
-    el.setAttribute("aria-label", D.stripTags(d.label || "") || t("Window"));
+    const elId = `xbDlg-${String(id).replace(/[^A-Za-z0-9_-]/g, "")}`;
+    el.id = elId;
+    const title = D.stripTags(d.label || "");
+    if (title) {
+      const named = document.createElement("span");
+      named.id = `${elId}-t`;
+      named.className = "xbSr";
+      named.setAttribute("translate", "no");
+      named.textContent = title;
+      authored(named);
+      el.appendChild(named);
+      el.setAttribute("aria-labelledby", named.id);
+    } else el.setAttribute("aria-label", t("Window"));
     el.style.width = `min(${size.width}, 96vw)`;
     el.style.height = `min(${size.height}, 92vh)`;
     const bg = colour(d.dialogBackground && d.dialogBackground.color);
@@ -9024,24 +9154,41 @@
     let box = null, why = null;
     if (asks) {
       el.classList.add("asks");
+      el.style.height = "auto";
+      el.style.maxHeight = "92vh";
+      body.style.height = size.height;
       const foot = document.createElement("div");
       foot.className = `xbDialogAsk ${asks.layout === "BUTTON_BLOCK" ? "block" : "inline"}`;
       const uid = `xbAsk-${String(id).replace(/[^A-Za-z0-9_-]/g, "")}`;
       const label = asks.text ? h(asks.text) : h(t(asks.confirm ? "I have read this and agree" : "Don't show this again"));
       foot.innerHTML = `<label class="xbDialogAskBox" for="${uid}"><input type="checkbox" id="${uid}"><span${asks.text ? ' translate="no" dir="auto"' : ""}>${label}</span></label>`
-        + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo"${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("OK"))}</button>`)
-        + `<p class="xbDialogAskWhy" id="${uid}-why" role="status"></p>`;
+        + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo"${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("Okay"))}</button>`)
+        + `<p class="xbDialogAskWhy${asks.confirm ? " hint" : ""}" id="${uid}-why" role="status">${asks.confirm ? h(t("Tick the box to close this window.")) : ""}</p>`;
       if (asks.text) authored(foot.querySelector(".xbDialogAskBox span"));
       if (asks.button) authored(foot.querySelector(".xbDialogAskGo"));
       el.appendChild(foot);
       box = foot.querySelector("input");
       why = foot.querySelector(".xbDialogAskWhy");
       foot.querySelector(".xbDialogAskGo")?.addEventListener("click", () => shut());
-      box.addEventListener("change", () => { if (box.checked) { why.textContent = ""; box.removeAttribute("aria-invalid"); box.removeAttribute("aria-describedby"); } });
+      // A window that must be confirmed says so before anyone tries to close it, and has no × until the box is ticked
+      // (W9): a × that only scolds is a control that does not do what it shows.
+      if (asks.confirm) {
+        box.setAttribute("aria-describedby", why.id);
+        close.hidden = true;
+      }
+      box.addEventListener("change", () => {
+        if (asks.confirm) {
+          close.hidden = !box.checked;
+          why.classList.remove("bad");
+          why.textContent = box.checked ? "" : t("Tick the box to close this window.");
+          box.removeAttribute("aria-invalid");
+        } else if (box.checked) { why.textContent = ""; box.removeAttribute("aria-invalid"); box.removeAttribute("aria-describedby"); }
+      });
     }
     const shut = () => {
       if (asks && asks.confirm && !box.checked) {
         why.textContent = t("Tick the box to close this window.");
+        why.classList.add("bad");
         box.setAttribute("aria-invalid", "true");
         box.setAttribute("aria-describedby", why.id);
         box.focus();
@@ -9054,7 +9201,14 @@
     ($("xbApp") || document.body).appendChild(el);
     close.addEventListener("click", shut);
     el.addEventListener("cancel", e => { e.preventDefault(); shut(); });
+    const onOpener = e => { if (e.key === "Escape" && el.open) { e.preventDefault(); shut(); } };
+    if (opener) {
+      opener.setAttribute("aria-controls", elId);
+      opener.setAttribute("aria-expanded", "true");
+      opener.addEventListener("keydown", onOpener);
+    }
     el.addEventListener("close", () => {
+      if (opener) { opener.setAttribute("aria-expanded", "false"); opener.removeEventListener("keydown", onOpener); }
       el.remove();
       // A window nothing opened (the splash) gives the focus to the page, not to the document's end (UX review 2).
       if (opener && opener.isConnected) opener.focus();
@@ -9067,7 +9221,7 @@
       el.classList.add("placed");
       for (const k of ["top", "bottom", "left", "right"]) el.style[k] = at[k];
       if (at.width === "auto") el.style.width = "auto";
-      if (at.height === "auto") el.style.height = "auto";
+      if (at.height === "auto") { el.style.height = "auto"; body.style.height = ""; }
       el.style.transform = at.transform;
     }
     if (modal) el.showModal();
@@ -9081,12 +9235,19 @@
           const box2 = el.getBoundingClientRect();
           const below = r.bottom + 6 + box2.height <= window.innerHeight || r.top - 6 - box2.height < 0;
           el.style.top = `${Math.max(8, below ? Math.min(r.bottom + 6, window.innerHeight - box2.height - 8) : r.top - 6 - box2.height)}px`;
-          el.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - box2.width - 8))}px`;
+          const rtl = getComputedStyle(el).direction === "rtl";
+          el.style.left = `${Math.max(8, Math.min(rtl ? r.right - box2.width : r.left, window.innerWidth - box2.width - 8))}px`;
         }
       }
       el.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); shut(); } });
     }
-    close.focus();
+    if (!anchored) {
+      const r = el.getBoundingClientRect();
+      const fit = (lo, size, room) => (size + 16 > room ? 8 - lo : lo < 8 ? 8 - lo : lo + size > room - 8 ? room - 8 - (lo + size) : 0);
+      const dx = fit(r.left, r.width, window.innerWidth), dy = fit(r.top, r.height, window.innerHeight);
+      if (dx || dy) el.style.translate = [dx, dy].map(v => `${Math.round(v)}px`).join(" ");
+    }
+    (close.hidden ? box : close).focus();
   }
 
   const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -9530,7 +9691,7 @@
     const el = document.createElement(cls === "xbHeader" ? "header" : "footer");
     el.className = cls;
     // In the builder the page's header is part of the canvas, not a second banner beside the builder's own bar (step 47).
-    if (state.designing) { el.setAttribute("role", "group"); el.setAttribute("aria-label", t(cls === "xbHeader" ? "Header" : "Footer")); }
+    if (state.designing) el.setAttribute("role", "none");
     const hgt = X.length(X.layoutFor(spec.height, state.size, state.model.mainSize) || (spec.height && spec.height.LARGE)) || "60px";
     el.style.height = hgt;
     const bg = colour(spec.backgroundColor);
@@ -9558,12 +9719,20 @@
     return state.designing ? id : X.shownPage(state.model, id);
   }
 
+  /** An address naming a folder, a link or no page shows another; the address says which (ux round 23, A8). */
+  function addressSaysPage() {
+    if (state.designing) return;
+    const named = /(?:^|[#&])page=([^&]+)/.exec(location.hash);
+    if (named && decodeURIComponent(named[1]) !== state.page) history.replaceState(null, "", location.hash.replace(/page=[^&]*/, `page=${encodeURIComponent(state.page)}`));
+  }
+
   function render() {
     state.model = X.read(!state.designing && state.shown ? state.shown : state.raw);
     // The builder edits the large layout (ADR-361 §5.3); a reader gets the size of their window.
     state.size = state.designing ? state.editSize || "LARGE" : X.sizeFor(window.innerWidth);
     const before = state.page;
     state.page = pageFromAddress();
+    addressSaysPage();
     const asked = viewFromAddress();
     if (asked) state.views.set(asked.section, asked.view);
     const app = $("xbApp");
@@ -9602,6 +9771,15 @@
     main.tabIndex = -1;
     main.dataset.page = state.page;
     main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
+    // The page's level-one heading is the experience's name, for a screen reader (ux round 23, A-2.1); inside the
+    // main region, so it is not content outside every landmark.
+    if (!state.designing) {
+      const h1 = document.createElement("h1");
+      h1.className = "xbSr";
+      h1.setAttribute("translate", "no");
+      h1.textContent = state.item.title || t("Experience");
+      main.appendChild(h1);
+    }
     // In the builder the canvas is the builder's main region, holding the page with its header and footer; the page
     // itself is a group in it, so nothing on the canvas is outside a landmark and there is one main (step 47).
     if (state.designing) { main.setAttribute("role", "group"); app.setAttribute("role", "main"); } else app.removeAttribute("role");
@@ -9686,7 +9864,25 @@
       main.style.height = size.height;
       main.dataset.window = state.window;
       main.setAttribute("aria-label", D.stripTags(editing.label || "") || t("Window"));
-      main.appendChild(drawLayout(X.layoutFor(editing.layout, state.editSize || "LARGE"), document.createElement("div")));
+      const asks = X.dialogAsks(editing);
+      if (asks) {
+        // What the reader is asked, drawn under the window's own height as the reader's page draws it (ux review 23, W1).
+        main.style.height = "auto";
+        main.classList.add("xbAsks");
+        const body = document.createElement("div");
+        body.className = "xbDialogBody";
+        body.style.height = size.height;
+        body.appendChild(drawLayout(X.layoutFor(editing.layout, state.editSize || "LARGE"), document.createElement("div")));
+        const foot = document.createElement("div");
+        foot.className = `xbDialogAsk ${asks.layout === "BUTTON_BLOCK" ? "block" : "inline"}`;
+        foot.setAttribute("role", "group");
+        foot.setAttribute("aria-label", t("What the reader is asked before it closes"));
+        foot.innerHTML = `<label class="xbDialogAskBox"><input type="checkbox" disabled><span${asks.text ? ' translate="no" dir="auto"' : ""}>${asks.text ? h(asks.text) : h(t(asks.confirm ? "I have read this and agree" : "Don't show this again"))}</span></label>`
+          + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo" disabled${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("Okay"))}</button>`);
+        if (asks.text) authored(foot.querySelector(".xbDialogAskBox span"));
+        if (asks.button) authored(foot.querySelector(".xbDialogAskGo"));
+        main.append(body, foot);
+      } else main.appendChild(drawLayout(X.layoutFor(editing.layout, state.editSize || "LARGE"), document.createElement("div")));
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
       return;
@@ -9805,6 +10001,8 @@
     window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
     window.addEventListener("hashchange", () => {
       if (pageFromAddress() !== state.page) { render(); return; }
+      // The same page under another name — its folder — is still the page shown; the address says it by its own.
+      addressSaysPage();
       const v = viewFromAddress();
       if (v) showView(v.section, v.view);
     });
