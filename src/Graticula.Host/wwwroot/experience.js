@@ -7531,18 +7531,23 @@
     syncNav(nav);
   };
 
-  /** A card's frame in one state (`DEFAULT`, `HOVER`): its border, colour and shadow, as CSS for `.xbCard`'s variables. */
+  /**
+   * A card's frame in one state (`DEFAULT`, `HOVER`) as CSS for `.xbCard`'s variables: its border, colour, shadow,
+   * corners, text colour and picture (step 46). A picture is shown only from this server, as a view's is.
+   */
   function cardLook(look) {
-    const s = isObj(look) && isObj(look.backgroundStyle) ? look.backgroundStyle : {};
+    const l = X.cardLook(look, state.item && state.item.id);
     const out = {};
-    const b = isObj(s.border) ? s.border : {};
-    const width = X.length(b.width);
-    if (width && width !== "0px") out.border = `${width} ${["solid", "dashed", "dotted"].includes(b.type) ? b.type : "solid"} ${colour(b.color) || "var(--light-400)"}`;
-    const bg = isObj(s.background) ? colour(s.background.color) : null;
+    if (l.border) out.border = `${l.border.width} ${l.border.type} ${colour(l.border.color) || "var(--light-400)"}`;
+    const bg = colour(l.color);
     if (bg) out.bg = bg;
-    const sh = isObj(s.boxShadow) ? s.boxShadow : {};
-    const shc = colour(sh.color);
-    if (shc) out.shadow = [sh.offsetX, sh.offsetY, sh.blur, sh.spread].map(v => X.length(v) || "0px").join(" ") + ` ${shc}`;
+    const shc = l.shadow && colour(l.shadow.color);
+    if (shc) out.shadow = `${l.shadow.x} ${l.shadow.y} ${l.shadow.blur} ${l.shadow.spread} ${shc}`;
+    if (l.radius) out.radius = l.radius;
+    const ink = colour(l.ink);
+    if (ink) out.ink = ink;
+    const pic = l.picture && D.safeUrl(l.picture.url, true);
+    if (pic && ownUrl(pic)) { out.img = `url("${String(pic).replace(/["\\]/g, "")}")`; out.imgsize = l.picture.size; }
     return out;
   }
 
@@ -7567,7 +7572,13 @@
     };
     card.appendChild(face("DEFAULT"));
     // The builder shows the card at rest; its pointed-at state is edited on its own.
-    if (hover && !state.designing && isObj(w.layouts) && w.layouts.HOVER) { card.classList.add("swaps"); card.appendChild(face("HOVER")); }
+    if (hover && !state.designing && isObj(w.layouts) && w.layouts.HOVER) {
+      card.classList.add("swaps");
+      card.appendChild(face("HOVER"));
+      // Its turn to the pointed-at face (step 46), for a reader who has not asked for less motion.
+      const move = X.cardTransition(c);
+      if (move && !calmReader()) card.classList.add("moves", `xbCT-${move.type}`, ...(move.down ? ["down"] : []));
+    }
     const lp = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE" ? c.linkParam : null;
     if (!lp || state.designing || X.holdsControls(state.model, w)) { frame.appendChild(card); return; }
     // A link is named by what the card says at rest: its pointed-at face replaces that on the screen, and would

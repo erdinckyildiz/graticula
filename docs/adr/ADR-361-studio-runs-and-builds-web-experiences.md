@@ -236,8 +236,9 @@ read in §4, and grows as each widget is built.
     edited on its own: a card's two faces, a sidebar's two panes, and a fixed, row or column layout widget's contents
     open alone on the canvas at the widget's size, as a window and a view are, and widgets added go into them — which is
     how an experience made in Portal, with its widgets inside such layouts, becomes editable here. A new card's
-    pointed-at layout starts empty: a copy would put the same widgets in two layouts. **Not done:** a card's background
-    image, its `itemStyle` presets and its transition; Share's `hideLabel`, colours and sizes; ~~moving a widget inside a
+    pointed-at layout starts empty: a copy would put the same widgets in two layouts. **Not done:** ~~a card's background
+    image~~ *(built 2026-12-23, §5.35 step 46)*, its `itemStyle` presets, ~~and its transition~~ *(built 2026-12-23,
+    §5.35 step 46)*; Share's `hideLabel`, colours and sizes; ~~moving a widget inside a
     row or a column (adding and removing work)~~ *(built 2026-12-21, §5.35 step 1)*.
 17. **The Widget Controller.** *(Added 2026-12-17.)* A **Widget Controller** (format §5.9) is a row of buttons, or a
     column of them, each opening one widget — a legend, a layer list, a search, whatever the author put in it — in a
@@ -1924,6 +1925,24 @@ read in §4, and grows as each widget is built.
     each is a reading of the stored values, to be checked when a FLOW page is opened beside its ArcGIS original. **Not done:**
     screen groups, an accordion header's own expand and collapse icons, and the header colours chosen in the
     builder.
+
+    **Step 46, built 2026-12-23 — a card's look.** The corpus has 12,051 cards. Their look was drawn from a border,
+    a colour and a shadow; it now also takes the corners of 3,132 (`borderRadius`), the text colour of 1,917, and the
+    border that some presets write one level deeper, as `border.border`. A card's picture (233 at rest, 200 pointed
+    at; 207 of the first from the item's own resources) is placed as its `fillType` says — `fit` 133 inside the
+    card, `fill` 87 over it, `center` at its own size, `stretch` to its shape — and, as a view's picture is (step 43),
+    shown only from this server: one on another site is neither shown nor fetched. 2,870 cards turn to a second face
+    when pointed at, and 403 say how (`transitionInfo.transition`: `FADE` 325, `COVER` 48, `CUBE` 24, `BOX` 4,
+    `PUSH` 2): both faces are now stacked and the second fades, slides over, pushes the first out, turns like a cube
+    or grows from the middle, across or down, in the reading direction; the face not shown is hidden from the focus
+    and from a screen reader, and a reader who asked for less motion sees the faces swap at once. In the builder a
+    card's settings give it a background colour, a picture and how it is placed, its corners, and — where it has a
+    second face — how it turns to it. **Not done, and why:** the eleven `itemStyle` presets (`STYLE10` 2,627,
+    `STYLE0` 1,843, `STYLE9` 1,784, …) are not offered. The corpus shows that a preset is only a name once chosen —
+    every card carries its look written out in `DEFAULT` and `HOVER`, and that is what is drawn — and what a preset
+    puts into a new card in Esri's builder is not in Esri's documentation, so offering them would be inventing
+    eleven looks under Esri's names. Also not done: a card's own `oneByOneEffect` (fewer than ten cards set an effect other than `NONE`), and a
+    pointed-at state's picture and text colour chosen in the builder.
 
 ## 6. Consequences
 

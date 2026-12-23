@@ -931,10 +931,14 @@
   @media (forced-colors: active) { .xbNavIcon { background: ButtonText; } .xbPlay { border-color: ButtonText; } }
   .xbStepAt { flex: 1 1 auto; text-align: center; }
   /* Cards (ADR-361 §5.16): their look as variables, so the pointed-at state falls back to the resting one. */
-  .xbCard { box-sizing: border-box; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: 4px;
-    background: var(--xb-bg, transparent); border: var(--xb-border, 0 solid transparent); box-shadow: var(--xb-shadow, none); }
-  .xbCard.lit:hover, .xbCard.lit:focus-within, a:focus-visible > .xbCard.lit { background: var(--xb-hbg, var(--xb-bg, transparent));
-    border: var(--xb-hborder, var(--xb-border, 0 solid transparent)); box-shadow: var(--xb-hshadow, var(--xb-shadow, none)); }
+  .xbCard { box-sizing: border-box; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: var(--xb-radius, 4px);
+    background-color: var(--xb-bg, transparent); border: var(--xb-border, 0 solid transparent); box-shadow: var(--xb-shadow, none);
+    color: var(--xb-ink, inherit); background-image: var(--xb-img, none); background-size: var(--xb-imgsize, cover);
+    background-position: center; background-repeat: no-repeat; }
+  .xbCard.lit:hover, .xbCard.lit:focus-within, a:focus-visible > .xbCard.lit { background-color: var(--xb-hbg, var(--xb-bg, transparent));
+    border: var(--xb-hborder, var(--xb-border, 0 solid transparent)); box-shadow: var(--xb-hshadow, var(--xb-shadow, none));
+    border-radius: var(--xb-hradius, var(--xb-radius, 4px)); color: var(--xb-hink, var(--xb-ink, inherit));
+    background-image: var(--xb-himg, var(--xb-img, none)); background-size: var(--xb-himgsize, var(--xb-imgsize, cover)); }
   .xbCardFace, .xbCardFace > .xbLayout { width: 100%; height: 100%; }
   .xbCard.swaps > .hover { display: none; }
   /* Text in a linked card is cut, not scrolled: a scrolling box takes the focus, inside a link (third ux review). */
@@ -943,6 +947,32 @@
   .xbWidget > :is(a, button.xbOpens):focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   .xbCard.swaps:hover > .rest, .xbCard.swaps:focus-within > .rest, a:focus-visible > .xbCard.swaps > .rest { display: none; }
   .xbCard.swaps:hover > .hover, .xbCard.swaps:focus-within > .hover, a:focus-visible > .xbCard.swaps > .hover { display: block; }
+  /* A card that turns to its pointed-at face (step 46): both faces stacked, the one not shown hidden from the focus and
+     from a screen reader once it has moved away. */
+  @media (prefers-reduced-motion: no-preference) {
+    .xbCard.swaps.moves { perspective: 900px; }
+    .xbCard.swaps.moves > :is(.rest, .hover) { position: absolute; inset: 0; display: block;
+      transition: opacity .35s ease, transform .35s ease, visibility 0s linear .35s; }
+    .xbCard.swaps.moves > .hover { visibility: hidden; z-index: 1; }
+    .xbCard.swaps.moves:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCard.swaps.moves > .rest { visibility: hidden; }
+    .xbCard.swaps.moves:is(:hover, :focus-within) > .hover, a:focus-visible > .xbCard.swaps.moves > .hover {
+      visibility: visible; transition-delay: 0s; transform: none; opacity: 1; }
+    .xbCT-fade > .hover { opacity: 0; }
+    .xbCT-fade:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-fade > .rest { opacity: 0; }
+    .xbCT-cover > .hover, .xbCT-push > .hover { transform: translateX(100%); }
+    .xbCT-cover.down > .hover, .xbCT-push.down > .hover { transform: translateY(100%); }
+    .xbCT-cover:dir(rtl):not(.down) > .hover, .xbCT-push:dir(rtl):not(.down) > .hover { transform: translateX(-100%); }
+    .xbCT-push:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-push > .rest { transform: translateX(-100%); }
+    .xbCT-push:dir(rtl):not(.down):is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-push:dir(rtl):not(.down) > .rest { transform: translateX(100%); }
+    .xbCT-push.down:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-push.down > .rest { transform: translateY(-100%); }
+    .xbCT-cube > :is(.rest, .hover) { backface-visibility: hidden; }
+    .xbCT-cube > .hover { transform: rotateY(90deg); }
+    .xbCT-cube.down > .hover { transform: rotateX(-90deg); }
+    .xbCT-cube:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-cube > .rest { transform: rotateY(-90deg); }
+    .xbCT-cube.down:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-cube.down > .rest { transform: rotateX(90deg); }
+    .xbCT-box > .hover { transform: scale(.6); opacity: 0; }
+    .xbCT-box:is(:hover, :focus-within) > .rest, a:focus-visible > .xbCT-box > .rest { transform: scale(1.15); opacity: 0; }
+  }
   .xbWidget > a, .xbWidget > button.xbOpens { display: block; width: 100%; height: 100%; color: inherit; text-decoration: none; }
   /* Widget Controller (ADR-361 §5.17). */
   .xbController { box-sizing: border-box; width: 100%; height: 100%; display: flex; gap: 4px; align-items: center; padding: 4px; overflow: auto; }

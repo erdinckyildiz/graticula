@@ -1605,6 +1605,52 @@
       + (pic ? `<p class="xbHint">${h(t("Its background picture is kept as it came."))}</p>` : "");
   }
 
+  /**
+   * A card's look at rest (step 46): a colour of its own, a picture from this server and how it is placed, and its
+   * corners. A colour the colour field cannot show is named and kept until one is chosen, as a view's is.
+   */
+  function cardLookSettings(c) {
+    const bs = isObject(c.DEFAULT) && isObject(c.DEFAULT.backgroundStyle) ? c.DEFAULT.backgroundStyle : {};
+    const bg = isObject(bs.background) ? bs.background : {};
+    const colourNow = typeof bg.color === "string" && bg.color.trim() && bg.color.trim() !== "rgba(0,0,0,0)" ? bg.color.trim() : "";
+    const hex = hexColour(colourNow);
+    const pic = isObject(bg.image) && typeof bg.image.url === "string" ? bg.image.url : "";
+    const r = isObject(bs.borderRadius) && Array.isArray(bs.borderRadius.number) && bs.borderRadius.unit !== "%" ? bs.borderRadius.number[0] : null;
+    const kept = colourNow && !hex ? t("Kept as it came: {0}. Choosing a colour replaces it.", colourNow) : "";
+    return `<fieldset class="xbWhen"><legend>${h(t("Its look"))}</legend>`
+      + `<label class="xbCheck"><input id="xbCardBgOn" type="checkbox"${colourNow ? " checked" : ""}> ${h(t("A background colour"))}</label>`
+      + (colourNow ? field("xbCardBg", "Background colour", `<input id="xbCardBg" type="color" value="${h(hex || "#ffffff")}">`, kept) : "")
+      + field("xbCardPic", "Background picture address", `<input id="xbCardPic" type="url" value="${h(pic)}" translate="no">`, "A picture on this server. One on another site is not shown.")
+      + (pic ? field("xbCardFit", "The picture", `<select id="xbCardFit">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`) : "")
+      + field("xbCardRound", "Rounded corners, in pixels", `<input id="xbCardRound" type="number" min="0" max="200" step="1" value="${Number.isFinite(Number(r)) && r !== null ? Number(r) : ""}" placeholder="4">`)
+      + `</fieldset>`;
+  }
+
+  function wireCardLook(on, c) {
+    const bs = () => {
+      c.DEFAULT = isObject(c.DEFAULT) ? c.DEFAULT : { enable: true };
+      return (c.DEFAULT.backgroundStyle = isObject(c.DEFAULT.backgroundStyle) ? c.DEFAULT.backgroundStyle : {});
+    };
+    const bg = () => { const s = bs(); return (s.background = isObject(s.background) ? s.background : { color: "", fillType: "fill", image: { url: "" } }); };
+    // Choices that change which fields there are draw them again, the focus kept on the choice.
+    const again = id => requestAnimationFrame(() => { drawSettings(); $(id)?.focus(); });
+    on("xbCardBgOn", "change", el => { bg().color = el.checked ? "#ffffff" : ""; again("xbCardBgOn"); });
+    on("xbCardBg", "change", el => { bg().color = el.value; });
+    on("xbCardPic", "change", el => {
+      const b = bg();
+      b.image = { ...(isObject(b.image) ? b.image : {}), url: el.value.trim() };
+      if (!b.fillType) b.fillType = "fill";
+      again("xbCardPic");
+    });
+    on("xbCardFit", "change", el => { bg().fillType = el.value; });
+    on("xbCardRound", "change", el => {
+      const n = Math.round(Number(el.value));
+      if (el.value === "") { delete bs().borderRadius; return; }
+      if (!Number.isFinite(n) || n < 0 || n > 200) { const r = bs().borderRadius; el.value = isObject(r) && Array.isArray(r.number) ? r.number[0] ?? "" : ""; return; }
+      bs().borderRadius = { number: [n, n, n, n], unit: "px" };
+    });
+  }
+
   /** A view's layout at a medium or phone size: the larger one it follows, or its own (step 43), as a window's. */
   function viewLayoutSettings(v, at) {
     if (at === "LARGE") return "";
@@ -2352,6 +2398,8 @@
       const hover = isObject(c.HOVER) && c.HOVER.enable === true;
       body += `<label class="xbCheck"><input id="xbSetHover" type="checkbox"${hover ? " checked" : ""} aria-describedby="xbSetHover-hint"> ${h(t("A second face when pointed at or focused"))}</label>`
         + `<p class="xbHint" id="xbSetHover-hint">${h(t("A second layout, empty at first, shown while the card is pointed at or has the focus."))}</p>`
+        + (hover ? field("xbCardMove", "How it turns to its second face", `<select id="xbCardMove">${options([["", t("At once")], ["FADE", t("Fades")], ["COVER", t("Slides over")], ["PUSH", t("Pushes the first face out")], ["CUBE", t("Turns like a cube")], ["BOX", t("Grows from the middle")]], (X.cardTransition(c) || {}).type ? String(X.cardTransition(c).type).toUpperCase() : "")}</select>`, "Shown at once to a reader who has asked for less motion.") : "")
+        + cardLookSettings(c)
         + opensField(c.linkParam)
         + (X.holdsControls(X.read(raw()), w) ? `<p class="xbHint">${h(t("A card holding a button, a map or another control is not one link: its link is kept, and used once it holds none."))}</p>` : "");
     } else if (kind === "common/controller") {
@@ -3000,6 +3048,12 @@
       wireOpens(on, lp => { c.functionConfig.linkParam = lp; });
     } else if (kind === "common/card") {
       wireOpens(on, lp => { c.linkParam = lp; });
+      wireCardLook(on, c);
+      on("xbCardMove", "change", el => {
+        const ti = (c.transitionInfo = isObject(c.transitionInfo) ? c.transitionInfo : { oneByOneEffect: null });
+        const was = isObject(ti.transition) ? ti.transition : {};
+        ti.transition = { type: el.value || "None", direction: was.direction === "V" ? "V" : "H" };
+      });
       on("xbSetHover", "change", el => {
         c.HOVER = { ...(isObject(c.HOVER) ? c.HOVER : {}), enable: el.checked };
         // Its own layout, empty: a copy would put the same widgets in two places (format §5.7).

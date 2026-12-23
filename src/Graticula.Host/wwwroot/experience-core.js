@@ -333,6 +333,44 @@
   }
 
   /**
+   * A card's frame in one state, `DEFAULT` or `HOVER` (ADR-361 §5.35 step 46): its border — written by some presets as
+   * `border.border` —, its colour and picture, its shadow, its corners (`borderRadius`, 3,132 of 12,051 cards) and its
+   * text colour (1,917). A picture (233 at rest, 200 pointed at, nearly all `${appResourceUrl}`) is placed as
+   * `fillType` says: `fit` inside the card, `fill` over it, `center` at its own size, `stretch` to its shape.
+   * Parts the card does not set are left out, so that a pointed-at state falls back to the resting one.
+   */
+  function cardLook(look, itemId) {
+    const s = isObject(look) && isObject(look.backgroundStyle) ? look.backgroundStyle : {};
+    const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
+    const out = {};
+    let b = isObject(s.border) ? s.border : {};
+    if (isObject(b.border)) b = b.border;
+    const width = length(b.width);
+    if (width && width !== "0px" && width !== "0") out.border = { width, type: ["solid", "dashed", "dotted"].includes(b.type) ? b.type : "solid", color: str(b.color) };
+    const bg = isObject(s.background) ? s.background : {};
+    if (str(bg.color)) out.color = str(bg.color);
+    const url = isObject(bg.image) ? String(bg.image.url || "").trim() : "";
+    if (url) out.picture = { url: resourceUrl(url, itemId), size: { fit: "contain", center: "auto", stretch: "100% 100%" }[bg.fillType] || "cover" };
+    const sh = isObject(s.boxShadow) ? s.boxShadow : {};
+    if (str(sh.color)) out.shadow = { x: length(sh.offsetX) || "0px", y: length(sh.offsetY) || "0px", blur: length(sh.blur) || "0px", spread: length(sh.spread) || "0px", color: str(sh.color) };
+    const r = s.borderRadius;
+    if (isObject(r) && Array.isArray(r.number) && r.number.some(n => n !== null && n !== "" && Number.isFinite(Number(n)))) out.radius = padding(r);
+    if (str(s.textColor)) out.ink = str(s.textColor);
+    return out;
+  }
+
+  /**
+   * How a card turns to its pointed-at face (step 46, `transitionInfo.transition`): `FADE` 325, `COVER` 48, `CUBE` 24,
+   * `BOX` 4, `PUSH` 2, across (`H`) or down (`V`), as a section moves between its views (step 43). `null` for none.
+   */
+  function cardTransition(config) {
+    const ti = isObject(config) && isObject(config.transitionInfo) ? config.transitionInfo : {};
+    const tr = isObject(ti.transition) ? ti.transition : {};
+    const type = { FADE: "fade", COVER: "cover", CUBE: "cube", BOX: "box", PUSH: "push" }[String(tr.type || "").toUpperCase()];
+    return type ? { type, down: tr.direction === "V" } : null;
+  }
+
+  /**
    * The widgets an accordion opens with (format §4.3): those of `expandedItems` it holds, the first of them alone in
    * `singleMode`; none when it lists none (INFERRED (z)).
    */
@@ -5143,7 +5181,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, flowItemStyle, flowFloat, flowScrollIn, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
