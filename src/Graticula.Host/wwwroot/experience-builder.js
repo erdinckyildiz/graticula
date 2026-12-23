@@ -1367,8 +1367,9 @@
         + field("xbTgH", "Height in pixels", `<input id="xbTgH" type="number" min="80" max="2000" step="10" value="${h(px(dims.height))}"${off}>`)
         + windowShown(at, Number(px(dims.width)))
         + windowLayoutSettings(d, at)
+        + windowPlaceSettings(d, at, follows)
         + `<label class="xbCheck"><input id="xbTgSplash" type="checkbox"${d.isSplash ? " checked" : ""}> ${h(t("Opens when the experience starts"))}</label>`
-        + `<label class="xbCheck"><input id="xbTgBlock" type="checkbox"${d.mode !== "ANCHORED" && d.blockPage !== false ? " checked" : ""}> ${h(t("Covers the page until it is closed"))}</label>`
+        + windowAskSettings(d)
         + `<p class="xbHint">${h(t("A button opens it: choose the button, then this window under When clicked, opens."))}</p>`
         + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger">${h(t("Remove this window"))}</button></div>`;
     }
@@ -1521,6 +1522,52 @@
   }
 
   /** A window's widgets at the size being edited: a layout of their own there, or the larger one they follow (step 19). */
+  /**
+   * How a window opens and where (ADR-361 §5.35 step 42): covering the page, in a fixed place with the page still
+   * usable, or beside what opened it; for a fixed one, one of nine places and how far from it, at the size being
+   * edited — following the larger size's place where the size follows its size; whether a click outside closes it;
+   * and how it arrives.
+   */
+  function windowPlaceSettings(d, at, follows) {
+    const how = d.mode === "ANCHORED" ? "anchored" : d.blockPage === false ? "fixed" : "covers";
+    const modes = isObject(d.sizeMode) ? d.sizeMode : {};
+    const m = modes[at] || modes.LARGE || {};
+    const place = X.dialogPlace(m.position);
+    const names = { TOP_LEFT: "Top left", TOP_CENTER: "Top centre", TOP_RIGHT: "Top right", MIDDLE_LEFT: "Middle left", MIDDLE_CENTER: "Middle",
+      MIDDLE_RIGHT: "Middle right", BOTTOM_LEFT: "Bottom left", BOTTOM_CENTER: "Bottom centre", BOTTOM_RIGHT: "Bottom right" };
+    const num = v => (Number.isFinite(Number(v)) ? String(Math.round(Number(v))) : "0");
+    const off = follows ? [" disabled", ' aria-describedby="xbTgWinWhy"'].join("") : "";
+    const fx = isObject(d.effect) && /^(FADE_IN|FLOAT_IN|FLY_IN|ZOOM_IN|WIPE_IN|SPIN_IN)$/.test(d.effect.type) ? d.effect.type : "NONE";
+    return field("xbTgOpens", "How it opens", `<select id="xbTgOpens">${options([["covers", t("Over the page, which waits")], ["fixed", t("In its place, the page usable")], ["anchored", t("Beside what opened it")]], how)}</select>`)
+      + (how === "anchored" ? `<p class="xbHint">${h(t("It opens under what opened it, or above it where there is no room below."))}</p>`
+        : `<fieldset class="xbWhen"><legend>${h(t("Where it opens"))}</legend>`
+          + (m.widthMode === "STRETCH" || m.heightMode === "STRETCH" ? `<p class="xbHint">${h(t("It is stretched across the screen between margins, as it was made in Portal."))}</p>` : "")
+          + field("xbTgPlace", "Place on the screen", `<select id="xbTgPlace"${off}>${options(X.DIALOG_PLACES.map(v => [v, t(names[v])]), place)}</select>`)
+          + field("xbTgOffX", "Moved across, in pixels", `<input id="xbTgOffX" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetX))}"${follows ? " disabled" : ""}>`, "Negative is to the left.")
+          + field("xbTgOffY", "Moved down, in pixels", `<input id="xbTgOffY" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetY))}"${follows ? " disabled" : ""}>`, "Negative is up.") + `</fieldset>`)
+      + (how === "covers" ? `<label class="xbCheck"><input id="xbTgOutside" type="checkbox"${d.closeWhenClickOverlay !== false ? " checked" : ""}> ${h(t("A click outside it closes it"))}</label>` : "")
+      + field("xbTgFx", "How it appears", `<select id="xbTgFx">${options([["NONE", t("At once")], ["FADE_IN", t("Fades in")], ["FLOAT_IN", t("Floats up")], ["FLY_IN", t("Flies in from below")], ["ZOOM_IN", t("Grows")], ["WIPE_IN", t("Wipes in")]], fx === "SPIN_IN" ? "ZOOM_IN" : fx)}</select>`, "A reader who asks for less motion sees it at once.");
+  }
+
+  /**
+   * What a window asks before it closes (step 42): nothing; a box *Don't show this again*; or a box that must be ticked
+   * before it closes at all. The box's words, a button and how the two sit are the author's.
+   */
+  function windowAskSettings(d) {
+    if (d.mode === "ANCHORED") return "";
+    const a = X.dialogAsks(d);
+    const kind = !a ? "none" : a.confirm ? "confirm" : "hide";
+    const lay = a ? a.layout : "BUTTON_INLINE";
+    return `<fieldset class="xbWhen"><legend>${h(t("Before it closes"))}</legend>`
+      + field("xbTgAsk", "Asks", `<select id="xbTgAsk">${options([["none", t("Nothing")], ["hide", t("A box: Don't show this again")], ["confirm", t("A box that must be ticked before it closes")]], kind)}</select>`)
+      + (a ? field("xbTgAskText", "The box's words", `<input id="xbTgAskText" type="text" value="${h(a.text)}" translate="no" placeholder="${h(t(a.confirm ? "I have read this and agree" : "Don't show this again"))}">`, "Left empty, the words shown are the ones in grey.")
+        + field("xbTgAskLay", "Its button", `<select id="xbTgAskLay">${options([["BUTTON_INLINE", t("Beside the box")], ["BUTTON_BLOCK", t("Under the box, as wide as the window")], ["NO_BUTTON", t("No button")]], lay)}</select>`)
+        + (lay === "NO_BUTTON" ? "" : field("xbTgAskGo", "The button's words", `<input id="xbTgAskGo" type="text" value="${h(a.button)}" translate="no" placeholder="${h(t("OK"))}">`))
+        + (a.confirm ? `<label class="xbCheck"><input id="xbTgAskAlways" type="checkbox"${a.always ? " checked" : ""}> ${h(t("Opens on every visit, even once confirmed"))}</label>` : "")
+        : "")
+      + `</fieldset>`;
+  }
+
   function windowLayoutSettings(d, at) {
     if (at === "LARGE") return "";
     return `<fieldset class="xbWhen"><legend>${h(t(at === "MEDIUM" ? "Layout on medium screens" : "Layout on phones"))}</legend>`
@@ -1752,7 +1799,49 @@
         $("xbTgWinLayOwn")?.focus();
       });
       on("xbTgSplash", el => { d.isSplash = el.checked; });
-      on("xbTgBlock", el => { d.mode = el.checked ? "FIXED" : "ANCHORED"; d.blockPage = el.checked; });
+      // How and where it opens, and what it asks (ADR-361 §5.35 step 42). A choice that changes which fields there are
+      // draws the settings again, the focus kept on it.
+      const again = id => { drawSettings(); $(id)?.focus(); };
+      $("xbTgOpens")?.addEventListener("change", e => {
+        snapshot();
+        d.mode = e.target.value === "anchored" ? "ANCHORED" : "FIXED";
+        d.blockPage = e.target.value === "covers";
+        changed(e.target.value === "anchored" ? "The window opens beside what opened it. Not saved yet."
+          : e.target.value === "fixed" ? "The window opens in its place, and the page stays usable. Not saved yet."
+          : "The window opens over the page, which waits until it is closed. Not saved yet.");
+        again("xbTgOpens");
+      });
+      const placeAt = () => X.ownDialogSize(d, at);
+      on("xbTgPlace", el => { placeAt().position = el.value; });
+      for (const [id, k] of [["xbTgOffX", "offsetX"], ["xbTgOffY", "offsetY"]]) {
+        on(id, el => {
+          const n = Number(el.value);
+          if (el.value === "" || !Number.isFinite(n) || Math.abs(n) > 2000) { el.value = String(Math.round(Number(placeAt()[k]) || 0)); return; }
+          placeAt()[k] = Math.round(n);
+        });
+      }
+      on("xbTgOutside", el => { d.closeWhenClickOverlay = el.checked; });
+      on("xbTgFx", el => { d.effect = { type: el.value, option: { direction: null, configType: "DEFAULT" } }; });
+      $("xbTgAsk")?.addEventListener("change", e => {
+        snapshot();
+        const v = e.target.value;
+        if (v === "none") d.interactionType = null;
+        else {
+          d.interactionType = d.interactionType || "BUTTON_INLINE";
+          d.interactionStyles = isObject(d.interactionStyles) ? d.interactionStyles : { text: "", textSize: "13px", buttonText: "", buttonTextSize: "16px" };
+          d.confirmBeforeClose = v === "confirm";
+          if (typeof d.alwaysShowConfirmation !== "boolean") d.alwaysShowConfirmation = false;
+        }
+        changed(v === "none" ? "The window asks nothing before it closes. Not saved yet."
+          : v === "confirm" ? "The window closes only once its box is ticked. Not saved yet."
+          : "The window offers Don't show this again. Not saved yet.");
+        again("xbTgAsk");
+      });
+      const styles = () => (d.interactionStyles = isObject(d.interactionStyles) ? d.interactionStyles : { text: "", textSize: "13px", buttonText: "", buttonTextSize: "16px" });
+      on("xbTgAskText", el => { styles().text = el.value.trim(); });
+      on("xbTgAskGo", el => { styles().buttonText = el.value.trim(); });
+      $("xbTgAskLay")?.addEventListener("change", e => { snapshot(); d.interactionType = e.target.value; changed(""); again("xbTgAskLay"); });
+      on("xbTgAskAlways", el => { d.alwaysShowConfirmation = el.checked; });
     } else {
       const p = raw().pages[S.page || X.read(raw()).home];
       if (!p) return;

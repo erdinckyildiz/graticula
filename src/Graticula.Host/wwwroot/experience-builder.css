@@ -142,7 +142,7 @@ body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size
 .xbPlace legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
 .xbPlace > .xbHint, .xbPlace > .xbActions { grid-column: 1 / -1; }
 .xbPlace > .xbActions { margin: 0 0 8px; }
-.xbWhen { margin: 16px 0 0; padding: 8px 10px 4px; border: 1px solid var(--rule-strong); border-radius: 4px; }
+.xbWhen { margin: 16px 0 0; padding: 8px 10px 4px; border: 1px solid var(--rule-strong); border-radius: 4px; min-width: 0; }
 .xbWhen legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
 .xbNmRows { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .xbNmRows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; }

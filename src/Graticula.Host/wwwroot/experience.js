@@ -8532,6 +8532,8 @@
     const open = document.querySelector(`dialog.xbDialog[data-dialog="${CSS.escape(id)}"]`);
     if (open) { open.focus(); return; }
     const size = X.dialogSize(d, state.size, state.model.mainSize);
+    const anchored = d.mode === "ANCHORED";
+    const modal = !anchored && d.blockPage !== false;
     const el = document.createElement("dialog");
     el.className = "xbDialog";
     el.dataset.dialog = id;
@@ -8540,7 +8542,19 @@
     el.style.height = `min(${size.height}, 92vh)`;
     const bg = colour(d.dialogBackground && d.dialogBackground.color);
     if (bg) el.style.background = bg;
+    // Its picture (ADR-361 §5.35 step 42): an address on this server only, under the colour, as the window fills it.
+    const pic = X.dialogPicture(d, state.item && state.item.id);
+    const picUrl = pic && D.safeUrl(pic.url, true);
+    if (picUrl && ownUrl(picUrl)) {
+      el.style.backgroundImage = `url("${String(picUrl).replace(/["\\]/g, "")}")`;
+      el.style.backgroundSize = pic.size;
+      el.style.backgroundRepeat = pic.repeat;
+      el.style.backgroundPosition = "center";
+    }
     if (isObj(d.border) && d.border.width) el.style.border = `${X.length(d.border.width) || "1px"} ${d.border.type || "solid"} ${colour(d.border.color) || "var(--light-300)"}`;
+    // How it arrives: the effect the window names, which a reader who asks for less motion does not get (CSS).
+    const fx = isObj(d.effect) ? String(d.effect.type || "") : "";
+    if (/^(FADE_IN|FLOAT_IN|FLY_IN|ZOOM_IN|WIPE_IN|SPIN_IN)$/.test(fx)) el.classList.add(`xbFx-${fx.toLowerCase().replace("_in", "")}`);
     const close = document.createElement("button");
     close.type = "button";
     close.className = "xbDialogClose";
@@ -8550,24 +8564,74 @@
     body.className = "xbDialogBody";
     body.appendChild(drawLayout(X.layoutFor(d.layout, state.size, state.model.mainSize), document.createElement("div")));
     el.append(close, body);
+    // What it asks before it closes (step 42): a box to tick, and a button that closes it. A window that must be
+    // confirmed closes no way at all until the box is ticked — ×, Escape, a click outside and the button alike — and
+    // says so where the box is; a ticked *Don't show this again* keeps it from opening with the experience again.
+    const asks = X.dialogAsks(d);
+    let box = null, why = null;
+    if (asks) {
+      el.classList.add("asks");
+      const foot = document.createElement("div");
+      foot.className = `xbDialogAsk ${asks.layout === "BUTTON_BLOCK" ? "block" : "inline"}`;
+      const uid = `xbAsk-${String(id).replace(/[^A-Za-z0-9_-]/g, "")}`;
+      const label = asks.text ? h(asks.text) : h(t(asks.confirm ? "I have read this and agree" : "Don't show this again"));
+      foot.innerHTML = `<label class="xbDialogAskBox" for="${uid}"><input type="checkbox" id="${uid}"><span${asks.text ? ' translate="no" dir="auto"' : ""}>${label}</span></label>`
+        + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo"${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("OK"))}</button>`)
+        + `<p class="xbDialogAskWhy" id="${uid}-why" role="status"></p>`;
+      if (asks.text) authored(foot.querySelector(".xbDialogAskBox span"));
+      if (asks.button) authored(foot.querySelector(".xbDialogAskGo"));
+      el.appendChild(foot);
+      box = foot.querySelector("input");
+      why = foot.querySelector(".xbDialogAskWhy");
+      foot.querySelector(".xbDialogAskGo")?.addEventListener("click", () => shut());
+      box.addEventListener("change", () => { if (box.checked) { why.textContent = ""; box.removeAttribute("aria-invalid"); box.removeAttribute("aria-describedby"); } });
+    }
+    const shut = () => {
+      if (asks && asks.confirm && !box.checked) {
+        why.textContent = t("Tick the box to close this window.");
+        box.setAttribute("aria-invalid", "true");
+        box.setAttribute("aria-describedby", why.id);
+        box.focus();
+        return;
+      }
+      if (asks && box.checked && (!asks.confirm || !asks.always)) keep(`hide-${id}`, "1");
+      el.close();
+    };
     // Inside the experience's own element, so it takes the experience's colours, not the console's theme.
     ($("xbApp") || document.body).appendChild(el);
-    const modal = d.mode !== "ANCHORED" && d.blockPage !== false;
-    close.addEventListener("click", () => el.close());
+    close.addEventListener("click", shut);
+    el.addEventListener("cancel", e => { e.preventDefault(); shut(); });
     el.addEventListener("close", () => {
       el.remove();
       // A window nothing opened (the splash) gives the focus to the page, not to the document's end (UX review 2).
       if (opener && opener.isConnected) opener.focus();
       else { const main = document.querySelector("#xbApp main.xbPage"); if (main) main.focus({ preventScroll: true }); }
     });
-    if (modal && d.closeWhenClickOverlay !== false) el.addEventListener("click", e => { if (e.target === el) el.close(); });
+    if (modal && d.closeWhenClickOverlay !== false) el.addEventListener("click", e => { if (e.target === el) shut(); });
+    if (!anchored) {
+      // Where it sits (step 42): one of nine places, moved by its offsets, or stretched between margins.
+      const at = X.dialogPlacement(d, state.size, state.model.mainSize);
+      el.classList.add("placed");
+      for (const k of ["top", "bottom", "left", "right"]) el.style[k] = at[k];
+      if (at.width === "auto") el.style.width = "auto";
+      if (at.height === "auto") el.style.height = "auto";
+      el.style.transform = at.transform;
+    }
     if (modal) el.showModal();
     else {
       el.show();
-      el.classList.add("anchored");
-      const r = opener ? opener.getBoundingClientRect() : null;
-      if (r) { el.style.insetBlockStart = `${Math.min(r.bottom + 6, window.innerHeight - 80)}px`; el.style.insetInlineStart = `${Math.max(8, Math.min(r.left, window.innerWidth - 320))}px`; }
-      el.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); el.close(); } });
+      if (anchored) {
+        el.classList.add("anchored");
+        // Beside what opened it: below where there is room, else above, and kept on the screen.
+        const r = opener ? opener.getBoundingClientRect() : null;
+        if (r) {
+          const box2 = el.getBoundingClientRect();
+          const below = r.bottom + 6 + box2.height <= window.innerHeight || r.top - 6 - box2.height < 0;
+          el.style.top = `${Math.max(8, below ? Math.min(r.bottom + 6, window.innerHeight - box2.height - 8) : r.top - 6 - box2.height)}px`;
+          el.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - box2.width - 8))}px`;
+        }
+      }
+      el.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); shut(); } });
     }
     close.focus();
   }
@@ -8579,7 +8643,8 @@
     if (state.splashed || state.designing) return;
     state.splashed = true;
     const first = Object.values(state.model.dialogs).filter(d => isObj(d) && d.isSplash === true).sort((a, b) => (a.index || 0) - (b.index || 0))[0];
-    if (first) openDialog(first.id);
+    // A splash whose box was ticked here — Don't show this again, or a confirmation that is shown once — stays shut.
+    if (first && !(X.dialogAsks(first) && kept(`hide-${first.id}`))) openDialog(first.id);
   }
 
   DRAW["common/divider"] = (w, frame) => {

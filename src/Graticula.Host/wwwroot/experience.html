@@ -920,7 +920,7 @@
     color: var(--dark-800); box-shadow: 0 8px 28px rgba(0,0,0,.28); overflow: hidden; }
   /* A window is held at 96 % of the screen by its own style, as the builder draws it, not by the browser's narrower cap (ux review 10, W1). */
   dialog.xbDialog[data-dialog] { max-width: none; max-height: none; }
-  dialog.xbDialog.anchored { margin: 0; z-index: 70; }
+  dialog.xbDialog.anchored { margin: 0; inset: auto; z-index: 70; }
   dialog.xbDialog::backdrop { background: rgba(16,24,38,.45); }
   .xbDialogBody { position: relative; width: 100%; height: 100%; }
   .xbDialogBody > .xbLayout { position: absolute; inset: 0; }
@@ -928,6 +928,36 @@
     border-radius: 4px; background: transparent; color: var(--dark-800); font-size: 20px; line-height: 1; cursor: pointer; }
   .xbDialogClose:hover { background: var(--light-300); }
   .xbDialogClose:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  /* A fixed window where its author put it (ADR-361 §5.35 step 42): the edges and the shift come from its own style. */
+  dialog.xbDialog.placed { margin: 0; inset: auto; }
+  dialog.xbDialog.asks[open] { display: flex; flex-direction: column; }
+  dialog.xbDialog.asks .xbDialogBody { flex: 1 1 auto; height: auto; min-height: 0; }
+  .xbDialogAsk { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    padding: 10px 16px; border-block-start: 1px solid var(--light-400, #ddd); background: var(--light); }
+  .xbDialogAsk.block { flex-direction: column; align-items: stretch; }
+  .xbDialogAskBox { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+  .xbDialogAskBox input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); }
+  .xbDialogAskBox input[aria-invalid="true"] { outline: 2px solid var(--danger, #b3261e); outline-offset: 2px; }
+  .xbDialogAskGo { font: inherit; min-height: 44px; min-width: 88px; padding: 6px 18px; border: 0; border-radius: 4px; background: var(--primary);
+    color: var(--white, #fff); cursor: pointer; }
+  .xbDialogAskGo:focus-visible { outline: 2px solid var(--dark-800); outline-offset: 2px; }
+  .xbDialogAskWhy { flex-basis: 100%; margin: 0; color: var(--danger, #b3261e); font-weight: 600; }
+  .xbDialogAskWhy:empty { display: none; }
+  /* How a window arrives, unless the reader asks for less motion. A spin arrives as a zoom: a turning window is the kind
+     of motion that unsettles, and it says nothing a zoom does not. */
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.xbDialog.xbFx-fade[open] { animation: xbFxFade .25s ease-out; }
+    dialog.xbDialog.xbFx-float[open] { animation: xbFxFloat .3s ease-out; }
+    dialog.xbDialog.xbFx-fly[open] { animation: xbFxFly .35s ease-out; }
+    dialog.xbDialog.xbFx-zoom[open], dialog.xbDialog.xbFx-spin[open] { animation: xbFxZoom .25s ease-out; }
+    dialog.xbDialog.xbFx-wipe[open] { animation: xbFxWipe .35s ease-out; }
+  }
+  @keyframes xbFxFade { from { opacity: 0; } }
+  @keyframes xbFxFloat { from { opacity: 0; translate: 0 16px; } }
+  @keyframes xbFxFly { from { opacity: 0; translate: 0 60px; } }
+  @keyframes xbFxZoom { from { opacity: 0; scale: .9; } }
+  @keyframes xbFxWipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (forced-colors: active) { .xbDialogAskGo { border: 1px solid ButtonText; } }
   /* The builder editing a window: the window's size, in the middle of the canvas. */
   .xbPage.xbAsWindow { flex: 0 0 auto; margin: 32px auto; border: 1px solid var(--light-500, #c5c5c5); border-radius: 6px; background: var(--light);
     box-shadow: 0 8px 28px rgba(0,0,0,.18); }

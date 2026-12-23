@@ -4643,6 +4643,73 @@
     return { width: length(m.width) || "480px", height: length(m.height) || "360px", position: m.position || "MIDDLE_CENTER" };
   }
 
+  /** The nine places a fixed window may sit (format §3.1), and the older five names some carry, read as the nine's. */
+  const DIALOG_PLACES = ["TOP_LEFT", "TOP_CENTER", "TOP_RIGHT", "MIDDLE_LEFT", "MIDDLE_CENTER", "MIDDLE_RIGHT", "BOTTOM_LEFT", "BOTTOM_CENTER", "BOTTOM_RIGHT"];
+  const OLD_PLACES = { CENTER: "MIDDLE_CENTER", LEFT: "MIDDLE_LEFT", RIGHT: "MIDDLE_RIGHT", TOP: "TOP_CENTER", BOTTOM: "BOTTOM_CENTER" };
+  const dialogPlace = v => (DIALOG_PLACES.includes(v) ? v : OLD_PLACES[v] || "MIDDLE_CENTER");
+
+  /**
+   * Where a fixed window sits on the screen at a size (ADR-361 §5.35 step 42): one of nine places, moved by `offsetX`
+   * and `offsetY` (a negative x to the left, a negative y up, as Portal's builder says), or stretched across between two
+   * margins where its width or height mode is `STRETCH` (345 of the corpus's windows). The sides are the screen's: a
+   * window the author put at the right is at the right in Arabic too. Returns CSS: the edges, the size and a transform.
+   */
+  function dialogPlacement(dialog, size, mainSize = "LARGE") {
+    const modes = isObject(dialog && dialog.sizeMode) ? dialog.sizeMode : {};
+    const m = modes[size] || modes[mainSize] || Object.values(modes).find(isObject) || {};
+    const s = dialogSize(dialog, size, mainSize);
+    const [v, h] = dialogPlace(m.position).split("_");
+    const num = x => (Number.isFinite(Number(x)) ? Number(x) : 0);
+    const ox = num(m.offsetX), oy = num(m.offsetY);
+    const out = { top: "auto", bottom: "auto", left: "auto", right: "auto", width: s.width, height: s.height, transform: "" };
+    const shift = [];
+    if (m.widthMode === "STRETCH") {
+      out.left = length(m.left) || "0px";
+      out.right = length(m.right) || "0px";
+      out.width = "auto";
+    } else if (h === "LEFT") out.left = `${ox}px`;
+    else if (h === "RIGHT") out.right = `${-ox}px`;
+    else { out.left = `calc(50% + ${ox}px)`; shift.push("translateX(-50%)"); }
+    if (m.heightMode === "STRETCH") {
+      out.top = length(m.top) || "0px";
+      out.bottom = length(m.bottom) || "0px";
+      out.height = "auto";
+    } else if (v === "TOP") out.top = `${oy}px`;
+    else if (v === "BOTTOM") out.bottom = `${-oy}px`;
+    else { out.top = `calc(50% + ${oy}px)`; shift.push("translateY(-50%)"); }
+    out.transform = shift.join(" ");
+    return out;
+  }
+
+  /**
+   * What a window asks of the reader before it closes (step 42, format §3.1), or null when it asks nothing: a box to
+   * tick and a button. `confirm` — Portal's *Confirmation* — means the box must be ticked before any way of closing it
+   * works; otherwise the box is *Don't show this again*, and ticked it keeps a window that opens with the experience
+   * from opening again in this browser. `always` is *Always show this window*: a confirmed window opens again on the
+   * next visit. `layout` is the box and the button's arrangement — beside each other, one above the other, or no button.
+   */
+  function dialogAsks(dialog) {
+    if (!isObject(dialog) || !["BUTTON_INLINE", "BUTTON_BLOCK", "NO_BUTTON"].includes(dialog.interactionType) || dialog.mode === "ANCHORED") return null;
+    const st = isObject(dialog.interactionStyles) ? dialog.interactionStyles : {};
+    return {
+      confirm: dialog.confirmBeforeClose === true,
+      always: dialog.alwaysShowConfirmation === true,
+      layout: dialog.interactionType,
+      text: String(st.text || "").trim(),
+      button: String(st.buttonText || "").trim(),
+    };
+  }
+
+  /** A window's background picture, its address on this server, and how it fills the window; null when it has none. */
+  function dialogPicture(dialog, itemId) {
+    const bg = isObject(dialog && dialog.dialogBackground) ? dialog.dialogBackground : {};
+    const im = isObject(bg.image) ? bg.image : {};
+    const url = String(im.url || im.originalUrl || "").trim();
+    if (!url) return null;
+    const size = { fit: "contain", center: "auto", tile: "auto", stretch: "100% 100%" }[bg.fillType] || "cover";
+    return { url: resourceUrl(url, itemId), size, repeat: bg.fillType === "tile" ? "repeat" : "no-repeat" };
+  }
+
   /** The next free id of a keyed collection, `prefix_N` (`widget_7`, `layout_3`, `dataSource_2`), as the format numbers them. */
   function nextId(collection, prefix) {
     let n = 0;
@@ -4955,7 +5022,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, dialogSize, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,

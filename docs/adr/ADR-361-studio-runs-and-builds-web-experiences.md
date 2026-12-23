@@ -191,9 +191,9 @@ read in §4, and grows as each widget is built.
     to what opened it; the first window that opens with the experience opens once a visit. The Menu widget lists the
     pages a menu lists, the one shown marked current. Two shapes are Studio's own: the menu's `type` *(INFERRED (p): every
     menu is drawn as a row of links; the one template menu was a drawer)* and a window's `label` *(INFERRED (q): no window
-    read had a name)*. **Not done:** views and sections, ~~a page in a folder of `pageStructure`~~ *(built 2026-12-23, §5.35 step 41)*, anchoring a window from the
-    builder, a window's position other than the middle, its `MEDIUM` and `SMALL` sizes, *confirm before closing*, and an
-    image or text that opens a window.
+    read had a name)*. **Not done:** views and sections, ~~a page in a folder of `pageStructure`~~ *(built 2026-12-23, §5.35 step 41)*, ~~anchoring a window from the
+    builder, a window's position other than the middle~~ *(built 2026-12-23, §5.35 step 42)*, ~~its `MEDIUM` and `SMALL` sizes~~ *(built 2026-12-21, §5.35 step 18)*, ~~*confirm before closing*~~ *(built 2026-12-23, §5.35 step 42)*, ~~and an
+    image~~ *(an image opens one through its link, as a button does)* or text that opens a window.
 14. **Medium screens and phones.** *(Added 2026-12-16.)* The builder's bar chooses the size edited — *Large*, *Medium*,
     *Phone* — and the canvas takes that width (820 and 390 px). A size with no layout of its own shows the one it follows,
     as the reader's page would (a phone's read top to bottom, §5.5), and its widgets can be chosen and set but not moved;
@@ -1829,6 +1829,31 @@ read in §4, and grows as each widget is built.
     show, and the side a drawer opens from. **INFERRED (iiiii):** removing a folder, or a page with pages under it,
     moves those pages up to where it was rather than removing them; Portal's builder was not watched doing either.
     **Not done:** a menu's `variant` colours, its icons, and `paper`.
+
+    **Step 42, built 2026-12-23 — how a window opens, where, and what it asks.** The corpus has 9,847 windows. Of the
+    places their sizes name, 10,066 are the middle; the rest use the other eight of nine places (`MIDDLE_RIGHT` 433,
+    `BOTTOM_CENTER` 329 and so on, and the older names `CENTER`, `LEFT`, `RIGHT`, `TOP` and `BOTTOM`, read as the
+    nine's); 467 sizes move from the place by `offsetX` and `offsetY`, and 345 are stretched between margins
+    (`widthMode` or `heightMode` `STRETCH`). The reader's page now puts a fixed window where it says, moved as Portal's builder
+    describes — a negative x to the left, a negative y up — on the screen's sides, not the reading direction's. A
+    fixed window with `blockPage` false opens without covering the page, which stays usable; an anchored one opens
+    under what opened it, or above it where there is no room below, kept on the screen in either direction. Its
+    `effect` (`FADE_IN` 1,252, `FLOAT_IN` 348, `FLY_IN` 143, `ZOOM_IN` 128, `WIPE_IN` 87) plays only for a reader who
+    has not asked for less motion; its `dialogBackground` picture is drawn where it is on this server. **What it asks
+    before it closes** (`interactionType`, 2,165): a box and, unless `NO_BUTTON`, a button beside it or under it. With
+    `confirmBeforeClose` the window closes no way at all — ×, Escape, a click outside, the button — until the box is
+    ticked, and says so beside the box, the focus moved to it; ticked, it is not opened with the experience again in
+    this browser unless `alwaysShowConfirmation`. Without it the box is *Don't show this again*, which keeps a window
+    that opens with the experience shut on later visits. An anchored window asks nothing, as the format has it. In the
+    builder the window's settings choose how it opens — over the page, in its place with the page usable, or beside
+    what opened it — its place and offsets at the size edited (a smaller size that follows the larger one shows the
+    larger one's, not editable, and why), whether a click outside closes it, its effect, and what it asks, with the
+    box's and the button's words and their layout. A choice that changes which settings there are keeps the focus on
+    it. Also fixed: an anchored window in a right-to-left page was put at the screen's right edge, its `left` dropped
+    for the dialog's inline end. **INFERRED (jjjjj):** a box or a button whose words the author left empty reads *I
+    have read this and agree* for a confirmation, *Don't show this again* otherwise, and *OK*; `SPIN_IN` (2 windows)
+    is drawn as `ZOOM_IN` and the builder offers no spin, a turning window being motion no reader needs. **Not
+    done:** an effect's `direction` option, and a picture chosen from the builder.
 
 ## 6. Consequences
 
