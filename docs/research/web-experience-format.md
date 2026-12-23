@@ -841,6 +841,30 @@ these differences: records shown on a map are drawn over it, not added as an ope
 and *Add to map* are not offered, its records being the page's own and already on the map; and shapefile, file
 geodatabase and KML exports are not written.
 
+### 6.2 Output data sources
+
+A widget that produces records names them in `outputDataSources`, and each is an entry of `dataSources` with
+`isOutputFromWidget: true`. Counted on 2026-12-24 over the corpus' five roots:
+
+| Producer | Outputs | Its id | `originDataSources` |
+| --- | --- | --- | --- |
+| Near Me | 5,953 | `<widget>_output_<analysisType>_<analysisId>`, one for each layer of `layersInfo` | none |
+| Chart | 5,594 | `<widget>_output`, its statistics, `idField` `__outputid__` | the layer charted (5,578) |
+| Search | 4,529 | its results | none |
+| Query | 2,661 | the query's `outputDataSourceId`; the entry carries the layer's own `url` and `itemId` | the layer queried |
+| Directions | 1,032 | the route | none |
+| Elevation Profile | 461 | the profile | none |
+| My Location | 278 | the track | none |
+
+A widget reads an output as it reads any data source, through a use like
+`{ "dataSourceId": "<output>-output", "mainDataSourceId": "<output>", "dataViewId": "output" }`. Readers of
+Near Me's outputs: 101 texts, 41 lists, 25 images, 16 tables, 11 buttons, 3 Feature Infos, 2 charts, 1 query.
+Readers of a Query's: 28 tables, 23 texts, 14 charts, 8 queries, 4 Filters, 4 lists, 3 Feature Infos, 3 images, 1
+Select. A chart's: 10 tables, 3 texts, 2 charts, 1 Feature Info. Search's: 8 queries, 3 buttons.
+
+Studio reads a Query's and a Near Me's output as the layer searched, under the producer's last result (ADR-361
+§5.35 step 51). Query's `resultSymbol`, or any symbol or highlight key on a query item, is in none of 462 queries.
+
 ## 7. Not yet read
 
 `screenGroups` / `screens` (7 `SCREEN_GROUP` elements), `widgetsManifest`, a section's `transition`,

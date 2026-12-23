@@ -327,8 +327,8 @@ read in §4, and grows as each widget is built.
     query as it came and says so. **Not done:** ~~writing or editing a query in the builder~~ *(built 2026-12-21, §5.35
     step 1, one asking clause a query)*; ~~the spatial filter
     (`useSpatialFilter`, buffers, drawing)~~ *(built in §5.35 step 10, apart from `spatialRelationUseDataSources`)*;
-    ~~`cascade` between asking clauses~~ *(step 25)*; ~~sort options~~ *(step 10)*; the result's own data
-    source (`outputDataSourceId`), so other widgets cannot act on a query's results; ~~`arrangeType` `INLINE`~~
+    ~~`cascade` between asking clauses~~ *(step 25)*; ~~sort options~~ *(step 10)*; ~~the result's own data
+    source (`outputDataSourceId`), so other widgets cannot act on a query's results~~ *(§5.35 step 51)*; ~~`arrangeType` `INLINE`~~
     *(step 27)*; and ~~the date-and-time editor, read as days~~ *(step 25)*.
 24. **Print.** *(Added 2026-12-17.)* **Print** (format §5.15) follows a map and asks for a title, a layout and a file
     format; Print sends what the map shows — its extent, the layers switched on, each with the condition it is drawn
@@ -953,8 +953,8 @@ read in §4, and grows as each widget is built.
     false a polygon, a circle or a rectangle selects only what lies wholly inside it. The builder offers each tool and
     *Select features partly inside a shape*, and keeps one tool on. Several layers get a checkbox each, so a reader can
     leave one out. Escape stops a drawing. **Not done:** ~~selecting by attributes (`dataAttributeInfo`, 8 with an
-    expression)~~ *(step 26, from `mapInfo`)*, ~~by another layer's shapes (`spatialSelection`, on in 119)~~ *(step 24)*, a Select
-    with no map (`useMap: false`, 20 of 533, its layers in `dataAttributeInfo`), and `allowGenerated`.
+    expression)~~ *(step 26, from `mapInfo`)*, ~~by another layer's shapes (`spatialSelection`, on in 119)~~ *(step 24)*, ~~a Select
+    with no map (`useMap: false`, 20 of 533, its layers in `dataAttributeInfo`), and `allowGenerated`~~ *(§5.35 step 51)*.
     **INFERRED (sss):** a line and a point select what they touch whatever `partiallyWithin` says: nothing lies
     wholly inside either.
     **INFERRED (ttt):** a Select with no tool named offers the rectangle, which is what Portal's builder writes for a
@@ -1409,10 +1409,11 @@ read in §4, and grows as each widget is built.
     and lists reading it, and the other layers keep theirs. A clause left unanswered is left out, as a Query's is;
     an expression with nothing left selects nothing and says to answer first, and one that asks nothing is run as
     it is stored. A layer with
-    no expression is not offered: there is nothing to ask. Not done: a Select with no map (`useMap: false`, 20),
+    no expression is not offered: there is nothing to ask. ~~Not done: a Select with no map (`useMap: false`, 20),
     whose layers are in `dataAttributeInfo` and whose selection would go to readers that no map names, and
     `allowGenerated`, which would let it select in another widget's results — no widget here publishes its results
-    as a data source yet.
+    as a data source yet.~~ *(Step 51. `allowGenerated` turned out to be about layers added at run time, not about
+    another widget's results: Portal's developer guide says users cannot select in output data sources.)*
 
     **The fifth-round repairs of steps 25 and 26 (ux review 20, 2026-12-22).** A number asked of the reader — by a
     Filter, a Query or a Select — is typed into a text field and read as the page's language writes numbers, by the
@@ -1450,8 +1451,9 @@ read in §4, and grows as each widget is built.
       chosen is said.
     - *Download* (`allowExport`): *Download the results (CSV)* writes up to 2,000 rows, with a byte-order mark so a
       spreadsheet reads the page's letters.
-    Not done: a result's own symbol on the map (`resultSymbol`), and the results as a data source other widgets
-    read (`outputDataSourceId`, read by 12 of 3,070 experiences).
+    ~~Not done: a result's own symbol on the map (`resultSymbol`), and the results as a data source other widgets
+    read (`outputDataSourceId`, read by 12 of 3,070 experiences).~~ *(Step 51: the output is built; `resultSymbol`
+    is in none of the corpus' 462 queries that a survey of 2026-12-24 read, so there is nothing to read.)*
 
     **Step 15, built 2026-12-22 — what a Near Me searches from, and how it lists.** 1,626 Near Me widgets in the
     survey (format §5.17). They are now read:
@@ -2075,6 +2077,47 @@ read in §4, and grows as each widget is built.
     exporting to a shapefile, a file geodatabase or KML, which needs the layer's `createReplica` — this server's is a
     sync replica, not an export.
 
+    **Step 51, built 2026-12-24 — widget outputs, and a Select with no map.** Two items of the step 49 list.
+
+    - *Outputs.* A Query's results (`outputDataSourceId`) and a Near Me layer's results (named
+      `<widget>_output_<analysisType>_<analysisId>`, as all 5,953 Near Me outputs of the corpus are) are now data
+      sources other widgets read. A table, a list or a chart reading an output reads the layer the producer searched,
+      under a source of its own, `xbo:<output>`, whose condition is the producer's last result: the query's own
+      condition, or its results' ids where a shape limits them; the ids of what a Near Me layer lists. A Query reading
+      an output searches only what the output holds. The survey of 2026-12-24 counted who reads outputs: Near Me's are
+      read by 101 texts, 41 lists, 25 images, 16 tables and 11 buttons; a Query's by 28 tables, 23 texts, 14 charts,
+      8 queries, 4 Filters and 4 lists.
+    - *Select with no map* (`useMap: false`, 35 of 962 Selects in the corpus). Its layers are the data sources
+      `dataAttributeInfo.dataSourceItems` names. Each is selected by its attributes, where it has an expression, and by
+      another layer's selection, where `spatialSelection` is on, as Portal's guide says both are offered with either
+      source. There are no drawing tools, as there is nothing to draw on. The selection goes to every table, list and
+      Feature Info reading the same layer. The widget is the map's Select, on a map of its own that is never shown, so
+      the two cannot drift apart.
+    - *`allowGenerated`*, Portal's *Allow selection of data generated at run time*: the developer guide says it is
+      for layers added at run time *"with widgets such as the Add Data widget"*, and that *"users cannot select
+      features from output data sources"*. The step 49 entry had read it as the second; it is the first. A layer that
+      Add Data brings from a service joins the list.
+    - *`resultSymbol`*: none of the 462 queries the survey read carries it, or any other symbol or highlight key, so
+      there is nothing to read and the item is closed.
+
+    INFERRED (aaaaaa): under `allowGenerated`, a layer Add Data brings from a service joins a Select with no map, and
+    one it reads from a file does not, because the Select asks the layer's service and a file's features are held only
+    in the page.
+    INFERRED (bbbbbb): an output holds nothing until its producer has run, so what reads it is empty, and it is emptied
+    again when the producer's results are cleared, because Portal's output data source is the producer's results and a
+    reader showing the whole layer before a search would show what nobody searched for.
+    INFERRED (cccccc): a Near Me layer's output is every feature it lists, nearest first, at most the thousand it asks
+    for, and a Query's limited by a shape is its first 10,000 results by id, the ceiling of step 50 (ttttt).
+    INFERRED (dddddd): a Select with no map asks a layer with the layer's own condition and its output's, if it reads
+    one, and not with other widgets' filters, because without a map there is no map's wiring to read them from.
+    INFERRED (eeeeee): a Filter on a layer also filters what reads an output of that layer, because the output's
+    records are that layer's.
+
+    **Not done:** the other widgets' outputs. A chart's statistics (5,594 outputs, read by 16 widgets), Search's
+    results (4,529, read by 11), a route (1,032), an elevation profile (461) and a track (278) are not a layer's
+    records, and none of them is read as one. A text's dynamic content, which most readers of outputs are, is not
+    built for any data source.
+
     **UX review 23, 2026-12-23, over steps 41–48.** Four reviewers covered pages and the page as a whole, windows and
     sections, the widget controller and cards, and scrolling pages, grids and accordions. Steps 41 to 46 came back
     to be reworked and 47 and 48 were accepted. What was changed:
@@ -2498,6 +2541,8 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (aaaaaa) to (eeeeee) (§5.35 step 51: run-time layers in a Select with no map, an output empty until its
+  producer runs, what an output holds, a Select with no map ignoring other filters, a Filter reaching an output).
 - INFERRED (ttttt) to (zzzzz) (§5.35 step 50: the ceiling of 10,000 records, a pop-up for a layer not on the map,
   Set filter on a map layer, a sheet sent again, `locate` as Set location, saving to My content, and the symbol of
   records shown), for the owner's confirmation.

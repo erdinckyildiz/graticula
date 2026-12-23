@@ -715,11 +715,15 @@
    * experience names a layer of a web map as `<web map's data source>-<operational layer id>` (format §5.2); a feature
    * layer item as its own data source with `itemId` and, perhaps, `layerId`. Null for what is neither.
    */
-  function layerSource(model, use) {
+  function layerSource(model, use, depth = 0) {
     const id = String((use && (use.mainDataSourceId || use.dataSourceId)) || "");
     if (!id) return null;
     const all = model.dataSources;
     const own = all[id];
+    // A Query's or a Near Me's output (step 51): the layer its producer searched, read under the producer's last result
+    // (`xbo:` sources, toDashboard). Another widget's output is not a layer's records and is not read as one.
+    const made = outputSources(model).get(id);
+    if (made) return depth < 4 ? layerSource(model, made.use, depth + 1) : null;
     if (own && own.type === "FEATURE_LAYER" && own.itemId) return { type: "itemDataSource", itemId: own.itemId, layerId: Number(own.layerId) || 0 };
     const rootId = (use && use.rootDataSourceId && all[use.rootDataSourceId]) ? use.rootDataSourceId
       : Object.keys(all).filter(k => id.startsWith(k + "-")).sort((a, b) => b.length - a.length)[0];
@@ -758,6 +762,87 @@
   const SELECTION_SOURCES = new Set(["common/table", "common/list", "common/chart"]);
 
   /** The operational layer id a data source use names in a web map (`<root>-<layer>`), or null. */
+  /**
+   * The outputs of the widgets that make them (ADR-361 §5.35 step 51, format §6.2): a Query's results
+   * (`outputDataSourceId`, 2,661 in the corpus) and a Near Me layer's (5,953), by output id, each with its producer and
+   * the layer it searched. Others are read only as the layer they came from: a chart's statistics (5,594), Search's
+   * results (4,529), a route, a profile or a track, none of them a set of a layer's records Studio has.
+   */
+  const OUTPUTS = new WeakMap();
+  function outputSources(model) {
+    if (!isObject(model) || !isObject(model.widgets)) return new Map();
+    if (OUTPUTS.has(model)) return OUTPUTS.get(model);
+    const out = new Map();
+    OUTPUTS.set(model, out);
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w)) continue;
+      const kind = kindOf(w.uri);
+      if (kind === "arcgis/query") for (const q of queryItems(w)) { if (q.output && q.use) out.set(q.output, { widgetId: id, kind, use: q.use, name: q.name }); }
+      else if (kind === "arcgis/near-me") for (const l of nearMeOptions({ ...w, id }).layers) { if (l.output && l.use) out.set(l.output, { widgetId: id, kind, use: l.use, name: l.label }); }
+    }
+    return out;
+  }
+
+  /** The widgets that read an output (step 51): what its records are, as their own. */
+  function outputReaders(model, outputId) {
+    const out = [];
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || !SELECTION_SOURCES.has(kindOf(w.uri))) continue;
+      const u = useOf(w);
+      if (u && String(u.mainDataSourceId || u.dataSourceId) === String(outputId)) out.push(id);
+    }
+    return out;
+  }
+
+  /** The output a data source use reads, if it reads one (step 51). */
+  function outputOf(model, use) {
+    const id = String((use && (use.mainDataSourceId || use.dataSourceId)) || "");
+    return id && outputSources(model).has(id) ? id : "";
+  }
+
+  /** One key for a layer however it is reached: a web map's layer, an item's, or an output of either. */
+  function sourceKey(src) { return src ? `${src.type}:${src.itemId}:${src.layerId}` : ""; }
+
+  /**
+   * The tables, lists and Feature Infos reading a layer, however they reach it (step 51): what a Select widget with no
+   * map shares its selection with.
+   */
+  function useReaders(model, use) {
+    const key = sourceKey(layerSource(model, use));
+    const out = [];
+    if (!key) return out;
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w)) continue;
+      const kind = kindOf(w.uri);
+      if (kind !== "common/table" && kind !== "common/list" && kind !== "arcgis/feature-info") continue;
+      if (sourceKey(layerSource(model, useOf(w))) === key) out.push(id);
+    }
+    return out;
+  }
+
+  /**
+   * A Select widget with no map (`useMap: false`, 35 of 962 in the corpus; format §5.4): its layers are the data sources
+   * its `dataAttributeInfo` names, each a source key, with the use it names. Null where it follows a map.
+   */
+  function selectData(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    if (c.useMap !== false) return null;
+    const d = isObject(c.dataAttributeInfo) ? c.dataAttributeInfo : {};
+    const items = [];
+    for (const item of Array.isArray(d.dataSourceItems) ? d.dataSourceItems : []) {
+      if (!isObject(item) || !isObject(item.useDataSource)) continue;
+      const key = sourceKey(layerSource(model, item.useDataSource));
+      if (key && !items.some(x => x.key === key)) items.push({ key, use: item.useDataSource });
+    }
+    return { items, generated: d.allowGenerated === true };
+  }
+
+  /** The key a Select widget knows a layer by: the map's layer id, or with no map the layer's source key. */
+  function selectKey(model, widget, use) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    return c.useMap === false ? sourceKey(layerSource(model, use)) || null : opLayerOf(model, use);
+  }
+
   function opLayerOf(model, use) {
     const s = layerSource(model, use);
     return s && s.type === "layerDataSource" ? String(s.layerId) : null;
@@ -1179,7 +1264,9 @@
         // and whether they may be downloaded (`allowExport`).
         expand: q.resultExpandByDefault === true ? true : q.resultExpandByDefault === false ? false : null,
         popupFields: /^PopupSetting$/.test(String(q.resultFieldsType || "")), multiple: /^Multiple$/.test(String(q.resultSelectMode || "")),
-        exportable: q.allowExport === true };
+        exportable: q.allowExport === true,
+        // The data source its results are, for other widgets to read (`outputDataSourceId`, step 51).
+        output: str(q.outputDataSourceId) };
     }).filter(Boolean);
   }
 
@@ -3320,7 +3407,11 @@
       const groupField = a.groupFeaturesEnabled === true ? fieldName(group.groupFeaturesByField) : "";
       const subField = groupField && a.subGroupFeaturesEnabled === true ? fieldName(sub.subGroupFeaturesByField) : "";
       const type = a.analysisType === "closest" ? "closest" : a.analysisType === "summary" ? "summary" : "proximity";
-      return { label: String(l.label || ""), use: l.useDataSource, type, summary: type === "summary" ? nearSummaryFields(a.summaryFields) : [],
+      // The data source a layer's results are, for other widgets to read (step 51): named after the widget, the
+      // analysis' kind and its id, as every one of the corpus' 5,953 Near Me outputs is.
+      const output = typeof a.analysisId === "string" && /^[\w-]+$/.test(a.analysisId) && widget && widget.id
+        ? `${widget.id}_output_${/^(closest|summary|proximity)$/.test(a.analysisType) ? a.analysisType : "proximity"}_${a.analysisId}` : "";
+      return { output, label: String(l.label || ""), use: l.useDataSource, type, summary: type === "summary" ? nearSummaryFields(a.summaryFields) : [],
         displayField: typeof a.displayField === "string" ? a.displayField : "", count: a.displayFeatureCount !== false,
         approx: a.includeApproxDistance === true || a.analysisType === "closest", open: a.expandOnOpen === true,
         byDistance: a.sortFeaturesByDistance !== false, highlight: a.highlightResultsOnMap !== false,
@@ -4078,14 +4169,16 @@
         const e = item.sqlExpression;
         const parts = Array.isArray(e.parts) ? e.parts : [];
         if (!parts.length && !(typeof e.sql === "string" && e.sql.trim())) continue;
-        const layer = opLayerOf(model, item.useDataSource);
+        const layer = selectKey(model, widget, item.useDataSource);
         if (!layer) continue;
         out.push({ layer: String(layer), hint: typeof item.sqlHint === "string" ? item.sqlHint : "", parts,
           join: String(e.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", sql: typeof e.sql === "string" ? e.sql.trim() : "",
           display: typeof e.displaySQL === "string" && e.displaySQL.trim() ? e.displaySQL.trim() : typeof e.sql === "string" ? e.sql.trim() : "", asks: askingClauses(parts) });
       }
     };
-    for (const v of Object.values(isObject(c.mapInfo) ? c.mapInfo : {})) if (isObject(v) && v.enableAttributeSelection === true) read(v.dataSourceItems);
+    // With no map (step 51), every layer the widget names is selected by its attributes: there is nothing else.
+    if (c.useMap === false) read(isObject(c.dataAttributeInfo) ? c.dataAttributeInfo.dataSourceItems : []);
+    else for (const v of Object.values(isObject(c.mapInfo) ? c.mapInfo : {})) if (isObject(v) && v.enableAttributeSelection === true) read(v.dataSourceItems);
     return out;
   }
 
@@ -4116,7 +4209,7 @@
     const c = isObject(widget && widget.config) ? widget.config : {};
     const sp = isObject(c.spatialSelection) ? c.spatialSelection : null;
     if (!sp || sp.enable !== true) return null;
-    const sources = (Array.isArray(sp.useDataSources) ? sp.useDataSources : []).map(u => (isObject(u) ? opLayerOf(model, { ...u, dataSourceId: u.mainDataSourceId || u.dataSourceId }) : null)).filter(Boolean);
+    const sources = (Array.isArray(sp.useDataSources) ? sp.useDataSources : []).map(u => (isObject(u) ? selectKey(model, widget, { ...u, dataSourceId: u.mainDataSourceId || u.dataSourceId }) : null)).filter(Boolean);
     const named = (Array.isArray(sp.relationships) ? sp.relationships : []).filter(r => SELECT_RELS[r]);
     const rels = (named.length ? Object.keys(SELECT_RELS).filter(r => named.includes(r)) : ["Intersects"]).map(key => ({ key, rel: SELECT_RELS[key] }));
     const b = isObject(sp.buffer) ? sp.buffer : {};
@@ -4320,6 +4413,14 @@
         if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
       }
+    }
+    // A widget's output (step 51): a source of its own, `xbo:<output>`, filtering what reads the output to the
+    // producer's last result. Nothing until it has one (presetFilters).
+    for (const [out, o] of outputSources(model)) {
+      const targets = outputReaders(model, out).map(r => ({ targetId: `${r}#main`, by: "whereClause" }));
+      const sid = `xbo:${out}`;
+      filters.set(sid, { widgetId: o.widgetId, targets });
+      if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: o.name || "", events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
     }
     for (const [id, w] of Object.entries(model.widgets)) {
       if (!isObject(w) || kindOf(w.uri) !== "common/filter") continue;
@@ -5401,7 +5502,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

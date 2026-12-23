@@ -8390,6 +8390,7 @@
 "This viewer is the SDK pointed at your own service, so it needs that library:": "Bu görüntüleyici, kendi servisinize yöneltilmiş SDK'dır, bu yüzden o kitaplığa ihtiyaç duyar:",
 "This viewer is the SDK pointed at your own service, so it needs that library: {0}. A script blocker, no network, or an air-gapped deployment all look like this. The console itself works without it — only the map needs it.": "Bu görüntüleyici, kendi servisinize yöneltilmiş SDK'dır, bu yüzden o kitaplığa ihtiyaç duyar: {0}. Betik engelleyici, ağ olmaması ya da internetten yalıtılmış bir kurulum aynı şekilde görünür. Konsolun kendisi onsuz çalışır — yalnızca harita ona ihtiyaç duyar.",
 "This week": "Bu hafta",
+"This widget has no layer to select from.": "Bu bileşende seçim yapılacak katman yok.",
 "This widget reads a map layer, but no map names it.": "Bu widget bir harita katmanı okuyor ama hiçbir harita onu adlandırmıyor.",
 "This widget reads no data.": "Bu pencere öğesi veri okumuyor.",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "Bu widget'ın verisi bir Arcade veri ifadesinden geliyor ve onu çalıştıran betik yüklenmedi. Sayfayı yeniden yükleyin.",

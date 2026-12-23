@@ -8170,6 +8170,7 @@
 "This viewer is the SDK pointed at your own service, so it needs that library:": "Dieser Viewer ist das SDK, angewendet auf Ihren eigenen Service, und braucht daher diese Bibliothek:",
 "This viewer is the SDK pointed at your own service, so it needs that library: {0}. A script blocker, no network, or an air-gapped deployment all look like this. The console itself works without it — only the map needs it.": "Dieser Viewer ist das SDK, gerichtet auf Ihren eigenen Service, und braucht daher diese Bibliothek: {0}. Ein Skriptblocker, fehlendes Netz oder eine abgeschottete Bereitstellung sehen alle so aus. Die Konsole selbst funktioniert ohne sie – nur die Karte braucht sie.",
 "This week": "Diese Woche",
+"This widget has no layer to select from.": "Dieses Widget hat keinen Layer zum Auswählen.",
 "This widget reads a map layer, but no map names it.": "Dieses Widget liest einen Karten-Layer, aber keine Karte nennt ihn.",
 "This widget reads no data.": "Dieses Widget liest keine Daten.",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "Die Daten dieses Widgets stammen aus einem Arcade-Datenausdruck, und das Skript, das ihn ausführt, wurde nicht geladen. Laden Sie die Seite neu.",

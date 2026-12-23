@@ -8390,6 +8390,7 @@
 "This viewer is the SDK pointed at your own service, so it needs that library:": "यह व्यूअर आपकी अपनी सेवा की ओर इंगित SDK है, इसलिए इसे वह लाइब्रेरी चाहिए:",
 "This viewer is the SDK pointed at your own service, so it needs that library: {0}. A script blocker, no network, or an air-gapped deployment all look like this. The console itself works without it — only the map needs it.": "यह व्यूअर आपकी अपनी सेवा की ओर इंगित SDK है, इसलिए इसे वह लाइब्रेरी चाहिए: {0}। स्क्रिप्ट ब्लॉकर, नेटवर्क न होना या एयर-गैप्ड डिप्लॉयमेंट — सब ऐसे ही दिखते हैं। कंसोल स्वयं इसके बिना काम करता है — केवल मानचित्र को इसकी ज़रूरत है।",
 "This week": "इस सप्ताह",
+"This widget has no layer to select from.": "इस विजेट में चुनने के लिए कोई परत नहीं है।",
 "This widget reads a map layer, but no map names it.": "यह विजेट एक मानचित्र लेयर पढ़ता है, पर कोई मानचित्र उसका नाम नहीं बताता।",
 "This widget reads no data.": "यह विजेट कोई डेटा नहीं पढ़ता।",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "इस विजेट का डेटा एक Arcade डेटा एक्सप्रेशन से आता है, और उसे चलाने वाली स्क्रिप्ट लोड नहीं हुई। पेज फिर से लोड करें।",

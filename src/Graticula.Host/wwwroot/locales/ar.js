@@ -8170,6 +8170,7 @@
 "This viewer is the SDK pointed at your own service, so it needs that library:": "هذا العارض هو SDK موجّهًا إلى خدمتك، لذا يحتاج إلى تلك المكتبة:",
 "This viewer is the SDK pointed at your own service, so it needs that library: {0}. A script blocker, no network, or an air-gapped deployment all look like this. The console itself works without it — only the map needs it.": "هذا العارض هو SDK موجّه إلى خدمتك أنت، لذا يحتاج إلى تلك المكتبة: {0}. مانع النصوص البرمجية، أو غياب الشبكة، أو نشر معزول عن الشبكة، كلها تبدو هكذا. وحدة التحكم نفسها تعمل دونها — الخريطة وحدها تحتاجها.",
 "This week": "هذا الأسبوع",
+"This widget has no layer to select from.": "لا توجد في هذه الأداة طبقة للتحديد منها.",
 "This widget reads a map layer, but no map names it.": "يقرأ عنصر الواجهة هذا طبقة خريطة، لكن لا توجد خريطة تذكرها.",
 "This widget reads no data.": "لا تقرأ هذه الأداة أي بيانات.",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "تأتي بيانات عنصر الواجهة هذا من تعبير بيانات Arcade، ولم يُحمَّل البرنامج النصي الذي يشغّله. أعد تحميل الصفحة.",

@@ -2731,12 +2731,23 @@
       // An empty distance searches inside the shape only, and says so (ux review 3 of step 10).
       const bufNow = form.querySelector(".xbQBuf");
       if (bufNow && geo.geometry && !bufNow.closest(".xbQShape").hidden && bufNow.value.trim() === "" && shapeSays) shapeSays.textContent = t("No distance: searching inside the shape only.");
-      where = def ? `${def} AND (${sql})` : sql;
+      where = joinWhere(layer.definitionExpression || "", outputWhere(q.use), sql);
       page = 0;
       try {
         const count = await Dash.api(`${layer.url}/query`, { f: "json", where, returnCountOnly: true, ...geo });
         total = Number(count.count) || 0;
         await run();
+        // Its results are its output (step 51): by the condition, or where a shape limits them by their ids.
+        if (q.output && X.outputReaders(state.model, q.output).length) {
+          let outWhere = where;
+          if (geo && geo.geometry) {
+            try {
+              const ids = await Dash.api(`${layer.url}/query`, { f: "json", where, returnIdsOnly: true, ...geo });
+              outWhere = idsWhere(ids.objectIdFieldName || idField, (ids.objectIds || []).slice(0, 10000));
+            } catch { outWhere = "1=0"; }
+          }
+          await publishOutput(q.output, outWhere);
+        }
         // The results' own message: zoom or pan the maps to what was found.
         const found = shown.map(ft => ft.geometry).filter(Boolean);
         if (msgs.set && found.length && (msgs.set.zoom || msgs.set.pan)) {
@@ -2849,7 +2860,25 @@
       if (geometries.length) src.addFeatures(ctx.geometriesToExtent(geometries).features);
     }
   }
-  const clearQueried = q => { outline(q, []); chooseQueried(q, [], "", null); };
+  const clearQueried = q => { outline(q, []); chooseQueried(q, [], "", null); publishOutput(q.output, ""); };
+
+  /**
+   * A producer's last result as its output (ADR-361 §5.35 step 51): what the widgets reading the output show, as a
+   * condition on the layer it came from; nothing (`1=0`) when it has none. Only where something reads it.
+   */
+  async function publishOutput(out, where) {
+    if (!out || !X.outputReaders(state.model, out).length) return;
+    await Dash.select(`xbo:${out}`, { where: where || "1=0" }, [], { quiet: true, act: false });
+  }
+  /** The records of a list of ids, as a condition. */
+  const idsWhere = (idField, ids) => (ids.length ? `${idField} IN (${ids.map(v => (typeof v === "number" || /^-?\d+$/.test(String(v)) ? String(v) : `'${String(v).replace(/'/g, "''")}'`)).join(",")})` : "1=0");
+  /** What an output holds now, as a condition on its layer; "" where the use reads no output (step 51). */
+  const outputWhere = use => {
+    const out = X.outputOf(state.model, use);
+    if (!out) return "";
+    const sel = Dash.state.selections[`xbo:${out}`];
+    return (sel && sel.where) || "1=0";
+  };
 
   /**
    * The results chosen in a query, as the selection of its layer: outlined apart from the rest on the query's maps, and
@@ -2904,6 +2933,8 @@
         if (where) Dash.state.selections[s.id] = { where };
       }
     }
+    // A Query's or a Near Me's output holds nothing until its producer runs (step 51): what reads it is empty.
+    for (const out of X.outputSources(state.model).keys()) if (X.outputReaders(state.model, out).length) Dash.state.selections[`xbo:${out}`] = { where: "1=0" };
     // A Date Filter's opening days filter from the start, on Apply or not: Apply waits for the reader's own changes.
     for (const w of Object.values(state.model.widgets)) {
       if (!w || X.kindOf(w.uri) !== "common/date-filter") continue;
@@ -2982,6 +3013,8 @@
    */
   DRAW["common/select"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    const data = X.selectData(state.model, w);
+    if (data) return selectNoMap(w, frame, data);
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/select");
     const label = D.stripTags(w.label || "") || t("Select");
     const wrap = document.createElement("div");
@@ -3909,7 +3942,7 @@
       says.after(daBtn);
     }
     const view = ctx.map.getView();
-    const reset = () => { src.clear(); results.replaceChildren(); clear.hidden = true; found = []; layerAt = []; };
+    const reset = () => { src.clear(); results.replaceChildren(); clear.hidden = true; found = []; layerAt = []; for (const l of layers) publishOutput(l.output, ""); };
     const search = async where => {
       const dist = distanceIn();
       // Around a point, a distance is needed; around a line or an area, none means what it touches.
@@ -4036,6 +4069,11 @@
         }
         found[li] = rows;
         layerAt[li] = await Dash.layerFor(X.layerSource(state.model, l.use));
+        // What the layer lists is its output (step 51).
+        if (l.output) {
+          const idField = (layerAt[li].info || {}).objectIdField || "OBJECTID";
+          publishOutput(l.output, idsWhere(idField, rows.map(r => recordId(r.attributes, idField)).filter(v => v !== null && v !== undefined && v !== "")));
+        }
         total += rows.length;
         counts.push([l.label, rows.length]);
         if (l.highlight && ESRI_JSON) for (const r of rows) if (r.geometry) {
@@ -5575,6 +5613,7 @@
       ctx.map.addLayer(layer);
       const id = `added-${++added}`;
       ctx.layers.set(id, { op: { id, title }, layer, info: extra.info || null, url: extra.url || null, added: true, features: source });
+      document.dispatchEvent(new CustomEvent("xb:layer-added", { detail: ctx.layers.get(id) }));
       const li = document.createElement("li");
       li.dataset.added = id;
       if (extra.key) onMap.set(extra.key, { li, from: extra.from || null });
@@ -8077,6 +8116,53 @@
     return { geometry: JSON.stringify(esri), geometryType: type, inSR: String(id) };
   }
 
+  /**
+   * A Select widget with no map (`useMap: false`, ADR-361 §5.35 step 51): the layers it names, selected by their
+   * attributes and by another's selection, shared with every table, list and Feature Info reading the same layer.
+   * There is nothing to draw on, so there are no drawing tools (format §5.4). The selection tool is the map's, on a
+   * map of its own that is never shown; what a layer holds is what its output holds, where it reads one. Where the
+   * widget allows generated data, a layer Add Data brings from a service joins the list (INFERRED (aaaaaa)).
+   */
+  function selectNoMap(w, frame, data) {
+    const label = D.stripTags(w.label || "") || t("Select");
+    const wrap = document.createElement("div");
+    wrap.className = "xbSelect xbSelectNoMap";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    wrap.innerHTML = `<div class="xbSelectTools"><button type="button" class="xbSelectView" hidden></button>
+        <button type="button" class="xbSelectClear" disabled>${h(t("Clear selection"))}</button></div>
+      <ul class="xbSelectLayers"><li>${h(t("Loading the layer…"))}</li></ul>
+      <p class="xbSelectSays" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    (async () => {
+      const held = [];
+      for (const it of data.items) {
+        try {
+          const layer = await Dash.layerFor(X.layerSource(state.model, it.use));
+          const ds = state.model.dataSources[it.use.mainDataSourceId || it.use.dataSourceId] || {};
+          const use = it.use;
+          held.push({ use, url: layer.url, info: layer.info || {}, source: true,
+            op: { id: it.key, title: D.stripTags(ds.label || "") || layer.title || (layer.info || {}).name || "", popupInfo: layer.popupInfo,
+              // Read when asked: what an output holds changes as its producer runs.
+              layerDefinition: { get definitionExpression() { return joinWhere(layer.definitionExpression || "", outputWhere(use)); } } } });
+        } catch { /* a layer that cannot be read is left out, as the map leaves out one it cannot draw */ }
+      }
+      const target = document.createElement("div");
+      const map = new ol.Map({ target, layers: [], controls: [], interactions: [], view: new ol.View({ center: [0, 0], zoom: 1 }) });
+      const ctx = { map, layers: new Map(held.map(l => [l.op.id, l])), widget: { id: `xbsel:${w.id}`, raw: {} }, claimed: false,
+        readersOf: l => (l.use ? X.useReaders(state.model, l.use) : []) };
+      if (!held.length) { wrap.querySelector(".xbSelectLayers").innerHTML = `<li>${h(t("This widget has no layer to select from."))}</li>`; return; }
+      selectTool(w, ctx, wrap);
+      // Generated data (`allowGenerated`): a layer added while the experience is open, from a service.
+      if (data.generated) document.addEventListener("xb:layer-added", e => {
+        const l = e.detail;
+        if (!wrap.isConnected || !l || !l.url || !l.info || !ctx.xbGrow) return;
+        l.source = true;
+        ctx.xbGrow(l);
+      });
+    })();
+  }
+
   /** The Select widget's tools on one drawn map. */
   function selectTool(w, ctx, wrap) {
     const o = X.selectOptions(state.model, w);
@@ -8104,6 +8190,8 @@
       clearBtn.disabled = ![...chosen.values()].some(a => a.length);
     };
     draw();
+    // A layer joining later, from a widget that adds data (step 51, Select with no map).
+    ctx.xbGrow = l => { if (layers.includes(l)) return; layers.push(l); draw(); if (typeof drawBy === "function") drawBy(); };
     // Data actions on what is selected, a group a layer (ADR-361 §5.35 step 50).
     if (!EDITING() && X.dataActionsOf(state.model, w)) {
       const daBtn = actionsButton(w.id, w, async () => layers.filter(l => (chosen.get(l.op.id) || []).length).map(l => ({
@@ -8190,7 +8278,7 @@
     /** Hands a layer's selection to every table and list reading it, as its own (format §5.4). */
     const share = async (l, ids, geometries, idField = l.info.objectIdField || "OBJECTID") => {
       picked.set(bareUrl(l.url), { ids: ids.slice(), geometries: geometries.slice() });
-      for (const id of X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
+      for (const id of ctx.readersOf ? ctx.readersOf(l) : X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
         readers.add(id);
         await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true, act: false });
       }
