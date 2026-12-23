@@ -709,6 +709,17 @@ public sealed class PostGisFeatureSource
                     + $"and st_dwithin({column}::geography, {filter}::geography, @distance)";
             }
 
+            if (Graticula.Features.EngineRelations.IsWebMercator(_layer.Srid))
+            {
+                // <b>On the ellipsoid, for a layer in Web Mercator — D-653, ADR-364, owner decision 2026-12-23.</b> Web
+                // Mercator's metres are metres only at the equator (a 3.5 km search around Ankara reached 2.7 km), so
+                // the comparison is made in `geography`, as for a layer in degrees. The box in front of it keeps the
+                // index: the filter widened by the distance stretched by the furthest latitude the box reaches, which
+                // Mercator stretches every direction by alike. Edges are geodesics, as the engine path reads them.
+                return $"{column} && {MercatorWidening(filter)} "
+                    + $"and st_dwithin(st_transform({column}, 4326)::geography, st_transform({filter}, 4326)::geography, @distance)";
+            }
+
             return $"st_dwithin({column}, {filter}, @distance)";
         }
 
@@ -747,6 +758,24 @@ public sealed class PostGisFeatureSource
 
         return $"st_expand({filter}, {DegreesOfLatitude} / greatest(cos(radians(least(89.9, "
             + $"greatest(abs(st_ymin({filter})), abs(st_ymax({filter}))) + {DegreesOfLatitude}))), 0.001))";
+    }
+
+    /// <summary>
+    /// A filter in Web Mercator widened by <c>@distance</c> metres on the ellipsoid, never narrower than the circle (D-653).
+    /// </summary>
+    /// <remarks>
+    /// The filter is first cut along its geodesic edges every 10 km and moved back into Mercator, so the box holds an
+    /// edge's bow toward the pole — the edges `geography` measures to. The distance is then stretched by Mercator's scale
+    /// at the furthest latitude the box reaches, one over its cosine, which stretches every direction alike. Near a pole
+    /// the cosine goes to nothing and the box to the whole square.
+    /// </remarks>
+    private static string MercatorWidening(string filter)
+    {
+        string bowed = $"st_transform(st_segmentize(st_transform({filter}, 4326)::geography, 10000)::geometry, 3857)";
+        string furthest = $"least(89.9, degrees(atan(sinh(greatest(abs(st_ymin({bowed})), abs(st_ymax({bowed}))) / 6378137.0))) "
+            + "+ @distance / 110574.0)";
+
+        return $"st_expand({bowed}, @distance / greatest(cos(radians({furthest})), 0.001))";
     }
 
     /// <summary>The order, then the window.</summary>

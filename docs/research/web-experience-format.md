@@ -52,6 +52,12 @@ A page holds **one layout per screen size**. A size with no entry uses another's
 `mode` is `FIT_WINDOW` or a scrolling mode; `header` turns the app's header on for the page.
 
 `header` and `footer` at the top level have the same per-size `layout`, a per-size `height` and a `backgroundColor`.
+In the widened survey (3,000 items) a header is in 2,119 and a footer in 1,324. Their layouts are `FIXED` in all but 56;
+`height` is a number of pixels (`75` the most common, in 714 headers and 518 footers) or a string such as `"50px"`.
+`backgroundColor` is in 1,314 headers and 709 footers, `textColor` in 114 and 41, and a header's `sticky` in 200. A page
+says `header: true` in 3,970, `false` in 2,865 and nothing in 1,687; `footer: true` in 1,758, `false` in 3,690 and
+nothing in 3,074. Studio shows the header unless a page says `false`, and the footer only when it says `true`; one
+header and one footer serve every page (ADR-361 §5.35 step 4).
 
 `pageStructure` orders the pages, a list of one-key objects whose value lists the pages under it
 (`[{ "page_2": [] }, { "page_1": [] }]`); the page with `isDefault` is the one the experience opens on. A link to a page
@@ -187,6 +193,13 @@ widget that holds others — a layout widget, a map, a list, a sidebar — names
 | `common/list` | 27 | `cardConfigs` (`DEFAULT`/`HOVER`/`SELECTED`, each with a per-size `cardSize`), `layoutType`, `direction`, `itemsPerPage`, `pageStyle`, `sorts`, `filters`, `searchFields`; a card's content is a layout of widgets bound to the record |
 | `common/chart` | 57 | `template` (`pie` …) and `webChart`: a `dataSource.query` with `groupByFieldsForStatistics` and `outStatistics`, and `series[]` of `pieSeries` / `barSeries` / `lineSeries` with `x`, `y`, symbols and labels. The same series vocabulary Studio's dashboard runtime already draws (ADR-320). Its `useDataSources[0].fields` lists the fields it reads (`["status", "OBJECTID"]` on QA item `accd12d4…`) |
 
+**The map's pop-up and selection** *(read 2026-12-22 from the 10,138 maps of the widened survey)*. `disablePopUp` is
+in 2,472 — `true` in 1,586 — and turns the map's pop-ups off. `showPopupUponSelection` (2,316: `true` 996) opens a
+record's pop-up when it is selected in another widget. `popupDockPosition` (2,032: empty 908, `auto` 369, a corner in
+the rest) docks the pop-up; `selectionHighlightColor` (1,227) and `selectionHighlightHaloColor` (936) colour what is
+selected — `rgba(0,255,255,0)`, transparent, in 326 and 205, `#00FFFF` in 107 and 98. A map's `toolConfig` also
+carries `canSelect` and `canSelectState` (true in 340 each), the selection tool, which is §5.12's Select.
+
 ### 5.2 Data sources
 
 ```json
@@ -201,32 +214,65 @@ chart's statistics — declares it in `outputDataSources` and at the top level a
 
 ### 5.3 Filter (`common/filter`)
 
-Every Filter widget read — in the templates and in the nine QA items — had **no filter in it**, so what follows is in
-two parts. *Observed*, the widget's defaults:
+*Rewritten 2026-12-22.* Until then every Filter widget read — in the templates and in the nine QA items — had no filter
+in it, and the item shape below was INFERRED (ADR-361 (n)). The public survey widened on 2026-12-21 to 10,002 items has
+**7,976 Filter widgets, 7,782 of them with filters, 21,723 filters in all**, and the shape is now observed. Counts are of
+widgets, or of filters where a line says so.
 
 ```json
-{ "logicalOperator": "AND", "filterItems": [], "arrangeType": "BLOCK", "triggerType": "TOGGLE",
-  "omitInternalStyle": false, "resetAll": false, "turnOffAll": false, "groupByLayer": false, "custom": false }
+{ "logicalOperator": "AND", "filterItems": [ … ], "arrangeType": "BLOCK", "triggerType": "TOGGLE",
+  "omitInternalStyle": false, "resetAll": false, "turnOffAll": false, "groupByLayer": false, "custom": false, "wrap": false }
 ```
 
-*INFERRED* (ADR-361 (n)), a filter item, as Studio writes and reads it. The expression's shape is the one ArcGIS's
-public API reference gives for an SQL expression (`logicalOperator`, `parts`, `sql`, `displaySQL`); the operator names
-are its public clause-operator names. Nothing here was read from an item:
+- `logicalOperator`: `AND` 6,481, `OR` 1,495. It joins the filters that are on, on one layer.
+- `triggerType`: `TOGGLE` 6,530, `BUTTON` 1,444. `arrangeType`: `BLOCK` 5,336, `INLINE` 1,896, `POPPER` 742.
+- `resetAll` is true in 1,580, `turnOffAll` in 334, `wrap` in 940, `omitInternalStyle` in 2,611.
+
+A filter (`filterItems[]`), written by hand in the survey's shape — no value is copied from an item:
 
 ```jsonc
-{ "name": "Parks",
-  "useDataSource": { "dataSourceId": "dataSource_1-op1", "mainDataSourceId": "dataSource_1-op1", "rootDataSourceId": "dataSource_1" },
+{ "type": "SINGLE",                                   // or "GROUP" (2,740 filters)
+  "name": "Parks", "icon": { … },
+  "useDataSources": [{ "dataSourceId": "dataSource_1-op1", "mainDataSourceId": "dataSource_1-op1", "rootDataSourceId": "dataSource_1", "fields": ["kind"] }],
   "sqlExprObj": { "logicalOperator": "AND",
                   "parts": [{ "type": "SINGLE", "jimuFieldName": "kind", "operator": "STRING_OPERATOR_IS",
-                              "valueOptions": { "sourceType": "USER_INPUT", "inputEditor": "TEXT_BOX", "value": [{ "value": "park", "label": "park" }] } }],
-                  "sql": "kind = 'park'", "displaySQL": "kind = 'park'" },
+                              "valueOptions": { "isValid": true, "sourceType": "USER_INPUT", "inputEditor": "SIMPLE_SELECT", "value": [{ "value": "park", "label": "park" }] },
+                              "displayType": "NONE", "askForValueOptions": null, "displayLabel": null, "caseSensitive": false }],
+                  "sql": "((LOWER(kind) = 'park'))", "displaySQL": "(kind = 'park')" },
   "autoApplyWhenWidgetOpen": false, "collapseFilterExprs": false }
 ```
 
-Studio's runtime reads `name`, the layer (`useDataSource`, else the first of `useDataSources`), `sqlExprObj.sql` and
-`autoApplyWhenWidgetOpen`, and joins the filters that are on for one layer by `logicalOperator`. It does not read
-`parts`, so a filter made in Portal's builder works here as long as its `sql` is there; the builder shows `parts` only
-when there is one clause of a name it writes, and otherwise keeps the expression as it came.
+- The layer: `useDataSources` in 20,787 filters, `useDataSource` (one object) in 934. A `SINGLE` filter names one
+  layer; a group names each of its layers.
+- `parts`: none in 3,105 filters, one in 16,506, two in 1,179, three or more in 933. A part of `type: "SET"` holds
+  parts of its own and its own `logicalOperator`, as in a Query (§5.14).
+- **Asking.** 10,254 clauses in 6,855 filters ask the reader (`displayType: USE_ASK_FOR_VALUE`), with
+  `askForValueOptions` (`label`, `hint`, `display`, `cascade`) as in a Query. The asking clauses' operators, by count:
+  text *is* 5,517, *is any of* 2,443, *contains* 987; number *is* 603, *is between* 451, *is any of* 343, *is at least*
+  333; date *is between* 267.
+- **`sql`.** Empty or missing in 9,019 filters: the groups, which have no `sqlExprObj`, most of those that ask, and those
+  with no clause. Where a filter both asks and has clauses that do not,
+  `sql` holds the clauses that do not (1,078), as in a Query. Text compared without case is written `LOWER(field) =
+  'value'` (1,772). **A day relative to today is frozen in `sql`**: *is on Today* is written as the day the item was
+  saved, so the stored SQL of such a filter is stale and Studio makes its SQL from the parts instead.
+- **Stored values** (`valueOptions.value`), by operator: a list of `{ value, label }`; two for *between*; for *in the
+  last* or *next*, one whose `value` is the amount and `label` the unit (`DAY` 42, `YEAR` 15, `WEEK` 13, `HOUR` 7,
+  `MONTH` 3, `MINUTE` 1); a picked day as milliseconds (the author's midnight) or as `TODAY` (299), `YESTERDAY` (22),
+  `TOMORROW` (4); *is in* takes `THIS_YEAR`. None for *is blank* and *is not blank*.
+- **Operators** in the filters, the commonest: `STRING_OPERATOR_IS` 10,814, `STRING_OPERATOR_CONTAINS` 2,592,
+  `NUMBER_OPERATOR_IS` 2,585, `STRING_OPERATOR_IS_ANY_OF` 2,416, `NUMBER_OPERATOR_IS_BETWEEN` 752, then
+  `NUMBER_OPERATOR_IS_AT_LEAST`, `_IS_GREATER_THAN`, `DATE_OPERATOR_IS_BETWEEN`, `NUMBER_OPERATOR_IS_ANY_OF`,
+  `STRING_OPERATOR_IS_NOT`, `STRING_OPERATOR_IS_NOT_BLANK` and some forty more, including `DATE_ONLY_*` and
+  `TIME_ONLY_*` for date-only and time-only fields.
+- **A group** (`type: "GROUP"`) has no `sqlExprObj` but `sqlExprObjForGroup`, one entry a layer —
+  `{ dataSourceId, fieldList, logicalOperator, clause }` — and the clause is on the first entry only (2,732 of 2,740);
+  each other entry names the field the same clause is asked of on its layer. 1,212 group clauses ask.
+
+Studio's runtime reads `name`, the layers, `autoApplyWhenWidgetOpen`, a group's clause and fields, and the clauses: a
+stored SQL that asks nothing and names no relative day is used as it is; otherwise the SQL is made from the parts as of
+the reader's now, and an asking clause from the reader's answer (ADR-361 §5.35 step 11). It draws `TOGGLE` as switches,
+`BUTTON` as buttons that stay pressed, `INLINE` side by side and `POPPER` as a button for each filter that opens it (step 23), and adds Reset and Turn all off
+where the widget asks for them. Studio's builder writes `type: "SINGLE"`, `useDataSources` and one clause.
 
 ### 5.4 Select (`common/select`)
 
@@ -239,9 +285,18 @@ Observed in the templates (`useMapWidgetIds` names the map it selects on; `useDa
                         "buffer": { "enable": false, "distance": 0, "unit": "Meters" } } }
 ```
 
-`mapInfo` was empty in every one read, so what it holds when an author limits the selectable layers is not known;
-Studio takes an empty one as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds` and
-`partiallyWithin` (a feature touching the rectangle is selected) and keeps the rest as it came.
+~~`mapInfo` was empty in every one read, so what it holds when an author limits the selectable layers is not known;~~
+`mapInfo` was empty in every template read. **Read again 2026-12-22 from the public survey's 530 Select widgets:** it is
+filled in 410, keyed by the map's data source id, with `dataSourceItems` naming each selectable layer by its
+`useDataSource` and, in 25, `syncWithMap: true`, which makes every layer of the map selectable. `interactiveTools.tools`
+names all five tools — `rectangle`, `polygon`, `circle`, `polyline`, `point` — in 269 and the rectangle alone in 141;
+`partiallyWithin` is true in 525. `dataAttributeInfo` carries an expression in 8, and `spatialSelection.enable` is
+true in 119 (75 different). Those 75 name the layers whose selection is the shapes in `useDataSources` (their
+`selection` view; none in 7), offer `relationships` — `Intersects` 70, `Contains` 30, `Within` 24, `Touches` 22,
+`Overlaps` 19, `EnvelopeIntersects` 18, `Crosses` 17, `IndexIntersects` 13 — and turn `buffer` on in 59, in `Feet` 41,
+`Meters` 30 and `Miles` 4.
+Studio takes an empty `mapInfo` as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds`,
+`interactiveTools` and `mapInfo` (ADR-361 §5.35 step 8) and `spatialSelection` (step 24), and keeps the rest as it came.
 
 ### 5.5 Menu (`common/menu`)
 
@@ -352,6 +407,26 @@ those clauses alone (`displaySQL` shows the asking ones as `?`). Operators seen:
 `MULTIPLE_PREDEFINED_SELECTOR` 1 (their `value` the list, `{ value, label }`). `resultTitleExpression` names fields
 in braces (`{Survey_Township}`), and is absent in 214.
 
+**Read again 2026-12-22 from the 10,002 items: 1,203 Query widgets, 2,879 queries.** `sortOptions` is filled in 790, each
+`{ jimuFieldName, order: "ASC" | "DESC" }` (one field in 635, up to six). `useSpatialFilter` is written in 955 and true in
+79. `spatialFilterTypes` holds `InteractiveDrawMode` (372 alone, 70 with `CurrentMapExtent`), `CurrentMapExtent` alone
+(42) and `ReturnAllFeatures` (1). `spatialInteractiveCreateToolTypes` names `Point`, `Polyline`, `Polygon`, `Rectangle`
+and `Circle`, and is absent in 48 of the 79. `spatialInteractiveEnableBuffer` is true in 397, with
+`spatialInteractiveBufferDistance` and `spatialInteractiveBufferUnit` (`Miles`, `Kilometers`, `Meters`, `Feet`).
+`spatialRelations` is rare: `intersects`, `Intersect` or `within`. `arrangeType` is `BLOCK` in 1,152, `POPPER` in 26 and
+`INLINE` in 25. `outputDataSourceId` is in every query, and another widget reads it in 23 items, a text, button, chart,
+table or list.
+
+Read again on 2026-12-21 over 3,002 public items, for the editors of a date clause that asks: `IS_BETWEEN` with
+`DOUBLE_DATE_PICKER` 239 (`DOUBLE_DATE_TIME_PICKER` 5); `IS_ON` with `DATE_PICKER` 43 (`SIMPLE_SELECT`/`UNIQUE` 6,
+`DATE_TIME_PICKER` 4); `IS_ON_OR_AFTER` 31 and `IS_ON_OR_BEFORE` 22 with `DATE_PICKER`; `IS_AFTER` 15 and `IS_BEFORE` 8
+with `DATE_PICKER`; `IS_IN_THE_LAST` 29 with `NUMBER_LIST_SELECTOR`. A query's result is written as a data source of its
+own, as Portal's builder wrote it for an item made on the QA portal: the widget's `outputDataSources` lists
+`<widgetId>_output_<configId>` for each query, and `dataSources` holds each as
+`{ id, label: "<layer> result", type: "FEATURE_LAYER", url, originDataSources: [the queried use], isOutputFromWidget: true, sourceLabel }`;
+the widget's `useDataSources` are the layers it queries. Studio's builder (ADR-361 §5.35) writes one asking clause a
+query, with the editors above.
+
 ### 5.15 Print (`common/print`)
 
 Five in the templates and samples, three distinct configurations; it follows a map by `useMapWidgetIds` (two) and
@@ -367,6 +442,17 @@ elementOverrides }, enable… }`; the layouts named were the eight paper sizes `
 in `Landscape` and `Portrait`, and `MAP_ONLY`. `formatList` (one widget) listed `pdf`, `png32`, `png8`, `jpg`, `gif`,
 `eps`, `svg`, `svgz`, `aix` and `tiff`; `defaultFormat` was `pdf`.
 
+*Added 2026-12-22, from the survey of 10,002 items:* 3,791 Print widgets with 25,728 templates. A template's
+`overrideCommonSetting` is false in 24,443, and then `commonSetting`'s values stand for it; it is true in 1,268. What the
+`enable…` switches offer the reader, counted over the templates: custom text elements 25,666, map size 25,635, title
+25,620, quality 25,550, map print extents 25,546, feature attribution 25,275, output spatial reference 24,279, legend
+24,222, author 23,226, copyright 21,199, north arrow 19,893, scale bar unit 18,215. The values they start with:
+`legendEnabled` (true in 25,666 — the public API's `TemplateOptions` name), `layoutOptions.authorText` and
+`copyrightText` (filled in 1,529 and 1,756), `layoutOptions.scalebarUnit` (`Miles` 16,844, `Kilometers` 703, `Meters`
+518, `Feet` 440), `exportOptions.dpi` (96 in 25,257, then 150, 300, 250, 200, 100) with `width` and `height` for the map
+alone (3,164), `printExtentType` (`CURRENT MAP EXTENT` 25,093, `SET MAP SCALE` 389, `CURRENT MAP SCALE` 206) with
+`outScale`, and `wkid` (102100 in 13,520, missing in 11,993, then local references such as 2193 and 2177).
+
 ### 5.16 Draw (`arcgis/draw`)
 
 Twelve in the templates and samples, three distinct configurations, each following a map. The config is
@@ -375,6 +461,20 @@ measurementsInfo, measurementsUnitsInfos, drawOptions?, isDisplayCanvasLayer?, l
 listed `point`, `polyline`, `polygon`, `rectangle` and `circle` in all three and `text` in one.
 `measurementsInfo` is `{ enableMeasurements, decimalPlaces: { point, line, area }, fontsColor, fontsSize, haloColor,
 haloSize }`; `drawOptions` (one) carries the sketch's tooltip, snapping, grid, guide and import/export switches.
+
+*Survey of 2026-12-22* (the 10,002 public items): 2,156 Draw widgets, every one `drawMode: continuous`.
+`drawingTools` lists six tools in 978 (the five shapes and `text`), five in 800 and eight in 273; `text` is in 1,323,
+`freehandPolyline` in 293 and `freehandPolygon` in 303. `arrangement` is `Panel` in 1,594 and `Toolbar` in 562.
+`measurementsInfo.enableMeasurements` is true in 1,138. `decimalPlaces` is `{ point: 5, line: 3, area: 3 }` in 1,806,
+`{ 2, 2, 2 }` in 118 and other values in the rest; the label is black, 12 px, with a 2 px white halo in 1,964.
+`measurementsUnitsInfos` is a list of `{ type: Point | Polyline | Polygon, value, label, note, activated }` — the
+switch spelled `actived` in 4,452 entries, `activated` in 2,769 and both in 468. The values are `dd` and `dms` for a
+point; `meters`, `kilometers`, `feet`, `yards`, `miles` and `nautical-miles` for a line; `square-meters`,
+`square-kilometers`, `hectares`, `acres`, `square-feet`, `square-yards` and `square-miles` for an area. 1,562
+widgets switch none on. `drawOptions` (995) holds `snappingMode` (`Flexible` 915, `Prescriptive` 80), the sketch's
+`tooltipEnabled`, `gridEnabled`, `geometryGuidesEnabled`, `featureToFeatureEnabled` and `segmentLabelEnabled` with a
+`default…` twin of each, `defaultSnappingLayers`, and `enableExport` (130 true) and `enableImport` (82 true).
+`drawingElevationMode3D` is `on-the-ground` in 2,117; `layerListMode` is `hide` in 1,444 and `show` in 352.
 
 ### 5.17 Near Me (`arcgis/near-me`)
 
@@ -391,6 +491,18 @@ haloSize }`; `drawOptions` (one) carries the sketch's tooltip, snapping, grid, g
 theme variable), `fieldsToExport` and `returnIntersectedPolygons`; beside it `displayAllLayersResult`,
 `onlyShowLayersResult`, `showDistFromInputLocation` and `saveFeatures` (enabled in none). `generalSettings`:
 `noResultsFoundText`, `promptTextMessage`, `highlightColor`, `keepResultsWhenClosed` and `noResultMsgStyleSettings`.
+
+*Survey of 2026-12-22* (the 10,002 public items): 1,626 Near Me widgets. `sketchTools.showPolyline` is true in 906 and
+`showPolygon` in 975; `showInputAddress` is true in 1,468; `activeToolWhenWidgetOpens` is `point` in 322. In the
+analyses, `sortFeaturesByDistance` is false in 624, each naming `sortFeatures: { sortFeaturesByField,
+sortFeaturesOrder }` (`ASC` or `DESC`). `groupFeaturesEnabled` is true in 320, with `groupFeatures:
+{ groupFeaturesByField, groupFeaturesOrder, sortGroupsByCount, noValueGroupLabel }`; 31 add `subGroupFeaturesEnabled`
+and `subGroupFeatures` of the same shape (`subGroupFeaturesByField`, `subGroupFeaturesOrder`,
+`sortSubGroupsByCount`). `analysisType` is `summary` in 245, beside `proximity` and `closest`. A summary's `summaryFields` are each a `fieldLabel`, a
+`fieldColor` and a `summaryFieldInfo` of `parts` — in all 36 of the survey's (26 distinct analyses, 10 with none)
+`FUNCTION`, `(`, `FIELD`, `)`, the function `SUM` (22) or `COUNT` (14), and in one a `+` and a `STRING` after it —
+with an optional `numberFormat` (`useGrouping`, `notation`, `minimumFractionDigits`, `maximumFractionDigits`, in
+one). `displayFeatureCount` is beside them in 13. Read 2026-12-22 for ADR-361 §5.35 step 22.
 
 ### 5.18 Swipe (`arcgis/swipe`)
 
@@ -446,6 +558,15 @@ lists where a stop is looked up: `dataConfig[]` entries, each a geocoder (`searc
 `searchFields`, `displayFields`, `searchExact`, `searchInCurrentMapExtent`). `unit` is `imperial` in 2;
 `enableRouteSaving` (false in 3) and `showRuntimeLayers` complete it.
 
+*Survey of 2026-12-22* (the 10,002 public items): 274 Directions widgets. `searchConfig.dataConfig` names one source
+in 159 and two or more in 58; of 356 sources, 243 are `GeocodeService` (`useUtility`, `singleLineFieldName`,
+`isSupportSuggest`, often `spatialReference` and `zoomScale`, and `countryCode` with `enableCountryCode` in 16) and
+113 `FeatureService` (`useDataSource`, `searchFields` and `displayFields` as `{ jimuName, name, type, esriType,
+alias }`, `searchExact`, `searchInCurrentMapExtent`, `label`, `displayLabel`, `hint`). `suggestionConfig` holds
+`maxSuggestions` (6 in 86 of 105) and `isUseCurrentLoation` — spelled so — true in 88 of 96; `generalConfig.hint`
+is set in 55. `routeConfig.barrierLayers`, keyed by the map's data source, appears in 8; `enableRouteSaving` is true
+in 4; `unit` is `imperial` in 6.
+
 ### 5.23 Edit (`common/edit`)
 
 35 in the public survey, 6 distinct. All six have `editMode: "GEOMETRY"` and follow a map (`useMapWidgetIds`, 5;
@@ -457,6 +578,13 @@ editable, editAuthority, esriType, type, format, subDescription }` — `editable
 219; no entry is a group. `showFields` is the same list. The rest of `config`: `description` and `noDataMessage`
 (text), `selfSnapping`, `featureSnapping`, `defaultSnapLayers`, `snapSettingMode` (`FLEXIBLE`), `relatedRecords`,
 `templateFilter`, `tooltip`, `liveDataEditing`, `initialReshapeMode`, and `mapViewsConfig.<view>.customizeLayers`.
+
+**Read again 2026-12-22 from the 7,000 newest public items together with the 3,002 above:** 762 Edit widgets and 696
+layer entries. `layerHonorMode` is `WEBMAP` in 593 entries and `CUSTOM` in 103. `relatedRecords` is true in 549
+widgets, `templateFilter` in 524 and `tooltip` in 528. Snapping: `featureSnapping` is true in 111, `selfSnapping` in
+67, `gridSnapping` in 24, and `defaultSnapLayers` is filled in 54. `liveDataEditing` is true in 37. Some keys are
+written by fewer widgets: `batchEditing` in 184, `advancedEditingTools` in 137, `segmentLabel` in 110, `copyPaste`
+in 62, `splitButton` in 58 and `mergeButton` in 11. Studio reads `layerHonorMode` (ADR-361 §5.35 step 9).
 
 ### 5.24 Elevation Profile (`arcgis/elevation-profile`)
 
@@ -489,6 +617,148 @@ as the builder found it (`id`, `value`, `title`, `label`, `created`, `formItemIn
 layer in `layerViewInfo` (`{ jimuMapViewId, jimuLayerId, datasourceId, rootDatasourceId }`), follow the map
 (`useMapWidgetIds`) and have an empty `useDataSources`. No message's action targets a Survey123 widget.
 
+### 5.26 Login, Language Switcher, and the languages (`common/login`, `common/language-switcher`)
+
+Read on 2026-12-21 from the 3,002 public items: 3 `common/login`, 20 `common/language-switcher`. A Login's config is
+`{ functionConfig: { quickStyleMode?: "DEFAULT" | "ICON_ONLY", afterLoginLinkParam?, afterLogoutLinkParam?, loginOptions? },
+styleConfig? }`; the two links are a link of §6's shape (`{ linkType: "PAGE", value: "page_3", openType: "_self" }`),
+and `loginOptions` (`useAdvanceLogin`, `userProfile`, `userSetting`, `resourceCredentialList`, `logoutAllResources`)
+are Esri's sign-in dialog's and are not read. A Language Switcher's is `{ type: "dropdown" | "button", useIcon, icon? }`
+— `dropdown` in 19 of 20.
+
+The languages are the experience's, not the widget's: at the top level, `mainLocale` (the one the configuration is
+written in: of the 10 items holding a switcher, `"en"` in 5, `"en-us"` in 4 and `"de"` in 1) and `translations`, the list offered,
+`[{ value: "en", label: "English / English" }, { value: "es", label: "Español / Spanish" }]` — the main one among them —
+and `changedTranslationValues`, the keys whose main text changed after they were translated. **The words are item
+resources**, one file a language: `translations/<locale>.json` for what is published and `draft/translations/<locale>.json`
+for the draft, read from one public item's resource list. A file maps a path into the configuration to its text in that
+language — `"widgets.widget_65.config.text": "<h1>…</h1>"`, `"widgets.widget_71.config.dataSourceConfigWithMapCentric['widget_23-dataSource_1'].dataSourceConfig[0].label"`
+— and the main language's file writes every key with `""`. A Text's translation is HTML, as its `config.text` is.
+
+### 5.27 Theme Mode Switcher (`common/theme-mode`)
+
+11 in the public survey. Its config is `{}` in 7, and otherwise `iconColor` (4: a colour or a theme variable) and
+`iconSize` (1, in pixels). The items holding it write the light and dark colours in `customThemeOptions.sys.color`
+(`mode: "light"`, then a `light` and a `dark` set); Studio's runtime does not read an experience's own theme colours
+(§2), and draws dark with Studio's own dark values (ADR-361 §5.35 step 2).
+
+### 5.28 Timeline (`common/timeline`)
+
+107 in the public survey. `dataSourceType` is `WEB_MAP` in 85 and `FEATURE_LAYER` in 16. With `WEB_MAP` the widget
+names the map widget in `useMapWidgetIds`; with `FEATURE_LAYER` it names its layers in `useDataSources`. The keys:
+
+```jsonc
+{ "dataSourceType": "WEB_MAP", "honorTimeSettings": true,     // true in 57: the web map's own time slider settings
+  "timeStyle": "CLASSIC", "enablePlayControl": true, "autoPlay": true,   // autoPlay true in 66
+  "LoopContinuously": false,                                    // capital L, as written; false in all 107
+  "applyFilteringByDefault": true,                              // absent in 90, true in 13, false in 4
+  "enableDisplayAccuracy": true, "displayAccuracy": "day",
+  "timeSettings": {                                             // null in 59
+    "speed": "MEDIUM",                                          // SLOWEST, SLOW, MEDIUM, FAST, FASTEST
+    "startTime": { "value": "MIN" }, "endTime": { "value": "MAX" },   // or a number, NOW, TODAY; each with an optional offset { val, unit }
+    "timeDisplayStrategy": "CURRENT",                           // CURRENT, CUMULATIVE, INSTANT
+    "accuracy": "day", "stepLength": { "val": 1, "unit": "day" }, "dividedCount": null, "layerList": null } }
+```
+
+When it honours the web map, the web map's `widgets.timeSlider.properties` give the span (`startTime`, `endTime`), the
+step (`timeStopInterval { interval, units: esriTimeUnits… }` or `numberOfStops`), one thumb or two (`thumbCount`: one is
+an instant, two a window) and the speed (`thumbMovingRate`, milliseconds) — the public web map specification's keys.
+Without them, ten equal steps over the layers' `timeInfo.timeExtent`.
+
+Studio filters each layer with a `timeInfo.startTimeField` by SQL on that field (and `endTimeField` when there is one): a
+step's end is open, so a feature at a step boundary is in one step only, except at the last. An absent
+`applyFilteringByDefault` filters, as in 90 of 107 items it is absent and the widget would otherwise do nothing visible
+(INFERRED (ddd)). Speeds are 4, 2.5, 1.5, 1 and 0.5 seconds a step, Studio's own figures. A span starting at `MIN` starts at
+the layers' first time put back to the start of the step's unit in UTC — a day's step runs midnight to midnight.
+
+### 5.29 Date Filter (`common/date-filter`)
+
+11 in the public survey. Its config:
+
+```jsonc
+{ "addSourceByData": true,             // true in 8: the widget's own layers; false in 3: the layers of the maps it follows
+  "filterStyle": "INPUT",              // INPUT, INLINE
+  "selectionMode": "SINGLE",           // SINGLE, RANGE
+  "autoApply": true,                   // false in 1
+  "defaultDay": "TODAY",               // SINGLE: null or "TODAY"; RANGE: a pair, each "", "TODAY" or "YYYY-MM-DD"
+  "layerConfigList": [ { "useDataSource": { … }, "startField": "Fecha", "endField": null } ] }
+```
+
+With `addSourceByData: false` the layers are in `mapViewConfigList`, keyed `<map widget>-<web map data source>`, each
+`{ customizeLayers, displayRuntimeLayers, customJimuLayerViewIds, layerConfigList }`, and the widget names its maps in
+`useMapWidgetIds`. Either way it names every layer in `useDataSources`.
+
+Studio keeps a layer's features whose date field falls on the days chosen, or whose span from the date field to the end
+field meets them. A day runs from midnight to midnight in UTC, as the layers' times are kept (INFERRED (eee)); "today" is
+the reader's own day. `INPUT` is the browser's date box; `INLINE` is a month on the page, the week starting on the
+language's own first day, one day or a range chosen on it (ADR-361 §5.35, since 2026-12-21).
+
+### 5.30 Feature Report (`common/feature-report`)
+
+Read on 2026-12-21 from the public survey widened past its first 3,000 items with the 7,000 newest Web Experiences:
+33 widgets in 20 items, 18 naming a survey (`D:/temp/dash-tools/exb_report_stats.py`). The one in the first 3,000 names
+none (`{ "surveyItemId": null }`). Its config:
+
+```jsonc
+{ "surveyItemId": "12cc…",                       // the Survey123 form item
+  "reportTemplateIds": ["9dac…"],                 // its report template items; three name several
+  "reportName": "${CODIGO_INTERVENCION}_${COMUNA}", // the file name, a record's values in ${…}
+  "inputFeatureTemplate": "Código de camino: {codigo_camino}", // how each chosen record is listed
+  "hides": ["saveToAGSAccount", "selectTemplate", "fileOptions", "reportName", "outputFormat", "showCredits"],
+  "inputFeaturesLabel": "", "selectTemplateLabel": "", "generateReportLabel": "Generar informe", "recentReportsLabel": "" }
+```
+
+Its `useDataSources` names one layer, in 28 of the 33, and 26 of those through its `selection` view (`dataViewId:
+"selection"`, the data source id ending `-selection`); one names another view and one none. The widget reports on
+the records selected in that layer.
+
+Studio's reader makes the report with this server's engine (ADR-301, ADR-302) from the form `surveyItemId` names, of
+the records selected in the layer, which must be the form's own. Templates here are the form's files, named; a widget
+whose `reportTemplateIds` name none of them — Survey123's are item ids — offers all of the form's (INFERRED (mmm),
+ADR-361). `saveToAGSAccount` and `showCredits` hide parts Studio does not have; the other four hide the template list,
+the file name, the format and the choice of one document or several. Studio's builder writes the template names in
+`reportTemplateIds`, empty for all, and `hides` with `saveToAGSAccount` and `showCredits`, as Portal's builder writes
+them.
+
+### 5.31 Placeholder — an empty place for a widget
+
+Not a widget: a layout element of `type: "WIDGET"` with no `widgetId`. Outside grids (whose empty leaves are §4.1's)
+the 3,002 public items hold 873 of them in 258 items: 723 in `FIXED` layouts, 70 in `COLUMN`, 57 in `FLEX_ROW`, 16 in
+`ROW`, 7 in a layout with no `type`. They sit in pages, windows, what a widget holds, and often in a medium or phone
+layout only. The element has what any element has where it stands — `bbox`, `setting` (`autoProps`, `hCenter`,
+`vCenter`, and in 92 a `placeholderStyle` with a border or a background) — and 88 carry `isPending: true`.
+
+Read so: the reader draws nothing there, and the place keeps its box; the builder draws it so that it can be chosen,
+and a widget put in it takes the place's element — its key, box and setting — by gaining a `widgetId`. Studio writes
+one as `{ "type": "WIDGET", "bbox": …, "setting": … }` in a `FIXED` layout and as `X.placeIn` places any element
+elsewhere; `placeholderStyle` is kept as it came and not drawn.
+
+### 5.32 Analysis — geoprocessing tools run from the page
+
+`widgets/arcgis/analysis/`: 41 widgets in 15 of the 3,002 public items, 40 of them with tools. Every one follows a map
+through `useMapWidgetIds`. `config.toolList` lists the tools — one each in all 40 — as
+`{ id, type, toolName, analysisEngine, config }`; every public one is `type: "custom"` with `analysisEngine:
+"standard"`, a geoprocessing task the author added by its address. Its `config` holds:
+
+- `toolUrl` — the task's whole address (`…/GPServer/<task>`); the 40 point at nine hosts, none of them Esri's;
+- `toolInfo` — a copy of the task's own description as the GPServer gives it at `?f=json`: `name`, `displayName`,
+  `description`, `helpUrl`, `executionType` (33 asynchronous, 7 synchronous) and `parameters`, each with `name`,
+  `dataType`, `displayName`, `direction`, `parameterType`, `defaultValue` and `choiceList`. Of the inputs, 64 are
+  `GPString`, 46 `GPFeatureRecordSetLayer`, 13 `GPLinearUnit`, 11 `GPDataFile`, 6 `GPDouble`, one `GPLong` and one
+  `GPMultiValue:GPString`;
+- `output` — `addResultLayersToMapAuto` (an output parameter's name to `true` or `false`; 36 entries, all `true`),
+  and `ignored`, `allowExport`, `decimalPlace`, `dateFormat`, `timeFormat` by the same keys;
+- `option` — `toolDisplayName` (the name readers see), `showHelpLink` (37) and `link`;
+- `utility` — the organization utility the task was chosen from, when it was.
+
+Six widgets carry `displayToolHistoryFromMap`. A tool of ArcGIS's own engine would have another `type` and no
+`toolUrl`; none is in the public set.
+
+Read so: each `custom` tool is run at its `toolUrl` with the parameters the reader filled in, by `execute` when
+`executionType` is synchronous and `submitJob` otherwise, and its results are read from the job; a layer result goes
+on the followed map unless `addResultLayersToMapAuto` says `false` for it. Studio writes a tool the same way, from a
+task of this server, with `toolInfo` copied from the task and `toolUrl` kept whole, as Experience Builder keeps it.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is
@@ -506,8 +776,22 @@ the widget that acts, the widget that sent the message, and what it does. Names 
 ```
 
 A filter on a map filters the layer of `actionUseDataSource`, which is the sender's own layer when the map shows it.
-Studio reads `zoomToFeature`, `panTo`, `flash` and `filter` on a table's, list's or chart's selection (ADR-361 §5.10) and
-keeps every other message and action as it came.
+
+A map sends messages too (818 of the 3,002 items): `EXTENT_CHANGE` 2,722, `DATA_RECORDS_SELECTION_CHANGE` 1,128 —
+a feature clicked — and `LOCATION_CHANGE` 17. A map's selection has `zoomToFeature` 327, `panTo` 59, `filter` 46 and
+`flash` 5 on maps; `displayFeature` 119 on a Feature Info; `openSidebar` 128; `locate` 71 on Near Me; `openWidget` 30
+on a controller (`config.widgetIds`); `change view action` 92; and two actions on data sources rather than widgets,
+with no `widgetId`: `select data record action` 1,562 and `filter data record action` 471, whose `config` names the
+sender's and the receiver's data sources and, with `connectionType: "SET_CUSTOM_FIELDS"`, the fields joining them. A
+`zoomToFeature` may carry `isUseCustomZoomToOption` and `zoomToOption: { scale }`. A map's extent has `zoomToFeature`
+22,290 and `panTo` 4,800 on other maps — keeping them on the same place — and `filter data record action` 836.
+Studio reads `zoomToFeature`, `panTo`, `flash` and `filter` on a table's, list's or chart's selection (ADR-361 §5.10),
+and the same four on maps from a map's own selection (§5.35 step 6), a map extent's `zoomToFeature` and `panTo` on
+other maps and its `filter data record action` filtering by the area (§5.35 step 7), and keeps every other message and
+action as it came. A Query widget sends messages too (read 2026-12-22 from the 10,002 items): `DATA_RECORD_SET_CHANGE`
+589 times, with `showOnMap` 595, `zoomToFeature` 541 and `panTo` 213 on maps, and `DATA_RECORDS_SELECTION_CHANGE` 744
+times, with `zoomToFeature` 711, `flash` 442, `panTo` 288, `filter` 145 and `select data record action` 378. Studio reads
+the zooms, pans, flashes and `showOnMap` on maps (§5.35 step 10).
 
 ## 7. Not yet read
 

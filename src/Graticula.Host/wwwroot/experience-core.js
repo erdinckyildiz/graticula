@@ -45,27 +45,38 @@
     const obj = k => (isObject(c[k]) ? c[k] : {});
     const pages = obj("pages");
     const pageIds = Object.keys(pages);
-    // `pageStructure` is `[{ "page_0": [ { "page_1": [] } ] }, …]`: a page and the pages under it, in menu order.
-    const ordered = [];
-    const walk = list => {
-      if (!Array.isArray(list)) return;
-      for (const p of list) {
+    // `pageStructure` is `[{ "page_0": ["page_1", "page_2"] }, …]`: a page or a folder and the pages under it, in menu
+    // order — the corpus writes those under as ids (all 1,916 of them), and an older shape nests `{ "page_1": [] }`.
+    // These are the menu's two levels (ADR-361 §5.35 step 41); a page nested deeper, which Portal's builder does not
+    // make, is listed under the top-level entry it is inside, and a page the structure forgets is listed last.
+    const tree = [];
+    const placed = new Set();
+    const under = list => {
+      const out = [];
+      const go = l => { if (!Array.isArray(l)) return; for (const p of l) { if (typeof p === "string") { if (pages[p] && !placed.has(p)) { placed.add(p); out.push(p); } continue; } if (!isObject(p)) continue; for (const [id, more] of Object.entries(p)) { if (pages[id] && !placed.has(id)) { placed.add(id); out.push(id); } go(more); } } };
+      go(list);
+      return out;
+    };
+    if (Array.isArray(c.pageStructure)) {
+      for (const p of c.pageStructure) {
         if (!isObject(p)) continue;
-        for (const [id, under] of Object.entries(p)) {
-          if (pages[id] && !ordered.includes(id)) ordered.push(id);
-          walk(under);
+        for (const [id, more] of Object.entries(p)) {
+          if (!pages[id] || placed.has(id)) continue;
+          placed.add(id);
+          tree.push({ id, under: under(more) });
         }
       }
-    };
-    walk(c.pageStructure);
-    for (const id of pageIds) if (!ordered.includes(id)) ordered.push(id);
-    const home = ordered.find(id => pages[id].isDefault) || ordered[0] || null;
+    }
+    for (const id of pageIds) if (!placed.has(id)) { placed.add(id); tree.push({ id, under: [] }); }
+    const order = tree.flatMap(n => [n.id, ...n.under]);
+    const drawn = id => pageKind(pages[id]) === "NORMAL";
+    const home = order.find(id => pages[id].isDefault && drawn(id)) || order.find(drawn) || null;
     return {
       raw: c,
       version: String(c.exbVersion || ""),
       mainSize: SIZES.includes(c.mainSizeMode) ? c.mainSizeMode : "LARGE",
       theme: String(c.theme || "themes/default/"),
-      pages, pageOrder: ordered, home,
+      pages, pageOrder: order, pageTree: tree, home,
       layouts: obj("layouts"), widgets: obj("widgets"), views: obj("views"), sections: obj("sections"),
       dataSources: obj("dataSources"), messageConfigs: obj("messageConfigs"), dialogs: obj("dialogs"),
       header: isObject(c.header) ? c.header : null,
@@ -75,6 +86,55 @@
 
   /** The pages a page menu lists, in their order: every page not hidden from it. */
   const visiblePages = model => model.pageOrder.filter(id => model.pages[id].isVisible !== false);
+
+  /**
+   * What a page is (format §3, ADR-361 §5.35 step 41): `NORMAL`, a page with a layout; `FOLDER`, a heading for the
+   * pages under it with nothing of its own to show (122 in the corpus); or `LINK`, an address (657).
+   */
+  function pageKind(p) {
+    const k = isObject(p) ? p.type : null;
+    return k === "FOLDER" || k === "LINK" ? k : "NORMAL";
+  }
+
+  /** Whether a page is drawn: a folder or a link has no layout to draw. */
+  const isDrawnPage = (model, id) => !!(model.pages[id] && pageKind(model.pages[id]) === "NORMAL");
+
+  /**
+   * The page an address naming this one shows: itself when it is drawn; a folder's first drawn page; else the home
+   * page — so a link to a folder, or one a folder replaced, still arrives somewhere.
+   */
+  function shownPage(model, id) {
+    if (isDrawnPage(model, id)) return id;
+    const node = model.pageTree.find(n => n.id === id);
+    const first = node ? node.under.find(u => isDrawnPage(model, u)) : null;
+    return first || model.home;
+  }
+
+  /**
+   * A link page's address, or null: web addresses and mail only — `#`, which 57 of the corpus's 657 carry as a
+   * placeholder, and any other scheme are no link.
+   */
+  function linkAddress(p) {
+    const s = isObject(p) ? String(p.linkUrl || "").trim() : "";
+    if (!/^(https?:\/\/|mailto:)/i.test(s)) return null;
+    try { return new URL(s.replace(/^(mailto:)\s+/i, "$1")).href; } catch { return null; }
+  }
+
+  /** Whether a link page opens in a new tab: `_blank` (362 of 601 that say), as Portal's builder writes by default. */
+  const opensNewTab = p => !isObject(p) || !["_self", "_top"].includes(p.openTarget);
+
+  /**
+   * The menu a reader sees (ADR-361 §5.35 step 41): the page tree with the hidden left out. A folder with nothing left
+   * under it is left out too, since it would open onto nothing.
+   */
+  function menuTree(model) {
+    const shown = id => model.pages[id] && model.pages[id].isVisible !== false;
+    return model.pageTree.filter(n => shown(n.id)).map(n => ({ id: n.id, under: n.under.filter(shown) }))
+      .filter(n => pageKind(model.pages[n.id]) !== "FOLDER" || n.under.length);
+  }
+
+  /** The top-level entry a page is under, or null. */
+  const parentPage = (model, id) => (model.pageTree.find(n => n.under.includes(id)) || {}).id || null;
 
   /** A layout's elements in drawing order, each with its key; an element the order forgets is drawn after. */
   function elements(layout) {
@@ -222,6 +282,101 @@
   }
 
   /**
+   * An element of a FLOW layout (ADR-361 §5.35 step 45), the layout of 4,493 scrolling pages: as wide as its
+   * `setting.width` says (`100%` 3,843, `90%` 3,245, or pixels), the whole width where it says nothing; as tall as
+   * its `bbox` where its `heightMode` is `fixed`, and otherwise as its content, no shorter than its `bbox` so that a
+   * map or a table is not drawn with no height (INFERRED (nnnnn)). Centred across the page.
+   */
+  function flowItemStyle(el) {
+    const b = isObject(el && el.bbox) ? el.bbox : {};
+    const s = isObject(el && el.setting) ? el.setting : {};
+    const width = length(s.width);
+    const tall = length(b.height);
+    const fixed = s.heightMode === "fixed" && tall && tall !== "auto";
+    return {
+      width: width && width !== "auto" ? width : "100%",
+      maxWidth: "100%",
+      height: fixed ? tall : "auto",
+      minHeight: !fixed && tall && tall !== "auto" && !/%$/.test(tall) ? tall : null,
+    };
+  }
+
+  /**
+   * Where a floating element of a FLOW page stays as the page scrolls (step 45, `isFloating`, 538): one of nine areas,
+   * `floatingArea` 1 to 9 read across and down from the top left (INFERRED (nnnnn)), moved inward by `offsetX` and
+   * `offsetY`. Returns CSS for the edges and a transform, as a window's place is (§5.35 step 42).
+   */
+  function flowFloat(el) {
+    const s = isObject(el && el.setting) ? el.setting : {};
+    if (s.isFloating !== true) return null;
+    const n = Math.min(9, Math.max(1, Math.round(Number(s.floatingArea)) || 1)) - 1;
+    const across = ["LEFT", "CENTER", "RIGHT"][n % 3], down = ["TOP", "MIDDLE", "BOTTOM"][Math.floor(n / 3)];
+    const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const x = num(s.offsetX), y = num(s.offsetY);
+    const out = { top: "auto", bottom: "auto", left: "auto", right: "auto", transform: "" };
+    const shift = [];
+    if (across === "LEFT") out.left = `${x}px`;
+    else if (across === "RIGHT") out.right = `${x}px`;
+    else { out.left = `calc(50% + ${x}px)`; shift.push("translateX(-50%)"); }
+    if (down === "TOP") out.top = `${y}px`;
+    else if (down === "BOTTOM") out.bottom = `${y}px`;
+    else { out.top = `calc(50% + ${y}px)`; shift.push("translateY(-50%)"); }
+    out.transform = shift.join(" ");
+    return out;
+  }
+
+  /** How an element of a FLOW page arrives as it is scrolled into sight (`effect.SCROLL_IN`, 721 with one), or "". */
+  function flowScrollIn(el) {
+    const s = isObject(el && el.setting) ? el.setting : {};
+    const e = isObject(s.effect) && isObject(s.effect.SCROLL_IN) ? s.effect.SCROLL_IN : {};
+    return { FADE_IN: "fade", FLOAT_IN: "float", FLY_IN: "fly", ZOOM_IN: "zoom", WIPE_IN: "wipe" }[e.type] || "";
+  }
+
+  /**
+   * Where the deployment guide says how Esri's Experience Builder Developer Edition is used with this server
+   * (ADR-321, deployment.md §9): the road to a widget this runtime does not draw (step 48).
+   */
+  const DEVELOPER_EDITION_GUIDE = "https://github.com/erdinckyildiz/graticula/blob/main/docs/deployment.md#9-experience-builder-developer-edition-against-this-portal";
+
+  /**
+   * A card's frame in one state, `DEFAULT` or `HOVER` (ADR-361 §5.35 step 46): its border — written by some presets as
+   * `border.border` —, its colour and picture, its shadow, its corners (`borderRadius`, 3,132 of 12,051 cards) and its
+   * text colour (1,917). A picture (233 at rest, 200 pointed at, nearly all `${appResourceUrl}`) is placed as
+   * `fillType` says: `fit` inside the card, `fill` over it, `center` at its own size, `stretch` to its shape.
+   * Parts the card does not set are left out, so that a pointed-at state falls back to the resting one.
+   */
+  function cardLook(look, itemId) {
+    const s = isObject(look) && isObject(look.backgroundStyle) ? look.backgroundStyle : {};
+    const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
+    const out = {};
+    let b = isObject(s.border) ? s.border : {};
+    if (isObject(b.border)) b = b.border;
+    const width = length(b.width);
+    if (width && width !== "0px" && width !== "0") out.border = { width, type: ["solid", "dashed", "dotted"].includes(b.type) ? b.type : "solid", color: str(b.color) };
+    const bg = isObject(s.background) ? s.background : {};
+    if (str(bg.color)) out.color = str(bg.color);
+    const url = isObject(bg.image) ? String(bg.image.url || "").trim() : "";
+    if (url) out.picture = { url: resourceUrl(url, itemId), size: { fit: "contain", center: "auto", stretch: "100% 100%" }[bg.fillType] || "cover" };
+    const sh = isObject(s.boxShadow) ? s.boxShadow : {};
+    if (str(sh.color)) out.shadow = { x: length(sh.offsetX) || "0px", y: length(sh.offsetY) || "0px", blur: length(sh.blur) || "0px", spread: length(sh.spread) || "0px", color: str(sh.color) };
+    const r = s.borderRadius;
+    if (isObject(r) && Array.isArray(r.number) && r.number.some(n => n !== null && n !== "" && Number.isFinite(Number(n)))) out.radius = padding(r);
+    if (str(s.textColor)) out.ink = str(s.textColor);
+    return out;
+  }
+
+  /**
+   * How a card turns to its pointed-at face (step 46, `transitionInfo.transition`): `FADE` 325, `COVER` 48, `CUBE` 24,
+   * `BOX` 4, `PUSH` 2, across (`H`) or down (`V`), as a section moves between its views (step 43). `null` for none.
+   */
+  function cardTransition(config) {
+    const ti = isObject(config) && isObject(config.transitionInfo) ? config.transitionInfo : {};
+    const tr = isObject(ti.transition) ? ti.transition : {};
+    const type = { FADE: "fade", COVER: "cover", CUBE: "cube", BOX: "box", PUSH: "push" }[String(tr.type || "").toUpperCase()];
+    return type ? { type, down: tr.direction === "V" } : null;
+  }
+
+  /**
    * The widgets an accordion opens with (format §4.3): those of `expandedItems` it holds, the first of them alone in
    * `singleMode`; none when it lists none (INFERRED (z)).
    */
@@ -292,10 +447,17 @@
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
     "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
+    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter", "arcgis/analysis",
+    "common/feature-report",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
   const ICON = Object.freeze({
+    timeline: '<path d="M3 16h18M6 13v6M12 13v6M18 13v6"/><circle cx="12" cy="7" r="3"/><path d="M12 5.5V7l1 1"/>',
+    datefilter: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 14h4l-2 3"/>',
+    login: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+    language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    thememode: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
     text: '<path d="M5 6h14M12 6v13M9 19h6"/>',
     image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
     button: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M9 12h6"/>',
@@ -331,8 +493,18 @@
     draw: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
     print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
+    analysis: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="8" r="2.5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    report: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 15h7M9 18h4"/>',
     survey: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+    placeholder: '<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/><path d="M12 9v6M9 12h6"/>',
+    fixedpanel: '<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="6" height="5"/><rect x="11" y="12" width="7" height="5"/>',
+    row: '<rect x="3" y="7" width="5" height="10" rx="1"/><rect x="9.5" y="7" width="5" height="10" rx="1"/><rect x="16" y="7" width="5" height="10" rx="1"/>',
+    column: '<rect x="7" y="3" width="10" height="5" rx="1"/><rect x="7" y="9.5" width="10" height="5" rx="1"/><rect x="7" y="16" width="10" height="5" rx="1"/>',
+    sidebar: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5"/>',
+    grid: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M12 12h9"/>',
+    flowrow: '<rect x="3" y="6" width="7" height="5" rx="1"/><rect x="12" y="6" width="9" height="5" rx="1"/><rect x="3" y="13" width="10" height="5" rx="1"/>',
+    accordion: '<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="7" rx="1"/><rect x="3" y="19" width="18" height="2" rx="1"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
   });
 
@@ -354,7 +526,9 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey",
+      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode", "common/timeline": "timeline", "common/date-filter": "datefilter", "arcgis/analysis": "analysis", "common/feature-report": "report",
+      "layout/fixed": "fixedpanel", "layout/row": "row", "layout/column": "column", "layout/sidebar": "sidebar", "layout/grid": "grid", "layout/flowrow": "flowrow", "layout/accordion": "accordion" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -393,39 +567,104 @@
   }
 
   /**
-   * The systems a Coordinates widget offers (format §5.11), as {wkid, name, degrees}: those its configuration lists that
-   * are drawn here — WGS 84 in degrees, Web Mercator in metres — once each and in its order; latitude and longitude when
-   * it lists none of them (INFERRED (w)).
+   * The systems a Coordinates widget offers (format §5.11), once each and in its order (§5.35 step 40: every one it
+   * lists). Each is `{ wkid, name, how, utm, unit, decimals, separators, lonFirst, datum }`: `how` is `degrees` (WGS 84,
+   * read here), `mercator` (Web Mercator, here), `utm` (a UTM zone on WGS 84, ETRS89 or NAD83, read here as on WGS 84,
+   * INFERRED (ddddd)) or `server` (any other, projected by this server's GeometryServer, through the datum
+   * transformation the widget names). `unit` is the display unit — `dd`, `dms` or `ddm` for degrees, `m`, `km`, `ft` or
+   * `ftUS` for a grid — where a Web Mercator system shown in degrees shows WGS 84's. The general decimals, separators
+   * and order (longitude first for `XY`) apply unless the system overrides them. Latitude and longitude where it lists
+   * none (INFERRED (w)).
    */
   function coordinateSystems(widget) {
-    const list = isObject(widget.config) && Array.isArray(widget.config.coordinateSystem) ? widget.config.coordinateSystem : [];
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const list = Array.isArray(c.coordinateSystem) ? c.coordinateSystem : [];
+    const general = s => {
+      const own = isObject(s) && s.overrideGeneralSettings === true ? s : c;
+      const d = Number(own.coordinateDecimal);
+      return { decimals: Number.isInteger(d) && d >= 0 && d <= 10 ? d : null, separators: own.showSeparators !== false,
+        lonFirst: own.displayOrder === "XY" ? true : own.displayOrder === "YX" ? false : null };
+    };
     const out = [];
     for (const s of list) {
       if (!isObject(s)) continue;
-      const wkid = Number(s.wkid || (isObject(s.crs) && s.crs.wkid));
-      const known = wkid === 4326 ? 4326 : wkid === 3857 || wkid === 102100 || wkid === 900913 ? 3857 : 0;
-      if (!known || out.some(o => o.wkid === known)) continue;
-      out.push({ wkid: known, name: known === 4326 ? "Latitude and longitude" : "Web Mercator", degrees: known === 4326 });
+      let wkid = Number(s.wkid || (isObject(s.crs) && s.crs.wkid));
+      if (!Number.isInteger(wkid) || wkid <= 0) continue;
+      if (wkid === 102100 || wkid === 900913 || wkid === 102113) wkid = 3857;
+      if (out.some(o => o.wkid === wkid)) continue;
+      const shown = String(s.displayUnit || "").toUpperCase();
+      const degreesUnit = { DECIMAL_DEGREES: "dd", DEGREE_MINUTE_SECONDS: "dms", DEGREES_DECIMAL_MINUTES: "ddm" }[shown] || null;
+      const gridUnit = { METER: "m", METERS: "m", KILOMETER: "km", KILOMETERS: "km", FOOT: "ft", FEET: "ft", FOOT_US: "ftUS" }[shown] || "m";
+      const utm = utmOfWkid(wkid);
+      const geographic = wkid === 4326 || (wkid >= 4000 && wkid < 5000) || /^GCS_/i.test(String((isObject(s.crs) && s.crs.name) || s.name || ""));
+      const how = wkid === 4326 ? "degrees" : wkid === 3857 ? "mercator" : utm ? "utm" : "server";
+      const label = String((isObject(s.crs) && s.crs.name) || s.name || "").replace(/_/g, " ").trim();
+      const datum = Number(s.datumWkid);
+      out.push({ wkid, how, utm, geographic,
+        name: wkid === 4326 ? "Latitude and longitude" : wkid === 3857 && degreesUnit ? "Latitude and longitude" : wkid === 3857 ? "Web Mercator" : label || `EPSG ${wkid}`,
+        named: wkid !== 4326 && wkid !== 3857,
+        unit: geographic ? (degreesUnit || "dd") : wkid === 3857 && degreesUnit ? degreesUnit : gridUnit,
+        datum: how === "server" && Number.isInteger(datum) && datum > 0 ? { wkid: datum, forward: s.transformForward !== false } : null,
+        ...general(s) });
     }
-    return out.length ? out : [{ wkid: 4326, name: "Latitude and longitude", degrees: true }];
+    return out.length ? out : [{ wkid: 4326, how: "degrees", utm: null, geographic: true, name: "Latitude and longitude", named: false, unit: "dd", datum: null,
+      ...general(null) }];
   }
 
-  /** A position in one of coordinateSystems' systems, [x, y] in it, as words: degrees with a hemisphere, or metres. */
-  function coordinateText(system, xy, lang = "en") {
-    const [x, y] = xy;
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return "";
-    if (system.degrees) {
-      const f = new Intl.NumberFormat(lang, { minimumFractionDigits: 5, maximumFractionDigits: 5 });
-      return { lat: f.format(Math.abs(y)), latSide: y < 0 ? "S" : "N", lon: f.format(Math.abs(x)), lonSide: x < 0 ? "W" : "E" };
+  /** The UTM zone an EPSG code names, on WGS 84 (326xx, 327xx), ETRS89 (258xx) or NAD83 (269xx, NAD83 CSRS's 2955–2962), or null. */
+  function utmOfWkid(wkid) {
+    if (wkid >= 32601 && wkid <= 32660) return { zone: wkid - 32600, south: false };
+    if (wkid >= 32701 && wkid <= 32760) return { zone: wkid - 32700, south: true };
+    if (wkid >= 25828 && wkid <= 25838) return { zone: wkid - 25800, south: false };
+    if (wkid >= 26901 && wkid <= 26923) return { zone: wkid - 26900, south: false };
+    const csrs = { 2955: 11, 2956: 12, 2957: 13, 2958: 17, 2959: 18, 2960: 19, 2961: 20, 2962: 21, 2037: 19, 2038: 20 }[wkid];
+    return csrs ? { zone: csrs, south: false } : null;
+  }
+
+  /**
+   * A position as a Coordinates widget writes it in one of `coordinateSystems`' systems. `at` is `[lon, lat]` for a
+   * system shown in degrees and `[x, y]` in its own units (metres) otherwise. Degrees carry a hemisphere; a grid's
+   * values carry their unit. Degrees put latitude first and a grid x first, unless the widget's order says otherwise. "" where it has no position.
+   */
+  function coordinateLine(system, at, lang = "en") {
+    if (!Array.isArray(at) || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) return "";
+    const degrees = system.geographic || system.unit === "dd" || system.unit === "dms" || system.unit === "ddm";
+    const fixed = system.decimals;
+    const num = (v, places) => new Intl.NumberFormat(lang, { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: system.separators }).format(v);
+    if (degrees) {
+      const part = v => {
+        const a = Math.abs(v);
+        if (system.unit === "dms") {
+          const places = fixed === null ? 1 : Math.min(fixed, 3);
+          let d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 60 - m) * 60;
+          if (Number(s.toFixed(places)) >= 60) { s = 0; m += 1; }
+          if (m >= 60) { m = 0; d += 1; }
+          return `${d}° ${String(m).padStart(2, "0")}′ ${Number(s.toFixed(places)) < 10 ? new Intl.NumberFormat(lang, { useGrouping: false }).format(0) : ""}${num(s, places)}″`;
+        }
+        if (system.unit === "ddm") {
+          const places = fixed === null ? 3 : fixed;
+          let d = Math.floor(a), m = (a - d) * 60;
+          if (Number(m.toFixed(places)) >= 60) { m = 0; d += 1; }
+          return `${d}° ${num(m, places)}′`;
+        }
+        return `${num(a, fixed === null ? 5 : fixed)}°`;
+      };
+      const lat = `${part(at[1])} ${at[1] < 0 ? "S" : "N"}`, lon = `${part(at[0])} ${at[0] < 0 ? "W" : "E"}`;
+      return system.lonFirst === true ? `${lon}, ${lat}` : `${lat}, ${lon}`;
     }
-    const f = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
-    return { x: f.format(x), y: f.format(y) };
+    const scale = { m: 1, km: 1000, ft: 0.3048, ftUS: 1200 / 3937 }[system.unit] || 1;
+    const sign = { m: "m", km: "km", ft: "ft", ftUS: "ftUS" }[system.unit] || "m";
+    const value = v => `${num(v / scale, fixed === null ? (system.unit === "km" ? 3 : 0) : fixed)} ${sign === "ftUS" ? /US ft/.source : sign}`;
+    // A grid is written x then y, as its axes are, unless the widget puts latitude first (`YX`).
+    return system.lonFirst !== false ? `x ${value(at[0])}  y ${value(at[1])}` : `y ${value(at[1])}  x ${value(at[0])}`;
   }
 
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
+    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter", "arcgis/analysis",
+    "common/feature-report"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -452,7 +691,8 @@
   function kindName(kind) {
     const last = String(kind || "").split("/").pop() || "widget";
     const named = { "arcgis-map": "Map", "map-layers": "Map layers", "feature-info": "Feature info", "basemap-gallery": "Basemap gallery",
-      "fly-controller": "Fly controller", "feature-report": "Survey123", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row" };
+      "fly-controller": "Fly controller", "feature-report": "Feature report", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row", fixed: "Fixed panel",
+      "theme-mode": "Theme mode switcher", controller: "Widget controller" };
     return named[last] || last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, " ");
   }
 
@@ -560,6 +800,80 @@
     return out;
   }
 
+  /**
+   * What a click on a map's feature does besides selecting it (ADR-361 §5.35 step 6): the map's own
+   * `DATA_RECORDS_SELECTION_CHANGE` message (format §6; 1,128 in the public survey), its actions on maps — zoom, pan,
+   * flash, and a filter on one of a map's layers — as `selectionActions` reads a table's. Actions on data sources
+   * rather than widgets (*select data record*, *filter data record*), and opening a sidebar or a widget, are kept as
+   * they came and not done.
+   */
+  function mapClickActions(model, mapId) {
+    const out = [];
+    for (const m of Object.values(isObject(model.messageConfigs) ? model.messageConfigs : {})) {
+      if (!isObject(m) || m.messageType !== "DATA_RECORDS_SELECTION_CHANGE" || m.widgetId !== mapId) continue;
+      for (const a of Array.isArray(m.actions) ? m.actions : []) {
+        const action = isObject(a) && SELECTION_ACTIONS[a.actionName];
+        const target = action && model.widgets[a.widgetId];
+        if (!target || kindOf(target.uri) !== "arcgis/arcgis-map") continue;
+        const layer = action === "filter" ? opLayerOf(model, isObject(a.config) ? a.config.actionUseDataSource : null) : null;
+        if (action === "filter" && !layer) continue;
+        out.push({ action, target: a.widgetId, layer });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * A map's `EXTENT_CHANGE` message (format §6; 2,722 in the public survey) as the dashboard runtime's `extentChanged`
+   * events (dashboards-item-format.md §5.5): `zoomToFeature` and `panTo` on another map keep it on this map's place
+   * (`setExtent`; 27,049 of the actions), and a *filter data record* entry whose `enableQueryWithCurrentExtent` is on
+   * filters every widget reading its data source to this map's visible area (`filter`; its `config` is one entry or a
+   * list of them, one a data source). An entry that filters by an expression of its own instead is not read yet.
+   */
+  function mapExtentEvents(model, mapId) {
+    const follow = [];
+    const filters = new Map();
+    for (const m of Object.values(isObject(model.messageConfigs) ? model.messageConfigs : {})) {
+      if (!isObject(m) || m.messageType !== "EXTENT_CHANGE" || m.widgetId !== mapId) continue;
+      for (const a of Array.isArray(m.actions) ? m.actions : []) {
+        if (!isObject(a)) continue;
+        if (a.actionName === "zoomToFeature" || a.actionName === "panTo") {
+          const target = model.widgets[a.widgetId];
+          if (target && a.widgetId !== mapId && kindOf(target.uri) === "arcgis/arcgis-map" && !follow.includes(a.widgetId)) follow.push(a.widgetId);
+        } else if (/^filter data record action$/.test(a.actionName)) { // a regular expression: tools/i18n.py reads no name of code
+          for (const c of Array.isArray(a.config) ? a.config : [a.config]) {
+            if (!isObject(c) || !c.actionUseDataSource || c.enableQueryWithCurrentExtent === false) continue;
+            for (const t of layerTargets(model, c.actionUseDataSource)) if (!t.targetId.startsWith(`${mapId}#`)) filters.set(t.targetId, t);
+          }
+        }
+      }
+    }
+    const actions = [];
+    if (follow.length) actions.push({ type: "setExtent", targets: follow.map(id => ({ targetId: id })) });
+    if (filters.size) actions.push({ type: "filter", targets: [...filters.values()] });
+    return actions.length ? [{ type: "extentChanged", actions }] : [];
+  }
+
+  /**
+   * A map's selection highlight (`selectionHighlightColor`) as `{ colour, fill }`, or null for none or a transparent
+   * one — 326 of the public survey's 1,227 are `rgba(0,255,255,0)`, which would outline nothing (INFERRED (ooo)).
+   */
+  function highlightOf(value) {
+    const v = typeof value === "string" ? value.trim() : "";
+    let r, g, b, alpha = 1;
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v);
+    const fn = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(v);
+    if (hex) {
+      const x = hex[1].length === 3 ? hex[1].split("").map(c => c + c).join("") : hex[1];
+      [r, g, b] = [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16));
+    } else if (fn) {
+      [r, g, b] = [fn[1], fn[2], fn[3]].map(Number);
+      if (fn[4] !== undefined) alpha = Number(fn[4]);
+    } else return null;
+    if (![r, g, b].every(n => n >= 0 && n <= 255) || !(alpha > 0)) return null;
+    return { colour: `rgb(${r},${g},${b})`, fill: `rgba(${r},${g},${b},0.15)` };
+  }
+
   /** The dashboard runtime's events for one source widget's actions (dashboards-item-format.md §5.5). */
   function dashboardEvents(actions) {
     const by = new Map();
@@ -625,12 +939,130 @@
     const c = isObject(widget && widget.config) ? widget.config : {};
     return (Array.isArray(c.filterItems) ? c.filterItems : []).map((f, index) => {
       if (!isObject(f)) return null;
-      const use = isObject(f.useDataSource) ? f.useDataSource : (Array.isArray(f.useDataSources) ? f.useDataSources.find(isObject) : null) || null;
+      const uses = [isObject(f.useDataSource) ? f.useDataSource : null, ...(Array.isArray(f.useDataSources) ? f.useDataSources : [])]
+        .filter((u, i, all) => isObject(u) && (u.mainDataSourceId || u.dataSourceId)
+          && all.findIndex(o => isObject(o) && (o.mainDataSourceId || o.dataSourceId) === (u.mainDataSourceId || u.dataSourceId)) === i);
       const expr = isObject(f.sqlExprObj) ? f.sqlExprObj : {};
       const parts = Array.isArray(expr.parts) ? expr.parts : [];
       const part = parts.length === 1 && isObject(parts[0]) && CLAUSES[parts[0].operator] ? parts[0] : null;
-      return { index, name: typeof f.name === "string" ? f.name : "", use, sql: typeof expr.sql === "string" ? expr.sql.trim() : "", auto: f.autoApplyWhenWidgetOpen === true, part };
+      // A group (2,740 of the survey's 21,723 filters, format §5.3) is one clause on several layers: the clause is on its
+      // first layer's entry, and each other entry names the field it is asked of there.
+      const groups = Array.isArray(f.sqlExprObjForGroup) ? f.sqlExprObjForGroup.filter(isObject) : [];
+      const clause = (groups.find(g => isObject(g.clause)) || {}).clause || null;
+      const group = f.type === "GROUP" || groups.length > 0
+        ? { clause, fields: Object.fromEntries(groups.filter(g => g.dataSourceId).map(g => [String(g.dataSourceId),
+          String((Array.isArray(g.fieldList) ? g.fieldList[0] : "") || (isObject(g.clause) ? g.clause.jimuFieldName : "") || (clause && clause.jimuFieldName) || "")])) }
+        : null;
+      const asks = askingClauses(group ? (clause ? [clause] : []) : parts);
+      // Its icon (6,657 of the survey's 10,327 filters carry one): an SVG, drawn in the author's colour or the text's.
+      const ic = isObject(f.icon) && typeof f.icon.svg === "string" && /^\s*<svg[\s/>]/i.test(f.icon.svg) ? f.icon : null;
+      const props = ic && isObject(ic.properties) ? ic.properties : {};
+      const icon = ic ? { svg: ic.svg, color: /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(String(props.color || "")) ? String(props.color) : "",
+        size: Math.max(8, Math.min(48, Number(props.size) || 16)) } : null;
+      return { index, name: typeof f.name === "string" ? f.name : "", use: uses[0] || null, uses,
+        sql: typeof expr.sql === "string" ? expr.sql.trim() : "", expr: group ? null : expr, group, asks,
+        auto: f.autoApplyWhenWidgetOpen === true, part, icon,
+        // Its questions folded away under its name until the reader opens them (`collapseFilterExprs`, 739 that ask).
+        collapse: f.collapseFilterExprs === true };
     }).filter(Boolean);
+  }
+
+  /**
+   * The clauses of an expression that ask the reader (`displayType: USE_ASK_FOR_VALUE`), each with its key — `a0`,
+   * `a1`, … in the order they are written, sets included — its field, operator, editor, label and hint, and the values
+   * the author listed for it. A Query and a Filter ask in the same shape (format §5.3, §5.14).
+   */
+  function askingClauses(parts) {
+    const str = v => (typeof v === "string" ? v : "");
+    const asks = [];
+    const walk = list => {
+      for (const p of Array.isArray(list) ? list : []) {
+        if (!isObject(p)) continue;
+        if (p.type === "SET") { walk(p.parts); continue; }
+        if (p.displayType !== "USE_ASK_FOR_VALUE" || !p.jimuFieldName) continue;
+        const vo = isObject(p.valueOptions) ? p.valueOptions : {};
+        const ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
+        const source = str(vo.sourceType) || "USER_INPUT";
+        const predefined = /PREDEFINED$/.test(source);
+        asks.push({ key: `a${asks.length}`, field: String(p.jimuFieldName), operator: str(p.operator), editor: str(vo.inputEditor) || "TEXT_BOX", source,
+          label: str(ao.label), hint: str(ao.hint), caseSensitive: p.caseSensitive === true,
+          // `cascade` (ALL 498, PREVIOUS 413 of the survey's asking filter clauses): its list of the layer's values is
+          // narrowed by the other clauses' answers, or by those before it.
+          cascade: /^(ALL|PREVIOUS)$/.test(str(ao.cascade)) ? str(ao.cascade) : "",
+          // What the author put in the clause is the answer it opens with (a day relative to today, a number of days).
+          stored: predefined ? null : storedAnswer(p),
+          values: predefined && Array.isArray(vo.value) ? vo.value.filter(isObject).map(v => ({ value: v.value, label: v.label === undefined ? String(v.value) : String(v.label) })) : [] });
+      }
+    };
+    walk(parts);
+    return asks;
+  }
+
+  /** A clause's stored values (`valueOptions.value`) as the answer `queryClause` takes. */
+  function storedAnswer(part) {
+    const v = isObject(part.valueOptions) && Array.isArray(part.valueOptions.value) ? part.valueOptions.value.filter(isObject) : [];
+    const op = String(part.operator || "");
+    if (/_IS_(NOT_)?BETWEEN$/.test(op)) return { from: v[0] ? v[0].value : null, to: v[1] ? v[1].value : null };
+    if (/_IN_THE_(LAST|NEXT)$/.test(op)) return v[0] ? { amount: v[0].value, unit: v[0].label } : null;
+    if (!v.length) return null;
+    return v.map(x => x.value);
+  }
+
+  /** Whether an expression's stored SQL can stand: it asks nothing and names no day relative to the reader's today. */
+  function storedSqlStands(parts) {
+    const relative = p => /_IN_THE_(LAST|NEXT)$|_OPERATOR_IS_IN$/.test(String(p.operator || ""))
+      || (isObject(p.valueOptions) && Array.isArray(p.valueOptions.value) && p.valueOptions.value.some(v => isObject(v) && /^(TODAY|YESTERDAY|TOMORROW|THIS_\w+)$/.test(String(v.value))));
+    const walk = list => (Array.isArray(list) ? list : []).every(p => !isObject(p) || (p.type === "SET" ? walk(p.parts) : p.displayType !== "USE_ASK_FOR_VALUE" && !relative(p)));
+    return walk(parts);
+  }
+
+  /**
+   * An expression's SQL from its parts: a stored clause with its stored values, an asking one with the reader's answer
+   * (by key, as `askingClauses` numbers them; a blank answer leaves the clause out), sets joined as each says. `field`
+   * puts another field in a clause's place, for a group's other layers. Throws when a clause names an operator Studio
+   * does not read, so the caller can fall back to the stored SQL.
+   */
+  function exprSql(parts, join, answers = {}, now = new Date(), field = "") {
+    let n = 0;
+    const walk = (list, how) => {
+      const out = [];
+      for (const p of Array.isArray(list) ? list : []) {
+        if (!isObject(p)) continue;
+        if (p.type === "SET") {
+          const inner = walk(p.parts, String(p.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND");
+          if (inner) out.push(inner);
+          continue;
+        }
+        const ask = p.displayType === "USE_ASK_FOR_VALUE" && p.jimuFieldName;
+        const sql = queryClause({ field: field || p.jimuFieldName, operator: String(p.operator || ""), caseSensitive: p.caseSensitive === true },
+          ask ? answers[`a${n++}`] : storedAnswer(p), now);
+        if (sql) out.push(sql);
+      }
+      return out.length === 1 ? out[0] : out.map(x => `(${x})`).join(` ${how} `);
+    };
+    return walk(parts, String(join).toUpperCase() === "OR" ? "OR" : "AND");
+  }
+
+  /**
+   * One filter's SQL on one of its layers, with the reader's answers: the stored SQL where it stands, else the SQL of
+   * its parts as of `now`. A filter that asks and is not answered filters nothing; a stored clause Studio cannot read
+   * keeps the stored SQL, and its asking clauses are added to it. "" when there is nothing to filter by.
+   */
+  function filterItemSql(item, ds, answers = {}, now = new Date()) {
+    if (item.group) {
+      if (!item.group.clause) return "";
+      const field = item.group.fields[String(ds)] || item.group.clause.jimuFieldName;
+      try { return exprSql([item.group.clause], "AND", answers, now, field); } catch { return ""; }
+    }
+    const parts = Array.isArray(item.expr && item.expr.parts) ? item.expr.parts : [];
+    const join = item.expr && item.expr.logicalOperator;
+    if (item.sql && storedSqlStands(parts)) return item.sql;
+    try { return exprSql(parts, join, answers, now); }
+    catch {
+      const asked = item.asks.map(a => { try { return queryClause(a, answers[a.key], now); } catch { return ""; } }).filter(Boolean);
+      const all = [item.sql, ...asked].filter(Boolean);
+      return all.length <= 1 ? all[0] || "" : all.map(x => `(${x})`).join(` ${String(join).toUpperCase() === "OR" ? "OR" : "AND"} `);
+    }
   }
 
   /** How filters on the same layer join: the widget's `logicalOperator`, AND unless it says OR. */
@@ -664,13 +1096,14 @@
   }
 
   /**
-   * A filter item as the builder writes it (format §5.3, INFERRED (n)): its name, its layer, one clause, and whether it
-   * is on when the experience opens. `sql` and `displaySQL` are the same text; the runtime reads `sql`.
+   * A filter item as the builder writes it (format §5.3, observed in the public survey since 2026-12-22): its name, its
+   * layer in `useDataSources`, one clause, and whether it is on when the experience opens. `sql` and `displaySQL` are the
+   * same text; the runtime reads `sql`, and the clause's parts where the SQL cannot stand.
    */
   function filterItem({ name, use, fieldName, operator, value, auto = false }) {
     const sql = clauseSql(fieldName, operator, value);
     return {
-      name: String(name || ""), useDataSource: use || null,
+      type: "SINGLE", name: String(name || ""), useDataSources: use ? [use] : [],
       sqlExprObj: { logicalOperator: "AND", parts: [{ type: "SINGLE", jimuFieldName: fieldName, operator,
         valueOptions: { sourceType: "USER_INPUT", inputEditor: "TEXT_BOX", value: [{ value: operator.startsWith("NUMBER_") ? Number(value) : String(value), label: String(value) }] } }],
         sql, displaySQL: sql },
@@ -700,18 +1133,22 @@
   function filterSources(model, widget) {
     const out = new Map();
     for (const f of filterItems(widget)) {
-      const ds = f.use && (f.use.mainDataSourceId || f.use.dataSourceId);
-      if (!ds) continue;
-      const id = `xbf:${widget.id}:${ds}`;
-      if (!out.has(id)) out.set(id, { id, use: f.use, items: [] });
-      out.get(id).items.push(f);
+      for (const use of f.uses) {
+        const ds = use.mainDataSourceId || use.dataSourceId;
+        const id = `xbf:${widget.id}:${ds}`;
+        if (!out.has(id)) out.set(id, { id, use, ds: String(ds), items: [] });
+        out.get(id).items.push(f);
+      }
     }
     return out;
   }
 
-  /** The SQL of the filters of one source that are on (`on` holds item indexes), joined as the widget says, or "". */
-  function filterWhere(widget, source, on) {
-    const parts = source.items.filter(f => on.has(f.index) && f.sql).map(f => f.sql);
+  /**
+   * The SQL of the filters of one source that are on (`on` holds item indexes), joined as the widget says, or "".
+   * `answers` holds each asking filter's answers by its index; `now` is the reader's today for a relative day.
+   */
+  function filterWhere(widget, source, on, answers = {}, now = new Date()) {
+    const parts = source.items.filter(f => on.has(f.index)).map(f => filterItemSql(f, source.ds || (f.use && (f.use.mainDataSourceId || f.use.dataSourceId)), answers[f.index] || {}, now)).filter(Boolean);
     if (!parts.length) return "";
     return parts.length === 1 ? parts[0] : parts.map(p => `(${p})`).join(` ${filterJoin(widget)} `);
   }
@@ -730,35 +1167,554 @@
     return (Array.isArray(c.queryItems) ? c.queryItems : []).map((q, index) => {
       if (!isObject(q)) return null;
       const expr = isObject(q.sqlExprObj) ? q.sqlExprObj : {};
-      const asks = [];
-      const walk = parts => {
-        for (const p of Array.isArray(parts) ? parts : []) {
-          if (!isObject(p)) continue;
-          if (p.type === "SET") { walk(p.parts); continue; }
-          if (p.displayType !== "USE_ASK_FOR_VALUE" || !p.jimuFieldName) continue;
-          const vo = isObject(p.valueOptions) ? p.valueOptions : {};
-          const ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
-          const source = str(vo.sourceType) || "USER_INPUT";
-          asks.push({ key: `a${asks.length}`, field: String(p.jimuFieldName), operator: str(p.operator), editor: str(vo.inputEditor) || "TEXT_BOX", source,
-            label: str(ao.label), hint: str(ao.hint), caseSensitive: p.caseSensitive === true,
-            values: /PREDEFINED$/.test(source) && Array.isArray(vo.value) ? vo.value.filter(isObject).map(v => ({ value: v.value, label: v.label === undefined ? String(v.value) : String(v.label) })) : [] });
-        }
-      };
-      walk(expr.parts);
+      const asks = askingClauses(expr.parts);
       return { index, id: String(q.configId ?? index), name: str(q.name), use: isObject(q.useDataSource) ? q.useDataSource : null,
         label: str(q.attributeFilterLabel), desc: str(q.attributeFilterDesc), fixed: str(expr.sql).trim(),
         join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
-        title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [] };
+        title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [],
+        sort: querySort(q.sortOptions), spatial: querySpatial(q),
+        // How its results are shown (format §5.14): each with every field open (`resultExpandByDefault` true, 429), or
+        // closed until asked (false, 72), or as before with three (unset, 1,426); the fields chosen or the pop-up's
+        // (`resultFieldsType: PopupSetting`, 95); one chosen at a time or several (`resultSelectMode: Multiple`, 116);
+        // and whether they may be downloaded (`allowExport`).
+        expand: q.resultExpandByDefault === true ? true : q.resultExpandByDefault === false ? false : null,
+        popupFields: /^PopupSetting$/.test(String(q.resultFieldsType || "")), multiple: /^Multiple$/.test(String(q.resultSelectMode || "")),
+        exportable: q.allowExport === true };
     }).filter(Boolean);
+  }
+
+  /** A query's `sortOptions` (790 of the public survey's 2,879 queries) as `{ field, order }`, in its order. */
+  function querySort(list) {
+    return (Array.isArray(list) ? list : []).filter(s => isObject(s) && typeof (s.jimuFieldName || s.fieldName) === "string" && /^[\w.$]+$/.test(s.jimuFieldName || s.fieldName))
+      .map(s => ({ field: s.jimuFieldName || s.fieldName, order: String(s.order).toUpperCase() === "DESC" ? "DESC" : "ASC" }));
+  }
+
+  /** The shapes a query's spatial filter may be drawn with, in the order Portal's builder lists them. */
+  const QUERY_SHAPES = ["Point", "Polyline", "Polygon", "Rectangle", "Circle"];
+  /** A buffer's unit as the query REST call names it; a yard is sent as metres. */
+  const BUFFER_UNITS = { Meters: ["esriSRUnit_Meter", 1], Kilometers: ["esriSRUnit_Kilometer", 1], Feet: ["esriSRUnit_Foot", 1],
+    Miles: ["esriSRUnit_StatuteMile", 1], NauticalMiles: ["esriSRUnit_NauticalMile", 1], Yards: ["esriSRUnit_Meter", 0.9144] };
+
+  /**
+   * A query's spatial filter (format §5.14; `useSpatialFilter` true in 79 of 2,879): whether the reader may limit it to
+   * the map's current area (`CurrentMapExtent`) or to a shape they draw (`InteractiveDrawMode`, with the shapes
+   * `spatialInteractiveCreateToolTypes` names, all five where it names none), the buffer around a drawn shape, how a
+   * feature must lie against it (`spatialRelations`: within, else intersects), and the maps it is drawn on. Null when
+   * there is no filter, or nothing to choose.
+   */
+  function querySpatial(q) {
+    // Off only where it says so: 339 queries of the survey name their filter types and write no `useSpatialFilter` at
+    // all, as Experience Builder's later versions do (INFERRED (tttt)).
+    if (!isObject(q) || q.useSpatialFilter === false) return null;
+    const types = Array.isArray(q.spatialFilterTypes) ? q.spatialFilterTypes : [];
+    const named = (Array.isArray(q.spatialInteractiveCreateToolTypes) ? q.spatialInteractiveCreateToolTypes : []).filter(x => QUERY_SHAPES.includes(x));
+    const shapes = types.some(x => /^InteractiveDrawMode$/.test(x)) ? (named.length ? QUERY_SHAPES.filter(x => named.includes(x)) : QUERY_SHAPES.slice()) : [];
+    const extent = types.some(x => /^CurrentMapExtent$/.test(x)); // regular expressions: tools/i18n.py reads no name of code
+    const relation = queryRelation(q);
+    if (!extent && !shapes.length && !relation) return null;
+    const unit = BUFFER_UNITS[q.spatialInteractiveBufferUnit] ? q.spatialInteractiveBufferUnit : "Meters";
+    const distance = Number(q.spatialInteractiveBufferDistance);
+    const relations = (Array.isArray(q.spatialRelations) ? q.spatialRelations : []).map(r => String(r).toLowerCase());
+    return { extent, shapes, within: relations.length > 0 && relations.every(r => r === "within"), relation,
+      buffer: q.spatialInteractiveEnableBuffer === true ? { distance: Number.isFinite(distance) && distance > 0 ? distance : 0, unit } : null,
+      maps: Array.isArray(q.spatialMapWidgetIds) ? q.spatialMapWidgetIds.filter(x => typeof x === "string") : [] };
+  }
+
+
+  /**
+   * A query's filter by what is selected in other layers (`spatialRelationUseDataSources`, 127 of the survey's 1,927
+   * queries): the layers whose selection is the shapes (their data sources, without the `selection` view), the
+   * relationships offered (`spatialRelations`; intersects where it names none), and a distance around the shapes
+   * (`spatialRelationEnableBuffer`). Null where it names no layer.
+   */
+  function queryRelation(q) {
+    const uses = (Array.isArray(q && q.spatialRelationUseDataSources) ? q.spatialRelationUseDataSources : []).filter(isObject)
+      .map(u => ({ dataSourceId: String(u.mainDataSourceId || String(u.dataSourceId || "").replace(/-selection$/, "")), mainDataSourceId: String(u.mainDataSourceId || ""),
+        rootDataSourceId: u.rootDataSourceId ? String(u.rootDataSourceId) : undefined }))
+      .filter(u => u.dataSourceId);
+    if (!uses.length) return null;
+    // A relationship as the query writes it (`envelope-intersects`) by the Select widget's name for it
+    // (`EnvelopeIntersects`), in the order Portal's builder lists them, which is SELECT_RELS's.
+    const order = Object.keys(SELECT_RELS);
+    const byName = Object.fromEntries(order.map(k => [k.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), k]));
+    const named = (Array.isArray(q.spatialRelations) ? q.spatialRelations : []).map(r => byName[String(r).toLowerCase()]).filter(Boolean);
+    const rels = (named.length ? order.filter(r => named.includes(r)) : order.slice(0, 1)).map(key => ({ key, rel: SELECT_RELS[key] }));
+    const unit = BUFFER_UNITS[q.spatialRelationBufferUnit] ? q.spatialRelationBufferUnit : "Meters";
+    const distance = Number(q.spatialRelationBufferDistance);
+    return { uses, rels, buffer: q.spatialRelationEnableBuffer === true ? { distance: Number.isFinite(distance) && distance > 0 ? distance : 0, unit } : null };
+  }
+
+  /** A buffer distance in a unit, as the query REST call's `distance` and `units`. */
+  function bufferParams(distance, unit) {
+    const [units, factor] = BUFFER_UNITS[unit] || BUFFER_UNITS.Meters;
+    return { distance: Number(distance) * factor, units };
+  }
+
+  /**
+   * What a Query widget's messages do on maps (format §6): `set` for its results (`DATA_RECORD_SET_CHANGE`: zoom to
+   * them, 541 in the public survey; pan, 213; show them, 595) and `pick` for a result chosen
+   * (`DATA_RECORDS_SELECTION_CHANGE`: zoom 711, flash 442, pan 288). Each is null where the widget sends no such
+   * message, and the runtime keeps its own default.
+   */
+  function queryMessages(model, widgetId) {
+    const out = { set: null, pick: null };
+    for (const m of Object.values(isObject(model.messageConfigs) ? model.messageConfigs : {})) {
+      if (!isObject(m) || m.widgetId !== widgetId) continue;
+      const key = m.messageType === "DATA_RECORD_SET_CHANGE" ? "set" : m.messageType === "DATA_RECORDS_SELECTION_CHANGE" ? "pick" : null;
+      if (!key) continue;
+      const did = out[key] || (out[key] = { zoom: false, pan: false, flash: false, show: false });
+      for (const a of Array.isArray(m.actions) ? m.actions : []) {
+        if (!isObject(a)) continue;
+        const target = model.widgets[a.widgetId];
+        if (!target || kindOf(target.uri) !== "arcgis/arcgis-map") continue;
+        if (a.actionName === "zoomToFeature") did.zoom = true;
+        else if (a.actionName === "panTo") did.pan = true;
+        else if (a.actionName === "flash") did.flash = true;
+        else if (a.actionName === "showOnMap") did.show = true;
+      }
+    }
+    return out;
+  }
+
+  // ----------------------------------------------------------------------------------------------- time
+
+  const TIME_UNIT_MS = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5 };
+  const ESRI_TIME_UNITS = { esriTimeUnitsSeconds: "second", esriTimeUnitsMinutes: "minute", esriTimeUnitsHours: "hour", esriTimeUnitsDays: "day",
+    esriTimeUnitsWeeks: "week", esriTimeUnitsMonths: "month", esriTimeUnitsYears: "year", esriTimeUnitsDecades: "decade", esriTimeUnitsCenturies: "century" };
+  const okAccuracy = a => !!TIME_UNIT_MS[a] || a === "month" || a === "year";
+  /** Milliseconds between two of a Timeline's frames, by `speed` (format §5.28); the survey's commonest when absent. */
+  const TIME_SPEEDS = Object.freeze({ SLOWEST: 4000, SLOW: 2500, MEDIUM: 1500, FAST: 1000, FASTEST: 500 });
+
+  /** A time moved by a number of units, months and years as the calendar counts them (UTC). */
+  function timeAdd(ms, val, unit) {
+    const n = Number(val) || 0;
+    const u = ESRI_TIME_UNITS[unit] || unit;
+    if (u === "month" || u === "year" || u === "decade" || u === "century") {
+      const months = n * ({ month: 1, year: 12, decade: 120, century: 1200 })[u];
+      const d = new Date(ms);
+      d.setUTCMonth(d.getUTCMonth() + months);
+      return d.getTime();
+    }
+    return ms + n * (TIME_UNIT_MS[u] || TIME_UNIT_MS.day);
+  }
+
+  /**
+   * A Timeline's settings (format §5.28): its own `timeSettings`, unless it honours the web map's time slider or has
+   * none, when the web map's `widgets.timeSlider.properties` give them. Values the survey writes are kept as written.
+   */
+  function timelineOptions(widget, webMap = null) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const own = isObject(c.timeSettings) ? c.timeSettings : null;
+    const slider = isObject(webMap) && isObject(webMap.widgets) && isObject(webMap.widgets.timeSlider) && isObject(webMap.widgets.timeSlider.properties)
+      ? webMap.widgets.timeSlider.properties : null;
+    const out = {
+      source: String(c.dataSourceType || "WEB_MAP").toUpperCase() === "FEATURE_LAYER" ? "FEATURE_LAYER" : "WEB_MAP",
+      play: c.enablePlayControl !== false, autoPlay: c.autoPlay === true, loop: c.LoopContinuously === true,
+      // Filtering is on unless the widget says it is not (90 of 107 say nothing; INFERRED (ddd)).
+      filter: c.applyFilteringByDefault !== false,
+      accuracy: c.enableDisplayAccuracy !== false && okAccuracy(c.displayAccuracy) ? c.displayAccuracy : "",
+      start: { value: "MIN" }, end: { value: "MAX" }, step: null, count: null, strategy: "CURRENT", speed: TIME_SPEEDS.MEDIUM, at: null,
+    };
+    if (own && !(c.honorTimeSettings === true && slider)) {
+      if (isObject(own.startTime)) out.start = own.startTime;
+      if (isObject(own.endTime)) out.end = own.endTime;
+      if (isObject(own.stepLength) && Number(own.stepLength.val) > 0) out.step = { val: Number(own.stepLength.val), unit: String(own.stepLength.unit || "day") };
+      if (Number(own.dividedCount) > 0) out.count = Math.min(1000, Math.round(Number(own.dividedCount)));
+      out.strategy = own.timeDisplayStrategy === "CUMULATIVE" ? "CUMULATIVE" : own.timeDisplayStrategy === "INSTANT" ? "INSTANT" : "CURRENT";
+      out.speed = TIME_SPEEDS[own.speed] || TIME_SPEEDS.MEDIUM;
+      if (!out.accuracy && okAccuracy(own.accuracy)) out.accuracy = own.accuracy;
+    } else if (slider) {
+      if (Number.isFinite(Number(slider.startTime))) out.start = { value: Number(slider.startTime) };
+      if (Number.isFinite(Number(slider.endTime))) out.end = { value: Number(slider.endTime) };
+      const iv = isObject(slider.timeStopInterval) ? slider.timeStopInterval : null;
+      if (iv && Number(iv.interval) > 0 && ESRI_TIME_UNITS[iv.units]) out.step = { val: Number(iv.interval), unit: ESRI_TIME_UNITS[iv.units] };
+      else if (Number(slider.numberOfStops) > 1) out.count = Math.min(1000, Math.round(Number(slider.numberOfStops)) - 1);
+      out.strategy = Number(slider.thumbCount) === 1 ? "INSTANT" : "CURRENT";
+      if (Number(slider.thumbMovingRate) >= 100) out.speed = Math.min(10000, Number(slider.thumbMovingRate));
+      if (Array.isArray(slider.currentTimeExtent) && Number.isFinite(Number(slider.currentTimeExtent[0]))) out.at = Number(slider.currentTimeExtent[0]);
+    }
+    if (!out.step && !out.count) out.count = 10;
+    return out;
+  }
+
+  /**
+   * One end of a Timeline's span as a time (format §5.28): a number is itself; `MIN` and `MAX` the layers' own extent;
+   * `NOW` this moment and `TODAY` the start of this day (UTC), each moved by its `offset`.
+   */
+  function timeBound(spec, extent, now = Date.now()) {
+    const v = isObject(spec) ? spec.value : spec;
+    let ms;
+    if (Number.isFinite(Number(v)) && v !== null && v !== "") ms = Number(v);
+    else if (v === "MIN") ms = extent ? extent[0] : null;
+    else if (v === "MAX") ms = extent ? extent[1] : null;
+    else if (v === "NOW") ms = now;
+    else if (v === "TODAY") { const d = new Date(now); ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+    else ms = null;
+    const off = isObject(spec) && isObject(spec.offset) ? spec.offset : null;
+    return ms !== null && off ? timeAdd(ms, off.val, off.unit) : ms;
+  }
+
+  /** The instants a Timeline stops at, from its start to its end: by its step, else in `count` equal parts. At most 1,001. */
+  function timeStops(start, end, o) {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return Number.isFinite(start) ? [start] : [];
+    const out = [start];
+    if (o.step) {
+      let t = start;
+      while (out.length <= 1000) { t = timeAdd(t, o.step.val, o.step.unit); if (t >= end) break; out.push(t); }
+    } else {
+      const n = Math.max(1, o.count || 10);
+      for (let i = 1; i < n; i++) out.push(start + ((end - start) * i) / n);
+    }
+    out.push(end);
+    return out;
+  }
+
+  /** The time shown at stop `i`: `CURRENT` the step from it to the next, `CUMULATIVE` from the start to the next, `INSTANT` the stop alone. */
+  function timeWindow(stops, i, strategy) {
+    const k = clampTo(Math.round(Number(i) || 0), 0, Math.max(0, stops.length - 2));
+    if (strategy === "INSTANT") return [stops[k], stops[k]];
+    return [strategy === "CUMULATIVE" ? stops[0] : stops[k], stops[Math.min(k + 1, stops.length - 1)]];
+  }
+
+  const sqlTime = ms => `TIMESTAMP '${new Date(ms).toISOString().slice(0, 19).replace("T", " ")}'`;
+
+  /**
+   * The SQL keeping a layer's features in a time (format §5.28): with a start and an end field, those whose span meets
+   * it; with a start alone, those inside it. "" when the layer has no time field. A field name that is not one throws.
+   */
+  function timeWhere(timeInfo, lo, hi, closedEnd = true) {
+    const ti = isObject(timeInfo) ? timeInfo : {};
+    const name = f => { if (!/^[\p{L}_][\p{L}\p{N}_]*$/u.test(String(f))) throw new Error(`"${f}" is not a field name.`); return String(f); };
+    if (!ti.startTimeField || !Number.isFinite(lo) || !Number.isFinite(hi)) return "";
+    const s = name(ti.startTimeField);
+    if (ti.endTimeField) {
+      const e = name(ti.endTimeField);
+      return `${s} ${closedEnd ? "<=" : "<"} ${sqlTime(hi)} AND (${e} >= ${sqlTime(lo)} OR ${e} IS NULL)`;
+    }
+    // A step's end is the next one's start: open, so a feature at it is in one step only, unless it is the last.
+    return lo === hi ? `${s} = ${sqlTime(lo)}` : `${s} >= ${sqlTime(lo)} AND ${s} ${closedEnd ? "<=" : "<"} ${sqlTime(hi)}`;
+  }
+
+  /**
+   * A Date Filter's settings (format §5.29): one day or a range of days, whether a choice filters at once or waits for
+   * Apply, and the day or days it opens on — `defaultDay` is `"TODAY"`, a `YYYY-MM-DD` day, or for a range a pair of
+   * them, `""` leaving that end open. Today is the reader's own day.
+   */
+  function dateFilterOptions(widget, now = Date.now()) {
+    const c = isObject(widget) && isObject(widget.config) ? widget.config : {};
+    const range = c.selectionMode === "RANGE";
+    const d = new Date(now);
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const day = v => (v === "TODAY" ? today : typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+    const dd = c.defaultDay;
+    return { range, inline: c.filterStyle === "INLINE", auto: c.autoApply !== false,
+      from: day(range ? (Array.isArray(dd) ? dd[0] : "") : dd), to: range ? day(Array.isArray(dd) ? dd[1] : "") : "" };
+  }
+
+  /**
+   * The first day of the week in a language, 0 for Sunday to 6 for Saturday: the browser's week data where it has it
+   * (Saturday in Arabic, Monday in Turkish, Sunday in American English), Monday where it has none.
+   */
+  function weekStart(lang) {
+    try {
+      const l = new Intl.Locale(lang || "en-US");
+      const info = typeof l.getWeekInfo === "function" ? l.getWeekInfo() : l.weekInfo;
+      if (info && Number.isInteger(info.firstDay)) return info.firstDay % 7;
+    } catch { /* an unknown language falls through */ }
+    return /^en(-US)?$/i.test(String(lang || "")) ? 0 : 1;
+  }
+
+  /**
+   * A month as a calendar shows it (ADR-361 §5.35, a Date Filter's `INLINE` style): six weeks of seven days from the
+   * week holding its first day, each day `{ iso, day, inMonth }`, in UTC as a Date Filter's days are (INFERRED (eee)).
+   * Six always, so the calendar does not change height from month to month.
+   */
+  function calendarWeeks(year, month, firstDay = 1) {
+    const first = Date.UTC(year, month, 1);
+    const back = (new Date(first).getUTCDay() - firstDay + 7) % 7;
+    let at = first - back * 864e5;
+    const weeks = [];
+    for (let w = 0; w < 6; w++) {
+      const row = [];
+      for (let d = 0; d < 7; d++, at += 864e5) {
+        const x = new Date(at);
+        row.push({ iso: x.toISOString().slice(0, 10), day: x.getUTCDate(), inMonth: x.getUTCMonth() === month });
+      }
+      weeks.push(row);
+    }
+    return weeks;
+  }
+
+  /** A `YYYY-MM-DD` day moved by whole months, its day of the month kept where the month has it, else its last. */
+  function addMonths(iso, n) {
+    const d = new Date(Date.parse(`${iso}T00:00:00Z`));
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + n;
+    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last))).toISOString().slice(0, 10);
+  }
+
+  /**
+   * A Date Filter's layers (format §5.29): each its data source and its start and end fields — from the widget's own
+   * `layerConfigList` when it was given its layers, or from each map's in `mapViewConfigList` when it follows maps.
+   */
+  function dateFilterLayers(widget) {
+    const c = isObject(widget) && isObject(widget.config) ? widget.config : {};
+    const lists = c.addSourceByData === false && isObject(c.mapViewConfigList)
+      ? Object.values(c.mapViewConfigList).map(v => (isObject(v) && Array.isArray(v.layerConfigList) ? v.layerConfigList : []))
+      : [Array.isArray(c.layerConfigList) ? c.layerConfigList : []];
+    const out = [];
+    for (const l of lists.flat()) {
+      if (!isObject(l) || !isObject(l.useDataSource) || typeof l.startField !== "string" || !l.startField) continue;
+      const ds = l.useDataSource.mainDataSourceId || l.useDataSource.dataSourceId;
+      if (!ds || out.some(x => x.ds === ds)) continue;
+      out.push({ ds, use: l.useDataSource, start: l.startField, end: typeof l.endField === "string" && l.endField ? l.endField : null });
+    }
+    return out;
+  }
+
+  /**
+   * The SQL keeping a layer's features on the days chosen (format §5.29): a day is from its midnight to the next, in
+   * UTC as the layers' times are (INFERRED (eee)); `from` or `to` may be "" for an open end. With an end field, the
+   * features whose span meets the days; "" when no day is chosen. A field name that is not one throws.
+   */
+  function dateWhere(layer, from, to) {
+    const name = f => { if (!/^[\p{L}_][\p{L}\p{N}_]*$/u.test(String(f))) throw new Error(`"${f}" is not a field name.`); return String(f); };
+    const at = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN);
+    const lo = at(from), hi = at(to || "") + 864e5;
+    const hiDay = Number.isFinite(hi) ? hi : (to === undefined || to === null) && Number.isFinite(lo) ? lo + 864e5 : NaN;
+    if (!isObject(layer) || !layer.start || (!Number.isFinite(lo) && !Number.isFinite(hiDay))) return "";
+    const s = name(layer.start), parts = [];
+    if (layer.end) {
+      const e = name(layer.end);
+      if (Number.isFinite(hiDay)) parts.push(`${s} < ${sqlTime(hiDay)}`);
+      if (Number.isFinite(lo)) parts.push(`(${e} >= ${sqlTime(lo)} OR ${e} IS NULL)`);
+    } else {
+      if (Number.isFinite(lo)) parts.push(`${s} >= ${sqlTime(lo)}`);
+      if (Number.isFinite(hiDay)) parts.push(`${s} < ${sqlTime(hiDay)}`);
+    }
+    return parts.join(" AND ");
+  }
+
+  /** A time put back to the start of its unit in UTC: the day's midnight, the month's first, the week's Monday. */
+  function timeFloor(ms, unit) {
+    const d = new Date(ms);
+    const u = String(unit || "").replace(/^esriTimeUnits/, "").toLowerCase().replace(/s$/, "");
+    if (u === "year") return Date.UTC(d.getUTCFullYear(), 0, 1);
+    if (u === "month") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+    const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    if (u === "day") return day;
+    if (u === "week") return day - ((d.getUTCDay() + 6) % 7) * 864e5;
+    if (u === "hour") return Math.floor(ms / 36e5) * 36e5;
+    if (u === "minute") return Math.floor(ms / 6e4) * 6e4;
+    return ms;
+  }
+
+  /** The union of layers' `timeInfo.timeExtent`s, or null. */
+  function timeExtentOf(infos) {
+    let lo = Infinity, hi = -Infinity;
+    for (const ti of infos) {
+      const x = isObject(ti) && Array.isArray(ti.timeExtent) ? ti.timeExtent.map(Number) : [];
+      if (x.length === 2 && x.every(Number.isFinite)) { lo = Math.min(lo, x[0]); hi = Math.max(hi, x[1]); }
+    }
+    return lo <= hi ? [lo, hi] : null;
+  }
+
+  /** A time as a reader reads it, to the accuracy the widget asks (`year` … `second`), in a language; UTC, as the data is. */
+  function timeText(ms, accuracy, lang) {
+    try { return new Intl.DateTimeFormat(lang || undefined, timeFormat(accuracy)).format(new Date(ms)); } catch { return new Date(ms).toISOString(); }
+  }
+
+  function timeFormat(accuracy) {
+    const o = { timeZone: "UTC", year: "numeric" };
+    const a = accuracy || "minute";
+    if (a !== "year") o.month = "short";
+    if (!["year", "month"].includes(a)) o.day = "numeric";
+    if (["hour", "minute", "second"].includes(a)) { o.hour = "2-digit"; o.minute = "2-digit"; }
+    if (a === "second") o.second = "2-digit";
+    return o;
+  }
+
+  /**
+   * A span as a reader reads it: both ends in the language's own range ("12–13 Aug 2025"), one time when both fall on
+   * the same one at that accuracy. Not "{0} to {1}": a word between two dates is English in every other language, and
+   * turns an Arabic line's direction around it (ux review of §5.35 step 3).
+   */
+  function timeRangeText(lo, hi, accuracy, lang) {
+    try {
+      const f = new Intl.DateTimeFormat(lang || undefined, timeFormat(accuracy));
+      if (typeof f.formatRange === "function") return f.formatRange(new Date(lo), new Date(hi));
+      const a = f.format(new Date(lo)), b = f.format(new Date(hi));
+      return a === b ? a : `${a} – ${b}`;
+    } catch { return `${new Date(lo).toISOString()} – ${new Date(hi).toISOString()}`; }
+  }
+
+  // ----------------------------------------------------------------------------------------- translations
+
+  /** A locale as Experience Builder names one (`en`, `es`, `zh-CN`, `pt-BR`); anything else is not a locale. */
+  const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+  /**
+   * The languages an experience is written in (format §5.26): `mainLocale`, the one its configuration is written in,
+   * and `translations`, the list a Language Switcher offers (`{ value, label }`), the main one among them. A list
+   * without the main language gets it first; entries that name no locale are dropped.
+   */
+  function languagesOf(raw) {
+    const main = LOCALE.test(String(raw && raw.mainLocale || "")) ? String(raw.mainLocale) : "en";
+    const seen = new Set(), list = [];
+    for (const t of Array.isArray(raw && raw.translations) ? raw.translations : []) {
+      const v = isObject(t) ? String(t.value || "") : "";
+      if (!LOCALE.test(v) || seen.has(v)) continue;
+      seen.add(v); list.push({ value: v, label: String(t.label || v) });
+    }
+    if (!seen.has(main)) {
+      let own = main;
+      try { own = new Intl.DisplayNames([main], { type: "language" }).of(main) || main; } catch { /* an old runtime */ }
+      list.unshift({ value: main, label: own.charAt(0).toLocaleUpperCase(main) + own.slice(1) });
+    }
+    return { main, list };
+  }
+
+  /**
+   * A translation key as path steps: `widgets.widget_71.config.dataSourceConfigWithMapCentric['widget_23-dataSource_1'].dataSourceConfig[0].label`
+   * → `["widgets", "widget_71", "config", "dataSourceConfigWithMapCentric", "widget_23-dataSource_1", "dataSourceConfig", 0, "label"]`.
+   * Null for a key that is not one, or that would reach an object's prototype.
+   */
+  function translationPath(key) {
+    const steps = [];
+    const re = /([^.[\]]+)|\[(\d+)\]|\['([^']*)'\]|\["([^"]*)"\]|(\.)/gy;
+    const text = String(key || "");
+    let m, dot = true;
+    re.lastIndex = 0;
+    while (re.lastIndex < text.length && (m = re.exec(text))) {
+      if (m[5]) { if (dot) return null; dot = true; continue; }
+      if (m[1] !== undefined) { if (!dot) return null; steps.push(m[1]); }
+      else if (m[2] !== undefined) steps.push(Number(m[2]));
+      else steps.push(m[3] !== undefined ? m[3] : m[4]);
+      dot = false;
+    }
+    if (re.lastIndex !== text.length || dot || !steps.length) return null;
+    if (steps.some(x => x === "__proto__" || x === "constructor" || x === "prototype")) return null;
+    return steps;
+  }
+
+  /**
+   * A configuration in another language (format §5.26): a copy with each translated text put at its key. Only a
+   * string already there is replaced, and only by a string that is not empty — an empty one is "not translated",
+   * as the main language's own file writes every key empty. Returns the copy and how many texts it took.
+   */
+  function translated(raw, words) {
+    const copy = JSON.parse(JSON.stringify(raw || {}));
+    let n = 0;
+    if (!isObject(words)) return { raw: copy, count: 0 };
+    for (const [key, value] of Object.entries(words)) {
+      if (typeof value !== "string" || !value) continue;
+      const steps = translationPath(key);
+      if (!steps) continue;
+      let at = copy;
+      for (let i = 0; i < steps.length - 1 && at !== undefined; i++) at = at !== null && typeof at === "object" && Object.prototype.hasOwnProperty.call(at, steps[i]) ? at[steps[i]] : undefined;
+      const last = steps[steps.length - 1];
+      if (at !== null && typeof at === "object" && Object.prototype.hasOwnProperty.call(at, last) && typeof at[last] === "string") { at[last] = value; n++; }
+    }
+    return { raw: copy, count: n };
+  }
+
+  /**
+   * The texts an author translates in Studio's builder (ADR-361 §5.35 step 2): each widget's label, and a Text's,
+   * Button's and Query's words, as the keys Experience Builder writes for them (format §5.26), in the widgets' order.
+   */
+  function translatableTexts(raw) {
+    const out = [];
+    const widgets = isObject(raw && raw.widgets) ? raw.widgets : {};
+    for (const [id, w] of Object.entries(widgets)) {
+      if (!isObject(w)) continue;
+      const k = `widgets.${id}`;
+      if (typeof w.label === "string" && w.label) out.push({ key: `${k}.label`, text: w.label, widget: id, what: "label" });
+      const c = isObject(w.config) ? w.config : {};
+      if (typeof c.text === "string" && c.text) out.push({ key: `${k}.config.text`, text: c.text, widget: id, what: "text" });
+      if (isObject(c.functionConfig) && typeof c.functionConfig.text === "string" && c.functionConfig.text)
+        out.push({ key: `${k}.config.functionConfig.text`, text: c.functionConfig.text, widget: id, what: "text" });
+      if (Array.isArray(c.queryItems)) c.queryItems.forEach((q, i) => {
+        if (isObject(q) && typeof q.name === "string" && q.name) out.push({ key: `${k}.config.queryItems[${i}].name`, text: q.name, widget: id, what: "query" });
+      });
+    }
+    const pages = isObject(raw && raw.pages) ? raw.pages : {};
+    for (const [id, p] of Object.entries(pages)) if (isObject(p) && typeof p.label === "string" && p.label) out.push({ key: `pages.${id}.label`, text: p.label, page: id, what: "page" });
+    return out;
+  }
+
+  /** The locale a reader asked for: `?locale=` when the experience is written in it, else the one they chose before, else none. */
+  function readerLocale(raw, asked, kept) {
+    const { main, list } = languagesOf(raw);
+    const has = v => typeof v === "string" && list.some(l => l.value === v);
+    return has(asked) ? asked : has(kept) ? kept : main;
+  }
+
+  /**
+   * The conditions the builder offers a Query's asking clause, by the field's kind (ADR-361 §5.35 step 1): the
+   * survey's commonest for each (format §5.14), each with the editor Experience Builder writes for it.
+   */
+  const QUERY_ASKS = Object.freeze({
+    STRING: ["IS", "CONTAINS", "STARTS_WITH", "IS_ANY_OF"],
+    NUMBER: ["IS", "IS_AT_LEAST", "IS_AT_MOST", "IS_BETWEEN"],
+    DATE: ["IS_BETWEEN", "IS_ON", "IS_BEFORE", "IS_AFTER"],
+  });
+
+  /** What a condition reads as in `displaySQL`, the asked value written `?` (format §5.14). */
+  const QUERY_WORDS = Object.freeze({ IS: "=", CONTAINS: "contains", STARTS_WITH: "starts with", IS_ANY_OF: "is any of",
+    IS_AT_LEAST: ">=", IS_AT_MOST: "<=", IS_BETWEEN: "is between", IS_ON: "is on", IS_BEFORE: "is before", IS_AFTER: "is after" });
+
+  /**
+   * One query as the builder writes it (format §5.14): a name, a layer, one clause that asks the reader — its field,
+   * condition, label and hint — the editor its condition takes (a list of the layer's own values when `list`), and a
+   * result title of one field. `sql` is empty, as it is in 233 of the survey's 245 expressions: the clause asks.
+   */
+  function queryItem({ widgetId, configId, name, use, fieldName, kind, condition, list = false, label = "", hint = "", titleField = "" }) {
+    const f = String(fieldName || "");
+    if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(f)) throw new Error(`"${f}" is not a field name.`);
+    const k = QUERY_ASKS[kind] ? kind : "STRING";
+    if (!QUERY_ASKS[k].includes(condition)) throw new Error(`"${condition}" is not a condition Studio writes for this field.`);
+    const operator = `${k}_OPERATOR_${condition}`;
+    const between = condition === "IS_BETWEEN", many = condition === "IS_ANY_OF";
+    const editor = between ? (k === "DATE" ? "DOUBLE_DATE_PICKER" : "DOUBLE_NUMBER_SELECTOR")
+      : many ? "MULTIPLE_SELECT" : k === "DATE" ? "DATE_PICKER" : list ? "SIMPLE_SELECT" : "TEXT_BOX";
+    const source = many ? "MULTIPLE" : editor === "SIMPLE_SELECT" ? "UNIQUE" : "USER_INPUT";
+    const id = String(configId);
+    const out = {
+      configId: id, name: String(name || ""), useDataSource: use || null,
+      outputDataSourceId: `${widgetId}_output_${id}`, spatialRelationUseDataSources: [],
+      sqlExprObj: { logicalOperator: "AND", parts: [{ type: "SINGLE", jimuFieldName: f, operator,
+        valueOptions: { sourceType: source, inputEditor: editor, value: null }, displayType: "USE_ASK_FOR_VALUE",
+        askForValueOptions: { label: String(label || ""), hint: String(hint || "") }, caseSensitive: false }],
+        sql: "", displaySQL: `(${f} ${QUERY_WORDS[condition]} ?)` },
+    };
+    if (label) out.attributeFilterLabel = String(label);
+    if (titleField && /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(titleField)) out.resultTitleExpression = `{${titleField}}`;
+    return out;
+  }
+
+  /** A query's one asking clause as the builder's fields read it back, or null when it has none or more than one. */
+  function queryAsk(item) {
+    const parts = isObject(item && item.sqlExprObj) && Array.isArray(item.sqlExprObj.parts) ? item.sqlExprObj.parts : [];
+    if (parts.length !== 1 || !isObject(parts[0]) || parts[0].type !== "SINGLE" || parts[0].displayType !== "USE_ASK_FOR_VALUE") return null;
+    const p = parts[0];
+    const m = /^(STRING|NUMBER|DATE)_OPERATOR_(.+)$/.exec(String(p.operator || ""));
+    const vo = isObject(p.valueOptions) ? p.valueOptions : {}, ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
+    return m ? { field: String(p.jimuFieldName || ""), kind: m[1], condition: m[2], list: vo.inputEditor === "SIMPLE_SELECT",
+      label: String(ao.label || ""), hint: String(ao.hint || "") } : null;
   }
 
   /** The operators a Query's asking clause is read with, by kind of value (format §5.14). */
   const QUERY_OPERATORS = new Set([
     "STRING_OPERATOR_IS", "STRING_OPERATOR_IS_NOT", "STRING_OPERATOR_CONTAINS", "STRING_OPERATOR_DOES_NOT_CONTAIN",
     "STRING_OPERATOR_STARTS_WITH", "STRING_OPERATOR_ENDS_WITH", "STRING_OPERATOR_IS_ANY_OF", "STRING_OPERATOR_IS_NONE_OF",
+    "STRING_OPERATOR_DOES_NOT_START_WITH", "STRING_OPERATOR_DOES_NOT_END_WITH", "STRING_OPERATOR_IS_BLANK", "STRING_OPERATOR_IS_NOT_BLANK",
     "NUMBER_OPERATOR_IS", "NUMBER_OPERATOR_IS_NOT", "NUMBER_OPERATOR_IS_AT_LEAST", "NUMBER_OPERATOR_IS_AT_MOST",
     "NUMBER_OPERATOR_IS_LESS_THAN", "NUMBER_OPERATOR_IS_GREATER_THAN", "NUMBER_OPERATOR_IS_BETWEEN", "NUMBER_OPERATOR_IS_ANY_OF",
+    "NUMBER_OPERATOR_IS_NONE_OF", "NUMBER_OPERATOR_IS_NOT_BETWEEN", "NUMBER_OPERATOR_IS_BLANK", "NUMBER_OPERATOR_IS_NOT_BLANK",
     "DATE_OPERATOR_IS_BETWEEN", "DATE_OPERATOR_IS_ON", "DATE_OPERATOR_IS_BEFORE", "DATE_OPERATOR_IS_AFTER",
+    "DATE_OPERATOR_IS_NOT_BETWEEN", "DATE_OPERATOR_IS_NOT_ON", "DATE_OPERATOR_IS_ON_OR_AFTER", "DATE_OPERATOR_IS_ON_OR_BEFORE",
+    "DATE_OPERATOR_IS_IN_THE_LAST", "DATE_OPERATOR_IS_NOT_IN_THE_LAST", "DATE_OPERATOR_IS_IN_THE_NEXT", "DATE_OPERATOR_IS_NOT_IN_THE_NEXT",
+    "DATE_OPERATOR_IS_IN", "DATE_OPERATOR_IS_BLANK", "DATE_OPERATOR_IS_NOT_BLANK",
   ]);
 
   /**
@@ -767,11 +1723,16 @@
    * without case unless the clause says `caseSensitive`; a date is a day. Throws on a field name or number that is not
    * one, and on an operator Studio does not read.
    */
-  function queryClause(ask, answer) {
+  function queryClause(ask, answer, now = new Date()) {
     const f = String(ask.field || "");
     if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(f)) throw new Error(`"${f}" is not a field name.`);
-    const op = String(ask.operator || "");
+    // A date-only field (`DATE_ONLY_OPERATOR_*`, 120 in the survey) is a date at midnight on this server (ADR-362), so
+    // its clauses are a date's, a day at a time.
+    const op = String(ask.operator || "").replace(/^DATE_ONLY_OPERATOR_/, "DATE_OPERATOR_");
     if (!QUERY_OPERATORS.has(op)) throw new Error(`"${op}" is not a condition Studio reads.`);
+    // Blank or not asks for no value (format §5.3: 193, 120, 73 … in the survey's filters).
+    if (/_IS_BLANK$/.test(op)) return op.startsWith("STRING_") ? `(${f} IS NULL OR ${f} = '')` : `${f} IS NULL`;
+    if (/_IS_NOT_BLANK$/.test(op)) return op.startsWith("STRING_") ? `(${f} IS NOT NULL AND ${f} <> '')` : `${f} IS NOT NULL`;
     const blank = v => v === null || v === undefined || String(v).trim() === "";
     const q = s => "'" + String(s).replace(/'/g, "''") + "'";
     const list = (Array.isArray(answer) ? answer : [answer]).filter(v => !blank(v));
@@ -791,6 +1752,8 @@
         case "STRING_OPERATOR_CONTAINS": return `${col} LIKE ${like("%", "%")}`;
         case "STRING_OPERATOR_DOES_NOT_CONTAIN": return `${col} NOT LIKE ${like("%", "%")}`;
         case "STRING_OPERATOR_STARTS_WITH": return `${col} LIKE ${like("", "%")}`;
+        case "STRING_OPERATOR_DOES_NOT_START_WITH": return `${col} NOT LIKE ${like("", "%")}`;
+        case "STRING_OPERATOR_DOES_NOT_END_WITH": return `${col} NOT LIKE ${like("%", "")}`;
         default: return `${col} LIKE ${like("%", "")}`;
       }
     }
@@ -798,27 +1761,156 @@
     const range = isObject(answer) && !Array.isArray(answer) ? answer : null;
     if (op.startsWith("NUMBER_")) {
       if (op === "NUMBER_OPERATOR_IS_ANY_OF") return list.length ? `${f} IN (${list.map(num).join(", ")})` : "";
+      if (op === "NUMBER_OPERATOR_IS_NONE_OF") return list.length ? `${f} NOT IN (${list.map(num).join(", ")})` : "";
       if (op === "NUMBER_OPERATOR_IS_BETWEEN") {
         const a = range && !blank(range.from) ? num(range.from) : null, b = range && !blank(range.to) ? num(range.to) : null;
         return a !== null && b !== null ? `${f} BETWEEN ${a} AND ${b}` : a !== null ? `${f} >= ${a}` : b !== null ? `${f} <= ${b}` : "";
+      }
+      if (op === "NUMBER_OPERATOR_IS_NOT_BETWEEN") {
+        const a = range && !blank(range.from) ? num(range.from) : null, b = range && !blank(range.to) ? num(range.to) : null;
+        return a !== null && b !== null ? `${f} NOT BETWEEN ${a} AND ${b}` : a !== null ? `${f} < ${a}` : b !== null ? `${f} > ${b}` : "";
       }
       if (!list.length) return "";
       const sign = { NUMBER_OPERATOR_IS: "=", NUMBER_OPERATOR_IS_NOT: "<>", NUMBER_OPERATOR_IS_AT_LEAST: ">=", NUMBER_OPERATOR_IS_AT_MOST: "<=",
         NUMBER_OPERATOR_IS_LESS_THAN: "<", NUMBER_OPERATOR_IS_GREATER_THAN: ">" }[op];
       return `${f} ${sign} ${num(list[0])}`;
     }
-    const day = (v, end) => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v).trim());
-      if (!m) throw new Error(`"${v}" is not a date.`);
-      return `TIMESTAMP '${m[1]}-${m[2]}-${m[3]} ${end ? "23:59:59" : "00:00:00"}'`;
+    const two = n => String(n).padStart(2, "0");
+    // A year is four digits, as a timestamp literal needs, and a moment the database cannot hold is held at the edge of
+    // its calendar: "in the last 100000 years" once sent '-97974-…', which the server refused (ux review 21).
+    // (Date.UTC reads a two-digit year as 19xx, so the first day of year 1 is written as its milliseconds.)
+    const LOW = -62135596800000, HIGH = Date.UTC(9999, 11, 31, 23, 59, 59);
+    const held = (d, back) => { const t = d.getTime(); return new Date(Number.isNaN(t) ? (back < 0 ? LOW : HIGH) : Math.min(HIGH, Math.max(LOW, t))); };
+    const iso = d => `${String(d.getUTCFullYear()).padStart(4, "0")}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
+    // The reader's own day, for Today, Yesterday and Tomorrow.
+    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const shift = days => new Date(today.getTime() + days * 864e5);
+    // A day: as written, Today/Yesterday/Tomorrow, or a time in milliseconds as Experience Builder stores a picked day —
+    // the author's midnight, which is within twelve hours of the day's own UTC midnight whatever their zone.
+    const dayOf = v => {
+      const t = String(v).trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      if (t === "TODAY") return iso(today);
+      if (t === "YESTERDAY") return iso(shift(-1));
+      if (t === "TOMORROW") return iso(shift(1));
+      if (/^-?\d+(\.\d+)?$/.test(t)) return iso(new Date(Number(t) + 432e5));
+      throw new Error(`"${v}" is not a date.`);
     };
-    if (op === "DATE_OPERATOR_IS_BETWEEN") {
+    const stamp = d => `TIMESTAMP '${iso(d)} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}'`;
+    // A moment a date and time picker gives (`YYYY-MM-DDTHH:MM`, the reader's own time) is compared to the minute, sent
+    // as UTC; a day is a whole day.
+    const moment = v => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(v ?? "").trim());
+      if (!m) return null;
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+    const day = (v, end) => {
+      const at = moment(v);
+      if (at) return stamp(end ? new Date(at.getTime() + 59e3) : at);
+      return `TIMESTAMP '${dayOf(v)} ${end ? "23:59:59" : "00:00:00"}'`;
+    };
+    if (op === "DATE_OPERATOR_IS_BETWEEN" || op === "DATE_OPERATOR_IS_NOT_BETWEEN") {
       const a = range && !blank(range.from) ? day(range.from, false) : null, b = range && !blank(range.to) ? day(range.to, true) : null;
+      if (op === "DATE_OPERATOR_IS_NOT_BETWEEN") return a && b ? `${f} NOT BETWEEN ${a} AND ${b}` : a ? `${f} < ${a}` : b ? `${f} > ${b}` : "";
       return a && b ? `${f} BETWEEN ${a} AND ${b}` : a ? `${f} >= ${a}` : b ? `${f} <= ${b}` : "";
     }
+    // In the last or next so many units, from the reader's now (format §5.3: days, weeks, months, years, hours, minutes).
+    if (/_IN_THE_(LAST|NEXT)$/.test(op)) {
+      const a = isObject(answer) && !Array.isArray(answer) ? answer : null;
+      // An empty amount is no answer, as an empty answer is elsewhere, and so is 0: "in the last 0 days" would match
+      // nothing, which no reader who has not typed a number means (ux review 20).
+      const amount = a && a.amount !== null && a.amount !== undefined && String(a.amount).trim() !== "" ? Number(a.amount) : NaN;
+      if (!Number.isFinite(amount) || amount <= 0) return "";
+      const unit = String(a.unit || "DAY").toUpperCase();
+      const back = op.includes("_LAST") ? -1 : 1;
+      const at = new Date(now.getTime());
+      if (unit === "MONTH") at.setUTCMonth(at.getUTCMonth() + back * amount);
+      else if (unit === "YEAR") at.setUTCFullYear(at.getUTCFullYear() + back * amount);
+      else {
+        const ms = { SECOND: 1e3, MINUTE: 6e4, HOUR: 36e5, DAY: 864e5, WEEK: 6048e5 }[unit];
+        if (!ms) throw new Error(`"${unit}" is not a unit of time Studio reads.`);
+        at.setTime(at.getTime() + back * amount * ms);
+      }
+      const edge = held(at, back);
+      const [lo, hi] = back < 0 ? [edge, now] : [now, edge];
+      return `${f} ${op.includes("_NOT_") ? "NOT " : ""}BETWEEN ${stamp(lo)} AND ${stamp(hi)}`;
+    }
     if (!list.length) return "";
-    if (op === "DATE_OPERATOR_IS_ON") return `${f} BETWEEN ${day(list[0], false)} AND ${day(list[0], true)}`;
-    return op === "DATE_OPERATOR_IS_BEFORE" ? `${f} < ${day(list[0], false)}` : `${f} > ${day(list[0], true)}`;
+    if (op === "DATE_OPERATOR_IS_IN") {
+      const y = today.getUTCFullYear(), mo = today.getUTCMonth();
+      const span = { THIS_YEAR: [new Date(Date.UTC(y, 0, 1)), new Date(Date.UTC(y + 1, 0, 1))],
+        THIS_MONTH: [new Date(Date.UTC(y, mo, 1)), new Date(Date.UTC(y, mo + 1, 1))] }[String(list[0])];
+      if (!span) throw new Error(`"${list[0]}" is not a span Studio reads.`);
+      return `${f} >= ${stamp(span[0])} AND ${f} < ${stamp(span[1])}`;
+    }
+    switch (op) {
+      case "DATE_OPERATOR_IS_ON": return `${f} BETWEEN ${day(list[0], false)} AND ${day(list[0], true)}`;
+      case "DATE_OPERATOR_IS_NOT_ON": return `${f} NOT BETWEEN ${day(list[0], false)} AND ${day(list[0], true)}`;
+      case "DATE_OPERATOR_IS_BEFORE": return `${f} < ${day(list[0], false)}`;
+      case "DATE_OPERATOR_IS_ON_OR_BEFORE": return `${f} <= ${day(list[0], true)}`;
+      case "DATE_OPERATOR_IS_ON_OR_AFTER": return `${f} >= ${day(list[0], false)}`;
+      default: return `${f} > ${day(list[0], true)}`;
+    }
+  }
+
+  /** Units a clause on the last or next so many of them is asked in (format §5.3), in the order they are offered. */
+  const TIME_UNITS = ["MINUTE", "HOUR", "DAY", "WEEK", "MONTH", "YEAR"];
+
+  /**
+   * What an asking clause's control opens with, from what the author put in it (`stored`): a day relative to the
+   * reader's today as that day (`YYYY-MM-DD`), a picked moment for a date and time picker in the reader's own time
+   * (`YYYY-MM-DDTHH:MM`), `{ from, to }` for a range, `{ amount, unit }` for the last or next so many units, a list for
+   * several values; "" or an empty answer where it holds nothing.
+   */
+  function askOpening(ask, now = new Date()) {
+    const op = String(ask.operator || "");
+    const s = ask.stored;
+    const withTime = /DATE_TIME/.test(String(ask.editor || ""));
+    const two = n => String(n).padStart(2, "0");
+    const local = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+    const date = v => {
+      if (v === null || v === undefined || v === "") return "";
+      const t = String(v).trim();
+      const rel = { TODAY: 0, YESTERDAY: -1, TOMORROW: 1 }[t];
+      if (rel !== undefined) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + rel);
+        return local(d) + (withTime ? "T00:00" : "");
+      }
+      if (/^\d{4}-\d{2}-\d{2}/.test(t)) return withTime && /T\d{2}:\d{2}/.test(t) ? t.slice(0, 16) : t.slice(0, 10) + (withTime ? "T00:00" : "");
+      if (/^-?\d+(\.\d+)?$/.test(t)) {
+        const d = new Date(Number(t));
+        if (Number.isNaN(d.getTime())) return "";
+        return withTime ? `${local(d)}T${two(d.getHours())}:${two(d.getMinutes())}` : local(new Date(Number(t) + 432e5));
+      }
+      return "";
+    };
+    if (/_IN_THE_(LAST|NEXT)$/.test(op)) {
+      const unit = isObject(s) && TIME_UNITS.includes(String(s.unit).toUpperCase()) ? String(s.unit).toUpperCase() : "DAY";
+      const n = isObject(s) ? Number(s.amount) : NaN;
+      return { amount: isObject(s) && s.amount !== null && s.amount !== "" && Number.isFinite(n) && n >= 0 ? String(n) : "", unit };
+    }
+    if (/_IS_(NOT_)?BETWEEN$/.test(op)) {
+      const r = isObject(s) && !Array.isArray(s) ? s : {};
+      return op.startsWith("NUMBER_") ? { from: r.from ?? "", to: r.to ?? "" } : { from: date(r.from), to: date(r.to) };
+    }
+    const list = Array.isArray(s) ? s.filter(v => v !== null && v !== undefined && v !== "") : [];
+    if (/_IS_(ANY|NONE)_OF$/.test(op) || /MULTIPLE/.test(String(ask.editor || ""))) return list.map(String);
+    if (!list.length) return "";
+    return /^DATE_/.test(op) ? date(list[0]) : String(list[0]);
+  }
+
+  /**
+   * The SQL that narrows an asking clause's list of values (`cascade`): the other clauses' answers (`ALL`) or those of
+   * the clauses before it (`PREVIOUS`), joined with AND; "" where it is not narrowed or nothing is answered.
+   */
+  function cascadeWhere(asks, key, answers = {}, now = new Date()) {
+    const at = asks.findIndex(a => a.key === key);
+    if (at < 0 || !asks[at].cascade) return "";
+    const others = asks.filter((a, i) => i !== at && (asks[at].cascade === "ALL" || i < at));
+    const parts = others.map(a => { try { return queryClause(a, answers[a.key], now); } catch { return ""; } }).filter(Boolean);
+    return parts.length <= 1 ? parts[0] || "" : parts.map(p => `(${p})`).join(" AND ");
   }
 
   /**
@@ -849,11 +1941,34 @@
     };
     const style = isObject(c.styleConfig) ? c.styleConfig : {};
     const at = isObject(style.sliderPosition) ? Number(style.sliderPosition.distance) : NaN;
+    // §5.35 step 36: the divider across or along the map (`SIMPLE_VERTICAL`, 13 of 661); the advanced style's scroll
+    // through a list of layers (`scrollMapViewList`, 12); the names the author gives each side (91 and 79); whether
+    // the lists of layers are open (`detailsVisibility`), whether the layers swiped are turned on while it is
+    // (`toggleLayerVisibility`), and whether the reader may turn one off (`isAllowDeactivateLayers`); and, between
+    // two web maps (100), which is on the left (`mapUseDataSourcesOrderList`).
+    const scrolls = isObject(c.scrollMapViewList) ? c.scrollMapViewList : {};
+    const scrollList = scrolls[`${mapId}-${mapSourceId}`] || Object.entries(scrolls).find(([k]) => k.startsWith(`${mapId}-`))?.[1];
+    const alias = v => (typeof v === "string" ? v.trim().slice(0, 120) : "");
     return { oneMap: (c.swipeMode || "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP") === "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP",
       leading: (Array.isArray(view.leadingLayersId) ? view.leadingLayersId : []).map(strip),
       trailing: (Array.isArray(view.trailingLayersId) ? view.trailingLayersId : []).map(strip),
       position: Number.isFinite(at) ? Math.max(0, Math.min(100, at)) : 50, on: style.defaultActivation !== false,
-      divider: colourOf(style.dividerColor), handle: colourOf(style.handleColor) };
+      divider: colourOf(style.dividerColor), handle: colourOf(style.handleColor),
+      vertical: /VERTICAL$/.test(String(c.swipeStyle || "")), scroll: /^ADVANCED/.test(String(c.swipeStyle || "")) ? (Array.isArray(scrollList) ? scrollList.map(strip) : []) : null,
+      leadingName: alias(c.leadingLayersAlias), trailingName: alias(c.trailingLayersAlias), details: style.detailsVisibility !== false,
+      showLayers: style.toggleLayerVisibility === true, allowOff: style.isAllowDeactivateLayers === true,
+      order: (Array.isArray(c.mapUseDataSourcesOrderList) ? c.mapUseDataSourcesOrderList : []).filter(x => typeof x === "string" && x) };
+  }
+
+  /**
+   * Which layers of a scroll swipe are drawn at a place on its slider, which runs from 0 to 100 for each layer: those
+   * before the one being swiped whole, that one up to the divider, the rest not at all.
+   */
+  function scrollAt(position, count) {
+    if (!(count > 0)) return { index: -1, at: 0 };
+    const p = Math.max(0, Math.min(100 * count, Number(position) || 0));
+    const index = Math.min(count - 1, Math.floor(p / 100));
+    return { index, at: p - index * 100 };
   }
 
   /** An author's colour where it is one: a hex colour or a theme variable, `""` otherwise. */
@@ -865,7 +1980,7 @@
    * Coordinate Conversion (format §5.20). UTM is the transverse Mercator on WGS 84 by Krüger's series to the third
    * order, as Karney (2011, "Transverse Mercator with an accuracy of a few nanometers") sets it out — well under a
    * millimetre within a zone. MGRS and USNG name UTM's 100 km squares by the published lettering (NGA TM 8358.1);
-   * the polar caps, which are UPS, are not converted.
+   * the polar caps, north of 84° and south of 80° S, are UPS (§5.35 step 34), lettered by the same standard.
    */
   const UTM = (() => {
     const a = 6378137, f = 1 / 298.257223563, n = f / (2 - f), k0 = 0.9996;
@@ -915,12 +2030,83 @@
     return [deg(phi), ((lon + 540) % 360) - 180];
   }
 
+  /** Universal Polar Stereographic on WGS 84 (scale 0.994 at the pole, false origin 2,000 km each way). */
+  const UPS = (() => {
+    const a = 6378137, f = 1 / 298.257223563, e = Math.sqrt(f * (2 - f));
+    return { a, e, k0: 0.994, c: Math.sqrt((1 + e) ** (1 + e) * (1 - e) ** (1 - e)) };
+  })();
+
+  /** WGS 84 to UPS: `{ letter, north, easting, northing }` — A or B in the south, Y or Z in the north — or null where UTM is. */
+  function toUps(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || (lat >= -80 && lat <= 84)) return null;
+    const north = lat > 0, phi = rad(Math.abs(lat)), lam = rad(lon);
+    const es = UPS.e * Math.sin(phi);
+    const t = Math.tan(Math.PI / 4 - phi / 2) / ((1 - es) / (1 + es)) ** (UPS.e / 2);
+    const rho = 2 * UPS.a * UPS.k0 * t / UPS.c;
+    const easting = 2000000 + rho * Math.sin(lam), northing = 2000000 + (north ? -1 : 1) * rho * Math.cos(lam);
+    const east = easting >= 2000000;
+    return { letter: north ? (east ? "Z" : "Y") : (east ? "B" : "A"), north, easting, northing };
+  }
+
+  /** UPS back to WGS 84 `[lat, lon]`. */
+  function fromUps(north, easting, northing) {
+    const dx = easting - 2000000, dy = northing - 2000000, rho = Math.hypot(dx, dy);
+    const t = rho * UPS.c / (2 * UPS.a * UPS.k0);
+    let phi = Math.PI / 2 - 2 * Math.atan(t);
+    for (let i = 0; i < 12; i++) { const es = UPS.e * Math.sin(phi); phi = Math.PI / 2 - 2 * Math.atan(t * ((1 - es) / (1 + es)) ** (UPS.e / 2)); }
+    const lon = rho === 0 ? 0 : deg(north ? Math.atan2(dx, -dy) : Math.atan2(dx, dy));
+    return [north ? deg(phi) : -deg(phi), lon];
+  }
+
+  /**
+   * The polar 100 km squares (NGA TM 8358.1): for each UPS letter, the first column letter, the false easting and
+   * northing the lettering starts from, and the last column and row letters it uses.
+   */
+  const UPS_SQUARES = { A: ["J", 800000, 800000, "Z", "Z"], B: ["A", 2000000, 800000, "R", "Z"], Y: ["J", 800000, 1300000, "Z", "P"], Z: ["A", 2000000, 1300000, "J", "P"] };
+  const letterAt = c => c.charCodeAt(0) - 65;
+
+  /** A polar place's MGRS parts: no zone, the UPS letter as its band. */
+  function polarMgrs(lat, lon) {
+    const p = toUps(lat, lon);
+    if (!p) return null;
+    const [low, fe, fn] = UPS_SQUARES[p.letter];
+    let row = Math.floor((p.northing - fn) / 100000);
+    if (row > 7) row += 1;     // no I
+    if (row > 13) row += 1;    // no O
+    let col = letterAt(low) + Math.floor((p.easting - fe) / 100000);
+    if (p.easting < 2000000) { if (col > 11) col += 3; if (col > 20) col += 2; }    // no M, N, O; no V, W
+    else { if (col > 2) col += 2; if (col > 7) col += 1; if (col > 11) col += 3; }  // no D, E; no I; no M, N, O
+    return { zone: "", band: p.letter, square: String.fromCharCode(65 + col, 65 + row), easting: Math.floor(p.easting % 100000), northing: Math.floor(p.northing % 100000) };
+  }
+
+  /** A polar MGRS reference back to `[lat, lon]`, the middle of its square at the precision given; null if not one. */
+  function fromPolarMgrs(text) {
+    const m = /^\s*([ABYZ])\s*([A-HJ-NP-Z])([A-HJ-NP-Z])\s*(\d*)\s*(\d*)\s*$/i.exec(String(text || ""));
+    if (!m) return null;
+    const letter = m[1].toUpperCase(), c2 = m[2].toUpperCase(), c3 = m[3].toUpperCase();
+    const [low, fe, fn, high, top] = UPS_SQUARES[letter];
+    const col = letterAt(c2), row = letterAt(c3);
+    if (col < letterAt(low) || col > letterAt(high) || "DEMNVW".includes(c2) || row > letterAt(top)) return null;
+    const digits = m[4] + m[5];
+    if (digits.length % 2 || digits.length > 10) return null;
+    const half = digits.length / 2, scale = 10 ** (5 - half), mid = (half ? scale : 100000) / 2;
+    let northing = row * 100000 + fn;
+    if (row > 8) northing -= 100000;
+    if (row > 14) northing -= 100000;
+    let easting = (col - letterAt(low)) * 100000 + fe;
+    if (low !== "A") { if (col > 11) easting -= 300000; if (col > 20) easting -= 200000; }
+    else { if (col > 2) easting -= 200000; if (col > 8) easting -= 100000; if (col > 11) easting -= 300000; }
+    easting += (half ? Number(digits.slice(0, half)) * scale : 0) + mid;
+    northing += (half ? Number(digits.slice(half)) * scale : 0) + mid;
+    return fromUps(letter === "Y" || letter === "Z", easting, northing);
+  }
+
   const MGRS_COLS = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"], MGRS_ROWS = "ABCDEFGHJKLMNPQRSTUV";
 
   /** WGS 84 to MGRS's parts: `{ zone, band, square, easting, northing }`, the last two within the square, in metres. */
   function toMgrs(lat, lon) {
     const u = toUtm(lat, lon);
-    if (!u) return null;
+    if (!u) return polarMgrs(lat, lon);
     const col = MGRS_COLS[(u.zone - 1) % 3][Math.floor(u.easting / 100000) - 1];
     const row = MGRS_ROWS[(Math.floor(u.northing / 100000) + (u.zone % 2 === 0 ? 5 : 0)) % 20];
     return { zone: u.zone, band: u.band, square: col + row, easting: Math.floor(u.easting % 100000), northing: Math.floor(u.northing % 100000) };
@@ -956,7 +2142,7 @@
    * A place written in each of Coordinate Conversion's notations (format §5.20): `dd`, `ddm`, `dms` with hemispheres,
    * `utm` as zone and band, `mgrs` run together and `usng` spaced; `xy` is the map's own, given apart.
    */
-  function coordinateFormats(lat, lon, lang = "en") {
+  function coordinateFormats(lat, lon, lang = "en", patterns = {}) {
     const out = {};
     const num = (v, d) => new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }).format(v);
     const ns = lat < 0 ? "S" : "N", ew = lon < 0 ? "W" : "E";
@@ -971,13 +2157,68 @@
       return `${d}° ${mm}′ ${num(s, 1)}″`;
     };
     out.dms = `${dms(la)} ${ns}, ${dms(lo)} ${ew}`;
-    const u = toUtm(lat, lon);
-    out.utm = u ? `${u.zone}${u.band} ${Math.floor(u.easting)} ${Math.floor(u.northing)}` : "";
+    const u = toUtm(lat, lon), p = u ? null : toUps(lat, lon);
+    out.utm = u ? `${u.zone}${u.band} ${Math.floor(u.easting)} ${Math.floor(u.northing)}` : p ? `${p.letter} ${Math.floor(p.easting)} ${Math.floor(p.northing)}` : "";
     const g = toMgrs(lat, lon);
     const five = v => String(v).padStart(5, "0");
     out.mgrs = g ? `${g.zone}${g.band}${g.square}${five(g.easting)}${five(g.northing)}` : "";
     out.usng = g ? `${g.zone}${g.band} ${g.square} ${five(g.easting)} ${five(g.northing)}` : "";
+    // Longitude and latitude, signed, as the format's `xy` is ("Long-Lat" in 318 of 328 widgets, §5.35 step 34).
+    out.xy = `${num(lon, 5)}, ${num(lat, 5)}`;
+    for (const [name, pattern] of Object.entries(isObject(patterns) ? patterns : {})) {
+      const text = coordinatePattern(name, pattern, lat, lon);
+      if (text !== null) out[name] = text;
+    }
     return out;
+  }
+
+  /**
+   * The letters an author's pattern puts a place's parts in, for each notation (format §5.20, §5.35 step 34): Y and X
+   * the latitude's and longitude's degrees, A and B their minutes (DDM), A B and C D minutes and seconds (DMS), N and E
+   * the hemispheres; in UTM Z the zone, B the band, X and Y easting and northing; in MGRS and USNG Z the zone and band,
+   * S the square. A run of letters is the place's only when every letter in it is one of these — "Nord" is the
+   * author's word, "ZSXY" four parts.
+   */
+  const PATTERN_LETTERS = Object.freeze({ dd: "YXNE", ddm: "YAXBNE", dms: "YABXCDNE", xy: "XY", utm: "ZBXY", mgrs: "ZSXY", usng: "ZSXY" });
+
+  /** A place written in an author's pattern, or null where the notation has none or the place is outside it. */
+  function coordinatePattern(name, pattern, lat, lon) {
+    const letters = PATTERN_LETTERS[name];
+    const text = typeof pattern === "string" ? pattern.replace(/[\u200e\u200f]/g, "") : "";
+    if (!letters || !text.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const runs = text.split(/([A-Za-z]+)/);
+    const used = new Set(runs.filter((r, i) => i % 2 && [...r].every(c => letters.includes(c))).join(""));
+    const signed = { lat: !used.has("N"), lon: !used.has("E") };
+    const parts = {};
+    const angle = (v, axis, d, m, sec) => {
+      const neg = v < 0 && signed[axis] ? "-" : "", a = Math.abs(v);
+      if (name === "dd" || name === "xy") parts[d] = neg + a.toFixed(5);
+      else if (name === "ddm") {
+        let dg = Math.floor(a), mm = Number(((a - dg) * 60).toFixed(3));
+        if (mm >= 60) { dg += 1; mm = 0; }
+        parts[d] = neg + dg; parts[m] = mm.toFixed(3);
+      } else {
+        let dg = Math.floor(a), mm = Math.floor((a - dg) * 60), ss = Number((((a - dg) * 60 - mm) * 60).toFixed(1));
+        if (ss >= 60) { ss = 0; mm += 1; }
+        if (mm >= 60) { mm = 0; dg += 1; }
+        parts[d] = neg + dg; parts[m] = String(mm); parts[sec] = ss.toFixed(1);
+      }
+    };
+    if (["dd", "ddm", "dms", "xy"].includes(name)) {
+      angle(lat, "lat", "Y", "A", "B");
+      angle(lon, "lon", "X", name === "ddm" ? "B" : "C", "D");
+      parts.N = lat < 0 ? "S" : "N"; parts.E = lon < 0 ? "W" : "E";
+    } else if (name === "utm") {
+      const u = toUtm(lat, lon), p = u ? null : toUps(lat, lon);
+      if (!u && !p) return null;
+      Object.assign(parts, u ? { Z: String(u.zone), B: u.band, X: String(Math.floor(u.easting)), Y: String(Math.floor(u.northing)) }
+        : { Z: "", B: p.letter, X: String(Math.floor(p.easting)), Y: String(Math.floor(p.northing)) });
+    } else {
+      const g = toMgrs(lat, lon);
+      if (!g) return null;
+      Object.assign(parts, { Z: `${g.zone}${g.band}`, S: g.square, X: String(g.easting).padStart(5, "0"), Y: String(g.northing).padStart(5, "0") });
+    }
+    return runs.map((r, i) => (i % 2 && [...r].every(c => letters.includes(c)) ? [...r].map(c => parts[c] ?? "").join("") : r)).join("");
   }
 
   /**
@@ -985,11 +2226,16 @@
    * as the widget's input format has it, a hemisphere letter or a sign for each — UTM as `36S 487814 4418000`, or an
    * MGRS or USNG reference. A comma is a decimal mark only where no other separates the two numbers.
    */
-  function parseCoordinate(text) {
+  function parseCoordinate(text, lonFirst = false) {
     const s = String(text || "").trim().replace(/[\u200e\u200f]/g, "");
     if (!s) return null;
-    const g = fromMgrs(s);
+    const g = fromMgrs(s) || fromPolarMgrs(s);
     if (g) return g;
+    const ups = /^([ABYZ])\s+(\d{6,7}(?:[.,]\d+)?)\s*(?:m?E)?\s+(\d{6,7}(?:[.,]\d+)?)\s*(?:m?N)?$/i.exec(s);
+    if (ups) {
+      const at = fromUps("YZ".includes(ups[1].toUpperCase()), Number(ups[2].replace(",", ".")), Number(ups[3].replace(",", ".")));
+      return Math.abs(at[0]) > 80 ? at : null;
+    }
     const u = /^(\d{1,2})\s*([C-HJ-NP-X])\s+(\d{3,7}(?:[.,]\d+)?)\s*(?:m?E)?\s+(\d{1,8}(?:[.,]\d+)?)\s*(?:m?N)?$/i.exec(s);
     if (u) {
       const zone = Number(u[1]);
@@ -1027,8 +2273,9 @@
     if (!a || !b) return null;
     const axis = x => (!x.hemi ? "" : "NS".includes(x.hemi) ? "lat" : "lon");
     if (axis(a) && axis(a) === axis(b)) return null;
-    // Latitude first, unless the hemispheres say the other way round.
-    const [lat, lon] = (a.hemi && "EW".includes(a.hemi)) || (b.hemi && "NS".includes(b.hemi)) ? [b.v, a.v] : [a.v, b.v];
+    // Latitude first — longitude first where the widget reads `xy` — unless the hemispheres say which is which.
+    const swapped = a.hemi || b.hemi ? (a.hemi && "EW".includes(a.hemi)) || (b.hemi && "NS".includes(b.hemi)) : lonFirst;
+    const [lat, lon] = swapped ? [b.v, a.v] : [a.v, b.v];
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
     return [lat, lon];
   }
@@ -1045,9 +2292,91 @@
     const id = isObject(route.useUtility) ? route.useUtility.utilityId : null;
     const all = isObject(experience && experience.utilities) ? experience.utilities : {};
     const utility = id && isObject(all[id]) ? all[id] : null;
-    const point = p => (isObject(p) && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)) ? { x: Number(p.x), y: Number(p.y), name: typeof p.name === "string" ? p.name : "" } : null);
+    // A preset stop as the survey writes it: `{ name, geometry: { x, y, spatialReference } }`, in Web Mercator in every
+    // one of its 11 (§5.35 step 31) — or `{ x, y }` in degrees, as this page wrote it before. Answered in degrees.
+    const point = p => {
+      if (!isObject(p)) return null;
+      const g = isObject(p.geometry) ? p.geometry : p;
+      let x = Number(g.x), y = Number(g.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || g.x === null || g.y === null) return null;
+      const sr = isObject(g.spatialReference) ? Number(g.spatialReference.latestWkid || g.spatialReference.wkid) : 4326;
+      if (sr === 3857 || sr === 102100 || sr === 900913) {
+        x = x / 6378137 * 180 / Math.PI;
+        y = (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * 180 / Math.PI;
+      } else if (sr !== 4326) return null;
+      if (Math.abs(x) > 180 || Math.abs(y) > 90) return null;
+      return { x, y, name: typeof p.name === "string" ? p.name : "" };
+    };
+    // The layers whose points the route goes round (`routeConfig.barrierLayers`, 15 of 222): data source ids by the
+    // map's, each a layer's; a point layer's features are sent as barriers (§5.35 step 31).
+    const barriers = [];
+    if (isObject(route.barrierLayers)) for (const list of Object.values(route.barrierLayers)) for (const id of Array.isArray(list) ? list : []) if (typeof id === "string" && id && !barriers.includes(id)) barriers.push(id);
     return { utility: utility ? { id, url: typeof utility.url === "string" ? utility.url : "", org: utility.source === "org" } : null,
-      imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd) };
+      imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd), barriers, ...directionsSearch(c) };
+  }
+
+  /**
+   * Where a Directions looks a typed stop up (`searchConfig`, format §5.22): its sources in order — a layer of the
+   * experience (`FeatureService`, 113 in the survey of 2026-12-22) with the fields searched and shown, whether a value
+   * must match whole and whether only the map's extent is searched, or a geocoder (`GeocodeService`, 243), which this
+   * page answers with the organisation's own (INFERRED (iiii)) — and how many places a source suggests at most
+   * (`maxSuggestions`, 6 in 86 of 105), the author's hint, and whether the reader's own location is offered
+   * (`isUseCurrentLoation`, spelled so, true in 88 of 96).
+   */
+  function directionsSearch(c) {
+    const sc = isObject(c.searchConfig) ? c.searchConfig : {};
+    const text = v => (typeof v === "string" ? v.trim() : "");
+    // A field is named as a column is, or not used: its name goes into a where clause.
+    const named = list => (Array.isArray(list) ? list : []).filter(f => isObject(f) && typeof f.name === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(f.name))
+      .map(f => ({ name: f.name, alias: text(f.alias) || f.name, text: f.type === "STRING" || f.esriType === "esriFieldTypeString" || f.esriType === "esriFieldTypeGUID" || f.esriType === "esriFieldTypeGlobalID",
+        number: f.type === "NUMBER" || /^esriFieldType(Integer|SmallInteger|BigInteger|Double|Single|OID)$/.test(String(f.esriType || "")) }));
+    const sources = [];
+    for (const d of Array.isArray(sc.dataConfig) ? sc.dataConfig : []) {
+      if (!isObject(d)) continue;
+      if (/^FeatureService$/.test(String(d.searchServiceType)) && isObject(d.useDataSource)) {
+        const fields = named(d.searchFields);
+        if (!fields.length) continue;
+        sources.push({ kind: "layer", use: d.useDataSource, label: text(d.label), fields, display: named(d.displayFields),
+          exact: d.searchExact === true, inExtent: d.searchInCurrentMapExtent === true });
+      } else if (/^GeocodeService$/.test(String(d.searchServiceType))) {
+        if (!sources.some(s => s.kind === "geocoder")) sources.push({ kind: "geocoder", label: text(d.label), inExtent: d.searchInCurrentMapExtent === true });
+      }
+    }
+    const sg = isObject(sc.suggestionConfig) ? sc.suggestionConfig : {};
+    const max = Number(sg.maxSuggestions);
+    return { sources, suggestions: Number.isInteger(max) && max >= 1 ? Math.min(max, 20) : 6,
+      hint: text(isObject(sc.generalConfig) ? sc.generalConfig.hint : ""), myLocation: sg.isUseCurrentLoation === true };
+  }
+
+  /**
+   * The where clause that finds a typed text in a layer source's fields: a text field holding it, case aside — or equal
+   * to it, where the source matches whole (`searchExact`) — and a number field equal to it where the text is a number.
+   * The text is upper-cased here, as the server's grammar folds only a column (`UPPER(name) = 'ANKARA'`); quotes are
+   * doubled, and a LIKE wildcard typed is dropped, as the grammar has no ESCAPE. "" when no field can hold it.
+   */
+  function directionsWhere(source, typed) {
+    const t = String(typed || "").trim();
+    if (!t || !source || !Array.isArray(source.fields)) return "";
+    const folded = t.toUpperCase().replace(/'/g, "''");
+    const like = folded.replace(/[%_]/g, "");
+    const parts = [];
+    for (const f of source.fields) {
+      if (f.text && (source.exact || like)) parts.push(source.exact ? `UPPER(${f.name}) = '${folded}'` : `UPPER(${f.name}) LIKE '%${like}%'`);
+      else if (f.number && /^-?\d+(\.\d+)?$/.test(t)) parts.push(`${f.name} = ${t}`);
+    }
+    return parts.join(" OR ");
+  }
+
+  /**
+   * The organisation's geocoder a Directions asks, from the portal's `helperServices.geocode`: the first on this
+   * server, so the reader's token goes nowhere else; null where there is none.
+   */
+  function geocoderUrl(helpers, origin) {
+    for (const g of Array.isArray(helpers) ? helpers : []) {
+      const u = isObject(g) ? String(g.url || "").trim().replace(/\/+$/, "") : "";
+      try { if (u && new URL(u, origin).origin === new URL(origin).origin && /\/GeocodeServer$/i.test(u)) return new URL(u, origin).href; } catch (e) { /* not an address */ }
+    }
+    return null;
   }
 
   /**
@@ -1139,11 +2468,43 @@
       const fields = grouped.length ? grouped : shown;
       const attributes = flag(l.updateAttributes, true), geometry = flag(l.updateGeometries, true);
       return { id: typeof l.id === "string" ? l.id : "", name: typeof l.name === "string" ? l.name : "", use: l.useDataSource,
-        add: flag(l.addRecords, true), update: flag(l.updateRecords, true) && (attributes || geometry), attributes, geometry,
+        honor: l.layerHonorMode === "CUSTOM" ? "custom" : "webmap", add: flag(l.addRecords, true), update: flag(l.updateRecords, true) && (attributes || geometry), attributes, geometry,
         delete: flag(l.deleteRecords, false), fields: fields.map(f => f.name), locked: fields.filter(f => !f.editable).map(f => f.name) };
     });
+    // Snapping (§5.35 step 30): to the feature being drawn (`selfSnapping`, 67 of 784) and to the map's features
+    // (`featureSnapping`, 111 of 782), each a switch on at first where its `default…Enabled` says; `PRESCRIPTIVE`
+    // (35) fixes them at those defaults. The measurement while drawing (`tooltip`, 555 of 748) likewise, off at first
+    // unless `defaultTooltipEnabled` (29). A search over the templates (`templateFilter`, 551 of 747).
+    const fixed = c.snapSettingMode === "PRESCRIPTIVE";
+    const offer = (on, start) => c[on] === true ? { on: c[start] === true, fixed } : null;
     return { mode: c.editMode === "ATTRIBUTE" ? "attribute" : "geometry", layers,
-      description: typeof c.description === "string" ? c.description : "", noData: typeof c.noDataMessage === "string" ? c.noDataMessage : "" };
+      description: typeof c.description === "string" ? c.description : "", noData: typeof c.noDataMessage === "string" ? c.noDataMessage : "",
+      snapSelf: offer("selfSnapping", "defaultSelfEnabled"), snapFeatures: offer("featureSnapping", "defaultFeatureEnabled"),
+      tip: c.tooltip === true ? { on: c.defaultTooltipEnabled === true, fixed: false } : null,
+      templateFilter: c.templateFilter === true, related: c.relatedRecords === true };
+  }
+
+  /**
+   * A layer's feature templates (§5.35 step 30; the layer's `templates` and each type's), each a way to add a
+   * feature: its name, its description, and the attributes it starts with (`prototype.attributes`). A layer with
+   * none, or only its own name's template with no attributes — what this server writes for every layer — answers
+   * one template named by the layer, so a layer is always something to add.
+   */
+  function editTemplates(info, title) {
+    const out = [];
+    const read = (list, type) => {
+      for (const tpl of Array.isArray(list) ? list : []) {
+        if (!isObject(tpl)) continue;
+        const attrs = isObject(tpl.prototype) && isObject(tpl.prototype.attributes) ? tpl.prototype.attributes : {};
+        out.push({ name: typeof tpl.name === "string" && tpl.name.trim() ? tpl.name.trim() : String(title || ""),
+          description: typeof tpl.description === "string" ? tpl.description.trim() : "", attributes: { ...attrs }, type: type ?? null });
+      }
+    };
+    const i = isObject(info) ? info : {};
+    for (const ty of Array.isArray(i.types) ? i.types : []) if (isObject(ty)) read(ty.templates, ty.id);
+    read(i.templates, null);
+    const plain = out.length === 1 && !Object.keys(out[0].attributes).length && !out[0].description;
+    return !out.length || plain ? [{ name: String(title || (out[0] && out[0].name) || ""), description: "", attributes: {}, type: null, plain: true }] : out;
   }
 
   /**
@@ -1156,6 +2517,41 @@
     const all = !named && caps.has("editing");
     return { add: all || caps.has("create"), update: all || caps.has("update"), delete: all || caps.has("delete"),
       geometry: (all || caps.has("update")) && !(isObject(info) && info.allowGeometryUpdates === false) };
+  }
+
+  /**
+   * The web map's form as an Edit draws it (ADR-361 §5.35 step 9; formInfo in the web map specification): its field,
+   * text and group elements in order. Each field is one of `fields` — editableFields' answer for every field the layer
+   * lets be edited — under the element's label, with its description as a hint. A field the layer does not let be
+   * edited, an attachment element and a related-records element are passed over, and so is a group left with no field
+   * (INFERRED (www)). Answers `[{ type: "field", key, field, hint } | { type: "text", key, markdown } |
+   * { type: "group", key, label, hint, collapsed, children }]`, keyed as form-info.js keys them ("2", "2.0").
+   */
+  function editFormLayout(formInfo, fields) {
+    const byName = new Map((Array.isArray(fields) ? fields : []).map(f => [String(f.name).toLowerCase(), f]));
+    const text = v => (typeof v === "string" ? v.trim() : "");
+    const one = (e, key) => {
+      if (!isObject(e)) return null;
+      if (e.type === "field") {
+        const f = byName.get(String(e.fieldName || "").toLowerCase());
+        return f ? { type: "field", key, field: { ...f, alias: text(e.label) || f.alias }, hint: text(e.description) } : null;
+      }
+      if (e.type === "text") return text(e.text) ? { type: "text", key, markdown: e.textFormat === "markdown" } : null;
+      return null;
+    };
+    const out = [];
+    (isObject(formInfo) && Array.isArray(formInfo.formElements) ? formInfo.formElements : []).forEach((e, i) => {
+      if (isObject(e) && e.type === "group") {
+        const children = (Array.isArray(e.formElements) ? e.formElements : []).map((c, j) => one(c, `${i}.${j}`)).filter(Boolean);
+        if (children.some(c => c.type === "field")) {
+          out.push({ type: "group", key: String(i), label: text(e.label), hint: text(e.description), collapsed: e.initialState === "collapsed", children });
+        }
+      } else {
+        const x = one(e, String(i));
+        if (x) out.push(x);
+      }
+    });
+    return out.some(x => x.type === "field" || x.type === "group") ? out : [];
   }
 
   /** The field types an Edit's form writes, by the kind of control each is typed in. */
@@ -1194,7 +2590,7 @@
    * What an Edit's control holds, read as its field's value: `{ value }`, or `{ error, args }` with the sentence that
    * says why not. Empty is no value, which a required field refuses; a number may be written with a decimal comma.
    */
-  function readFieldValue(field, raw) {
+  function readFieldValue(field, raw, locale) {
     const text = String(raw ?? "");
     const bare = text.trim();
     if (!bare) return field.required ? { error: "Fill this in.", args: [] } : { value: null };
@@ -1203,11 +2599,13 @@
       return hit ? { value: hit.code } : { error: "Choose one of the listed values.", args: [] };
     }
     let value;
+    // Numbers are read as the page's language writes them, with its grouping and its digits (ux review 22, E1).
     if (field.type === "integer") {
-      if (!/^[+-]?\d+$/.test(bare) || !Number.isSafeInteger(Number(bare))) return { error: "Enter a whole number.", args: [] };
-      value = Number(bare);
+      const n = typedNumber(bare.replace(/^\+/, ""), locale).value;
+      if (!Number.isSafeInteger(n)) return { error: "Enter a whole number.", args: [] };
+      value = n;
     } else if (field.type === "number") {
-      const n = Number(/^[+-]?\d+,\d+$/.test(bare) ? bare.replace(",", ".") : bare);
+      const n = typedNumber(bare.replace(/^\+/, ""), locale).value;
       if (!Number.isFinite(n)) return { error: "Enter a number.", args: [] };
       value = n;
     } else if (field.type === "date") {
@@ -1257,7 +2655,41 @@
     return { ground, imperial: ["miles", "feet", "yards", "us-feet"].includes(unit), stats,
       showStats: entry ? entry.displayStatistics !== false : chart.displayStatistics !== false,
       colour: typeof colour === "string" && /^#[0-9a-f]{6}$/i.test(colour) ? colour : "#b54900",
-      allowExport: g.allowExport !== false, axisTitles: g.showAxisTitles === true, grid: g.showGridAxis !== false };
+      allowExport: g.allowExport !== false, axisTitles: g.showAxisTitles === true, grid: g.showGridAxis !== false,
+      // §5.35 step 37: the line layers a reader may choose a line from (`profileSettings.layers`, in 400 of 676), one
+      // line or several joined end to end (`selectionMode`). Neither tool is made ready when the widget opens
+      // (`isDrawToolActive`, `isSelectToolActive`): either would take the map's clicks from every other widget on the
+      // page (INFERRED (qq)).
+      select: elevationSelect(info, mapSourceId) };
+  }
+
+  /** The lines an Elevation Profile lets a reader choose from, with the web map's layer ids its own. */
+  function elevationSelect(info, mapSourceId) {
+    const ps = isObject(info.profileSettings) ? info.profileSettings : {};
+    const strip = id => { const t = String(id); return mapSourceId && t.startsWith(`${mapSourceId}-`) ? t.slice(mapSourceId.length + 1) : t; };
+    const mode = isObject(ps.selectionModeOptions) ? ps.selectionModeOptions.selectionMode : "";
+    return { layers: (Array.isArray(ps.layers) ? ps.layers : []).filter(l => isObject(l) && typeof l.layerId === "string" && l.layerId).map(l => strip(l.layerId)),
+      multiple: mode !== "single" };
+  }
+
+  /**
+   * Lines chosen one after another, joined end to end into one: each next line turned round where its far end is the
+   * one nearer, and the first turned round where that brings the two together. Coordinates are any one projection's.
+   */
+  function joinLines(lines) {
+    const parts = (Array.isArray(lines) ? lines : []).filter(l => Array.isArray(l) && l.length > 1).map(l => l.map(c => [c[0], c[1]]));
+    if (!parts.length) return [];
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    let out = parts[0];
+    for (const next of parts.slice(1)) {
+      const s = out[0], e = out[out.length - 1], ns = next[0], ne = next[next.length - 1];
+      const best = Math.min(d(e, ns), d(e, ne), d(s, ns), d(s, ne));
+      if (best === d(s, ns) || best === d(s, ne)) out = out.slice().reverse();
+      const end = out[out.length - 1];
+      const piece = d(end, next[0]) <= d(end, next[next.length - 1]) ? next : next.slice().reverse();
+      out = out.concat(d(end, piece[0]) === 0 ? piece.slice(1) : piece);
+    }
+    return out;
   }
 
   /**
@@ -1356,12 +2788,31 @@
   /** A Coordinate Conversion's choices (format §5.20): the notations it shows, in its order, and the scale it zooms to. */
   function conversionOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
-    const known = ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy"];
-    const list = (Array.isArray(c.outputSettings) ? c.outputSettings : []).filter(x => isObject(x) && known.includes(x.name) && x.enabled !== false).map(x => x.name);
+    const known = ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy", "address"];
+    const shown = (Array.isArray(c.outputSettings) ? c.outputSettings : []).filter(x => isObject(x) && known.includes(x.name) && x.enabled !== false);
+    const list = shown.map(x => x.name);
     const general = isObject(c.generalSettings) ? c.generalSettings : {};
     const scale = Number(general.zoomScale);
-    return { formats: list.length ? [...new Set(list)] : ["dd", "dms", "utm", "mgrs"], scale: Number.isFinite(scale) && scale > 0 ? scale : 50000 };
+    // An author's own label and pattern (§5.35 step 34): a label other than the builder's English default, and a
+    // pattern the author changed — the default patterns keep Studio's own spaced notation (INFERRED (zzzz)).
+    const labels = {}, patterns = {};
+    for (const x of shown) {
+      const label = typeof x.label === "string" ? x.label.trim() : "";
+      if (label && label !== CONVERSION_DEFAULT_LABELS[x.name]) labels[x.name] = label;
+      const pattern = typeof x.currentPattern === "string" ? x.currentPattern : "";
+      if (x.name !== "address" && pattern.trim() && (x.isCustom === true || pattern !== x.defaultPattern)) patterns[x.name] = pattern;
+    }
+    const input = isObject(c.inputSettings) ? c.inputSettings : {};
+    const a = isObject(c.addressSettings) ? c.addressSettings : {};
+    const score = Number(a.minCandidateScore), most = Number(a.maxSuggestions);
+    return { formats: list.length ? [...new Set(list)] : ["dd", "dms", "utm", "mgrs"], scale: Number.isFinite(scale) && scale > 0 ? scale : 50000,
+      labels, patterns, input: known.includes(input.defaultCoordinate) ? input.defaultCoordinate : "dd",
+      address: { full: a.displayFullAddress === true, score: Number.isFinite(score) ? Math.min(100, Math.max(0, score)) : 100,
+        most: Number.isFinite(most) && most >= 1 ? Math.min(10, Math.floor(most)) : 6 } };
   }
+
+  /** The labels the builder gives each notation by default, in English, which the page says in the reader's language. */
+  const CONVERSION_DEFAULT_LABELS = Object.freeze({ dd: "DD", ddm: "DDM", dms: "DMS", mgrs: "MGRS", usng: "USNG", utm: "UTM", xy: /Long-Lat/.source, address: "Address" });
 
   /** Add Data's search scopes (format §5.21), named as the builder names them. */
   const ADD_SCOPES = Object.freeze({ MY_CONTENT: "My content", MY_GROUP: "My groups", MY_ORGANIZATION: "My organization",
@@ -1380,7 +2831,12 @@
     if (!listed.length) scopes = ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"].map(type => ({ id: type, type, label: "", filter: "" }));
     return { search: c.disableAddBySearch !== true && scopes.length > 0, url: c.disableAddByUrl !== true, file: c.disableAddByFile !== true,
       scopes, livingAtlas: listed.some(x => x.type === "LIVING_ATLAS" && x.enabled !== false),
-      placeholder: typeof c.placeholderText === "string" ? c.placeholderText : "" };
+      placeholder: typeof c.placeholderText === "string" ? c.placeholderText : "",
+      // §5.35 step 38: renaming an added layer unless the widget says not (`disableRenaming`, 131 of 1,279), the formats
+      // it may be exported as, and the item types the search shows (`displayedItemTypeCategories`, 16): a feature
+      // service only where they name feature layers.
+      rename: c.disableRenaming !== true, exports: addExportFormats(widget),
+      types: Array.isArray(c.displayedItemTypeCategories) && !c.displayedItemTypeCategories.includes("Feature Layer") ? ADD_TYPES.filter(x => x !== "Feature Service") : [...ADD_TYPES] };
   }
 
   /** The item types Add Data finds and can draw. */
@@ -1390,9 +2846,9 @@
    * The portal search for one of Add Data's scopes and what the reader typed: the layer types it can add, in that
    * scope; null where the scope holds nothing for this reader — no groups, or no one signed in.
    */
-  function addDataQuery(scope, text, me = {}) {
+  function addDataQuery(scope, text, me = {}, kinds = ADD_TYPES) {
     const words = String(text || "").replace(/[()"\\:]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
-    const types = `(${ADD_TYPES.map(x => `type:"${x}"`).join(" OR ")})`;
+    const types = `(${(kinds.length ? kinds : ADD_TYPES).map(x => `type:"${x}"`).join(" OR ")})`;
     const groups = (Array.isArray(me.groups) ? me.groups : []).map(g => (isObject(g) ? g.id : g)).filter(g => /^[\w-]+$/.test(String(g || "")));
     const where = scope.type === "MY_CONTENT" ? (me.username ? `owner:${me.username}` : null)
       : scope.type === "MY_GROUP" ? (groups.length ? `(${groups.map(g => `group:${g}`).join(" OR ")})` : null)
@@ -1466,14 +2922,316 @@
     return { fields, lat: fields[lat], lon: fields[lon], rows: out, skipped };
   }
 
+  // ---- A zipped shapefile, read in the browser (§5.35 step 38). Nothing is uploaded: the zip's directory, the
+  // geometry (.shp), the attributes (.dbf), the coordinate system (.prj) and the code page (.cpg) are read here.
+
+  /**
+   * A zip's files, from its central directory: each one's name, how it is stored (0 stored, 8 deflated), its sizes
+   * and where its data begins. Folders and macOS's `__MACOSX/` copies are left out. Null when it is not a zip, or
+   * is one this cannot read — encrypted, or ZIP64.
+   */
+  function zipEntries(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let end = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) return null;
+    const count = dv.getUint16(end + 10, true);
+    let at = dv.getUint32(end + 16, true);
+    if (count === 0xffff || at === 0xffffffff) return null;
+    const names = new TextDecoder("utf-8");
+    const out = [];
+    for (let k = 0; k < count; k++) {
+      if (at + 46 > u8.length || dv.getUint32(at, true) !== 0x02014b50) return null;
+      const flags = dv.getUint16(at + 8, true), method = dv.getUint16(at + 10, true);
+      const packed = dv.getUint32(at + 20, true), size = dv.getUint32(at + 24, true);
+      const nameLen = dv.getUint16(at + 28, true), extraLen = dv.getUint16(at + 30, true), noteLen = dv.getUint16(at + 32, true);
+      const local = dv.getUint32(at + 42, true);
+      const name = names.decode(u8.subarray(at + 46, at + 46 + nameLen));
+      at += 46 + nameLen + extraLen + noteLen;
+      if (flags & 1) return null;
+      if (name.endsWith("/") || /(^|\/)__MACOSX\//.test(name)) continue;
+      if (local + 30 > u8.length || dv.getUint32(local, true) !== 0x04034b50) return null;
+      const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+      out.push({ name, method, packed, size, start });
+    }
+    return out;
+  }
+
+  /**
+   * The shapefiles in a zip's file list: one for each `.shp`, with the `.dbf`, `.prj` and `.cpg` of the same name
+   * beside it, any letter case. Each is named by its file name without the folder or extension.
+   */
+  function shapefilesIn(entries) {
+    const by = new Map();
+    for (const e of entries || []) {
+      const m = /^(.*)\.(shp|dbf|prj|cpg)$/i.exec(e.name);
+      if (!m) continue;
+      const key = m[1].toLowerCase();
+      if (!by.has(key)) by.set(key, { name: m[1].split("/").pop() });
+      by.get(key)[m[2].toLowerCase()] = e;
+    }
+    return [...by.values()].filter(s => s.shp);
+  }
+
+  /** Whether a closed ring runs clockwise, as a shapefile's outer rings do (its holes run the other way). */
+  function ringClockwise(ring) {
+    let sum = 0;
+    for (let i = 0; i < ring.length - 1; i++) sum += (ring[i + 1][0] - ring[i][0]) * (ring[i + 1][1] + ring[i][1]);
+    return sum > 0;
+  }
+
+  function inRing(p, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  /**
+   * A .shp file's geometries, as GeoJSON geometries in its own coordinates, one per record (null for a null shape).
+   * Points, multipoints, lines and polygons, with or without Z and M; Z is kept as a third coordinate. A polygon's
+   * rings are grouped as the format says: each clockwise ring is an outer one and each hole goes in the outer ring
+   * that holds it. Null where the file is not a shapefile.
+   */
+  function shpGeometries(buffer) {
+    const dv = new DataView(buffer instanceof ArrayBuffer ? buffer : buffer.buffer, buffer.byteOffset || 0, buffer.byteLength);
+    if (dv.byteLength < 100 || dv.getInt32(0, false) !== 9994) return null;
+    const out = [];
+    let at = 100;
+    while (at + 12 <= dv.byteLength) {
+      const length = dv.getInt32(at + 4, false) * 2;
+      const c = at + 8;
+      at = c + length;
+      if (at > dv.byteLength) break;
+      const type = dv.getInt32(c, true);
+      const base = type % 10, z = type > 10 && type < 20;
+      const pt = i => [dv.getFloat64(i, true), dv.getFloat64(i + 8, true)];
+      if (type === 0) { out.push(null); continue; }
+      if (base === 1) {
+        const p = pt(c + 4);
+        if (z) p.push(dv.getFloat64(c + 20, true));
+        out.push({ type: "Point", coordinates: p });
+        continue;
+      }
+      if (base === 8) {
+        const n = dv.getInt32(c + 36, true), pts = [];
+        for (let i = 0; i < n; i++) pts.push(pt(c + 40 + i * 16));
+        if (z) { const zs = c + 40 + n * 16 + 16; pts.forEach((p, i) => p.push(dv.getFloat64(zs + i * 8, true))); }
+        out.push(n === 1 ? { type: "Point", coordinates: pts[0] } : { type: "MultiPoint", coordinates: pts });
+        continue;
+      }
+      if (base !== 3 && base !== 5) { out.push(null); continue; }
+      const parts = dv.getInt32(c + 36, true), n = dv.getInt32(c + 40, true);
+      const starts = [];
+      for (let i = 0; i < parts; i++) starts.push(dv.getInt32(c + 44 + i * 4, true));
+      const p0 = c + 44 + parts * 4;
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push(pt(p0 + i * 16));
+      if (z) { const zs = p0 + n * 16 + 16; pts.forEach((p, i) => p.push(dv.getFloat64(zs + i * 8, true))); }
+      const rings = starts.map((s, i) => pts.slice(s, i + 1 < starts.length ? starts[i + 1] : n)).filter(r => r.length > 1);
+      if (base === 3) {
+        out.push(rings.length === 1 ? { type: "LineString", coordinates: rings[0] } : { type: "MultiLineString", coordinates: rings });
+        continue;
+      }
+      const polys = [], holes = [];
+      for (const r of rings) (ringClockwise(r) ? polys.push([r]) : holes.push(r));
+      for (const hole of holes) {
+        const home = polys.find(p => inRing(hole[0], p[0]));
+        if (home) home.push(hole); else polys.push([hole.slice().reverse()]);
+      }
+      // GeoJSON's outer rings run anticlockwise and its holes clockwise (RFC 7946 §3.1.6): each ring turned round.
+      const turned = polys.map(p => p.map(r => r.slice().reverse()));
+      out.push(turned.length === 1 ? { type: "Polygon", coordinates: turned[0] } : { type: "MultiPolygon", coordinates: turned });
+    }
+    return out;
+  }
+
+  /**
+   * The text decoder a .dbf's code page names, from the `.cpg` beside it — UTF-8, a Windows code page by its number,
+   * or an ISO 8859 part — else null, and the caller reads UTF-8 where the bytes are valid UTF-8 and Windows-1252
+   * where they are not (INFERRED (ccccc)).
+   */
+  function dbfEncoding(cpg) {
+    const s = String(cpg || "").trim();
+    if (!s) return null;
+    if (/^utf-?8$/i.test(s)) return "utf-8";
+    const iso = /^(?:iso[-_ ]?)?8859[-_ ]?(\d{1,2})$/i.exec(s);
+    if (iso) return `iso-8859-${iso[1]}`;
+    const win = /(?:^|\D)(125\d)$/.exec(s);
+    if (win) return `windows-${win[1]}`;
+    if (/^(?:ansi|cp)?\s*874$/i.test(s)) return "windows-874";
+    return null;
+  }
+
+  /**
+   * A .dbf file's fields and rows: text trimmed, numbers as numbers (blank as null), logicals as true, false or null,
+   * dates as `YYYY-MM-DD`. Deleted rows are kept as null so a row stays beside its shape. `decode` turns a field's
+   * bytes into text. Null where the file is not a dBASE table.
+   */
+  function dbfTable(buffer, decode) {
+    const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (u8.length < 33) return null;
+    const count = dv.getUint32(4, true), headLen = dv.getUint16(8, true), rowLen = dv.getUint16(10, true);
+    const fields = [];
+    let offset = 1;
+    for (let at = 32; at + 32 <= headLen && u8[at] !== 0x0d; at += 32) {
+      const raw = u8.subarray(at, at + 11);
+      const zero = raw.indexOf(0);
+      const name = decode(raw.subarray(0, zero < 0 ? 11 : zero)).trim();
+      const type = String.fromCharCode(u8[at + 11]), length = u8[at + 16];
+      fields.push({ name: name || `field${fields.length + 1}`, type, length, offset });
+      offset += length;
+    }
+    if (!fields.length) return null;
+    const rows = [];
+    for (let r = 0; r < count; r++) {
+      const at = headLen + r * rowLen;
+      if (at + rowLen > u8.length) break;
+      if (u8[at] === 0x2a) { rows.push(null); continue; }
+      const row = {};
+      for (const f of fields) {
+        const bytes = u8.subarray(at + f.offset, at + f.offset + f.length);
+        const text = decode(bytes).replace(/\0+$/, "").trim();
+        if (f.type === "N" || f.type === "F") { const n = Number(text); row[f.name] = text === "" || !Number.isFinite(n) ? null : n; }
+        else if (f.type === "L") row[f.name] = /^[TtYy]$/.test(text) ? true : /^[FfNn]$/.test(text) ? false : null;
+        else if (f.type === "D") row[f.name] = /^\d{8}$/.test(text) ? `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}` : null;
+        else row[f.name] = text;
+      }
+      rows.push(row);
+    }
+    return { fields: fields.map(f => ({ name: f.name, type: f.type })), rows };
+  }
+
+  /**
+   * What a .prj says the coordinates are: degrees (`{ degrees: true }`), Web Mercator (`{ mercator: true }`), a UTM
+   * zone (`{ utm: zone, south }`) — read here — or another system by its EPSG code (`{ epsg }`) or, with none, by
+   * its definition (`{ wkt }`), either of which the server's GeometryServer projects. Null where it is not WKT. The datum of degrees and UTM is taken as WGS 84's:
+   * ETRS89, NAD83 and ITRF are within a metre of it (INFERRED (ddddd)).
+   */
+  function prjSystem(text) {
+    const s = String(text || "").trim();
+    if (!s) return null;
+    const codes = [...s.matchAll(/AUTHORITY\s*\[\s*"EPSG"\s*,\s*"?(\d+)"?\s*\]|ID\s*\[\s*"EPSG"\s*,\s*(\d+)\s*\]/gi)];
+    const last = codes.length ? Number(codes[codes.length - 1][1] || codes[codes.length - 1][2]) : null;
+    const projected = /^\s*(PROJCS|PROJCRS)\b/i.test(s);
+    if (!projected) return /^\s*(GEOGCS|GEOGCRS|GEODCRS)\b/i.test(s) ? { degrees: true } : null;
+    if (last === 3857 || last === 102100 || last === 900913 || /Web_Mercator|Pseudo[-_ ]Mercator|Popular[ _]Visuali[sz]ation/i.test(s)) return { mercator: true };
+    const name = (/^\s*PROJ\w*\s*\[\s*"([^"]*)"/i.exec(s) || [])[1] || "";
+    const utm = /UTM[_ ]zone[_ ](\d{1,2})\s*([NS])?/i.exec(name);
+    if (utm && /WGS|ETRS|NAD[_ ]?83|ITRF|GRS/i.test(s)) return { utm: Number(utm[1]), south: (utm[2] || "N").toUpperCase() === "S" };
+    return last ? { epsg: last } : { wkt: s };
+  }
+
+  /** A geometry with each coordinate pair turned by `fn([x, y]) → [x, y]`, any third value kept. */
+  function mapCoordinates(geometry, fn) {
+    const walk = c => typeof c[0] === "number" ? [...fn([c[0], c[1]]), ...c.slice(2)] : c.map(walk);
+    return geometry ? { type: geometry.type, coordinates: walk(geometry.coordinates) } : null;
+  }
+
+  /** Whether every coordinate of some geometries could be degrees. */
+  function looksLikeDegrees(geometries) {
+    let ok = true;
+    for (const g of geometries) if (g) mapCoordinates(g, p => { if (Math.abs(p[0]) > 180 || Math.abs(p[1]) > 90) ok = false; return p; });
+    return ok;
+  }
+
+  // ---- What Add Data writes when a reader exports a layer it added (§5.35 step 38).
+
+  /** The formats an added layer may be exported as, less those the widget does not allow (`notAllowedExportFormat`). */
+  const ADD_EXPORTS = Object.freeze(["CSV", "GeoJSON", "KML", "JSON"]);
+  function addExportFormats(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    if (c.disableExport === true) return [];
+    const not = new Set((Array.isArray(c.notAllowedExportFormat) ? c.notAllowedExportFormat : []).map(x => String(x).toLowerCase()));
+    return ADD_EXPORTS.filter(f => !not.has(f.toLowerCase()));
+  }
+
+  /**
+   * Rows as CSV: a header of the fields, then each row, quoted where it must be; points get their longitude and
+   * latitude as the first two columns (WGS 84 degrees). A BOM leads, so Excel reads it as UTF-8.
+   */
+  function featuresCsv(rows) {
+    const fields = [];
+    for (const r of rows) for (const k of Object.keys(r.attrs || {})) if (!fields.includes(k)) fields.push(k);
+    const points = rows.length > 0 && rows.every(r => Array.isArray(r.point));
+    const head = (points ? ["longitude", "latitude"] : []).concat(fields);
+    const cell = v => {
+      const t = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+      return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const lines = [head.map(cell).join(",")];
+    for (const r of rows) lines.push((points ? [r.point[0], r.point[1]] : []).concat(fields.map(f => (r.attrs || {})[f])).map(cell).join(","));
+    return "\uFEFF" + lines.join("\r\n") + "\r\n";
+  }
+
+  /**
+   * A Basemap Gallery's own list (format §5.10; §5.35 step 39): the items `customBasemaps` names where `basemapsType`
+   * is `CUSTOM` (1,650 of 2,487 galleries), in its order, each by id and the title the author gave it; null where the
+   * gallery is the organisation's.
+   */
+  function basemapGalleryOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const listed = (Array.isArray(c.customBasemaps) ? c.customBasemaps : []).filter(e => isObject(e) && typeof e.id === "string" && /^[\w-]{1,64}$/.test(e.id));
+    return { custom: c.basemapsType === "CUSTOM" && listed.length ? listed.map(e => ({ id: e.id, title: typeof e.title === "string" ? e.title.trim() : "" })) : null };
+  }
+
   /** A My Location's choices (format §5.19): whether it follows the reader as they move, and the scale it zooms to. */
   function myLocationOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const scale = Number(c.zoomScale);
     const info = isObject(c.highlightInfo) ? c.highlightInfo : {};
-    return { follow: c.watchLocation === true, scale: Number.isFinite(scale) && scale > 0 ? scale : 10000,
+    const follow = c.watchLocation === true;
+    // A track (§5.35 step 35): where the widget follows the reader and names how often to record (20 of 235), a point
+    // each so many feet or metres moved, or each so many seconds; the reader starts and stops it where it says
+    // `manualPathTracing`, else it records while the location is shown.
+    const ws = isObject(c.watchLocationSettings) ? c.watchLocationSettings : null;
+    const st = ws && isObject(ws.streaming) ? ws.streaming : {};
+    const every = Number(st.interval);
+    const track = follow && ws ? { manual: ws.manualPathTracing === true, by: st.type === "TIME" ? "time" : "distance",
+      every: Number.isFinite(every) && every > 0 ? (st.type === "TIME" ? every : every * (st.unit === "FT" ? 0.3048 : 1)) : (st.type === "TIME" ? 10 : 5) } : null;
+    const timeout = Number(c.timeOut);
+    const fields = (Array.isArray(c.selectedFields) ? c.selectedFields : []).filter(f => TRACK_FIELDS.includes(f));
+    return { follow, scale: Number.isFinite(scale) && scale > 0 ? scale : 10000,
       accuracy: info.showLocationAccuracy !== false, start: c.defaultActivation === true,
-      colour: typeof info.symbolColor === "string" && /^#[0-9a-f]{3,8}$/i.test(info.symbolColor) ? info.symbolColor : "#007ac2" };
+      colour: typeof info.symbolColor === "string" && /^#[0-9a-f]{3,8}$/i.test(info.symbolColor) ? info.symbolColor : "#007ac2",
+      compass: info.showCompassOrientation === true, zoom: c.zoomToLocation !== false, mark: c.highlightLocation !== false,
+      timeout: Number.isFinite(timeout) && timeout > 0 ? Math.min(120, timeout) : 15, track, fields: fields.length ? fields : [...TRACK_FIELDS] };
+  }
+
+  /** The fields a track's points have, as the widget names them (`selectedFields`, in 87 of 235). */
+  // Field names, not words: written as patterns' sources so the catalogue does not take them for text to translate.
+  const TRACK_FIELDS = Object.freeze(["OBJECTID", "location_timestamp", "Latitude", "Longitude", "altitude", "speed", /Orientation/.source, /Accuracy/.source, /LineID/.source]);
+
+  /**
+   * Whether a new fix is a track's next point: the first always; then once the reader has moved the distance, or the
+   * time has passed, the widget names. `prev` and `next` are `{ lat, lon, at }`, `at` in milliseconds.
+   */
+  function trackTakes(track, prev, next) {
+    if (!track || !next) return false;
+    if (!prev) return true;
+    if (track.by === "time") return next.at - prev.at >= track.every * 1000;
+    return geodesicMetres([prev.lon, prev.lat], [next.lon, next.lat]) >= track.every;
+  }
+
+  /** A compass heading in degrees as the reader's language says the direction: one of eight, and the degrees. */
+  const HEADINGS = Object.freeze(["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]);
+  function headingName(deg) {
+    if (!Number.isFinite(deg)) return null;
+    const d = ((deg % 360) + 360) % 360;
+    return { name: HEADINGS[Math.round(d / 45) % 8], degrees: Math.round(d) % 360 };
+  }
+
+  /**
+   * How much farther than a true distance a query in Web Mercator's metres must reach at these latitudes: the secant of
+   * the one farthest from the equator, a little over, and no farther than at 85°, where the map ends.
+   */
+  function mercatorStretch(lats) {
+    const most = Math.max(0, ...(Array.isArray(lats) ? lats : []).filter(Number.isFinite).map(Math.abs));
+    return 1.001 / Math.cos(Math.min(most, 85) * Math.PI / 180);
   }
 
   /** The distance units Near Me offers: ArcGIS's query unit and metres in one (format §5.17). */
@@ -1487,6 +3245,59 @@
    * (INFERRED (dd)) — whether it searches the map's area instead of around a location, and each layer it searches,
    * with what it shows of each. `closest` shows only the nearest feature; `proximity` every one within reach.
    */
+  /** The statistics a summary analysis may ask for, and the SQL name of each (format §5.17). */
+  const NEAR_STATS = { SUM: "sum", COUNT: "count", AVG: "avg", MIN: "min", MAX: "max" };
+
+  /**
+   * A summary analysis's fields (`summaryFields`, format §5.17): each a label and an expression of parts. Every one of
+   * the survey's 36 is a statistic of one field — `SUM({hectares})` in 22, `COUNT({OBJECTID})` in 14 — and one adds a
+   * text after it (`+ " hectares"`). Those are read; an expression of another shape is passed over, and counted.
+   */
+  function nearSummaryFields(list) {
+    const out = [];
+    for (const sf of Array.isArray(list) ? list : []) {
+      const info = isObject(sf) && isObject(sf.summaryFieldInfo) ? sf.summaryFieldInfo : {};
+      const parts = Array.isArray(info.parts) ? info.parts.filter(isObject) : [];
+      const [fn, open, field, close, plus, text] = parts;
+      const stat = fn && fn.type === "FUNCTION" ? String(fn.exp || "").toUpperCase() : "";
+      const name = field && field.type === "FIELD" ? String(field.jimuFieldName || String(field.exp || "").replace(/^\{|\}$/g, "")) : "";
+      const shaped = NEAR_STATS[stat] && open && open.exp === "(" && close && close.exp === ")" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+        && (parts.length === 4 || (parts.length === 6 && plus.exp === "+" && text.type === "STRING"));
+      if (!shaped) continue;
+      const nf = isObject(info.numberFormat) ? info.numberFormat : {};
+      const digits = v => (Number.isInteger(v) && v >= 0 && v <= 20 ? v : undefined);
+      const format = { useGrouping: nf.useGrouping !== false };
+      if (digits(nf.minimumFractionDigits) !== undefined) format.minimumFractionDigits = nf.minimumFractionDigits;
+      if (digits(nf.maximumFractionDigits) !== undefined) format.maximumFractionDigits = Math.max(nf.maximumFractionDigits, format.minimumFractionDigits || 0);
+      out.push({ label: typeof sf.fieldLabel === "string" && sf.fieldLabel.trim() ? sf.fieldLabel.trim() : `${stat}(${name})`, stat, field: name,
+        suffix: parts.length === 6 ? String(text.exp || "").replace(/^"|"$/g, "") : "", format });
+    }
+    return out;
+  }
+
+  /** A summary's values worked out from the features found, where the server's statistics could not be asked for. */
+  function nearSummaryOf(rows, fields) {
+    return fields.map(f => {
+      const values = rows.map(r => (r && isObject(r.attributes) ? r.attributes[f.field] : null)).filter(v => v !== null && v !== undefined && v !== "");
+      if (f.stat === "COUNT") return values.length;
+      const nums = values.map(Number).filter(Number.isFinite);
+      if (!nums.length) return null;
+      if (f.stat === "SUM") return nums.reduce((a, b) => a + b, 0);
+      if (f.stat === "AVG") return nums.reduce((a, b) => a + b, 0) / nums.length;
+      return f.stat === "MIN" ? Math.min(...nums) : Math.max(...nums);
+    });
+  }
+
+  /** The `outStatistics` a summary asks the server for: one value a field, named s0, s1… */
+  const nearSummaryStatistics = fields => fields.map((f, i) => ({ statisticType: NEAR_STATS[f.stat], onStatisticField: f.field, outStatisticFieldName: `s${i}` }));
+
+  /** A summary field as the format writes it: a label, and the statistic of one field of a data source. */
+  function nearSummaryEntry(stat, field, label, dataSourceId) {
+    const name = `${stat}({${field}})`;
+    return { fieldLabel: label || name, fieldColor: "#FFFFFF00", summaryFieldInfo: { name, parts: [{ type: "FUNCTION", exp: stat }, { type: "OPERATOR", exp: "(" },
+      { type: "FIELD", exp: `{${field}}`, dataSourceId, jimuFieldName: field }, { type: "OPERATOR", exp: ")" }] } };
+  }
+
   function nearMeOptions(widget, mapSourceId) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const infos = isObject(c.configInfo) ? c.configInfo : {};
@@ -1496,48 +3307,368 @@
     const general = isObject(c.generalSettings) ? c.generalSettings : {};
     const unit = NEAR_UNITS[search.distanceUnits] ? search.distanceUnits : "kilometers";
     const distance = Number(search.bufferDistance);
+    const fieldName = v => (typeof v === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v) ? v : "");
+    const order = v => (v === "DESC" ? "DESC" : "ASC");
     const layers = (Array.isArray(analysis.layersInfo) ? analysis.layersInfo : []).filter(l => isObject(l) && isObject(l.useDataSource)).map(l => {
       const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
-      return { label: String(l.label || ""), use: l.useDataSource, type: a.analysisType === "closest" ? "closest" : "proximity",
+      const sort = isObject(a.sortFeatures) ? a.sortFeatures : {};
+      const group = isObject(a.groupFeatures) ? a.groupFeatures : {};
+      const sub = isObject(a.subGroupFeatures) ? a.subGroupFeatures : {};
+      // Sorted by a field where the layer does not sort by distance (624 of 4,812, a field named in all of them);
+      // grouped by a field where grouping is on (320), and each group by a second field where one is named (31).
+      const sortField = a.sortFeaturesByDistance === false ? fieldName(sort.sortFeaturesByField) : "";
+      const groupField = a.groupFeaturesEnabled === true ? fieldName(group.groupFeaturesByField) : "";
+      const subField = groupField && a.subGroupFeaturesEnabled === true ? fieldName(sub.subGroupFeaturesByField) : "";
+      const type = a.analysisType === "closest" ? "closest" : a.analysisType === "summary" ? "summary" : "proximity";
+      return { label: String(l.label || ""), use: l.useDataSource, type, summary: type === "summary" ? nearSummaryFields(a.summaryFields) : [],
         displayField: typeof a.displayField === "string" ? a.displayField : "", count: a.displayFeatureCount !== false,
         approx: a.includeApproxDistance === true || a.analysisType === "closest", open: a.expandOnOpen === true,
         byDistance: a.sortFeaturesByDistance !== false, highlight: a.highlightResultsOnMap !== false,
-        colour: typeof a.highlightColorOnMap === "string" && /^#[0-9a-f]{3,8}$|^rgba?\(/i.test(a.highlightColorOnMap) ? a.highlightColorOnMap : "#f507f5" };
+        // The fields a layer's results are downloaded with (`fieldsToExport`, named in 5,931 of 6,336), the distance
+        // among them as Esri's `esriCTApproxDistance` (1,536) — §5.35 step 33.
+        exportFields: (Array.isArray(a.fieldsToExport) ? a.fieldsToExport : []).filter(f => typeof f === "string" && f.trim()).map(f => f.trim()),
+        colour: typeof a.highlightColorOnMap === "string" && /^#[0-9a-f]{3,8}$|^rgba?\(/i.test(a.highlightColorOnMap) ? a.highlightColorOnMap : "#f507f5",
+        sort: sortField ? { field: sortField, order: order(sort.sortFeaturesOrder) } : null,
+        group: groupField ? { field: groupField, order: order(group.groupFeaturesOrder), byCount: group.sortGroupsByCount === true,
+          none: typeof group.noValueGroupLabel === "string" ? group.noValueGroupLabel.trim() : "",
+          sub: subField ? { field: subField, order: order(sub.subGroupFeaturesOrder), byCount: sub.sortSubGroupsByCount === true,
+            none: typeof sub.noValueSubGroupLabel === "string" ? sub.noValueSubGroupLabel.trim() : "" } : null } : null };
     });
+    // The location's tools (`sketchTools`, format §5.17): a point unless the widget turns it off, a line and an area
+    // where it turns them on (906 and 975 of 1,787); and the one chosen when the widget opens (`point` in 322).
+    const sketch = isObject(search.sketchTools) ? search.sketchTools : {};
+    const tools = [["point", sketch.showPoint !== false], ["polyline", sketch.showPolyline === true], ["polygon", sketch.showPolygon === true]]
+      .filter(([, on]) => on).map(([k]) => k);
+    const opening = typeof search.activeToolWhenWidgetOpens === "string" && tools.includes(search.activeToolWhenWidgetOpens) ? search.activeToolWhenWidgetOpens : "";
     return { heading: typeof search.headingLabel === "string" ? search.headingLabel : "", unit,
       distance: Number.isFinite(distance) && distance > 0 ? distance : 0, area: search.searchByActiveMapArea === true,
-      changeDistance: search.showDistanceSettings !== false, layers,
+      changeDistance: search.showDistanceSettings !== false, layers, tools, opening,
+      // An address typed to search from (`showInputAddress`, 1,468 of 1,827), answered by the organisation's geocoder.
+      address: search.showInputAddress === true,
       noResults: typeof general.noResultsFoundText === "string" ? general.noResultsFoundText : "",
       prompt: typeof general.promptTextMessage === "string" ? general.promptTextMessage : "" };
   }
 
-  /** What a Near Me found on one layer, nearest first where it sorts by distance; `closest` keeps only the nearest. */
+  /** Two values of a field in order: numbers as numbers, the rest as text in the reader's collation; none last. */
+  function nearCompare(a, b, order) {
+    const none = v => v === null || v === undefined || v === "";
+    if (none(a) || none(b)) return none(a) && none(b) ? 0 : none(a) ? 1 : -1;
+    const by = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+    return order === "DESC" ? -by : by;
+  }
+
+  /**
+   * What a Near Me found on one layer, nearest first where it sorts by distance, else by the field it names
+   * (`sortFeatures`), else as the server answered; `closest` keeps only the nearest. Each row's `attributes` hold the
+   * fields sorted by.
+   */
   function nearSorted(found, layer) {
     const list = (Array.isArray(found) ? found : []).filter(f => isObject(f) && Number.isFinite(f.distance));
-    const sorted = layer && layer.byDistance === false ? list : [...list].sort((a, b) => a.distance - b.distance);
+    let sorted = list;
+    if (!layer || layer.byDistance !== false) sorted = [...list].sort((a, b) => a.distance - b.distance);
+    else if (layer.sort) sorted = [...list].sort((a, b) => nearCompare((a.attributes || {})[layer.sort.field], (b.attributes || {})[layer.sort.field], layer.sort.order));
     return layer && layer.type === "closest" ? sorted.slice(0, 1) : sorted;
   }
 
-  /** The drawing tools Studio draws with, in the order Portal lists them (format §5.16); `text` is not one yet. */
-  const DRAW_TOOLS = Object.freeze(["point", "polyline", "polygon", "rectangle", "circle"]);
+  /**
+   * A layer's rows in the groups it names (`groupFeatures`): each `{ value, label, rows, groups }`, by the field's
+   * value in its order, or the largest first where it sorts groups by count; a row with no value in the group the
+   * author names for none, else in one labelled null for the page to name. A second field groups each group again.
+   * Null where the layer does not group.
+   */
+  function nearGroups(rows, group) {
+    if (!group || !group.field) return null;
+    const out = new Map();
+    for (const r of Array.isArray(rows) ? rows : []) {
+      const v = ((r && r.attributes) || {})[group.field];
+      const key = v === null || v === undefined || v === "" ? null : v;
+      if (!out.has(key)) out.set(key, []);
+      out.get(key).push(r);
+    }
+    const list = [...out.entries()].map(([value, rs]) => ({ value, label: value === null ? (group.none || null) : String(value), rows: rs }));
+    // By count, the largest first whatever the order says (INFERRED (jjjj)); else by value in the order.
+    list.sort((a, b) => (group.byCount ? b.rows.length - a.rows.length || nearCompare(a.value, b.value, "ASC") : nearCompare(a.value, b.value, group.order)));
+    for (const g of list) g.groups = group.sub ? nearGroups(g.rows, group.sub) : null;
+    return list;
+  }
 
   /**
-   * A Draw's choices (format §5.16): the tools it lists that Studio has, every one when it lists none of them; whether
-   * a tool stays on after a drawing — `continuous`, the only mode the survey showed, and any other read as one drawing
-   * at a time (INFERRED (cc)); and whether each drawing's length or area is said.
+   * The drawing tools Studio draws with, in the order Portal lists them (format §5.16). The first five are what a
+   * widget listing none of them offers, as before freehand and text were drawn.
+   */
+  const DRAW_TOOLS = Object.freeze(["point", "polyline", "polygon", "rectangle", "circle", "freehandPolyline", "freehandPolygon", "text"]);
+  const DRAW_FIRST = Object.freeze(DRAW_TOOLS.slice(0, 5));
+  // A Draw's `arrangement` values. Capitalised here rather than written so, because the page's word list would take a
+  // written "Toolbar" for a word to translate, and these are values compared, never shown.
+  const DRAW_ARRANGE = Object.freeze(Object.fromEntries(["panel", "toolbar"].map(k => [k, k.charAt(0).toUpperCase() + k.slice(1)])));
+
+  /**
+   * The units a drawing's measurement may be given in, by its kind, in the order offered (`measurementsUnitsInfos`'
+   * `value`s, format §5.16): a point's place in decimal degrees or degrees, minutes and seconds, a line's length, an
+   * area's size. The names are the ones dashboard-core's LENGTH_UNITS and AREA_UNITS take.
+   */
+  const DRAW_UNITS = Object.freeze({
+    Point: ["dd", "dms"],
+    Polyline: ["meters", "kilometers", "feet", "yards", "miles", "nautical-miles"],
+    Polygon: ["square-meters", "square-kilometers", "hectares", "acres", "square-feet", "square-yards", "square-miles"],
+  });
+
+  /** An Experience Builder colour, [r, g, b, a] with a from 0 to 1, as CSS; `fallback` where it is not one. */
+  function rgbaCss(v, fallback) {
+    if (!Array.isArray(v) || v.length < 3 || !v.slice(0, 3).every(n => Number.isFinite(Number(n)))) return fallback;
+    const [r, g, b] = v.slice(0, 3).map(n => Math.max(0, Math.min(255, Math.round(Number(n)))));
+    const a = Number.isFinite(Number(v[3])) ? Math.max(0, Math.min(1, Number(v[3]))) : 1;
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  /**
+   * A number as a reader typed it, in the page's language (`locale`): where both marks are, the last is the decimal
+   * one; a mark written more than once between threes of digits is grouping ("1,000,000" in either language); one mark
+   * is the language's decimal mark, or grouping where it is the other mark before three digits ("1,250" in English,
+   * "1.250" in Turkish), else a decimal mark still, as a reader who types "12,5" means. Arabic-Indic and Persian
+   * digits are digits, and their decimal and grouping signs are marks. Digits with at most one decimal point and
+   * nothing else: Number() would also take "0x10" as 16 and "1e3" as 1000, which no reader means. `value` is NaN for
+   * what is not a number; `reread` says whether a mark that could have been read the other way was (ux reviews 16–20;
+   * moved here from the builder so a Query, a Filter and a Select read numbers as the builder does).
+   */
+  function typedNumber(text, locale) {
+    let v = String(text == null ? "" : text).trim().replace(/[\u2212]/g, "-").replace(/\s/g, "")
+      .replace(/[\u0660-\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, ch => String(ch.charCodeAt(0) - 0x06F0));
+    let dec = null;
+    try { dec = /[,.]/.exec((1.5).toLocaleString(locale || undefined)); } catch { dec = null; }
+    const mark = dec ? dec[0] : ".", other = mark === "." ? "," : ".";
+    v = v.replace(/\u066B/g, mark).replace(/\u066C/g, "");
+    const c = v.lastIndexOf(","), d = v.lastIndexOf(".");
+    const grouped = m => new RegExp(`^-?\\d{1,3}(\\${m}\\d{3}){2,}$`).test(v);
+    let reread = true;
+    if (c >= 0 && d >= 0) v = c > d ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
+    else if (grouped(",") || grouped(".")) v = v.replace(/[,.]/g, "");
+    else if (v.includes(other) && new RegExp(`^-?\\d{1,3}(\\${other}\\d{3})+$`).test(v)) v = v.split(other).join("");
+    else { reread = v.includes(other); v = v.replace(/,/g, "."); }
+    return { value: /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : NaN, reread };
+  }
+
+  /** A Draw's choices (format §5.16): the tools it lists that Studio has, the first five when it lists none of them;
+   * whether a tool stays on after a drawing — `continuous`, the only mode the survey showed, and any other read as one
+   * drawing at a time (INFERRED (cc)); whether each drawing is measured, in which units and to how many decimals, and
+   * how its label is drawn on the map (`measurementsInfo`); and whether the tools are a `Toolbar` rather than a panel.
+   * A kind's units are the ones the widget switches on (`activated`, or `actived` as 4,452 entries spell it), the
+   * first of them chosen; none switched on, a length or an area takes the metric unit its size suits, and a point its
+   * degrees. The decimals not given are 5 for a point and 3 for a line and an area, as 1,806 of 2,156 widgets set them.
    */
   function drawOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const listed = (Array.isArray(c.drawingTools) ? c.drawingTools : []).map(String).filter(x => DRAW_TOOLS.includes(x));
-    return { tools: listed.length ? DRAW_TOOLS.filter(x => listed.includes(x)) : [...DRAW_TOOLS],
+    const mi = isObject(c.measurementsInfo) ? c.measurementsInfo : {};
+    const dp = isObject(mi.decimalPlaces) ? mi.decimalPlaces : {};
+    const places = (v, dflt) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 10 ? n : dflt; };
+    const units = { Point: [], Polyline: [], Polygon: [] };
+    for (const u of Array.isArray(c.measurementsUnitsInfos) ? c.measurementsUnitsInfos : []) {
+      if (!isObject(u) || !DRAW_UNITS[u.type]) continue;
+      const on = u.activated !== undefined ? u.activated === true : u.actived === true;
+      const value = String(u.value || "");
+      if (on && DRAW_UNITS[u.type].includes(value) && !units[u.type].includes(value)) units[u.type].push(value);
+    }
+    const size = Number(mi.fontsSize), halo = Number(mi.haloSize);
+    // `drawOptions` (§5.35 step 29): snapping to the map's features and the measurement shown while drawing are offered
+    // where the widget switches them on, on at first where its `default…` says so; `Prescriptive` snapping fixes both
+    // at those defaults rather than letting the reader change them (80 of 1,058). A widget writing no `drawOptions`
+    // (1,152 of 2,229, all older) offers neither, nor a file in or out (INFERRED (vvvv)).
+    const d = isObject(c.drawOptions) ? c.drawOptions : {};
+    const fixed = /^prescriptive$/i.test(String(d.snappingMode || ""));
+    const offer = (on, start) => d[on] === true ? { on: d[start] === true, fixed } : null;
+    return { tools: listed.length ? DRAW_TOOLS.filter(x => listed.includes(x)) : [...DRAW_FIRST],
+      snap: offer("featureToFeatureEnabled", "defaultFeatureToFeatureEnabled"),
+      tip: offer("tooltipEnabled", "defaultTooltipEnabled"),
+      importing: d.enableImport === true, exporting: d.enableExport === true,
       continuous: c.drawMode === undefined || c.drawMode === "continuous",
-      measure: isObject(c.measurementsInfo) && c.measurementsInfo.enableMeasurements === true };
+      measure: mi.enableMeasurements === true,
+      units,
+      decimals: { point: places(dp.point, 5), line: places(dp.line, 3), area: places(dp.area, 3) },
+      label: { size: Number.isFinite(size) && size >= 6 && size <= 48 ? size : 12, colour: rgbaCss(mi.fontsColor, "rgba(0,0,0,1)"),
+        halo: rgbaCss(mi.haloColor, "rgba(255,255,255,1)"), haloSize: Number.isFinite(halo) && halo >= 0 && halo <= 10 ? halo : 2 },
+      toolbar: c.arrangement === DRAW_ARRANGE.toolbar };
+  }
+
+  /** The widths a drawing's outline may take, in pixels, and the fills an area may take, as opacities (§5.35 step 29). */
+  const DRAW_WIDTHS = Object.freeze([1, 2, 4, 6]);
+  const DRAW_FILLS = Object.freeze([0, 0.15, 0.45]);
+  const DRAW_SHAPES = Object.freeze(["circle", "square", "triangle"]);
+
+  /**
+   * What a drawing read from a file keeps (§5.35 step 29): its kind, from its own `kind` where that names a tool that
+   * draws its geometry, else from the geometry; a colour written `#rrggbb`; a width, a fill and a point's shape from
+   * the ones offered, the nearest width where another is written; and a text's words, at most 200 of its characters.
+   * `null` for a geometry Draw does not draw, or a text with no words.
+   */
+  function drawingFromFile(props, type) {
+    const p = isObject(props) ? props : {};
+    const base = { Point: "point", LineString: "polyline", Polygon: "polygon" }[type];
+    if (!base) return null;
+    const fits = { point: "Point", text: "Point", polyline: "LineString", freehandPolyline: "LineString",
+      polygon: "Polygon", rectangle: "Polygon", circle: "Polygon", freehandPolygon: "Polygon" };
+    const kind = fits[p.kind] === type ? p.kind : base;
+    const text = kind === "text" ? String(p.text == null ? "" : p.text).trim().slice(0, 200) : "";
+    if (kind === "text" && !text) return null;
+    const w = p.width == null ? NaN : Number(p.width);
+    const width = Number.isFinite(w) ? DRAW_WIDTHS.reduce((a, b) => Math.abs(b - w) < Math.abs(a - w) ? b : a) : 2;
+    const f = p.fill == null ? NaN : Number(p.fill);
+    return { kind, colour: /^#[0-9a-f]{6}$/i.test(String(p.colour || "")) ? String(p.colour).toLowerCase() : "#00796b",
+      width, fill: DRAW_FILLS.includes(f) ? f : 0.15, shape: DRAW_SHAPES.includes(p.shape) ? p.shape : "circle", ...(text ? { text } : {}) };
+  }
+
+  /**
+   * A point's place in the unit a Draw measures it in: decimal degrees as `41.01234° N, 28.97654° E`, or degrees,
+   * minutes and seconds as `41° 0′ 44.4″ N, 28° 58′ 35.5″ E` with at most two decimals of a second. The hemisphere
+   * letters are left for the page to translate as words are.
+   */
+  function drawPointText(lonLat, unit, decimals, locale) {
+    const [lon, lat] = Array.isArray(lonLat) ? lonLat.map(Number) : [NaN, NaN];
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return "";
+    const d = Number.isInteger(decimals) && decimals >= 0 && decimals <= 10 ? decimals : 5;
+    const side = (v, pos, neg) => (v < 0 ? neg : pos);
+    if (unit === "dms") {
+      const digits = Math.min(2, d);
+      const dms = v => {
+        const a = Math.abs(v);
+        let deg = Math.floor(a), min = Math.floor((a - deg) * 60);
+        let sec = Number(((a - deg - min / 60) * 3600).toFixed(digits));
+        if (sec >= 60) { sec = 0; min += 1; }
+        if (min >= 60) { min = 0; deg += 1; }
+        return `${deg.toLocaleString(locale)}° ${min.toLocaleString(locale)}′ ${sec.toLocaleString(locale, { maximumFractionDigits: digits })}″`;
+      };
+      return `${dms(lat)} ${side(lat, "N", "S")}, ${dms(lon)} ${side(lon, "E", "W")}`;
+    }
+    const f = v => Math.abs(v).toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+    return `${f(lat)}° ${side(lat, "N", "S")}, ${f(lon)}° ${side(lon, "E", "W")}`;
   }
 
   /** The page layouts and file formats this server's print service writes (PrintEndpoints, ADR-265). */
   const PRINT_LAYOUTS = Object.freeze(["A3 Landscape", "A3 Portrait", "A4 Landscape", "A4 Portrait", "Letter ANSI A Landscape",
     "Letter ANSI A Portrait", "Tabloid ANSI B Landscape", "Tabloid ANSI B Portrait", "MAP_ONLY"]);
   const PRINT_FORMATS = Object.freeze(["pdf", "png32", "png8", "jpg"]);
+
+  // ------------------------------------------------------------------------------------------- Analysis
+
+  /** The units a distance parameter is given in, in the order offered, and their names. */
+  const GP_UNITS = ["esriMeters", "esriKilometers", "esriFeet", "esriYards", "esriMiles", "esriNauticalMiles"];
+  const GP_UNIT_NAMES = { esriMeters: "Meters", esriKilometers: "Kilometers", esriFeet: "Feet", esriYards: "Yards", esriMiles: "Miles", esriNauticalMiles: "Nautical miles" };
+
+  /** A parameter's label: its display name, or its name made into words when the author gave none. */
+  function gpLabel(p) {
+    const name = String((p && p.name) || "");
+    const shown = p && typeof p.displayName === "string" ? p.displayName.trim() : "";
+    return shown && shown !== name ? shown : name.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+  }
+
+  /**
+   * An input parameter as the form asks it: the kind of field, whether it is required, and what it starts with.
+   * A kind this page has no field for is asked as text and sent as typed.
+   */
+  function gpInput(p) {
+    const type = String(p.dataType || "GPString");
+    const choices = Array.isArray(p.choiceList) ? p.choiceList.map(String) : [];
+    const kind = choices.length && type.startsWith("GPMultiValue") ? "multi"
+      : choices.length ? "choice"
+      : type === "GPBoolean" ? "boolean"
+      : type === "GPLong" ? "integer"
+      : type === "GPDouble" ? "number"
+      : type === "GPLinearUnit" ? "distance"
+      : type === "GPFeatureRecordSetLayer" || type === "GPRecordSet" ? "layer"
+      : type === "GPDataFile" || type === "GPRasterDataLayer" || type === "GPRasterData" ? "address"
+      : type === "GPDate" ? "date"
+      : "text";
+    const d = p.defaultValue;
+    const start = kind === "distance"
+      ? { distance: isObject(d) && Number.isFinite(Number(d.distance)) ? Number(d.distance) : "", units: isObject(d) && GP_UNITS.includes(d.units) ? d.units : "esriMeters" }
+      : kind === "multi" ? (Array.isArray(d) ? d.map(String) : [])
+      : kind === "boolean" ? d === true || d === "true"
+      : kind === "layer" || kind === "address" ? ""
+      : kind === "date" ? (Number.isFinite(Number(d)) && d !== null && d !== "" ? new Date(Number(d)).toISOString().slice(0, 10) : "")
+      : d === null || d === undefined || isObject(d) || Array.isArray(d) ? "" : String(d);
+    return { name: String(p.name || ""), label: gpLabel(p), type, kind, choices, start,
+      required: p.parameterType !== "esriGPParameterTypeOptional" && p.parameterType !== "esriGPParameterTypeDerived" };
+  }
+
+  /**
+   * An Analysis widget's tools (format §5.32): each custom tool by its task address and the copy of the task's
+   * description the widget keeps, its name as the author gave it, the inputs a reader fills in and the outputs it
+   * gives back. A tool on another server is listed as one, because this page may not reach it; a tool of ArcGIS's
+   * own analysis engine is listed as not offered (INFERRED (iii)).
+   */
+  function analysisTools(widget, origin) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    return (Array.isArray(c.toolList) ? c.toolList : []).filter(isObject).map(tool => {
+      const cfg = isObject(tool.config) ? tool.config : {};
+      const info = isObject(cfg.toolInfo) ? cfg.toolInfo : {};
+      const option = isObject(cfg.option) ? cfg.option : {};
+      const output = isObject(cfg.output) ? cfg.output : {};
+      const auto = isObject(output.addResultLayersToMapAuto) ? output.addResultLayersToMapAuto : {};
+      const url = typeof cfg.toolUrl === "string" ? cfg.toolUrl.trim() : "";
+      let here = false;
+      try { here = !!url && new URL(url, origin).origin === origin; } catch { here = false; }
+      const params = (Array.isArray(info.parameters) ? info.parameters : []).filter(isObject);
+      const name = String(tool.toolName || info.name || "");
+      const link = typeof option.link === "string" && option.link ? option.link : typeof info.helpUrl === "string" ? info.helpUrl : "";
+      return {
+        id: String(tool.id || name), custom: tool.type === "custom", name,
+        label: String(option.toolDisplayName || info.displayName || name || "").trim(),
+        description: typeof info.description === "string" && info.description !== info.displayName ? info.description.trim() : "",
+        url, here, sync: info.executionType === "esriExecutionTypeSynchronous",
+        inputs: params.filter(p => p.direction !== "esriGPParameterDirectionOutput").map(gpInput),
+        outputs: params.filter(p => p.direction === "esriGPParameterDirectionOutput").map(p => ({
+          name: String(p.name || ""), label: gpLabel(p), type: String(p.dataType || ""),
+          // A layer result goes on the map unless the author said not (INFERRED (jjj)).
+          toMap: auto[p.name] !== false })),
+        help: option.showHelpLink === true && /^https?:\/\//i.test(link) ? link : "",
+      };
+    });
+  }
+
+  /**
+   * What one field sends for its parameter, or why it cannot: `{ value }` (a string, as the task takes it; empty
+   * when nothing is given) or `{ error }`, a sentence key for the field's message.
+   */
+  function gpValue(input, raw) {
+    const blank = raw === "" || raw === null || raw === undefined || (Array.isArray(raw) && !raw.length);
+    if (input.kind === "boolean") return { value: raw ? "true" : "false" };
+    if (input.kind === "distance") {
+      const text = String(raw && raw.distance !== undefined ? raw.distance : "").trim();
+      if (!text) return input.required ? { error: "required" } : { value: "" };
+      const n = Number(text.replace(",", "."));
+      if (!Number.isFinite(n) || n < 0) return { error: "number" };
+      return { value: JSON.stringify({ distance: n, units: GP_UNITS.includes(raw.units) ? raw.units : "esriMeters" }) };
+    }
+    if (blank) return input.required ? { error: "required" } : { value: "" };
+    if (input.kind === "multi") return { value: JSON.stringify(raw.map(String)) };
+    if (input.kind === "layer" || input.kind === "address") {
+      const text = String(raw).trim();
+      if (input.kind === "address" && !/^https:\/\//i.test(text)) return { error: "address" };
+      return { value: JSON.stringify({ url: text }) };
+    }
+    if (input.kind === "integer" || input.kind === "number") {
+      const n = Number(String(raw).trim().replace(",", "."));
+      if (!Number.isFinite(n)) return { error: "number" };
+      if (input.kind === "integer" && !Number.isInteger(n)) return { error: "integer" };
+      return { value: String(n) };
+    }
+    if (input.kind === "date") {
+      const ms = Date.parse(`${raw}T00:00:00Z`);
+      return Number.isFinite(ms) ? { value: String(ms) } : { error: "date" };
+    }
+    return { value: String(raw).trim() };
+  }
+
+  /**
+   * A tool entry as the widget keeps it (format §5.32), made from a task's description read from this server.
+   * The address is kept whole, as ArcGIS keeps it.
+   */
+  function analysisEntry(taskUrl, info, id) {
+    const name = String((info && info.name) || "");
+    return { id, type: "custom", toolName: name, analysisEngine: "standard",
+      config: { toolInfo: info, toolUrl: taskUrl, output: { ignored: {}, allowExport: {}, addResultLayersToMapAuto: {} },
+        option: { showHelpLink: false, link: "", toolDisplayName: String((info && info.displayName) || name) } } };
+  }
 
   /**
    * A Print's choices (format §5.15): its own templates where it lists them, else every layout the print service has;
@@ -1549,11 +3680,12 @@
     const c = isObject(widget && widget.config) ? widget.config : {};
     const common = isObject(c.commonSetting) ? c.commonSetting : {};
     const own = (Array.isArray(c.printCustomTemplate) ? c.printCustomTemplate : []).filter(isObject)
-      .map(t => ({ label: String(t.label || t.layout || ""), layout: String(t.layout || t.layoutTemplate || ""), title: isObject(t.layoutOptions) ? t.layoutOptions.titleText : undefined, format: t.format }))
+      .map(t => ({ label: String(t.label || t.layout || ""), layout: String(t.layout || t.layoutTemplate || ""), title: isObject(t.layoutOptions) ? t.layoutOptions.titleText : undefined, format: t.format,
+        options: printTemplateOptions(t, common) }))
       // A server layout's own name, as the builder writes it, is said in the reader's language; any other is the author's.
       .map(t => ({ ...t, label: t.label === "MAP_ONLY" ? "Map only" : t.label, own: !(PRINT_LAYOUTS.includes(t.label) || t.label === "MAP_ONLY" || t.label === "Map only") }))
       .filter(t => PRINT_LAYOUTS.includes(t.layout));
-    const templates = own.length ? own : PRINT_LAYOUTS.map(l => ({ label: l === "MAP_ONLY" ? "Map only" : l, layout: l, own: false }));
+    const templates = own.length ? own : PRINT_LAYOUTS.map(l => ({ label: l === "MAP_ONLY" ? "Map only" : l, layout: l, own: false, options: printTemplateOptions({}, common) }));
     const listed = (Array.isArray(c.formatList) ? c.formatList : []).map(f => String(f).toLowerCase()).filter(f => PRINT_FORMATS.includes(f));
     const formats = listed.length ? listed : [...PRINT_FORMATS];
     const wanted = [c.defaultFormat, own[0] && own[0].format].map(f => String(f || "").toLowerCase()).find(f => formats.includes(f));
@@ -1561,6 +3693,56 @@
     return { templates, formats, format: wanted || formats[0],
       title: titleOf(isObject(common.layoutOptions) ? common.layoutOptions.titleText : undefined) || titleOf(own[0] && own[0].title),
       dpi: Math.max(48, Math.min(300, Number(isObject(common.exportOptions) ? common.exportOptions.dpi : 0) || 96)) };
+  }
+
+  /** The settings `commonSetting` holds for every template, unless a template overrides them (format §5.15). */
+  const PRINT_COMMON = ["enableTitle", "enableMapPrintExtents", "enableQuality", "enableOutputSpatialReference", "enableFeatureAttribution",
+    "printExtentType", "outScale", "scalePreserved", "exportOptions", "wkid", "wkidLabel", "forceFeatureAttributes"];
+  /** A scale bar's unit as the widget names it, and the two bars the print service draws for it. */
+  const PRINT_UNITS = Object.freeze({ Miles: ["esriKilometers", "esriMiles"], Kilometers: ["esriKilometers", "esriMiles"],
+    Meters: ["esriMeters", "esriFeet"], Feet: ["esriMeters", "esriFeet"] });
+  const PRINT_EXTENTS = Object.freeze(["CURRENT MAP EXTENT", "CURRENT MAP SCALE", "SET MAP SCALE"]);
+
+  /**
+   * What one Print template lets the reader change, and what it starts with (format §5.15): each `enable…` flag offers
+   * a setting, and its value comes from the template, or from `commonSetting` where the template does not override it
+   * (`overrideCommonSetting`, false in 24,443 of 25,728). The names are the public API's `TemplateOptions`
+   * (`legendEnabled`, `authorText`, `copyrightText`, `dpi`, `scale`). The north arrow (`enableNorthArrow`, true in 19,901 of
+   * 22,650 templates) is on unless the template's `layoutOptions.elementOverrides` turns its `CIMMarkerNorthArrow` off
+   * (2,910), alone or in a group — the public Export Web Map specification's own member, which this server's print
+   * service now reads (§5.35 step 32).
+   */
+  /** The element name ArcGIS's own layouts give their arrow: data sent to the print service, not words for the reader. */
+  const ARROW_ELEMENT = /North Arrow/.source;
+
+  /** Whether an `elementOverrides` object turns a north arrow off, on its own or in a group's `elements`. */
+  function arrowOff(overrides) {
+    const off = list => list.some(el => isObject(el) && ((el.type === "CIMMarkerNorthArrow" && el.visible === false) || (Array.isArray(el.elements) && off(el.elements))));
+    return isObject(overrides) && off(Object.values(overrides));
+  }
+
+  function printTemplateOptions(template, common = {}) {
+    const t = isObject(template) ? template : {};
+    const pick = isObject(common) && t.overrideCommonSetting !== true ? Object.fromEntries(PRINT_COMMON.filter(k => k in common).map(k => [k, common[k]])) : {};
+    const e = { ...t, ...pick };
+    const lo = { ...(isObject(t.layoutOptions) ? t.layoutOptions : {}), ...(isObject(pick.layoutOptions) ? pick.layoutOptions : {}) };
+    // Merged as the layout's options are: a common DPI leaves the template's own map size standing.
+    const ex = { ...(isObject(t.exportOptions) ? t.exportOptions : {}), ...(isObject(pick.exportOptions) ? pick.exportOptions : {}) };
+    const text = v => (typeof v === "string" ? v : "");
+    const num = (v, lo2, hi, dflt) => { const n = Number(v); return Number.isFinite(n) && n >= lo2 && n <= hi ? n : dflt; };
+    const extent = PRINT_EXTENTS.includes(e.printExtentType) ? e.printExtentType : "CURRENT MAP EXTENT";
+    return {
+      title: e.enableTitle !== false,
+      author: e.enableAuthor === true, authorText: text(lo.authorText),
+      copyright: e.enableCopyright === true, copyrightText: text(lo.copyrightText),
+      legend: e.enableLegend === true, legendOn: e.legendEnabled !== false,
+      north: e.enableNorthArrow === true, northOn: !arrowOff(lo.elementOverrides),
+      unit: e.enableScalebarUnit === true, unitValue: PRINT_UNITS[lo.scalebarUnit] ? lo.scalebarUnit : "Miles",
+      quality: e.enableQuality === true, dpi: num(ex.dpi, 48, 300, 96),
+      size: e.enableMapSize === true, width: num(ex.width, 50, 4000, 800), height: num(ex.height, 50, 4000, 1100),
+      sr: e.enableOutputSpatialReference === true, wkid: num(e.wkid, 1, 999999, 102100),
+      extent: e.enableMapPrintExtents === true, extentType: extent, scale: num(e.outScale, 1, 1e9, 0),
+    };
   }
 
   /**
@@ -1571,15 +3753,25 @@
     const v = isObject(view) ? view : {};
     const sr = { wkid: Number(v.wkid) || 102100 };
     const e = Array.isArray(v.extent) ? v.extent : [0, 0, 0, 0];
+    // The reader's settings (§5.35, group 2): the reference the map is drawn in, a scale to print at, who made it, the
+    // scale bar's units and whether the legend is there.
+    const out = Number(v.outWkid) > 0 ? { wkid: Number(v.outWkid) } : sr;
+    const units = PRINT_UNITS[v.unit];
     return {
-      mapOptions: { extent: { xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: sr }, spatialReference: sr },
+      mapOptions: { extent: { xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: sr }, spatialReference: out,
+        ...(Number(v.scale) > 0 ? { scale: Number(v.scale) } : {}) },
       operationalLayers: (Array.isArray(v.layers) ? v.layers : []).filter(l => isObject(l) && l.url).map(l => ({
         id: String(l.id || ""), title: String(l.title || ""), url: String(l.url), opacity: Number.isFinite(l.opacity) ? l.opacity : 1, visibility: true,
         ...(l.where || l.drawingInfo ? { layerDefinition: { ...(l.where ? { definitionExpression: l.where } : {}), ...(l.drawingInfo ? { drawingInfo: l.drawingInfo } : {}) } } : {}),
       })),
       ...(isObject(v.baseMap) ? { baseMap: v.baseMap } : {}),
       exportOptions: { dpi: Number(v.dpi) || 96, ...(v.width && v.height ? { outputSize: [Math.round(v.width), Math.round(v.height)] } : {}) },
-      layoutOptions: { titleText: String(v.title || "") },
+      layoutOptions: { titleText: String(v.title || ""),
+        ...(v.author ? { authorText: String(v.author) } : {}), ...(v.copyright ? { copyrightText: String(v.copyright) } : {}),
+        ...(units ? { scaleBarOptions: { metricUnit: units[0], nonMetricUnit: units[1] } } : {}),
+        ...(v.legend === false ? { legendOptions: { operationalLayers: [] } } : {}),
+        // The arrow left off as ArcGIS's print service is told it (`elementOverrides`, §5.35 step 32).
+        ...(v.north === false ? { elementOverrides: { [ARROW_ELEMENT]: { name: ARROW_ELEMENT, type: "CIMMarkerNorthArrow", visible: false } } } : {}) },
     };
   }
 
@@ -1598,6 +3790,52 @@
   const SURVEY_HIDES = Object.freeze(["navbar", "header", "description", "footer", "theme", "offline"]);
   const SURVEY_MODES = Object.freeze(["new", "edit", "view"]);
   const ITEM_ID = /^[0-9a-f]{32}$/i;
+
+  /** The parts of a Feature Report widget its `hides` can take away here (format §5.30). */
+  const REPORT_HIDES = Object.freeze(["selectTemplate", "reportName", "outputFormat", "fileOptions"]);
+
+  /**
+   * A Feature Report widget's choices (format §5.30): the form (`surveyItemId`), the templates it names, the report's
+   * file name with its `${field}` values, the line each chosen record is listed by (`{field}`), the parts it hides, the
+   * author's own words for its headings and button, and the layer whose selected records it reports on.
+   */
+  function reportOptions(widget) {
+    const c = isObject(widget) && isObject(widget.config) ? widget.config : {};
+    const s = v => (typeof v === "string" ? v : "");
+    const uses = isObject(widget) && Array.isArray(widget.useDataSources) ? widget.useDataSources : [];
+    return {
+      formId: s(c.surveyItemId).trim(),
+      templates: (Array.isArray(c.reportTemplateIds) ? c.reportTemplateIds : []).filter(x => typeof x === "string" && x.trim()),
+      name: s(c.reportName).trim(),
+      line: s(c.inputFeatureTemplate).trim(),
+      hide: (Array.isArray(c.hides) ? c.hides : []).filter(x => typeof x === "string"),
+      labels: { records: s(c.inputFeaturesLabel).trim(), template: s(c.selectTemplateLabel).trim(), make: s(c.generateReportLabel).trim(), recent: s(c.recentReportsLabel).trim() },
+      use: isObject(uses[0]) && (uses[0].mainDataSourceId || uses[0].dataSourceId) ? uses[0] : null,
+    };
+  }
+
+  /**
+   * The templates a Feature Report widget offers of those its form has: the ones it names, by file name and in any
+   * case; when it names none the form has — Survey123's names its templates by item id, which name nothing here — all
+   * of them (INFERRED (mmm)).
+   */
+  function reportTemplatesOffered(named, have) {
+    const all = (Array.isArray(have) ? have : []).filter(x => typeof x === "string" && x);
+    const lower = new Map(all.map(n => [n.toLowerCase(), n]));
+    const picked = (Array.isArray(named) ? named : []).map(n => lower.get(String(n).toLowerCase())).filter(Boolean);
+    return picked.length ? [...new Set(picked)] : all;
+  }
+
+  /** A record's line in a Feature Report's list: each `{field}` its value, in any case; a field it lacks is nothing. */
+  function reportLine(template, attributes) {
+    const a = isObject(attributes) ? attributes : {};
+    const keys = Object.keys(a);
+    return String(template || "").replace(/\{([^{}]+)\}/g, (_, n) => {
+      const k = keys.find(x => x.toLowerCase() === n.trim().toLowerCase());
+      const v = k === undefined ? null : a[k];
+      return v === null || v === undefined ? "" : String(v);
+    }).replace(/\s+/g, " ").trim();
+  }
 
   /**
    * A Survey123 widget's choices (format §5.25): the form (`surveyItemId`, else the older `selectedSurvey`'s id), the
@@ -1799,6 +4037,96 @@
     return config;
   }
 
+  /** The drawing tools a Select widget offers, in the order Portal's builder lists them (format §5.4). */
+  const SELECT_TOOLS = ["rectangle", "polygon", "circle", "polyline", "point"];
+
+  /**
+   * A Select widget's options (format §5.4, read again 2026-12-22 from 530 public widgets): its drawing tools
+   * (`interactiveTools.tools`; all five in 269, the rectangle alone in 141), whether a feature partly inside a shape is
+   * selected (`partiallyWithin`, true in 525), and the layers it selects in. `mapInfo` (filled in 410) holds, for the
+   * map's data source, `dataSourceItems` naming each selectable layer; with `syncWithMap` (25) or none named, every
+   * layer of the map is selectable (INFERRED (o)). `layers` is null for every layer, else the operational layers' ids.
+   */
+  function selectOptions(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const it = isObject(c.interactiveTools) ? c.interactiveTools : {};
+    const named = (Array.isArray(it.tools) ? it.tools : []).filter(x => SELECT_TOOLS.includes(x));
+    const tools = named.length ? SELECT_TOOLS.filter(x => named.includes(x)) : ["rectangle"];
+    let layers = null;
+    for (const v of Object.values(isObject(c.mapInfo) ? c.mapInfo : {})) {
+      if (!isObject(v) || v.syncWithMap === true) continue;
+      for (const item of Array.isArray(v.dataSourceItems) ? v.dataSourceItems : []) {
+        const id = isObject(item) ? opLayerOf(model, item.useDataSource) : null;
+        if (id) (layers = layers || []).push(id);
+      }
+    }
+    return { tools, partly: it.partiallyWithin !== false, layers };
+  }
+
+  /**
+   * A Select widget's selection by attributes (format §5.4): the layers whose entry in `mapInfo` turns it on
+   * (`enableAttributeSelection`, true in 37) and carries an expression (`sqlExpression`), each with the author's hint
+   * (`sqlHint`), the expression's parts and how they join, and the clauses that ask the reader. A layer with no
+   * expression cannot be selected by its attributes: there is nothing to ask. In the order the widget lists them.
+   */
+  function selectAttributes(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const out = [];
+    const read = items => {
+      for (const item of Array.isArray(items) ? items : []) {
+        if (!isObject(item) || !isObject(item.sqlExpression)) continue;
+        const e = item.sqlExpression;
+        const parts = Array.isArray(e.parts) ? e.parts : [];
+        if (!parts.length && !(typeof e.sql === "string" && e.sql.trim())) continue;
+        const layer = opLayerOf(model, item.useDataSource);
+        if (!layer) continue;
+        out.push({ layer: String(layer), hint: typeof item.sqlHint === "string" ? item.sqlHint : "", parts,
+          join: String(e.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", sql: typeof e.sql === "string" ? e.sql.trim() : "",
+          display: typeof e.displaySQL === "string" && e.displaySQL.trim() ? e.displaySQL.trim() : typeof e.sql === "string" ? e.sql.trim() : "", asks: askingClauses(parts) });
+      }
+    };
+    for (const v of Object.values(isObject(c.mapInfo) ? c.mapInfo : {})) if (isObject(v) && v.enableAttributeSelection === true) read(v.dataSourceItems);
+    return out;
+  }
+
+  /** A selection by attributes as SQL, with the reader's answers: its stored SQL where it stands, else its parts'. */
+  function selectAttributeWhere(entry, answers = {}, now = new Date()) {
+    if (entry.sql && storedSqlStands(entry.parts)) return entry.sql;
+    return exprSql(entry.parts, entry.join, answers, now);
+  }
+
+  /**
+   * The relationships a selection by another layer's shapes offers, in the order Portal's builder lists them, each
+   * with the query's `spatialRel`. The relationship is said of the features being selected: *contain* selects the
+   * features that contain the shapes, which the query asks as the shapes being within them (INFERRED (qqqq)).
+   */
+  const SELECT_RELS = { Intersects: "esriSpatialRelIntersects", Contains: "esriSpatialRelWithin", Crosses: "esriSpatialRelCrosses",
+    EnvelopeIntersects: "esriSpatialRelEnvelopeIntersects", IndexIntersects: "esriSpatialRelIndexIntersects", Overlaps: "esriSpatialRelOverlaps",
+    Touches: "esriSpatialRelTouches", Within: "esriSpatialRelContains" };
+  const SELECT_UNITS = { Meters: "esriSRUnit_Meter", Kilometers: "esriSRUnit_Kilometer", Feet: "esriSRUnit_Foot", Miles: "esriSRUnit_StatuteMile",
+    NauticalMiles: "esriSRUnit_NauticalMile", Yards: "esriSRUnit_Foot" };
+
+  /**
+   * A Select widget's selection by another layer's shapes (`spatialSelection`, format §5.4; on in 119 of 530, 75
+   * different): the layers whose selected features are the shapes (`useDataSources`, their `selection` view; none
+   * named in 7, read as any layer of the map), the relationships offered (`Intersects` in 70 of the 75), and a distance
+   * around the shapes (`buffer`, on in 59, in feet in 41). Null where it is off.
+   */
+  function selectSpatial(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const sp = isObject(c.spatialSelection) ? c.spatialSelection : null;
+    if (!sp || sp.enable !== true) return null;
+    const sources = (Array.isArray(sp.useDataSources) ? sp.useDataSources : []).map(u => (isObject(u) ? opLayerOf(model, { ...u, dataSourceId: u.mainDataSourceId || u.dataSourceId }) : null)).filter(Boolean);
+    const named = (Array.isArray(sp.relationships) ? sp.relationships : []).filter(r => SELECT_RELS[r]);
+    const rels = (named.length ? Object.keys(SELECT_RELS).filter(r => named.includes(r)) : ["Intersects"]).map(key => ({ key, rel: SELECT_RELS[key] }));
+    const b = isObject(sp.buffer) ? sp.buffer : {};
+    const distance = Number(b.distance);
+    const unit = SELECT_UNITS[b.unit] ? b.unit : "Meters";
+    return { sources: [...new Set(sources.map(String))], rels,
+      buffer: b.enable === true ? { distance: Number.isFinite(distance) && distance >= 0 ? distance : 0, unit,
+        units: SELECT_UNITS[unit], factor: unit === "Yards" ? 3 : 1 } : null };
+  }
+
   /**
    * The tables and lists that read one layer of a web map, by id: what a Select widget's selection on that layer is
    * shared with (ADR-361 §5.12), as Experience Builder shares a selection with every widget of the same data source.
@@ -1834,13 +4162,19 @@
         if (tools.canBaseMap) mapTools.push({ type: "basemapGalleryTool" });
         if (tools.canLayers || tools.canMapLayers) mapTools.push({ type: "mapContentsTool" });
         if (tools.canLegend) mapTools.push({ type: "legendTool" });
-        widgets.push({ type: "mapWidget", id, name, caption: "", itemId, mapTools, showNavigation: tools.canZoom !== false, showPopup: true });
+        // `disablePopUp` (2,472 of the public survey's 10,138 maps carry it, 1,586 true) turns the map's pop-ups off.
+        // A click on a feature selects it in its layer, as in Portal's Experience Builder (ADR-361 §5.35 step 6).
+        widgets.push({ type: "mapWidget", id, name, caption: "", itemId, mapTools, showNavigation: tools.canZoom !== false,
+          showPopup: c.disablePopUp !== true, selectLayers: { events: dashboardEvents(mapClickActions(model, id)), follow: {}, ...(highlightOf(c.selectionHighlightColor) || {}) } });
         drawn.add(id);
       } else if (kind === "arcgis/feature-info") {
         // The dashboard runtime's details widget: one record at a time with Previous and Next (format §5.12).
         const source = layerSource(model, useOf(w));
         if (!source) continue;
+        // `styleType` `usePopupDefined` — the web map's pop-up decides what is shown (format §5.12) — or none written,
+        // which is read as it (INFERRED (qqq)); any other style lists the fields, as before.
         widgets.push({ type: "detailsWidget", id, name, caption: "", showTitle: c.title !== false,
+          usePopup: c.styleType === undefined || c.styleType === "usePopupDefined",
           ...(typeof c.noDataMessage === "string" && c.noDataMessage.trim() ? { noDataState: { text: c.noDataMessage.trim() } } : {}),
           datasets: [main(source, { outFields: ["*"], maxFeatures: 2000 })] });
         drawn.add(id);
@@ -1884,7 +4218,8 @@
         const map = mapsOf(w)[0] || null;
         const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search", "basemap-gallery": "basemap", coordinates: "coordinates", measurement: "measure" }[kind.split("/")[1]];
         if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null,
-          ...(kind === "arcgis/measurement" ? { measure: measureOptions(w) } : {}) });
+          ...(kind === "arcgis/measurement" ? { measure: measureOptions(w) } : {}),
+          ...(kind === "arcgis/basemap-gallery" ? { basemaps: basemapGalleryOptions(w) } : {}) });
       }
     }
     // A selection's actions (format §6), as the dashboard's events on the widget the selection is made in.
@@ -1902,11 +4237,46 @@
         acts.set(sid, list);
       }
     }
+    // A Feature Info reading one of a map's layers shows the feature clicked there: in Portal a selection is the data
+    // source's, and every widget reading it shows it (INFERRED (x), and (ppp) for the map's own).
+    for (const mw of widgets) {
+      if (mw.type !== "mapWidget") continue;
+      for (const [fid, fw] of Object.entries(model.widgets)) {
+        if (!isObject(fw) || kindOf(fw.uri) !== "arcgis/feature-info" || !drawn.has(fid)) continue;
+        const s = layerSource(model, useOf(fw));
+        if (!s || s.type !== "layerDataSource" || String(s.itemId) !== String(mw.itemId)) continue;
+        (mw.selectLayers.follow[s.layerId] = mw.selectLayers.follow[s.layerId] || []).push(fid);
+      }
+      // `showPopupUponSelection`: a record picked in a table or a list of one of this map's layers opens its pop-up.
+      const mc = isObject(model.widgets[mw.id] && model.widgets[mw.id].config) ? model.widgets[mw.id].config : {};
+      if (mc.showPopupUponSelection !== true || !mw.showPopup) continue;
+      for (const [sid, sw] of Object.entries(model.widgets)) {
+        if (!isObject(sw) || !drawn.has(sid) || !["common/table", "common/list"].includes(kindOf(sw.uri))) continue;
+        const s = layerSource(model, useOf(sw));
+        if (!s || s.type !== "layerDataSource" || String(s.itemId) !== String(mw.itemId)) continue;
+        const list = acts.get(sid) || [];
+        if (!list.some(a => a.action === "identify" && a.target === mw.id)) list.push({ action: "identify", target: mw.id, layer: null });
+        acts.set(sid, list);
+      }
+    }
     for (const w of widgets) { const events = dashboardEvents(acts.get(w.id)); if (events.length) w.events = events; }
+    // A map's own extent: other maps kept on its place, and widgets filtered to its area (§5.35 step 7).
+    for (const w of widgets) {
+      if (w.type !== "mapWidget") continue;
+      const moved = mapExtentEvents(model, w.id);
+      if (moved.length) w.events = [...(w.events || []), ...moved];
+    }
     // A table or a list reading the layer a Survey123 widget opens records of, or fills a new response from, lets its
     // rows be picked even with no action of its own: picking one is how a record reaches the form (UX review 48). The
     // runtime makes a widget's rows pickable where it is the source of an action, or where it says `selectable`.
     const followed = new Set();
+    // A Feature Report reports on the records selected in its layer, so a table or a list reading it lets them be picked too.
+    for (const rw of Object.values(model.widgets)) {
+      if (!isObject(rw) || kindOf(rw.uri) !== "common/feature-report") continue;
+      const o = reportOptions(rw);
+      const s = o.use ? layerSource(model, o.use) : null;
+      if (s) followed.add(JSON.stringify(s));
+    }
     for (const sw of Object.values(model.widgets)) {
       if (!isObject(sw) || kindOf(sw.uri) !== "survey123") continue;
       const o = surveyOptions(sw);
@@ -1930,6 +4300,31 @@
         const targets = layerTargets(model, s.use);
         filters.set(s.id, { widgetId: id, targets });
         if (targets.length) widgets.push({ type: "xbFilter", id: s.id, name: typeof w.label === "string" ? w.label : "",
+          events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
+      }
+    }
+    // A Timeline on its own layers (not a web map's): one source a layer, filtering what reads it (ADR-361 §5.35 step 3).
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || kindOf(w.uri) !== "common/timeline") continue;
+      if (timelineOptions(w).source !== "FEATURE_LAYER") continue;
+      for (const use of Array.isArray(w.useDataSources) ? w.useDataSources : []) {
+        const ds = use && (use.mainDataSourceId || use.dataSourceId);
+        if (!ds) continue;
+        const targets = layerTargets(model, use);
+        const sid = `xbt:${id}:${ds}`;
+        filters.set(sid, { widgetId: id, targets });
+        if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
+          events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
+      }
+    }
+    // A Date Filter: one source a layer, as a Filter widget's, filtering every map layer and widget reading it (§5.29).
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || kindOf(w.uri) !== "common/date-filter") continue;
+      for (const l of dateFilterLayers(w)) {
+        const targets = layerTargets(model, l.use);
+        const sid = `xbd:${id}:${l.ds}`;
+        filters.set(sid, { widgetId: id, targets });
+        if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
       }
     }
@@ -1972,6 +4367,77 @@
   }
 
   /**
+   * A new folder (ADR-361 §5.35 step 41): a heading in a menu for the pages put under it, with no layout — the keys the
+   * corpus's 122 folders carry. Listed last. Returns its id.
+   */
+  function addFolder(raw, label) {
+    raw.pages = isObject(raw.pages) ? raw.pages : {};
+    const id = nextId(raw.pages, "page");
+    raw.pages[id] = { id, label: String(label || id), type: "FOLDER", isVisible: true, isDefault: false };
+    raw.pageStructure = Array.isArray(raw.pageStructure) ? raw.pageStructure : [];
+    raw.pageStructure.push({ [id]: [] });
+    return id;
+  }
+
+  /** A new link in a menu (step 41): an address, empty until the author writes one, opening in a new tab. Returns its id. */
+  function addLinkPage(raw, label) {
+    raw.pages = isObject(raw.pages) ? raw.pages : {};
+    const id = nextId(raw.pages, "page");
+    raw.pages[id] = { id, label: String(label || id), type: "LINK", linkUrl: "", openTarget: "_blank", isVisible: true, isDefault: false };
+    raw.pageStructure = Array.isArray(raw.pageStructure) ? raw.pageStructure : [];
+    raw.pageStructure.push({ [id]: [] });
+    return id;
+  }
+
+  /** `pageStructure` written from a tree of `{ id, under }`, in the shape Portal writes: ids under each entry. */
+  const writeTree = (raw, tree) => { raw.pageStructure = tree.map(n => ({ [n.id]: n.under.slice() })); };
+
+  /**
+   * Puts a page at the top level or under a top-level page or folder, last there (step 41). A page with pages under it
+   * stays at the top: the menu has two levels. Returns false when the place is not one it may go.
+   */
+  function placePage(raw, id, parent) {
+    const tree = read(raw).pageTree.map(n => ({ id: n.id, under: n.under.slice() }));
+    const own = tree.find(n => n.id === id);
+    if (parent) {
+      const to = tree.find(n => n.id === parent);
+      if (!to || parent === id || (own && own.under.length) || pageKind(raw.pages[parent]) === "LINK") return false;
+    }
+    const rest = tree.filter(n => n.id !== id).map(n => ({ id: n.id, under: n.under.filter(u => u !== id) }));
+    if (parent) rest.find(n => n.id === parent).under.push(id);
+    else rest.push({ id, under: own ? own.under : [] });
+    writeTree(raw, rest);
+    return true;
+  }
+
+  /** Moves a page one place earlier (-1) or later (1) among those beside it (step 41). Returns false at an end. */
+  function movePage(raw, id, by) {
+    const tree = read(raw).pageTree.map(n => ({ id: n.id, under: n.under.slice() }));
+    const list = tree.some(n => n.id === id) ? tree : (tree.find(n => n.under.includes(id)) || {}).under;
+    if (!list) return false;
+    const at = list.findIndex(x => (typeof x === "string" ? x : x.id) === id);
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= list.length) return false;
+    [list[at], list[to]] = [list[to], list[at]];
+    writeTree(raw, tree);
+    return true;
+  }
+
+  /**
+   * Takes a page out of the menu's structure; the pages under it move up to where it was, so removing a folder or a page
+   * loses no other page (INFERRED (iiiii): Portal's builder was not watched removing one).
+   */
+  function unlistPage(raw, id) {
+    const tree = read(raw).pageTree.map(n => ({ id: n.id, under: n.under.slice() }));
+    const out = [];
+    for (const n of tree) {
+      if (n.id === id) { for (const u of n.under) out.push({ id: u, under: [] }); continue; }
+      out.push({ id: n.id, under: n.under.filter(u => u !== id) });
+    }
+    writeTree(raw, out.filter(n => raw.pages && raw.pages[n.id]));
+  }
+
+  /**
    * A new window (format §3.1): in the middle of the page, covering it until closed, its own empty FIXED layout. The keys
    * are the ones every observed window carries; `label` is Studio's, for its name (INFERRED (q)). Returns its id.
    */
@@ -1995,16 +4461,77 @@
    */
   function ownLayout(raw, pageId, size) {
     const p = raw.pages && raw.pages[pageId];
-    if (!isObject(p) || !SIZES.includes(size)) return null;
+    if (!isObject(p)) return null;
     p.layout = isObject(p.layout) ? p.layout : {};
-    if (p.layout[size]) return p.layout[size];
-    const from = layoutFor(p.layout, size);
+    return ownIn(raw, p.layout, size);
+  }
+
+  /**
+   * A layout of its own at a size, for whatever holds a `{ LARGE, MEDIUM, SMALL }` map of layout ids — a page, a
+   * window, a container's slot (ADR-361 §5.35 step 19): a copy of the layout the size follows now. Returns its id, or
+   * the one it already had.
+   */
+  function ownIn(raw, sizes, size) {
+    if (!isObject(sizes) || !SIZES.includes(size)) return null;
+    if (sizes[size]) return sizes[size];
+    const from = layoutFor(sizes, size);
     const source = from && raw.layouts[from];
     const id = nextId(raw.layouts, "layout");
     raw.layouts[id] = source ? JSON.parse(JSON.stringify(source)) : { type: "FIXED", content: {}, order: [] };
-    p.layout[size] = id;
+    sizes[size] = id;
     return id;
   }
+
+  /**
+   * `ownIn`'s undoing: the size's layout gone, and every widget that was placed only there with it. The large layout is
+   * never removed. Returns the ids of the widgets removed.
+   */
+  function followIn(raw, sizes, size) {
+    if (!isObject(sizes) || size === "LARGE" || !sizes[size]) return [];
+    const id = sizes[size];
+    const held = elements(raw.layouts[id]).map(el => el.widgetId).filter(Boolean);
+    delete sizes[size];
+    delete raw.layouts[id];
+    const placed = new Set();
+    for (const l of Object.values(raw.layouts)) for (const el of elements(l)) if (el.widgetId) placed.add(el.widgetId);
+    const gone = held.filter(w => !placed.has(w));
+    for (const w of gone) delete raw.widgets[w];
+    return gone;
+  }
+
+  /** A view's own layout at a size (step 43): 11,830 of the corpus's 35,785 views have all three. */
+  function ownViewLayout(raw, viewId, size) {
+    const v = raw.views && raw.views[viewId];
+    if (!isObject(v)) return null;
+    v.layout = isObject(v.layout) ? v.layout : {};
+    return ownIn(raw, v.layout, size);
+  }
+
+  /** A view's layout at a size made to follow the larger one again; the widgets placed only there go with it. */
+  function followViewLayout(raw, viewId, size) {
+    const v = raw.views && raw.views[viewId];
+    return isObject(v) ? followIn(raw, v.layout, size) : [];
+  }
+
+  /** Whether a view's layout at a size is the larger one's it follows. */
+  const viewLayoutFollows = (view, size) => size !== "LARGE" && !(isObject(view) && isObject(view.layout) && view.layout[size]);
+
+  /** A window's own layout at a size (step 19): 1,655 of the survey's 5,033 windows have a phone one. */
+  function ownDialogLayout(raw, dialogId, size) {
+    const d = raw.dialogs && raw.dialogs[dialogId];
+    if (!isObject(d)) return null;
+    d.layout = isObject(d.layout) ? d.layout : {};
+    return ownIn(raw, d.layout, size);
+  }
+
+  /** A window's layout at a size made to follow the larger one again; the widgets placed only there go with it. */
+  function followDialogLayout(raw, dialogId, size) {
+    const d = raw.dialogs && raw.dialogs[dialogId];
+    return isObject(d) ? followIn(raw, d.layout, size) : [];
+  }
+
+  /** Whether a window's layout at a size is the larger one's it follows. */
+  const dialogLayoutFollows = (dialog, size) => size !== "LARGE" && !(isObject(dialog) && isObject(dialog.layout) && dialog.layout[size]);
 
   /**
    * A size made to follow the larger one again: its own layout gone, and every widget that was placed only there with
@@ -2012,16 +4539,108 @@
    */
   function followLayout(raw, pageId, size) {
     const p = raw.pages && raw.pages[pageId];
-    if (!isObject(p) || !isObject(p.layout) || size === "LARGE" || !p.layout[size]) return [];
-    const id = p.layout[size];
-    const held = Object.values((raw.layouts[id] || {}).content || {}).map(el => isObject(el) && el.widgetId).filter(Boolean);
-    delete p.layout[size];
-    delete raw.layouts[id];
-    const placed = new Set();
-    for (const l of Object.values(raw.layouts)) for (const el of Object.values((isObject(l) && l.content) || {})) if (isObject(el) && el.widgetId) placed.add(el.widgetId);
-    const gone = held.filter(w => !placed.has(w));
-    for (const w of gone) delete raw.widgets[w];
-    return gone;
+    return isObject(p) ? followIn(raw, p.layout, size) : [];
+  }
+
+  /**
+   * What a container holds, given a layout of its own at a screen size (ADR-361 §5.35 step 17): a copy of the layout
+   * that size follows now. 51,559 of the survey's 139,600 container layouts have a phone layout of their own. Returns
+   * its id, or the one it already had.
+   */
+  function ownWidgetLayout(raw, widgetId, slot, size) {
+    const w = raw.widgets && raw.widgets[widgetId];
+    if (!isObject(w) || !isObject(w.layouts) || !isObject(w.layouts[slot])) return null;
+    return ownIn(raw, w.layouts[slot], size);
+  }
+
+  /**
+   * A container's layout at a size made to follow the larger one again: the size's layout gone, and every widget that
+   * was placed only there with it, as `followLayout` does for a page. Returns the ids of the widgets removed.
+   */
+  function followWidgetLayout(raw, widgetId, slot, size) {
+    const w = raw.widgets && raw.widgets[widgetId];
+    return isObject(w) && isObject(w.layouts) ? followIn(raw, w.layouts[slot], size) : [];
+  }
+
+  /**
+   * A widget or a section taken out of one layout only (ADR-361 §5.35 step 16): a page's phone layout without what
+   * its large one shows, as 4,296 of the survey's 5,107 phone layouts are. A grid keeps the place, empty, as Remove
+   * does. Returns whether anything was taken out.
+   */
+  function removeFromLayout(layout, id) {
+    if (!isObject(layout) || !isObject(layout.content)) return false;
+    let taken = false;
+    for (const [k, el] of Object.entries(layout.content)) {
+      if (!isObject(el) || (el.widgetId !== id && el.sectionId !== id)) continue;
+      taken = true;
+      if (layout.type === "GRID") { delete el.widgetId; delete el.sectionId; delete el.type; el.isPending = true; continue; }
+      delete layout.content[k];
+      if (Array.isArray(layout.order)) layout.order = layout.order.filter(x => x !== k);
+    }
+    return taken;
+  }
+
+  /** Whether a widget or a section is placed in any layout of the experience. */
+  function isPlaced(raw, id) {
+    return Object.values(isObject(raw.layouts) ? raw.layouts : {}).some(l => elements(l).some(el => el.widgetId === id || el.sectionId === id));
+  }
+
+  /**
+   * What a page shows at another of its sizes and not at this one, where this one has a layout of its own: what *Put
+   * back* offers. Each once, from the first size that shows it, large first; empty where the size follows another.
+   */
+  function missingAt(raw, pageId, size) {
+    const p = raw.pages && raw.pages[pageId];
+    return isObject(p) ? missingIn(raw, p.layout, size) : [];
+  }
+
+  /** `missingAt` for any holder's `{ LARGE, MEDIUM, SMALL }` map: a page's, a window's, a container slot's. */
+  function missingIn(raw, sizes, size) {
+    const p = { layout: sizes };
+    const own = isObject(sizes) ? sizes[size] : null;
+    if (!own || !isObject(raw.layouts[own])) return [];
+    const here = new Set(elements(raw.layouts[own]).map(el => el.widgetId || el.sectionId).filter(Boolean));
+    const out = [];
+    for (const s of SIZES) {
+      const lid = p.layout[s];
+      if (!lid || lid === own) continue;
+      for (const el of elements(raw.layouts[lid])) {
+        const id = el.widgetId || el.sectionId;
+        if (!id || here.has(id) || out.some(x => x.id === id)) continue;
+        if (!(raw.widgets && raw.widgets[id]) && !(raw.sections && raw.sections[id])) continue;
+        out.push({ id, from: lid });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * One of `missingAt`'s put back at this size: where it is at the size it came from when both layouts are FIXED,
+   * otherwise where this layout puts what is added. Returns the element's key, or null.
+   */
+  function putBack(raw, pageId, size, id) {
+    const p = raw.pages && raw.pages[pageId];
+    return isObject(p) ? putBackIn(raw, p.layout, size, id) : null;
+  }
+
+  /** `putBack` for any holder's `{ LARGE, MEDIUM, SMALL }` map. */
+  function putBackIn(raw, sizes, size, id) {
+    const hit = missingIn(raw, sizes, size).find(x => x.id === id);
+    if (!hit) return null;
+    const layout = raw.layouts[sizes[size]];
+    const source = raw.layouts[hit.from];
+    const was = Object.values(source.content || {}).find(el => isObject(el) && (el.widgetId === id || el.sectionId === id));
+    const ref = { type: was && was.type ? was.type : raw.sections && raw.sections[id] ? "SECTION" : "WIDGET", ...(raw.sections && raw.sections[id] ? { sectionId: id } : { widgetId: id }) };
+    if (layout.type && layout.type !== "FIXED") return placeIn(layout, ref);
+    layout.content = isObject(layout.content) ? layout.content : {};
+    layout.order = Array.isArray(layout.order) ? layout.order : [];
+    const key = nextKey(layout);
+    let el;
+    if ((!source.type || source.type === "FIXED") && was && isObject(was.bbox)) el = JSON.parse(JSON.stringify(was));
+    else { el = ref; const spot = freeSpot(layout, 30, 20); placeAt(el, { l: Math.min(spot.l, 70), t: Math.min(spot.t, 80), w: 30, h: 20 }); }
+    layout.content[key] = el;
+    layout.order.push(key);
+    return key;
   }
 
   // ------------------------------------------------------------------------------------------- sections and views
@@ -2032,6 +4651,59 @@
     const views = isObject(model.views) ? model.views : {};
     return isObject(s) && Array.isArray(s.views) ? s.views.map(String).filter(v => isObject(views[v])) : [];
   }
+
+  /**
+   * The view a section opens on (ADR-361 §5.35 step 43): its `defaultView` where it still holds that view (1,435 of the
+   * corpus's 10,403 sections name one), else its first.
+   */
+  function sectionStart(model, sectionId) {
+    const views = sectionViews(model, sectionId);
+    const s = isObject(model.sections) ? model.sections[sectionId] : null;
+    const named = isObject(s) && s.defaultView != null ? String(s.defaultView) : "";
+    return views.includes(named) ? named : views[0] || null;
+  }
+
+  /**
+   * How a section goes from one view to the next (step 43): `FADE`, `PUSH`, `COVER`, `CUBE` or `BOX`, across (`H`, the
+   * default) or down (`V`); `null` for none — `None`, a missing transition, or a type not known.
+   */
+  function sectionTransition(section) {
+    const tr = isObject(section) && isObject(section.transition) ? section.transition : {};
+    const type = String(tr.type || "").toUpperCase();
+    if (!["FADE", "PUSH", "COVER", "CUBE", "BOX"].includes(type)) return null;
+    return { type, down: String(tr.direction || "").toUpperCase() === "V" };
+  }
+
+  /**
+   * Whether a section plays its views by itself (step 43), and how: every `interval` seconds — 5 where it names none or
+   * one below a second, the commonest the corpus names (INFERRED (kkkkk)) — round to the first after the last only when
+   * `loop` says so. `null` when it does not play or has fewer than two views.
+   */
+  function sectionPlay(model, sectionId) {
+    const s = isObject(model.sections) ? model.sections[sectionId] : null;
+    if (!isObject(s) || s.autoPlay !== true || sectionViews(model, sectionId).length < 2) return null;
+    const n = Number(s.interval);
+    return { seconds: Number.isFinite(n) && n >= 1 ? Math.min(n, 3600) : 5, loop: s.loop === true };
+  }
+
+  /**
+   * A view's own look (step 43): its colour, its text's colour and its picture — `backgroundIMage`, so spelled in the
+   * format — placed as `backgroundPosition` says (`fit` 6,728, `fill`, `center`, `stretch`). `null` parts are absent.
+   */
+  function viewLook(view, itemId) {
+    const v = isObject(view) ? view : {};
+    const im = isObject(v.backgroundIMage) ? v.backgroundIMage : {};
+    const url = String(im.url || im.originalUrl || "").trim();
+    const size = { fit: "contain", center: "auto", stretch: "100% 100%" }[v.backgroundPosition] || "cover";
+    return {
+      color: typeof v.backgroundColor === "string" && v.backgroundColor.trim() ? v.backgroundColor.trim() : null,
+      ink: typeof v.textColor === "string" && v.textColor.trim() ? v.textColor.trim() : null,
+      picture: url ? { url: resourceUrl(url, itemId), size } : null,
+    };
+  }
+
+  /** A view's icon as the format carries it, an SVG string (3,521 views), or "". It is drawn as an image, never run. */
+  const viewIcon = view => (isObject(view) && isObject(view.icon) && typeof view.icon.svg === "string" && /^\s*<svg[\s>]/i.test(view.icon.svg) ? view.icon.svg : "");
 
   /**
    * The views a Navigator steps through (format §5.6): every view of its section when `data.type` is `AUTO`, as all
@@ -2081,13 +4753,13 @@
     const id = nextId(raw.sections, "section");
     raw.sections[id] = { id, label: String(label || id), views: [] };
     addView(raw, id, viewLabel);
+    // Any layout that is not FIXED places it as it places a widget (placeIn); a FIXED one at `r`.
+    if (layout.type && layout.type !== "FIXED") { placeIn(layout, { type: "SECTION", sectionId: id }); return id; }
     layout.content = isObject(layout.content) ? layout.content : {};
     layout.order = Array.isArray(layout.order) ? layout.order : [];
     const key = nextKey(layout);
     const el = { type: "SECTION", sectionId: id };
-    if (layout.type === "ROW") el.bbox = { left: 0, width: 12, height: "300px" };
-    else if (layout.type === "COLUMN") el.bbox = { height: "300px" };
-    else placeAt(el, r);
+    placeAt(el, r);
     layout.content[key] = el;
     layout.order.push(key);
     return id;
@@ -2103,10 +4775,104 @@
   }
 
   /** A window's size at a screen size, in CSS lengths, from its `sizeMode` (format §3.1); 480 × 360 px when it says none. */
+  /**
+   * A window given a size of its own at a screen size (ADR-361 §5.35 step 18): a copy of the size it takes there now.
+   * 1,658 of the survey's 5,033 windows have a phone size. Returns the entry.
+   */
+  function ownDialogSize(dialog, size) {
+    if (!isObject(dialog) || !SIZES.includes(size)) return null;
+    dialog.sizeMode = isObject(dialog.sizeMode) ? dialog.sizeMode : {};
+    if (isObject(dialog.sizeMode[size])) return dialog.sizeMode[size];
+    const from = SIZES.slice(0, SIZES.indexOf(size)).reverse().map(s => dialog.sizeMode[s]).find(isObject);
+    const now = dialogSize(dialog, size);
+    dialog.sizeMode[size] = from ? JSON.parse(JSON.stringify(from))
+      : { position: now.position, width: now.width, height: now.height, offsetX: 0, offsetY: 0, widthMode: "CUSTOM", heightMode: "CUSTOM" };
+    return dialog.sizeMode[size];
+  }
+
+  /** A window's size at a screen size made to follow the larger one again; the large size is never removed. */
+  function followDialogSize(dialog, size) {
+    if (!isObject(dialog) || !isObject(dialog.sizeMode) || size === "LARGE" || !dialog.sizeMode[size]) return false;
+    delete dialog.sizeMode[size];
+    return true;
+  }
+
+  /** Whether a window takes a larger screen size's size at this one, having none of its own. */
+  function dialogFollows(dialog, size) {
+    return size !== "LARGE" && !(isObject(dialog) && isObject(dialog.sizeMode) && isObject(dialog.sizeMode[size]));
+  }
+
   function dialogSize(dialog, size, mainSize = "LARGE") {
     const modes = isObject(dialog && dialog.sizeMode) ? dialog.sizeMode : {};
     const m = modes[size] || modes[mainSize] || Object.values(modes).find(isObject) || {};
     return { width: length(m.width) || "480px", height: length(m.height) || "360px", position: m.position || "MIDDLE_CENTER" };
+  }
+
+  /** The nine places a fixed window may sit (format §3.1), and the older five names some carry, read as the nine's. */
+  const DIALOG_PLACES = ["TOP_LEFT", "TOP_CENTER", "TOP_RIGHT", "MIDDLE_LEFT", "MIDDLE_CENTER", "MIDDLE_RIGHT", "BOTTOM_LEFT", "BOTTOM_CENTER", "BOTTOM_RIGHT"];
+  const OLD_PLACES = { CENTER: "MIDDLE_CENTER", LEFT: "MIDDLE_LEFT", RIGHT: "MIDDLE_RIGHT", TOP: "TOP_CENTER", BOTTOM: "BOTTOM_CENTER" };
+  const dialogPlace = v => (DIALOG_PLACES.includes(v) ? v : OLD_PLACES[v] || "MIDDLE_CENTER");
+
+  /**
+   * Where a fixed window sits on the screen at a size (ADR-361 §5.35 step 42): one of nine places, moved by `offsetX`
+   * and `offsetY` (a negative x to the left, a negative y up, as Portal's builder says), or stretched across between two
+   * margins where its width or height mode is `STRETCH` (345 of the corpus's windows). The sides are the screen's: a
+   * window the author put at the right is at the right in Arabic too. Returns CSS: the edges, the size and a transform.
+   */
+  function dialogPlacement(dialog, size, mainSize = "LARGE") {
+    const modes = isObject(dialog && dialog.sizeMode) ? dialog.sizeMode : {};
+    const m = modes[size] || modes[mainSize] || Object.values(modes).find(isObject) || {};
+    const s = dialogSize(dialog, size, mainSize);
+    const [v, h] = dialogPlace(m.position).split("_");
+    const num = x => (Number.isFinite(Number(x)) ? Number(x) : 0);
+    const ox = num(m.offsetX), oy = num(m.offsetY);
+    const out = { top: "auto", bottom: "auto", left: "auto", right: "auto", width: s.width, height: s.height, transform: "" };
+    const shift = [];
+    if (m.widthMode === "STRETCH") {
+      out.left = length(m.left) || "0px";
+      out.right = length(m.right) || "0px";
+      out.width = "auto";
+    } else if (h === "LEFT") out.left = `${ox}px`;
+    else if (h === "RIGHT") out.right = `${-ox}px`;
+    else { out.left = `calc(50% + ${ox}px)`; shift.push("translateX(-50%)"); }
+    if (m.heightMode === "STRETCH") {
+      out.top = length(m.top) || "0px";
+      out.bottom = length(m.bottom) || "0px";
+      out.height = "auto";
+    } else if (v === "TOP") out.top = `${oy}px`;
+    else if (v === "BOTTOM") out.bottom = `${-oy}px`;
+    else { out.top = `calc(50% + ${oy}px)`; shift.push("translateY(-50%)"); }
+    out.transform = shift.join(" ");
+    return out;
+  }
+
+  /**
+   * What a window asks of the reader before it closes (step 42, format §3.1), or null when it asks nothing: a box to
+   * tick and a button. `confirm` — Portal's *Confirmation* — means the box must be ticked before any way of closing it
+   * works; otherwise the box is *Don't show this again*, and ticked it keeps a window that opens with the experience
+   * from opening again in this browser. `always` is *Always show this window*: a confirmed window opens again on the
+   * next visit. `layout` is the box and the button's arrangement — beside each other, one above the other, or no button.
+   */
+  function dialogAsks(dialog) {
+    if (!isObject(dialog) || !["BUTTON_INLINE", "BUTTON_BLOCK", "NO_BUTTON"].includes(dialog.interactionType) || dialog.mode === "ANCHORED") return null;
+    const st = isObject(dialog.interactionStyles) ? dialog.interactionStyles : {};
+    return {
+      confirm: dialog.confirmBeforeClose === true,
+      always: dialog.alwaysShowConfirmation === true,
+      layout: dialog.interactionType,
+      text: String(st.text || "").trim(),
+      button: String(st.buttonText || "").trim(),
+    };
+  }
+
+  /** A window's background picture, its address on this server, and how it fills the window; null when it has none. */
+  function dialogPicture(dialog, itemId) {
+    const bg = isObject(dialog && dialog.dialogBackground) ? dialog.dialogBackground : {};
+    const im = isObject(bg.image) ? bg.image : {};
+    const url = String(im.url || im.originalUrl || "").trim();
+    if (!url) return null;
+    const size = { fit: "contain", center: "auto", tile: "auto", stretch: "100% 100%" }[bg.fillType] || "cover";
+    return { url: resourceUrl(url, itemId), size, repeat: bg.fillType === "tile" ? "repeat" : "no-repeat" };
   }
 
   /** The next free id of a keyed collection, `prefix_N` (`widget_7`, `layout_3`, `dataSource_2`), as the format numbers them. */
@@ -2124,6 +4890,212 @@
   function nextKey(layout) {
     const keys = Object.keys((layout && layout.content) || {}).map(Number).filter(Number.isFinite);
     return String(keys.length ? Math.max(...keys) + 1 : 0);
+  }
+
+  // ------------------------------------------------------------------------------------------- layout widgets
+
+  /** The layout each layout widget holds (format §4, §5); a sidebar holds two FIXED panes. */
+  const LAYOUT_KINDS = Object.freeze({
+    "layout/fixed": "FIXED", "layout/row": "ROW", "layout/column": "COLUMN", "layout/sidebar": "FIXED",
+    "layout/grid": "GRID", "layout/flowrow": "FLEX_ROW", "layout/accordion": "ACCORDION",
+  });
+
+  /**
+   * A new grid: two empty places side by side, half each (format §4.1, `gridType` 0 as INFERRED (y) reads it). Places
+   * are filled in tree order as widgets are added, and a third is a new place beside them.
+   */
+  function blankGrid() {
+    return { type: "GRID", content: {
+      0: { gridType: 0, bbox: { width: 100 }, children: ["1", "2"] },
+      1: { gridType: 3, isPending: true, parent: "0", bbox: { width: 50 } },
+      2: { gridType: 3, isPending: true, parent: "0", bbox: { width: 50 } },
+    }, setting: { rootItem: "0", splitSize: 1, splitColor: "rgba(0,0,0,0)", resizable: false } };
+  }
+
+  /** The layouts a new layout widget holds, created empty in `raw.layouts`: `{ DEFAULT: { LARGE: id } }`, or null. */
+  function newHeldLayouts(raw, kind) {
+    const type = LAYOUT_KINDS[kind];
+    if (!type) return null;
+    raw.layouts = isObject(raw.layouts) ? raw.layouts : {};
+    const make = t => {
+      const id = nextId(raw.layouts, "layout");
+      raw.layouts[id] = t === "GRID" ? blankGrid() : { type: t, content: {}, order: [] };
+      return id;
+    };
+    if (kind === "layout/sidebar") return { FIRST: { LARGE: make("FIXED") }, SECOND: { LARGE: make("FIXED") } };
+    return { DEFAULT: { LARGE: make(type) } };
+  }
+
+  /** A grid's leaves in tree order from its root: each place a reader sees, left to right and top to bottom. */
+  function gridLeaves(layout) {
+    const content = isObject(layout && layout.content) ? layout.content : {};
+    const root = layout && isObject(layout.setting) ? String(layout.setting.rootItem ?? "") : "";
+    const out = [], seen = new Set();
+    const walk = k => {
+      const n = content[k];
+      if (!isObject(n) || seen.has(k)) return;
+      seen.add(k);
+      if (Array.isArray(n.children) && n.children.length) n.children.forEach(c => walk(String(c)));
+      else out.push(k);
+    };
+    walk(root);
+    return out;
+  }
+
+  /** Shares that add to 100, one decimal each, the last taking what rounding left. */
+  function evenShares(n) {
+    const each = Math.round((100 / n) * 10) / 10;
+    return Array.from({ length: n }, (_, i) => (i === n - 1 ? Math.round((100 - each * (n - 1)) * 10) / 10 : each));
+  }
+
+  /**
+   * Puts `ref` — `{ type: "WIDGET", widgetId }` or `{ type: "SECTION", sectionId }` — into a layout that is not FIXED,
+   * as Experience Builder writes each (format §4): a grid's first empty place, or a new place beside the others at its
+   * root, the shares made equal; a flow row's box 240 × 160 px; an accordion's panel 300 px high; a row's columns after
+   * the last element, or a new line of twelve, filling the row's height; a column's 300 px. Returns the element's key.
+   */
+  function placeIn(layout, ref) {
+    layout.content = isObject(layout.content) ? layout.content : {};
+    const content = layout.content;
+    if (layout.type === "GRID") {
+      const empty = gridLeaves(layout).find(k => content[k].isPending && !content[k].widgetId && !content[k].sectionId);
+      if (empty) {
+        const n = content[empty];
+        delete n.isPending;
+        Object.assign(n, ref, { gridType: 3 });
+        return empty;
+      }
+      const set = layout.setting = isObject(layout.setting) ? layout.setting : {};
+      let root = content[set.rootItem];
+      if (!isObject(root) || !Array.isArray(root.children)) {
+        // A grid whose root is one place, or nothing: a split now holds it.
+        const rk = nextKey(layout);
+        content[rk] = { gridType: 0, bbox: { width: 100 }, children: isObject(root) ? [String(set.rootItem)] : [] };
+        if (isObject(root)) root.parent = rk;
+        set.rootItem = rk;
+        root = content[rk];
+      }
+      const k = nextKey(layout);
+      content[k] = { ...ref, gridType: 3, parent: String(set.rootItem), bbox: { width: 0 } };
+      root.children.push(k);
+      const shares = evenShares(root.children.length);
+      root.children.forEach((c, i) => {
+        const n = content[c];
+        if (isObject(n)) n.bbox = { ...(isObject(n.bbox) ? n.bbox : {}), width: shares[i] };
+      });
+      return k;
+    }
+    layout.order = Array.isArray(layout.order) ? layout.order : [];
+    const key = nextKey(layout);
+    const el = { ...ref };
+    if (layout.type === "FLEX_ROW") {
+      el.bbox = { width: "240px", height: "160px" };
+      el.setting = { autoProps: { width: "CUSTOM", height: "CUSTOM" } };
+    } else if (layout.type === "ACCORDION") {
+      el.bbox = { height: "300px" };
+      el.setting = { autoProps: { height: "AUTO" } };
+    } else if (layout.type === "ROW") {
+      const used = elements(layout).reduce((m, e) => {
+        const b = isObject(e.bbox) ? e.bbox : {};
+        return Math.max(m, (Number(b.left) || 0) + (Number(b.width) || 12));
+      }, 0);
+      // It fills the row's height (`heightMode: "fit"`, format §4), so a widget is never taller than the row it is in.
+      el.bbox = used > 0 && used < 12 ? { left: used, width: 12 - used, height: "auto" } : { left: 0, width: 12, height: "auto" };
+      el.setting = { heightMode: "fit" };
+    } else {
+      el.bbox = { height: "300px" };
+    }
+    content[key] = el;
+    layout.order.push(key);
+    return key;
+  }
+
+  /**
+   * Moves an element one place earlier (-1) or later (+1) where it sits: in `order` for a row, a column, a flow row and
+   * an accordion, among its siblings for a grid. A row is laid out again from its first column in the new order, each
+   * element keeping its span, a new line when one would pass the twelfth column. Returns whether it moved.
+   */
+  function moveIn(layout, key, step) {
+    if (!isObject(layout) || !isObject(layout.content) || !isObject(layout.content[key])) return false;
+    if (layout.type === "GRID") {
+      const parent = layout.content[layout.content[key].parent];
+      if (!isObject(parent) || !Array.isArray(parent.children)) return false;
+      const kids = parent.children.map(String);
+      const i = kids.indexOf(String(key));
+      if (i < 0 || i + step < 0 || i + step >= kids.length) return false;
+      [kids[i], kids[i + step]] = [kids[i + step], kids[i]];
+      parent.children = kids;
+      return true;
+    }
+    const keys = elements(layout).map(e => e.key);
+    const i = keys.indexOf(String(key));
+    if (i < 0 || i + step < 0 || i + step >= keys.length) return false;
+    [keys[i], keys[i + step]] = [keys[i + step], keys[i]];
+    layout.order = keys;
+    if (layout.type === "ROW") relayRow(layout);
+    return true;
+  }
+
+  /**
+   * A row laid out in its order (format §4): each element after the one before it, on a new line of twelve when it
+   * does not fit. `fixed` keeps the start asked of it when nothing before it reaches there (ux review 1 of §5.35: a
+   * start that overlapped its neighbour was saved). Returns the other elements that moved, with their new start.
+   */
+  function relayRow(layout, fixed = null, askedLeft = 0, askedSpan = 12) {
+    const moved = [];
+    let at = 0;
+    for (const e of elements(layout)) {
+      const b = layout.content[e.key].bbox = isObject(layout.content[e.key].bbox) ? layout.content[e.key].bbox : {};
+      const mine = e.key === String(fixed);
+      const span = mine ? askedSpan : clampTo(Math.round(Number(b.width) || 12), 1, 12);
+      let left = mine ? Math.max(askedLeft, at) : at;
+      if (left + span > 12) left = mine ? askedLeft : 0;
+      if (!mine && Math.round(Number(b.left) || 0) !== left) moved.push({ key: e.key, left });
+      b.left = left;
+      b.width = span;
+      at = left + span;
+    }
+    return moved;
+  }
+
+  /**
+   * Where an element starts in a row and how many of the twelve columns it spans, kept inside the row; the elements
+   * after it move along so none overlaps it. Returns its start and span, and the others that moved.
+   */
+  function rowSpan(layout, key, left, width) {
+    const el = isObject(layout) && isObject(layout.content) ? layout.content[key] : null;
+    if (!isObject(el)) return null;
+    const l = clampTo(Math.round(Number(left) || 0), 0, 11);
+    const w = clampTo(Math.round(Number(width) || 12), 1, 12 - l);
+    const moved = relayRow(layout, key, l, w);
+    return { left: el.bbox.left, width: el.bbox.width, moved };
+  }
+
+  /** The place an element has where it sits, counted from 1, and how many there are: "2 of 3". */
+  function placeAmong(layout, key) {
+    if (!isObject(layout) || !isObject(layout.content)) return null;
+    if (layout.type === "GRID") {
+      const parent = layout.content[(layout.content[key] || {}).parent];
+      const kids = isObject(parent) && Array.isArray(parent.children) ? parent.children.map(String) : [];
+      return kids.includes(String(key)) ? { at: kids.indexOf(String(key)) + 1, of: kids.length } : null;
+    }
+    const keys = elements(layout).map(e => e.key);
+    return keys.includes(String(key)) ? { at: keys.indexOf(String(key)) + 1, of: keys.length } : null;
+  }
+
+  /** The way a grid's root splits: "across" (0), "down" (1) or "tabs" (2) (format §4.1, INFERRED (y)). */
+  function gridSplit(layout) {
+    const root = isObject(layout && layout.content) && layout.setting ? layout.content[layout.setting.rootItem] : null;
+    const g = isObject(root) ? Number(root.gridType) : 0;
+    return g === 2 ? "tabs" : g === 1 ? "down" : "across";
+  }
+
+  function setGridSplit(layout, how) {
+    const root = isObject(layout && layout.content) && layout.setting ? layout.content[layout.setting.rootItem] : null;
+    if (!isObject(root) || !Array.isArray(root.children)) return false;
+    root.gridType = how === "tabs" ? 2 : how === "down" ? 1 : 0;
+    if (root.gridType === 2 && !Number.isInteger(root.activeTab)) root.activeTab = 0;
+    return true;
   }
 
   // ------------------------------------------------------------------------------------------- what the builder writes
@@ -2205,15 +5177,20 @@
   }
 
   const api = {
-    SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    languagesOf, translationPath, translated, translatableTexts, readerLocale, LOCALE,
+    timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
+    dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
+    SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
-    selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
-    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
-    queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle,
-    addPage, addDialog, dialogSize, ownLayout, followLayout,
+    selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
+    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
+    querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
+    printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
+    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
-    SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,
+    SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
+    LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

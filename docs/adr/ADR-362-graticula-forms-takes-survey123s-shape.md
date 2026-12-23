@@ -1586,15 +1586,15 @@ gallery is §5.26's.
   [Organization survey and settings management](https://doc.esri.com/en/arcgis-survey123/latest/get-started/organizationsettings.html),
   [Share surveys](https://doc.esri.com/en/arcgis-survey123/latest/analyze/sharesurvey.html).
 - Not done in step 1: CAPTCHA. ~~Background pictures, input colours.~~ Built in §5.28.
-- INFERRED (bt)–(bu) in §5.28, for the owner's confirmation. ~~The thank-you's link to edit the
+- ~~INFERRED (bt)–(bu) in §5.28, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-21, all as written** (*"Evet, (bl)–(by) da onaylı"*). ~~The thank-you's link to edit the
   response.~~ Built in §5.27.
-- INFERRED (br)–(bs) in §5.27, for the owner's confirmation.
+- ~~INFERRED (br)–(bs) in §5.27, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-21, all as written** (*"Evet, (bl)–(by) da onaylı"*).
   ~~Survey123's theme gallery and a theme copied from another survey.~~ Built in §5.26.
-- INFERRED (bo)–(bq) in §5.26, for the owner's confirmation.
-- INFERRED (bv)–(by) in §5.29, for the owner's confirmation.
+- ~~INFERRED (bo)–(bq) in §5.26, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-21, all as written** (*"Evet, (bl)–(by) da onaylı"*).
+- ~~INFERRED (bv)–(by) in §5.29, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-21, all as written** (*"Evet, (bl)–(by) da onaylı"*).
 - Not done in step 2: Survey123's link targets for its other apps. ~~The JavaScript embed API.~~ Built in §5.29. ~~The URL
   parameters `encodeUrlParams`, `width`, `signIn`, `open` and `version`.~~ Read since §5.25.
-- INFERRED (bl)–(bn) in §5.25, for the owner's confirmation.
+- ~~INFERRED (bl)–(bn) in §5.25, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-21, all as written** (*"Evet, (bl)–(by) da onaylı"*).
 - Not established from public sources (gap.md): the My Surveys card, Overview's layout, the Data page's filter, page
   navigation, the map question's controls, validation wording, and the JavaScript embed API. **Observed live on
   2026-12-18 (§4):**

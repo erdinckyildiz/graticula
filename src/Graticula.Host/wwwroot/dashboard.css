@@ -277,6 +277,14 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbToolRow { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 4px; min-height: 32px; color: var(--ink); font: inherit; cursor: pointer; border-radius: 4px; }
 .dbToolRow:hover, .dbToolRow:focus-visible { background: var(--surface-2); }
 .dbToolRow[aria-pressed="true"] { font-weight: 650; }
+/* A basemap's row with its thumbnail, or a plain box where it has none (ADR-361 §5.35 step 39). */
+.dbBaseRow { display: flex; align-items: center; gap: 8px; }
+.dbBaseThumb { flex: none; width: 48px; height: 32px; border-radius: 3px; object-fit: cover; background: var(--surface-2); border: 1px solid var(--rule-strong); }
+.dbBaseRow[aria-pressed="true"] .dbBaseThumb { outline: 2px solid var(--accent); outline-offset: 1px; }
+span.dbBaseThumb { display: inline-flex; align-items: center; justify-content: center; }
+span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: var(--muted, #5b6472); opacity: .6;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M1 2.5 7 1l6 1.5L19 1v12.5L13 15l-6-1.5L1 15z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M7 1v12.5M13 2.5V15' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M1 2.5 7 1l6 1.5L19 1v12.5L13 15l-6-1.5L1 15z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M7 1v12.5M13 2.5V15' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (forced-colors: active) { .dbToolRow[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 .dbChecks label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
 .dbSearch label { display: block; font-size: 12.5px; margin-bottom: 4px; }
@@ -354,6 +362,27 @@ body.designing .dbWidget.dbTooSmall { overflow: visible; }
            padding: 8px 10px; font-size: 12.5px; }
 .dbPopup button.close { position: absolute; top: 2px; inset-inline-end: 2px; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0;
                         background: none; font-size: 18px; }
+/* The web map's own pop-up (popup-card.js, ADR-361 §5.35 step 6): as the map viewer draws it, in this page's tokens. */
+.dbPopup { --link: var(--accent-ink); width: min(320px, calc(100% - 16px)); }
+.dbPopLayer { margin: 0 0 4px; margin-inline-end: 32px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.dbPopNav { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.dbPopNav button { width: 32px; height: 28px; min-height: 28px; padding: 0; font-size: 16px; line-height: 1; }
+.dbPopBody .ptitle { font-size: 14px; font-weight: 600; margin: 0 0 6px; overflow-wrap: anywhere; }
+.dbPopBody .ptext { margin: 4px 0 8px; line-height: 1.45; overflow-wrap: anywhere; }
+.dbPopBody table.feature { border-collapse: collapse; width: 100%; }
+.dbPopBody table.feature th, .dbPopBody table.feature td { text-align: start; vertical-align: top; padding: 3px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.dbPopBody table.feature th { font-weight: 500; color: var(--muted); padding-inline-end: 10px; width: 40%; }
+.dbPopBody .pimage { display: block; max-width: 100%; max-height: 220px; margin-top: 6px; border-radius: 4px; }
+.dbPopBody .pnote { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.dbPopBody .pnote p { margin: 0 0 2px; }
+.dbPopBody .pnote ul { margin: 0; padding-inline-start: 18px; }
+@media (pointer: coarse) { .dbPopNav button { width: 44px; height: 44px; } .dbPopup button.close { width: 44px; height: 44px; } }
+/* The head stays in view while the card scrolls (ux review of step 6); a pager button at its end is greyed, not disabled. */
+.dbPopHead { position: sticky; top: -8px; margin: -8px -10px 6px; padding: 8px 10px 2px; background: var(--surface); border-bottom: 1px solid var(--rule); z-index: 1; }
+.dbPopHead .dbPopNav { margin-bottom: 4px; }
+.dbPopNav button[aria-disabled="true"] { opacity: .45; cursor: default; }
+.dbSr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (max-width: 599px) { .dbPopup { inset-inline: 8px; width: auto; max-width: none; max-height: 45%; } }
 
 .dbSelector { display: flex; flex-direction: column; gap: 4px; }
 .dbSelector label, .dbSelector legend { font-size: 12.5px; color: var(--muted); }

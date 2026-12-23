@@ -38,7 +38,9 @@ def squash(text):
 # like code, a selector, a path, an identifier or a format.
 CODEISH = re.compile(r"^[#.\[:@/]|=>|\b(function|return|const|let|var)\b|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
                      r"|^\w+://|\.(js|css|html|json|png|svg|glb|pbf)\b|^[\w\-]+(\s*,\s*[\w\-]+)+$|^\s*$|^[^A-Za-z]*$"
-                     r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$")
+                     r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$"
+                     # A run of HTML attributes, as a template's ' translate="no" dir="auto"' (2026-12-21).
+                     r'|^([\w\-]+="[^"]*"\s*)+$')
 
 
 def is_word(text, markup=False):
@@ -51,7 +53,7 @@ def is_word(text, markup=False):
     # Judged without its values: "On, offering {0} tools.{1}" ends in a brace only because a value ends it, and was
     # refused as code until 2026-12-13.
     # A number beside a word in lower case — "{0} places" — is a count a reader sees, and was left in English.
-    counted = re.fullmatch(r"\{\d+\} [a-z]+(\{\d+\})?", t) is not None
+    counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\})?", t) is not None
     if not markup and not counted and CODEISH.search(re.sub(r"\{\d+\}", "", t).strip() or t):
         return False
     # Already another language's (the form app's Turkish words sit beside their English keys).
@@ -65,11 +67,16 @@ def is_word(text, markup=False):
     # A field and a direction, as an orderByFields clause writes them ("N DESC", "COUNT_KIND ASC"): a query's, never read.
     if re.fullmatch(r"[A-Z_][A-Z0-9_]* (ASC|DESC)", t):
         return False
+    # A constant of a format written in capitals with spaces ("CURRENT MAP EXTENT", a Print's extent type): a value the
+    # page compares, never shown (2026-12-22).
+    if re.fullmatch(r"[A-Z][A-Z0-9_]*( [A-Z][A-Z0-9_]*)+", t):
+        return False
     letters = sum(ch.isalpha() for ch in t)
-    if letters < 2:
+    # A unit symbol after its number ("{0} m", "{0} m²") is read, however short (ux review 6 of step 13, D8).
+    if letters < 2 and not counted:
         return False
     plain = re.sub(r"\{\d+\}", "", t)
-    if not re.search(r"[A-Za-z]{2}", plain):
+    if not counted and not re.search(r"[A-Za-z]{2}", plain):
         return False
     # A single word in lower case is almost always a value, a key or a class, not something read — unless it is
     # counted (above).

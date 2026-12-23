@@ -137,7 +137,11 @@ server endpoint is added beyond one redirect; every request a widget makes is on
 **Negative.** An undocumented format to track (§3). Data expressions are not run (D-499). Four widget shapes are
 inferred, not observed (D-500). The map widget draws simple, unique-value and class-break renderers itself — a second,
 smaller copy of what `webmap.js` draws (D-502). *(Repaid 2026-12-10: both now draw through one file,
-`esri-symbols.js`, and the dashboard's copy — which had drifted — is gone.)*
+`esri-symbols.js`, and the dashboard's copy — which had drifted — is gone.)* Its pop-up drew a feature's every
+attribute, whatever the web map said, while the map viewer drew the web map's pop-up. *(Repaid 2026-12-22, ADR-361
+§5.35 step 6: both draw through `popup-card.js` — the pop-up's title, fields, formats, text, elements and Arcade; a
+layer whose pop-up is off opens none; several features under a click are one card with Previous and Next. The details
+widget still lists the fields: ArcGIS's draws the layer's pop-up, and that is the next copy to retire.)*
 
 **Ports created.** None. No dependency: the charts are SVG drawn by the page, and the map is the vendored OpenLayers
 the other map pages use.

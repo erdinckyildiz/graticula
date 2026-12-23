@@ -65,6 +65,21 @@ public sealed class WebMapPrintRequestTests
         Assert.Equal("VectorTileLayer", print.Layers[3].Kind);
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(""", "elementOverrides": {"North Arrow": {"name": "North Arrow", "type": "CIMMarkerNorthArrow", "visible": true}}""", true)]
+    [InlineData(""", "elementOverrides": {"North Arrow": {"name": "North Arrow", "type": "CIMMarkerNorthArrow", "visible": false}}""", false)]
+    [InlineData(""", "elementOverrides": {"Scale & Arrow": {"type": "CIMGroupElement", "visible": true, "elements": [{"name": "North Arrow", "type": "CIMMarkerNorthArrow", "visible": false}]}}""", false)]
+    [InlineData(""", "elementOverrides": {"Legend": {"type": "CIMLegend", "visible": false}}""", true)]
+    public void A_north_arrow_turned_off_in_the_element_overrides_is_left_off(string overrides, bool arrow)
+    {
+        string json = "{\"mapOptions\": {\"extent\": {\"xmin\": 0, \"ymin\": 0, \"xmax\": 1000, \"ymax\": 1000, \"spatialReference\": {\"wkid\": 3857}}},"
+            + " \"operationalLayers\": [], \"layoutOptions\": {\"titleText\": \"x\"" + overrides + "}}";
+
+        Assert.True(WebMapPrintRequest.TryParse(json, out WebMapPrintRequest? print, out string? error), error);
+        Assert.Equal(arrow, print!.NorthArrow);
+    }
+
     [Fact]
     public void Without_export_options_the_map_is_printed_at_96_dpi()
     {

@@ -207,6 +207,20 @@ public sealed class GeometryServerClientRequestsTests : ArcGisClient
         Assert.True(custom.TryGetProperty("geometries", out JsonElement moved), custom.ToString());
         Assert.InRange(moved[0].GetProperty("x").GetDouble(), 3228000, 3229000);
 
+        // ADR-361 §5.35 step 38: an inSR as WKT — ESRI's dialect, with no code, as a shapefile's .prj writes it — is
+        // read by its definition too; one PROJ cannot read is refused in words.
+        string esri = "PROJCS[\\\"WGS_1984_UTM_Zone_36N\\\",GEOGCS[\\\"GCS_WGS_1984\\\",DATUM[\\\"D_WGS_1984\\\",SPHEROID[\\\"WGS_1984\\\",6378137.0,298.257223563]],PRIMEM[\\\"Greenwich\\\",0.0],UNIT[\\\"Degree\\\",0.0174532925199433]],PROJECTION[\\\"Transverse_Mercator\\\"],PARAMETER[\\\"False_Easting\\\",500000.0],PARAMETER[\\\"False_Northing\\\",0.0],PARAMETER[\\\"Central_Meridian\\\",33.0],PARAMETER[\\\"Scale_Factor\\\",0.9996],PARAMETER[\\\"Latitude_Of_Origin\\\",0.0],UNIT[\\\"Meter\\\",1.0]]";
+        (_, JsonElement fromWkt) = await PostAsync("project", ("inSR", $"{{\"wkt\":\"{esri}\"}}"), ("outSR", "4326"),
+            ("geometries", "{\"geometryType\":\"esriGeometryMultipoint\",\"geometries\":[{\"points\":[[500000,4428000]]}]}"));
+        Assert.True(fromWkt.TryGetProperty("geometries", out JsonElement read), fromWkt.ToString());
+        JsonElement point = read[0].GetProperty("points")[0];
+        Assert.InRange(point[0].GetDouble(), 32.9999, 33.0001);
+        Assert.InRange(point[1].GetDouble(), 39.99, 40.01);
+        Assert.Equal("wkt", fromWkt.GetProperty("transformation").GetProperty("fromSR").GetString());
+        (_, JsonElement unread) = await PostAsync("project", ("inSR", "{\"wkt\":\"PROJCS[nonsense]\"}"), ("outSR", "4326"),
+            ("geometries", "{\"geometryType\":\"esriGeometryPoint\",\"geometries\":[{\"x\":1,\"y\":2}]}"));
+        Assert.Contains("`inSR` WKT", unread.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+
         // ADR-160 reversed E6: a named transformation is applied — here backwards, as transformForward says — and
         // one that leads the wrong way is refused saying where it goes.
         (_, JsonElement pinned) = await PostAsync("project", ("inSR", "4326"), ("outSR", "4230"), ("transformation", "1133"),

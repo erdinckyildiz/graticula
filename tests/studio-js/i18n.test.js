@@ -18,6 +18,46 @@ const words = I._compile({
   "{0} of {1}": "{1} içinden {0}",
 });
 
+test("a key with no word of its own does not take a word apart (ux review 16: \"her\" read \"saer\")", () => {
+  const w = I._compile({ "{0} h{1}": "{0} sa{1}", "{0} h": "{0} sa" });
+  assert.equal(I._match(w, "Haritadaki her katmanı çizer", null), null);
+  assert.equal(I._match(w, "Bu servisin gösterecek haritası yok.", null), null);
+  assert.equal(I._match(w, "3 h 20 min", null), "3 sa 20 min");
+  assert.equal(I._match(w, "3 h", null), "3 sa");
+});
+
+test("a Turkish word left in a translated sentence is not taken for English, and English still is (ux review 17)", () => {
+  const tr = JSON.parse(fs.readFileSync(path.join(wwwroot, "locales", "tr.json"), "utf8"));
+  const own = I._wordsOf(tr);
+  const held = { text: "To delete it, unpublish its \uE0000\uE001 ve 1 grup first.", kept: ["3 katman"] };
+  assert.equal(I._keptWhole("Silmek için önce \uE0000\uE001 ve 1 grup yayımını kaldırın.", held, own), true);
+  // Without the language's words, "grup" reads as English and the sentence is refused: the fault this mends.
+  assert.equal(I._keptWhole("Silmek için önce \uE0000\uE001 ve 1 grup yayımını kaldırın.", held, null), false);
+  // A fragment that kept an English word of its source is still refused (round 16: "Aç: it in Map Viewer").
+  assert.equal(I._keptWhole("Aç: it in Map Viewer.", { text: "Open it in Map Viewer.", kept: [] }, own), false);
+  assert.equal(I._keptWhole("Silmek için önce delete", { text: "To delete it", kept: [] }, own), false);
+  // A mark lost is refused whatever the words.
+  assert.equal(I._keptWhole("Silmek için önce yayımını kaldırın.", held, own), false);
+});
+
+test("with the real Turkish words, every plural is translated and no Turkish word is taken apart (ux review 17)", () => {
+  const tr = JSON.parse(fs.readFileSync(path.join(wwwroot, "locales", "tr.json"), "utf8"));
+  const w = I._compile(tr);
+  const rules = new Intl.PluralRules("tr");
+  for (const [text, want] of [["5 items", "5 öğe"], ["Haritadaki her katmanı çizer", null], ["Bu servisin gösterecek haritası yok.", null], ["3 h 20 min", "3 sa 20 dk"]]) {
+    const got = I._match(w, text, rules);
+    if (want === null) assert.equal(got, null, text); else assert.ok(got && got.startsWith(want), `${text} -> ${got}`);
+  }
+  // Every key whose value is glued to a word of its own still matches its English plural, as the page writes it.
+  const missed = [];
+  for (const key of Object.keys(tr)) {
+    if (!/[A-Za-z]\{\d+\}/.test(key) || !/[A-Za-z]{2}/.test(key.replace(/\{\d+\}/g, ""))) continue;
+    const text = key.replace(/([A-Za-z])\{\d+\}/g, "$1s").replace(/\{\d+\}/g, "7");
+    if (I._match(w, text, rules) === null) missed.push(key);
+  }
+  assert.deepEqual(missed, []);
+});
+
 test("an exact key is found as it is", () => {
   assert.equal(I._match(words, "Save", null), "Kaydet");
   assert.equal(I._match(words, "Save it", null), null);

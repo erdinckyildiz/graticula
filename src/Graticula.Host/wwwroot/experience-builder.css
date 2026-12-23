@@ -3,14 +3,57 @@
    the console's tokens (dashboard.css carries them, light and dark), so the builder follows the reader's theme. */
 body.xbDesigning {
   display: grid; height: 100vh; overflow: hidden;
-  grid-template-columns: 232px minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas: "bar bar bar" "insert page settings";
-  background: var(--paper);
+  grid-template-columns: 232px minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "bar bar bar" "insert page settings" "insert path settings";
+  /* The page stands on a dark stage, so its edge is plain, as in ArcGIS's builder (owner decision 2026-12-21). */
+  --xb-stage: #3b4250;
+  background: var(--xb-stage);
 }
+:root[data-theme="dark"] body.xbDesigning { --xb-stage: #02060d; }
 body.xbDesigning #xbBar { grid-area: bar; }
 body.xbDesigning #xbInsert { grid-area: insert; }
 body.xbDesigning #xbSettings { grid-area: settings; }
-body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px var(--rule-strong), var(--float); overflow: auto; }
+/* A narrow window stacks them, the page first, so nothing is laid out at no width (ux review 1 of ADR-361 §5.35: at
+   390 px the page was 0 px wide and the document 528 px). */
+@media (max-width: 900px) {
+  body.xbDesigning { height: auto; min-height: 100vh; overflow: visible; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 70vh auto auto auto; grid-template-areas: "bar" "page" "path" "settings" "insert"; }
+}
+body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 24px rgba(0, 0, 0, .45); overflow: auto; }
+/* An empty place (a placeholder, format §5.31): dashed, and said, while designing; a reader sees nothing. */
+/* Positioned, and never too small to find: a FIXED cell's inline position stays absolute. */
+body.xbDesigning .xbPlaceCell { position: relative; box-sizing: border-box; min-height: 48px; min-width: 48px; }
+.xbPlaceShield { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0; padding: 4px;
+  border: 1px dashed var(--control-edge); border-radius: 2px; background: color-mix(in srgb, var(--accent) 5%, transparent); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; overflow: hidden; }
+.xbPlaceShield > span:first-child { font-size: 20px; line-height: 1; }
+/* A small place shows its + alone; its name is still its label. */
+body.xbDesigning .xbPlaceCell { container-type: size; }
+@container (max-height: 60px) { .xbPlaceShield { flex-direction: row; gap: 6px; } }
+@container (max-width: 110px) { .xbPlaceShield > span:last-child { display: none; } }
+.xbPlaceShield:hover { border-color: var(--accent); color: var(--accent-ink); }
+.xbPlaceShield[aria-pressed="true"] { border: 2px solid var(--accent); color: var(--accent-ink); }
+.xbPlaceShield:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+/* Over a widget it shows only its edge at rest, so the widget's words stay readable (place ux review 1). */
+.xbPlaceOver:not(.xbChosenPlace) > .xbPlaceShield:not(:hover, :focus-visible) { background: transparent; }
+.xbPlaceOver:not(.xbChosenPlace) > .xbPlaceShield:not(:hover, :focus-visible) > span:last-child { visibility: hidden; }
+/* Its "+" stays, small, in the start corner, so it still reads as a place and not as a section's edge (ux round 2). */
+.xbPlaceOver:not(.xbChosenPlace) > .xbPlaceShield:not(:hover, :focus-visible) > span:first-child { position: absolute; inset-block-start: 2px; inset-inline-start: 4px; font-size: 14px; }
+/* A widget dragged over it goes into it: the place is the target, not the page. */
+.xbPlaceCell.xbDropInto > .xbPlaceShield { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); }
+.xbPlaceCell.xbDropInto > .xbPlaceShield > span { visibility: visible; }
+/* Insert, while an empty place is chosen: choosing fills it. */
+#xbInsertSays.xbFilling { padding: 6px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+body.xbDesigning .xbPlaceCell > .xbTools { pointer-events: auto; }
+/* The path: Page › … › the chosen widget, under the canvas. */
+#xbPath { grid-area: path; min-width: 0; padding: 4px 16px; background: var(--surface); color: var(--ink); border-block-start: 1px solid var(--rule-strong); font-size: 12px; }
+#xbPath ol { display: flex; flex-wrap: wrap; align-items: center; list-style: none; margin: 0; padding: 0; }
+#xbPath li { display: flex; align-items: center; min-width: 0; }
+#xbPath li + li::before { content: "›" / ""; padding-inline: 6px; color: var(--muted); }
+#xbPath button, #xbPath span { font: inherit; min-height: 24px; padding: 2px 6px; border: 0; border-radius: 3px; background: none; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 24ch; display: inline-flex; align-items: center; }
+#xbPath button { color: var(--accent-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+#xbPath button:hover { background: var(--surface-2); }
+#xbPath span { font-weight: 600; }
+#xbPath :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 #xbBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding-block: 6px; padding-inline: 8px 12px; box-sizing: border-box;
   background: var(--surface); color: var(--ink); border-block-end: 1px solid var(--rule-strong); z-index: 5; }
@@ -18,7 +61,7 @@ body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-heigh
 #xbBack { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; color: var(--ink); font-size: 22px; text-decoration: none; }
 html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 #xbBack:hover { background: var(--surface-2); }
-#xbName { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
+#xbName { margin: 0; font-size: inherit; line-height: inherit; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
 #xbState { color: var(--muted); font-size: 12px; white-space: nowrap; }
 #xbBarSays { margin: 0; font-size: 13px; line-height: 1.3; white-space: normal; min-width: 12em; flex: 1 1 0; }
 #xbBarSays.bad { color: var(--alert); font-weight: 600; }
@@ -26,7 +69,7 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 @media (max-width: 1200px) { #xbBarSays { order: 10; flex: 1 0 100%; white-space: normal; } }
 #xbBar button, #xbBar a#xbPreview { font: inherit; font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge);
   background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
-#xbBar button:hover:not(:disabled), #xbBar a#xbPreview:hover { background: var(--surface-2); }
+#xbBar button:hover:not(:disabled):not([aria-pressed="true"]), #xbBar a#xbPreview:hover { background: var(--surface-2); }
 #xbBar button:disabled { color: var(--faint); cursor: default; }
 #xbBar button[aria-busy="true"] { cursor: progress; }
 #xbBar button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -50,10 +93,13 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 body.xbDesigning #xbApp[data-size="MEDIUM"] { justify-self: center; inline-size: min(820px, calc(100% - 32px)); }
 body.xbDesigning #xbApp[data-size="SMALL"] { justify-self: center; inline-size: min(390px, calc(100% - 32px)); }
 /* The page is drawn at the size's own width even where the column is narrower; the canvas then scrolls sideways (ux review 2). */
-body.xbDesigning #xbApp[data-size="MEDIUM"] > * { min-inline-size: 820px; box-sizing: border-box; }
-body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-sizing: border-box; }
+body.xbDesigning #xbApp[data-size="MEDIUM"] > :not(.xbAsWindow) { min-inline-size: 820px; box-sizing: border-box; }
+/* A disabled setting looks it, not only its cursor (ux review 9, W2). */
+#xbSettings input:disabled { background: var(--light-200, #eef0f3); color: var(--dark-600, #4a5568); border-style: dashed; }
+body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size: 390px; box-sizing: border-box; }
+/* A window is drawn at its own width on a phone, which may be narrower than the screen (ADR-361 §5.35 step 18). */
 .xbTile[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
-.xbClosed { color: var(--danger, #a5342a); font-weight: 600; }
+.xbClosed { color: var(--alert); font-weight: 600; }
 #xbSizes { display: inline-flex; border: 1px solid var(--control-edge); border-radius: 4px; }
 #xbSizes button { min-height: 32px; padding: 4px 10px; border: 0; border-inline-start: 1px solid var(--control-edge); background: var(--surface);
   color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
@@ -72,6 +118,10 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
 .xbTargets button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .xbTargets button:focus-visible, .xbAddTarget:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .xbHome { color: var(--muted); font-weight: 400; font-size: 12px; }
+/* The pages under a folder or a page, a level in (ADR-361 §5.35 step 41). */
+.xbTargets.xbTargetsUnder { margin: 2px 0 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--rule-strong); }
+.xbAddTargets { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 8px; }
+.xbAddTargets .xbAddTarget { margin: 0; }
 .xbAddTarget { min-height: 28px; padding: 4px 10px; margin-block-end: 8px; border: 1px solid var(--control-edge); border-radius: 4px;
   background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 #xbOutline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -79,6 +129,8 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
   background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #xbOutline button:hover { background: var(--surface-2); }
 #xbOutline button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+/* After the base rules, which have the same weight (ux review 24, A24-2). */
+@media (pointer: coarse) { .xbTargets button, .xbAddTarget, #xbOutline button { min-height: 44px; } }
 
 .xbKind { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
 .xbField { display: flex; flex-direction: column; gap: 4px; margin-block-end: 12px; }
@@ -90,7 +142,9 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
 .xbField .xbHint { margin: 0; }
 .xbPlace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin: 0 0 12px; padding: 8px 10px 0; border: 1px solid var(--rule-strong); border-radius: 4px; }
 .xbPlace legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
-.xbWhen { margin: 16px 0 0; padding: 8px 10px 4px; border: 1px solid var(--rule-strong); border-radius: 4px; }
+.xbPlace > .xbHint, .xbPlace > .xbActions { grid-column: 1 / -1; }
+.xbPlace > .xbActions { margin: 0 0 8px; }
+.xbWhen { margin: 16px 0 0; padding: 8px 10px 4px; border: 1px solid var(--rule-strong); border-radius: 4px; min-width: 0; }
 .xbWhen legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
 .xbNmRows { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .xbNmRows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; }
@@ -98,14 +152,41 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
 .xbEdRow { margin: 6px 0 10px; padding: 6px 10px 8px; border: 1px solid var(--rule-strong); border-radius: 4px; }
 .xbEdRow legend { font-size: 13px; font-weight: 600; padding: 0 4px; overflow-wrap: anywhere; }
 .xbEdRow .xbCheck { margin: 2px 0 4px; }
-.xbNmRows select, #xbNmAdd, #xbEdAdd { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--surface); color: var(--ink); min-width: 0; }
+.xbAnRows { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.xbAnRows li { display: flex; flex-direction: column; gap: 4px; padding-block-end: 8px; border-block-end: 1px solid var(--control-edge); }
+.xbAnRows .xbNmRemove { align-self: flex-start; }
+.xbAnRow { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.xbAnRow > legend { padding: 0; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.xbNmRows select, #xbNmAdd, #xbEdAdd, #xbAnAdd { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--surface); color: var(--ink); min-width: 0; }
 .xbNmRemove, .xbNmAddGo { font: inherit; font-size: 13px; min-height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge); background: var(--surface); color: var(--ink); cursor: pointer; }
 .xbNmRemove:hover, .xbNmAddGo:hover { background: var(--surface-2); }
 .xbNmAddGo { justify-self: start; }
 .xbFieldError { margin: -6px 0 10px; font-size: 12px; color: var(--alert); }
 .xbFieldError[hidden] { display: none; }
+.xbNmSum { flex-basis: 100%; margin: 4px 0 6px; padding: 6px 8px; border-inline-start: 2px solid var(--control-edge, #8a94a6); }
+.xbNmSum ul { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.xbNmSum li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.xbNmRows li.xbNmRow .xbNmName { grid-column: 1; }
+.xbNmRows li.xbNmRow > select, .xbNmRows li.xbNmRow > .xbNmSum { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+.xbNmSumAdd { display: flex; flex-direction: column; gap: 4px; }
+.xbNmSumAdd label { font-size: 12px; font-weight: 600; margin-block-start: 4px; }
+.xbNmSumAdd select, .xbNmSumAdd input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--surface); color: var(--ink); }
+.xbNmSumAdd input[aria-invalid="true"], .xbNmSumAdd select[aria-invalid="true"] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
+.xbNmSumAdd .xbHint { margin: 0; }
+.xbNmSumAdd button { width: 100%; min-height: 32px; margin-block-start: 6px; }
+.xbNmSumAdd .xbFieldError { margin: 2px 0 0; }
+#xbSettings input[aria-invalid="true"] { border-color: var(--alert); box-shadow: inset 0 0 0 1px var(--alert); }
 .xbCheck { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; margin: 2px 0 10px; min-height: 24px; }
 .xbCheck input { margin-block-start: 3px; }
+.xbBmChoices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.xbBmChoices li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.xbBmChoices li .xbCheck { margin: 0; flex: 1 1 12em; }
+.xbBmPos { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 1.5em; }
+.xbBmMoves { display: flex; gap: 4px; margin-inline-start: 26px; flex-basis: 100%; }
+.xbBmChoices li:not(.xbBmOff) { margin-block-end: 8px; }
+.xbBmMoves button { font: inherit; font-size: 12px; min-height: 24px; padding: 2px 8px; border: 1px solid var(--light-500, #c8ced8); border-radius: 4px; background: var(--light, #fff); cursor: pointer; }
+.xbBmMoves button[aria-disabled=true] { opacity: .5; cursor: default; }
+@media (pointer: coarse) { .xbBmMoves button { min-height: 44px; } }
 .xbActions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 20px; }
 .xbActions button { font: inherit; font-size: 13px; min-height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge);
   background: var(--surface); color: var(--ink); cursor: pointer; }
@@ -115,14 +196,21 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
 
 /* The canvas: a shield over each widget takes the pointer and the keyboard, so a map does not pan and a link does not open. */
 body.xbDesigning .xbWidget { overflow: visible; }
-body.xbDesigning .xbWidget > :not(.xbShield, .xbHandle) { pointer-events: none; }
+body.xbDesigning .xbWidget > :not(.xbShield, .xbHandle, .xbTools) { pointer-events: none; }
 /* A text that does not fit is cut, not scrolled, while designing: nothing inside a widget takes focus here. */
 body.xbDesigning .xbText { overflow: hidden; }
 .xbShield { position: absolute; inset: 0; z-index: 20; margin: 0; padding: 0; border: 1px dashed transparent; background: transparent; cursor: move; }
-.xbShield:hover { border-color: var(--accent-line); }
+/* Pointed at: a dashed edge and the widget's name above it, as ArcGIS's builder shows one. */
+.xbShield:hover { border-color: var(--accent); }
+.xbShield:is(:hover, :focus-visible)::after { content: attr(data-name); position: absolute; inset-block-end: 100%; inset-inline-start: -1px; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 6px; font-size: 11px; line-height: 16px; background: var(--accent); color: var(--on-accent); border-radius: 3px 3px 0 0; pointer-events: none; }
+.xbChosen > .xbShield:is(:hover, :focus-visible)::after { content: none; }
+.xbShield.xbTagIn:is(:hover, :focus-visible)::after { inset-block-end: auto; inset-block-start: 0; inset-inline-start: 0; border-radius: 0; border-end-end-radius: 3px; }
 /* A widget with no surface of its own shows its edge while designing: 3.5:1 on white, either theme (third ux review). */
 .xbShield.xbEdge { border-color: var(--control-edge); }
-.xbShield.xbEdge:hover { border-color: var(--accent-line); }
+/* Pointed at, the edge goes darker and solid, not paler: since every widget has one, a pale hover made the widget
+   pointed at the faintest thing on the page (ux review, 2026-12-21). Solid is the cue that is not colour alone. */
+.xbShield.xbEdge:hover { border-color: var(--accent); border-style: solid; }
 .xbCtlOrder { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .xbCtlOrder li { display: flex; align-items: center; gap: 6px; }
 .xbCtlOrder li > span { flex: 1 1 auto; }
@@ -132,6 +220,25 @@ body.xbDesigning .xbText { overflow: hidden; }
 /* A view is opened from its row: the arrow says so. */
 .xbTargets [data-edit-view]::after { content: " ›" / ""; }
 .xbChosen > .xbShield { border: 2px solid var(--accent); }
+/* Where the chosen one has no handles (a row, a column, a flow), its corners are marked. */
+.xbChosen:not(:has(> .xbHandle)) > .xbShield::before { content: ""; position: absolute; inset: -6px; pointer-events: none;
+  --m: linear-gradient(var(--accent), var(--accent));
+  background: var(--m) top left / 12px 3px, var(--m) top left / 3px 12px, var(--m) top right / 12px 3px, var(--m) top right / 3px 12px,
+    var(--m) bottom left / 12px 3px, var(--m) bottom left / 3px 12px, var(--m) bottom right / 12px 3px, var(--m) bottom right / 3px 12px;
+  background-repeat: no-repeat; }
+/* The chosen one's toolbar: above it, below when there is no room, inside when neither. */
+body.xbDesigning .xbWidget > .xbTools { pointer-events: auto; }
+.xbTools { position: absolute; z-index: 24; inset-block-end: calc(100% + 8px); inset-inline-start: 0; display: flex; gap: 2px; padding: 2px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--control-edge); border-radius: 4px; box-shadow: var(--float); }
+.xbTools.below { inset-block-end: auto; inset-block-start: calc(100% + 8px); }
+.xbTools.inside { inset-block-end: auto; inset-block-start: 6px; inset-inline-start: auto; inset-inline-end: 6px; }
+#xbSkip { position: absolute; inset-inline-start: 8px; inset-block-start: -48px; padding: 6px 12px; background: var(--surface); color: var(--accent-ink); border: 2px solid var(--accent); border-radius: 4px; z-index: 50; }
+#xbSkip:focus { inset-block-start: 8px; }
+.xbTools button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
+.xbTools button:hover { background: var(--surface-2); }
+.xbTools button.danger { color: var(--alert); }
+.xbTools button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.xbTools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* Focus is not the chosen border: a dark ring outside a light one, on either theme. */
 .xbShield:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
 .xbHandle { position: absolute; z-index: 21; width: 10px; height: 10px; background: var(--surface); border: 2px solid var(--accent); border-radius: 2px; box-sizing: border-box; touch-action: none; }
@@ -149,6 +256,17 @@ body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: n
 #xbApp.xbDropping .xbPage > .xbLayout { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .xbGhost { position: fixed; z-index: 100; pointer-events: none; padding: 6px 10px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: 12px; box-shadow: var(--float); }
 .xbEmptyNote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px; text-align: center; color: #5a6573; pointer-events: none; }
+/* A band is short: its note is one line (step 4 ux review 1). */
+.xbAsBand .xbEmptyNote { padding: 2px 12px; font-size: 13px; }
+/* The header or the footer on the page: chosen whole, with its name shown while pointed at or focused. */
+.xbBandShield { position: absolute; inset: 0; z-index: 22; margin: 0; padding: 0; border: 2px dashed transparent; background: transparent; cursor: pointer; }
+.xbBandShield:hover { border-color: var(--accent-line); }
+.xbBandShield:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-color: var(--accent); box-shadow: inset 0 0 0 4px var(--surface); }
+.xbBandShield::after { content: attr(data-tag); position: absolute; inset-block-start: 100%; inset-inline-start: 0; padding: 2px 8px; font-size: 12px; background: var(--accent); color: var(--on-accent); visibility: hidden; }
+.xbFooter > .xbBandShield::after { inset-block-start: auto; inset-block-end: 100%; }
+.xbBandShield:hover::after, .xbBandShield:focus-visible::after { visibility: visible; }
+.xbBandRow { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.xbBandRow + .xbBandRow { margin-block-start: 16px; }
 
 @media (forced-colors: active) {
   .xbChosen > .xbShield, .xbHandle { border-color: Highlight; }
@@ -159,3 +277,20 @@ body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: n
 
 /* A section's edge, for its author only: a reader's page draws none (ADR-361 §5.15), in the control edge's colour. */
 body.xbDesigning .xbSectionFrame > .xbSection { outline: 1px dashed var(--control-edge); outline-offset: -1px; }
+/* A Timeline's step and its unit side by side (ADR-361 §5.35 step 3). */
+.xbTlStepRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 8px; }
+/* The languages an experience is offered in (ADR-361 §5.35 step 2): forty of them, in a box that scrolls. */
+/* A fieldset is as wide as its widest content unless told otherwise, and the languages' was wider than the panel. */
+.xbLangSet, .xbLangGroup { min-width: 0; }
+.xbLangSet select, .xbLangSet input[type=search] { width: 100%; max-width: 100%; box-sizing: border-box; }
+.xbLangGroup { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 4px; }
+.xbLangGroup legend { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xbLangWas { margin: 0 0 2px; color: var(--muted); }
+.xbLangRule { border: 0; border-top: 1px solid var(--rule); margin: 4px 0; width: 100%; }
+.xbLangChecks label[hidden] { display: none; }
+.xbLangChecks { max-height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--rule-strong); border-radius: 4px; margin: 0 0 8px; }
+/* Date Filter's layers (ADR-361 §5.35 step 3): a long layer name wraps; nothing widens the panel. */
+#xbDfLayers, .xbDfLayer { min-width: 0; }
+.xbDfLayer legend { overflow-wrap: anywhere; }
+.xbDfLayer select { width: 100%; max-width: 100%; min-width: 0; }
+.xbWhen:has(#xbDfLayers) { min-width: 0; }

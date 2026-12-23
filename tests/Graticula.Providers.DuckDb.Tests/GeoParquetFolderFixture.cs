@@ -69,7 +69,9 @@ internal sealed class ShiftingProjector : IProjector
 
     /// <summary>
     /// Null for any definition but an azimuthal equidistant one, which it answers as metres east and north of its
-    /// centre on a sphere — exact enough for the small grid near the equator the tests use.
+    /// centre on a sphere — exact enough for the small grids the tests use — and plain degrees, which it answers
+    /// only from Web Mercator. Geometry in 3857 is read as spherical Web Mercator and moved into degrees first
+    /// (D-653, ADR-364); geometry in any other reference is read as degrees already.
     /// </summary>
     public Task<IReadOnlyList<Geometry>?> ProjectToDefinitionAsync(
         IReadOnlyList<Geometry> geometries, int fromSrid, string definition, CancellationToken cancellationToken)
@@ -77,6 +79,16 @@ internal sealed class ShiftingProjector : IProjector
         lock (Definitions)
         {
             Definitions.Add(definition);
+        }
+
+        if (fromSrid == 3857)
+        {
+            geometries = [.. geometries.Select(g => Map(g, MercatorToDegrees))];
+        }
+
+        if (definition.StartsWith("+proj=longlat", StringComparison.Ordinal))
+        {
+            return Task.FromResult<IReadOnlyList<Geometry>?>(fromSrid == 3857 ? geometries : null);
         }
 
         if (!definition.StartsWith("+proj=aeqd", StringComparison.Ordinal))
@@ -101,6 +113,14 @@ internal sealed class ShiftingProjector : IProjector
 
         return Task.FromResult<IReadOnlyList<Geometry>?>(moved);
     }
+
+    /// <summary>Spherical Web Mercator to degrees, on the radius 3857 is defined on.</summary>
+    public static (double X, double Y) MercatorToDegrees(double x, double y) =>
+        (x / 6_378_137 * 180 / Math.PI, ((2 * Math.Atan(Math.Exp(y / 6_378_137))) - (Math.PI / 2)) * 180 / Math.PI);
+
+    /// <summary>Degrees to spherical Web Mercator.</summary>
+    public static (double X, double Y) DegreesToMercator(double lon, double lat) =>
+        (lon * Math.PI / 180 * 6_378_137, Math.Log(Math.Tan((Math.PI / 4) + (lat * Math.PI / 360))) * 6_378_137);
 
     /// <summary>Every simplification asked for: the references, the batch size and the tolerance.</summary>
     public List<(int From, int To, int Count, double Tolerance)> Generalized { get; } = [];

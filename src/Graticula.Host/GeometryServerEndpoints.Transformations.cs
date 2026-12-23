@@ -361,6 +361,64 @@ internal static partial class GeometryServerEndpoints
     }
 
     /// <summary>
+    /// Geometries in a reference written out as WKT, moved to one with a code or to another written out.
+    /// </summary>
+    /// <remarks>
+    /// <b>Added for ADR-361 §5.35 step 38</b>, where a reader adds a zipped shapefile and its <c>.prj</c> names a
+    /// national grid — Turkey's TM zones, a state plane — by its definition alone. PROJ reads both WKT dialects, ESRI's
+    /// included. Null where it will not read the definition: a refusal the caller says in words.
+    /// </remarks>
+    private static async Task<IReadOnlyList<Geometry>?> ProjectFromDefinitionAsync(
+        NpgsqlDataSource db, List<Geometry> geometries, string inWkt, string? outWkt, int outSr, CancellationToken cancellation)
+    {
+        if (geometries.Count == 0)
+        {
+            return [];
+        }
+
+        await using NpgsqlCommand command = db.CreateCommand(outWkt is null
+            ? "select ST_AsBinary(ST_Transform(ST_GeomFromWKB(t.g), @from, @out)) from unnest(@geometries) with ordinality as t(g, n) order by t.n"
+            : "select ST_AsBinary(ST_Transform(ST_GeomFromWKB(t.g), @from, @to)) from unnest(@geometries) with ordinality as t(g, n) order by t.n");
+        command.Parameters.AddWithValue("from", inWkt);
+
+        if (outWkt is null)
+        {
+            command.Parameters.AddWithValue("out", outSr);
+        }
+        else
+        {
+            command.Parameters.AddWithValue("to", outWkt);
+        }
+
+        command.Parameters.Add(new NpgsqlParameter("geometries", NpgsqlDbType.Array | NpgsqlDbType.Bytea)
+        {
+            Value = geometries.Select(g => WkbWriter.ToArray(g)).ToArray(),
+        });
+
+        try
+        {
+            List<Geometry> moved = new(geometries.Count);
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
+
+            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+            {
+                if (reader.IsDBNull(0))
+                {
+                    return null;
+                }
+
+                moved.Add(WkbReader.Read((byte[])reader.GetValue(0)));
+            }
+
+            return moved;
+        }
+        catch (PostgresException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Geometries moved from <paramref name="inSr"/> to <paramref name="outSr"/> through a pinned path: to the input's
     /// geographic reference, along each transformation, then to the output — one statement, in order.
     /// </summary>

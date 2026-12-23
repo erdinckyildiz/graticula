@@ -25,6 +25,12 @@ namespace Graticula.Features;
 /// <c>T*****FF*</c>, which is how <c>ST_Contains</c> is defined. A distance is in the layer's units on a projected layer;
 /// on a layer in degrees it is metres, measured in an azimuthal equidistant projection centred on the filter.
 /// </para>
+/// <para>
+/// <b>On a layer in Web Mercator a distance is true metres too — D-653, ADR-364, owner decision 2026-12-23.</b> Web Mercator's
+/// metres are metres only at the equator: around Ankara a search of 3.5 km reached 2.7 km, at Helsinki half the
+/// distance. Such a layer is measured as a layer in degrees is, the filter's vertices moved into degrees and its edges
+/// read as geodesics, so the same distance asked of the same places in 4326 and in 3857 gives the same answer.
+/// </para>
 /// </remarks>
 public static class EngineRelations
 {
@@ -44,6 +50,30 @@ public static class EngineRelations
     /// refused rather than answered differently from the datastore, which measures on the ellipsoid.
     /// </remarks>
     public const double MostGeographicReachMetres = 1_000_000;
+
+    /// <summary>Whether a reference is Web Mercator, whose distances are measured on the ellipsoid (D-653).</summary>
+    /// <param name="srid">The reference.</param>
+    /// <returns>True for EPSG:3857 and the codes it has gone by.</returns>
+    public static bool IsWebMercator(int srid) => srid is 3857 or 102100 or 102113 or 900913 or 3785;
+
+    /// <summary>Whether a distance on a layer in this reference is metres on the ellipsoid rather than its own units.</summary>
+    /// <param name="srid">The layer's reference.</param>
+    /// <returns>True for a reference in degrees and for Web Mercator.</returns>
+    public static bool MeasuresOnEllipsoid(int srid) => AxisOrder.IsGeographic(srid) || IsWebMercator(srid);
+
+    /// <summary>The radius Web Mercator projects the sphere with.</summary>
+    private const double MercatorRadius = 6_378_137.0;
+
+    /// <summary>A Web Mercator coordinate in degrees: exact, since the projection is spherical by definition.</summary>
+    internal static (double Lon, double Lat) MercatorToDegrees(double x, double y) =>
+        (x / MercatorRadius * 180 / Math.PI, Math.Atan(Math.Sinh(y / MercatorRadius)) * 180 / Math.PI);
+
+    /// <summary>A coordinate in degrees in Web Mercator, its latitude held inside the projection's square.</summary>
+    internal static (double X, double Y) DegreesToMercator(double lon, double lat)
+    {
+        double clamped = Math.Clamp(lat, -85.0511287798, 85.0511287798) * Math.PI / 180;
+        return (lon * Math.PI / 180 * MercatorRadius, MercatorRadius * Math.Log(Math.Tan((Math.PI / 4) + (clamped / 2))));
+    }
 
     /// <summary>Whether this filter is the engine's to decide: a distance, or a relation beyond intersection.</summary>
     /// <param name="spatial">The filter.</param>
@@ -85,8 +115,31 @@ public static class EngineRelations
         return distance > 0
             ? AxisOrder.IsGeographic(layerSrid)
                 ? GeographicWidened(GeodesicDensified(filter, MostGeodesicStepMetres).Envelope, distance)
-                : Widened(filter.Envelope, distance)
+                : IsWebMercator(layerSrid)
+                    ? MercatorWidened(filter.Envelope, distance)
+                    : Widened(filter.Envelope, distance)
             : filter.Envelope;
+    }
+
+    /// <summary>
+    /// A box in Web Mercator grown by a distance in metres on the ellipsoid (D-653): its corners moved into degrees, its
+    /// edges read as geodesics and widened as a box in degrees is, and the result moved back.
+    /// </summary>
+    /// <remarks>
+    /// The geodesic between the box's two upper corners bows furthest toward the pole of any edge a filter inside the
+    /// box can have, so densifying the box's own outline holds every edge of the filter's.
+    /// </remarks>
+    public static Envelope MercatorWidened(Envelope box, double metres)
+    {
+        (double west, double south) = MercatorToDegrees(box.MinX, box.MinY);
+        (double east, double north) = MercatorToDegrees(box.MaxX, box.MaxY);
+        Polygon outline = new(new LinearRing(XySequence.Wrap([west, south, east, south, east, north, west, north, west, south])));
+        Envelope degrees = GeographicWidened(GeodesicDensified(outline, MostGeodesicStepMetres).Envelope, metres);
+        (double minX, double minY) = DegreesToMercator(degrees.MinX, degrees.MinY);
+        (double maxX, double maxY) = DegreesToMercator(degrees.MaxX, degrees.MaxY);
+
+        // A box that reached every longitude in degrees reaches it here too, which the original's own reach may exceed.
+        return new Envelope(Math.Min(minX, box.MinX), Math.Min(minY, box.MinY), Math.Max(maxX, box.MaxX), Math.Max(maxY, box.MaxY));
     }
 
     /// <summary>A box grown by a distance on every side.</summary>
@@ -167,9 +220,22 @@ public static class EngineRelations
         string? metric = null;
         Geometry right = spatial.Geometry;
 
-        if (spatial.Distance > 0 && AxisOrder.IsGeographic(layerSrid))
+        if (spatial.Distance > 0 && MeasuresOnEllipsoid(layerSrid))
         {
-            Envelope box = spatial.Geometry.Envelope;
+            bool mercator = !AxisOrder.IsGeographic(layerSrid);
+            string servedIn = mercator ? "in Web Mercator" : "in degrees";
+
+            // <b>A filter in Web Mercator is first moved into degrees</b> (D-653), so what follows is the path a layer in
+            // degrees takes: its edges geodesics, the test made in metres around its centre.
+            Geometry inDegrees = mercator
+                ? (await projector.ProjectToDefinitionAsync(
+                        [spatial.Geometry], layerSrid, "+proj=longlat +datum=WGS84 +no_defs", cancellationToken)
+                    .ConfigureAwait(false) is [var lonLat] ? lonLat : null)
+                    ?? throw new QueryNotSupportedException(
+                        $"This layer is served from {servedFrom} in Web Mercator, and the filter could not be moved into "
+                        + "degrees to measure a distance around it.")
+                : spatial.Geometry;
+            Envelope box = inDegrees.Envelope;
             double lon = (box.MinX + box.MaxX) / 2, lat = (box.MinY + box.MaxY) / 2;
             double reach = Math.Max(
                     Math.Max(Haversine(lon, lat, box.MinX, box.MinY), Haversine(lon, lat, box.MaxX, box.MaxY)),
@@ -179,7 +245,7 @@ public static class EngineRelations
             if (reach > MostGeographicReachMetres)
             {
                 throw new QueryNotSupportedException(
-                    $"This layer is served from {servedFrom} in degrees, and a distance on it is measured in "
+                    $"This layer is served from {servedFrom} {servedIn}, and a distance on it is measured in "
                     + $"metres around the filter, within {MostGeographicReachMetres / 1000:N0} km of its centre; this "
                     + $"filter and distance reach {reach / 1000:N0} km. Use a smaller filter or distance, or publish the "
                     + "data into the datastore, which measures on the ellipsoid at any distance.");
@@ -194,10 +260,10 @@ public static class EngineRelations
             // 2026-10-20: an envelope of 4° by 2.5° and 50 km left out a place 49,057 m from it on the ellipsoid,
             // because the envelope's northern edge bows a kilometre north as a geodesic and not as a projected chord.
             right = (await projector.ProjectToDefinitionAsync(
-                    [GeodesicDensified(spatial.Geometry, MostGeodesicStepMetres)], layerSrid, metric, cancellationToken)
+                    [GeodesicDensified(inDegrees, MostGeodesicStepMetres)], mercator ? 4326 : layerSrid, metric, cancellationToken)
                 .ConfigureAwait(false) is [var moved] ? moved : null)
                 ?? throw new QueryNotSupportedException(
-                    $"This layer is served from {servedFrom} in degrees, and the filter could not be moved into "
+                    $"This layer is served from {servedFrom} {servedIn}, and the filter could not be moved into "
                     + "metres to measure a distance around it.");
         }
 
@@ -218,7 +284,7 @@ public static class EngineRelations
                 left = [.. await projector.ProjectToDefinitionAsync(left, layerSrid, metric, cancellationToken)
                         .ConfigureAwait(false)
                     ?? throw new QueryNotSupportedException(
-                        $"This layer is served from {servedFrom} in degrees, and its features could not be moved "
+                        $"This layer is served from {servedFrom}, and its features could not be moved "
                         + "into metres to measure a distance.")];
             }
 
@@ -356,7 +422,7 @@ public static class EngineRelations
     /// <summary>The great-circle distance in metres between two points in degrees, on the mean radius.</summary>
     /// <summary>
     /// The candidates within the filter's distance when the filter and every candidate are single points and the layer is
-    /// EPSG:4326 or projected; null to leave the question to the engine — any other shape, another geographic reference
+    /// EPSG:4326, Web Mercator (moved into degrees exactly, and measured on the ellipsoid — D-653) or projected; null to leave the question to the engine — any other shape, another geographic reference
     /// (its ellipsoid may not be WGS 84's), or a pair Vincenty's iteration does not settle.
     /// </summary>
     internal static List<long>? PointDistances(
@@ -368,12 +434,14 @@ public static class EngineRelations
             return null;
         }
 
-        bool geographic = AxisOrder.IsGeographic(layerSrid);
+        bool geographic = AxisOrder.IsGeographic(layerSrid), mercator = IsWebMercator(layerSrid);
 
         if (geographic && layerSrid != 4326)
         {
             return null;
         }
+
+        (double cx, double cy) = mercator ? MercatorToDegrees(centre.X, centre.Y) : (centre.X, centre.Y);
 
         List<long> within = [];
 
@@ -386,9 +454,11 @@ public static class EngineRelations
 
             double metres;
 
-            if (geographic)
+            if (geographic || mercator)
             {
-                if (WgsDistance(centre.X, centre.Y, point.X, point.Y) is not { } d)
+                (double px, double py) = mercator ? MercatorToDegrees(point.X, point.Y) : (point.X, point.Y);
+
+                if (WgsDistance(cx, cy, px, py) is not { } d)
                 {
                     return null;
                 }

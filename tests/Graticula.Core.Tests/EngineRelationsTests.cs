@@ -80,4 +80,26 @@ public sealed class EngineRelationsTests
         Assert.InRange(39.93 - box.MinY, 50_000 / 111_700.0, 50_000 / 110_000.0);
         Assert.True(box.MaxX - 32.85 > 50_000 / (111_320.0 * Math.Cos(39.93 * Math.PI / 180)) - 1e-9);
     }
+
+    /// <summary>
+    /// D-653: a box in Web Mercator grows by the distance stretched by Mercator's scale — 1.30 at Ankara, 2 at 60° — and
+    /// by an edge's geodesic bow toward the pole, which a box grown by the bare distance missed.
+    /// </summary>
+    [Fact]
+    public void A_distance_in_metres_widens_a_box_in_Web_Mercator_by_its_scale_and_an_edge_s_bow()
+    {
+        const double R = 6_378_137.0;
+        static double Y(double lat) => R * Math.Log(Math.Tan((Math.PI / 4) + (lat * Math.PI / 360)));
+
+        Envelope point = EngineRelations.SearchBox(new Point(32.85 * Math.PI / 180 * R, Y(39.93)), 3_500, 3857);
+        Assert.True(point.MaxY - Y(39.93) >= 3_500 / Math.Cos(39.96 * Math.PI / 180) - 1);
+        Assert.True(point.MaxX - (32.85 * Math.PI / 180 * R) >= 3_500 / Math.Cos(39.96 * Math.PI / 180) - 1);
+
+        // A box 10° wide at 60° N: the geodesic between its upper corners runs 0.09° (10 km) north of the parallel at its middle.
+        double west = 20 * Math.PI / 180 * R, east = 30 * Math.PI / 180 * R;
+        Polygon wide = new(new LinearRing(XySequence.Wrap([west, Y(59), east, Y(59), east, Y(60), west, Y(60), west, Y(59)])));
+        Envelope grown = EngineRelations.SearchBox(wide, 1_000, 3857);
+
+        Assert.True(grown.MaxY > Y(60.09), $"{grown.MaxY} should reach past {Y(60.09)}");
+    }
 }
