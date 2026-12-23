@@ -795,17 +795,18 @@
   /* Room for the button: the table's count and the feature info's title end before it, and a list starts under it. */
   .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 32px; padding-inline-end: 40px; box-sizing: border-box; }
   .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 36px; }
-  @media (pointer: coarse) { .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 44px; padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 48px; } }
+  .xbWidget:has(> .xbDaButton) .dbFilterNote { padding-inline-end: 40px; }
+  @media (pointer: coarse) { .xbWidget:has(> .xbDaButton) .dbFilterNote { padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 44px; padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 48px; } }
   .xbDaButton:hover, .xbDaButton[aria-expanded="true"] { background: var(--light-300, #eee); }
   .xbDaButton:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   @media (pointer: coarse) { .xbDaButton { width: 44px; height: 44px; } }
-  .xbDaMenu { position: fixed; z-index: 60; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 420px); overflow: auto; padding: 4px;
+  .xbDaMenu { position: fixed; z-index: 70; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: min(80vh, 520px); overflow: auto; padding: 4px;
     background: var(--white); color: var(--dark-800, #222); border: 1px solid var(--dark-300, #bbb); border-radius: 4px; box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
   .xbDaMenu [role=group] + [role=group] { border-block-start: 1px solid var(--light-400, #ddd); margin-block-start: 4px; padding-block-start: 4px; }
-  .xbDaHead { padding-block: 6px 2px; padding-inline: 10px; font-size: .75rem; font-weight: 600; color: var(--dark-600, #555); }
+  .xbDaHead { margin: 0; padding-block: 6px 2px; padding-inline: 10px; font-size: 12px; font-weight: 600; color: var(--dark-600, #555); }
   .xbDaMenu button { display: block; width: 100%; min-height: 36px; padding-block: 6px; padding-inline: 10px; border: 0; border-radius: 3px; background: none;
     color: inherit; font: inherit; text-align: start; cursor: pointer; }
-  .xbDaMenu button:hover { background: var(--light-300, #eee); }
+  .xbDaMenu button:hover { background: var(--light-300, #eee); color: inherit; }
   .xbDaMenu button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   @media (pointer: coarse) { .xbDaMenu button { min-height: 44px; } }
   .xbDaNone { margin: 0; padding: 10px; color: var(--dark-600, #555); }
@@ -1322,6 +1323,8 @@
   #xbEdit { position: fixed; z-index: 60; inset-block-end: 12px; inset-inline-end: 12px; padding: 6px 14px; border-radius: 4px;
     background: #1565d8; color: #fff; font-size: 13px; text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   @media (pointer: coarse) { #xbEdit { min-height: 44px; display: inline-flex; align-items: center; } }
+  /* A page read on a phone ends with room for the edit link, so no widget's control has to sit under it (ux review 27). */
+  body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 64px; }
   #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
   @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; }
     .xbController > button[aria-expanded="true"], .xbNav button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }

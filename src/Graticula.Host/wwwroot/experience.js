@@ -971,7 +971,8 @@
       else if (e.key === "Home") { e.preventDefault(); focusAt(0); }
       else if (e.key === "End") { e.preventDefault(); focusAt(items.length - 1); }
       else if (e.key === "Escape") { e.preventDefault(); closeActionsMenu(); }
-      else if (e.key === "Tab") closeActionsMenu(false);
+      // Tab leaves from the button, so the reader keeps their place (ux review 27).
+      else if (e.key === "Tab") closeActionsMenu();
     });
     if (items.length) focusAt(0); else { menu.tabIndex = -1; menu.focus(); }
   }

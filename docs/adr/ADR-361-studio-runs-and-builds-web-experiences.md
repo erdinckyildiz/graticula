@@ -1994,6 +1994,14 @@ read in §4, and grows as each widget is built.
     INFERRED (sssss): the records shown are drawn over the map rather than added to it as a layer, whatever
     `isOperationalLayer` says, because a layer would appear in the map's layer list and outlive the page's state.
 
+    **UX review 27, 2026-12-23, over step 49.** One reviewer; three major defects and three minor ones, all fixed.
+    The *Edit this experience* link was drawn over the menu's last item, and on a phone over a widget's button, where
+    a tap opened the builder: the menu now sits above the link, and a page read on a phone ends with room for it. A
+    Feature Info's filter line ran under the button, and now ends before it as the count and the title do. Tab from
+    the menu sent the focus to the edit link at the end of the page; it now goes back to the button and on from
+    there. The group headings lost the paragraph margins and are 12 pixels, a hovered item keeps its colour, and the
+    menu is tall enough for two groups at 900 pixels.
+
     Not done: `setFilter`, `dataStatistics`, `relatedData`, `viewInTable`, `addMarker`, `showPopup`, `addToTable` and
     `locate`; export to an item in the portal; and data actions on a map, Map Layers, a chart, Query, Select, Near Me,
     Add Data and My Location.
