@@ -148,7 +148,7 @@
         highlightInfo: { showCompassOrientation: true, showLocationAccuracy: true, symbolColor: "#007AC2" } };
       // The notations the survey shows on, in its order, at its common scale; address is not one (format §5.20).
       case "arcgis/coordinate-conversion": return { generalSettings: { zoomScale: 50000 }, inputSettings: { defaultCoordinate: "dd" },
-        outputSettings: ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy"].map(name => ({ name, label: name.toUpperCase(), enabled: ["dd", "dms", "utm", "mgrs"].includes(name), isCustom: false })) };
+        outputSettings: ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy"].map(name => ({ name, label: X.CONVERSION_DEFAULT_LABELS[name] || name.toUpperCase(), enabled: ["dd", "dms", "utm", "mgrs"].includes(name), isCustom: false })) };
       // Search, address and file, over the four scopes of this portal; Living Atlas is kept off, as it is not this
       // server's (format §5.21).
       case "common/add-data": return { itemCategoriesInfo: [["MY_CONTENT", true], ["MY_GROUP", true], ["MY_ORGANIZATION", true], ["PUBLIC", true], ["LIVING_ATLAS", false]]
@@ -2586,11 +2586,23 @@
       }
       if (kind === "arcgis/coordinate-conversion") {
         const o = X.conversionOptions(w);
-        const names = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds", utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y (Web Mercator, metres)" };
+        const names = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds", utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y (Web Mercator, metres)", address: "Address" };
+        // Each notation's own label and pattern (step 60), as the widget keeps them: shown where the notation is.
+        const stored = name => (Array.isArray(w.config.outputSettings) ? w.config.outputSettings : []).find(x => isObject(x) && x.name === name) || {};
+        const own = name => {
+          const e = stored(name);
+          const label = typeof e.label === "string" && e.label.trim() !== X.CONVERSION_DEFAULT_LABELS[name] ? e.label.trim() : "";
+          const pattern = typeof e.currentPattern === "string" && e.currentPattern.trim() && (e.isCustom === true || e.currentPattern !== e.defaultPattern) ? e.currentPattern : "";
+          return { label, pattern };
+        };
+        const ownFields = x => `<div class="xbCcOwn" role="group" aria-label="${h(t(names[x]))}" data-cc-of="${x}"${o.formats.includes(x) ? "" : " hidden"}>
+            <label for="xbSetCcLabel-${x}">${h(t("Label"))}</label><input type="text" id="xbSetCcLabel-${x}" data-cc-label="${x}" dir="auto" maxlength="60" value="${h(own(x).label)}" placeholder="${h(t(X.CONVERSION_DEFAULT_LABELS[x]))}">
+            ${x === "address" ? "" : `<label for="xbSetCcPattern-${x}">${h(t("Pattern"))}</label><input type="text" id="xbSetCcPattern-${x}" data-cc-pattern="${x}" dir="ltr" maxlength="80" value="${h(own(x).pattern)}" placeholder="${h(t("Studio's notation"))}" aria-describedby="xbCcPatHint">`}</div>`;
         const scales = [[1000, "1:1,000"], [5000, "1:5,000"], [10000, "1:10,000"], [50000, "1:50,000"], [250000, "1:250,000"]];
         if (!scales.some(([v]) => v === o.scale)) scales.push([o.scale, `1:${o.scale}`]);
         body += `<fieldset class="xbWhen" aria-describedby="xbCcHint"><legend>${h(t("Notations shown"))}</legend>${Object.keys(names).map(x =>
-            `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one stays shown. Readers can type degrees, UTM, MGRS or USNG whether they are shown or not."))}</p></fieldset>`
+            `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>${ownFields(x)}`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one stays shown. Readers can type degrees, UTM, MGRS or USNG whether they are shown or not."))}</p>
+            <p class="xbHint" id="xbCcPatHint">${h(t("In a pattern, Y and X stand for the degrees, A to D for minutes and seconds, N and E for the hemispheres; Z, B, S, X and Y for the parts of UTM and MGRS. Left empty, Studio's notation is used."))}</p></fieldset>`
           + field("xbSetCcScale", "Zoom scale", `<select id="xbSetCcScale">${options(scales, o.scale)}</select>`, "The scale a typed place is shown at.");
       }
       if (kind === "arcgis/elevation-profile") {
@@ -3104,8 +3116,28 @@
       if (!boxes.some(b => b.checked)) box.checked = true;
       const on = new Set(boxes.filter(b => b.checked).map(b => b.dataset.ccFormat));
       const list = Array.isArray(w.config.outputSettings) ? w.config.outputSettings.filter(isObject) : [];
-      for (const b of boxes) if (!list.some(x => x.name === b.dataset.ccFormat)) list.push({ name: b.dataset.ccFormat, label: b.dataset.ccFormat.toUpperCase(), isCustom: false });
+      for (const b of boxes) if (!list.some(x => x.name === b.dataset.ccFormat)) list.push({ name: b.dataset.ccFormat, label: X.CONVERSION_DEFAULT_LABELS[b.dataset.ccFormat] || b.dataset.ccFormat.toUpperCase(), isCustom: false });
       w.config.outputSettings = list.map(x => (boxes.some(b => b.dataset.ccFormat === x.name) ? { ...x, enabled: on.has(x.name) } : x));
+      // A notation's own label and pattern are offered while it is shown.
+      for (const b of boxes) { const g = $("xbSettings").querySelector(`[data-cc-of="${b.dataset.ccFormat}"]`); if (g) g.hidden = !b.checked; }
+      changed("");
+    });
+    // A label left empty is the builder's own; a pattern left empty is Studio's notation (step 60).
+    const ccEntry = name => {
+      w.config.outputSettings = Array.isArray(w.config.outputSettings) ? w.config.outputSettings.filter(isObject) : [];
+      let e = w.config.outputSettings.find(x => x.name === name);
+      if (!e) { e = { name, label: X.CONVERSION_DEFAULT_LABELS[name], defaultPattern: "", currentPattern: "", enabled: true, isCustom: false }; w.config.outputSettings.push(e); }
+      return e;
+    };
+    for (const el of $("xbSettings").querySelectorAll("[data-cc-label]")) el.addEventListener("change", () => {
+      before();
+      ccEntry(el.dataset.ccLabel).label = el.value.trim() || X.CONVERSION_DEFAULT_LABELS[el.dataset.ccLabel];
+      changed("");
+    });
+    for (const el of $("xbSettings").querySelectorAll("[data-cc-pattern]")) el.addEventListener("change", () => {
+      before();
+      const e = ccEntry(el.dataset.ccPattern);
+      e.currentPattern = el.value.trim() || (typeof e.defaultPattern === "string" ? e.defaultPattern : "");
       changed("");
     });
     on("xbSetLcFollow", "change", el => { w.config.watchLocation = el.checked; });

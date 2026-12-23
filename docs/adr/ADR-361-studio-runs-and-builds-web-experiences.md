@@ -1742,8 +1742,22 @@ read in §4, and grows as each widget is built.
     - *The poles*: north of 84° and south of 80° S, UTM is UPS — the letter (A, B, Y, Z) and the easting and
       northing — and MGRS and USNG use the polar squares of the same standard (NGA TM 8358.1); the North Pole is
       ZAH, the South Pole BAN. Both are read back when typed.
-    **Not done:** a datum other than WGS 84; Esri's "basemap" notation, which no widget in the survey shows; the
-    builder does not yet edit labels or patterns — they are read as the author wrote them in ArcGIS.
+    **Not done:** ~~a datum other than WGS 84~~ *(not a gap: the format has no key for one — none of the 1,074
+    notations of the 157 widgets of the corpus of 2026-12-24 carries a datum, a wkid or a spatial reference, so there
+    is nothing to read)*; Esri's "basemap" notation, which no widget in the survey shows; ~~the builder does not yet
+    edit labels or patterns — they are read as the author wrote them in ArcGIS~~ *(step 60)*.
+
+    **Step 60, built 2026-12-24 — the builder edits Coordinate Conversion's labels and patterns.** Under each notation
+    shown, a group named for it holds its label — empty is the builder's own, which the page says in the reader's
+    language — and, but for the address, its pattern, with the letters the pattern takes said once under them; empty
+    is Studio's notation. Both are written where Portal's builder writes them (`outputSettings[].label`,
+    `currentPattern`, keeping `defaultPattern`). *Address* is offered among the notations *(INFERRED (aaaaaaa))*, and a
+    notation added to the list — Address, or one a new widget starts without — takes the builder's own label rather
+    than its name in capitals, which the page had shown as an author's label ("ADDRESS", "XY").
+
+    INFERRED (aaaaaaa): Address is offered in the builder although a new widget starts without it (format §5.20),
+    because 132 of the 157 widgets of the corpus show it, and the page answers it with the organisation's geocoder or
+    says there is none.
 
     **INFERRED (zzzz):** a pattern the author left at the builder's default is not followed literally. The default
     patterns run a degree sign into the hemisphere letter ("39.92080°N"); Studio's notation spaces them and uses the
@@ -2758,6 +2772,7 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (aaaaaaa) (§5.35 step 60: Address offered among Coordinate Conversion's notations in the builder).
 - INFERRED (zzzzzz) (§5.35 step 59: the custom texts on one line under the title).
 - INFERRED (tttttt) to (yyyyyy) (§5.35 step 58: `view` as View elevation profile, Directions on one record and a
   route on several, Edit on several without batch editing, the analysis input's condition, `showAllDataCount` off
