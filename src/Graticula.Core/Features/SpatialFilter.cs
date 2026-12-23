@@ -101,7 +101,8 @@ public enum SpatialRelation
 /// meaningless otherwise.
 /// </param>
 /// <param name="Distance">
-/// A buffer around the filter geometry, in the layer's units, or zero.
+/// A buffer around the filter geometry, in the layer's units, or zero — metres on the ellipsoid for a layer in degrees
+/// and for one in Web Mercator, whose own metres are true ones only at the equator (D-653, ADR-364).
 /// </param>
 /// <remarks>
 /// <para>

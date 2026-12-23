@@ -1394,14 +1394,15 @@
         pressed?.focus();
       });
     }
-    // The buffer the query asks for around the drawn shape, in the layer's units; null without a distance.
-    const bufferNow = inLayer => {
+    // The buffer around the drawn shape; null without a distance. The query's `distance` is ground distance as the
+    // reader typed it: this server measures it on the ellipsoid on a Web Mercator layer (D-653, 2026-12-23). The shape
+    // drawn to show it is GeometryServer's buffer, made on the plane, where a Web Mercator metre stretches with
+    // latitude, so that one is scaled at the shape's latitude (INFERRED (yyy)).
+    const bufferNow = (inLayer, drawn) => {
       const el = form.querySelector(".xbQBuf");
       const d = distanceOf(el);
-      // The server buffers in the layer's own units, and a Web Mercator metre stretches with latitude: the distance the
-      // reader typed is ground distance, so it is scaled at the shape's latitude (INFERRED (yyy)).
       const buffer = d > 0 && sp.buffer ? X.bufferParams(d, sp.buffer.unit) : null;
-      if (buffer && inLayer.inSR === "3857") {
+      if (buffer && drawn && inLayer.inSR === "3857") {
         const lat = ol.proj.toLonLat(ol.extent.getCenter(shape.getExtent()), drawCtx.map.getView().getProjection())[1];
         buffer.distance /= Math.max(0.01, Math.cos(lat * Math.PI / 180));
       }
@@ -1414,7 +1415,7 @@
       const src = drawCtx.xbQShape.getSource();
       const clearBuf = () => { for (const f of src.getFeatures()) if (f.get("xbBuf")) src.removeFeature(f); };
       const inLayer = geometryInLayer(shape, drawCtx.map.getView().getProjection(), info);
-      const buffer = bufferNow(inLayer);
+      const buffer = bufferNow(inLayer, true);
       if (!buffer) { clearBuf(); return; }
       const view = drawCtx.map.getView().getProjection();
       const out = Number(String(view.getCode()).split(":")[1]) || 3857;
@@ -2809,9 +2810,9 @@
           const [geometry, geometryType, inSR] = inLayer(info);
           const params = { f: "json", where: layer.definitionExpression || "1=1", geometry: JSON.stringify(geometry), geometryType, inSR: String(inSR),
             spatialRel: "esriSpatialRelIntersects", outFields: "*", returnGeometry: "true", outSR: "4326", resultRecordCount: "1000" };
-          // A layer in Web Mercator measures a distance in its own metres, which are true ones only at the equator — at
-          // Ankara 3.5 km reached 2.7 (§5.35 step 33). The query asks as far as the place's latitude stretches them, and
-          // what it returns beyond the true distance is left out below.
+          // A layer in Web Mercator measured a distance in its own metres, true ones only at the equator — at Ankara 3.5 km
+          // reached 2.7 (§5.35 step 33). This server measures on the ellipsoid since D-653 (2026-12-23); the stretch and
+          // the cut below stay for a server that does not, and cost this one only rows it leaves out again.
           const stretch = around && metres > 0 && [3857, 102100, 102113, 900913].includes(Number(inSR)) ? X.mercatorStretch(reachLats()) : 1;
           if (around && metres > 0) { params.distance = String(metres * stretch); params.units = "esriSRUnit_Meter"; }
           const body = await Dash.api(`${layer.url}/query`, params);

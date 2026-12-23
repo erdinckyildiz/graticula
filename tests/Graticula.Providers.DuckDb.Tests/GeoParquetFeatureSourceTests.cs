@@ -316,9 +316,13 @@ public sealed class GeoParquetFeatureSourceTests : IDisposable
     [Fact]
     public async Task With_the_engine_a_distance_is_answered_in_a_projected_layer()
     {
-        // Between squares 1 and 2, half a unit from each; square 11 is further than 0.6 away.
+        // Between squares 1 and 2, half a unit from each; square 11 is further than 0.6 away. The layer is in a
+        // plane reference (UTM 36N) rather than Web Mercator, which measures on the ellipsoid (D-653, ADR-364).
         RectangleEngine engine = new();
-        GeoParquetFeatureSource source = Source(engine);
+        GeoParquetFixture.Write(_temporary.File("utm.parquet"), Shapes.GridColumns, Shapes.Grid(10), srid: 32636);
+        GeoParquetFeatureSource source = new(
+            _folder, new LayerDefinition("utm", "main", "utm", "geom", 32636, "objectid", "objectid", isHosted: false),
+            _projector, engine: engine);
 
         FeatureQuery query = new(1000, spatial: new SpatialFilter(new Point(1.5, 0.5), Distance: 0.6));
 
@@ -359,6 +363,43 @@ public sealed class GeoParquetFeatureSourceTests : IDisposable
         QueryNotSupportedException refused = await Assert.ThrowsAsync<QueryNotSupportedException>(() => IdsAsync(
             source, new FeatureQuery(1000, spatial: new SpatialFilter(new Point(1.5, 0.5), Distance: 1_200_000))));
         Assert.Contains("1,000 km", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A distance on a layer in Web Mercator is metres on the ellipsoid, as it is on a layer in degrees, and not
+    /// Mercator's own metres, which at 60° north are twice the ground's (D-653, ADR-364).
+    /// </summary>
+    [Fact]
+    public async Task With_the_engine_a_distance_in_Web_Mercator_is_metres_on_the_ground()
+    {
+        // The grid's squares are a degree wide, moved up to 60–61° north and drawn in Web Mercator. A point half a
+        // degree of longitude from squares 1 and 2 is about 27 km from each on the ground and 55.7 km in Mercator's
+        // metres, so 30 km reaches both only when it is measured on the ground.
+        RectangleEngine engine = new();
+        GeoParquetFixture.Write(
+            _temporary.File("mercator.parquet"), Shapes.GridColumns,
+            Shapes.Grid(10).Select(row => (row.Values, row.Shape is null ? null : (Geometry?)InMercator(row.Shape, 60))), srid: 3857);
+        GeoParquetFeatureSource source = new(
+            _folder, new LayerDefinition("mercator", "main", "mercator", "geom", 3857, "objectid", "objectid", isHosted: false),
+            _projector, engine: engine);
+        (double x, double y) = ShiftingProjector.DegreesToMercator(1.5, 60.5);
+
+        long[] near = await IdsAsync(source, new FeatureQuery(1000, spatial: new SpatialFilter(new Point(x, y), Distance: 30_000)));
+        Assert.Equal([1L, 2L], near);
+        Assert.Equal(30_000, engine.Asked[0].Distance);
+        Assert.Contains(_projector.Definitions, d => d.StartsWith("+proj=longlat", StringComparison.Ordinal));
+        Assert.Contains(_projector.Definitions, d => d.StartsWith("+proj=aeqd +lat_0=60.5 +lon_0=1.5", StringComparison.Ordinal));
+
+        // 25 km falls short of both.
+        Assert.Empty(await IdsAsync(source, new FeatureQuery(1000, spatial: new SpatialFilter(new Point(x, y), Distance: 25_000))));
+    }
+
+    private static Polygon InMercator(Geometry shape, double north)
+    {
+        Envelope box = shape.Envelope;
+        (double minX, double minY) = ShiftingProjector.DegreesToMercator(box.MinX, box.MinY + north);
+        (double maxX, double maxY) = ShiftingProjector.DegreesToMercator(box.MaxX, box.MaxY + north);
+        return Shapes.Square(minX, minY, maxX, maxY);
     }
 
     /// <summary>The box a distance in degrees is looked for in holds the whole circle, and every longitude at a pole.</summary>
