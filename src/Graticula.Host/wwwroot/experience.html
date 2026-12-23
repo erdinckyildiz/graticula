@@ -393,6 +393,18 @@
   .xbEditOpts { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
   .xbEditOpt { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; }
   .xbEditOpt input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  /* Step 52: the records other widgets select, a related record's form, the layers snapped to. */
+  .xbEditSel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbEditSel button { width: 100%; text-align: start; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  .xbEdit .xbEditSelBatch button { color: var(--primary); border-color: var(--primary); font-weight: 600; }
+  .xbEditRelList li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .xbEditRelList li > span:first-child { flex: 1 1 8em; }
+  .xbEditRelForm { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--light-500); border-radius: 4px; margin: 4px 0; }
+  .xbEditRelForm .xbEditField { display: flex; flex-direction: column; gap: 2px; }
+  .xbEditRelForm :is(input, select) { font: inherit; min-height: 34px; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
+  .xbEditSnapLayers { border: 0; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .xbEditSnapLayers legend { font-weight: 600; padding: 0; margin-bottom: 2px; }
+  @media (pointer: coarse) { .xbEditSel button, .xbEditRelList button, .xbEditRelForm :is(input, select, button) { min-height: 44px; } }
   .xbLinkish { font: inherit; background: none; border: 0; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; min-height: 0; }
   .xbDrawToolbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; }
   .xbDrawToolbar .xbDrawSays { flex-basis: 100%; font-size: 13px; }

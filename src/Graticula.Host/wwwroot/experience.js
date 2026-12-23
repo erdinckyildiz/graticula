@@ -6454,10 +6454,11 @@
   }
 
   DRAW["common/edit"] = (w, frame) => {
-    const o = X.editOptions(w);
+    const o = X.editOptions(w, state.model);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
-    // Attribute mode edits the records other widgets select, with no map; it is not drawn yet (format §5.23).
-    if (o.mode !== "geometry" || !mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/edit");
+    // Attribute mode (step 52) edits the records other widgets select, with no map (format §5.23).
+    const attrMode = o.mode === "attribute";
+    if (!attrMode && (!mapId || !state.dash || !state.dash.drawn.has(mapId))) return box(frame, w, "common/edit");
     const wanted = o.layers.filter(l => X.layerSource(state.model, l.use));
     if (!wanted.length) { frame.innerHTML = `<p class="xbBox">${h(t("No layer is chosen for this widget to edit yet."))}</p>`; return; }
     const uid = `xbEd${++editCount}`;
@@ -6474,6 +6475,8 @@
           <div class="xbEditPickPart"><h3 class="xbEditH">${h(t("Change a feature"))}</h3>
           <p class="xbEditActs"><button type="button" data-ed="pick" aria-pressed="false">${h(t("Choose a feature on the map"))}</button>
           <button type="button" data-ed="under" hidden>${h(t("Use the map's centre"))}</button></p></div>
+          <div class="xbEditSelPart" hidden><h3 class="xbEditH" id="${uid}-sh">${h(t("Selected records"))}</h3>
+          <p class="xbHint xbEditSelHint" aria-live="polite"></p><ul class="xbEditSel" aria-labelledby="${uid}-sh"></ul></div>
         </div>
         <div class="xbEditDraw" hidden><p class="xbHint xbEditHow"></p>
           <p class="xbEditActs"><button type="button" data-ed="place">${h(t("Add the map's centre"))}</button>
@@ -6483,7 +6486,8 @@
           <h3 class="xbEditTitle" tabindex="-1"></h3>
           <p class="xbEditName" translate="no" dir="auto" hidden></p>
           <p class="xbHint xbEditShape" hidden></p>
-          <p class="xbEditMove" hidden><button type="button" data-ed="move">${h(t("Move it to the map's centre"))}</button></p>
+          <p class="xbEditMove" hidden><button type="button" data-ed="move">${h(t("Move it to the map's centre"))}</button>
+            <button type="button" data-ed="reshape" aria-pressed="false">${h(t("Reshape"))}</button></p>
           <div class="xbEditVertex" hidden><p class="xbHint xbEditVertexSays"></p>
             <p class="xbEditActs"><button type="button" data-ed="vprev">${h(t("Previous point"))}</button><button type="button" data-ed="vnext">${h(t("Next point"))}</button>
             <button type="button" data-ed="vmove" disabled>${h(t("Move this point to the map's centre"))}</button></p></div>
@@ -6498,6 +6502,12 @@
         </form>
         <div class="xbEditOpts" hidden></div>`;
     frame.appendChild(wrap);
+    if (attrMode) {
+      // No map: the edit tool on a map of its own that is never shown, so the two modes cannot drift apart.
+      const map = new ol.Map({ target: document.createElement("div"), layers: [], controls: [], interactions: [], view: new ol.View({ center: [0, 0], zoom: 1 }) });
+      editTool(o, wanted, { map, layers: new Map(), widget: { id: `xbed:${w.id}`, raw: {} }, claimed: false, refilter: async () => {} }, wrap, uid, true);
+      return;
+    }
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx) { wrap.querySelector(".xbEditSays").textContent = t("The map this widget follows is not drawn here."); return; }
@@ -6507,7 +6517,7 @@
   let editCount = 0;
 
   /** The Edit widget on one drawn map: adding a feature by drawing it, and changing or deleting one chosen on the map. */
-  async function editTool(o, wanted, ctx, wrap, uid) {
+  async function editTool(o, wanted, ctx, wrap, uid, attrMode = false) {
     const home = wrap.querySelector(".xbEditHome"), drawBox = wrap.querySelector(".xbEditDraw"), form = wrap.querySelector(".xbEditForm");
     const says = wrap.querySelector(".xbEditSays"), fieldsBox = wrap.querySelector(".xbEditFields"), title = wrap.querySelector(".xbEditTitle");
     const pick = wrap.querySelector('[data-ed="pick"]'), save = wrap.querySelector(".xbEditSave"), sure = wrap.querySelector(".xbEditSure");
@@ -6546,37 +6556,42 @@
       const drawn = op ? ctx.layers.get(op) : null;
       const caps = X.editCapabilities(layer.info);
       const type = { esriGeometryPoint: "Point", esriGeometryPolyline: "LineString", esriGeometryPolygon: "Polygon" }[layer.info.geometryType] || null;
-      const onMap = !!(drawn && drawn.layer);
+      const onMap = attrMode || !!(drawn && drawn.layer);
       // The web map's form, where the widget honours the web map (`layerHonorMode`, 593 of 696 public entries) and the
       // layer has one (§5.35 step 9); else the fields the widget lists, as before (INFERRED (vvv)).
       const FI = window.GraticulaFormInfo;
       const layout = l.honor === "webmap" && FI && layer.formInfo ? X.editFormLayout(layer.formInfo, X.editableFields(layer.info, [], [])) : [];
       const flat = layout.flatMap(x => (x.type === "group" ? x.children : [x])).filter(x => x.type === "field").map(x => x.field);
-      ready.push({ url: layer.url, info: layer.info, title: l.name || layer.title || layer.info.name || "", drawn, type,
+      ready.push({ use: l.use, url: layer.url, info: layer.info, title: l.name || layer.title || layer.info.name || "", drawn, type,
         templates: X.editTemplates(layer.info, l.name || layer.title || layer.info.name || ""),
         oidField: layer.info.objectIdField || "objectid",
-        add: l.add && caps.add && !!type, update: l.update && caps.update && onMap, attributes: l.attributes,
-        geometry: l.geometry && caps.geometry && !!type, delete: l.delete && caps.delete && onMap,
+        add: !attrMode && l.add && caps.add && !!type, update: l.update && caps.update && onMap, attributes: l.attributes,
+        geometry: !attrMode && l.geometry && caps.geometry && !!type, delete: l.delete && caps.delete && onMap,
         fields: layout.length ? flat : X.editableFields(layer.info, l.fields, l.locked),
         layout: layout.length ? layout : null, form: layout.length ? FI.compile(layer.formInfo) : null });
     }
     const adders = ready.filter(r => r.add), pickable = ready.filter(r => r.update || r.delete);
-    if (!adders.length && !pickable.length) { say(o.noData || t("You cannot edit any of this widget's layers.")); return; }
+    if (!adders.length && !pickable.length && !(o.runtime && !attrMode)) { say(o.noData || t("You cannot edit any of this widget's layers.")); return; }
     const addList = wrap.querySelector(".xbEditAdd");
     wrap.querySelector(".xbEditAddPart").hidden = !adders.length;
-    wrap.querySelector(".xbEditPickPart").hidden = !pickable.length;
+    wrap.querySelector(".xbEditPickPart").hidden = attrMode || !pickable.length;
     // Named by its layer, described by the heading it is under; drawn as an action, not as a box to type in (twenty-first review).
     // A button a template (§5.35 step 30): a layer with no templates of its own is one, by its name; one with several
     // has one each, by the template's name, with its description and, among several layers, the layer's name under it.
-    const entries = adders.flatMap(r => r.templates.map((tp, ti) => ({ r, tp, ti })));
+    let entries = [];
+    const drawAdders = () => {
+    entries = adders.flatMap(r => r.templates.map((tp, ti) => ({ r, tp, ti })));
+    wrap.querySelector(".xbEditAddPart").hidden = !adders.length;
     addList.innerHTML = entries.map(({ r, tp, ti }) => {
       const note = [tp.plain ? "" : tp.description, !tp.plain && adders.length > 1 ? r.title : ""].filter(Boolean).join(" · ");
       return `<li data-find="${h(`${tp.name} ${r.title} ${tp.description}`.toLowerCase())}"><button type="button" class="xbEditAddOne" data-add="${ready.indexOf(r)}" data-tpl="${ti}" aria-describedby="${uid}-ah"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>`
         + `<span class="xbEditTpl"><span translate="no" dir="auto">${h(tp.plain ? r.title : tp.name)}</span>${note ? `<span class="xbEditTplNote" translate="no" dir="auto">${h(note)}</span>` : ""}</span></button></li>`;
     }).join("");
+    find.hidden = !(o.templateFilter && entries.length > 1);
+    };
     // The widget's search over its templates (`templateFilter`), where there is more than one to search.
     const find = wrap.querySelector(".xbEditFind");
-    find.hidden = !(o.templateFilter && entries.length > 1);
+    drawAdders();
     find.querySelector("input").addEventListener("input", e => {
       const q = e.target.value.trim().toLowerCase();
       let shown = 0;
@@ -6585,6 +6600,103 @@
     });
     home.hidden = false;
     say("");
+
+    /** A layer added at run time drawn again from its service after an edit, as the map's own are refreshed. */
+    const refreshAdded = async r => {
+      try {
+        const b = await Dash.api(`${r.url}/query`, { f: "json", where: "1=1", outFields: "*", returnGeometry: "true", outSR: "3857", resultRecordCount: "2000" });
+        const fs = ESRI_JSON.readFeatures(b, { dataProjection: "EPSG:3857", featureProjection: "EPSG:3857" });
+        r.drawn.features.clear();
+        r.drawn.features.addFeatures(fs);
+      } catch { /* left as it was */ }
+    };
+    if (o.runtime && !attrMode) document.addEventListener("xb:layer-added", e => {
+      const l = e.detail;
+      if (!wrap.isConnected || !l || !l.url || !l.info || !l.layer || ready.some(r => r.drawn === l)) return;
+      const caps = X.editCapabilities(l.info);
+      const type = { esriGeometryPoint: "Point", esriGeometryPolyline: "LineString", esriGeometryPolygon: "Polygon" }[l.info.geometryType] || null;
+      const title = l.op.title || l.info.name || "";
+      const r = { use: null, url: l.url, info: l.info, title, drawn: l, type, templates: X.editTemplates(l.info, title), oidField: l.info.objectIdField || "objectid",
+        add: caps.add && !!type, update: caps.update, attributes: true, geometry: caps.geometry && !!type, delete: caps.delete,
+        fields: X.editableFields(l.info, [], []), layout: null, form: null };
+      if (!r.add && !r.update && !r.delete) return;
+      ready.push(r);
+      if (r.add) { adders.push(r); drawAdders(); }
+      if (r.update || r.delete) { pickable.push(r); wrap.querySelector(".xbEditPickPart").hidden = false; }
+      say(t("{0} can be edited here too.", iso(title)));
+    });
+    // ---- the records other widgets select (step 52): what attribute mode edits, and what batch editing edits together
+    const selPart = wrap.querySelector(".xbEditSelPart");
+    const watchSel = attrMode || o.batch;
+    const readersOf = new Map(ready.map(r => [r, new Set(r.use ? X.useReaders(state.model, r.use) : [])]));
+    let selTurn = 0;
+    const numId = v => (/^-?\d+$/.test(String(v)) ? Number(v) : v);
+    const readSel = async () => {
+      const out = [];
+      for (const r of pickable) {
+        const ids = new Set();
+        for (const rid of readersOf.get(r) || []) {
+          const sel = Dash.state.selections[rid];
+          if (!sel) continue;
+          if (Array.isArray(sel.objectIds)) sel.objectIds.forEach(v => ids.add(String(v)));
+          else if (typeof sel.where === "string" && sel.where.trim()) {
+            try { const b = await Dash.api(`${r.url}/query`, { f: "json", where: sel.where, returnIdsOnly: true }); (b.objectIds || []).forEach(v => ids.add(String(v))); } catch { /* left out */ }
+          }
+        }
+        if (!ids.size) continue;
+        // Named by the layer's display field, and only those still there: a deleted record is not offered.
+        const list = [...ids].slice(0, 500);
+        const df = r.info.displayField || "";
+        let rows = [];
+        try {
+          const b = await Dash.api(`${r.url}/query`, { f: "json", objectIds: list.slice(0, 200).join(","), outFields: [r.oidField, df].filter(Boolean).join(","), returnGeometry: "false" });
+          rows = (b.features || []).map(f => f.attributes || {});
+        } catch { rows = list.map(id => ({ [r.oidField]: id })); }
+        const there = new Set(rows.map(a => recordId(a, r.oidField)));
+        const kept = list.filter(id => list.length > 200 || there.has(id));
+        if (kept.length) out.push({ r, ids: kept, names: new Map(rows.map(a => [recordId(a, r.oidField), df ? valueOf(a, df) : null])) });
+      }
+      return out;
+    };
+    const drawSel = async () => {
+      if (!watchSel) return;
+      const mine = ++selTurn;
+      const got = await readSel();
+      if (mine !== selTurn) return;
+      const total = got.reduce((n, g) => n + g.ids.length, 0);
+      selPart.hidden = !attrMode && !total;
+      selPart.querySelector(".xbEditSelHint").textContent = total ? tn(total === 1 ? "One record is selected." : "{0} records are selected.", total)
+        : t("Select records in a table, a list or Feature Info to edit them here.");
+      selPart.querySelector(".xbEditSel").innerHTML = got.map(g => {
+        const ri = ready.indexOf(g.r);
+        const batch = o.batch && g.ids.length > 1 && g.r.update && g.r.attributes
+          ? `<li class="xbEditSelBatch"><button type="button" data-ed="batch" data-r="${ri}">${h(tn("Edit these {0} records of {1}", g.ids.length, g.r.title))}</button></li>` : "";
+        return batch + g.ids.slice(0, 50).map(id => {
+          const n = g.names.get(id);
+          const label = n === null || n === undefined || n === "" ? t("Record {0}", id) : String(n);
+          return `<li><button type="button" data-ed="selone" data-r="${ri}" data-oid="${h(id)}"><span translate="no" dir="auto">${h(label)}</span>${got.length > 1 ? ` <span class="xbHint" translate="no">${h(g.r.title)}</span>` : ""}</button></li>`;
+        }).join("");
+      }).join("");
+    };
+    if (watchSel) {
+      window.addEventListener("graticula-selection", e => {
+        if (!wrap.isConnected) return;
+        if ([...readersOf.values()].some(set => set.has(e.detail && e.detail.sourceId))) drawSel();
+      });
+      drawSel();
+    }
+    /** A record by its id, opened as one chosen on the map is. */
+    const openById = async (r, oid, button) => {
+      say(t("Loading…"));
+      try {
+        const b = await Dash.api(`${r.url}/query`, { f: "json", objectIds: String(oid), outFields: "*", returnGeometry: "true", outSR: "3857" });
+        const f = (b.features || [])[0];
+        if (!f) { say(t("That record is no longer there.")); drawSel(); return; }
+        let g = null;
+        try { g = f.geometry ? ESRI_JSON.readGeometry(f.geometry, { dataProjection: "EPSG:3857", featureProjection: "EPSG:3857" }) : null; } catch { g = null; }
+        open(r, f.attributes || {}, g || new ol.geom.Point([0, 0]), false, numId(oid), button);
+      } catch (err) { say(t("The record could not be read: {0}", err.message || "")); }
+    };
 
     // ---- what is being drawn or changed, over the map's own layers
     const ink = "#1565d8";
@@ -6602,18 +6714,28 @@
     opts.innerHTML = [o.snapSelf && !o.snapSelf.fixed ? optBox("self", "Snap to the feature's own points", snapSelf) : "",
       o.snapFeatures && !o.snapFeatures.fixed ? optBox("features", "Snap to the map's other features", snapFeatures) : "",
       o.tip ? optBox("tip", "Show the measurement while drawing", tipOn) : ""].join("");
+    // The layers snapped to (`defaultSnapLayers`, step 52): where the widget names some, only those are snapped to at
+    // first, and each of the map's layers is a switch unless the settings are fixed.
+    const snapOn = new Set(o.snapLayers || []);
+    const snapNamed = snapOn.size > 0;
+    if (o.snapFeatures && snapNamed && !o.snapFeatures.fixed) {
+      const named = [...ctx.layers.entries()].filter(([, l]) => l.layer && (l.source || l.features) && !l.added);
+      if (named.length) opts.innerHTML += `<fieldset class="xbEditSnapLayers"><legend>${h(t("Layers to snap to"))}</legend>${named.map(([id, l]) =>
+        `<label class="xbEditOpt"><input type="checkbox" data-snaplayer="${h(id)}"${snapOn.has(String(id)) ? " checked" : ""}> <bdi translate="no">${h(l.op.title || id)}</bdi></label>`).join("")}</fieldset>`;
+    }
     opts.hidden = !opts.innerHTML;
     const refreshSnap = () => {
       for (const s of snaps) ctx.map.removeInteraction(s);
       snaps = [];
       if (!draw && !modify) return;
       const add = it => { ctx.map.addInteraction(it); snaps.push(it); };
-      if (snapFeatures) for (const l of ctx.layers.values()) if (l.layer && l.layer.getVisible() && (l.source || l.features)) add(new ol.interaction.Snap({ source: l.source || l.features, pixelTolerance: 10 }));
+      if (snapFeatures) for (const [id, l] of ctx.layers.entries()) if (l.layer && l.layer.getVisible() && (l.source || l.features) && (!snapNamed || snapOn.has(String(id)))) add(new ol.interaction.Snap({ source: l.source || l.features, pixelTolerance: 10 }));
       if (snapSelf && modify) add(new ol.interaction.Snap({ source: sketch, pixelTolerance: 10 }));
       if (snapSelf && draw && sketchFeature) add(new ol.interaction.Snap({ features: new ol.Collection([sketchFeature]), pixelTolerance: 10 }));
     };
     opts.addEventListener("change", e => {
       const k = e.target.dataset.opt;
+      if (e.target.dataset.snaplayer) { if (e.target.checked) snapOn.add(e.target.dataset.snaplayer); else snapOn.delete(e.target.dataset.snaplayer); refreshSnap(); return; }
       if (k === "self") snapSelf = e.target.checked; else if (k === "features") snapFeatures = e.target.checked;
       else if (k === "tip") { tipOn = e.target.checked; if (!tipOn) tipEl.hidden = true; }
       refreshSnap();
@@ -6796,35 +6918,30 @@
       current = null;
       return back;
     };
-    const open = (r, attrs, geometry, isNew, oid, button, tpl = null) => {
-      current = { r, attrs, isNew, oid, moved: false, from: button, tpl, queued: [] };
+    const open = (r, attrs, geometry, isNew, oid, button, tpl = null, batch = null) => {
+      current = { r, attrs, isNew, oid, moved: false, from: button, tpl, queued: [], batch };
       sketch.clear();
       const shape = new ol.Feature(geometry.clone());
-      sketch.addFeature(shape);
+      if (!batch && !attrMode) sketch.addFeature(shape);
       current.shape = shape;
-      const canShape = isNew || (r.update && r.geometry);
-      if (canShape) {
-        modify = new ol.interaction.Modify({ source: sketch });
-        modify.on("modifyend", () => { if (current) { current.moved = true; markVertex(); formNow(); say(t("The shape is changed. Save to keep it.")); } });
-        ctx.map.addInteraction(modify);
-        ctx.claimed = true;
-        refreshSnap();
-      }
-      // One point at a time by the keys, for a line or an area (step 30).
-      vat = null; vmarks.clear();
+      const canShape = !batch && (isNew || (r.update && r.geometry));
+      current.canShape = canShape;
+      // A new feature's points are shown at once; a chosen one's where the widget says (`initialReshapeMode`), else it
+      // is moved whole by dragging until Reshape is pressed (step 52).
+      if (canShape) shapeMode(isNew || o.reshape);
+      wrap.querySelector('[data-ed="reshape"]').hidden = !canShape || geometry.getType() === "Point";
       const vbox = wrap.querySelector(".xbEditVertex");
-      vbox.hidden = !canShape || !["LineString", "Polygon"].includes(geometry.getType());
+      if (!canShape) vbox.hidden = true;
       vbox.querySelector(".xbEditVertexSays").textContent = t("Choose a point of the shape with Previous point and Next point, pan the map to where it goes, and move it.");
       vbox.querySelector('[data-ed="vmove"]').disabled = true;
-      title.textContent = isNew ? t("New feature of {0}", iso(r.title)) : t("A feature of {0}", iso(r.title));
+      title.textContent = batch ? tn("{0} records of {1}", batch.length, iso(r.title)) : isNew ? t("New feature of {0}", iso(r.title)) : t("A feature of {0}", iso(r.title));
       // Which one it is, by the layer's display field, so the reader can tell before they change or delete it.
       const named = wrap.querySelector(".xbEditName");
-      const shown = isNew ? (tpl && !tpl.plain ? tpl.name : null) : valueOf(attrs, r.info.displayField || "");
+      const shown = batch ? null : isNew ? (tpl && !tpl.plain ? tpl.name : null) : valueOf(attrs, r.info.displayField || "");
       named.textContent = shown === null || shown === undefined || shown === "" ? "" : String(shown);
       named.hidden = !named.textContent;
       const shapeHint = wrap.querySelector(".xbEditShape");
-      shapeHint.textContent = canShape ? t("Drag the shape's points on the map to change it.") : "";
-      shapeHint.hidden = !canShape;
+      if (!canShape) { shapeHint.textContent = ""; shapeHint.hidden = true; }
       wrap.querySelector(".xbEditMove").hidden = !canShape;
       const fixed = !isNew && !(r.update && r.attributes);
       current.fixed = fixed;
@@ -6851,8 +6968,11 @@
         : x.type === "text" ? `<div class="xbEditText" data-key="${h(x.key)}"${x.markdown ? " data-md" : ""} translate="no"></div>`
         : `<details class="xbEditGroup" data-key="${h(x.key)}"${x.collapsed ? "" : " open"}><summary><bdi translate="no">${h(x.label || t("Group"))}</bdi></summary>`
           + `${x.hint ? `<p class="xbHint" translate="no"><bdi>${h(x.hint)}</bdi></p>` : ""}${x.children.map(item).join("")}</details>`);
-      fieldsBox.innerHTML = (r.layout ? r.layout.map(item).join("") : r.fields.map((f, i) => fieldHtml(f, i)).join(""))
-        || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`;
+      fieldsBox.innerHTML = ((r.layout ? r.layout.map(item).join("") : r.fields.map((f, i) => fieldHtml(f, i)).join(""))
+        || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`);
+      // Batch editing: a field left empty keeps each record's own value.
+      if (batch) fieldsBox.insertAdjacentHTML("afterbegin", `<p class="xbHint xbEditBatchHint">${h(t("A field left empty keeps each record's own value."))}</p>`);
+      wrap.querySelector(`#${uid}-q`).textContent = batch ? tn("Delete these {0} records? This cannot be undone.", batch.length) : t("Delete this feature? This cannot be undone.");
       // Set here rather than written in the markup: a field that cannot be changed is still read, and a list is shut.
       for (const el of fieldsBox.querySelectorAll("[data-ro]")) {
         if (el.tagName === "SELECT") el.disabled = true; else el.readOnly = true;
@@ -6863,10 +6983,32 @@
       home.hidden = true; drawBox.hidden = true; form.hidden = false;
       current.visible = null;
       formNow();
-      attachments();
-      related();
-      say(isNew ? t("Fill in the new feature, then choose Save.") : "");
+      if (batch) { attBox.hidden = true; relBox.hidden = true; } else { attachments(); related(); }
+      say(isNew ? t("Fill in the new feature, then choose Save.") : batch ? t("Fill in what all of them should have, then choose Save.") : "");
       title.focus();
+    };
+    /** The shape moved whole by dragging, or its points shown to drag one by one (step 52). */
+    const shapeMode = reshape => {
+      if (!current || !current.canShape) return;
+      if (modify) { ctx.map.removeInteraction(modify); modify = null; }
+      current.reshaping = reshape;
+      if (reshape) {
+        modify = new ol.interaction.Modify({ source: sketch });
+        modify.on("modifyend", () => { if (current) { current.moved = true; markVertex(); formNow(); say(t("The shape is changed. Save to keep it.")); } });
+      } else {
+        modify = new ol.interaction.Translate({ features: new ol.Collection([current.shape]) });
+        modify.on("translateend", () => { if (current) { current.moved = true; formNow(); say(t("The shape is moved. Save to keep it.")); } });
+      }
+      ctx.map.addInteraction(modify);
+      ctx.claimed = true;
+      refreshSnap();
+      const g = current.shape.getGeometry();
+      wrap.querySelector('[data-ed="reshape"]').setAttribute("aria-pressed", String(reshape));
+      // One point at a time by the keys, for a line or an area (step 30), while its points are shown.
+      vat = null; vmarks.clear();
+      wrap.querySelector(".xbEditVertex").hidden = !reshape || !["LineString", "Polygon"].includes(g.getType());
+      const hint = wrap.querySelector(".xbEditShape");
+      if (hint) { hint.textContent = reshape ? t("Drag the shape's points on the map to change it.") : t("Drag the shape on the map to move it, or choose Reshape to move its points."); hint.hidden = false; }
     };
     // ---- the shape's points by the keys
     const vertices = () => {
@@ -6956,6 +7098,85 @@
       attBox.querySelector('[data-ed="attadd"]').focus();
     });
     const relBox = form.querySelector(".xbEditRel");
+    const relCtx = new Map();
+    /** A related record added, changed or deleted, in a small form inside its relationship (step 52). */
+    const relAct = async b => {
+      const c = current, k = relCtx.get(Number(b.dataset.ri));
+      if (!k) return;
+      const li = b.closest("li");
+      // Its relationship is open while its records are acted on.
+      if (k.d) k.d.open = true;
+      const oidF = k.table.objectIdField || "objectid";
+      if (b.dataset.rel === "del") {
+        if (li.querySelector(".xbEditAttSure")) return;
+        const q = document.createElement("span");
+        q.className = "xbEditAttSure";
+        q.innerHTML = `<span>${h(t("Delete this related record? This cannot be undone."))}</span> <button type="button" class="xbEditYes" data-rel="yes" data-ri="${b.dataset.ri}" data-oid="${h(b.dataset.oid)}">${h(t("Delete it"))}</button><button type="button" data-rel="no" data-ri="${b.dataset.ri}">${h(t("Keep it"))}</button>`;
+        li.appendChild(q);
+        q.querySelector('[data-rel="no"]').focus();
+        return;
+      }
+      if (b.dataset.rel === "no") { const del = li.querySelector('[data-rel="del"]'); li.querySelector(".xbEditAttSure")?.remove(); del?.focus(); return; }
+      if (b.dataset.rel === "yes") {
+        try {
+          const answer = await Dash.api(`${k.tableUrl}/applyEdits`, { f: "json", deletes: String(b.dataset.oid) }, { method: "POST" });
+          const res = ((answer || {}).deleteResults || [])[0];
+          if (!res || res.success === false) throw new Error(((res || {}).error || {}).description || "");
+          await related();
+          say(t("The related record is deleted."));
+          relBox.querySelectorAll("details")[Number(b.dataset.ri)]?.querySelector("summary")?.focus();
+        } catch (err) { say(t("Not deleted."), err.message || ""); }
+        return;
+      }
+      if (b.dataset.rel === "cancel") { const f = b.closest(".xbEditRelForm"); const from = f && f.xbFrom; f?.remove(); from?.focus(); return; }
+      if (b.dataset.rel === "save") {
+        const f = b.closest(".xbEditRelForm");
+        const fields = f.xbFields, rec = f.xbRec;
+        const vals = {};
+        let first = null;
+        fields.forEach((fd, i) => {
+          const el = f.querySelector(`[data-rf="${i}"]`), err = f.querySelector(`[data-rfe="${i}"]`);
+          const got = X.readFieldValue(fd, el.value, document.documentElement.lang);
+          if (got.error) { err.textContent = t(got.error, ...got.args.map(a => Number(a).toLocaleString(lang))); err.hidden = false; el.setAttribute("aria-invalid", "true"); first = first || el; return; }
+          err.hidden = true; el.removeAttribute("aria-invalid");
+          const was = rec ? valueOf(rec, fd.name) : null;
+          if (rec ? got.value !== (was ?? null) : got.value !== null) vals[fd.name] = got.value;
+        });
+        if (first) { say(t("Not saved. Correct the fields that say what is wrong.")); first.focus(); return; }
+        if (rec && !Object.keys(vals).length) { say(t("Nothing has changed.")); return; }
+        const edit = rec ? { updates: JSON.stringify([{ attributes: { [oidF]: numId(recordId(rec, oidF)), ...vals } }]) }
+          : { adds: JSON.stringify([{ attributes: { ...vals, [k.fk]: k.pkv } }]) };
+        try {
+          const answer = await Dash.api(`${k.tableUrl}/applyEdits`, { f: "json", ...edit }, { method: "POST" });
+          const res = ((answer || {})[rec ? "updateResults" : "addResults"] || [])[0];
+          if (!res || res.success === false) throw new Error(((res || {}).error || {}).description || "");
+          await related();
+          say(rec ? t("The related record is saved.") : t("The related record is added."));
+          relBox.querySelectorAll("details")[Number(b.dataset.ri)]?.querySelector("summary")?.focus();
+        } catch (err) { say(t("Not saved."), err.message || ""); }
+        return;
+      }
+      // Add or change: the table's editable fields, but the key that links it.
+      if (c.r !== undefined) relBox.querySelector(".xbEditRelForm")?.remove();
+      const fields = X.editableFields(k.table, [], []).filter(fd => String(fd.name).toLowerCase() !== String(k.fk || "").toLowerCase());
+      const rec = b.dataset.rel === "chg" ? ((k.recs.find(x => recordId(x.attributes, oidF) === b.dataset.oid) || {}).attributes || null) : null;
+      const f = document.createElement("div");
+      f.className = "xbEditRelForm";
+      f.setAttribute("role", "group");
+      const rid = `${uid}-rf${b.dataset.ri}`;
+      f.setAttribute("aria-labelledby", `${rid}-h`);
+      f.innerHTML = `<h5 class="xbEditH4" id="${rid}-h" tabindex="-1">${h(rec ? t("Change a related record") : t("New related record"))}</h5>` + fields.map((fd, i) => {
+        const v = rec ? X.fieldText(fd, valueOf(rec, fd.name)) : X.fieldText(fd, fd.initial);
+        const id = `${rid}-${i}`;
+        const control = fd.kind === "coded" ? `<select id="${id}" data-rf="${i}"><option value="">${h(t("No value"))}</option>${fd.codes.map(cd => `<option value="${h(String(cd.code))}"${String(cd.code) === v ? " selected" : ""} translate="no">${h(cd.name)}</option>`).join("")}</select>`
+          : fd.type === "date" ? `<input type="date" id="${id}" data-rf="${i}" value="${h(v)}">`
+          : `<input type="text" id="${id}" data-rf="${i}" value="${h(v)}"${fd.type === "text" ? ' dir="auto"' : ' inputmode="decimal"'}>`;
+        return `<div class="xbEditField"><label for="${id}"><bdi translate="no">${h(fd.alias)}</bdi>${fd.required ? ` <span class="xbEditReq">${h(t("Required"))}</span>` : ""}</label>${control}<p class="xbFieldError" data-rfe="${i}" hidden></p></div>`;
+      }).join("") + `<p class="xbEditActs"><button type="button" data-rel="save" data-ri="${b.dataset.ri}">${h(t("Save"))}</button><button type="button" data-rel="cancel" data-ri="${b.dataset.ri}">${h(t("Cancel"))}</button></p>`;
+      f.xbFields = fields; f.xbRec = rec; f.xbFrom = b;
+      li.after(f);
+      f.querySelector("h5").focus();
+    };
     const related = async () => {
       const c = current;
       const rels = c && !c.isNew && o.related && Array.isArray(c.r.info.relationships) ? c.r.info.relationships.filter(x => x && x.id !== undefined) : [];
@@ -6974,11 +7195,24 @@
           const recs = ((((body || {}).relatedRecordGroups || [])[0] || {}).relatedRecords) || [];
           d.querySelector(".xbEditRelN").textContent = `(${recs.length.toLocaleString(lang)})`;
           const df = table && table.displayField;
-          d.querySelector(".xbEditRelList").innerHTML = recs.length ? recs.slice(0, 50).map(x => {
+          // Added to, changed and deleted where the related table lets this reader (step 52), the new record linked by the
+          // relationship's key.
+          const caps = X.editCapabilities(table || {});
+          const layerId = String(c.r.info.id ?? String(c.r.url).replace(/\/+$/, "").split("/").pop());
+          const back = (Array.isArray(table && table.relationships) ? table.relationships : []).find(x => x && String(x.relatedTableId) === layerId);
+          const fk = back && back.keyField, pkv = rel.keyField ? valueOf(c.attrs, rel.keyField) : null;
+          const ri = rels.indexOf(rel);
+          relCtx.set(ri, { tableUrl, table: table || {}, fk, pkv, recs, d, caps, title: rel.name || t("Related records") });
+          const oidF = (table && table.objectIdField) || "objectid";
+          d.querySelector(".xbEditRelList").innerHTML = (recs.length ? recs.slice(0, 50).map(x => {
             const a = x.attributes || {};
             const label = df && a[df] != null && a[df] !== "" ? a[df] : Object.entries(a).filter(([k, v]) => v != null && v !== "" && !/^(objectid|globalid|parentglobalid)$/i.test(k)).slice(0, 2).map(([, v]) => v).join(" · ");
-            return `<li translate="no" dir="auto">${h(String(label || "—"))}</li>`;
-          }).join("") : `<li class="xbHint">${h(t("None."))}</li>`;
+            const id = recordId(a, oidF);
+            const acts = !c.fixed && id ? (caps.update ? ` <button type="button" class="xbEditRelBtn" data-rel="chg" data-ri="${ri}" data-oid="${h(id)}">${h(t("Change"))}</button>` : "")
+              + (caps.delete ? ` <button type="button" class="xbEditRelBtn" data-rel="del" data-ri="${ri}" data-oid="${h(id)}">${h(t("Delete"))}</button>` : "") : "";
+            return `<li><span translate="no" dir="auto">${h(String(label || "—"))}</span>${acts}</li>`;
+          }).join("") : `<li class="xbHint">${h(t("None."))}</li>`)
+            + (!c.fixed && caps.add && fk && pkv !== null && pkv !== undefined && pkv !== "" ? `<li><button type="button" class="xbEditRelBtn" data-rel="add" data-ri="${ri}">${h(t("Add a related record"))}</button></li>` : "");
         } catch (err) {
           if (current !== c) return;
           d.querySelector(".xbEditRelList").innerHTML = `<li class="xbHint">${h(t("The related records could not be read: {0}", err.message || ""))}</li>`;
@@ -7074,7 +7308,7 @@
         const s = byName.get(f.name);
         // A field the form hides is not read, and one it makes required is, while it is shown.
         if (s && !s.visible) return;
-        const got = X.readFieldValue(s ? { ...f, required: !!s.required } : f, el.value, document.documentElement.lang);
+        const got = X.readFieldValue(current.batch ? { ...f, required: false } : s ? { ...f, required: !!s.required } : f, el.value, document.documentElement.lang);
         const hint = el.dataset.hint || "";
         if (got.error) {
           err.textContent = t(got.error, ...got.args.map(a => Number(a).toLocaleString(lang)));
@@ -7106,9 +7340,15 @@
     const settle = async (sentences, r0) => {
       const back = close();
       if (typeof Dash.refreshLayer === "function") await Dash.refreshLayer(r0.url); else await ctx.refilter();
+      if (r0.drawn && r0.drawn.added) await refreshAdded(r0);
+      drawSel();
       say(...[].concat(sentences));
       (back && back.isConnected && !back.closest("[hidden]") ? back : pick.closest("[hidden]") ? addList.querySelector("button") : pick)?.focus();
     };
+    form.addEventListener("keydown", e => {
+      const rf = e.target.closest(".xbEditRelForm");
+      if (rf && e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); rf.querySelector('[data-rel="save"]').click(); }
+    });
     form.addEventListener("submit", async e => {
       e.preventDefault();
       if (!current || saving) return;
@@ -7116,6 +7356,21 @@
       if (first) { say(t("Not saved. Correct the fields that say what is wrong.")); first.focus(); return; }
       const { r, isNew } = current;
       if (!isNew && !Object.keys(changed).length && !current.moved) { say(t("Nothing has changed.")); return; }
+      if (current.batch) {
+        const ids = current.batch;
+        saving = true;
+        say(t("Saving…"));
+        try {
+          const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true",
+            updates: JSON.stringify(ids.map(id => ({ attributes: { [r.oidField]: numId(id), ...changed } }))) }, { method: "POST" });
+          const results = (answer || {}).updateResults || [];
+          const bad = results.filter(x => !x || x.success === false);
+          if (!results.length || bad.length) { say(t("Not saved."), ((bad[0] || {}).error || {}).description || ""); return; }
+          await settle(tn("{0} records are saved.", results.length), r);
+        } catch (err) { say(t("Not saved."), err.message || ""); }
+        finally { saving = false; }
+        return;
+      }
       // A template's attributes with no field on the form go with the new feature too.
       const extra = {};
       if (isNew && current.tpl) {
@@ -7145,14 +7400,15 @@
     });
     const remove = async () => {
       if (!current || saving) return;
-      const { r, oid } = current;
+      const { r, oid, batch } = current;
       saving = true;
       say(t("Deleting…"));
       try {
-        const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", deletes: String(oid) }, { method: "POST" });
-        const result = ((answer || {}).deleteResults || [])[0];
+        const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", deletes: batch ? batch.join(",") : String(oid) }, { method: "POST" });
+        const results = (answer || {}).deleteResults || [];
+        const result = batch ? (results.length === batch.length && results.every(x => x && x.success !== false) ? results[0] : results.find(x => !x || x.success === false) || null) : results[0];
         if (!result || result.success === false) { sure.hidden = true; say(t("Not deleted."), ((result || {}).error || {}).description || ""); wrap.querySelector(".xbEditDel").focus(); return; }
-        await settle(t("The feature is deleted."), r);
+        await settle(batch ? tn("{0} records are deleted.", batch.length) : t("The feature is deleted."), r);
       } catch (err) {
         sure.hidden = true;
         say(t("Not deleted."), err.message || "");
@@ -7253,7 +7509,16 @@
         const back = close();
         say(was.isNew ? t("Nothing was added.") : first || was.moved || Object.keys(changed).length ? t("Your changes are not saved.") : t("Nothing has changed."));
         (back && back.isConnected ? back : pick)?.focus();
-      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); say(t("Delete this feature? This cannot be undone.")); says.classList.add("xbSr"); }
+      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); say(wrap.querySelector(`#${uid}-q`).textContent); says.classList.add("xbSr"); }
+      else if (act === "reshape" && current) { shapeMode(!current.reshaping); say(current.reshaping ? t("The shape's points are shown: drag one to move it.") : t("Drag the shape to move it.")); }
+      else if (act === "selone") openById(ready[Number(b.dataset.r)], b.dataset.oid, b);
+      else if (act === "batch") {
+        const r = ready[Number(b.dataset.r)];
+        const g = (await readSel()).find(x => x.r === r);
+        if (!g || g.ids.length < 2) { drawSel(); return; }
+        open(r, {}, new ol.geom.Point([0, 0]), false, null, b, null, g.ids);
+      }
+      else if (b.dataset.rel !== undefined && current) relAct(b);
       else if (act === "no") { sure.hidden = true; say(""); wrap.querySelector(".xbEditDel").focus(); }
       else if (act === "yes") remove();
     });

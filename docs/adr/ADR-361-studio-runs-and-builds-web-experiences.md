@@ -479,9 +479,9 @@ read in §4, and grows as each widget is built.
     where it lists none — whichever `layerHonorMode` it names, as the web map's form is not read on this page
     *(INFERRED (ll); the web map's form is read since §5.35 step 9)*; never the object id, the global id, editor tracking or the shape's length and area. A field is
     typed by its kind — text, whole number, number, date, or a list for a coded domain — and a wrong value is refused
-    at its field, with a range domain and a text length kept. Attribute mode (`editMode: "ATTRIBUTE"`), which edits
+    at its field, with a range domain and a text length kept. ~~Attribute mode (`editMode: "ATTRIBUTE"`), which edits
     the records other widgets select without a map, is drawn as a box *(INFERRED (mm))* — none of the six surveyed
-    uses it. The builder lists the map's layers to add, and for each one its four choices. **Not done:** snapping
+    uses it.~~ *(Built in §5.35 step 52.)* The builder lists the map's layers to add, and for each one its four choices. **Not done:** snapping
     (`featureSnapping`, `selfSnapping`, `defaultSnapLayers`, `snapSettingMode`), related records, attachments,
     templates and their filter, grouped fields shown as groups — no surveyed widget has one, and an entry with
     `children` is read as its fields in its place *(INFERRED (nn))* — ~~the
@@ -1559,13 +1559,14 @@ read in §4, and grows as each widget is built.
       endpoints, already there for ArcGIS clients, are what is called.
     - *Related records* (`relatedRecords`, true in 576 of 746): a feature's records in each of its layer's
       relationships are listed under it, read by `queryRelatedRecords`.
-    **Not done:** attribute-only mode (`editMode: ATTRIBUTE`, 107), which picks a feature from a table or list rather
+    **Not done:** ~~attribute-only mode (`editMode: ATTRIBUTE`, 107), which picks a feature from a table or list rather
     than the map; adding, changing or removing a related record (the list is read-only); batch editing (`batchEditing`
-    true in 138), copy and paste (50), split (22) and merge (2), which need the server's geometry operations wired to
-    the widget; grid snapping (24) and segment labels (6), for the same reason as Draw's grid; editing other readers'
+    true in 138)~~ *(step 52)*, copy and paste (50), split (22) and merge (2), which need the server's geometry operations wired to
+    the widget; grid snapping (24) and segment labels (6), for the same reason as Draw's grid; ~~editing other readers'
     changes as they arrive (`liveDataEditing`, 39); opening a chosen feature with its shape ready to reshape
     (`initialReshapeMode`, 69) — a chosen feature is reshaped at once here, so nothing is missing but the setting —
-    and the snapping layers chosen one by one (`defaultSnapLayers`).
+    and the snapping layers chosen one by one (`defaultSnapLayers`)~~ *(step 52; `liveDataEditing` was misread here,
+    see (ffffff))*.
 
     **Step 31, built 2026-12-22 — a Directions' preset stops, barriers, way of routing, suggestions and print.** Of the
     survey's 341 Directions widgets:
@@ -2118,6 +2119,49 @@ read in §4, and grows as each widget is built.
     records, and none of them is read as one. A text's dynamic content, which most readers of outputs are, is not
     built for any data source.
 
+    **Step 52, built 2026-12-24 — Edit with no map, several records at once, related records, the reshape mode and
+    the layers snapped to.** Portal's developer guide for the Edit widget was read for it.
+
+    - *Attribute mode* (`editMode: ATTRIBUTE`, 107 of 764). The guide: *"a feature must be selected in the other widget
+      for its data to appear in the Edit widget"*. The widget has no map. It lists the records selected in the tables,
+      lists and Feature Infos that read its layers, by the layer's display field, and opens one to change or delete. A
+      selection made by a Select widget reaches it through those readers. It is the map's edit tool on a map of its own
+      that is never shown, as the Select with no map of step 51 is. A record opens only when it is chosen in the list,
+      not when it is selected elsewhere, so a reader picking rows in a table keeps the focus there.
+    - *Batch editing* (`batchEditing`, true in 138). Where several records of one layer are selected, *Edit these N
+      records* opens one form for all of them. A field left empty keeps each record's own value, and nothing is
+      required. Save updates every record and Delete deletes every one, after a question that names how many. With a
+      map, the records selected elsewhere are listed under the map's tools in the same way. The guide's limit of 500 is
+      kept.
+    - *Related records.* Where the related table lets the reader, each related record has *Change* and *Delete*, and
+      each relationship has *Add a related record*. A small form with the table's editable fields opens under the
+      record; a new record is linked by the relationship's key. The guide does not say whether Portal's removing a
+      related record deletes it or only unlinks it. Here it is *Delete*, and it is named so.
+    - *`initialReshapeMode`* (true in 69 of 584, false in 515). A chosen feature is first moved whole by dragging, and
+      *Reshape* shows its points to drag one by one. Where the setting is true its points are shown at once. A new
+      feature's points are always shown.
+    - *`defaultSnapLayers`* (named in 54 of 676). Where the widget names layers, snapping to the map's features snaps
+      to those layers only, and under the snapping switch each of the map's layers is a switch of its own, unless the
+      settings are prescriptive.
+    - *`liveDataEditing`* (true in 37). The guide does not name it; its *Runtime data editing* — editing layers added
+      at run time with Add Data — is the setting it matches. A layer Add Data brings from a service joins the
+      widget's layers to add to and choose from, as far as the reader's rights allow. Its features are read again
+      from the service after each edit.
+
+    INFERRED (ffffff): `liveDataEditing` is Portal's *Runtime data editing*, the one Edit setting of the guide that has
+    no other key, and it is not editing other readers' changes as they arrive, as the step 30 entry read it.
+    INFERRED (gggggg): `initialReshapeMode` false is a chosen feature moved whole first, and true its points shown at
+    once, because the guide's *Display vertices while editing* is the behaviour it switches and 515 of 584 widgets
+    write false.
+    INFERRED (hhhhhh): in attribute mode a record selected in another widget is listed and not opened by itself, because
+    opening it would take the focus from the table the reader is selecting in.
+    INFERRED (iiiiii): deleting a related record deletes it, rather than unlinking it, because a record unlinked from a
+    form's repeat has no parent left to be found by, and the button says *Delete*.
+    INFERRED (jjjjjj): in a batch form nothing is required and an empty field is left as each record has it, because a
+    required field would force one value on every record when the reader meant to change another.
+
+    **Not done:** copy and paste, split and merge, which are step 53.
+
     **UX review 23, 2026-12-23, over steps 41–48.** Four reviewers covered pages and the page as a whole, windows and
     sections, the widget controller and cards, and scrolling pages, grids and accordions. Steps 41 to 46 came back
     to be reworked and 47 and 48 were accepted. What was changed:
@@ -2541,6 +2585,8 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (ffffff) to (jjjjjj) (§5.35 step 52: `liveDataEditing` as runtime data editing, the reshape mode, a selected
+  record listed rather than opened, a related record deleted, a batch form requiring nothing).
 - INFERRED (aaaaaa) to (eeeeee) (§5.35 step 51: run-time layers in a Select with no map, an output empty until its
   producer runs, what an output holds, a Select with no map ignoring other filters, a Filter reaching an output).
 - INFERRED (ttttt) to (zzzzz) (§5.35 step 50: the ceiling of 10,000 records, a pop-up for a layer not on the map,

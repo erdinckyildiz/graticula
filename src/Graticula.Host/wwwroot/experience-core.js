@@ -2539,7 +2539,7 @@
    * write is read as Portal's new widget writes it: adding and changing on, deleting off (INFERRED (kk)). A field a
    * group holds is listed in the group's place; one marked `editable: false` is shown and cannot be changed.
    */
-  function editOptions(widget) {
+  function editOptions(widget, model = null) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const flag = (v, d) => (typeof v === "boolean" ? v : d);
     const flat = (list, out = []) => {
@@ -2568,7 +2568,15 @@
       description: typeof c.description === "string" ? c.description : "", noData: typeof c.noDataMessage === "string" ? c.noDataMessage : "",
       snapSelf: offer("selfSnapping", "defaultSelfEnabled"), snapFeatures: offer("featureSnapping", "defaultFeatureEnabled"),
       tip: c.tooltip === true ? { on: c.defaultTooltipEnabled === true, fixed: false } : null,
-      templateFilter: c.templateFilter === true, related: c.relatedRecords === true };
+      templateFilter: c.templateFilter === true, related: c.relatedRecords === true,
+      // Step 52: several selected records edited together (`batchEditing`, true in 138 of 184); layers Add Data brings
+      // in, edited too (`liveDataEditing`, true in 37 of 621: Portal's *Runtime data editing*, INFERRED (ffffff)); a
+      // chosen feature's points shown to reshape at once (`initialReshapeMode`, true in 69 of 584), else moved whole
+      // first (INFERRED (gggggg)); and the layers snapped to (`defaultSnapLayers`, named in 54 of 676), by the map's
+      // layer ids.
+      batch: c.batchEditing === true, runtime: c.liveDataEditing === true, reshape: c.initialReshapeMode === true,
+      snapLayers: model ? (Array.isArray(c.defaultSnapLayers) ? c.defaultSnapLayers : []).filter(x => typeof x === "string")
+        .map(id => opLayerOf(model, { dataSourceId: id, mainDataSourceId: id })).filter(Boolean).map(String) : [] };
   }
 
   /**
