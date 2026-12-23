@@ -3590,6 +3590,10 @@
       // (INFERRED (oooooo)); and whether the drawings are listed among the map's layers (`layerListMode`, `show` in 180
       // of 535).
       segments: offer("segmentLabelEnabled", "defaultSegmentLabelEnabled"),
+      // Step 55: a grid to draw on and snap to (`gridEnabled`, 279 of 372), and guides straight on from the last side
+      // and at right angles to it (`geometryGuidesEnabled`, 292 of 372).
+      grid: offer("gridEnabled", "defaultGridEnabled"),
+      guides: offer("geometryGuidesEnabled", "defaultGeometryGuidesEnabled"),
       snapLayers: model ? (Array.isArray(d.defaultSnappingLayers) ? d.defaultSnappingLayers : []).filter(x => typeof x === "string" && !/jimu-draw/.test(x))
         .map(id => opLayerOf(model, { dataSourceId: id, mainDataSourceId: id })).filter(Boolean).map(String) : [],
       listed: c.layerListMode === "show",
@@ -3617,6 +3621,35 @@
       out.push({ a, b, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] });
     }
     return out;
+  }
+
+  /**
+   * A grid's step for a map at `resolution` map units a pixel (§5.35 step 55): 1, 2 or 5 times a power of ten, the
+   * smallest at least `minPixels` apart on the screen.
+   */
+  function gridStep(resolution, minPixels = 32) {
+    if (!(resolution > 0)) return 0;
+    const want = resolution * minPixels, p = Math.pow(10, Math.floor(Math.log10(want)));
+    return [1, 2, 5, 10].map(m => m * p).find(v => v >= want * (1 - 1e-9));
+  }
+
+  /**
+   * Where a guide takes the pointer (§5.35 step 55): the nearest point on a line through the last corner `last` —
+   * straight on from the side before it (`prev` to `last`), or at a right angle to that side — when the pointer `at`
+   * is within `tolerance` of it, as `{ at, from, dir }`; null where none is near or there is no side yet.
+   */
+  function guidePoint(prev, last, at, tolerance) {
+    if (!prev || !last || !at) return null;
+    const dx = last[0] - prev[0], dy = last[1] - prev[1], len = Math.hypot(dx, dy);
+    if (!(len > 0)) return null;
+    let best = null;
+    for (const dir of [[dx / len, dy / len], [-dy / len, dx / len]]) {
+      const t = (at[0] - last[0]) * dir[0] + (at[1] - last[1]) * dir[1];
+      const p = [last[0] + t * dir[0], last[1] + t * dir[1]];
+      const d = Math.hypot(at[0] - p[0], at[1] - p[1]);
+      if (d <= tolerance && (!best || d < best.d) && Math.abs(t) > tolerance) best = { at: p, from: last, dir, d };
+    }
+    return best && { at: best.at, from: best.from, dir: best.dir };
   }
 
   /**
@@ -5560,7 +5593,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

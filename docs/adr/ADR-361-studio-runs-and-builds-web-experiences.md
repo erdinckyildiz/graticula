@@ -1495,7 +1495,7 @@ read in §4, and grows as each widget is built.
     - *The builder* lists the five shapes and text for a new widget, as 978 do, offers freehand and text, and writes
       `arrangement`.
     **Not done:** ~~editing or moving a drawing once made, symbols beyond a colour (line width, fill, marker shape),
-    snapping,~~ the grid, ~~tooltips~~ and the other `drawOptions`, ~~import and export (`enableExport` 130,
+    snapping,~~ ~~the grid~~ *(step 55)*, ~~tooltips~~ and the other `drawOptions`, ~~import and export (`enableExport` 130,
     `enableImport` 82)~~, ~~`layerListMode`~~, 3D, and ~~the builder's own settings for units and decimals (it keeps what
     came)~~. *(Struck 2026-12-22: step 29; 2026-12-24: step 54.)*
     **INFERRED (eeee):** with no unit switched on, a length or an area is given in the metric unit its size suits and
@@ -1527,9 +1527,9 @@ read in §4, and grows as each widget is built.
       degrees with their kind, colour, width, fill, shape and words; *Add drawings from a file* reads a GeoJSON file
       of at most 5 MB — this one or another program's — each part of a multi-part geometry a drawing of its own, at
       most 1,000, and fits the map to them *(INFERRED (wwww))*.
-    **Not done:** the grid (`gridEnabled` 931) and geometry guides (`geometryGuidesEnabled` 949), ~~which are the 3D-era
+    **Not done:** ~~the grid (`gridEnabled` 931) and geometry guides (`geometryGuidesEnabled` 949), which are the 3D-era
     sketch aids of the ArcGIS Maps SDK and have no OpenLayers counterpart here~~ *(corrected 2026-12-24: that reason
-    was wrong — the SDK offers both on a 2D map, and what OpenLayers lacks is only a ready-made one; they are step 55)*;
+    was wrong — the SDK offers both on a 2D map, and what OpenLayers lacks is only a ready-made one; built in step 55)*;
     ~~the snapping layers chosen one by one (`defaultSnappingLayers`, a list in 153); segment labels
     (`segmentLabelEnabled`, 8); rotating and scaling a shape as a whole~~ *(step 54)*.
     **INFERRED (vvvv):** a widget that writes no `drawOptions` (1,152 of 2,229, written before those settings existed)
@@ -1572,6 +1572,25 @@ read in §4, and grows as each widget is built.
     the pointer's steps rather than sides the reader chose, and sixty labels cover what they label.
     INFERRED (qqqqqq): turning and sizing are buttons, by 15° and by a quarter, rather than Portal's handles, because
     a handle is for a pointer only; the steps are what a reader can count, and Undo takes each back.
+
+    **Step 55, built 2026-12-24 — the grid and geometry guides.** Offered in 279 and 292 of 372 widgets writing them;
+    on at first in 41 and 85.
+    - *Show a grid and snap to it.* While a shape is drawn or a drawing changed, a grid is drawn over the map in steps
+      of 1, 2 or 5 times a power of ten of the map's units, the smallest at least 32 pixels apart, every fifth line
+      darker. It is drawn again as the map moves and goes when the tool is put down. The pointer is taken to a crossing
+      within 10 pixels, or to the one line within 10 pixels *(INFERRED (rrrrrr))*.
+    - *Snap straight on and at right angles.* While a line or an area is drawn, the pointer is held to the line through
+      the last corner straight on from the side before it, or at a right angle to that side, when it comes within 10
+      pixels of one; the guide is drawn dashed while it holds *(INFERRED (ssssss))*.
+    - A feature or drawing snapped to wins over both: the grid and the guides move the pointer first, and snapping then
+      looks from there.
+    - *The builder* offers both, beside the other offers of step 54.
+    INFERRED (rrrrrr): the grid's steps are in the map's units — Web Mercator metres on most maps, which are not ground
+    metres away from the equator — because the grid is a drawing aid for straight and even shapes, not a measure; and
+    its spacing follows the zoom, as the SDK's grid does when it is left to scale itself.
+    INFERRED (ssssss): the guides are the two the SDK documents first — straight on and at right angles to the last
+    side — and not the parallels to other sides or to the map's features, which a reader would need to be shown before
+    they could use.
 
     **Step 30, built 2026-12-22 — what an Edit widget adds with, snaps to, and keeps beside a feature.** Of the
     survey's 791 Edit widgets:
@@ -2657,6 +2676,8 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (rrrrrr) and (ssssss) (§5.35 step 55: the grid in the map's units and spacing with the zoom, the two
+  guides).
 - INFERRED (oooooo) to (qqqqqq) (§5.35 step 54: the reader's drawings always snapped to, no labels on a freehand
   shape, turning and sizing by buttons).
 - INFERRED (kkkkkk) to (nnnnnn) (§5.35 step 53: the advanced tools' switches, where a paste goes, a split piece's

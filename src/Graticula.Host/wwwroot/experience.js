@@ -3285,7 +3285,9 @@
     // are not fixed by a `Prescriptive` widget; a file of drawings out and in.
     const opts = [o.snap && !o.snap.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="snap"${o.snap.on ? " checked" : ""}> ${h(t("Snap to the map's features and drawings"))}</label>` : "",
       o.tip && !o.tip.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="tip"${o.tip.on ? " checked" : ""}> ${h(t("Show the measurement while drawing"))}</label>` : "",
-      o.segments && !o.segments.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="seg"${o.segments.on ? " checked" : ""}> ${h(t("Show each segment's length"))}</label>` : ""].join("");
+      o.segments && !o.segments.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="seg"${o.segments.on ? " checked" : ""}> ${h(t("Show each segment's length"))}</label>` : "",
+      o.grid && !o.grid.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="grid"${o.grid.on ? " checked" : ""}> ${h(t("Show a grid and snap to it"))}</label>` : "",
+      o.guides && !o.guides.fixed ? `<label class="xbDrawOpt"><input type="checkbox" data-opt="guides"${o.guides.on ? " checked" : ""}> ${h(t("Snap straight on and at right angles"))}</label>` : ""].join("");
     const files = o.exporting || o.importing ? `<div class="xbDrawFile">${o.exporting ? `<button type="button" data-file="export" disabled>${h(t("Download the drawings (GeoJSON)"))}</button>` : ""}`
       + `${o.importing ? `<button type="button" data-file="import">${h(t("Add drawings from a file"))}</button><input type="file" id="${uid}-file" accept=".geojson,.json,application/geo+json" hidden>` : ""}</div>` : "";
     const wrap = document.createElement("div");
@@ -3361,6 +3363,18 @@
       text: new ol.style.Text({ text: segmentText(s.a, s.b), font: Math.max(10, o.label.size - 1) + "px " + FONT, fill: new ol.style.Fill({ color: o.label.colour }),
         stroke: new ol.style.Stroke({ color: o.label.halo, width: Math.max(2, o.label.haloSize * 2) }), overflow: true }) }));
     const segSketch = new ol.source.Vector();
+    // The grid and the guides (`gridEnabled`, `geometryGuidesEnabled`, §5.35 step 55). The grid is drawn only while a
+    // shape is drawn or changed, in steps of 1, 2 or 5 times a power of ten of the map's units, at least 32 pixels
+    // apart, every fifth line darker; the pointer is taken to a crossing, or to a line, within 10 pixels. A guide is a
+    // line through the last corner, straight on from the side before it or at a right angle to it, shown dashed while
+    // the pointer is held to it. A feature or drawing snapped to wins over both.
+    let gridOn = !!(o.grid && o.grid.on), guidesOn = !!(o.guides && o.guides.on), sketchGeom = null;
+    const gridSource = new ol.source.Vector(), guideSource = new ol.source.Vector();
+    const gridLayer = new ol.layer.Vector({ source: gridSource, zIndex: 55, visible: false,
+      style: f => new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get("major") ? "rgba(32,32,32,.38)" : "rgba(32,32,32,.16)", width: 1 }) }) });
+    const guideLayer = new ol.layer.Vector({ source: guideSource, zIndex: 64,
+      style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1a1a1a", width: 1.5, lineDash: [6, 4] }) }) });
+    let gridAt = 0;
     const fillOf = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
     // The drawing chosen to change, drawn with a white band and a dashed dark line round it (step 29).
     let chosen = null;
@@ -3404,6 +3418,53 @@
     ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: markStyle }));
     const segLayer = new ol.layer.Vector({ source: segSketch, zIndex: 63, declutter: true, style: f => segmentStyles(f.getGeometry()) });
     ctx.map.addLayer(segLayer);
+    ctx.map.addLayer(gridLayer); ctx.map.addLayer(guideLayer);
+    const drawGrid = () => {
+      gridSource.clear(); gridAt = 0;
+      const size = ctx.map.getSize(), view = ctx.map.getView();
+      if (!gridOn || (!draw && !changing) || !size) { gridLayer.setVisible(false); return; }
+      const step = X.gridStep(view.getResolution());
+      const ext = view.calculateExtent(size);
+      if (!step || (ext[2] - ext[0]) / step > 400 || (ext[3] - ext[1]) / step > 400) { gridLayer.setVisible(false); return; }
+      gridAt = step;
+      const lines = [];
+      for (let x = Math.floor(ext[0] / step) * step; x <= ext[2]; x += step)
+        lines.push(new ol.Feature({ geometry: new ol.geom.LineString([[x, ext[1]], [x, ext[3]]]), major: Math.round(x / step) % 5 === 0 }));
+      for (let y = Math.floor(ext[1] / step) * step; y <= ext[3]; y += step)
+        lines.push(new ol.Feature({ geometry: new ol.geom.LineString([[ext[0], y], [ext[2], y]]), major: Math.round(y / step) % 5 === 0 }));
+      gridSource.addFeatures(lines);
+      gridLayer.setVisible(true);
+    };
+    ctx.map.on("moveend", () => { if (gridOn && (draw || changing)) drawGrid(); });
+    // The corners a sketch has fixed so far: a line's without the pointer's, an area's without the pointer's and the
+    // closing one.
+    const fixedCorners = () => {
+      if (!sketchGeom) return [];
+      const c = sketchGeom.getCoordinates();
+      return sketchGeom.getType() === "Polygon" ? (c[0] || []).slice(0, -2) : sketchGeom.getType() === "LineString" ? c.slice(0, -1) : [];
+    };
+    const adjuster = new ol.interaction.Interaction({ handleEvent: e => {
+      if (!e.coordinate || !/^(pointermove|pointerdown|pointerup|pointerdrag|click|singleclick|dblclick)$/.test(e.type)) return true;
+      const res = ctx.map.getView().getResolution(), tol = 10 * res;
+      guideSource.clear();
+      let at = null;
+      if (guidesOn && draw) {
+        const corners = fixedCorners();
+        const g = corners.length >= 2 ? X.guidePoint(corners[corners.length - 2], corners[corners.length - 1], e.coordinate, tol) : null;
+        if (g) {
+          at = g.at;
+          const far = 4000 * res;
+          guideSource.addFeature(new ol.Feature(new ol.geom.LineString([[g.from[0] - g.dir[0] * far, g.from[1] - g.dir[1] * far], [g.from[0] + g.dir[0] * far, g.from[1] + g.dir[1] * far]])));
+        }
+      }
+      if (!at && gridOn && gridAt) {
+        const [x, y] = e.coordinate, gx = Math.round(x / gridAt) * gridAt, gy = Math.round(y / gridAt) * gridAt;
+        const nx = Math.abs(gx - x) <= tol, ny = Math.abs(gy - y) <= tol;
+        if (nx || ny) at = [nx ? gx : x, ny ? gy : y];
+      }
+      if (at) { e.coordinate = at; e.pixel = ctx.map.getPixelFromCoordinate(at); }
+      return true;
+    } });
     // The drawings listed among the map's layers (`layerListMode: show`, §5.35 step 54), under the widget's label, to
     // be hidden and shown there; the list draws itself again when a layer comes or goes.
     if (o.listed) {
@@ -3491,6 +3552,17 @@
         .map(([, l]) => (l.source && l.source !== true ? l.source : null) || l.features).filter(Boolean);
       for (const s of [source, ...theirs]) { const it = new ol.interaction.Snap({ source: s, pixelTolerance: 10 }); ctx.map.addInteraction(it); snaps.push(it); }
     };
+    // The grid and the guides follow a tool or Change being taken up and put down (step 55).
+    const refreshAids = () => {
+      ctx.map.removeInteraction(adjuster);
+      guideSource.clear();
+      if ((gridOn || guidesOn) && (draw || changing)) {
+        // Added after the snaps, so it is asked before them (a map asks its newest interaction first): the snaps then
+        // look from where the grid or a guide took the pointer, and a feature or drawing snapped to wins.
+        ctx.map.addInteraction(adjuster);
+      }
+      drawGrid();
+    };
     // The layers snapped to (`defaultSnappingLayers`, step 54): where the widget names some, only those at first, and
     // each of the map's layers a switch unless the settings are fixed. The reader's own drawings are always snapped to.
     const snapLayers = new Set(o.snapLayers || []);
@@ -3551,7 +3623,7 @@
       picker = mover = shaper = null; changing = false; chosen = null; before = null;
       if (pickRow.contains(document.activeElement)) change.focus();
       change.setAttribute("aria-pressed", "false"); pickRow.hidden = true;
-      source.changed(); refreshSnap();
+      source.changed(); refreshSnap(); refreshAids();
       setTimeout(() => { if (!draw && !changing) ctx.claimed = false; }, 400);
     };
     const startChange = () => {
@@ -3572,7 +3644,7 @@
       mover.on("translatestart", begin); mover.on("translateend", end);
       shaper.on("modifystart", begin); shaper.on("modifyend", end);
       for (const it of [picker, mover, shaper]) ctx.map.addInteraction(it);
-      refreshSnap();
+      refreshSnap(); refreshAids();
       const all = order();
       choose(all[all.length - 1], false);
       sayAll(t(coarse() ? "Tap a drawing to choose it, then drag it to move it or its corners to reshape it."
@@ -3582,7 +3654,7 @@
     };
     const stop = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw && !changing) ctx.claimed = false; }, 400); }
-      refreshSnap(); tipEl.hidden = true;
+      refreshSnap(); refreshAids(); tipEl.hidden = true;
       first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
       if (keys.contains(document.activeElement) || textRow.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
       keys.hidden = true; textRow.hidden = true; tool = null; unrefuse(); unSketch(); segSketch.clear();
@@ -3648,6 +3720,7 @@
       draw.on("drawstart", ev => {
         sketch = true; edits();
         const g = ev.feature.getGeometry();
+        sketchGeom = g;
         // Each segment's length while drawing, where the reader has them on (step 54).
         if (name !== "point" && name !== "text") {
           const seg = new ol.Feature(g);
@@ -3677,15 +3750,15 @@
           } else if (n < added) added = n;
         }));
       });
-      draw.on("drawabort", () => { unSketch(); segSketch.clear(); sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
+      draw.on("drawabort", () => { unSketch(); segSketch.clear(); guideSource.clear(); sketchGeom = null; sketch = false; added = 0; last = null; tipEl.hidden = true; edits(); });
       draw.on("drawend", ev => {
-        unSketch(); segSketch.clear(); sketch = false; added = 0; last = null; tipEl.hidden = true;
+        unSketch(); segSketch.clear(); guideSource.clear(); sketchGeom = null; sketch = false; added = 0; last = null; tipEl.hidden = true;
         const g = ev.feature.getGeometry();
         // A circle is kept as the polygon it looks like, so it is measured, and could be printed, as one.
         add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g, name);
       });
       ctx.map.addInteraction(draw);
-      refreshSnap();
+      refreshSnap(); refreshAids();
       ctx.claimed = true;
       keys.hidden = false;
       textRow.hidden = name !== "text";
@@ -3766,14 +3839,16 @@
     // The look chosen again changes the chosen drawing, as a step Undo takes back.
     wrap.addEventListener("change", e => {
       if (e.target.matches("[data-opt]")) {
-        if (e.target.dataset.opt === "snap") { snapOn = e.target.checked; refreshSnap(); }
+        if (e.target.dataset.opt === "snap") { snapOn = e.target.checked; refreshSnap(); refreshAids(); }
         else if (e.target.dataset.opt === "seg") { segOn = e.target.checked; source.changed(); segSketch.changed(); }
+        else if (e.target.dataset.opt === "grid") { gridOn = e.target.checked; refreshAids(); }
+        else if (e.target.dataset.opt === "guides") { guidesOn = e.target.checked; refreshAids(); }
         else { tipOn = e.target.checked; if (!tipOn) tipEl.hidden = true; }
         return;
       }
       if (e.target.dataset.snaplayer) {
         if (e.target.checked) snapLayers.add(e.target.dataset.snaplayer); else snapLayers.delete(e.target.dataset.snaplayer);
-        refreshSnap();
+        refreshSnap(); refreshAids();
         return;
       }
       if (!e.target.matches("[data-colour], [data-width], [data-fill], [data-shape]") || !changing || !chosen) return;

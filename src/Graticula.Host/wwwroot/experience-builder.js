@@ -2628,7 +2628,8 @@
             field(`xbSetDrPlaces-${k}`, label, `<input id="xbSetDrPlaces-${k}" type="number" min="0" max="10" step="1" inputmode="numeric" data-draw-places="${k}" value="${o2.decimals[k]}">`)).join("");
           const d = isObject(w2.config && w2.config.drawOptions) ? w2.config.drawOptions : {};
           const offers = [["featureToFeatureEnabled", "Offer snapping to the map's features"], ["tooltipEnabled", "Offer the measurement while drawing"],
-            ["segmentLabelEnabled", "Offer each segment's length"], ["enableExport", "Let readers download their drawings"], ["enableImport", "Let readers add drawings from a file"]]
+            ["segmentLabelEnabled", "Offer each segment's length"], ["gridEnabled", "Offer a grid to snap to"], ["geometryGuidesEnabled", "Offer guides straight on and at right angles"],
+            ["enableExport", "Let readers download their drawings"], ["enableImport", "Let readers add drawings from a file"]]
             .map(([k, label]) => `<label class="xbCheck"><input type="checkbox" data-draw-offer="${k}"${d[k] === true ? " checked" : ""}> ${h(t(label))}</label>`).join("");
           return `<p class="xbHint">${h(t("With no unit chosen, a length or an area is given in the metric unit its size suits, and a coordinate in decimal degrees. With more than one, the reader chooses."))}</p>`
             + units + places + `<fieldset class="xbWhen"><legend>${h(t("What readers are offered"))}</legend>${offers}</fieldset>`
@@ -3093,7 +3094,8 @@
       const d = isObject(w.config.drawOptions) ? { ...w.config.drawOptions } : {};
       d[box.dataset.drawOffer] = box.checked;
       // What is offered is on at first only where it was before; what is no longer offered is not on.
-      const first = { featureToFeatureEnabled: "defaultFeatureToFeatureEnabled", tooltipEnabled: "defaultTooltipEnabled", segmentLabelEnabled: "defaultSegmentLabelEnabled" }[box.dataset.drawOffer];
+      const first = { featureToFeatureEnabled: "defaultFeatureToFeatureEnabled", tooltipEnabled: "defaultTooltipEnabled", segmentLabelEnabled: "defaultSegmentLabelEnabled",
+        gridEnabled: "defaultGridEnabled", geometryGuidesEnabled: "defaultGeometryGuidesEnabled" }[box.dataset.drawOffer];
       if (first && !box.checked) d[first] = false;
       w.config.drawOptions = d;
       changed("");
