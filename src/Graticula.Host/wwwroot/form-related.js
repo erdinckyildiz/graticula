@@ -29,7 +29,7 @@ function wmrlMarkup(state, uid) {
   const id = `wmrl-${uid}`;
   return `<div class="editfield wmf-el wmrl" data-wmf-uid="${uid}" data-wmrl="${uid}" role="group" aria-labelledby="${id}-label">
     <span class="field" id="${id}-label">${wmEscape(label)}</span>
-    ${element.description ? `<p class="hint wmf-desc">${wmEscape(element.description)}</p>` : ""}
+    ${element.description ? `<p class="hint wmf-desc" translate="no" dir="auto">${wmEscape(element.description)}</p>` : ""}
     <p class="hint wmrl-says" id="${id}-says" role="status" aria-live="polite"></p>
     <ul class="wmrl-list" id="${id}-list"><li class="hint">The feature's related records are listed here when it is edited.</li></ul>
     <p class="hint wmrl-note">Related records are added and changed from their own layer or table.</p>

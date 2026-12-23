@@ -2018,7 +2018,7 @@ function scCaption(slide, at, count) {
   const title = slide.title.text || "Untitled slide";
   const description = slide.description && slide.description.text;
   box.innerHTML = `<div aria-hidden="true"><span class="where">Slide ${at + 1} of ${count}</span><strong>${scEscape(title)}</strong>${
-    description ? `<p>${scEscape(description)}</p>` : ""}</div><button type="button" class="tiny" id="captionStop">Stop</button>`;
+    description ? `<p translate="no" dir="auto">${scEscape(description)}</p>` : ""}</div><button type="button" class="tiny" id="captionStop">Stop</button>`;
   scSay(`Slide ${at + 1} of ${count}: ${title}.`);
 }
 

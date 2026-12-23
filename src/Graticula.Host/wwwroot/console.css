@@ -581,7 +581,12 @@ tr:last-child td { border-bottom: 0; }
   ArcGIS Server Manager's is. Only Server's three lists take it: a service's own page is sentences and settings, and at
   1920 its hints ran to 1,500 pixels a line; Studio's pages keep the width they were drawn at until each is looked at.
 */
-:root[data-surface="server"] main#app:has(> #view-services.on, > #view-sources.on, > #view-logs.on) { width: 100%; }
+:root[data-surface="server"] main#app:has(> #view-services.on, > #view-sources.on, > #view-logs.on) {
+  /* At 1920 the full 1720 put a row's Stop 1,050 pixels from its name (ux review of D-652). */
+  width: 100%; max-width: 1480px;
+}
+/* The lists' own prose keeps a reading measure on that width (ux review of D-652: the Logs lede ran to 178 characters). */
+:root[data-surface="server"] main#app :is(#view-services, #view-sources, #view-logs) :is(.lede, .hint) { max-inline-size: 72ch; }
 #services td:nth-child(n+3):not(.svcbody) { width: 1%; white-space: nowrap; }
 
 /*

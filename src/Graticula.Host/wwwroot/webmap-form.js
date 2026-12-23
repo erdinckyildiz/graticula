@@ -508,7 +508,7 @@ function wmfPreviewInner(layer, draft, k) {
   const host = document.createElement("div");
   host.innerHTML = `<div class="editform wmf-form wmf-pvform">
     ${form.title ? `<h4 class="wmf-title">${wmEscape(form.title)}</h4>` : ""}
-    ${form.description ? `<p class="hint">${wmEscape(form.description)}</p>` : ""}
+    ${form.description ? `<p class="hint" translate="no" dir="auto">${wmEscape(form.description)}</p>` : ""}
     <p class="hint wmf-reqnote" hidden>* required</p>
     ${wmfBodyMarkup(result, result.values)}
   </div>`;
@@ -1155,7 +1155,7 @@ function wmfElementMarkup(state, values) {
     const labelTag = forId ? `<label class="field" id="${wmEscape(id)}-label" for="${wmEscape(forId)}">` : `<span class="field" id="${wmEscape(id)}-label">`;
     return `<div class="editfield wmf-el" data-wmf-uid="${uid}" data-wmf-field="${wmEscape(field.name)}">
       ${labelTag}${wmEscape(element.label || field.alias || field.name)}<span class="wmf-req" aria-hidden="true" hidden> *</span><span class="wmf-calc lkind" hidden> calculated</span>${forId ? "</label>" : "</span>"}
-      ${element.description ? `<p class="hint wmf-desc" id="${wmEscape(id)}-desc">${wmEscape(element.description)}</p>` : ""}
+      ${element.description ? `<p class="hint wmf-desc" translate="no" dir="auto" id="${wmEscape(id)}-desc">${wmEscape(element.description)}</p>` : ""}
       ${wmfControlMarkup(element, field, values[field.name], input, element.description ? `${id}-desc ${id}-says` : `${id}-says`)}
       <p class="wmf-ro" hidden><svg class="wmf-lock" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor"></rect><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"></path></svg>Read-only</p>
       <p class="fieldsays" id="${wmEscape(id)}-says"></p>
@@ -1187,7 +1187,7 @@ function wmfBodyMarkup(evaluated, values) {
       const children = evaluated.elements.filter(s => s.key.startsWith(`${state.key}.`));
       top.push(`<details class="wmf-group wmf-el" data-wmf-uid="${wmfUid(state.element)}"${state.expanded ? " open" : ""}>
         <summary>${wmEscape(state.element.label || "Group")}</summary>
-        ${state.element.description ? `<p class="hint">${wmEscape(state.element.description)}</p>` : ""}
+        ${state.element.description ? `<p class="hint" translate="no" dir="auto">${wmEscape(state.element.description)}</p>` : ""}
         ${children.map(c => wmfElementMarkup(c, values)).join("")}
       </details>`);
     } else {
@@ -1435,7 +1435,7 @@ function wmfOpenEdit(key) {
       <button class="tiny" data-close aria-label="Close">&times;</button></div>
     <form class="editform wmf-form" data-editing="${wmEscape(key)}" data-wmf="1" novalidate>
       ${formInfo.title ? `<h3 class="wmf-title" tabindex="-1">${wmEscape(formInfo.title)}</h3>` : ""}
-      ${formInfo.description ? `<p class="hint">${wmEscape(formInfo.description)}</p>` : ""}
+      ${formInfo.description ? `<p class="hint" translate="no" dir="auto">${wmEscape(formInfo.description)}</p>` : ""}
       ${held.isNew ? `<p class="hint">${wmEscape(wmShapeSaid(held.geometry))}</p>` : ""}
       <p class="hint wmf-reqnote" hidden>* required</p>
       ${wmfBodyMarkup(opened, values)}

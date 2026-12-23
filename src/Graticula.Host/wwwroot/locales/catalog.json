@@ -19461,7 +19461,7 @@
 "console.js:41275"
 ],
 "Rename or delete…": [
-"console.css:5193"
+"console.css:5198"
 ],
 "Rename service": [
 "console.js:25726"
@@ -20607,7 +20607,7 @@
 "experience.js:9519"
 ],
 "Select all": [
-"console.css:6970",
+"console.css:6975",
 "form-multichoice.js:112",
 "index.html:2689"
 ],
@@ -21231,7 +21231,7 @@
 "experience.js:8823"
 ],
 "Show": [
-"console.css:7020",
+"console.css:7025",
 "console.js:24623",
 "console.js:35099"
 ],
@@ -22829,8 +22829,8 @@
 "form-info.js:47"
 ],
 "Switch to": [
-"console.css:6826",
-"console.css:7246"
+"console.css:6831",
+"console.css:7251"
 ],
 "Switching to the restored database": [
 "backups-restore.js:46"
@@ -31601,7 +31601,7 @@
 "console.js:31024"
 ],
 "item": [
-"console.css:7467"
+"console.css:7472"
 ],
 "item(s) in the recycle bin": [
 "console.js:13024"
@@ -31611,7 +31611,7 @@
 "forms/fill.js:2040"
 ],
 "items": [
-"console.css:7093"
+"console.css:7098"
 ],
 "item{0} shared here, read by the {1} {2} in this group.": [
 "console.js:875"
@@ -31866,15 +31866,15 @@
 "console.js:28050"
 ],
 "member": [
-"console.css:7466"
+"console.css:7471"
 ],
 "memberOf lists the groups a person is directly in.": [
 "console.js:2622"
 ],
 "members": [
-"console.css:7092",
-"console.css:7095",
-"console.css:7465"
+"console.css:7097",
+"console.css:7100",
+"console.css:7470"
 ],
 "members of other organizations": [
 "webmap.js:3868"
@@ -32348,8 +32348,8 @@
 "experience.js:6929"
 ],
 "owner": [
-"console.css:7091",
-"console.css:7463"
+"console.css:7096",
+"console.css:7468"
 ],
 "owner is": [
 "console.js:29215"
@@ -33335,7 +33335,7 @@
 "console.js:41236"
 ],
 "the map loads when a layer is shown": [
-"console.css:1315"
+"console.css:1320"
 ],
 "the map panel, so this is usually the panel being hidden or having no": [
 "console.js:4912"
@@ -34017,8 +34017,8 @@
 "console.js:11748"
 ],
 "you are": [
-"console.css:7094",
-"console.css:7464"
+"console.css:7099",
+"console.css:7469"
 ],
 "you are in": [
 "console.js:532"

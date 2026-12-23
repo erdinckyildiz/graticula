@@ -878,7 +878,7 @@ function drawGroupOverview(one) {
   // <b>One line that links, not two that repeat each other</b> (UX sweep 2026-10-19). The summary's empty state
   // already sends a manager to Settings; this one does only when the summary is there and that one is not.
   $("groupAbout").innerHTML = one.description
-    ? `<p class="lede">${h(one.description)}</p>`
+    ? `<p class="lede" translate="no" dir="auto">${h(one.description)}</p>`
     : one.mayManage
       ? `<p class="hint">No description yet${one.summary
           ? `. <a href="#/group/${encodeURIComponent(one.name)}/settings">Add one in Settings</a>.` : "."}</p>`
@@ -1440,7 +1440,7 @@ async function drawGroupAdd(one) {
             : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}</td>
           <td class="name" translate="no">${h(i.name)}
             <div class="rowmeta">${h(i.kind)}${i.description
-              ? ` · ${h(i.description)}` : ""} · ${num(i.layers)} layer${i.layers === 1 ? "" : "s"}
+              ? ` · <span translate="no" dir="auto">${h(i.description)}</span>` : ""} · ${num(i.layers)} layer${i.layers === 1 ? "" : "s"}
               ${here ? `· <b>already in ${h(one.name)}</b>` : ""}</div></td>
           <td>${pill(i.sharing)}</td>
           <td class="val">${day(i.updated)}</td>
@@ -1773,7 +1773,7 @@ function drawServiceAccounts(focus) {
       return `
       <tr${open ? ' class="on"' : ""}>
         <td class="name" translate="no"><b>${h(a.name)}</b>
-          <div class="rowmeta">${a.description ? `${h(a.description)} · ` : ""}made ${day(a.created)}</div></td>
+          <div class="rowmeta">${a.description ? `<span translate="no" dir="auto">${h(a.description)}</span> · ` : ""}made ${day(a.created)}</div></td>
         <td class="val" data-l="User type and role"><span>${h(userTypeDisplay(a.userType))} · ${h(role)}</span></td>
         <td class="val" data-l="Live keys and secrets"><span>${h(saLive(a))}</span></td>
         <td class="val" data-l="State"><span>${a.disabled ? "Turned off: its keys and secrets are refused" : "On"}</span></td>
@@ -3469,10 +3469,10 @@ function pagerFor(id, total) {
 
   return `<div class="pager">
     <button class="tiny ghost" data-page="${h(id)}" data-page-to="${at - 1}"
-      ${at === 0 ? "disabled" : ""} title="Previous ${PAGE_SIZE}">&larr;</button>
+      ${at === 0 ? "disabled" : ""} title="Previous ${PAGE_SIZE}" aria-label="Previous ${PAGE_SIZE}"><span aria-hidden="true">&larr;</span></button>
     <span class="val">${num(first)}&ndash;${num(upto)} of ${num(total)}</span>
     <button class="tiny ghost" data-page="${h(id)}" data-page-to="${at + 1}"
-      ${at === last ? "disabled" : ""} title="Next ${PAGE_SIZE}">&rarr;</button>
+      ${at === last ? "disabled" : ""} title="Next ${PAGE_SIZE}" aria-label="Next ${PAGE_SIZE}"><span aria-hidden="true">&rarr;</span></button>
   </div>`;
 }
 
@@ -6154,7 +6154,7 @@ function drawMyContentList() {
               <div class="svctitle"><a href="#/service/${
                 i.name.split("/").map(encodeURIComponent).join("/")}" title="${h(i.name)}">${h(titleOfItem(i))}</a>
                 <span class="svctype type">${h(itemTypeName(i.kind))}</span></div>
-              ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
+              ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
               <div class="svcmeta">${facts}</div>
             </td>
             <td class="acts">${rowMenu(i, {
@@ -7520,7 +7520,7 @@ function drawMapAbout(editing = false) {
     <p>${map.snippet ? h(map.snippet) : `<span class="hint">No summary yet. A line on what the map shows makes it easier to find.</span>`}</p>
     ${(map.tags || []).length ? `<p class="tagline">${map.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
-    ${map.description ? `<div class="mapdescription">${h(map.description).replace(/\n/g, "<br>")}</div>`
+    ${map.description ? `<div class="mapdescription" translate="no" dir="auto">${h(map.description).replace(/\n/g, "<br>")}</div>`
       : `<p class="hint">No description yet.<span class="widewords"> What the map is for, where its data comes from and how current it is.</span></p>`}
     ${map.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(map.licenseInfo)}</p></details>` : ""}
     ${map.manages ? `<button type="button" class="tiny ghost" id="mapEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
@@ -7864,7 +7864,7 @@ function mapRow(i) {
     <td class="name" translate="no">
       <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}">${h(i.name)}</a>
         <span class="svctype type">Web map</span></div>
-      ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
+      ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
       <div class="svcmeta">${facts}</div>
     </td>
     <td class="acts">${rowMenu(i, {
@@ -10656,7 +10656,7 @@ function describedAs(item) {
   const categories = itemCategoriesLine(item, "");
 
   return item.description
-    ? `<p class="lede">${h(item.description)}</p>${credits}${terms}${tags}${edit}${categories}`
+    ? `<p class="lede" translate="no" dir="auto">${h(item.description)}</p>${credits}${terms}${tags}${edit}${categories}`
     : item.manages === false
       ? `<p class="hint">No description.</p>${terms}${tags}${categories}`
       : `<p class="hint">No description yet.<span class="widewords"> A few words on what this is and where it came from make it
@@ -16736,10 +16736,10 @@ function memberPager(total) {
   const last = Math.max(0, Math.ceil(total / MEMBERS_PAGE) - 1);
   return `<div class="pager">
     <button class="tiny ghost" data-page="members" data-page-to="${at - 1}" ${at === 0 ? "disabled" : ""}
-      title="Previous ${MEMBERS_PAGE}">&larr;</button>
+      title="Previous ${MEMBERS_PAGE}" aria-label="Previous ${MEMBERS_PAGE}"><span aria-hidden="true">&larr;</span></button>
     <span class="val">${num(Math.min(total, at * MEMBERS_PAGE + 1))}&ndash;${num(Math.min(total, (at + 1) * MEMBERS_PAGE))} of ${num(total)}</span>
     <button class="tiny ghost" data-page="members" data-page-to="${at + 1}" ${at >= last ? "disabled" : ""}
-      title="Next ${MEMBERS_PAGE}">&rarr;</button>
+      title="Next ${MEMBERS_PAGE}" aria-label="Next ${MEMBERS_PAGE}"><span aria-hidden="true">&rarr;</span></button>
   </div>`;
 }
 
@@ -18888,7 +18888,7 @@ async function loadServices() {
         <td class="svcbody">
           <div class="svctitle"><a class="name" translate="no" href="${page}">${h(r.name)}</a>
             <span class="svctype dup">${h(typeOf(r))}</span></div>
-          ${r.description ? `<p class="svcdesc">${h(r.description)}</p>` : ""}
+          ${r.description ? `<p class="svcdesc" translate="no" dir="auto">${h(r.description)}</p>` : ""}
           <div class="svcmeta">${facts}</div>
           ${deleteWhy}
           ${theirs ? mayEnterSystem()
@@ -36282,7 +36282,7 @@ function docRow(i) {
     <td class="name" translate="no">
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">${h(DOC_KINDS[d.kind] || d.type || "Document")}</span></div>
-      ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
+      ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
       <div class="svcmeta">${facts}</div>
     </td>
     <td class="acts"><details class="menu">
@@ -36664,7 +36664,7 @@ function drawDocAbout(editing = false) {
       : "No summary yet. A line on what the file is makes it easier to find."}</span>`}</p>
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
-    ${doc.description ? `<div class="mapdescription">${h(doc.description).replace(/\n/g, "<br>")}</div>`
+    ${doc.description ? `<div class="mapdescription" translate="no" dir="auto">${h(doc.description).replace(/\n/g, "<br>")}</div>`
       : !doc.manages ? `<p class="hint">No description.</p>`
       : `<p class="hint">No description yet.<span class="widewords"> ${doc.link ? "What it is, who runs it and what it is for."
         : doc.kind === "webscene" ? "What the scene is for, which layers it draws and where its data comes from."
@@ -45682,7 +45682,7 @@ function toolboxRow(i) {
     <td class="name" translate="no">
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">Python toolbox</span></div>
-      <p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>
+      <p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>
       <div class="svcmeta">${facts}</div>
     </td>
     <td class="acts"></td>
@@ -45893,7 +45893,7 @@ async function showToolbox(name) {
     ${t.tools.map(tool => `
       <section class="tbtool" aria-labelledby="tbh_${h(tool.name)}">
         <h3 id="tbh_${h(tool.name)}">${h(tool.label || tool.name)}</h3>
-        ${tool.description ? `<p class="hint">${h(tool.description)}</p>` : ""}
+        ${tool.description ? `<p class="hint" translate="no" dir="auto">${h(tool.description)}</p>` : ""}
         ${tool.parameters.filter(p => p.direction === "Input").map(p => field(tool, p)).join("")}
         ${tool.parameters.filter(p => p.direction === "Output").map(p => output(tool, p)).join("")}
         <div class="row"><button type="button" class="primary" data-tb-run="${h(tool.name)}">Run</button>

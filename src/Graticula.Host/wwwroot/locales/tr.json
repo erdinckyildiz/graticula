@@ -8387,7 +8387,7 @@
 "Title — what the pop-up calls it": "Başlık — açılır pencerenin ona verdiği ad",
 "To": "Bitiş",
 "To change it later, make another group and move the shares to it.": "Sonra değiştirmek için başka bir grup oluşturup paylaşımları ona taşıyın.",
-"To delete it, unpublish its {0} first.": "Silmek için önce {0} yayımını kaldırın.",
+"To delete it, unpublish its {0} first.": "Silmek için önce yayımdan kaldırın: {0}.",
 "To make a": "Bir",
 "To restore, type the backup's name:": "Geri yüklemek için yedeğin adını yazın:",
 "To use another layer, disable tasks first.": "Başka bir katman kullanmak için önce görevleri devre dışı bırakın.",
