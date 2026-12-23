@@ -833,11 +833,243 @@
     host.className = "xbDash";
     frame.appendChild(host);
     Dash.drawInto(id, host);
+    if (X.DATA_ACTION_KINDS.has(kind)) dataActionsButton(id, widget, kind, frame);
     const c = widget.config || {};
     if (kind === "arcgis/arcgis-map" && c.isUseCustomMapState && c.initialMapState && c.initialMapState.extent) {
       whenMap(id).then(ok => { if (ok) Dash.fitMap(id, c.initialMapState.extent); });
     }
     return frame;
+  }
+
+  // --------------------------------------------------------------------------------------------- data actions
+
+  /**
+   * A table's, a list's or a Feature Info's Actions button (ADR-361 §5.35 step 49, format §5.33): what the reader can do
+   * with the records the widget has loaded, or with those selected in it, or with the one a Feature Info shows. Zoom to,
+   * Pan to and Show on map act on each map drawn here; Export writes the records as CSV, JSON or GeoJSON. Not while
+   * the experience is being built, where a click places and selects widgets.
+   */
+  const shownOnMap = new Map(); // `${widget}|${map}` → the layer Show on map added
+  let actionsMenu = null;
+
+  function closeActionsMenu(focusBack = true) {
+    if (!actionsMenu) return;
+    const { menu, button } = actionsMenu;
+    actionsMenu = null;
+    menu.remove();
+    button.setAttribute("aria-expanded", "false");
+    if (focusBack) button.focus();
+  }
+
+  function dataActionsButton(id, widget, kind, frame) {
+    if (EDITING()) return;
+    const acts = X.dataActionsOf(state.model, widget);
+    if (!acts) return;
+    const name = widget.label || t("this widget");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "xbDaButton";
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", tn("Actions for {0}", name));
+    button.title = t("Actions");
+    button.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+    frame.appendChild(button);
+    button.addEventListener("click", () => {
+      if (actionsMenu && actionsMenu.button === button) { closeActionsMenu(); return; }
+      closeActionsMenu(false);
+      openActionsMenu(id, widget, kind, acts, button);
+    });
+  }
+
+  /** The maps drawn here, by their labels, in the order they were drawn. */
+  const drawnMaps = () => [...Dash.state.maps.keys()].filter(mid => state.model.widgets[mid])
+    .map(mid => ({ id: mid, name: state.model.widgets[mid].label || t("Map") }));
+
+  function openActionsMenu(id, widget, kind, acts, button) {
+    const rec = Dash.recordsOf(id);
+    const menu = document.createElement("div");
+    menu.className = "xbDaMenu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", tn("Actions for {0}", widget.label || t("this widget")));
+    const idOf = a => String((a || {})[rec.idField] ?? Object.entries(a || {}).find(([k]) => k.toLowerCase() === String(rec.idField).toLowerCase())?.[1] ?? "");
+    const scopes = [];
+    if (rec && rec.rows.length) {
+      if (kind === "arcgis/feature-info") {
+        const row = rec.rows[rec.at || 0];
+        scopes.push({ label: t("This record"), ids: [idOf(row)] });
+      } else {
+        const all = rec.rows.map(idOf).filter(Boolean);
+        const picked = all.filter(x => rec.selected.has(x));
+        if (picked.length) scopes.push({ label: picked.length === 1 ? t("The record selected") : tn("The {0} selected", picked.length), ids: picked });
+        scopes.push({ label: all.length === 1 ? t("The record shown") : tn("All {0} shown", all.length), ids: all });
+      }
+    }
+    const maps = drawnMaps();
+    const items = [];
+    const item = (label, run) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.tabIndex = -1;
+      b.textContent = label;
+      b.addEventListener("click", () => { closeActionsMenu(); run(); });
+      items.push(b);
+      return b;
+    };
+    const group = label => {
+      const g = document.createElement("div");
+      g.setAttribute("role", "group");
+      g.setAttribute("aria-label", label);
+      const head = document.createElement("p");
+      head.className = "xbDaHead";
+      head.setAttribute("aria-hidden", "true");
+      head.textContent = label;
+      g.appendChild(head);
+      menu.appendChild(g);
+      return g;
+    };
+    for (const scope of scopes) {
+      const g = group(scope.label);
+      for (const m of maps) {
+        const on = maps.length > 1 ? ` (${m.name})` : "";
+        if (acts.zoomTo) g.appendChild(item(t("Zoom to") + on, () => runMapAction("zoom", rec, scope, m)));
+        if (acts.panTo) g.appendChild(item(t("Pan to") + on, () => runMapAction("pan", rec, scope, m)));
+        if (acts.showOnMap) g.appendChild(item(t("Show on map") + on, () => showRecords(id, rec, scope, m, acts.symbol)));
+      }
+      for (const f of acts.exports) g.appendChild(item(tn("Export to {0}", f), () => exportRecords(widget, rec, scope, f)));
+    }
+    const shown = maps.filter(m => shownOnMap.has(`${id}|${m.id}`));
+    if (shown.length) {
+      const g = group(t("On the map"));
+      for (const m of shown) g.appendChild(item(t("Clear from map") + (maps.length > 1 ? ` (${m.name})` : ""), () => clearShown(id, m)));
+    }
+    if (!items.length) {
+      const p = document.createElement("p");
+      p.className = "xbDaNone";
+      p.setAttribute("role", "none");
+      p.textContent = rec && rec.rows.length ? t("No action can be taken here.") : t("Nothing is loaded in this widget yet.");
+      menu.appendChild(p);
+      menu.removeAttribute("role");
+    }
+    $("xbApp").appendChild(menu);
+    // Under the button, and inside the window: above it where there is no room below, and from its end edge.
+    const r = button.getBoundingClientRect();
+    const rtl = getComputedStyle(button).direction === "rtl";
+    const w = menu.offsetWidth, hgt = menu.offsetHeight;
+    const top = r.bottom + 4 + hgt > innerHeight && r.top - 4 - hgt > 0 ? r.top - 4 - hgt : r.bottom + 4;
+    const left = rtl ? Math.min(innerWidth - w - 8, r.left) : Math.max(8, r.right - w);
+    menu.style.top = `${Math.max(8, top)}px`;
+    menu.style.left = `${Math.max(8, left)}px`;
+    button.setAttribute("aria-expanded", "true");
+    actionsMenu = { menu, button };
+    const focusAt = i => { if (items.length) items[(i + items.length) % items.length].focus(); };
+    menu.addEventListener("keydown", e => {
+      const at = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); focusAt(at + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); focusAt(at - 1); }
+      else if (e.key === "Home") { e.preventDefault(); focusAt(0); }
+      else if (e.key === "End") { e.preventDefault(); focusAt(items.length - 1); }
+      else if (e.key === "Escape") { e.preventDefault(); closeActionsMenu(); }
+      else if (e.key === "Tab") closeActionsMenu(false);
+    });
+    if (items.length) focusAt(0); else { menu.tabIndex = -1; menu.focus(); }
+  }
+
+  // A click outside the menu closes it, and so does a scroll or a resize that moves the button away from it.
+  document.addEventListener("pointerdown", e => {
+    if (actionsMenu && !actionsMenu.menu.contains(e.target) && !actionsMenu.button.contains(e.target)) closeActionsMenu(false);
+  }, true);
+  addEventListener("resize", () => closeActionsMenu(false));
+  addEventListener("scroll", e => { if (actionsMenu && !actionsMenu.menu.contains(e.target)) closeActionsMenu(false); }, true);
+
+  /** The records of a scope, with their shapes in WGS84 and every field, asked of the layer 500 at a time. */
+  async function scopeFeatures(rec, scope, geometry = true) {
+    const ids = scope.ids.filter(x => /^-?\d+$/.test(x));
+    const out = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const body = await Dash.api(`${rec.layer.url}/query`, { f: "json", objectIds: ids.slice(i, i + 500).join(","), outFields: "*",
+        returnGeometry: geometry ? "true" : "false", outSR: "4326" });
+      out.push(...((body && body.features) || []));
+    }
+    return out;
+  }
+
+  async function runMapAction(how, rec, scope, m) {
+    try {
+      const geometries = (await scopeFeatures(rec, scope)).map(f => f.geometry).filter(Boolean);
+      if (!geometries.length) { say(t("These records have no shape to show on the map."), true); return; }
+      const ctx = await Dash.state.maps.get(m.id);
+      if (!ctx) return;
+      ctx[how](geometries);
+      heard(how === "zoom" ? tn("Zoomed {0} to the records.", m.name) : tn("Moved {0} to the records.", m.name));
+    } catch (e) { say(tn("The records could not be read: {0}", e.message || e), true); }
+  }
+
+  /**
+   * Show on map: the records drawn on the map as a layer of their own, over the others, in the widget's own symbol
+   * where it chose one, until Clear from map takes them away. Done again, it replaces what it drew.
+   */
+  async function showRecords(id, rec, scope, m, symbol) {
+    try {
+      const features = await scopeFeatures(rec, scope);
+      const ctx = await Dash.state.maps.get(m.id);
+      if (!ctx) return;
+      const drawn = ctx.geometriesToExtent(features.map(f => f.geometry).filter(Boolean)).features;
+      if (!drawn.length) { say(t("These records have no shape to show on the map."), true); return; }
+      const geometryType = String((rec.layer.info && rec.layer.info.geometryType) || "");
+      const chosen = symbol && (/Polygon/.test(geometryType) ? symbol.polygon : /Polyline/.test(geometryType) ? symbol.line : symbol.point);
+      const look = Dash.rendererStyle(chosen ? { renderer: { type: "simple", symbol: chosen } } : null, "#00b7ff");
+      const key = `${id}|${m.id}`;
+      clearShown(id, m, true);
+      const layer = new ol.layer.Vector({ source: new ol.source.Vector({ features: drawn }), style: look.style, zIndex: 900 });
+      ctx.map.addLayer(layer);
+      shownOnMap.set(key, { ctx, layer });
+      heard(drawn.length === 1 ? tn("One record is shown on {0}.", m.name) : tn("{0} records are shown on {1}.", drawn.length, m.name));
+    } catch (e) { say(tn("The records could not be read: {0}", e.message || e), true); }
+  }
+
+  function clearShown(id, m, quiet = false) {
+    const key = `${id}|${m.id}`;
+    const held = shownOnMap.get(key);
+    if (!held) return;
+    held.ctx.map.removeLayer(held.layer);
+    shownOnMap.delete(key);
+    if (!quiet) heard(tn("The records were cleared from {0}.", m.name));
+  }
+
+  /** Export: the records as a file the browser saves, named after the widget. */
+  async function exportRecords(widget, rec, scope, format) {
+    try {
+      let text, type;
+      if (format === "GeoJSON") {
+        const parts = [];
+        const ids = scope.ids.filter(x => /^-?\d+$/.test(x));
+        for (let i = 0; i < ids.length; i += 500) {
+          const body = await Dash.api(`${rec.layer.url}/query`, { f: "geojson", objectIds: ids.slice(i, i + 500).join(","), outFields: "*", returnGeometry: "true", outSR: "4326" });
+          parts.push(...((body && body.features) || []));
+        }
+        text = JSON.stringify({ type: /FeatureCollection/.source, features: parts });
+        type = "application/geo+json";
+      } else {
+        const features = await scopeFeatures(rec, scope);
+        const fields = ((rec.layer.info && rec.layer.info.fields) || []).filter(f => f && f.name && f.type !== "esriFieldTypeGeometry");
+        if (format === "CSV") {
+          text = X.recordsCsv(fields, features);
+          type = "text/csv;charset=utf-8";
+        } else {
+          text = JSON.stringify({ geometryType: (rec.layer.info && rec.layer.info.geometryType) || undefined, spatialReference: { wkid: 4326 },
+            fields: fields.map(f => ({ name: f.name, type: f.type, alias: f.alias })), features });
+          type = "application/json";
+        }
+      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([text], { type }));
+      link.download = X.exportName(widget.label, format);
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+      heard(scope.ids.length === 1 ? tn("One record exported as {0}.", format) : tn("{0} records exported as {1}.", scope.ids.length, format));
+    } catch (e) { say(tn("The records could not be exported: {0}", e.message || e), true); }
   }
 
   /** A legend, layer list, bookmarks or search following a map drawn here: the map's own panel, once the map is. */

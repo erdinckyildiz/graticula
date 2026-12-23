@@ -1970,6 +1970,34 @@ read in §4, and grows as each widget is built.
     followed, and the widget's settings carry it instead. A box waiting for a map or a layer, or one that failed,
     has none: the Developer Edition is not the answer to either.
 
+    **Step 49, built 2026-12-23 — data actions on a table, a list and a Feature Info** (format §6.1). A reader of one
+    of these widgets has a menu button in its top corner — *Actions for* the widget's name — unless the widget says
+    `enableDataAction: false`. The menu offers each group of records the widget has: the records shown (*All 4
+    shown*), and the records selected in it where any are; a Feature Info offers *This record*. For each group it
+    offers *Zoom to*, *Pan to* and *Show on map* on every map drawn on the page, each named after its map where there
+    are several, and *Export to* CSV, JSON and GeoJSON. Once records are shown on a map, *Clear from map* takes them
+    off. An action `dataActions` turns off is not offered, and neither is exporting where the data source has
+    `disableExport` or a format `exportOptions.formats` leaves out. Records are asked of the layer by their ids, 500
+    at a time, with every field and their shapes in WGS84. A CSV has a byte order mark, CRLF line ends, dates as ISO
+    8601 times in UTC, and `x` and `y` columns for points; JSON is an Esri feature set; a file is named after the
+    widget. What each action did is said to a screen reader. The builder draws no button: a widget there is chosen,
+    not used.
+
+    INFERRED (ooooo): exporting is offered where nothing turns it off. Esri's documentation says data actions are on
+    by default and the format turns exporting off by `disableExport`, so an author who said nothing has it.
+    INFERRED (ppppp): the menu groups actions by the records they act on — selected, shown, or a Feature Info's one
+    record — rather than asking which records first. Esri's menu acts on what the widget holds at the time.
+    INFERRED (qqqqq): records shown on a map without the author's symbol are drawn in a light blue (`#00b7ff`), apart
+    from the map's own selection colour, and a widget's records replace those it showed before on that map.
+    INFERRED (rrrrr): a table or a list with data actions lets its rows be picked, as it does when it is the source of
+    a message, because an action on the selected records needs a way to select them.
+    INFERRED (sssss): the records shown are drawn over the map rather than added to it as a layer, whatever
+    `isOperationalLayer` says, because a layer would appear in the map's layer list and outlive the page's state.
+
+    Not done: `setFilter`, `dataStatistics`, `relatedData`, `viewInTable`, `addMarker`, `showPopup`, `addToTable` and
+    `locate`; export to an item in the portal; and data actions on a map, Map Layers, a chart, Query, Select, Near Me,
+    Add Data and My Location.
+
     **UX review 23, 2026-12-23, over steps 41–48.** Four reviewers covered pages and the page as a whole, windows and
     sections, the widget controller and cards, and scrolling pages, grids and accordions. Steps 41 to 46 came back
     to be reworked and 47 and 48 were accepted. What was changed:
@@ -2389,6 +2417,9 @@ is held at runtime on the server, and no migration.
   seconds and its pause for less motion, a `fixed` controller, and a flow layout's widths, heights and floating
   places), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written** (*"onaylıyorum"*),
   in answer to the v2.0.19 report, which listed each of the five by letter and what it decides.
+- INFERRED (ooooo) to (sssss) (§5.35 step 49: data actions — exporting on by default, the records' groups, the
+  colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
+  than added as a layer), for the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`

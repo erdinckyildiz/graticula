@@ -793,9 +793,33 @@ action as it came. A Query widget sends messages too (read 2026-12-22 from the 1
 times, with `zoomToFeature` 711, `flash` 442, `panTo` 288, `filter` 145 and `select data record action` 378. Studio reads
 the zooms, pans, flashes and `showOnMap` on maps (§5.35 step 10).
 
+### 6.1 Data actions
+
+A data action is what a reader does with a widget's records from the widget's own menu: zoom to them, show them on a
+map, export them. It is not a message — nothing in `messageConfigs` names it — and it is read from 9,306 public items
+(2026-12-23). Esri's documentation says data actions are enabled by default, and that they act on the selected
+records, the loaded records or the current record.
+
+- `enableDataAction`, on the widget rather than in its `config`, turns them off where it is `false`: on 8,446 of
+  21,954 maps, 3,735 of 5,592 lists, 2,167 of 3,411 Feature Infos, 455 of 5,425 tables, 3,877 of 11,390 Map Layers
+  and 2,674 of 6,075 charts. Where it is absent they are on.
+- `dataActions`, also on the widget, holds one entry per action, keyed by name: `showOnMap` (on 3,632 tables, 2,154
+  lists and 1,307 Feature Infos), `zoomToFeature`, `panTo`, `setFilter`, `dataStatistics`, `relatedData`,
+  `viewInTable`, `addMarker`, `showPopup`, `addToTable` and `locate`. `{ "enabled": false }` turns one off.
+  `showOnMap.config` carries `isUseCustomSymbol` and `symbolOption` (`pointSymbol`, `polylineSymbol`,
+  `polygonSymbol`, Esri JSON symbols) and `isOperationalLayer`.
+- A data source's `disableExport: true` (24 items) takes exporting away; `exportOptions.formats` narrows it to the
+  formats listed.
+
+Studio reads them on a table, a list and a Feature Info (ADR-361 §5.35 step 49): Zoom to, Pan to, Show on map — in
+the author's symbol where `isUseCustomSymbol` is set — and Export to CSV, JSON (an Esri feature set in WGS84) and
+GeoJSON, on the records shown and on the records selected. The records shown on a map are drawn over it, not added as
+an operational layer, whatever `isOperationalLayer` says. Every other action, and data actions on every other widget,
+are kept as they came and not offered.
+
 ## 7. Not yet read
 
-`dataActions`, `screenGroups` / `screens` (7 `SCREEN_GROUP` elements), `widgetsManifest`, a section's `transition`,
+`screenGroups` / `screens` (7 `SCREEN_GROUP` elements), `widgetsManifest`, a section's `transition`,
 `autoPlay` and `interval`, the `FLOW` layout, a grid's `style`, `expandable` and `paddingColor`, and an accordion's
 header colours and icons. Each is added here when the widget that needs it is
 built.

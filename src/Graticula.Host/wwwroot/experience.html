@@ -788,6 +788,28 @@
   body.xbDesigning .xbFlex_row > .xbCell { outline: 1px dashed var(--dark-400); outline-offset: 1px; }
   .xbAccHead > button[aria-disabled=true] { cursor: default; }
   .xbWidget { box-sizing: border-box; position: relative; overflow: hidden; }
+  /* Data actions of a table, a list or a feature info (ADR-361 §5.35 step 49): a corner button and its menu. */
+  .xbDaButton { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: 5; display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; border: 1px solid var(--dark-300, #bbb); border-radius: 4px; background: var(--white); color: var(--dark-800, #333); cursor: pointer; }
+  .xbDaButton svg { fill: currentColor; }
+  /* Room for the button: the table's count and the feature info's title end before it, and a list starts under it. */
+  .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 32px; padding-inline-end: 40px; box-sizing: border-box; }
+  .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 36px; }
+  @media (pointer: coarse) { .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 44px; padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 48px; } }
+  .xbDaButton:hover, .xbDaButton[aria-expanded="true"] { background: var(--light-300, #eee); }
+  .xbDaButton:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (pointer: coarse) { .xbDaButton { width: 44px; height: 44px; } }
+  .xbDaMenu { position: fixed; z-index: 60; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 420px); overflow: auto; padding: 4px;
+    background: var(--white); color: var(--dark-800, #222); border: 1px solid var(--dark-300, #bbb); border-radius: 4px; box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
+  .xbDaMenu [role=group] + [role=group] { border-block-start: 1px solid var(--light-400, #ddd); margin-block-start: 4px; padding-block-start: 4px; }
+  .xbDaHead { padding-block: 6px 2px; padding-inline: 10px; font-size: .75rem; font-weight: 600; color: var(--dark-600, #555); }
+  .xbDaMenu button { display: block; width: 100%; min-height: 36px; padding-block: 6px; padding-inline: 10px; border: 0; border-radius: 3px; background: none;
+    color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .xbDaMenu button:hover { background: var(--light-300, #eee); }
+  .xbDaMenu button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  @media (pointer: coarse) { .xbDaMenu button { min-height: 44px; } }
+  .xbDaNone { margin: 0; padding: 10px; color: var(--dark-600, #555); }
+  @media (forced-colors: active) { .xbDaButton, .xbDaMenu { border-color: CanvasText; } .xbDaMenu button:focus-visible { outline-color: Highlight; } }
   /* A column whose widgets are taller than its frame scrolls, rather than cutting off what is below (ADR-361 review 18). */
   .xbWidget:has(> .xbColumn) { overflow-y: auto; overflow-x: hidden; }
   .xbInner { width: 100%; height: 100%; }

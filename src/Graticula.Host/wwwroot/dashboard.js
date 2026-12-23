@@ -1885,6 +1885,7 @@
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const result = main.result;
+    keepResult(widget, result);
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const template = typeof widget.raw.text === "string" && widget.raw.text.trim() ? widget.raw.text
@@ -1941,12 +1942,31 @@
   }
   const wideWatch = new ResizeObserver(entries => { for (const entry of entries) markWide(entry.target); });
 
+  /**
+   * What a table, a list or a details widget last drew — its layer, records and id field — kept for an experience's data
+   * actions, which act on the records a widget has loaded (ADR-361 §5.35 step 49).
+   */
+  function keepResult(widget, result) {
+    const held = state.drawn.get(widget.id);
+    if (held) held.result = result;
+  }
+
+  /** A widget's last drawn records, the ids selected in it, and the one a details widget shows. */
+  function recordsOf(id) {
+    const held = state.drawn.get(id);
+    if (!held || !held.result || !held.result.layer) return null;
+    const r = held.result;
+    const at = held.widget && held.widget.type === "detailsWidget" ? Math.min(held.at || 0, Math.max(0, r.rows.length - 1)) : null;
+    return { layer: r.layer, idField: r.idField, rows: r.rows, features: r.features || [], selected: selectedIds(held.widget), at };
+  }
+
   DRAW.tableWidget = async (widget, body, plan) => {
     const got = await answers(widget, plan, { geometry: needsGeometry(widget) });
     const main = got.main || Object.values(got)[0];
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const result = main.result;
+    keepResult(widget, result);
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const columns = D.tableColumns(widget, (info && info.fields) || []);
@@ -2012,7 +2032,8 @@
     // A selection shared to it — an experience's Select widget (ADR-361 §5.20) — narrows it to the rows selected.
     const chosen = selectedIds(widget);
     const only = chosen.size ? main.result.rows.filter(r => chosen.has(String(valueOf(r, main.result.idField)))) : [];
-    const result = only.length ? { ...main.result, rows: only } : main.result;
+    const result = only.length ? { ...main.result, rows: only, features: (main.result.features || []).filter(f => chosen.has(String(valueOf(f.attributes || {}, main.result.idField)))) } : main.result;
+    keepResult(widget, result);
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const held = state.drawn.get(widget.id);
@@ -3535,7 +3556,7 @@
 
   const page = {
     state, api, render, say, layerFor, refreshLayer, otherWebMap, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable, displayValue,
-    embed, drawInto, drawPanel, fitMap, select, rendererStyle,
+    embed, drawInto, drawPanel, fitMap, select, rendererStyle, recordsOf,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;

@@ -4292,6 +4292,13 @@
         if (s && followed.has(JSON.stringify(s))) w.selectable = true;
       }
     }
+    // A table or a list with data actions lets its rows be picked: an action works on the records selected (ADR-361 §5.35
+    // step 49, INFERRED).
+    for (const w of widgets) {
+      if (w.type !== "tableWidget" && w.type !== "listWidget") continue;
+      const mw = model.widgets[w.id];
+      if (mw && dataActionsOf(model, mw)) w.selectable = true;
+    }
     // A Filter widget's layers, each a source that nothing draws, filtering every widget reading that layer (format §5.3).
     const filters = new Map();
     for (const [id, w] of Object.entries(model.widgets)) {
@@ -5162,6 +5169,90 @@
     };
   }
 
+  // ------------------------------------------------------------------------------------------------ data actions
+
+  /** The widgets whose Actions button runs data actions here (ADR-361 §5.35 step 49), of the twelve Portal offers them on. */
+  const DATA_ACTION_KINDS = new Set(["common/table", "common/list", "arcgis/feature-info"]);
+  /** The export formats this page writes, in Portal's names and order; Shapefile, FGDB, KML and an item are not written. */
+  const EXPORT_FORMATS = ["CSV", "JSON", "GeoJSON"];
+
+  /**
+   * The data source's own settings for a use: the source itself, or a web map's or service's child as the root keeps it
+   * in `childDataSourceJsons` (format §5.2).
+   */
+  function dataSourceSettings(model, use) {
+    const id = String((use && (use.mainDataSourceId || use.dataSourceId)) || "");
+    if (!id) return {};
+    const all = isObject(model.dataSources) ? model.dataSources : {};
+    if (isObject(all[id])) return all[id];
+    const rootId = (use && use.rootDataSourceId && all[use.rootDataSourceId]) ? use.rootDataSourceId
+      : Object.keys(all).filter(k => id.startsWith(k + "-")).sort((a, b) => b.length - a.length)[0];
+    const root = rootId ? all[rootId] : null;
+    const children = root && isObject(root.childDataSourceJsons) ? root.childDataSourceJsons : {};
+    const child = children[id] || children[id.slice(String(rootId).length + 1)];
+    return isObject(child) ? child : {};
+  }
+
+  /**
+   * The data actions a widget's Actions button offers, or null where it has none (format §5.33). Portal turns them on
+   * for a new widget, and `enableDataAction: false` turns the button off (8,446 maps, 3,735 lists and 455 tables of the
+   * public survey say so). A widget's `dataActions` keeps each action's settings, and `{ enabled: false }` takes one
+   * away. Export is the data source's: `disableExport` takes it away and `exportOptions.formats` names the formats.
+   * Answers `{ zoomTo, panTo, showOnMap, symbol, exports: [format] }`.
+   */
+  function dataActionsOf(model, widget) {
+    if (!isObject(widget) || !DATA_ACTION_KINDS.has(kindOf(widget.uri)) || widget.enableDataAction === false) return null;
+    const c = isObject(widget.config) ? widget.config : {};
+    const set = isObject(widget.dataActions) ? widget.dataActions : isObject(c.dataActions) ? c.dataActions : {};
+    const on = name => !(isObject(set[name]) && set[name].enabled === false);
+    const show = isObject(set.showOnMap) && isObject(set.showOnMap.config) ? set.showOnMap.config : {};
+    const option = show.isUseCustomSymbol && isObject(show.symbolOption) ? show.symbolOption : null;
+    const source = dataSourceSettings(model, useOf(widget));
+    const named = isObject(source.exportOptions) && Array.isArray(source.exportOptions.formats)
+      ? source.exportOptions.formats.map(f => String(f).toLowerCase()) : null;
+    const exports = source.disableExport === true ? [] : EXPORT_FORMATS.filter(f => !named || named.includes(f.toLowerCase()));
+    const out = {
+      zoomTo: on("zoomToFeature"), panTo: on("panTo"), showOnMap: on("showOnMap"),
+      symbol: option ? { point: option.pointSymbol || null, line: option.polylineSymbol || null, polygon: option.polygonSymbol || null } : null,
+      exports,
+    };
+    return out.zoomTo || out.panTo || out.showOnMap || out.exports.length ? out : null;
+  }
+
+  /** One CSV field, quoted where it holds a comma, a quote or a line break, as RFC 4180 says. */
+  const csvField = v => {
+    const s = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+
+  /**
+   * Records as CSV: a header of the field names, then a line per record, CRLF between, with a byte order mark so a
+   * spreadsheet reads the text as UTF-8. A point's longitude and latitude are added as `x` and `y` where the records
+   * have them and no field of those names.
+   */
+  function recordsCsv(fields, features) {
+    const names = fields.map(f => String(isObject(f) ? f.name : f));
+    // A date is written as an ISO 8601 time in UTC rather than the milliseconds the layer answers with.
+    const dates = new Set(fields.filter(f => isObject(f) && f.type === "esriFieldTypeDate").map(f => String(f.name)));
+    const cell = (n, v) => csvField(dates.has(n) && Number.isFinite(v) ? new Date(v).toISOString() : v);
+    const points = features.some(f => f && f.geometry && Number.isFinite(f.geometry.x));
+    const xy = points && !names.some(n => /^(x|y)$/i.test(n));
+    const head = [...names, ...(xy ? ["x", "y"] : [])].map(csvField).join(",");
+    const lines = features.map(f => {
+      const a = (f && f.attributes) || {};
+      const g = f && f.geometry;
+      return [...names.map(n => cell(n, a[n])), ...(xy ? [csvField(g && g.x), csvField(g && g.y)] : [])].join(",");
+    });
+    return "\uFEFF" + [head, ...lines].join("\r\n") + "\r\n";
+  }
+
+  /** A file name from a widget's label: letters, digits, spaces and dashes kept, the rest dropped. */
+  function exportName(label, format) {
+    const base = String(label || "").normalize("NFKC").replace(/[^\p{L}\p{N} _-]+/gu, "").trim().replace(/\s+/g, "_").slice(0, 60) || "records";
+    const ext = { CSV: "csv", JSON: "json", GeoJSON: "geojson" }[format] || "txt";
+    return `${base}.${ext}`;
+  }
+
   const escapeText = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
   /** A text widget's HTML as plain lines, one per paragraph or break, for a textarea. */
@@ -5190,6 +5281,7 @@
     addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
+    DATA_ACTION_KINDS, EXPORT_FORMATS, dataSourceSettings, dataActionsOf, recordsCsv, exportName,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
