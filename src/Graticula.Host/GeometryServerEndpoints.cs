@@ -1344,9 +1344,10 @@ internal static partial class GeometryServerEndpoints
             return;
         }
 
-        if (operation == "reshape")
+        if (operation is "reshape" or "union")
         {
-            // ArcGIS answers reshape with the one geometry, not a list.
+            // ArcGIS answers reshape and union with the one geometry, not a list. Union answered
+            // a list of one until 2026-12-24, which no ArcGIS client reads (ADR-361 §5.35 step 53).
             await Respond(context, operation, new
             {
                 geometry = result.Geometries.Count > 0 ? ToJson(result.Geometries[0], srid) : (JsonElement?)null,

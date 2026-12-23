@@ -1561,8 +1561,8 @@ read in §4, and grows as each widget is built.
       relationships are listed under it, read by `queryRelatedRecords`.
     **Not done:** ~~attribute-only mode (`editMode: ATTRIBUTE`, 107), which picks a feature from a table or list rather
     than the map; adding, changing or removing a related record (the list is read-only); batch editing (`batchEditing`
-    true in 138)~~ *(step 52)*, copy and paste (50), split (22) and merge (2), which need the server's geometry operations wired to
-    the widget; grid snapping (24) and segment labels (6), for the same reason as Draw's grid; ~~editing other readers'
+    true in 138)~~ *(step 52)*, ~~copy and paste (50), split (22) and merge (2), which need the server's geometry operations wired to
+    the widget~~ *(step 53)*; grid snapping (24) and segment labels (6), for the same reason as Draw's grid; ~~editing other readers'
     changes as they arrive (`liveDataEditing`, 39); opening a chosen feature with its shape ready to reshape
     (`initialReshapeMode`, 69) — a chosen feature is reshaped at once here, so nothing is missing but the setting —
     and the snapping layers chosen one by one (`defaultSnapLayers`)~~ *(step 52; `liveDataEditing` was misread here,
@@ -2160,7 +2160,45 @@ read in §4, and grows as each widget is built.
     INFERRED (jjjjjj): in a batch form nothing is required and an empty field is left as each record has it, because a
     required field would force one value on every record when the reader meant to change another.
 
-    **Not done:** copy and paste, split and merge, which are step 53.
+    ~~**Not done:** copy and paste, split and merge, which are step 53.~~ *(Built in step 53.)*
+
+    **Step 53, built 2026-12-24 — copy and paste, split and merge.** Portal's advanced editing tools, each on by its
+    own key under the group's switch: `copyPaste` (true in 50), `splitButton` (22) and `mergeButton` (2), on a map.
+
+    - *Copy* is in the form of a feature, and *Copy these N* in a batch form. It copies the features' shapes and
+      attributes, without their ids, editor tracking or the shape's measures. The guide's limit of 200 is kept.
+      *Paste the copied features into the layer* is then on the widget's home. It adds the copies to the layer they
+      came from, where they were, and can be pressed again.
+    - *Split this feature*, for a line or an area the reader may change and the layer may add to. The reader draws a
+      line across it, by clicks or by the map's centre and Enter as a new feature is drawn. The server's geometry
+      service cuts it (`cut`). The first piece keeps the feature's id and every other piece is added with its
+      attributes, which the reader then changes one by one. A line that does not cross the feature splits nothing and
+      says so.
+    - *Merge these N into one*, in a batch form of lines or areas, where the widget has batch editing, as the guide
+      requires. It asks first, then the server's `union` makes one shape of them. The feature with the lowest id keeps
+      it and the others are deleted, in one edit.
+
+    Two faults of this server's geometry service were found and mended on the way, neither of them new:
+    - `union` answered `{ "geometries": [g] }`, a list of one, where ArcGIS's answers `{ "geometry": g }`. No ArcGIS
+      client reads the first.
+    - `union` was exact. Two areas sharing an edge that had been through Web Mercator on the way were 1e-15 of a
+      degree apart, and the answer was two parts, which a single-part column then refused. It now unions within
+      ArcGIS's default xy resolution (1e-9 of a degree, 0.0001 of a metre), as ArcGIS's does.
+
+    Each has a conformance test: `Union_answers_one_geometry_of_both_areas` and
+    `Union_closes_a_seam_finer_than_the_resolution`.
+
+    INFERRED (kkkkkk): each advanced tool is on by its own key, and `advancedEditingTools: false` turns them all off,
+    because the guide draws the group as one switch with the tools under it, and the corpus has tools set with the group
+    unset.
+    INFERRED (llllll): Paste puts the copies back into the layer they came from, at the place they came from. The
+    guide's other choice, a template of another layer of the same geometry, is not offered, because no surveyed widget
+    edits two layers of one geometry.
+    INFERRED (mmmmmm): after a split, every piece keeps the feature's attributes and the first keeps its id, where the
+    guide has the reader set attributes for each piece. The reader opens each piece afterwards, because a form for
+    several pieces at once is the batch form, which would give them all the same values.
+    INFERRED (nnnnnn): a merge keeps the feature with the lowest id, because the guide does not say which one Portal
+    keeps, and the oldest record is the one other records are most likely to refer to.
 
     **UX review 23, 2026-12-23, over steps 41–48.** Four reviewers covered pages and the page as a whole, windows and
     sections, the widget controller and cards, and scrolling pages, grids and accordions. Steps 41 to 46 came back
@@ -2585,6 +2623,8 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (kkkkkk) to (nnnnnn) (§5.35 step 53: the advanced tools' switches, where a paste goes, a split piece's
+  attributes, the feature a merge keeps).
 - INFERRED (ffffff) to (jjjjjj) (§5.35 step 52: `liveDataEditing` as runtime data editing, the reshape mode, a selected
   record listed rather than opened, a related record deleted, a batch form requiring nothing).
 - INFERRED (aaaaaa) to (eeeeee) (§5.35 step 51: run-time layers in a Select with no map, an output empty until its

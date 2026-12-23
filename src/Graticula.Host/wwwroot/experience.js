@@ -6477,6 +6477,7 @@
           <button type="button" data-ed="under" hidden>${h(t("Use the map's centre"))}</button></p></div>
           <div class="xbEditSelPart" hidden><h3 class="xbEditH" id="${uid}-sh">${h(t("Selected records"))}</h3>
           <p class="xbHint xbEditSelHint" aria-live="polite"></p><ul class="xbEditSel" aria-labelledby="${uid}-sh"></ul></div>
+          <p class="xbEditActs xbEditPasteRow" hidden><button type="button" data-ed="paste"></button></p>
         </div>
         <div class="xbEditDraw" hidden><p class="xbHint xbEditHow"></p>
           <p class="xbEditActs"><button type="button" data-ed="place">${h(t("Add the map's centre"))}</button>
@@ -6488,6 +6489,9 @@
           <p class="xbHint xbEditShape" hidden></p>
           <p class="xbEditMove" hidden><button type="button" data-ed="move">${h(t("Move it to the map's centre"))}</button>
             <button type="button" data-ed="reshape" aria-pressed="false">${h(t("Reshape"))}</button></p>
+          <p class="xbEditActs xbEditTools" hidden><button type="button" data-ed="copy" hidden></button><button type="button" data-ed="split" hidden>${h(t("Split this feature"))}</button>
+            <button type="button" data-ed="merge" hidden></button></p>
+          <p class="xbEditMergeSure" hidden><span id="${uid}-mq"></span> <button type="button" data-ed="mergeyes" class="xbEditYes" aria-describedby="${uid}-mq">${h(t("Merge them"))}</button><button type="button" data-ed="mergeno" aria-describedby="${uid}-mq">${h(t("Keep them"))}</button></p>
           <div class="xbEditVertex" hidden><p class="xbHint xbEditVertexSays"></p>
             <p class="xbEditActs"><button type="button" data-ed="vprev">${h(t("Previous point"))}</button><button type="button" data-ed="vnext">${h(t("Next point"))}</button>
             <button type="button" data-ed="vmove" disabled>${h(t("Move this point to the map's centre"))}</button></p></div>
@@ -6685,6 +6689,105 @@
       });
       drawSel();
     }
+    // ---- copy and paste, split and merge (step 53)
+    const GEOMETRY = () => new URL("/rest/services/Utilities/Geometry/GeometryServer", location.origin).href;
+    const ESRI_TYPES = { Point: "esriGeometryPoint", LineString: "esriGeometryPolyline", Polygon: "esriGeometryPolygon" };
+    const toEsri = g => { const e = ESRI_JSON.writeGeometryObject(g, { featureProjection: "EPSG:3857", dataProjection: "EPSG:3857" }); e.spatialReference = { wkid: 102100 }; return e; };
+    /** A record's attributes as a copy of it carries them: not its ids, editor tracking or the shape's measures. */
+    const copyable = (r, attrs) => {
+      const e = r.info.editFieldsInfo || {};
+      const off = new Set([r.oidField, r.info.globalIdField, e.creationDateField, e.creatorField, e.editDateField, e.editorField].filter(Boolean).map(x => String(x).toLowerCase()));
+      return Object.fromEntries(Object.entries(attrs || {}).filter(([k]) => !off.has(k.toLowerCase()) && !/^shape(_|\.)(len|area)|^st_(length|area)\(/i.test(k)));
+    };
+    let clipboard = null; // { r, items: [{ attributes, geometry (Esri JSON, 102100) }] }
+    const pasteRow = wrap.querySelector(".xbEditPasteRow");
+    const drawPaste = () => {
+      const can = clipboard && clipboard.r.add && clipboard.items.length;
+      pasteRow.hidden = !can;
+      if (can) pasteRow.querySelector("button").textContent = (clipboard.items.length === 1 ? t("Paste the copied feature into {0}", clipboard.r.title) : tn("Paste the {0} copied features into {1}", clipboard.items.length, clipboard.r.title));
+    };
+    const copyNow = async () => {
+      const c = current;
+      if (!c) return;
+      try {
+        if (c.batch) {
+          const items = [];
+          for (let i = 0; i < c.batch.length && items.length < 200; i += 100) {
+            const b = await Dash.api(`${c.r.url}/query`, { f: "json", objectIds: c.batch.slice(i, i + 100).join(","), outFields: "*", returnGeometry: "true", outSR: "3857" });
+            for (const f of b.features || []) if (f.geometry) items.push({ attributes: copyable(c.r, f.attributes), geometry: { ...f.geometry, spatialReference: { wkid: 102100 } } });
+          }
+          clipboard = { r: c.r, items: items.slice(0, 200) };
+        } else clipboard = { r: c.r, items: [{ attributes: copyable(c.r, c.attrs), geometry: toEsri(c.shape.getGeometry()) }] };
+        drawPaste();
+        say(tn(clipboard.items.length === 1 ? "One feature is copied." : "{0} features are copied.", clipboard.items.length), clipboard.items.length >= 200 ? tn("Only the first {0} are copied.", 200) : "");
+      } catch (err) { say(t("Not copied: {0}", err.message || "")); }
+    };
+    const pasteNow = async button => {
+      if (!clipboard || saving) return;
+      const r = clipboard.r;
+      saving = true;
+      say(t("Saving…"));
+      try {
+        const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", adds: JSON.stringify(clipboard.items) }, { method: "POST" });
+        const results = (answer || {}).addResults || [];
+        const bad = results.find(x => !x || x.success === false);
+        if (!results.length || bad) { say(t("Not pasted."), ((bad || {}).error || {}).description || ""); return; }
+        if (typeof Dash.refreshLayer === "function") await Dash.refreshLayer(r.url); else await ctx.refilter();
+        if (r.drawn && r.drawn.added) await refreshAdded(r);
+        say((results.length === 1 ? t("One feature is pasted into {0}.", iso(r.title)) : tn("{0} features are pasted into {1}.", results.length, iso(r.title))));
+        button.focus();
+      } catch (err) { say(t("Not pasted."), err.message || ""); }
+      finally { saving = false; }
+    };
+    /** The open feature cut by a line drawn across it: the first piece keeps its id, the others are added with its attributes. */
+    const splitWith = async (c, line) => {
+      say(t("Splitting…"));
+      try {
+        const type = ESRI_TYPES[c.r.type];
+        const cut = await Dash.api(`${GEOMETRY()}/cut`, { f: "json", sr: "102100", target: JSON.stringify({ geometryType: type, geometries: [toEsri(c.shape.getGeometry())] }),
+          cutter: JSON.stringify(toEsri(line)) }, { method: "POST" });
+        const pieces = (cut && cut.geometries) || [];
+        if (pieces.length < 2) {
+          form.hidden = false; shapeMode(!!c.reshaping);
+          say(t("The line does not cross the feature, so nothing was split."));
+          wrap.querySelector('[data-ed="split"]').focus();
+          return;
+        }
+        const geo = g => ({ ...g, spatialReference: { wkid: 102100 } });
+        const answer = await Dash.api(`${c.r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true",
+          updates: JSON.stringify([{ attributes: { [c.r.oidField]: c.oid }, geometry: geo(pieces[0]) }]),
+          adds: JSON.stringify(pieces.slice(1).map(g => ({ attributes: copyable(c.r, c.attrs), geometry: geo(g) }))) }, { method: "POST" });
+        const all = [...((answer || {}).updateResults || []), ...((answer || {}).addResults || [])];
+        const bad = all.find(x => !x || x.success === false);
+        if (!all.length || bad) { form.hidden = false; say(t("Not split."), ((bad || {}).error || {}).description || ""); return; }
+        await settle(tn("The feature is split into {0}.", pieces.length), c.r);
+      } catch (err) { form.hidden = false; shapeMode(!!c.reshaping); say(t("Not split."), err.message || ""); }
+    };
+    /** The batch's features as one: the union of their shapes kept by the first, the others deleted. */
+    const mergeNow = async () => {
+      const c = current;
+      if (!c || !c.batch || saving) return;
+      saving = true;
+      say(t("Merging…"));
+      try {
+        const ids = c.batch.map(numId).sort((a, b) => (a > b ? 1 : a < b ? -1 : 0));
+        const b = await Dash.api(`${c.r.url}/query`, { f: "json", objectIds: ids.join(","), outFields: c.r.oidField, returnGeometry: "true", outSR: "3857" });
+        const shapes = (b.features || []).filter(f => f.geometry).map(f => f.geometry);
+        if (shapes.length < 2) { say(t("Not merged."), t("Fewer than two of them have a shape.")); return; }
+        const u = await Dash.api(`${GEOMETRY()}/union`, { f: "json", sr: "102100", geometries: JSON.stringify({ geometryType: ESRI_TYPES[c.r.type], geometries: shapes }) }, { method: "POST" });
+        // ArcGIS answers one `geometry`; a server answering a list of one is read too.
+        const merged = u && (u.geometry || (Array.isArray(u.geometries) ? u.geometries[0] : null));
+        if (!merged) { say(t("Not merged.")); return; }
+        const answer = await Dash.api(`${c.r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true",
+          updates: JSON.stringify([{ attributes: { [c.r.oidField]: ids[0] }, geometry: { ...merged, spatialReference: { wkid: 102100 } } }]), deletes: ids.slice(1).join(",") }, { method: "POST" });
+        const all = [...((answer || {}).updateResults || []), ...((answer || {}).deleteResults || [])];
+        const bad = all.find(x => !x || x.success === false);
+        if (!all.length || bad) { say(t("Not merged."), ((bad || {}).error || {}).description || ""); return; }
+        await settle(tn("{0} features are merged into one.", ids.length), c.r);
+      } catch (err) { say(t("Not merged."), err.message || ""); }
+      finally { saving = false; }
+    };
+
     /** A record by its id, opened as one chosen on the map is. */
     const openById = async (r, oid, button) => {
       say(t("Loading…"));
@@ -6844,6 +6947,7 @@
       Polygon: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
     };
     const drawn = (r, g, button, tpl) => {
+      if (r.split && g.getType() === "LineString" && ol.sphere.getLength(g)) { stopDraw(); splitWith(r.split, g); return; }
       if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
         startDraw(r, button, tpl);
         say(t("The shape has no size, so it was not drawn. Pan the map between its points."));
@@ -6886,7 +6990,7 @@
       drawBox.querySelector('[data-ed="finish"]').hidden = r.type === "Point";
       drawBox.querySelector('[data-ed="back"]').hidden = r.type === "Point";
       drawBox.querySelector(".xbEditHow").textContent = t(how[r.type]);
-      say(tpl && !tpl.plain ? t("Draw the new feature of {0}: {1}.", iso(r.title), iso(tpl.name)) : t("Draw the new feature of {0}.", iso(r.title)));
+      say(r.split ? t("Draw a line across the feature to split it.") : tpl && !tpl.plain ? t("Draw the new feature of {0}: {1}.", iso(r.title), iso(tpl.name)) : t("Draw the new feature of {0}.", iso(r.title)));
       drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
       showMap();
     };
@@ -6901,6 +7005,14 @@
     };
     const cancelDraw = () => {
       const was = drawing;
+      if (was && was.r.split) {
+        stopDraw();
+        form.hidden = false;
+        shapeMode(!!was.r.split.reshaping);
+        say(t("Nothing was split."));
+        was.button.focus();
+        return;
+      }
       stopDraw();
       home.hidden = false;
       say(t("Nothing was added."));
@@ -6914,6 +7026,7 @@
       sketch.clear();
       form.hidden = true; sure.hidden = true;
       home.hidden = false;
+      drawPaste();
       const back = current && current.from;
       current = null;
       return back;
@@ -6984,6 +7097,17 @@
       current.visible = null;
       formNow();
       if (batch) { attBox.hidden = true; relBox.hidden = true; } else { attachments(); related(); }
+      // Copy, split and merge (step 53), as the widget offers them and the layer allows.
+      const lineOrArea = ["LineString", "Polygon"].includes(r.type);
+      const caps = X.editCapabilities(r.info);
+      const copyBtn = wrap.querySelector('[data-ed="copy"]'), splitBtn = wrap.querySelector('[data-ed="split"]'), mergeBtn = wrap.querySelector('[data-ed="merge"]');
+      copyBtn.hidden = !o.copyPaste || isNew || attrMode || !r.type;
+      copyBtn.textContent = batch ? tn("Copy these {0}", batch.length) : t("Copy");
+      splitBtn.hidden = !o.split || isNew || !!batch || attrMode || !lineOrArea || !(r.update && r.geometry && caps.add);
+      mergeBtn.hidden = !o.merge || !batch || attrMode || !lineOrArea || !(r.update && r.geometry && r.delete);
+      mergeBtn.textContent = batch ? tn("Merge these {0} into one", batch.length) : "";
+      wrap.querySelector(".xbEditTools").hidden = copyBtn.hidden && splitBtn.hidden && mergeBtn.hidden;
+      wrap.querySelector(".xbEditMergeSure").hidden = true;
       say(isNew ? t("Fill in the new feature, then choose Save.") : batch ? t("Fill in what all of them should have, then choose Save.") : "");
       title.focus();
     };
@@ -7512,6 +7636,22 @@
       } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); say(wrap.querySelector(`#${uid}-q`).textContent); says.classList.add("xbSr"); }
       else if (act === "reshape" && current) { shapeMode(!current.reshaping); say(current.reshaping ? t("The shape's points are shown: drag one to move it.") : t("Drag the shape to move it.")); }
       else if (act === "selone") openById(ready[Number(b.dataset.r)], b.dataset.oid, b);
+      else if (act === "copy") copyNow();
+      else if (act === "paste") pasteNow(b);
+      else if (act === "split" && current) {
+        const c = current;
+        if (modify) { ctx.map.removeInteraction(modify); modify = null; }
+        form.hidden = true;
+        startDraw({ ...c.r, type: "LineString", split: c, templates: c.r.templates }, b);
+      }
+      else if (act === "merge" && current) {
+        const box = wrap.querySelector(".xbEditMergeSure");
+        box.querySelector(`#${uid}-mq`).textContent = tn("Merge these {0} features into one? The others are deleted. This cannot be undone.", current.batch.length);
+        box.hidden = false;
+        box.querySelector('[data-ed="mergeno"]').focus();
+      }
+      else if (act === "mergeno") { wrap.querySelector(".xbEditMergeSure").hidden = true; wrap.querySelector('[data-ed="merge"]').focus(); }
+      else if (act === "mergeyes") mergeNow();
       else if (act === "batch") {
         const r = ready[Number(b.dataset.r)];
         const g = (await readSel()).find(x => x.r === r);

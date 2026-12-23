@@ -2575,6 +2575,11 @@
       // first (INFERRED (gggggg)); and the layers snapped to (`defaultSnapLayers`, named in 54 of 676), by the map's
       // layer ids.
       batch: c.batchEditing === true, runtime: c.liveDataEditing === true, reshape: c.initialReshapeMode === true,
+      // Step 53, Portal's advanced editing tools (`advancedEditingTools`, true in 26 of 136): copy and paste
+      // (`copyPaste`, 50), split (`splitButton`, 22) and merge (`mergeButton`, 2; with batch editing only, as the guide
+      // says). Each is on by its own key, under the group's switch where it is written (INFERRED (kkkkkk)).
+      copyPaste: c.advancedEditingTools !== false && c.copyPaste === true, split: c.advancedEditingTools !== false && c.splitButton === true,
+      merge: c.advancedEditingTools !== false && c.mergeButton === true && c.batchEditing === true,
       snapLayers: model ? (Array.isArray(c.defaultSnapLayers) ? c.defaultSnapLayers : []).filter(x => typeof x === "string")
         .map(id => opLayerOf(model, { dataSourceId: id, mainDataSourceId: id })).filter(Boolean).map(String) : [] };
   }
