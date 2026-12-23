@@ -2021,6 +2021,44 @@ read in §4, and grows as each widget is built.
     release tag (item 2-8), because the guide is kept on main and a tag would point at an old one. A kind's name in
     the builder's heading is not translated for a kind Studio does not know, because it is Portal's identifier.
 
+    **UX review 24, 2026-12-23, over round 23's changes.** Windows came back accepted; the other five were reworked
+    again, and what the reviewers found was mostly the same two faults. One was a rule for touch screens written
+    before the rule it was meant to change, at the same weight, so it did nothing: the split bar's grab area, the
+    builder's add buttons and the controller's More widgets list. The other was a state that could be entered and
+    not left. What was changed:
+
+    - A card is turned by one class the page sets, not by CSS states. The class is set by a mouse over the card, the
+      focus inside its second face, or a tap, Enter or Space, which also turn it back. Before, a focus that could be
+      seen turned the card, so Enter could only turn it one way. A touch kept `:hover` after a tap, so a second tap
+      never turned it back. And the second face was hidden from the keyboard, so a control on it was never reached.
+      Both faces now stay in the page, the one not shown clipped.
+    - A section is held only by a mouse over it, or by a keyboard focus that can be seen inside it or in its
+      navigator. A tap left the focus on the arrow it pressed, and touch kept `:hover`, so the section stopped for
+      good while its button still said *Pause*.
+    - The controller's size list is in the panel's flow, and the panel grows until it fits. Escape closes the list
+      alone. The size it reports is the size the panel measures.
+    - The manager's box sentence is translated before the kind's name is put into it: the page's translator could
+      not match a sentence split by the name's `<bdi>`. An empty folder's note says it has no pages and where to
+      add one.
+    - The split bar's grab area is above both parts, and PageUp and PageDown move it by ten. A height that grows
+      with its content is a short option, with what it means said under it. A number the builder rounds is shown
+      rounded. A refusal in the bar is cleared when another widget is chosen.
+    - A window's hint sits under its box, and once the box is ticked it says the window can close, so the row
+      does not jump under the finger. A box label of several lines starts beside its first line. Offsets read left
+      to right in Arabic, and the canvas draws the hint.
+
+    Not done, each for a reason:
+    - The reader's *Edit this experience* button can cover a widget in the bottom corner (D3, X1). It is the
+      reader's chrome, not this round's, and it is recorded rather than moved here.
+    - The builder's fields are not 44 pixels on a touch screen everywhere (D8). That is the whole builder, not
+      these steps.
+    - The section's play button is not drawn on the builder's canvas (S2). The canvas edits a view, and the
+      button belongs to the section.
+    - The box on the canvas still has no link to the Developer Edition (A24-4). §5.35 step 48 puts it in the
+      settings, because the canvas's widgets are chosen, not followed.
+    - A text that overflows by a pixel or two is still a tab stop (A24-5). axe counts any overflow as a scrolling
+      region that the keyboard must reach.
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing

@@ -1566,8 +1566,8 @@
         : `<fieldset class="xbWhen"><legend>${h(t("Where it opens"))}</legend>`
           + (m.widthMode === "STRETCH" || m.heightMode === "STRETCH" ? `<p class="xbHint">${h(t("It is stretched across the screen between margins, as it was made in Portal."))}</p>`
             : field("xbTgPlace", "Place on the screen", `<select id="xbTgPlace"${off}>${options(X.DIALOG_PLACES.map(v => [v, t(names[v])]), place)}</select>`)
-              + field("xbTgOffX", "Moved across, in pixels", `<input id="xbTgOffX" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetX))}"${follows ? " disabled" : ""}>`, "Negative is to the left.")
-              + field("xbTgOffY", "Moved down, in pixels", `<input id="xbTgOffY" type="number" step="1" min="-2000" max="2000" value="${h(num(m.offsetY))}"${follows ? " disabled" : ""}>`, "Negative is up."))
+              + field("xbTgOffX", "Moved across, in pixels", `<input id="xbTgOffX" type="number" dir="ltr" step="1" min="-2000" max="2000" value="${h(num(m.offsetX))}"${follows ? " disabled" : ""}>`, "Negative is to the left.")
+              + field("xbTgOffY", "Moved down, in pixels", `<input id="xbTgOffY" type="number" dir="ltr" step="1" min="-2000" max="2000" value="${h(num(m.offsetY))}"${follows ? " disabled" : ""}>`, "Negative is up."))
           + `</fieldset>`)
       + (how === "covers" ? `<label class="xbCheck"><input id="xbTgOutside" type="checkbox"${d.closeWhenClickOverlay !== false ? " checked" : ""}> ${h(t("A click outside it closes it"))}</label>` : "")
       + field("xbTgFx", "How it appears", `<select id="xbTgFx">${options([["NONE", t("At once")], ["FADE_IN", t("Fades in")], ["FLOAT_IN", t("Floats up")], ["FLY_IN", t("Flies in from below")], ["ZOOM_IN", t("Grows")], ["WIPE_IN", t("Wipes in")]], fx === "SPIN_IN" ? "ZOOM_IN" : fx)}</select>`, "A reader who asks for less motion sees it at once.");
@@ -1966,6 +1966,7 @@
           }
           snapshot();
           placeAt()[k] = Math.round(n);
+          el.value = String(Math.round(n));
           changed(t("The window is moved {0} pixels. Not saved yet.", Math.round(n)));
         });
       }
@@ -2078,6 +2079,7 @@
   function choose(id) {
     if (chosen === id) return;
     chosen = id;
+    if ($("xbBarSays").classList.contains("bad")) tell("");
     page.render();
     drawSettings();
   }
@@ -3523,15 +3525,16 @@
       if (st.isFloating === true) {
         // A floating element is as wide and as tall as its box, in pixels; its content does not size it (ux round 23, D3).
         const px = /^\d+(\.\d+)?px$/.test(w) ? Math.round(parseFloat(w)) : parseInt(b.width, 10) || 200;
-        out += `<div class="xbField"><label for="xbFlowWpx">${h(t("Width, in pixels"))}</label><input id="xbFlowWpx" type="number" min="40" max="4000" step="1" value="${px}"></div>`
-          + `<div class="xbField"><label for="xbFlowPx">${h(t("Height, in pixels"))}</label><input id="xbFlowPx" type="number" min="40" max="4000" step="1" value="${tall}"></div>`
-          + `<p class="xbHint">${h(t("It floats: it stays in its place on the screen as the page scrolls."))}</p>`;
+        out += `<div class="xbField"><label for="xbFlowWpx">${h(t("Width, in pixels"))}</label><input id="xbFlowWpx" type="number" min="40" max="4000" step="1" value="${px}" aria-describedby="xbFlowFloat-hint"></div>`
+          + `<div class="xbField"><label for="xbFlowPx">${h(t("Height, in pixels"))}</label><input id="xbFlowPx" type="number" min="40" max="4000" step="1" value="${tall}" aria-describedby="xbFlowFloat-hint"></div>`
+          + `<p class="xbHint" id="xbFlowFloat-hint">${h(t("It floats: it stays in its place on the screen as the page scrolls."))}</p>`;
       } else {
         const pct = /^\d+(\.\d+)?%$/.test(w) ? Math.round(parseFloat(w)) : w ? "" : 100;
         const fixed = st.heightMode === "fixed";
         out += `<div class="xbField"><label for="xbFlowWidth">${h(t("Width, in % of the page"))}</label><input id="xbFlowWidth" type="number" min="10" max="100" step="1" value="${pct}"${pct === "" ? ' aria-describedby="xbFlowWidth-hint"' : ""}></div>`
           + (pct === "" ? `<p class="xbHint" id="xbFlowWidth-hint">${h(t("Kept as it came: {0}. A percentage replaces it.", w))}</p>` : "")
-          + `<div class="xbField"><label for="xbFlowTall">${h(t("Height"))}</label><select id="xbFlowTall">${options([["auto", t("At least {0} pixels, taller if its content needs it", tall)], ["fixed", t("A fixed height")]], fixed ? "fixed" : "auto")}</select></div>`
+          + `<div class="xbField"><label for="xbFlowTall">${h(t("Height"))}</label><select id="xbFlowTall"${fixed ? "" : ' aria-describedby="xbFlowTall-hint"'}>${options([["auto", t("Grows with its content")], ["fixed", t("A fixed height")]], fixed ? "fixed" : "auto")}</select></div>`
+          + (fixed ? "" : `<p class="xbHint" id="xbFlowTall-hint">${h(t("At least {0} pixels, taller if its content needs it", tall))}</p>`)
           + (fixed ? `<div class="xbField"><label for="xbFlowPx">${h(t("Height, in pixels"))}</label><input id="xbFlowPx" type="number" min="40" max="4000" step="1" value="${tall}"></div>` : "");
       }
     }
@@ -3594,6 +3597,7 @@
       }
       snapshot();
       write(at, n);
+      el.value = String(n);
       changed(t("“{0}” was resized. Not saved yet.", labelOf(itemOf(id))));
     });
     const setting = at => (at.el.setting = isObject(at.el.setting) ? at.el.setting : {});

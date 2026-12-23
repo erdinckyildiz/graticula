@@ -261,6 +261,8 @@
       const by = { ArrowRight: rtl ? -0.05 : 0.05, ArrowLeft: rtl ? 0.05 : -0.05, ArrowDown: 0.05, ArrowUp: -0.05 }[e.key];
       if (by !== undefined && (down ? /Up|Down/.test(e.key) : /Left|Right/.test(e.key))) { e.preventDefault(); set(share() + by); return; }
       if (e.key === "Home") { e.preventDefault(); set(0.1); } else if (e.key === "End") { e.preventDefault(); set(0.9); }
+      // A larger step, as a separator's PageUp and PageDown are (ux review 24, D7).
+      else if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); set(share() + (e.key === "PageUp" ? 0.1 : -0.1)); }
     });
     bar.addEventListener("pointerdown", e => {
       if (e.button !== 0) return;
@@ -674,13 +676,21 @@
     };
     // The pointer or the focus in the section holds it — but not on its own button, which would stop it the moment it
     // was pressed to play (ux review 23, S1) — and so does the focus in a navigator of it (S2).
+    // Held only by a mouse over it or a keyboard's focus in it (ux round 24, S1): a tap leaves the focus on the arrow
+    // or dot it pressed, and a touch browser keeps :hover after it, so either held it for good while its button
+    // still said Pause.
     const held = () => {
       const a = document.activeElement;
-      const onPlay = a && a.classList && a.classList.contains("xbPlay");
+      const keys = !!a && a.matches && a.matches(":focus-visible") && !a.classList.contains("xbPlay");
       const sel = `[data-section="${CSS.escape(sid)}"]`;
-      return [...document.querySelectorAll(`.xbSection${sel}`)].some(r => (r.matches(":hover") && !r.querySelector(":scope > .xbPlay:hover")) || (r.contains(a) && !onPlay))
-        || [...document.querySelectorAll(`.xbNav${sel}`)].some(n => n.contains(a));
+      return [...document.querySelectorAll(`.xbSection${sel}`)].some(r => (r._xbMouse && !r.querySelector(":scope > .xbPlay:hover")) || (keys && r.contains(a)))
+        || (keys && [...document.querySelectorAll(`.xbNav${sel}`)].some(n => n.contains(a)));
     };
+    if (!region._xbWatched) {
+      region._xbWatched = true;
+      region.addEventListener("pointerenter", e => { region._xbMouse = e.pointerType === "mouse" || e.pointerType === "pen"; });
+      region.addEventListener("pointerleave", () => { region._xbMouse = false; });
+    }
     const tick = () => {
       if (!region.isConnected) { clearInterval(run.timer); if (state.playing.get(sid) === run) state.playing.delete(sid); return; }
       if (!run.on || document.hidden || held()) return;
@@ -1065,7 +1075,7 @@
     // To someone who may edit, the kind Studio does not show, its name kept as it is; to anyone else, only that this
     // part cannot be shown here (ux round 23, A-2.2–2.4).
     const says = why ? h(t("Could not be drawn: {0}", why)) : waiting ? h(t(waiting))
-      : state.manages || state.designing ? h(t("Studio can't show {0} yet.")).replace("{0}", `<bdi translate="no">${h(X.kindName(kind))}</bdi>`)
+      : state.manages || state.designing ? h(tw("Studio can't show {0} yet.")).replace("{0}", `<bdi translate="no">${h(X.kindName(kind))}</bdi>`)
       : h(t("This part of the page can't be shown here."));
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong><span>${says}</span>${road}</div>`;
     return frame;
@@ -7652,10 +7662,19 @@
         card.tabIndex = 0;
         card.setAttribute("role", "group");
         card.setAttribute("aria-label", D.stripTags(w.label || "") || t("Card"));
-        card.addEventListener("click", () => card.classList.toggle("turned"));
-        card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.classList.toggle("turned"); } });
-        card.addEventListener("focusout", () => card.classList.remove("turned"));
+        card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); turn.flip(); } });
       }
+    }
+    // Its pointed-at look and face, set by one class (ux round 24, K-1 to K-4).
+    const turn = hover && !state.designing ? turns(card) : null;
+    if (turn && card.classList.contains("swaps") && !(isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE")) {
+      // A tap turns it and a second tap turns it back, away from a control on it; a mouse turns it by being over it.
+      card.addEventListener("click", e => {
+        if (turn.mouse() && !card.classList.contains("plain")) return;
+        const hit = e.target.closest("a, button, input, select, textarea, [tabindex]");
+        if (hit && hit !== card) return;
+        turn.flip();
+      });
     }
     const lp = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE" ? c.linkParam : null;
     if (!lp || state.designing || X.holdsControls(state.model, w)) { frame.appendChild(card); return; }
@@ -7668,6 +7687,27 @@
     if (link !== card && (rest.textContent || "").trim()) link.setAttribute("aria-labelledby", rest.id);
     frame.appendChild(link);
   };
+
+  /**
+   * What turns a card, as one class (ux round 24): a mouse over it, the focus inside its second face, or a tap, Enter or
+   * Space, which turn it and turn it back. A touch is not a hover: the browser keeps :hover after a tap, so a card turned
+   * by a tap could not be turned back by another (K-2). A focus leaving the card puts it back at rest.
+   */
+  function turns(card) {
+    let pointed = false, flipped = false, inside = false, lastMouse = false;
+    const show = () => card.classList.toggle("on", pointed !== flipped || inside);
+    const inHover = el => { const f = el && el.closest && el.closest(".xbCardFace"); return !!f && f.parentElement === card && f.classList.contains("hover"); };
+    card.addEventListener("pointerdown", e => { lastMouse = e.pointerType === "mouse" || e.pointerType === "pen"; });
+    card.addEventListener("pointerenter", e => { if (e.pointerType === "mouse" || e.pointerType === "pen") { lastMouse = true; pointed = true; show(); } });
+    card.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" || e.pointerType === "pen") { pointed = false; flipped = false; show(); } });
+    card.addEventListener("focusin", e => { inside = inHover(e.target); show(); });
+    card.addEventListener("focusout", e => {
+      if (card.contains(e.relatedTarget)) inside = inHover(e.relatedTarget);
+      else { inside = false; flipped = false; }
+      show();
+    });
+    return { flip: () => { flipped = !flipped; show(); }, mouse: () => lastMouse };
+  }
 
   /** The address a Share widget gives: this experience as a reader opens it, on the page shown. */
   function shareUrl() {
@@ -8719,9 +8759,11 @@
       const height = Math.round(Math.max(80, Math.min(hgt, vh - r.top - 8)));
       Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, maxHeight: "none", bottom: "auto", top: `${r.top}px` });
       if (rtl()) Object.assign(panel.style, { left: `${r.right - width}px`, right: "auto" });
-      return [width, height];
+      // What it measures, not what was asked: a panel has a least height of its own (ux round 24, C-2).
+      const now = panel.getBoundingClientRect();
+      return [Math.round(now.width), Math.round(now.height), width <= 200 || height <= 80];
     };
-    const say = ([w2, h2]) => heard(t(w2 <= 200 || h2 <= 80 ? "{0} by {1} pixels, the smallest it can be." : "{0} by {1} pixels.", w2, h2));
+    const say = ([w2, h2, least]) => heard(t(least ? "{0} by {1} pixels, the smallest it can be." : "{0} by {1} pixels.", w2, h2));
     const by = (dw, dh) => { const r = panel.getBoundingClientRect(); say(set(r.width + dw, r.height + dh)); };
     g.addEventListener("keydown", e => {
       const grow = rtl() ? -20 : 20;
@@ -8769,6 +8811,19 @@
       bar.appendChild(back);
       panel.insertBefore(bar, g);
       g.setAttribute("aria-expanded", "true");
+      // A panel too short for the list grows until the list and a little of what it holds fit (C-1).
+      const pr = panel.getBoundingClientRect(), lr = bar.getBoundingClientRect();
+      const body = panel.querySelector(".xbCtlBody");
+      const short = lr.bottom + parseFloat(getComputedStyle(bar).marginBlockEnd || "0") - pr.bottom + Math.max(0, 48 - (body ? body.clientHeight : 48));
+      if (short > 0) set(pr.width, pr.height + short);
+      bar.addEventListener("keydown", e => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        bar.remove();
+        g.setAttribute("aria-expanded", "false");
+        g.focus();
+      });
       bar.querySelector("button").focus();
     });
     return g;
@@ -9162,8 +9217,8 @@
       const uid = `xbAsk-${String(id).replace(/[^A-Za-z0-9_-]/g, "")}`;
       const label = asks.text ? h(asks.text) : h(t(asks.confirm ? "I have read this and agree" : "Don't show this again"));
       foot.innerHTML = `<label class="xbDialogAskBox" for="${uid}"><input type="checkbox" id="${uid}"><span${asks.text ? ' translate="no" dir="auto"' : ""}>${label}</span></label>`
-        + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo"${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("Okay"))}</button>`)
-        + `<p class="xbDialogAskWhy${asks.confirm ? " hint" : ""}" id="${uid}-why" role="status">${asks.confirm ? h(t("Tick the box to close this window.")) : ""}</p>`;
+        + `<p class="xbDialogAskWhy${asks.confirm ? " hint" : ""}" id="${uid}-why" role="status">${asks.confirm ? h(t("Tick the box to close this window.")) : ""}</p>`
+        + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo"${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("Okay"))}</button>`);
       if (asks.text) authored(foot.querySelector(".xbDialogAskBox span"));
       if (asks.button) authored(foot.querySelector(".xbDialogAskGo"));
       el.appendChild(foot);
@@ -9180,7 +9235,7 @@
         if (asks.confirm) {
           close.hidden = !box.checked;
           why.classList.remove("bad");
-          why.textContent = box.checked ? "" : t("Tick the box to close this window.");
+          why.textContent = t(box.checked ? "You can close this window now." : "Tick the box to close this window.");
           box.removeAttribute("aria-invalid");
         } else if (box.checked) { why.textContent = ""; box.removeAttribute("aria-invalid"); box.removeAttribute("aria-describedby"); }
       });
@@ -9788,9 +9843,11 @@
       main.classList.add("xbAsWindow", "xbPageNote");
       main.setAttribute("aria-label", pageName || state.page);
       const note = document.createElement("p");
-      note.textContent = t(X.pageKind(page) === "FOLDER"
-        ? "A folder holds pages in a menu. It has no page of its own to place widgets on: choose a page under it, or set it here."
-        : "A link opens an address from a menu. It has no page of its own to place widgets on: set its address here.");
+      const empty = X.pageKind(page) === "FOLDER" && X.shownPage(m, state.page) === m.home && !(m.pageTree.find(n => n.id === state.page) || { under: [] }).under.length;
+      note.textContent = t(X.pageKind(page) !== "FOLDER"
+        ? "A link opens an address from a menu. It has no page of its own to place widgets on: set its address in its settings."
+        : empty ? "A folder holds pages in a menu. This one has none yet: put a page under it from that page's settings."
+        : "A folder holds pages in a menu. It has no page of its own to place widgets on: choose a page under it to edit.");
       main.appendChild(note);
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
@@ -9878,6 +9935,7 @@
         foot.setAttribute("role", "group");
         foot.setAttribute("aria-label", t("What the reader is asked before it closes"));
         foot.innerHTML = `<label class="xbDialogAskBox"><input type="checkbox" disabled><span${asks.text ? ' translate="no" dir="auto"' : ""}>${asks.text ? h(asks.text) : h(t(asks.confirm ? "I have read this and agree" : "Don't show this again"))}</span></label>`
+          + (asks.confirm ? `<p class="xbDialogAskWhy hint">${h(t("Tick the box to close this window."))}</p>` : "")
           + (asks.layout === "NO_BUTTON" ? "" : `<button type="button" class="xbDialogAskGo" disabled${asks.button ? ' translate="no"' : ""}>${asks.button ? h(asks.button) : h(t("Okay"))}</button>`);
         if (asks.text) authored(foot.querySelector(".xbDialogAskBox span"));
         if (asks.button) authored(foot.querySelector(".xbDialogAskGo"));
