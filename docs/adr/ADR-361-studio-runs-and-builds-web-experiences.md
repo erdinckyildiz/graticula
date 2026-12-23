@@ -2002,6 +2002,10 @@ read in §4, and grows as each widget is built.
     there. The group headings lost the paragraph margins and are 12 pixels, a hovered item keeps its colour, and the
     menu is tall enough for two groups at 900 pixels.
 
+    **UX review 28, 2026-12-23, over round 27's changes.** Accepted: the three major defects are fixed and nothing new
+    is critical or major. The one minor point left, a button the keyboard reached after every row of its table, is
+    fixed: the button is now the widget's first control.
+
     Not done: `setFilter`, `dataStatistics`, `relatedData`, `viewInTable`, `addMarker`, `showPopup`, `addToTable` and
     `locate`; export to an item in the portal; and data actions on a map, Map Layers, a chart, Query, Select, Near Me,
     Add Data and My Location.
