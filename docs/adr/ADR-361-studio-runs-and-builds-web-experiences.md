@@ -2472,8 +2472,8 @@ read in §4, and grows as each widget is built.
     the view's centre when no pointer is over it; *Elevation Profile* is the SDK's, the ground's line and the scene's.
     *INFERRED (rrrrrrr):* a map widget naming both a web map and a web scene draws the first it names,
     `initialMapDataSourceID` first; Portal's widget switches between the two, and Studio does not yet.
-    **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; ~~Swipe between scenes~~ *(built 2026-12-24, step 89)*; a scene's initial camera from the experience
-    (`initialMapState` is a 2D extent and is not applied to a scene); the map's own tools other than zoom
+    **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; ~~Swipe between scenes~~ *(built 2026-12-24, step 89)*; ~~a scene's initial camera from the experience
+    (`initialMapState` is a 2D extent and is not applied to a scene)~~ *(wrong as written, and built 2026-12-24, step 90)*; the map's own tools other than zoom
     (`canSearch`, `canLayers` and the rest are drawn into a web map only); Coordinates' other systems on a scene; and
     the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
     Location, Coordinate Conversion, Print, Analysis, ~~Swipe~~ *(step 89)*, data actions — which say the map they follow is not drawn
@@ -2635,6 +2635,16 @@ read in §4, and grows as each widget is built.
     the drag handle, the button and the lists of each side's layers are the 2D swipe's. A swipe between one map's
     layers says on a scene that it compares two maps or scenes; on a 2D map whose other source is a scene, the swipe
     says it is drawn on the scene and offers a button that shows it. `exb_swipe89_check.py`, en, tr and ar.
+
+    **Step 90, built 2026-12-24 — where a map opens, on a scene and in the builder.** Step 83 said `initialMapState`
+    is a 2D extent; it is not. Of 597 map widgets in the corpus that show a scene, 153 set their own initial view, and
+    every one carries a `viewPoint` with the camera's place, heading and tilt beside the extent, with `viewType: "3d"`.
+    A scene now opens at that camera; one with only an extent goes to the extent. The address's `viewpoint` is taken
+    whole on a scene, its camera with it, after the author's view; its `center`, `scale` and `rotation` stay a web
+    map's, as Esri's page says. A web map's own initial view now turns to its `rotation` as well as fitting its extent.
+    The builder had no Initial view; it now has Portal's two — where the web map or scene opens, or a view the author
+    sets — and a button that keeps the map's view as it is on the page, a scene's camera with it. `exb_view90_check.py`,
+    en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons

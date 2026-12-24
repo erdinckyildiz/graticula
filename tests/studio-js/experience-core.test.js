@@ -2498,7 +2498,11 @@ test("a Search's own sources, hint and counts (§5.35 step 81)", () => {
   const u87 = X.urlParameters("?print_preview=1&block_id=layout_0_3",
     `#m=viewpoint:${e({ rotation: 10, scale: 5000, targetGeometry: { x: 1, y: 2, spatialReference: { wkid: 3857 } } })},layer_visibility:${e({ d: { "d-L1": false, "d-L2": "no" } })},active_datasource_id:dataSource_4`
     + `&f=filters:${e([{ name: "A", clauses: [{ index: 0, values: 3 }] }, { clauses: [] }])}&s=search_status:${e({ enabledList: ["c1", "bad id"] })}`);
-  assert.deepEqual(u87.widgets.m, { viewpoint: { center: { x: 1, y: 2, wkid: 3857 }, scale: 5000, rotation: 10 }, layerVisibility: { d: { "d-L1": false } }, activeDataSource: "dataSource_4" });
+  const vp87 = { rotation: 10, scale: 5000, targetGeometry: { x: 1, y: 2, spatialReference: { wkid: 3857 } } };
+  assert.deepEqual(u87.widgets.m, { viewpoint: { center: { x: 1, y: 2, wkid: 3857 }, scale: 5000, rotation: 10 }, sceneViewpoint: vp87, layerVisibility: { d: { "d-L1": false } }, activeDataSource: "dataSource_4" });
+  // Step 90: a camera alone is a scene's viewpoint, which a web map has no use for.
+  const cam90 = { camera: { position: { x: 5, y: 6, z: 700, spatialReference: { wkid: 102100 } }, heading: 20, tilt: 50 } };
+  assert.deepEqual(X.urlParameters("", `#m=viewpoint:${e(cam90)}`).widgets.m, { sceneViewpoint: cam90 });
   assert.deepEqual(u87.widgets.f, { filters: [{ name: "A", clauses: [{ index: 0, values: [3] }] }] });
   assert.deepEqual(u87.widgets.s, { searchStatus: { sources: ["c1"] } });
   assert.equal(u87.printPreview, true);

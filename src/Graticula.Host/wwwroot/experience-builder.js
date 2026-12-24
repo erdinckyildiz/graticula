@@ -2734,7 +2734,13 @@
         // A second, which readers switch to (§5.35 step 88), as Portal's Map widget holds two.
         + field("xbSetMap2", "Second map or scene", `<select id="xbSetMap2" aria-describedby="xbSetMap2-hint"><option value="">${h(t("Loading the web maps…"))}</option></select>`
           + `<p class="xbHint" id="xbSetMap2-hint">${h(t("Readers switch between the two with a button on the map."))}</p>`)
-        + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`;
+        + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`
+        // Where the map opens (step 90), as Portal's Initial view: the map's own, or the view the author leaves it at.
+        + `<fieldset class="xbWhen" id="xbSetView" aria-describedby="xbSetView-hint"><legend>${h(t("Initial view"))}</legend>`
+        + `<label class="xbCheck"><input type="radio" name="xbSetView" value="default"${c.isUseCustomMapState && c.initialMapState ? "" : " checked"}> ${h(t("Where the web map or scene opens"))}</label>`
+        + `<label class="xbCheck"><input type="radio" name="xbSetView" value="custom"${c.isUseCustomMapState && c.initialMapState ? " checked" : ""}${c.initialMapState ? "" : " disabled"}> ${h(t("A view I set"))}</label>`
+        + `<button type="button" id="xbSetViewNow">${h(t("Use the map's view now"))}</button>`
+        + `<p class="xbHint" id="xbSetView-hint">${h(t("Move the map on the page to where it should open, then use its view now."))}</p></fieldset>`;
     } else if (FOLLOWS_MAP.has(kind)) {
       const maps = widgetsOfKind("arcgis/arcgis-map");
       const now = (w.useMapWidgetIds || [])[0] || "";
@@ -3663,6 +3669,19 @@
       on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : "", !!(el.selectedOptions[0] && el.selectedOptions[0].hasAttribute("data-scene"))));
       on("xbSetMap2", "change", el => setSecondMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : "", !!(el.selectedOptions[0] && el.selectedOptions[0].hasAttribute("data-scene"))));
       on("xbSetZoom", "change", el => { c.toolConfig = { ...(c.toolConfig || {}), canZoom: el.checked }; });
+      for (const r of document.querySelectorAll('input[name="xbSetView"]')) r.addEventListener("change", () => {
+        if (!r.checked) return;
+        before(); c.isUseCustomMapState = r.value === "custom" && !!c.initialMapState; changed("");
+      });
+      on("xbSetViewNow", "click", () => {
+        const now = page.viewNow(w.id);
+        if (!now) { tell("The map is not drawn yet.", true); return; }
+        c.isUseCustomMapState = true;
+        c.initialMapState = now;
+        const mine = document.querySelector('input[name="xbSetView"][value="custom"]');
+        if (mine) { mine.disabled = false; mine.checked = true; }
+        tell("The map opens where it is now.");
+      });
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
       if (kind === "common/timeline") wireTimeline(w, on);

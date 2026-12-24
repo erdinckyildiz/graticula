@@ -4068,6 +4068,8 @@
           if (num(vp.scale) > 0) at.scale = num(vp.scale);
           if (num(vp.rotation) !== null) at.rotation = num(vp.rotation);
           if (Object.keys(at).length) w.viewpoint = at;
+          // On a scene the whole viewpoint is taken, its camera with it (step 90).
+          if (isObject(vp.camera) || Object.keys(at).length) w.sceneViewpoint = vp;
         } else if (p[1] === "layer_visibility") {
           const lv = json(v);
           if (!isObject(lv)) continue;

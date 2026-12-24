@@ -1166,9 +1166,16 @@
     // A table of several layers, or one sent records, shows its sheets as tabs (ADR-361 §5.35 step 50).
     if (kind === "common/table" && !EDITING() && (tableSheetsOf.has(id) || X.tableSheets(state.model, widget).length > 1)) drawSheets(id, frame);
     const c = widget.config || {};
-    if (kind === "arcgis/arcgis-map" && c.isUseCustomMapState && c.initialMapState && c.initialMapState.extent) {
-      whenMap(id).then(ok => { if (ok) Dash.fitMap(id, c.initialMapState.extent); });
-    }
+    if (kind === "arcgis/arcgis-map") whenMap(id).then(async ok => {
+      if (!ok) return;
+      const ctx = await Dash.state.maps.get(id);
+      if (ctx) viewsNow.set(id, { ctx });
+      // The author's own initial view (step 90 gave it its rotation, and the builder a way to set it).
+      const ims = c.isUseCustomMapState ? c.initialMapState : null;
+      if (!ims || !ims.extent) return;
+      await Dash.fitMap(id, ims.extent);
+      if (ctx && Number.isFinite(Number(ims.rotation)) && Number(ims.rotation)) ctx.map.getView().setRotation(-Number(ims.rotation) * Math.PI / 180);
+    });
     return frame;
   }
 
@@ -1182,6 +1189,27 @@
    */
   const scenes = new Map();
   const sceneTops = new Map(); // map widget id → the second view a Swipe draws over its scene (step 89)
+  const viewsNow = new Map();  // map widget id → { ctx } of a drawn web map or { view } of a drawn scene, once drawn
+
+  /**
+   * A map's view as it is now, as the Map widget's `initialMapState` holds one (step 90): on a web map its extent and
+   * rotation, on a scene its viewpoint — the camera — and extent. Null for a map not drawn yet.
+   */
+  function viewNow(id) {
+    const got = viewsNow.get(id);
+    if (!got) return null;
+    if (got.view) {
+      const v = got.view;
+      return { viewPoint: v.viewpoint.toJSON(), extent: v.extent.toJSON(), rotation: v.viewpoint.rotation || 0, viewType: "3d" };
+    }
+    const map = got.ctx.map, view = map.getView(), size = map.getSize();
+    if (!size) return null;
+    const [xmin, ymin, xmax, ymax] = view.calculateExtent(size);
+    const code = Number(String(view.getProjection().getCode()).replace(/^EPSG:/, ""));
+    const wkid = code === 3857 ? 102100 : code;
+    const rotation = ((-view.getRotation() * 180 / Math.PI) % 360 + 360) % 360;
+    return { extent: { xmin, ymin, xmax, ymax, spatialReference: wkid === 102100 ? { wkid: 102100, latestWkid: 3857 } : { wkid } }, rotation, viewType: "2d" };
+  }
   let sceneSdk = null;
   const sceneRequire = names => new Promise((resolve, reject) => require(names, (...loaded) => resolve(loaded), reject));
   function sceneScript(src, module = false) {
@@ -1308,6 +1336,23 @@
     view.on("pointer-leave", centre);
   }
 
+  /**
+   * Where a scene opens (step 90): the map widget's own initial view, where the author set one (`isUseCustomMapState`)
+   * — on a scene its `viewPoint`, with the camera's place, heading and tilt, or else its extent — and then the page's
+   * address, whose `viewpoint` is taken whole on a scene, its camera with it, and whose `center`, `scale` and
+   * `rotation` are left to a web map, as Portal's are.
+   */
+  async function sceneStart(id, c, view) {
+    const [Viewpoint, Extent] = await sceneRequire(["esri/Viewpoint", "esri/geometry/Extent"]);
+    const set = async target => { try { await view.goTo(target, { animate: false }); } catch { /* a place the scene cannot show is left */ } };
+    const ims = c.isUseCustomMapState ? c.initialMapState : null;
+    if (ims && ims.viewPoint && typeof ims.viewPoint === "object") await set(Viewpoint.fromJSON(ims.viewPoint));
+    else if (ims && ims.extent && typeof ims.extent === "object") await set(Extent.fromJSON(ims.extent));
+    const u = state.url && state.url.widgets && state.url.widgets[id];
+    if (u && u.sceneViewpoint) await set(Viewpoint.fromJSON(u.sceneViewpoint));
+    viewsNow.set(id, { view });
+  }
+
   function drawScene(id, widget, frame, itemId) {
     const c = widget.config || {};
     const tools = c.toolConfig || {};
@@ -1339,6 +1384,7 @@
       const view = new SceneView({ container: host, map: scene, popupEnabled: c.disablePopUp !== true });
       if (tools.canZoom === false) view.ui.components = ["attribution"];
       await view.when();
+      await sceneStart(id, c, view);
       says.textContent = "";
       says.hidden = true;
       return view;
@@ -14204,7 +14250,7 @@
     }
   }
 
-  const page = { state, api, render, say, drawWidget, scenes, sceneTops, get itemId() { return ITEM_ID; } };
+  const page = { state, api, render, say, drawWidget, scenes, sceneTops, viewNow, get itemId() { return ITEM_ID; } };
   window.GraticulaExperiencePage = page;
   start();
 })();
