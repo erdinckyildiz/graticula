@@ -1608,25 +1608,53 @@
       + (pic ? `<p class="xbHint">${h(t("Its background picture is kept as it came."))}</p>` : "");
   }
 
-  /**
-   * A card's look at rest (step 46): a colour of its own, a picture from this server and how it is placed, and its
-   * corners. A colour the colour field cannot show is named and kept until one is chosen, as a view's is.
-   */
-  function cardLookSettings(c) {
-    const bs = isObject(c.DEFAULT) && isObject(c.DEFAULT.backgroundStyle) ? c.DEFAULT.backgroundStyle : {};
+  /** A card's state's style as the format writes it (`DEFAULT` or `HOVER`), its border unwrapped from `border.border`. */
+  function cardStyleOf(c, state) {
+    const bs = isObject(c[state]) && isObject(c[state].backgroundStyle) ? c[state].backgroundStyle : {};
     const bg = isObject(bs.background) ? bs.background : {};
-    const colourNow = typeof bg.color === "string" && bg.color.trim() && bg.color.trim() !== "rgba(0,0,0,0)" ? bg.color.trim() : "";
+    let line = isObject(bs.border) ? bs.border : {};
+    if (isObject(line.border)) line = line.border;
+    const str = v => (typeof v === "string" && v.trim() && v.trim() !== "rgba(0,0,0,0)" ? v.trim() : "");
+    return { bs, bg, line, fill: str(bg.color), ink: str(bs.textColor), lineWidth: Math.round(parseFloat(line.width) || 0), lineColour: str(line.color) };
+  }
+
+  /**
+   * A card's look at rest (step 46) or when pointed at or focused (step 68): a colour of its own, a picture from this
+   * server and how it is placed, its text's colour, its border, and at rest its corners. A colour the colour field
+   * cannot show is named and kept until one is chosen, as a view's is. What the pointed-at face leaves unset is as at
+   * rest. The text and fill are said where they are hard to read together.
+   */
+  function cardLookSettings(c, state = "DEFAULT") {
+    const rest = state === "DEFAULT";
+    const P = rest ? "xbCard" : "xbCardH";
+    // Its field ids, built so that no part of one reads as a word to translate.
+    const id = k => P + k[0].toUpperCase() + k.slice(1);
+    const { bs, bg, fill: colourNow, ink, lineWidth, lineColour } = cardStyleOf(c, state);
     const hex = hexColour(colourNow);
     const pic = isObject(bg.image) && typeof bg.image.url === "string" ? bg.image.url : "";
     const r = isObject(bs.borderRadius) && Array.isArray(bs.borderRadius.number) && bs.borderRadius.unit !== "%" ? bs.borderRadius.number[0] : null;
-    const kept = colourNow && !hex ? t("Kept as it came: {0}. Choosing a colour replaces it.", colourNow) : "";
-    return `<fieldset class="xbWhen"><legend>${h(t("Its look"))}</legend>`
-      + `<label class="xbCheck"><input id="xbCardBgOn" type="checkbox"${colourNow ? " checked" : ""}> ${h(t("Fill with a colour"))}</label>`
-      + (colourNow ? field("xbCardBg", "Colour", `<input id="xbCardBg" type="color" value="${h(hex || "#ffffff")}">`, kept) : "")
-      + field("xbCardPic", "Background picture address", `<input id="xbCardPic" type="url" value="${h(pic)}" translate="no">`, offSite(pic) ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.")
-      + (pic ? field("xbCardFit", "How the picture fits", `<select id="xbCardFit">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`) : "")
-      + field("xbCardRound", "Rounded corners, in pixels", `<input id="xbCardRound" type="number" min="0" max="200" step="1" value="${Number.isFinite(Number(r)) && r !== null ? Number(r) : ""}" placeholder="4">`)
+    const kept = v => (v && !hexColour(v) ? t("Kept as it came: {0}. Choosing a colour replaces it.", v) : "");
+    return `<fieldset class="xbWhen"><legend>${h(t(rest ? "Its look" : "Its look when pointed at or focused"))}</legend>`
+      + (rest ? "" : `<p class="xbHint">${h(t("What is not set here stays as it is at rest."))}</p>`)
+      + `<label class="xbCheck"><input id="${id("bgOn")}" type="checkbox"${colourNow ? " checked" : ""}> ${h(t("Fill with a colour"))}</label>`
+      + (colourNow ? field(`${id("bg")}`, "Colour", `<input id="${id("bg")}" type="color" value="${h(hex || "#ffffff")}">`, kept(colourNow)) : "")
+      + field(`${id("pic")}`, "Background picture address", `<input id="${id("pic")}" type="url" value="${h(pic)}" translate="no">`, offSite(pic) ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.")
+      + (pic ? field(`${id("fit")}`, "How the picture fits", `<select id="${id("fit")}">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`) : "")
+      + `<label class="xbCheck"><input id="${id("inkOn")}" type="checkbox"${ink ? " checked" : ""}> ${h(t("Text in a colour of its own"))}</label>`
+      + (ink ? field(`${id("ink")}`, "Text colour", `<input id="${id("ink")}" type="color" value="${h(hexColour(ink) || "#1a1a1a")}">`, kept(ink)) : "")
+      + field(`${id("lineW")}`, "Border width, in pixels", `<input id="${id("lineW")}" type="number" min="0" max="20" step="1" value="${lineWidth}">`)
+      + (lineWidth > 0 ? field(`${id("lineC")}`, "Border colour", `<input id="${id("lineC")}" type="color" value="${h(hexColour(lineColour) || "#6a6a6a")}">`, kept(lineColour)) : "")
+      + `<p class="xbHint" id="${id("read")}" aria-live="polite">${h(cardReadability(c, state))}</p>`
+      + (rest ? field("xbCardRound", "Rounded corners, in pixels", `<input id="xbCardRound" type="number" min="0" max="200" step="1" value="${Number.isFinite(Number(r)) && r !== null ? Number(r) : ""}" placeholder="4">`) : "")
       + `</fieldset>`;
+  }
+
+  /** Whether a card state's text reads on its fill, each falling back to the resting one and then to the page's. */
+  function cardReadability(c, state) {
+    const here = cardStyleOf(c, state), atRest = cardStyleOf(c, "DEFAULT");
+    const fill = hexColour(here.fill) || hexColour(atRest.fill) || (here.fill || atRest.fill ? "" : "#ffffff");
+    const ink = hexColour(here.ink) || hexColour(atRest.ink);
+    return fill && ink ? readability(fill, ink) : "";
   }
 
   /** An address on another site than this one (a picture there is not shown). */
@@ -1636,28 +1664,58 @@
   }
 
   function wireCardLook(on, c) {
+    wireCardState(on, c, "DEFAULT");
+    if (isObject(c.HOVER) && c.HOVER.enable === true) wireCardState(on, c, "HOVER");
     const bs = () => {
       c.DEFAULT = isObject(c.DEFAULT) ? c.DEFAULT : { enable: true };
       return (c.DEFAULT.backgroundStyle = isObject(c.DEFAULT.backgroundStyle) ? c.DEFAULT.backgroundStyle : {});
     };
-    const bg = () => { const s = bs(); return (s.background = isObject(s.background) ? s.background : { color: "", fillType: "fill", image: { url: "" } }); };
-    // Choices that change which fields there are draw them again, the focus kept on the choice.
-    const again = id => requestAnimationFrame(() => { drawSettings(); $(id)?.focus(); });
-    on("xbCardBgOn", "change", el => { bg().color = el.checked ? "#ffffff" : ""; again("xbCardBgOn"); });
-    on("xbCardBg", "change", el => { bg().color = el.value; });
-    on("xbCardPic", "change", el => {
-      const b = bg();
-      b.image = { ...(isObject(b.image) ? b.image : {}), url: el.value.trim() };
-      if (!b.fillType) b.fillType = "fill";
-      again("xbCardPic");
-    });
-    on("xbCardFit", "change", el => { bg().fillType = el.value; });
     on("xbCardRound", "change", el => {
       const n = Math.round(Number(el.value));
       if (el.value === "") { delete bs().borderRadius; return; }
       if (!Number.isFinite(n) || n < 0 || n > 200) { const r = bs().borderRadius; el.value = isObject(r) && Array.isArray(r.number) ? r.number[0] ?? "" : ""; return; }
       bs().borderRadius = { number: [n, n, n, n], unit: "px" };
     });
+  }
+
+  /** A card state's look fields (steps 46 and 68), written where Portal writes them: `<state>.backgroundStyle`. */
+  function wireCardState(on, c, state) {
+    const P = state === "DEFAULT" ? "xbCard" : "xbCardH";
+    // Its field ids, built so that no part of one reads as a word to translate.
+    const id = k => P + k[0].toUpperCase() + k.slice(1);
+    const bs = () => {
+      c[state] = isObject(c[state]) ? c[state] : { enable: true };
+      return (c[state].backgroundStyle = isObject(c[state].backgroundStyle) ? c[state].backgroundStyle : {});
+    };
+    const bg = () => { const s = bs(); return (s.background = isObject(s.background) ? s.background : { color: "", fillType: "fill", image: { url: "" } }); };
+    // The border as one level, as most of the corpus writes it, whatever shape it came in.
+    const line = () => {
+      const s = bs();
+      const was = isObject(s.border) ? (isObject(s.border.border) ? s.border.border : s.border) : {};
+      return (s.border = { type: "solid", color: "", width: "0px", ...was });
+    };
+    // Choices that change which fields there are draw them again, the focus kept on the choice.
+    const again = id => requestAnimationFrame(() => { drawSettings(); $(id)?.focus(); });
+    const said = () => { const el = $(`${id("read")}`); if (el) el.textContent = cardReadability(c, state); };
+    on(`${id("bgOn")}`, "change", el => { bg().color = el.checked ? "#ffffff" : ""; again(`${id("bgOn")}`); });
+    on(`${id("bg")}`, "change", el => { bg().color = el.value; said(); });
+    on(`${id("pic")}`, "change", el => {
+      const b = bg();
+      b.image = { ...(isObject(b.image) ? b.image : {}), url: el.value.trim() };
+      if (!b.fillType) b.fillType = "fill";
+      again(`${id("pic")}`);
+    });
+    on(`${id("fit")}`, "change", el => { bg().fillType = el.value; });
+    on(`${id("inkOn")}`, "change", el => { if (el.checked) bs().textColor = "#1a1a1a"; else delete bs().textColor; again(`${id("inkOn")}`); });
+    on(`${id("ink")}`, "change", el => { bs().textColor = el.value; said(); });
+    on(`${id("lineW")}`, "change", el => {
+      const n = Math.round(Number(el.value));
+      if (!Number.isFinite(n) || n < 0 || n > 20) { el.value = String(cardStyleOf(c, state).lineWidth); return; }
+      if (n === 0) delete bs().border;
+      else { const l = line(); l.width = `${n}px`; if (!l.color) l.color = "#6a6a6a"; }
+      again(`${id("lineW")}`);
+    });
+    on(`${id("lineC")}`, "change", el => { line().color = el.value; });
   }
 
   /** A view's layout at a medium or phone size: the larger one it follows, or its own (step 43), as a window's. */
@@ -2423,6 +2481,7 @@
         + `<p class="xbHint" id="xbSetHover-hint">${h(t("A second layout, empty at first, shown while the card is pointed at or has the focus."))}</p>`
         + (hover ? field("xbCardMove", "How it turns to its second face", `<select id="xbCardMove">${options([["", t("At once")], ["FADE", t("Fades")], ["COVER", t("Slides over")], ["PUSH", t("Pushes the first face out")], ["CUBE", t("Turns like a cube")], ["BOX", t("Grows from the middle")]], (X.cardTransition(c) || {}).type ? String(X.cardTransition(c).type).toUpperCase() : "")}</select>`, "Shown at once to a reader who has asked for less motion.") : "")
         + cardLookSettings(c)
+        + (hover ? cardLookSettings(c, "HOVER") : "")
         + opensField(c.linkParam)
         + (X.holdsControls(X.read(raw()), w) ? `<p class="xbHint">${h(t("A card holding a button, a map or another control is not one link: its link is kept, and used once it holds none."))}</p>` : "");
     } else if (kind === "common/controller") {

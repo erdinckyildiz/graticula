@@ -2101,6 +2101,15 @@ read in §4, and grows as each widget is built.
     the screen. A fixed panel is not moved. The builder sets the size, shape, space, dot and tooltips. Check
     `exb_ctl67_check.py`, en, tr and ar.
 
+    **Step 68, built 2026-12-24 — a card's text and border, and its second face's look, in the builder.** The reader
+    drew a card's border and text colour in both states since step 46; the builder offered neither, nor anything for
+    the pointed-at face. A card's settings now give its look at rest — fill, picture, text colour, border width and
+    colour, corners — and, where it has a second face, the same for that face but its corners, which are the card's.
+    What the second face leaves unset is as at rest, as the reader draws it, and the settings say so. A border that
+    came nested (`border.border`, as some of Portal's presets write it) is shown as it is and written back as one
+    level. Where a state's text and fill — each falling back to the resting one — read below 4.5:1 together, the
+    contrast is said beside them as a view's colours are. Check `exb_card68_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2160,8 +2169,8 @@ read in §4, and grows as each widget is built.
     `STYLE0` 1,843, `STYLE9` 1,784, …) are not offered. The corpus shows that a preset is only a name once chosen —
     every card carries its look written out in `DEFAULT` and `HOVER`, and that is what is drawn — and what a preset
     puts into a new card in Esri's builder is not in Esri's documentation, so offering them would be inventing
-    eleven looks under Esri's names. Also not done: a card's own `oneByOneEffect` (fewer than ten cards set an effect other than `NONE`), and a
-    pointed-at state's picture and text colour chosen in the builder.
+    eleven looks under Esri's names. Also not done: a card's own `oneByOneEffect` (fewer than ten cards set an effect other than `NONE`)~~, and a
+    pointed-at state's picture and text colour chosen in the builder~~ *(built 2026-12-24, §5.35 step 68)*.
 
     **Step 47, built 2026-12-23 — what axe reports on every page.** An experience with a header, a footer, a page
     and a Button that opens another page was measured with axe in the reader and in the builder, in English,
@@ -2506,7 +2515,8 @@ read in §4, and grows as each widget is built.
     Not done, each for a reason. A folder under a page (A6) is not offered until Portal's builder is seen to allow
     it. Where *Pages* sits in the Insert panel (A9) and numbering pages per kind (A11) are the builder's arrangement,
     which the reviewer preferred and nothing requires. The controller's *arrangement* setting (C14) is kept as it
-    came. A card's padding (K4) is the author's layout, and its border and text colours (K5) are not offered yet.
+    came. A card's padding (K4) is the author's layout~~, and its border and text colours (K5) are not offered yet~~
+    *(offered 2026-12-24, §5.35 step 68)*.
     A floating element's place stays physical in a right-to-left page (D9), because it is a place on the screen,
     which Portal writes in pixels from the left. The link to the Developer Edition's guide is not marked as leaving
     the site (item 2-7) — it tells a screen reader it opens in a new tab, and the console's links to the same guide
