@@ -2472,7 +2472,7 @@ read in §4, and grows as each widget is built.
     the view's centre when no pointer is over it; *Elevation Profile* is the SDK's, the ground's line and the scene's.
     *INFERRED (rrrrrrr):* a map widget naming both a web map and a web scene draws the first it names,
     `initialMapDataSourceID` first; Portal's widget switches between the two, and Studio does not yet.
-    **Not done:** that switch; Swipe between scenes; a scene's initial camera from the experience
+    **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; Swipe between scenes; a scene's initial camera from the experience
     (`initialMapState` is a 2D extent and is not applied to a scene); the map's own tools other than zoom
     (`canSearch`, `canLayers` and the rest are drawn into a web map only); Coordinates' other systems on a scene; and
     the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
@@ -2616,6 +2616,16 @@ read in §4, and grows as each widget is built.
     this server has one organization and its sign-in is already that; `data_version`, as there is no versioned
     geodatabase here; `arcgis-auth-origin` and `arcgis-auth-portal`, which pass an ArcGIS Online sign-in between
     frames, a sign-in this server does not use. `exb_url87_check.py`, en, tr and ar.
+
+    **Step 88, built 2026-12-24 — a map widget that holds two maps switches between them.** Portal's Map widget may
+    hold two data sources, web maps or scenes, and readers switch between them with a button on the map; Studio drew
+    the first and left the second unused (INFERRED (rrrrrrr)). The map now carries a button naming the other — by its
+    item's title, or *Show the 3D scene* and *Show the 2D map* until the title is read — in a corner the map's own
+    buttons do not use. Switched, the page is drawn again, as the legend, layer list and other widgets that follow
+    the map must follow the one now shown, and the focus comes back to the button with the map now shown said. The
+    choice is the page's, kept apart from the experience, which is saved. `active_datasource_id` opens the map on the
+    source it names. The builder offers a second map or scene beside the first. `exb_switch88_check.py`, en, tr and
+    ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons

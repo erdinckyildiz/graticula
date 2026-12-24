@@ -2731,6 +2731,9 @@
       body += dateFilterFields(c);
     } else if (kind === "arcgis/arcgis-map") {
       body += field("xbSetMap", "Web map or scene", `<select id="xbSetMap"><option value="">${h(t("Loading the web maps…"))}</option></select>`)
+        // A second, which readers switch to (§5.35 step 88), as Portal's Map widget holds two.
+        + field("xbSetMap2", "Second map or scene", `<select id="xbSetMap2" aria-describedby="xbSetMap2-hint"><option value="">${h(t("Loading the web maps…"))}</option></select>`
+          + `<p class="xbHint" id="xbSetMap2-hint">${h(t("Readers switch between the two with a button on the map."))}</p>`)
         + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`;
     } else if (FOLLOWS_MAP.has(kind)) {
       const maps = widgetsOfKind("arcgis/arcgis-map");
@@ -3658,6 +3661,7 @@
     } else if (kind === "arcgis/arcgis-map") {
       fillWebMaps(w);
       on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : "", !!(el.selectedOptions[0] && el.selectedOptions[0].hasAttribute("data-scene"))));
+      on("xbSetMap2", "change", el => setSecondMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : "", !!(el.selectedOptions[0] && el.selectedOptions[0].hasAttribute("data-scene"))));
       on("xbSetZoom", "change", el => { c.toolConfig = { ...(c.toolConfig || {}), canZoom: el.checked }; });
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
@@ -4478,6 +4482,15 @@
         + (maps.length ? `<optgroup label="${h(t("Web maps"))}">${options(maps, now)}</optgroup>` : "")
         + (scenes.length ? `<optgroup label="${h(t("Web scenes"))}">${scenes.map(([v, l]) => `<option value="${h(v)}" data-scene${v === now ? " selected" : ""}>${h(l)}</option>`).join("")}</optgroup>` : "");
       if (!maps.length && !scenes.length) select.innerHTML = `<option value="">${h(t("No web map is shared with you"))}</option>`;
+      const second = $("xbSetMap2");
+      if (second) {
+        const srcs = X.mapSources(model, w);
+        const two = (srcs.find(x => x.itemId !== now) || {}).itemId || "";
+        second.innerHTML = `<option value="">${h(t("None"))}</option>`
+          + (maps.length ? `<optgroup label="${h(t("Web maps"))}">${options(maps.filter(([v]) => v !== now), two)}</optgroup>` : "")
+          + (scenes.length ? `<optgroup label="${h(t("Web scenes"))}">${scenes.filter(([v]) => v !== now).map(([v, l]) => `<option value="${h(v)}" data-scene${v === two ? " selected" : ""}>${h(l)}</option>`).join("")}</optgroup>` : "");
+        second.disabled = !now;
+      }
     } catch (e) {
       select.innerHTML = `<option value="">${h(t("The web maps could not be listed: {0}", e.message))}</option>`;
     }
@@ -4493,8 +4506,24 @@
       const id = X.nextId(raw().dataSources, "dataSource");
       ds = raw().dataSources[id] = { id, type, sourceLabel: title, itemId, portalUrl: location.origin };
     }
-    w.useDataSources = [{ dataSourceId: ds.id, mainDataSourceId: ds.id }];
+    // A second map kept, unless it is the one now chosen first.
+    const kept = (Array.isArray(w.useDataSources) ? w.useDataSources : []).filter(u => u && u.dataSourceId !== ds.id && u.dataSourceId !== w.config.initialMapDataSourceID).slice(0, 1);
+    w.useDataSources = [{ dataSourceId: ds.id, mainDataSourceId: ds.id }, ...kept];
     w.config.initialMapDataSourceID = ds.id;
+  }
+
+  /** The second map or scene of a map widget (step 88): added after the first, or taken away. */
+  function setSecondMap(w, itemId, title, scene = false) {
+    const first = (Array.isArray(w.useDataSources) ? w.useDataSources : []).find(u => u && u.dataSourceId === w.config.initialMapDataSourceID) || (w.useDataSources || [])[0];
+    if (!first) return;
+    if (!itemId) { w.useDataSources = [first]; return; }
+    const type = scene ? "WEB_SCENE" : "WEB_MAP";
+    let ds = Object.values(raw().dataSources || {}).find(d => d && d.type === type && d.itemId === itemId);
+    if (!ds) {
+      const id = X.nextId(raw().dataSources, "dataSource");
+      ds = raw().dataSources[id] = { id, type, sourceLabel: title, itemId, portalUrl: location.origin };
+    }
+    w.useDataSources = [first, { dataSourceId: ds.id, mainDataSourceId: ds.id }];
   }
 
   const webmapCache = new Map();

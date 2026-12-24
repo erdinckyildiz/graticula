@@ -1621,6 +1621,13 @@
   /* A page read on a phone ends with room for the edit link, so no widget's control has to sit under it (ux review 27). */
   body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 64px; }
   #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
+  /* A map widget's switch between its two maps (step 88): a corner the map's own buttons do not use. */
+  .xbWidget:has(> .xbMapSwitch) { position: relative; }
+  .xbMapSwitch { position: absolute; z-index: 6; inset-block-end: 28px; inset-inline-start: 8px; max-inline-size: calc(100% - 16px); min-height: 32px; padding: 4px 12px;
+    font: inherit; font-weight: 600; border: 1px solid #4b5563; border-radius: 4px; background: #fff; color: #1b1f24; box-shadow: 0 1px 3px rgba(0,0,0,.25); cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xbMapSwitch:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
+  @media (pointer: coarse) { .xbMapSwitch { min-height: 44px; } }
   /* print_preview (step 87): the bar above the page, and the page as it prints. */
   .xbPrintBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; background: #f3f4f6; border-block-end: 1px solid #c3c7ce; color: #1b1f24; }
   .xbPrintBar p { margin: 0; margin-inline-end: auto; font-weight: 600; }

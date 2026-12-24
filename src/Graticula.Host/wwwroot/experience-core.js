@@ -1091,10 +1091,36 @@
   }
 
   /** The web map a map widget shows: its data source's item (format §5.1). */
-  function webMapOf(model, widget) {
+  /**
+   * The web maps and web scenes a map widget holds, in its order (§5.35 step 88): Portal's widget switches between two.
+   * `{ id, type, itemId }` for each data source of the two types with an item.
+   */
+  function mapSources(model, widget) {
+    const uses = Array.isArray(widget && widget.useDataSources) ? widget.useDataSources : [];
+    const out = [];
+    for (const u of uses) {
+      const id = u && u.dataSourceId;
+      const ds = id && model.dataSources ? model.dataSources[id] : null;
+      if (ds && (ds.type === "WEB_MAP" || ds.type === "WEB_SCENE") && ds.itemId && !out.some(x => x.id === id)) out.push({ id, type: ds.type, itemId: ds.itemId });
+    }
+    return out;
+  }
+
+  /** The source a reader switched a map widget to — or an address named — kept apart from the model, which is saved. */
+  const ACTIVE_SOURCES = new WeakMap();
+  function setActiveMapSource(model, widgetId, dsId) {
+    if (!ACTIVE_SOURCES.has(model)) ACTIVE_SOURCES.set(model, {});
+    ACTIVE_SOURCES.get(model)[widgetId] = dsId;
+  }
+  const mapSourceOrder = (model, widget) => {
     const c = isObject(widget.config) ? widget.config : {};
     const uses = Array.isArray(widget.useDataSources) ? widget.useDataSources : [];
-    const ids = [c.initialMapDataSourceID, ...uses.map(u => u && u.dataSourceId)].filter(Boolean);
+    const chosen = (ACTIVE_SOURCES.get(model) || {})[widget.id];
+    return [chosen, c.initialMapDataSourceID, ...uses.map(u => u && u.dataSourceId)].filter(Boolean);
+  };
+
+  function webMapOf(model, widget) {
+    const ids = mapSourceOrder(model, widget);
     for (const id of ids) {
       const ds = model.dataSources[id];
       if (ds && ds.type === "WEB_MAP" && ds.itemId) return ds.itemId;
@@ -1110,9 +1136,7 @@
    * the first it names, `initialMapDataSourceID` first.
    */
   function webSceneOf(model, widget) {
-    const c = isObject(widget.config) ? widget.config : {};
-    const uses = Array.isArray(widget.useDataSources) ? widget.useDataSources : [];
-    const ids = [c.initialMapDataSourceID, ...uses.map(u => u && u.dataSourceId)].filter(Boolean);
+    const ids = mapSourceOrder(model, widget);
     for (const id of ids) {
       const ds = model.dataSources[id];
       if (ds && ds.type === "WEB_MAP" && ds.itemId) return null;
@@ -6490,7 +6514,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, searchFilterId, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, webSceneOf, toolboxOptions, flyOptions, TOOLBOX_TOOLS, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, searchFilterId, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, webSceneOf, mapSources, setActiveMapSource, toolboxOptions, flyOptions, TOOLBOX_TOOLS, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

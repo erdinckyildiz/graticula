@@ -1109,13 +1109,47 @@
     }
     const kind = X.kindOf(widget.uri);
     frame.dataset.kind = kind;
-    if (state.dash && state.dash.drawn.has(id)) return drawData(id, widget, kind, frame);
+    if (state.dash && state.dash.drawn.has(id)) return mapSwitch(id, widget, kind, drawData(id, widget, kind, frame));
     if (state.dash && state.dash.panels.has(id)) return drawMapPanel(id, frame);
     const sceneItem = kind === "arcgis/arcgis-map" ? X.webSceneOf(state.model, widget) : null;
-    if (sceneItem) return drawScene(id, widget, frame, sceneItem);
+    if (sceneItem) return mapSwitch(id, widget, kind, drawScene(id, widget, frame, sceneItem));
     const draw = DRAW[kind];
     if (!draw) return box(frame, widget, kind);
     try { draw(widget, frame); } catch (e) { box(frame, widget, kind, e.message); }
+    return frame;
+  }
+
+  /**
+   * A map widget holding two web maps or scenes switches between them, as Portal's does (§5.35 step 88): a button on
+   * the map names the other. Switched, the page is drawn again, as the widgets that follow the map follow the one now
+   * shown; the focus comes back to the button.
+   */
+  function mapSwitch(id, widget, kind, frame) {
+    if (kind !== "arcgis/arcgis-map" || state.designing || !frame) return frame;
+    const sources = X.mapSources(state.model, widget);
+    if (sources.length < 2) return frame;
+    const shownItem = X.webSceneOf(state.model, widget) || X.webMapOf(state.model, widget);
+    const now = Math.max(0, sources.findIndex(x => x.itemId === shownItem));
+    const next = sources[(now + 1) % sources.length];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "xbMapSwitch";
+    b.dataset.switch = id;
+    b.textContent = t(next.type === "WEB_SCENE" ? "Show the 3D scene" : "Show the 2D map");
+    Dash.itemOf(next.itemId).then(item => {
+      if (item && item.title) { b.textContent = t("Show {0}", item.title); b.title = t(next.type === "WEB_SCENE" ? "A 3D scene" : "A 2D map"); }
+    }).catch(() => {});
+    b.addEventListener("click", async () => {
+      (state.activeSources = state.activeSources || {})[id] = next.id;
+      state.switchedMap = id;
+      await render();
+    });
+    frame.appendChild(b);
+    if (state.switchedMap === id) {
+      state.switchedMap = "";
+      requestAnimationFrame(() => b.focus());
+      Dash.itemOf(shownItem).then(item => heard(t("Showing {0}.", (item && item.title) || ""))).catch(() => {});
+    }
     return frame;
   }
 
@@ -13414,6 +13448,8 @@
 
   function render() {
     state.model = X.read(!state.designing && state.shown ? state.shown : state.raw);
+    // The map sources a reader switched to (step 88) are the page's, laid again on each model read.
+    for (const [wid, ds] of Object.entries(state.activeSources || {})) X.setActiveMapSource(state.model, wid, ds);
     // The builder edits the large layout (ADR-361 §5.3); a reader gets the size of their window.
     state.size = state.designing ? state.editSize || "LARGE" : X.sizeFor(window.innerWidth);
     const before = state.page;
@@ -13438,6 +13474,17 @@
     // The data widgets as a dashboard, handed to the dashboard runtime before anything asks it to draw (ADR-361 §5.4).
     // Portal's address parameters (step 82), read once a page load: a reader's later change is the reader's own.
     if (!state.url) state.url = state.designing ? X.urlParameters("", "") : X.urlParameters(location.search, location.hash);
+    // `active_datasource_id` (step 87): the web map or scene a map widget holding two opens on, once.
+    if (!state.urlSourcesSet) {
+      state.urlSourcesSet = true;
+      for (const [wid, p] of Object.entries(state.url.widgets)) {
+        const mw = m.widgets[wid];
+        if (p.activeDataSource && mw && X.mapSources(m, mw).some(x => x.id === p.activeDataSource)) {
+          (state.activeSources = state.activeSources || {})[wid] = p.activeDataSource;
+          X.setActiveMapSource(m, wid, p.activeDataSource);
+        }
+      }
+    }
     state.dash = X.toDashboard(m, state.url.filters);
     Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad, own) => {
       if (bad) { say(text, true); return; }
