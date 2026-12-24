@@ -2027,7 +2027,7 @@
     const count = result.rows.length;
     // The count above the table, where it is seen without scrolling (second design review).
     fill(body, `<p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}<span class="dbWideHint" hidden> · scroll sideways for all ${columns.length} columns</span></p>
-      <table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? "; the button in a row's first cell selects it" : ""}</caption>
+      <table class="dbTable"><caption class="vh"><span>${h(D.stripTags(widget.caption) || widget.name || "Table")}</span>${pickable ? `<span>. </span><span>${h("The button in a row's first cell selects the row.")}</span>` : ""}</caption>
       <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`);
     // D-509: a table wider than its widget says so, beside the count, while it is (a phone's 390 px among them).
     if (!held.wideWatched) { wideWatch.observe(body); held.wideWatched = true; }
@@ -3662,7 +3662,7 @@
 
   const page = {
     state, api, render, say, layerFor, refreshLayer, otherWebMap, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable, displayValue,
-    embed, drawInto, drawPanel, fitMap, select, rendererStyle, recordsOf,
+    embed, drawInto, drawPanel, fitMap, select, rendererStyle, recordsOf, loadGallery,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;

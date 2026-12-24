@@ -2904,27 +2904,32 @@
         const dl = isObject(of("daylight").config) ? of("daylight").config : {};
         const wt = isObject(of("weather").config) ? of("weather").config : {};
         const a = isObject(c.arrangement) ? c.arrangement : {};
-        body += `<fieldset class="xbWhen"><legend>${h(t("Tools"))}</legend>${X.TOOLBOX_TOOLS.map(id =>
-            `<label class="xbCheck"><input type="checkbox" data-tb-tool="${id}"${on(id) ? " checked" : ""}> ${h(t(NAMES[id]))}</label>`).join("")}</fieldset>`
+        // Each tool's own settings are shown while the tool is on (ux round 89, D3); the last tool on stays on, and says so (D1).
+        const needs = ids => ids.some(on) ? "" : " hidden";
+        body += `<fieldset class="xbWhen" aria-describedby="xbTbToolsHint xb3dHint"><legend>${h(t("Tools"))}</legend>${X.TOOLBOX_TOOLS.map(id =>
+            `<label class="xbCheck"><input type="checkbox" data-tb-tool="${id}"${on(id) ? " checked" : ""}> ${h(t(NAMES[id]))}</label>`).join("")}
+            <p class="xbHint" id="xbTbToolsHint">${h(t("At least one tool stays on: the last one on cannot be turned off."))}</p></fieldset>`
           + field("xbSetTbOpen", "Open when the page opens", `<select id="xbSetTbOpen">${options([["", t("None")], ...X.TOOLBOX_TOOLS.filter(on).map(id => [id, t(NAMES[id])])], opens)}</select>`)
-          + field("xbSetTbDir", "Tools laid out", `<select id="xbSetTbDir">${options([["horizontal", t("Across")], ["vertical", t("Down")]], a.direction === "vertical" ? "vertical" : "horizontal")}</select>`)
-          + `<label class="xbCheck"><input id="xbSetTbPlay" type="checkbox"${dl.dateTimeAutoPlay === true ? " checked" : ""}> ${h(t("Daylight plays the day when it opens"))}</label>`
-          + `<label class="xbCheck"><input id="xbSetTbNow" type="checkbox"${dl.defaultTimeSettingMode === "syncWithCurrentDateAndTime" ? " checked" : ""}> ${h(t("Daylight and shadow cast start from today's date and time"))}</label>`
-          + field("xbSetTbWeather", "Weather it starts with", `<select id="xbSetTbWeather">${options([["sunny", t("Sunny")], ["cloudy", t("Cloudy")], ["rainy", t("Rainy")], ["snowy", t("Snowy")], ["foggy", t("Foggy")]],
-            ["sunny", "cloudy", "rainy", "snowy", "foggy"].includes(wt.weatherType) ? wt.weatherType : "sunny")}</select>`)
-          + `<p class="xbHint">${h(t("These tools work on a 3D scene. Over a web map, the widget says so."))}</p>`;
+          + field("xbSetTbDir", "Tools laid out", `<select id="xbSetTbDir">${options([["horizontal", t("Across")], ["vertical", t("Up and down")]], a.direction === "vertical" ? "vertical" : "horizontal")}</select>`)
+          + `<label class="xbCheck" data-tb-needs="daylight"${needs(["daylight"])}><input id="xbSetTbPlay" type="checkbox"${dl.dateTimeAutoPlay === true ? " checked" : ""}> ${h(t("Daylight plays the day when it opens"))}</label>`
+          + `<label class="xbCheck" data-tb-needs="daylight shadowcast"${needs(["daylight", "shadowcast"])}><input id="xbSetTbNow" type="checkbox"${dl.defaultTimeSettingMode === "syncWithCurrentDateAndTime" ? " checked" : ""}> ${h(t("Daylight and shadow cast start from today's date and time"))}</label>`
+          + `<div data-tb-needs="weather"${needs(["weather"])}>` + field("xbSetTbWeather", "Weather it starts with", `<select id="xbSetTbWeather">${options([["sunny", t("Sunny")], ["cloudy", t("Cloudy")], ["rainy", t("Rainy")], ["snowy", t("Snowy")], ["foggy", t("Foggy")]],
+            ["sunny", "cloudy", "rainy", "snowy", "foggy"].includes(wt.weatherType) ? wt.weatherType : "sunny")}</select>`) + `</div>`
+          + `<p class="xbHint" id="xb3dHint">${h(t("These tools work on a 3D scene. Over a web map, the widget says so."))}</p>`;
       }
       if (kind === "arcgis/fly-controller") {
         const items = Array.isArray(c.itemsList) ? c.itemsList.filter(isObject) : [];
         const item = name => items.find(x => x.name === name) || {};
         const used = name => !items.length || (items.some(x => x.name === name) && item(name).isInUse !== false);
-        body += `<fieldset class="xbWhen"><legend>${h(t("Ways of flying"))}</legend>`
+        body += `<fieldset class="xbWhen" aria-describedby="xbFlyWaysHint xb3dHint"><legend>${h(t("Ways of flying"))}</legend>`
           + `<label class="xbCheck"><input type="checkbox" data-fly-way="ROTATE"${used("ROTATE") ? " checked" : ""}> ${h(t("Rotate"))}</label>`
-          + `<label class="xbCheck"><input type="checkbox" data-fly-way="PATH"${used("PATH") ? " checked" : ""}> ${h(t("Fly a path"))}</label></fieldset>`
+          + `<label class="xbCheck"><input type="checkbox" data-fly-way="PATH"${used("PATH") ? " checked" : ""}> ${h(t("Fly a path"))}</label>`
+          + `<p class="xbHint" id="xbFlyWaysHint">${h(t("At least one way stays on: the last one on cannot be turned off."))}</p></fieldset>`
+          + `<p class="xbHint" id="xb3dHint">${h(t("The fly controller works on a 3D scene. Over a web map, the widget says so."))}</p>`
           + `<label class="xbCheck"><input id="xbSetFlyCw" type="checkbox"${item("ROTATE").direction === "CW" ? " checked" : ""}> ${h(t("Rotate clockwise"))}</label>`
           + field("xbSetFlySpeed", "Speed", `<select id="xbSetFlySpeed">${options([["slow", t("Slow")], ["default", t("Normal")], ["fast", t("Fast")]],
             ["slow", "fast"].includes(item("ROTATE").defaultSpeed) ? item("ROTATE").defaultSpeed : "default")}</select>`)
-          + field("xbSetFlyDir", "Buttons laid out", `<select id="xbSetFlyDir">${options([["HORIZONTAL", t("Across")], ["VERTICAL", t("Down")]], c.layout === "VERTICAL" ? "VERTICAL" : "HORIZONTAL")}</select>`);
+          + field("xbSetFlyDir", "Buttons laid out", `<select id="xbSetFlyDir">${options([["HORIZONTAL", t("Across")], ["VERTICAL", t("Up and down")]], c.layout === "VERTICAL" ? "VERTICAL" : "HORIZONTAL")}</select>`);
       }
       if (kind === "arcgis/building-explorer") {
         const g = isObject(c.general) ? c.general : {};
@@ -2933,10 +2938,12 @@
         body += `<label class="xbCheck"><input id="xbSetBeZoom" type="checkbox"${g.zoomToLayer !== false ? " checked" : ""}> ${h(t("Zoom to the building when the page opens"))}</label>`
           + `<label class="xbCheck"><input id="xbSetBeFilter" type="checkbox" aria-describedby="xbBeFilterHint"${g.applyFilterOnDs === true ? " checked" : ""}> ${h(t("Filter the building's data by the level and phase chosen"))}</label>`
           + `<p class="xbHint" id="xbBeFilterHint">${h(t("Tables, lists and charts that read the building's layers then show the chosen level and phase only."))}</p>`
-          + (ds ? `<fieldset class="xbWhen"><legend>${h(t("Shown in the explorer"))}</legend>`
+          + `<p class="xbHint" id="xb3dHint">${h(t("The building explorer works on a 3D scene with a building layer. Over a web map, the widget says so."))}</p>`
+          + (ds ? `<fieldset class="xbWhen" aria-describedby="xbBePartsHint"><legend>${h(t("Shown in the explorer"))}</legend>`
             + `<label class="xbCheck"><input type="checkbox" data-be-part="enableLevel"${ms.enableLevel !== false ? " checked" : ""}> ${h(t("Levels"))}</label>`
             + `<label class="xbCheck"><input type="checkbox" data-be-part="enablePhase"${ms.enablePhase !== false ? " checked" : ""}> ${h(t("Phases"))}</label>`
-            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableCtegories"${(ms.enableCategories ?? ms.enableCtegories) !== false ? " checked" : ""}> ${h(t("Categories"))}</label></fieldset>`
+            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableCtegories"${(ms.enableCategories ?? ms.enableCtegories) !== false ? " checked" : ""}> ${h(t("Categories"))}</label>`
+            + `<p class="xbHint" id="xbBePartsHint">${h(t("At least one part stays shown: the last one shown cannot be hidden."))}</p></fieldset>`
             : `<p class="xbHint">${h(t("Choose a map that shows a web scene to choose what the explorer shows."))}</p>`);
       }
       if (kind === "arcgis/processing-templates") {
@@ -2945,10 +2952,11 @@
       if (kind === "arcgis/image-collection-explorer") {
         // Each as the runtime reads it when the setting is absent (step 97).
         const ICE = [["enableAttributeFilter", "Filter by name", true], ["enableSpatialFilter", "Filter to the map's view", false], ["enableImageTypeFilter", "Include overviews on request", false],
-          ["enableSort", "Sort", true], ["enableListSettings", "List settings", false], ["enableViewImageDetails", "Details of an image", true], ["enableZoomTo", "Zoom to an image", true], ["enableAddToMap", "Add an image to the map", false]];
+          ["enableSort", "Sort the images", true], ["enableListSettings", "List settings", false], ["enableViewImageDetails", "Details of an image", true], ["enableZoomTo", "Zoom to an image", true], ["enableAddToMap", "Add an image to the map", false]];
         const per = Math.max(1, Math.min(200, Number(c.maxImageItemCountPerPage) || 60));
-        body += `<fieldset class="xbWhen"><legend>${h(t("Offered to readers"))}</legend>${ICE.map(([k, label, dflt]) =>
-            `<label class="xbCheck"><input type="checkbox" data-ice-opt="${k}"${(typeof c[k] === "boolean" ? c[k] : dflt) ? " checked" : ""}> ${h(t(label))}</label>`).join("")}</fieldset>`
+        body += `<fieldset class="xbWhen" aria-describedby="xbIceOptsHint"><legend>${h(t("Offered to readers"))}</legend>${ICE.map(([k, label, dflt]) =>
+            `<label class="xbCheck"><input type="checkbox" data-ice-opt="${k}"${(typeof c[k] === "boolean" ? c[k] : dflt) ? " checked" : ""}> ${h(t(label))}</label>`).join("")}
+            <p class="xbHint" id="xbIceOptsHint">${h(t("Each may be off: the list of images and Show only this image are always there."))}</p></fieldset>`
           + field("xbSetIcePer", "Images per page", `<input id="xbSetIcePer" type="number" min="1" max="200" step="1" value="${per}">`, "From 1 to 200; Show more lists the next page.");
       }
       if (kind === "arcgis/coordinate-conversion") {
@@ -3589,9 +3597,24 @@
     for (const box of $("xbSettings").querySelectorAll("[data-tb-tool]")) box.addEventListener("change", () => {
       before();
       const boxes = [...$("xbSettings").querySelectorAll("[data-tb-tool]")];
-      if (!boxes.some(b => b.checked)) box.checked = true;
+      const kept = !boxes.some(b => b.checked);
+      if (kept) box.checked = true;
+      const opened = tbTools().find(x => x.enable !== false && x.activedOnLoad === true);
       for (const b of boxes) { const x = tbTool(b.dataset.tbTool); x.enable = b.checked; if (!b.checked) x.activedOnLoad = false; }
-      changed("");
+      const closed = opened && opened.enable === false;
+      // The tool opened with the page is chosen among the tools on, and a tool's own settings show while it is (ux 89, D3).
+      const sel = $("xbSetTbOpen");
+      if (sel) {
+        const none = sel.options[0] ? sel.options[0].text : "";
+        const now = (tbTools().find(x => x.enable !== false && x.activedOnLoad === true) || {}).id || "";
+        sel.replaceChildren(new Option(none, ""), ...boxes.filter(b => b.checked).map(b => new Option(b.closest("label").textContent.trim(), b.dataset.tbTool)));
+        sel.value = now;
+      }
+      for (const el of $("xbSettings").querySelectorAll("[data-tb-needs]")) {
+        el.hidden = !el.dataset.tbNeeds.split(" ").some(id => boxes.some(b => b.dataset.tbTool === id && b.checked));
+      }
+      changed(kept ? "At least one tool stays on: the last one on cannot be turned off."
+        : closed ? "Nothing opens with the page now: the tool that did is off." : "");
       $("xbSettings").querySelector(`[data-tb-tool="${box.dataset.tbTool}"]`)?.focus();
     });
     on("xbSetTbOpen", "change", el => { for (const x of tbTools()) x.activedOnLoad = x.id === el.value; });
@@ -3613,9 +3636,10 @@
     for (const box of $("xbSettings").querySelectorAll("[data-fly-way]")) box.addEventListener("change", () => {
       before();
       const boxes = [...$("xbSettings").querySelectorAll("[data-fly-way]")];
-      if (!boxes.some(b => b.checked)) box.checked = true;
+      const kept = !boxes.some(b => b.checked);
+      if (kept) box.checked = true;
       for (const b of boxes) flyItems().find(x => x.name === b.dataset.flyWay).isInUse = b.checked;
-      changed("");
+      changed(kept ? "At least one way stays on: the last one on cannot be turned off." : "");
       $("xbSettings").querySelector(`[data-fly-way="${box.dataset.flyWay}"]`)?.focus();
     });
     on("xbSetFlyCw", "change", el => { flyItems().find(x => x.name === "ROTATE").direction = el.checked ? "CW" : "CCW"; });
@@ -3629,9 +3653,11 @@
       before();
       const ds = sceneSourceOf(w);
       if (!ds) return;
+      const kept = ![...$("xbSettings").querySelectorAll("[data-be-part]")].some(b => b.checked);
+      if (kept) box.checked = true;
       w.config.mapSettings = { ...(isObject(w.config.mapSettings) ? w.config.mapSettings : {}) };
       w.config.mapSettings[ds] = { ...(isObject(w.config.mapSettings[ds]) ? w.config.mapSettings[ds] : {}), [box.dataset.bePart]: box.checked };
-      changed("");
+      changed(kept ? "At least one part stays shown: the last one shown cannot be hidden." : "");
       $("xbSettings").querySelector(`[data-be-part="${box.dataset.bePart}"]`)?.focus();
     });
     on("xbSetLcStart", "change", el => { w.config.defaultActivation = el.checked; });
@@ -3642,7 +3668,16 @@
       changed("");
       $("xbSettings").querySelector(`[data-ice-opt="${box.dataset.iceOpt}"]`)?.focus();
     });
-    on("xbSetIcePer", "change", el => { const n = Math.round(Number(el.value)); w.config.maxImageItemCountPerPage = Math.max(1, Math.min(200, Number.isFinite(n) && n > 0 ? n : 60)); });
+    $("xbSetIcePer")?.addEventListener("change", e => {
+      const el = e.currentTarget;
+      before();
+      const typed = Number(el.value), n = Math.round(typed);
+      const kept = Math.max(1, Math.min(200, Number.isFinite(n) ? n : 60));
+      w.config.maxImageItemCountPerPage = kept;
+      changed(String(kept) === String(el.value).trim() ? "" : kept === 200 ? "Images per page set to 200, the most allowed."
+        : kept === 1 ? "Images per page set to 1, the fewest allowed." : "Images per page set to a whole number.");
+      $("xbSetIcePer")?.focus();
+    });
     on("xbSetLcAcc", "change", el => { w.config.highlightInfo = { ...(isObject(w.config.highlightInfo) ? w.config.highlightInfo : {}), showLocationAccuracy: el.checked }; });
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });
     on("xbSetDrToolbar", "change", el => { w.config.arrangement = el.checked ? X.DRAW_ARRANGE.toolbar : X.DRAW_ARRANGE.panel; });

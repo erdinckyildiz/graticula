@@ -1243,6 +1243,12 @@
       const [esriConfig, WebTileLayer] = await sceneRequire(["esri/config", "esri/layers/WebTileLayer"]);
       esriConfig.request.useIdentity = false;
       esriConfig.portalUrl = `${location.origin}/studio`;
+      // OpenStreetMap from its one address wherever the SDK made the layer itself — a scene's basemap read after the
+      // replacements below, a second scene behind a swipe — since a., b. and c.tile are not in the page's policy and
+      // every tile was refused (ux round 89, A1).
+      esriConfig.request.interceptors.push({ urls: /^https:\/\/[abc]\.tile\.openstreetmap\.org\//, before: params => {
+        params.url = params.url.replace(/^https:\/\/[abc]\.tile\.openstreetmap\.org\//, "https://tile.openstreetmap.org/");
+      } });
       // A read carries the session cookie; this tab's token is added for this server only, as scene.js adds it.
       esriConfig.request.interceptors.push({ urls: location.origin, before: params => {
         let own = false;
@@ -1303,9 +1309,30 @@
       }
       const module = { legend: "esri/widgets/Legend", layers: "esri/widgets/LayerList", basemap: "esri/widgets/BasemapGallery", search: "esri/widgets/Search" }[p.kind];
       if (!module) { note(t("This widget is not drawn beside a 3D scene yet.")); return; }
+      if (p.kind === "basemap") { await sceneGallery(view, own); return; }
       const [Widget] = await sceneRequire([module]);
       new Widget({ view, container: own });
     }).catch(e => note(t("Could not be drawn: {0}", (e && e.message) || "")));
+  }
+
+  /**
+   * The SDK's Basemap Gallery on a scene with this portal's basemaps — its gallery group's, as the 2D gallery and
+   * scene.js read it, then OpenStreetMap, then the scene's own — not the SDK's default source, which asks for Esri's
+   * group and found nothing here: "No basemaps available" (ux round 89, B7).
+   */
+  async function sceneGallery(view, holder) {
+    const [BasemapGallery, Basemap] = await sceneRequire(["esri/widgets/BasemapGallery", "esri/Basemap"]);
+    const listed = [];
+    try { for (const e of (typeof Dash.loadGallery === "function" ? await Dash.loadGallery() : [])) listed.push(Basemap.fromJSON({ ...e.baseMap, title: e.title })); }
+    catch { /* the portal's gallery could not be read: OpenStreetMap and the scene's own stay */ }
+    const draws = b => JSON.stringify(b.baseLayers.toArray().map(l => l.url || l.urlTemplate || l.styleUrl || l.type));
+    const { WebTileLayer } = await loadSceneSdk();
+    const osm = new Basemap({ title: "OpenStreetMap", baseLayers: [new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
+      title: "OpenStreetMap", copyright: tw("Map data © OpenStreetMap contributors") })] });
+    if (!listed.some(b => draws(b) === draws(osm))) listed.push(osm);
+    const own = view.map.basemap;
+    if (own && !listed.some(b => draws(b) === draws(own))) listed.unshift(own.clone());
+    new BasemapGallery({ view, container: holder, source: listed });
   }
 
   /** Whether a map widget shows a web scene, drawn or still to be. */
@@ -1383,7 +1410,11 @@
     };
     const centre = () => { if (pinned) return; pointer = false; show(view.center); };
     const pick = own.querySelector("select");
-    if (pick) pick.addEventListener("change", () => { system = systems[Number(pick.value)]; show(last); });
+    // The change is said: nothing was heard when the system changed (ux round 89, B15). The 2D widget says it too.
+    if (pick) pick.addEventListener("change", () => {
+      system = systems[Number(pick.value)]; show(last);
+      said.textContent = tn("Coordinates in {0}.", pick.options[pick.selectedIndex].textContent);
+    });
     centre();
     view.watch("stationary", still => { if (still) { if (pinned) show(pinned); else centre(); } });
     view.on("pointer-move", e => { if (pinned) return; pointer = true; show(view.toMap({ x: e.x, y: e.y })); });
@@ -1397,7 +1428,9 @@
     pinButton.addEventListener("click", () => {
       if (pinButton.getAttribute("aria-pressed") === "true") { release(); return; }
       pinButton.setAttribute("aria-pressed", "true");
-      pinning = view.on("click", e => { e.stopPropagation(); if (e.mapPoint) place(e.mapPoint); });
+      // The focus comes back to the button once the point is placed, as Query's drawing gives it back to Draw: left on
+      // the scene, the next Tab went out of the widget (ux round 89, B6).
+      pinning = view.on("click", e => { e.stopPropagation(); if (e.mapPoint) { place(e.mapPoint); pinButton.focus({ preventScroll: true }); } });
       said.textContent = t("Click the scene to place a point.");
     });
     own.querySelector('[data-co="copy"]').addEventListener("click", async () => {
@@ -1516,7 +1549,8 @@
       });
     }
     if (group.children.length) {
-      (target.querySelector(".ol-overlaycontainer-stopevent") || target).append(group);
+      // Straight after the zoom buttons, so the tab order does not cross the map to the credits and back (ux 89, C7).
+      if (zoom) zoom.after(group); else (target.querySelector(".ol-overlaycontainer-stopevent") || target).append(group);
       // Under the zoom buttons, however tall a touch screen makes them.
       const under = () => { if (zoom && zoom.isConnected) group.style.top = `${zoom.offsetTop + zoom.offsetHeight + 4}px`; };
       under(); requestAnimationFrame(under);
@@ -1559,7 +1593,10 @@
       ex.watch("expanded", async open => { if (open && !made) { made = true; await make(holder); } });
       return ex;
     };
-    const sdk = async (module, holder) => { const [Widget] = await sceneRequire([module]); new Widget({ view, container: holder }); };
+    const sdk = async (module, holder) => {
+      if (module === "esri/widgets/BasemapGallery") { await sceneGallery(view, holder); return; }
+      const [Widget] = await sceneRequire([module]); new Widget({ view, container: holder });
+    };
     if (tools.canSearch) await expand("search", t("Search"), "search", h2 => sdk("esri/widgets/Search", h2));
     if (tools.canLayers || tools.canMapLayers) await expand("layers", t("Layers"), "layers", h2 => sdk("esri/widgets/LayerList", h2));
     if (tools.canBaseMap) await expand("basemap", t("Basemap"), "basemap", h2 => sdk("esri/widgets/BasemapGallery", h2));
@@ -2008,13 +2045,17 @@
       const bases = scene.basemap ? scene.basemap.baseLayers : null;
       for (const layer of bases ? bases.toArray() : []) {
         if (layer.type === "open-street-map") bases.splice(bases.indexOf(layer), 1, new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
-          title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: "Map data © OpenStreetMap contributors" }));
+          title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: tw("Map data © OpenStreetMap contributors") }));
       }
       // The view's own zoom, pan/rotate toggle and compass, as Portal's Map widget gives a scene; only the attribution
       // when the widget turns zooming off. Set once the view is made: SDK 5.2 failed on a `ui` given to its constructor.
       const view = new SceneView({ container: host, map: scene, popupEnabled: c.disablePopUp !== true });
       if (tools.canZoom === false) for (const name of ["zoom", "navigation-toggle", "compass"]) view.ui.remove(name);
       await view.when();
+      // The surface the keyboard moves the scene on is named, as a map's is: the SDK leaves it an application with no
+      // name, which a screen reader announces as nothing (ux round 89, A2).
+      const surface = host.querySelector(".esri-view-surface");
+      if (surface) surface.setAttribute("aria-label", t("3D scene; the arrow keys move it, the zoom buttons zoom"));
       await sceneStart(id, c, view);
       await sceneOwnTools(id, c, view, frame);
       // Filters the page holds already — the address's, a Filter's opening answers — once the scene is made.
@@ -2344,7 +2385,14 @@
       b.setAttribute("role", "menuitem");
       b.tabIndex = -1;
       b.textContent = label;
-      b.addEventListener("click", () => { closeActionsMenu(false); run(button); });
+      // The menu goes with its item: the focus goes back to the button that opened it, unless the action gave it to
+      // something of its own — a pop-up, a dialog (ux round 89, B1).
+      b.addEventListener("click", () => {
+        closeActionsMenu(false);
+        const back = () => { if ((!document.activeElement || document.activeElement === document.body) && button.isConnected) button.focus(); };
+        back();
+        Promise.resolve(run(button)).then(back, back);
+      });
       items.push(b);
       return b;
     };
@@ -2620,7 +2668,11 @@
         if (!first) { say(t("These records have no shape to show on the map."), true); return; }
         const where = first.geometry.type === "point" ? first.geometry : first.geometry.extent.center;
         await view.goTo({ center: where }).catch(() => {});
-        view.openPopup({ features: graphics, location: where });
+        // Given the focus, and docked where the view is too short to show it whole above the point: its title was cut
+        // off at the view's top and the focus left on the page (ux round 89, B4).
+        await view.openPopup({ features: graphics, location: where, shouldFocus: true });
+        if (view.popup && view.height < 520) view.popup.dockEnabled = true;
+        say(graphics.length === 1 ? t("The pop-up of the record is open on the scene.") : tn("The pop-up of {0} records is open on the scene.", graphics.length));
         return;
       }
       const ctx = await Dash.state.maps.get(m.id);
@@ -3199,7 +3251,7 @@
       const pick = document.createElement("select");
       pick.setAttribute("aria-label", t("Coordinate system"));
       pick.innerHTML = systems.map((s, i) => `<option value="${i}"${s.named ? ' translate="no"' : ""}>${h(s.named ? s.name : t(s.name))}</option>`).join("");
-      pick.addEventListener("change", () => { system = systems[Number(pick.value)]; said.textContent = ""; sayWhenRead = !!pinned; show(last); if (pinned && out.textContent !== "…") { sayWhenRead = false; sayWith("Point placed: {0}", out.textContent); } });
+      pick.addEventListener("change", () => { system = systems[Number(pick.value)]; said.textContent = tn("Coordinates in {0}.", pick.options[pick.selectedIndex].textContent); sayWhenRead = !!pinned; show(last); if (pinned && out.textContent !== "…") { sayWhenRead = false; sayWith("Point placed: {0}", out.textContent); } });
       box.appendChild(pick);
     }
     const acts = document.createElement("span");
@@ -3299,7 +3351,8 @@
     pinButton.addEventListener("click", () => {
       if (pinButton.getAttribute("aria-pressed") === "true") { release(false); return; }
       pinButton.setAttribute("aria-pressed", "true");
-      pinning = e => place(e.coordinate);
+      // A click gives the focus back to the button, as on a scene (B6); Enter on the map keeps it there, to move on.
+      pinning = e => { place(e.coordinate); pinButton.focus({ preventScroll: true }); };
       ctx.claimed = true;
       ctx.map.on("singleclick", pinning);
       ctx.map.getTargetElement().style.cursor = "crosshair";
@@ -3408,7 +3461,19 @@
     DRAW[kind] = (w, frame) => {
       const inner = document.createElement("div");
       inner.className = "xbInner";
-      frame.appendChild(drawLayout(X.widgetLayout(w, "DEFAULT", state.size, state.model.mainSize), inner, w));
+      const layoutId = X.widgetLayout(w, "DEFAULT", state.size, state.model.mainSize);
+      frame.appendChild(drawLayout(layoutId, inner, w));
+      // A layout the experience names but does not hold leaves an empty box: on a phone, where the page is stacked, it
+      // is folded away rather than left as blank page; someone who may edit is told why it is empty (ux round 89, B17).
+      if (!state.model.layouts[layoutId]) {
+        frame.classList.add("xbNoLayout");
+        if (state.manages || state.designing) {
+          const p = document.createElement("p");
+          p.className = "xbBox";
+          p.textContent = t("This part's layout is missing from the experience, so it is empty.");
+          inner.append(p);
+        }
+      }
     };
   }
 
@@ -4144,7 +4209,11 @@
         c.map.addInteraction(drawI);
         c.claimed = true;
         b.setAttribute("aria-pressed", "true");
-        shapeSays.textContent = drawHow(kind.toLowerCase(), "place");
+        // A scene's sketch draws a rectangle from two clicks, its corners: a drag moves the scene (ux round 89, B2).
+        shapeSays.textContent = c.scene && kind === "Rectangle"
+          ? (window.matchMedia("(pointer:coarse)").matches ? t("Tap two opposite corners of the rectangle on the scene. Tap Stop to cancel.")
+            : t("Click two opposite corners of the rectangle on the scene. Press Escape to stop."))
+          : drawHow(kind.toLowerCase(), "place");
         if (window.matchMedia("(pointer:coarse)").matches || window.innerWidth < 600) {
           if (qBar.parentElement !== c.map.getTargetElement()) c.map.getTargetElement().appendChild(qBar);
           qBar.querySelector(".xbEditBarSays").textContent = shapeSays.textContent;
@@ -4325,6 +4394,14 @@
       pager.querySelector(".xbQAt").textContent = lazy ? "" : t("Page {0} of {1}", page + 1, pages);
       const first = lazy ? 1 : page * size + 1, last = lazy ? shown.length : page * size + feats.length;
       says.textContent = !total ? t("No results.") : total <= size ? t(total === 1 ? "One result." : "Results: {0}.", total) : t("Showing {0}–{1} of {2} results.", first, last, total);
+      // The drawing's hint is done with once its search has answered, and where the answers are outlined on the map the
+      // count says so (ux round 89, B11).
+      // Compared in the reader's words as well as in English: the page translates the hint once it is shown.
+      const hint = form && form.querySelector(".xbQShapeSays");
+      const drawnSays = "A shape is drawn. Apply to search inside it.";
+      if (hint && [drawnSays, tw(drawnSays)].includes(hint.textContent.trim())) hint.textContent = "";
+      // A sentence of its own, so that the page translates it as one.
+      if (total && (!msgs.set || msgs.set.show)) { const more = document.createElement("span"); more.textContent = t("They are outlined on the map."); says.append(" ", more); }
       // Shown on the maps unless the widget's messages leave showing out (`showOnMap`, format §6).
       await outline(q, !msgs.set || msgs.set.show ? shown.map(ft => ft.geometry).filter(Boolean) : []);
     };
@@ -4925,8 +5002,17 @@
         const out = (Array.isArray(body && body.results) ? body.results : []).find(r => r && /^output_file$/i.test(r.paramName));
         const url = out && out.value && out.value.url;
         if (!url) throw new Error((body && body.error && body.error.message) || t("the print service returned no file"));
-        // What the service left out, in its own words: a layer of another server, a basemap of tiles from elsewhere.
-        const left = (Array.isArray(body && body.messages) ? body.messages : []).map(m => m && m.description).filter(x => typeof x === "string" && x.trim());
+        // What the service left out, one sentence a layer in the reader's language (ux round 89, C1 and C2). The service
+        // writes `'title' was not drawn: why`; the why is recognised, and an unknown one is said without its words.
+        const left = (Array.isArray(body && body.messages) ? body.messages : []).map(m => m && m.description).filter(x => typeof x === "string" && x.trim()).map(x => {
+          const m = /^'(.*)' was not drawn: (.*)$/s.exec(x);
+          if (!m) return t("Something was left out of the file.");
+          const [, layer, why] = m;
+          return /names no service/.test(why) ? t("{0} is not in the file: this server prints only its own services, not tiles from elsewhere.", layer)
+            : /not one of this server's services/.test(why) ? t("{0} is not in the file: it is another server's, and this server prints only its own.", layer)
+            : /may read/.test(why) ? t("{0} is not in the file: you may not read it.", layer)
+            : t("{0} is not in the file.", layer);
+        });
         const list = wrap.querySelector(".xbPResults");
         const li = document.createElement("li");
         const a = document.createElement("a");
@@ -4945,7 +5031,7 @@
         if (left.length) {
           const note = document.createElement("p");
           note.className = "xbHint xbPLeft";
-          note.textContent = t("Not everything was drawn: {0}", left.join(" "));
+          note.textContent = left.join(" ");
           li.appendChild(note);
         }
         list.prepend(li);
@@ -4953,7 +5039,7 @@
         wrap.querySelector(".xbPHead").hidden = false;
         wrap.querySelector(".xbPClear").hidden = false;
         says.textContent = (name ? t("“{0}” is printed. It is the first in Printed files.", name) : t("The print is ready: it is the first in Printed files."))
-          + (left.length ? " " + t("Not everything was drawn: {0}", left.join(" ")) : "");
+          + (left.length ? " " + t("Some layers are not in it: the note under the file says which.") : "");
       } catch (err) {
         says.textContent = t("Could not print: {0}", failure(err));
       } finally {
@@ -6654,8 +6740,17 @@
       <p class="xbSwipeSays" role="status" aria-live="polite"></p>`;
     frame.appendChild(wrap);
     const says = wrap.querySelector(".xbSwipeSays");
+    // Pressed while the second view is still being drawn, the button keeps what the reader asked for and says so; the
+    // divider takes it up once it exists. It did nothing at all before (ux round 89, A5).
+    const early = wrap.querySelector(".xbSwipeOn");
+    early.addEventListener("click", () => {
+      if (wrap.dataset.ready === "1") return;
+      const want = early.getAttribute("aria-pressed") !== "true";
+      early.setAttribute("aria-pressed", String(want));
+      says.textContent = want ? t("The swipe turns on once the second view is drawn.") : t("The swipe stays off.");
+    });
     whenScene(mapId).then(async view => {
-      if (!view) { says.textContent = t("The map this widget follows is not drawn here."); return; }
+      if (!view) { wrap.dataset.ready = "1"; early.disabled = true; says.textContent = t("The map this widget follows is not drawn here."); return; }
       says.textContent = other.type === "WEB_SCENE" ? t("Drawing the second scene…") : t("Drawing the second web map…");
       let top = null;
       try {
@@ -6667,7 +6762,7 @@
         const bases = map.basemap ? map.basemap.baseLayers : null;
         for (const layer of bases ? bases.toArray() : []) {
           if (layer.type === "open-street-map") bases.splice(bases.indexOf(layer), 1, new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
-            title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: "Map data © OpenStreetMap contributors" }));
+            title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: tw("Map data © OpenStreetMap contributors") }));
         }
         const host = document.createElement("div");
         host.className = "xbSceneTop";
@@ -6680,6 +6775,8 @@
         sceneTops.set(mapId, top);
         for (const el of host.querySelectorAll("[tabindex], canvas, button, a, input")) el.setAttribute("tabindex", "-1");
       } catch (e) {
+        wrap.dataset.ready = "1";
+        early.disabled = true;
         says.textContent = other.type === "WEB_SCENE" ? t("The second scene could not be drawn.") : t("The second web map could not be drawn.");
         if (top) top.destroy();
         return;
@@ -6712,7 +6809,9 @@
     const on = wrap.querySelector(".xbSwipeOn"), range = wrap.querySelector(`#${uid}-p`), says = wrap.querySelector(".xbSwipeSays");
     const lang = document.documentElement.lang || undefined;
     const stage = view.container.parentElement, cover = top.container;
-    let at = o.position, active = o.on;
+    // What the button was set to while the view was drawn (A5), the widget's own setting otherwise.
+    let at = o.position, active = on.getAttribute("aria-pressed") === "true";
+    wrap.dataset.ready = "1";
     const bar = document.createElement("div");
     bar.className = "xbSwipeBar";
     if (o.vertical) bar.classList.add("xbSwipeAcross");
@@ -7185,7 +7284,7 @@
       if (!mapId) {
         input.value = hit.name;
         remember(hit.name);
-        says.textContent = narrowed ? t("Found: {0}. What reads {1} shows it alone; empty the field to show all.", `\u2068${hit.name}\u2069`, `\u2068${hit.layerName || ""}\u2069`)
+        says.textContent = narrowed ? t("Found: {0}. Only it is shown wherever {1} is used; clear the field to show all.", `\u2068${hit.name}\u2069`, `\u2068${hit.layerName || ""}\u2069`)
           : t("Found: {0}.", `\u2068${hit.name}\u2069`);
         return;
       }
@@ -7217,7 +7316,7 @@
       if (!ol.extent.isEmpty(extent)) pinLayer.getSource().addFeature(new ol.Feature(new ol.geom.Point(ol.extent.getCenter(extent))));
       input.value = hit.name;
       remember(hit.name);
-      says.textContent = narrowed ? t("Found: {0}. What reads {1} shows it alone; empty the field to show all.", `\u2068${hit.name}\u2069`, `\u2068${hit.layerName || ""}\u2069`)
+      says.textContent = narrowed ? t("Found: {0}. Only it is shown wherever {1} is used; clear the field to show all.", `\u2068${hit.name}\u2069`, `\u2068${hit.layerName || ""}\u2069`)
         : t("Found: {0}.", `\u2068${hit.name}\u2069`);
     }
     // Recent searches (`isShowRecentSearches`), this visit's, offered on an empty field.
@@ -7261,7 +7360,8 @@
     input.addEventListener("input", () => {
       clearTimeout(wait);
       const typed = input.value.trim();
-      if (!typed) { close(); offerRecent(); if (filtered.size) { unfilter(); says.textContent = t("All records are shown again."); } return; }
+      // An emptied field takes what it found with it: "Found: …" stayed after Escape cleared it (ux round 89, A7).
+      if (!typed) { close(); offerRecent(); if (filtered.size) { unfilter(); says.textContent = t("All records are shown again."); } else says.textContent = ""; return; }
       if (typed.length < 2) { close(); return; }
       const mine = ++turn;
       wait = setTimeout(async () => {
@@ -8953,9 +9053,9 @@
       + (c.enableListSettings === true ? `<p class="xbField"><button type="button" class="xbIceSet" id="${uid}-ls" aria-expanded="false" aria-controls="${uid}-lp">${h(t("List settings"))}</button></p>`
         + `<fieldset class="xbIcePanel" id="${uid}-lp" hidden><legend>${h(t("Show in the list"))}</legend>`
         + `<p class="xbField"><label><input type="checkbox" data-ice-thumb> ${h(t("Thumbnails"))}</label></p>`
-        + shownFields.map(f => `<p class="xbField"><label><input type="checkbox" data-ice-field="${h(f.name)}"> <bdi>${h(f.alias || f.name)}</bdi></label></p>`).join("")
+        + shownFields.map(f => `<p class="xbField"><label><input type="checkbox" data-ice-field="${h(f.name)}"> <bdi translate="no">${h(f.alias || f.name)}</bdi></label></p>`).join("")
         + `<p class="xbField"><button type="button" class="xbIceDone">${h(t("Done"))}</button></p></fieldset>` : "")
-      + (c.enableSort !== false && sortable.length ? `<p class="xbField"><label for="${uid}-s">${h(t("Sort by"))}</label> <select id="${uid}-s">${sortable.map(f => `<option value="${h(f.name)}"${f === (dateField || nameField) ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
+      + (c.enableSort !== false && sortable.length ? `<p class="xbField"><label for="${uid}-s">${h(t("Sort by"))}</label> <select id="${uid}-s">${sortable.map(f => `<option value="${h(f.name)}" translate="no"${f === (dateField || nameField) ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
           <select id="${uid}-o" aria-label="${h(t("Order"))}"><option value="ASC">${h(t("Ascending"))}</option><option value="DESC"${dateField ? " selected" : ""}>${h(t("Descending"))}</option></select></p>` : "")
       + `</div><p class="xbHint xbIceSays" role="status"></p><ul class="xbIceList"></ul><p class="xbIceMore" hidden><button type="button">${h(t("Show more"))}</button></p>`;
     const says = body.querySelector(".xbIceSays"), list = body.querySelector(".xbIceList"), more = body.querySelector(".xbIceMore");
@@ -8988,7 +9088,7 @@
       const attrs = listing.fields.map(n => fields.find(f => f.name === n)).filter(f => f && a[f.name] != null && a[f.name] !== "");
       li.innerHTML = (listing.thumbs ? `<img class="xbIceThumb" alt="" width="72" height="72">` : "") + `<div class="xbIceBody">`
         + `<p class="xbIceName"><bdi translate="no">${h(name)}</bdi>${when ? ` <span class="xbIceWhen">${h(when)}</span>` : ""}</p>`
-        + (attrs.length ? `<p class="xbIceAttrs">${attrs.map(f => `<span><span class="xbIceKey">${h(f.alias || f.name)}:</span> <bdi translate="no">${h(fmt(f, a[f.name]))}</bdi></span>`).join(" ")}</p>` : "")
+        + (attrs.length ? `<p class="xbIceAttrs">${attrs.map(f => `<span><bdi class="xbIceKey" translate="no">${h(f.alias || f.name)}</bdi>: <bdi translate="no">${h(fmt(f, a[f.name]))}</bdi></span>`).join(" ")}</p>` : "")
         + `<p class="xbIceActs">`
         + `<button type="button" data-ice="only" aria-pressed="${locked() === id}">${h(t("Show only this image"))}</button>`
         + (c.enableZoomTo !== false ? `<button type="button" data-ice="zoom">${h(t("Zoom to"))}</button>` : "")
@@ -9096,7 +9196,9 @@
         if (on) {
           panel.querySelector("[data-ice-thumb]").checked = listing.thumbs;
           for (const b of panel.querySelectorAll("[data-ice-field]")) b.checked = listing.fields.includes(b.dataset.iceField);
-          panel.querySelector("input")?.focus();
+          panel.querySelector("input")?.focus({ preventScroll: true });
+          // Its Done in view too, where the widget is short (ux round 89, C8).
+          panel.scrollIntoView({ block: "nearest" });
         }
       };
       setBtn.addEventListener("click", () => open(panel.hidden));
@@ -9132,6 +9234,13 @@
     if (!layers.length) layers = all;
     const setting = (sets.find(([, v]) => Array.isArray(v.layersOnLoad) && v.layersOnLoad.length) || sets[0] || [null, {}])[1];
     if (setting.layerMode === "SINGLE") layers = layers.slice(0, 1);
+    // A building layer that cannot be read leaves the explorer with nothing to list: the reader is told which, in the
+    // explorer's own words rather than the scene's (ux round 89, C5), and the explorer is drawn on those that load.
+    const loaded = await Promise.allSettled(layers.map(l => l.load()));
+    const failed = layers.filter((l, i) => loaded[i].status !== "fulfilled");
+    layers = layers.filter((l, i) => loaded[i].status === "fulfilled");
+    if (!layers.length) { note(t("The building layer could not be loaded, so there is nothing to explore.")); return; }
+    if (failed.length) note(t("{0} could not be loaded and is not in the explorer.", failed.map(l => l.title || String(l.id)).join(", ")));
     const [BuildingExplorer] = await sceneRequire(["esri/widgets/BuildingExplorer"]);
     const el = document.createElement("div");
     wrap.append(el);
@@ -14332,6 +14441,9 @@
   function splash() {
     if (state.splashed || state.designing) return;
     state.splashed = true;
+    // The page as it prints has no window over it: a welcome opened on the preview hid the page it was asked to show
+    // and printed with it (ux round 89, A4).
+    if (state.url && state.url.printPreview) return;
     const first = Object.values(state.model.dialogs).filter(d => isObj(d) && d.isSplash === true).sort((a, b) => (a.index || 0) - (b.index || 0))[0];
     // A splash whose box was ticked here — Don't show this again, or a confirmation that is shown once — stays shut.
     if (first && !(X.dialogAsks(first) && kept(`hide-${first.id}`))) openDialog(first.id, null, !!state.url && !state.url.dialogFocus);
@@ -15242,6 +15354,10 @@
         const q = new URLSearchParams(location.search);
         q.delete("print_preview");
         history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}${location.hash}`);
+        // The button is gone with its bar: the focus goes to the page it was showing, not to the document (ux round 89,
+        // A3).
+        const page = document.querySelector("main") || document.getElementById("app");
+        if (page) { if (!page.hasAttribute("tabindex")) page.setAttribute("tabindex", "-1"); page.focus({ preventScroll: true }); }
         heard(t("The preview is closed."));
       });
     }
@@ -15423,6 +15539,22 @@
       nav.setAttribute("aria-label", t("Edit"));
       nav.appendChild(link);
       document.body.appendChild(nav);
+      // A control the keyboard reaches under the link is not hidden by it: the link moves to the first corner where it
+      // covers nothing focused — it sat over the Elevation Profile's buttons and a table's last row (ux round 89, B5,
+      // WCAG 2.4.11).
+      const corners = ["", "xbEditStart", "xbEditTop", "xbEditTop xbEditStart"];
+      const covers = r => { const l = link.getBoundingClientRect(); return l.width && r.right > l.left && r.left < l.right && r.bottom > l.top && r.top < l.bottom; };
+      document.addEventListener("focusin", e => {
+        const el = e.target;
+        if (!(el instanceof Element) || el === link) return;
+        const r = el.getBoundingClientRect();
+        if (!covers(r)) return;
+        for (const c of corners) {
+          nav.className = c;
+          if (!covers(r)) return;
+        }
+        nav.className = "";
+      });
     }
   }
 

@@ -2562,6 +2562,47 @@ read in §4, and grows as each widget is built.
     `exb_print32_check.py` fails on the element overrides its step wrote, which step 59 replaced and
     `exb_print59_check.py` checks; it is stale, not broken by this step.
 
+    **ux round 89, 2026-12-24 — steps 86 to 98 reviewed by four reviewers at once.** Reviewer A read Search, the
+    address parameters and the map switch; B the scene widgets of steps 90 to 93; C the 3D tools, imagery and print;
+    D the builder's settings. Thirteen major findings, none critical; each was fixed and measured in en, tr and ar by
+    `c89.py`, and the minors with them. *Majors:* OpenStreetMap was refused on a scene the SDK drew itself — a second
+    scene behind a swipe — because the SDK asks `a.`, `b.` and `c.tile`, which the page's policy does not name; a
+    request interceptor now sends every such tile to the one address the policy names (A1). The scene's surface is
+    named (A2). Leaving the print preview gives the focus to the page (A3), and no welcome window opens over the
+    preview (A4). A Swipe pressed while its second view is still drawn keeps what was asked and says so (A5). A data
+    action gives the focus back to its Actions button, unless it gave it to something of its own (B1). On a scene a
+    rectangle is drawn by clicking two corners, as the SDK's sketch draws it, and the hint now says that instead of
+    *drag*, which moves the scene (B2). A Query's results are no longer squeezed to 60 pixels by the widget's column
+    (B3). *Show pop-up* on a scene gives the pop-up the focus, docks it where the view is too short to show its title,
+    and says it is open (B4). *Edit this experience* moves to the first corner where it covers no focused control,
+    as WCAG 2.4.11 asks (B5). *Place a point* gives the focus back to its button after the click, on a scene and on
+    a web map (B6). The scene's Basemap tool listed nothing — the SDK's default source asks for Esri's own group — and
+    now lists this portal's gallery, as the 2D gallery reads it, then OpenStreetMap and the scene's own (B7). The 2D
+    map's tools, the scene's own buttons, a table's sort headers and row buttons and the Actions button are 44 pixels
+    at a phone's width as well as on a touch screen (B8, B9, A9, A14). *Minors:* the Search's filter sentence and its
+    Turkish and Arabic were rewritten, and an emptied field clears *Found* (A6, A7); a scene's credits are translated
+    and the second view's are drawn over the first's, not through them (A10); *Default map view* has one Arabic name
+    (A11); the count of a Query's results says that they are outlined (B11); a table's caption is translated (B12);
+    *Pan to* and *Set as analysis input* read as Turkish (B13, the parts this page writes); a box too short for its
+    sentence keeps its link and says the sentence to a screen reader (B14); a change of coordinate system is said
+    (B15); a radio's focus ring is round (B16); a layout the experience names but does not hold is folded away on a
+    phone, and someone who may edit is told why it is empty (B17). Print names the layers it left out, once, under
+    the file (C1, C2); the map's own tools follow its zoom in the tab order (C7, and A12); *Add to map* and *Slice*
+    read correctly in Turkish and Arabic (C3, C4); the Building Explorer says which building layer could not be
+    loaded (C5); a value the page translates inside a sentence of its own is translated when it is itself one of the
+    page's sentences of five words or more (C5's Arabic). The builder: the last tool, way or part cannot be turned off
+    and says why, the hints are tied to their fields, *Images per page* is clamped with a message, and six look-alike
+    icons were redrawn (D1–D10). *Not changed, and why:* strings the SDK writes itself — Elevation Profile's Turkish
+    and Arabic, *Powered by Esri* — are its own translations, not this page's (B13, A10); the SDK's zoom and home
+    change the view without a message, as on Portal (B10); the scene's credits come before its tools in the tab order
+    because the SDK puts them there (B16); a no-map Search filters what reads its layer, and the map draws the web
+    map's own layer, which is another data source — the sentence now says *wherever {1} is used* (A8;
+    *INFERRED (bbbbbbbb):* Portal does the same, not measured there); the coordinate system stays a native select,
+    which is accessible and is what every other select on this page is (B15); *Edit this experience* is shown only to
+    someone who may change the experience, since a reader is not sent to a builder (C9). The toolbox and Fly
+    buttons are 44 pixels at a phone's width (C6). Because majors were found, round 90 reviews these
+    fixes.
+
     **Step 97, built 2026-12-24 — the explorer's image type filter and list settings; the builder offers both
     imagery widgets.** Counted: of the corpus's three Image Collection Explorers, all three have list settings on and
     one has the image type filter. ArcGIS's help describes the filter as one choice, *Include overviews*, and list

@@ -271,7 +271,13 @@
   /* A text's live value keeps its own direction among the words round it; in the builder it shows as live (ux B8, B9). */
   /* A map's zoom buttons at least 32 px wide, 44 on touch (minor finding, review 29: 19 x 32, under the 24 px minimum). */
   .xbWidget .ol-zoom button { min-width: 32px; min-height: 32px; }
-  @media (pointer: coarse) { .xbWidget .ol-zoom button, .xbWidget .ol-attribution button { min-width: 44px; min-height: 44px; } }
+  .xbWidget .ol-attribution button { min-width: 24px; min-height: 24px; }
+  /* On a phone as on a touch screen: a narrow window is a phone's more often than not, and the map's every control
+     was 32px there, the credits and the overview 19 wide (ux round 89, B8). */
+  @media (pointer: coarse), (max-width: 599px) {
+    .xbWidget .ol-zoom button, .xbWidget .ol-attribution button, .xbWidget .xbOverview button, .xbWidget .ol-rotate button { min-width: 44px; min-height: 44px; }
+    .xbWidget .dbMapTool { min-height: 44px; min-width: 44px; }
+  }
   .xbExp { unicode-bidi: isolate; }
   /* A value the record does not have reads as an absence, not as a value (minor finding, review 29). */
   .xbExp.none { color: var(--dark-600, #5f6368); font-style: italic; }
@@ -372,6 +378,8 @@
   .xbQRel > label { font-weight: normal; }
   .xbQRelRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .xbQRelRow input { inline-size: 7em; }
+  /* A radio or a box keeps its own size: the fields' 34px height made a radio's focus ring a 16×34 oval (ux round 89, B16). */
+  .xbQuery :is(input[type=radio], input[type=checkbox]) { min-height: 0; inline-size: auto; }
   .xbQChecks { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
   .xbQChecks label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
   .xbQActions { display: flex; gap: 8px; }
@@ -941,7 +949,9 @@
   /* A widget's own button rules (padding, size) do not reach it: the three dots stay three dots (step 50). */
   :is(.xbWidget, .dbPopup) .xbDaButton { padding: 0; width: 32px; min-width: 32px; height: 32px; min-height: 32px; flex: none; }
   .xbDaButton svg { flex: none; width: 18px; height: 18px; }
-  @media (pointer: coarse) { :is(.xbWidget, .dbPopup) .xbDaButton { width: 44px; min-width: 44px; height: 44px; } }
+  @media (pointer: coarse), (max-width: 599px) { :is(.xbWidget, .dbPopup) .xbDaButton { width: 44px; min-width: 44px; height: 44px; } }
+  /* A table's sort headers and row buttons on a phone: 24px tall before (ux round 89, B9). */
+  @media (pointer: coarse), (max-width: 599px) { .xbWidget .dbTable th > button[data-sort], .xbWidget .dbTable button.pickrow { min-height: 44px; } }
   .dbPopHead .xbDaButton.dbPopActs { position: static; float: inline-end; margin-inline-end: 4px; }
   .dbChecks > li:has(> .xbDaButton) { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
   .xbDaDialog { max-width: min(720px, calc(100vw - 24px)); width: 100%; max-height: min(86vh, 760px); padding: 0; border: 1px solid var(--dark-300, #bbb); border-radius: 6px;
@@ -1524,7 +1534,7 @@
   .xbMapOwn button:disabled { opacity: .45; }
   .xbMapOwn svg { transition: transform .2s; }
   @media (prefers-reduced-motion: reduce) { .xbMapOwn svg { transition: none; } }
-  @media (pointer:coarse) { .xbMapOwn button { min-width: 44px; min-height: 44px; } }
+  @media (pointer: coarse), (max-width: 599px) { .xbMapOwn button { min-width: 44px; min-height: 44px; } }
   .xbWidget .xbOverview { left: auto; right: .5em; bottom: 2.2em; }
   .xbWidget .xbScaleLine { bottom: .5em; left: .5em; }
   .xbSceneTool { padding: .5em; max-width: 320px; max-height: 60vh; overflow: auto; }
@@ -1533,10 +1543,17 @@
   .xbSceneNav { display: flex; flex-direction: column; }
   .xbSceneNav button { min-width: 32px; min-height: 32px; }
   .xbSceneNav button:disabled { opacity: .45; }
+  @media (pointer: coarse), (max-width: 599px) { .xbSceneNav button { min-width: 44px; min-height: 44px; } }
   .xbSceneScale { display: flex; flex-direction: column; padding: 2px 6px; font-size: 12px; }
   .xbSceneScaleLine { display: block; height: 6px; border: 2px solid currentColor; border-top: 0; }
-  @media (pointer:coarse) { .xbSceneNav button { min-width: 44px; min-height: 44px; } }
   .xbSceneTop { position: absolute; inset: 0; z-index: 2; }
+  /* The second view's credits over the first's, not through them: the two bars' words ran together (ux round 89, A10). */
+  .xbSceneTop .esri-attribution { background: var(--light-100, #fff); }
+  /* A scene's own zoom, home and compass at a phone's size, as the 2D map's (A9). */
+  @media (pointer: coarse), (max-width: 599px) {
+    .xbWidget .esri-ui .esri-widget--button { min-width: 44px; min-height: 44px; }
+    .xbWidget .esri-ui calcite-button, .xbWidget .esri-ui calcite-action { --calcite-action-height: 44px; min-width: 44px; min-height: 44px; }
+  }
   .xbWidget:has(> .xbSceneTop) .xbSwipeBar { z-index: 6; }
   .xbSwipeToScene { margin-inline-start: .5em; min-height: 32px; }
   @media (pointer:coarse) { .xbSwipeToScene { min-height: 44px; } }
@@ -1564,7 +1581,7 @@
     .xbWidget:has(> .xbPanel .dbMeasure) > .xbPanel { height: auto; overflow: visible; }
     .xbCell:has(> .xbWidget > .xbPanel .dbMeasure) { min-height: max-content; }
   }
-  @media (pointer: coarse) { .xbTools3d button, .xbFly button { min-block-size: 44px; } }
+  @media (pointer: coarse), (max-width: 599px) { .xbTools3d button, .xbFly button { min-block-size: 44px; } }
   .xbImagery { padding: 8px; overflow: auto; }
   .xbImageryLayer { margin: 0 0 6px; font-weight: 600; }
   .xbTemplates, .xbIceList { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -1581,6 +1598,7 @@
   .xbIceThumb { inline-size: 72px; block-size: 72px; object-fit: contain; background: var(--light-200, #eee); border: 1px solid var(--dark-200, #d4d4d4); }
   .xbIceAttrs { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--dark-600, #555); } .xbIceKey { font-weight: 600; }
   .xbIcePanel { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--dark-200, #d4d4d4); border-radius: 4px; } .xbIcePanel legend { font-weight: 600; padding-inline: 4px; }
+  .xbIcePanel label { display: inline-flex; align-items: center; gap: 6px; }
   .xbIceSet, .xbIceDone { min-block-size: 32px; padding: 4px 12px; font: inherit; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
   @media (pointer: coarse), (max-width: 599px) {
     .xbTemplates button, .xbIceActs button, .xbIceMore button, .xbIceSet, .xbIceDone, .xbImagery select, .xbImagery input[type=search] { min-block-size: 44px; }
@@ -1633,8 +1651,19 @@
   .xbBox strong { font-size: 13px; }
   /* A box too small for its sentence keeps its name. */
   .xbUnknown { container-type: size; }
+  /* A part whose layout is missing (B17): not a screen of blank page on a phone. */
+  #xbApp.stacked .xbCell:has(> .xbNoLayout:not(:has(.xbBox))), #xbApp.stacked .xbNoLayout:not(:has(.xbBox)) { display: none; }
+  #xbApp.stacked .xbNoLayout:has(.xbBox) { height: auto !important; min-height: 0 !important; }
   .xbBoxRoad { font-size: 12px; color: var(--primary-700, var(--primary)); }
-  @container (max-height: 64px) { .xbBox span, .xbBox .xbBoxRoad { display: none; } .xbBox { padding: 2px 6px; } .xbBox strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  /* A short box keeps its name and its link, each on a line, and says its sentence to a screen reader only: the link
+     was hidden with the sentence, and the keyboard never reached it (ux round 89, B14). Too short for two lines, the
+     name alone stays. */
+  @container (max-height: 64px) {
+    .xbBox { padding: 2px 6px; }
+    .xbBox strong, .xbBox .xbBoxRoad { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .xbBox > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  @container (max-height: 34px) { .xbBox .xbBoxRoad { display: none; } }
   .xbBox a { color: var(--primary-700); }
 
   /* Centred whatever the writing direction: a 50% inline start with a -50% shift is off the screen in Arabic (ux review 32). */
@@ -1649,6 +1678,9 @@
   /* A page read on a phone ends with room for the edit link, so no widget's control has to sit under it (ux review 27). */
   body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 64px; }
   #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
+  /* Moved off a control the keyboard is on (ux round 89, B5). */
+  #xbEditNav.xbEditStart #xbEdit { inset-inline-end: auto; inset-inline-start: 12px; }
+  #xbEditNav.xbEditTop #xbEdit { inset-block-end: auto; inset-block-start: 12px; }
   /* A map widget's switch between its two maps (step 88): a corner the map's own buttons do not use. */
   .xbWidget:has(> .xbMapSwitch) { position: relative; }
   .xbMapSwitch { position: absolute; z-index: 6; inset-block-end: 28px; inset-inline-start: 8px; max-inline-size: calc(100% - 16px); min-height: 32px; padding: 4px 12px;
