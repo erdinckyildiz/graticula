@@ -1280,7 +1280,7 @@
         });
         return;
       }
-      if (p.kind === "coordinates") { sceneCoordinates(view, own); return; }
+      if (p.kind === "coordinates") { sceneCoordinates(view, own, state.model.widgets[id]); return; }
       if (p.kind === "measure") {
         const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
         own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="" >${h(t("Clear"))}</button></div><p class="xbHint xbSceneMeasureHow">${h(t("Click on the scene to place the points."))}</p><div></div>`;
@@ -1318,24 +1318,94 @@
   }
 
   /**
-   * Coordinates on a scene (step 83, ADR-361 item 9): where the pointer is over the ground, in WGS 84, and its elevation
-   * — the third value Portal's widget shows only on a scene. The centre of the view when no pointer is over it.
+   * Coordinates on a scene (step 83; step 92 gave it the 2D widget's systems): where the pointer is over the ground,
+   * or the view's centre, in each system the widget lists — degrees, Web Mercator and UTM here, any other projected by
+   * this server's GeometryServer once the pointer rests — with its elevation, and the camera's altitude, in the
+   * system's elevation unit (`elevationUnit`) to `altitudeDecimal` places, as Portal's shows them on a scene. A point
+   * is placed by a click, and Copy copies what is shown. Esri's page says a scene offers WGS 84 and CGCS 2000 only;
+   * every system listed is offered here, as on a web map.
    */
-  function sceneCoordinates(view, own) {
-    own.innerHTML = `<p class="xbSceneXY"><span class="xbSceneAt" dir="ltr"></span><span class="xbSceneZ"></span></p>`;
-    const at = own.querySelector(".xbSceneAt"), z = own.querySelector(".xbSceneZ");
-    const show = point => {
-      if (!point) return;
-      const lat = point.latitude, lon = point.longitude;
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-      at.textContent = `${Math.abs(lat).toFixed(6)}° ${lat < 0 ? "S" : "N"} ${Math.abs(lon).toFixed(6)}° ${lon < 0 ? "W" : "E"}`;
-      z.textContent = Number.isFinite(point.z) ? t("Elevation: {0} m", (Math.round(point.z) + 0).toLocaleString(document.documentElement.lang || undefined)) : "";
+  function sceneCoordinates(view, own, w) {
+    const systems = X.coordinateSystems(w || {});
+    const lang = document.documentElement.lang || "en";
+    let system = systems[0];
+    own.innerHTML = `<div class="xbCoords xbSceneXY"><span class="xbCoordsWhere"></span><span class="xbCoordsAt xbSceneAt" dir="ltr" translate="no"></span>
+      <span class="xbSceneZ"></span><span class="xbSceneCam"></span>
+      ${systems.length > 1 ? `<select aria-label="${h(t("Coordinate system"))}">${systems.map((s, i) => `<option value="${i}"${s.named ? ' translate="no"' : ""}>${h(s.named ? s.name : t(s.name))}</option>`).join("")}</select>` : ""}
+      <span class="xbCoordsActs"><button type="button" data-co="pin" aria-pressed="false">${h(t("Place a point"))}</button><button type="button" data-co="copy">${h(t("Copy"))}</button></span>
+      <span class="xbCoordsSays" role="status"></span></div>`;
+    const where = own.querySelector(".xbCoordsWhere"), at = own.querySelector(".xbSceneAt"), z = own.querySelector(".xbSceneZ"), cam = own.querySelector(".xbSceneCam");
+    const said = own.querySelector(".xbCoordsSays"), pinButton = own.querySelector('[data-co="pin"]');
+    const height = metres => {
+      const ft = system.elevation === "ft";
+      const v = ft ? metres / 0.3048 : metres;
+      return `${new Intl.NumberFormat(lang, { minimumFractionDigits: system.altitudeDecimals, maximumFractionDigits: system.altitudeDecimals, useGrouping: system.separators }).format(v)} ${ft ? t("ft") : t("m")}`;
     };
-    const centre = () => show(view.center);
+    const grid = new Map();
+    let last = null, pointer = false, pinned = null, pinning = null, asked = 0, rest = 0, sayWhenRead = false;
+    const valueAt = ll => {
+      if (system.how === "degrees" || (system.how === "mercator" && ["dd", "dms", "ddm"].includes(system.unit))) return ll;
+      if (system.how === "mercator") return [ll[0] * 20037508.342789244 / 180, Math.log(Math.tan((90 + ll[1]) * Math.PI / 360)) * 6378137];
+      if (system.how === "utm") {
+        const cm = system.utm.zone * 6 - 183, off = Math.abs(((ll[0] - cm + 540) % 360) - 180);
+        if (off > 45) return "none";
+        const u = X.toUtm(ll[1], ll[0], system.utm.zone); return u ? [u.easting, u.northing - (u.north ? 0 : 10000000) + (system.utm.south ? 10000000 : 0)] : "none";
+      }
+      return grid.get(`${system.wkid}:${ll[0].toFixed(7)},${ll[1].toFixed(7)}`) || null;
+    };
+    const fromServer = async (ll, mine) => {
+      const key = `${system.wkid}:${ll[0].toFixed(7)},${ll[1].toFixed(7)}`;
+      if (grid.has(key)) return;
+      try {
+        const r = await api(`/rest/services/Utilities/Geometry/GeometryServer/project`, { f: "json", inSR: 4326, outSR: system.wkid,
+          geometries: JSON.stringify({ geometryType: "esriGeometryPoint", geometries: [{ x: ll[0], y: ll[1] }] }),
+          ...(system.datum ? { transformation: system.datum.wkid, transformForward: String(system.datum.forward) } : {}) });
+        const g = r && r.geometries && r.geometries[0];
+        grid.set(key, g && Number.isFinite(g.x) ? [g.x, g.y] : "none");
+      } catch { grid.set(key, "none"); }
+      if (mine === asked) {
+        show(last);
+        if (sayWhenRead && at.textContent !== "…") { sayWhenRead = false; said.textContent = tn("Point placed: {0}", `\u2066${at.textContent}\u2069`); }
+      }
+    };
+    const show = point => {
+      last = point;
+      where.textContent = pinned ? t("Placed point") : pointer ? t("Pointer") : t("Map center");
+      const c = view.camera && view.camera.position;
+      cam.textContent = c && Number.isFinite(c.z) ? t("Camera altitude: {0}", height(c.z)) : "";
+      if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) { at.textContent = ""; z.textContent = ""; return; }
+      const ll = [point.longitude, point.latitude];
+      z.textContent = Number.isFinite(point.z) ? t("Elevation: {0}", height(point.z)) : "";
+      const v = valueAt(ll);
+      if (v === "none") { at.textContent = tn("Not available in this system"); return; }
+      if (!v) { at.textContent = "…"; clearTimeout(rest); const mine = ++asked; rest = setTimeout(() => fromServer(ll, mine), pointer && !pinned ? 250 : 0); return; }
+      at.textContent = X.coordinateLine(system, v, lang);
+    };
+    const centre = () => { if (pinned) return; pointer = false; show(view.center); };
+    const pick = own.querySelector("select");
+    if (pick) pick.addEventListener("change", () => { system = systems[Number(pick.value)]; show(last); });
     centre();
-    view.watch("stationary", still => { if (still) centre(); });
-    view.on("pointer-move", e => show(view.toMap({ x: e.x, y: e.y })));
+    view.watch("stationary", still => { if (still) { if (pinned) show(pinned); else centre(); } });
+    view.on("pointer-move", e => { if (pinned) return; pointer = true; show(view.toMap({ x: e.x, y: e.y })); });
     view.on("pointer-leave", centre);
+    const place = point => {
+      pinned = point; show(point);
+      sayWhenRead = at.textContent === "…";
+      said.textContent = at.textContent && !sayWhenRead ? tn("Point placed: {0}", `\u2066${at.textContent}\u2069`) : t("Point placed.");
+    };
+    const release = () => { if (pinning) { pinning.remove(); pinning = null; } pinned = null; sayWhenRead = false; pinButton.setAttribute("aria-pressed", "false"); said.textContent = t("The placed point is removed."); centre(); };
+    pinButton.addEventListener("click", () => {
+      if (pinButton.getAttribute("aria-pressed") === "true") { release(); return; }
+      pinButton.setAttribute("aria-pressed", "true");
+      pinning = view.on("click", e => { e.stopPropagation(); if (e.mapPoint) place(e.mapPoint); });
+      said.textContent = t("Click the scene to place a point.");
+    });
+    own.querySelector('[data-co="copy"]').addEventListener("click", async () => {
+      const text = [at.textContent, z.textContent].filter(Boolean).join("  ");
+      if (!at.textContent || at.textContent === "…" || at.textContent === tn("Not available in this system")) { said.textContent = t("There is nothing to copy yet."); return; }
+      try { await navigator.clipboard.writeText(text); said.textContent = tn("Copied: {0}", `\u2066${text}\u2069`); }
+      catch { said.textContent = t("The browser did not allow copying."); }
+    });
   }
 
   /**

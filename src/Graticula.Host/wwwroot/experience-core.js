@@ -936,8 +936,10 @@
     const list = Array.isArray(c.coordinateSystem) ? c.coordinateSystem : [];
     const general = s => {
       const own = isObject(s) && s.overrideGeneralSettings === true ? s : c;
-      const d = Number(own.coordinateDecimal);
+      const d = Number(own.coordinateDecimal), a = Number(own.altitudeDecimal);
       return { decimals: Number.isInteger(d) && d >= 0 && d <= 10 ? d : null, separators: own.showSeparators !== false,
+        // On a scene (step 92): how many places an elevation or an altitude is given to.
+        altitudeDecimals: own.altitudeDecimal !== undefined && own.altitudeDecimal !== "" && Number.isInteger(a) && a >= 0 && a <= 10 ? a : 2,
         lonFirst: own.displayOrder === "XY" ? true : own.displayOrder === "YX" ? false : null };
     };
     const out = [];
@@ -960,10 +962,11 @@
         named: wkid !== 4326 && wkid !== 3857,
         unit: geographic ? (degreesUnit || "dd") : wkid === 3857 && degreesUnit ? degreesUnit : gridUnit,
         datum: how === "server" && Number.isInteger(datum) && datum > 0 ? { wkid: datum, forward: s.transformForward !== false } : null,
+        elevation: String(s.elevationUnit || "").toUpperCase() === "IMPERIAL" ? "ft" : "m",
         ...general(s) });
     }
     return out.length ? out : [{ wkid: 4326, how: "degrees", utm: null, geographic: true, name: "Latitude and longitude", named: false, unit: "dd", datum: null,
-      ...general(null) }];
+      elevation: "m", ...general(null) }];
   }
 
   /** The UTM zone an EPSG code names, on WGS 84 (326xx, 327xx), ETRS89 (258xx) or NAD83 (269xx, NAD83 CSRS's 2955–2962), or null. */

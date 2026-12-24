@@ -2474,7 +2474,7 @@ read in §4, and grows as each widget is built.
     `initialMapDataSourceID` first; Portal's widget switches between the two, and Studio does not yet.
     **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; ~~Swipe between scenes~~ *(built 2026-12-24, step 89)*; ~~a scene's initial camera from the experience
     (`initialMapState` is a 2D extent and is not applied to a scene)~~ *(wrong as written, and built 2026-12-24, step 90)*; ~~the map's own tools other than zoom
-    (`canSearch`, `canLayers` and the rest are drawn into a web map only)~~ *(built 2026-12-24, step 91, on both)*; Coordinates' other systems on a scene; and
+    (`canSearch`, `canLayers` and the rest are drawn into a web map only)~~ *(built 2026-12-24, step 91, on both)*; ~~Coordinates' other systems on a scene~~ *(built 2026-12-24, step 92)*; and
     the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
     Location, Coordinate Conversion, Print, Analysis, ~~Swipe~~ *(step 89)*, data actions — which say the map they follow is not drawn
     here. `exb_scene83_check.py`, en, tr and ar.
@@ -2662,6 +2662,16 @@ read in §4, and grows as each widget is built.
     zoom switch; it now has all fourteen. A scene's toolConfig set over again fails in SDK 5.2, so the tools turned off
     are taken away one by one — which was also why a scene with zoom turned off failed before. `exb_tools91_check.py`,
     en, tr and ar.
+
+    **Step 92, built 2026-12-24 — Coordinates on a scene in the widget's own systems.** Step 83 showed a scene's
+    position in WGS 84 degrees alone. Of the corpus' 1,761 systems listed by 1,224 Coordinates widgets, each names an
+    `elevationUnit` (METRIC 1,583, IMPERIAL 178), and every widget an `altitudeDecimal` (2 in 1,116). On a scene the
+    widget now offers every system it lists, as on a web map — degrees, Web Mercator and UTM worked out here, any other
+    projected by this server's GeometryServer once the pointer rests — in its units, decimals, separators and order;
+    with the ground's elevation under the pointer and the camera's altitude, in the system's elevation unit to
+    `altitudeDecimal` places; a point placed by a click, said once its value is read; and Copy. Esri's page says a
+    scene offers WGS 84 and CGCS 2000 only; every system listed is offered here, which is more than Portal's and
+    takes nothing away. `exb_coords92_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
