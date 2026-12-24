@@ -2673,6 +2673,16 @@ read in §4, and grows as each widget is built.
     scene offers WGS 84 and CGCS 2000 only; every system listed is offered here, which is more than Portal's and
     takes nothing away. `exb_coords92_check.py`, en, tr and ar.
 
+    **Step 93, built 2026-12-24 — a scene's layers as data, and the widgets on its features (part one).** A data
+    source under a web scene — `dataSource_s-obs`, a layer of the scene — was read as nothing: a Table, List, Chart or
+    Query on a scene's layer had no records. It is now read as a web map's layer is, from the scene item's operational
+    layers. Esri's pages say Print needs a map widget with 2D data, Edit edits in 3D (merge, split and paste aside),
+    and Draw draws on a scene; the rest say nothing either way. On a scene, Select is step 91's — the widget's own
+    shapes, the layers it names — and what it selects is the selection of every Table, List and Feature Info reading
+    that layer, as on a web map; Draw is the SDK's Sketch, on a layer of its own; My Location is the SDK's Locate, or
+    its Track where the widget follows the reader; Coordinate Conversion and Edit are the SDK's own; and Print says
+    that a scene is not printed, as Portal's does. `exb_scenew93_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with

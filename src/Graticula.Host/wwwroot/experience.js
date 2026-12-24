@@ -1588,12 +1588,13 @@
    * selects the features of every feature layer of the scene inside it or touching it, each layer asked by its
    * service; they are highlighted, and how many is said.
    */
-  async function sceneSelect(view, own) {
+  async function sceneSelect(view, own, opts = {}) {
     const [SketchViewModel, GraphicsLayer] = await sceneRequire(["esri/widgets/Sketch/SketchViewModel", "esri/layers/GraphicsLayer"]);
     const shapes = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
     view.map.add(shapes);
     const sk = new SketchViewModel({ view, layer: shapes, defaultCreateOptions: { mode: "click" } });
-    const TOOLS = { rectangle: t("Select by rectangle"), polygon: t("Select by polygon"), circle: t("Select by circle"), polyline: t("Select by line"), point: t("Select by point") };
+    const ALL_TOOLS = { rectangle: t("Select by rectangle"), polygon: t("Select by polygon"), circle: t("Select by circle"), polyline: t("Select by line"), point: t("Select by point") };
+    const TOOLS = Object.fromEntries(Object.entries(ALL_TOOLS).filter(([k]) => !opts.tools || opts.tools.includes(k)));
     own.innerHTML = `<div class="xbSelectTools" role="group" aria-label="${h(t("Draw to select"))}">${Object.entries(TOOLS).map(([k, v]) => `<button type="button" data-tool="${k}" aria-pressed="false">${h(v)}</button>`).join("")}
       <button type="button" data-view>${h(t("Select what is in view"))}</button><button type="button" data-clear disabled>${h(t("Clear selection"))}</button></div><p class="xbSelectSays" role="status"></p>`;
     const says = own.querySelector(".xbSelectSays"), clear = own.querySelector("[data-clear]");
@@ -1602,17 +1603,20 @@
     const select = async geometry => {
       unlight();
       let total = 0;
-      for (const layer of view.map.allLayers.toArray().filter(l => l.type === "feature" && l.visible)) {
+      const shared = [];
+      for (const layer of view.map.allLayers.toArray().filter(l => l.type === "feature" && l.visible && (!opts.only || opts.only.includes(String(l.id))))) {
         try {
           // A point selects what is drawn under it: six pixels around it, as a click finds a feature.
           const near = geometry.type === "point" ? { distance: Math.max(1, (view.extent ? view.extent.width / view.width : 1) * 6), units: "meters" } : {};
           const ids = await layer.queryObjectIds({ geometry, ...near, spatialRelationship: "intersects", where: layer.definitionExpression || "1=1" });
+          if (opts.share) shared.push(opts.share(layer, ids || []));
           if (!ids || !ids.length) continue;
           total += ids.length;
           const lv = await view.whenLayerView(layer);
           lit.push(lv.highlight(ids));
         } catch { /* a layer that cannot be asked keeps nothing selected */ }
       }
+      await Promise.all(shared);
       clear.disabled = !total;
       says.textContent = total === 0 ? t("Nothing is selected.") : total === 1 ? t("One feature selected.") : t("{0} features selected.", total.toLocaleString(document.documentElement.lang || undefined));
     };
@@ -1629,7 +1633,11 @@
       if (on) { sk.create(b.dataset.tool); says.textContent = t("Click on the scene to place the points."); }
     });
     own.querySelector("[data-view]").addEventListener("click", () => select(view.extent));
-    clear.addEventListener("click", () => { sk.cancel(); shapes.removeAll(); unlight(); clear.disabled = true; says.textContent = t("Nothing is selected."); });
+    clear.addEventListener("click", async () => {
+      sk.cancel(); shapes.removeAll(); unlight(); clear.disabled = true;
+      if (opts.share) for (const layer of view.map.allLayers.toArray().filter(l => l.type === "feature")) await opts.share(layer, []);
+      says.textContent = t("Nothing is selected.");
+    });
   }
 
   /** An overview of a scene: a small 2D map of its basemap with the ground the scene shows drawn on it. */
@@ -1698,6 +1706,69 @@
     };
     view.watch("stationary", still => { if (still) show(); });
     show();
+  }
+
+  /** The first map a widget follows. */
+  const firstMapOf = w => (Array.isArray(w && w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+
+  /**
+   * A widget that works on the map's features, drawn on a scene (step 93): Portal's widgets on a scene are the SDK's,
+   * and these are too — Select, Draw, My Location, Coordinate Conversion and Edit. Print is said not to print a
+   * scene, as Portal's Print needs a map widget with 2D data.
+   */
+  function sceneWidget(kind, w, frame) {
+    const mapId = firstMapOf(w);
+    const host = document.createElement("div");
+    host.className = "xbPanel xbSceneWidget";
+    frame.appendChild(host);
+    const note = text => { host.innerHTML = `<p class="dbToolNote">${h(text)}</p>`; };
+    if (kind === "print") { note(t("Print works on a 2D map. The map this widget follows shows a web scene, which, as in ArcGIS, is not printed.")); return frame; }
+    note(t("Waiting for the map…"));
+    whenScene(mapId).then(async view => {
+      if (!view) { note(t("The map this widget follows is not drawn here.")); return; }
+      host.innerHTML = "<div></div>";
+      const own = host.firstElementChild;
+      const sceneItem = X.webSceneOf(state.model, state.model.widgets[mapId]);
+      if (kind === "select") {
+        const o = X.selectOptions(state.model, w);
+        await sceneSelect(view, own, { tools: o.tools, only: o.layers, share: async (layer, ids) => {
+          const idField = layer.objectIdField || "OBJECTID";
+          for (const id of X.layerReaders(state.model, sceneItem, layer.id)) {
+            try { await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries: [], label: layer.title || "" } : null, [], { quiet: true, act: false }); } catch { /* a reader that cannot take it keeps its own */ }
+          }
+        } });
+        return;
+      }
+      if (kind === "draw") {
+        const [Sketch, GraphicsLayer] = await sceneRequire(["esri/widgets/Sketch", "esri/layers/GraphicsLayer"]);
+        let layer = view.map.layers.find(l => l.id === `xbDraw-${w.id}`);
+        if (!layer) {
+          layer = new GraphicsLayer({ id: `xbDraw-${w.id}`, title: D.stripTags(w.label || "") || t("Drawings"), elevationInfo: { mode: "on-the-ground" } });
+          view.map.add(layer);
+        }
+        new Sketch({ view, layer, container: own, creationMode: "update" });
+        return;
+      }
+      if (kind === "my-location") {
+        const o = X.myLocationOptions ? X.myLocationOptions(w) : {};
+        if (!navigator.geolocation) { note(t("This browser cannot tell where you are.")); return; }
+        const [Widget] = await sceneRequire([o && o.follow ? "esri/widgets/Track" : "esri/widgets/Locate"]);
+        new Widget({ view, container: own });
+        own.insertAdjacentHTML("beforeend", `<p class="xbHint">${h(o && o.follow ? t("Press the button to follow where you are; press it again to stop.") : t("Press the button to go to where you are."))}</p>`);
+        return;
+      }
+      if (kind === "coordinate-conversion") {
+        const [CoordinateConversion] = await sceneRequire(["esri/widgets/CoordinateConversion"]);
+        new CoordinateConversion({ view, container: own });
+        return;
+      }
+      if (kind === "edit") {
+        const [Editor] = await sceneRequire(["esri/widgets/Editor"]);
+        new Editor({ view, container: own });
+        return;
+      }
+    }).catch(e => note(t("Could not be drawn: {0}", (e && e.message) || "")));
+    return frame;
   }
 
   function drawScene(id, widget, frame, itemId) {
@@ -4194,6 +4265,8 @@
    */
   DRAW["common/select"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    const sceneData = X.selectData(state.model, w);
+    if (!sceneData && isScene(mapId)) return sceneWidget("select", w, frame);
     const data = X.selectData(state.model, w);
     if (data) return selectNoMap(w, frame, data);
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/select");
@@ -4230,6 +4303,7 @@
   const failure = e => (e instanceof TypeError ? t("The server could not be reached. Check the connection and try again.") : (e && e.message) || String(e));
 
   DRAW["common/print"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("print", w, frame);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/print");
     const o = X.printOptions(w);
@@ -4443,6 +4517,7 @@
    * of them. The drawings are the reader's, for this visit: nothing is saved.
    */
   DRAW["arcgis/draw"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("draw", w, frame);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/draw");
     const o = X.drawOptions(w, state.model);
@@ -6236,6 +6311,7 @@
    * moves as they do and the map with it. Nothing is sent to the server, and nothing is kept.
    */
   DRAW["arcgis/my-location"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("my-location", w, frame);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/my-location");
     const o = X.myLocationOptions(w);
@@ -6513,6 +6589,7 @@
    * marked and gone to at the widget's scale; one chosen on the map is marked where it is.
    */
   DRAW["arcgis/coordinate-conversion"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("coordinate-conversion", w, frame);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/coordinate-conversion");
     const o = X.conversionOptions(w);
@@ -8826,6 +8903,7 @@
   }
 
   DRAW["common/edit"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("edit", w, frame);
     const o = X.editOptions(w, state.model);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     // Attribute mode (step 52) edits the records other widgets select, with no map (format §5.23).

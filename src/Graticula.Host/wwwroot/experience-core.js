@@ -1088,7 +1088,8 @@
     const root = rootId ? all[rootId] : null;
     if (!root || !root.itemId) return null;
     const rest = id.slice(rootId.length + 1);
-    if (root.type === "WEB_MAP" && rest) return { type: "layerDataSource", itemId: root.itemId, layerId: rest };
+    // A web scene's layer is read as a web map's is, from its item's operational layers (step 93).
+    if ((root.type === "WEB_MAP" || root.type === "WEB_SCENE") && rest) return { type: "layerDataSource", itemId: root.itemId, layerId: rest };
     if (root.type === "FEATURE_SERVICE" && rest !== "") return { type: "itemDataSource", itemId: root.itemId, layerId: Number(rest) || 0 };
     return null;
   }

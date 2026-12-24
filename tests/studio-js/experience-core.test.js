@@ -115,6 +115,9 @@ test("a layer of a web map is named as the dashboard runtime names one, and so i
   assert.deepEqual(X.layerSource(MODEL, { dataSourceId: "ds1-op-7" }), { type: "layerDataSource", itemId: "map0001", layerId: "op-7" });
   assert.deepEqual(X.layerSource(MODEL, { dataSourceId: "fl" }), { type: "itemDataSource", itemId: "item0002", layerId: 3 });
   assert.equal(X.layerSource(MODEL, { dataSourceId: "nowhere-1" }), null);
+  // Step 93: a web scene's layer, read as a web map's is.
+  const SC = { ...MODEL, dataSources: { ...MODEL.dataSources, sc: { id: "sc", type: "WEB_SCENE", itemId: "scene01" } } };
+  assert.deepEqual(X.layerSource(SC, { dataSourceId: "sc-obs" }), { type: "layerDataSource", itemId: "scene01", layerId: "obs" });
 });
 
 test("the map, table and chart become dashboard widgets with the experience's ids; legend and bookmarks become the map's panels", () => {
