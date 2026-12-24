@@ -2416,3 +2416,55 @@ test("the records a page's address selects, as Portal's data_s writes them (§5.
   assert.equal(X.nearMeOptions({ config: { generalSettings: { urlParametersEnabled: true } } }, "").fromUrl, true);
   assert.equal(X.nearMeOptions({ config: {} }, "").fromUrl, false);
 });
+
+test("a card's second face arrives one by one only for FADE_IN and FLOAT_IN, at its pace (step 78)", () => {
+  const one = (type, configType) => X.cardOneByOne({ transitionInfo: { oneByOneEffect: { type, option: { configType } } } });
+  assert.deepEqual(one("FLOAT_IN", "SLOW"), { type: "float", ms: 900 });
+  assert.deepEqual(one("FADE_IN", "GENTLE"), { type: "fade", ms: 600 });
+  assert.deepEqual(one("FADE_IN"), { type: "fade", ms: 450 });
+  assert.equal(one("NONE", "SLOW"), null);
+  assert.equal(X.cardOneByOne({ transitionInfo: { oneByOneEffect: null } }), null);
+  assert.equal(X.cardOneByOne({}), null);
+});
+
+test("an address's selection on a Query's output is named as that output (step 78)", () => {
+  const model = { widgets: { q: { uri: "widgets/arcgis/query/", config: { queryItems: [{ configId: "1", useDataSource: { dataSourceId: "ds_1-0", mainDataSourceId: "ds_1-0" }, outputDataSourceId: "widget_q_output_1" }] } } }, dataSources: {} };
+  assert.equal(X.urlSelectionOutput(model, "widget_q_output_1"), "widget_q_output_1");
+  assert.equal(X.urlSelectionOutput(model, "widget_7-widget_q_output_1"), "widget_q_output_1");
+  assert.equal(X.urlSelectionOutput(model, "ds_1-0"), "");
+});
+
+test("a List's row as its Text widgets write it (§5.35 step 79)", () => {
+  const exp = (parts, name) => `<exp data-dsid="ds-1" data-expression="${encodeURIComponent(JSON.stringify({ name, parts }))}">x</exp>`;
+  const fld = (f, rep = true) => ({ type: "FIELD", exp: `{${f}}`, dataSourceId: "ds-1", jimuFieldName: f, ...(rep ? { isFromRepeatedDataSourceContext: true } : {}) });
+  const model = {
+    layouts: { tl: { type: "FIXED", order: ["a", "b", "c"], content: {
+      a: { type: "WIDGET", widgetId: "t2", bbox: { top: "50%", left: "0%" } },
+      b: { type: "WIDGET", widgetId: "t1", bbox: { top: "0%", left: "0%" } },
+      c: { type: "WIDGET", widgetId: "img", bbox: { top: "10%", left: "0%" } } } } },
+    widgets: {
+      t1: { uri: "widgets/common/text/", config: { text: `<p>Tree: ${exp([fld("tree")], "{Tree}")}</p>` } },
+      t2: { uri: "widgets/common/text/", config: { text: `<p>${exp([fld("height"), { type: "OPERATOR", exp: "*" }, { type: "NUMBER", exp: "2" }, { type: "OPERATOR", exp: "+" }, { type: "STRING", exp: "\" m\"" }], "{Twice}")}`
+        + ` ${exp([{ type: "FUNCTION", exp: "COUNT" }, { type: "OPERATOR", exp: "(" }, fld("tree"), { type: "OPERATOR", exp: ")" }], "{Count}")}`
+        + ` ${exp([fld("tree", false)], "{Other}")}</p>` } },
+      img: { uri: "widgets/common/image/", config: {} } } };
+  const got = X.listRowTemplate(model, { layouts: { DEFAULT: { LARGE: "tl" } } });
+  assert.equal(got.text, "<div><p>Tree: {tree}</p></div><div><p>{expression/xb0} Count Other</p></div>");
+  assert.equal(got.script, 'return { attributes: { xb0: $datapoint.height * 2 + " m" } };');
+  assert.equal(X.listRowTemplate(model, { layouts: { DEFAULT: { LARGE: "none" } } }), null);
+  assert.equal(X.listRowTemplate({ layouts: { e: { content: {} } }, widgets: {} }, { layouts: { DEFAULT: { LARGE: "e" } } }), null);
+});
+
+test("an Arcade part is its script's answer where the page runs one, in a Text and in a List's row (step 79)", () => {
+  const parts = [{ type: "ARCADE", exp: "return $feature.a + 1;" }];
+  assert.equal(X.expressionValue(parts, { a: 1 }, {}), null);
+  assert.equal(X.expressionValue(parts, { a: 1 }, {}, (s, r) => r.a + 1), 2);
+  assert.equal(X.expressionValue(parts, null, {}, () => 2), null);
+  assert.equal(X.expressionNeeds(parts).record, true);
+  const exp = `<exp data-expression="${encodeURIComponent(JSON.stringify({ name: "{Full}", parts: [{ type: "ARCADE", exp: "return $feature.x;", isFromRepeatedDataSourceContext: true }] }))}">x</exp>`;
+  const model = { layouts: { l: { content: { a: { type: "WIDGET", widgetId: "t", bbox: {} } } } }, widgets: { t: { uri: "widgets/common/text/", config: { text: `<p>${exp}</p>` } } } };
+  const got = X.listRowTemplate(model, { layouts: { DEFAULT: { LARGE: "l" } } });
+  assert.equal(got.text, "<div><p>{expression/xba0}</p></div>");
+  assert.deepEqual(got.rows, { xba0: "return $feature.x;" });
+  assert.equal(got.script, null);
+});

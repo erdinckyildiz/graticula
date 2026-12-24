@@ -2185,7 +2185,7 @@ read in §4, and grows as each widget is built.
     request for a view's; `+`, `-`, `*`, `/` and brackets combine them, `+` joining where a side is text. A number is
     written as its `numberFormat` says (grouping, fraction digits, notation), a date in the reader's language, a
     coded value by its name. Where there is no value — no record, no selection, a division by nought — the
-    expression's name is shown. The builder shows each by its name in braces. **Not done:** content inside a List
+    expression's name is shown. The builder shows each by its name in braces. **Not done** *(both done in step 79)*: content inside a List
     (15,428 of the field parts are `isFromRepeatedDataSourceContext`), because Studio's List is drawn by the
     dashboard runtime as rows of text, not as the widgets the List holds, so those texts are not drawn at all; and
     the one `ARCADE` part. A Filter's or a Date Filter's condition counts, as the guide says: one on the source
@@ -2302,6 +2302,32 @@ read in §4, and grows as each widget is built.
     screen. By the owner's decision of 2026-12-24 this round's major point was fixed and measured
     (`exb_r32_check.py`) and no further round opened. *Not done (minor):* a click on a row the address already
     selected clears all of them, where ArcGIS keeps that row.
+
+    **Step 78, built 2026-12-24 — an address selecting in another widget's output, and a card's widgets one by one.**
+    Portal's `data_s` may name a widget's output (`widget_q_output_q2`, or the same with the reading widget's id in
+    front, as Portal writes it). An output has no records until its producer has a result, so the address waits: when
+    the Query (or any producer) first publishes its output, the records the address names are looked for among that
+    result, selected in every widget reading the output, and the page says how many, as for a layer. A record the
+    result does not hold selects nothing and says so. Check `exb_out78_check.py`, en, tr and ar. A **Card**'s
+    `transitionInfo.oneByOneEffect` (`FADE_IN` or `FLOAT_IN`) now plays: as the card turns to its second face, that
+    face's widgets fade or rise in one after another, each half the pace after the one before; the pace is
+    `option.configType` — `STIFF` 300 ms, `GENTLE` 600 ms, `SLOW` 900 ms — and 450 ms where it names none. A reader
+    who asked for less motion sees them at once. The builder asks *Its second face's widgets arrive*: all at once,
+    fading in or rising in, and writes it as Portal does, keeping the pace the item had. **INFERRED (mmmmmmm):** the
+    450 ms default and the half-pace stagger; Portal's documentation names the effect and the paces, not the timing.
+    Check `exb_card78_check.py`, en, tr and ar.
+
+    **Step 79, built 2026-12-24 — a List's rows as its Text widgets write them, and the Arcade part.** Step 74 left
+    out the 15,428 field parts read from a List's record (`isFromRepeatedDataSourceContext`), because the List is drawn
+    by the dashboard runtime as rows of text and the widgets in its template were not drawn at all. Its rows are now
+    those Text widgets, top to bottom, each a block: a field alone is the record's value, shown as the layer shows it
+    (a coded value by its name); an expression of fields, strings, numbers and operators is worked out for each row; an
+    `ARCADE` part is its script, run for the row with the record as `$feature`. The one `ARCADE` part of the corpus's
+    Text widgets is run too outside a List, for the first record of its view, as step 74's fields are. Each row's text
+    takes its direction from its own words, so an English row stays in order on an Arabic page. **INFERRED
+    (nnnnnnn):** an expression asking for statistics inside a List row shows its name, as a Text widget shows one
+    with no value; a List's template widgets that are not Text (images, buttons) are not drawn in its rows. Check
+    `exb_list79_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
@@ -2835,6 +2861,15 @@ is held at runtime on the server, and no migration.
    each opened in the reader and in the builder — 80 pages, none with a page error (`c2_corpus.py`). That is not the
    condition's measurement, which names the QA items and the templates, and it is recorded so that the next night
    with QA up starts from it.)*
+   **PARTLY DISCHARGED 2026-12-24.** By the owner's decision that night, a production Enterprise portal (2026.1)
+   stands in for the QA portal, and its 39 Web Experience Template items stand in for the Developer Edition's
+   templates, which are not on disk here. 40 of its 892 experiences, drawn at random (fixed seed), and 10 of its
+   templates were read, copied to the fixture and each opened in the reader and in the builder: 100 pages, none with a
+   page error, and no widget shown as a kind Studio cannot draw (`prod_c2.py`). 76 widgets were shown as boxes, every
+   one of them a widget waiting for its data — 60 maps, 4 tables, 2 charts, 2 bookmarks, 2 searches, 2 swipes, 2 map
+   layers — because their web maps and layers live on the production portal and the copies ran on the fixture, which
+   does not reach it. *Open:* the same widgets drawn with their data, which needs the copies' data sources pointed at
+   data the fixture can read.
 3. An experience saved and published by Studio opens in Portal's Experience Builder on the QA portal, and one made there
    opens in Studio; measured, both ways. **PARTLY DISCHARGED 2026-12-16.** An experience Studio's builder made and
    published on the fixture — text, map, legend, pie chart — was added to the QA portal (Enterprise 2025.2) as its data
@@ -2845,6 +2880,15 @@ is held at runtime on the server, and no migration.
    which opened the item but whose own panels had not drawn after 25 s, so it is not counted. Measuring it found one
    difference, now written: Portal lists the fields a chart reads on its data source use (`fields`), and Studio's
    builder did not (format §5.1). The other direction is condition 2's: the nine QA items drawn in Studio.
+   *(2026-12-24, on the production portal that stands in for QA, by owner decision. Made there, opened in Studio: the
+   50 items of condition 2, without a page error. Made in Studio, opened there: an experience Studio's builder made on
+   the fixture — text, image, button, divider, card, menu, section, embed, share and a column, no data — was added to
+   the production portal once, as the owner permitted (one item, private, deleted after): it was added, stayed
+   private, and was deleted, and the deletion was confirmed. Nothing was measured, because the browser did not sign
+   in: the portal's built-in form is hidden behind an *ArcGIS login* button, and Portal's viewer and builder,
+   opened without a session, refused the private item. The sign-in has since been mended and checked without writing
+   anything, by opening an existing experience there in both (`prod_signin_probe.py`), and `prod_c3.py` now signs
+   in before it adds anything. The measurement waits for the owner's leave for a second item.)*
 4. The builder adds, moves, resizes and removes each widget of §5.4 by pointer and by keyboard; ux-designer review
    passes. *(2026-12-16: the first review answered **rework**, with one critical and eight major findings: no way to move
    or resize without a drag (WCAG 2.5.7), focus lost after Save and Publish, the wrong state after Publish, Settings

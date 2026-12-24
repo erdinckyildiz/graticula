@@ -1910,6 +1910,13 @@
           if (out.backgroundColor) style += `background:${safeColour(out.backgroundColor)};`;
         } catch { /* a failing expression leaves the row as its template draws it */ }
       }
+      // An experience List's Arcade parts (ADR-361 §5.35 step 79): each script run for the row as `$feature`.
+      if (Arcade && widget.raw.rowScripts && typeof widget.raw.rowScripts === "object") {
+        for (const [k, scr] of Object.entries(widget.raw.rowScripts)) {
+          try { const v = D.runFormatting(Arcade, scr, { $feature: row }); values[`expression/${k}`] = ["number", "string", "boolean"].includes(typeof v) ? v : ""; }
+          catch { values[`expression/${k}`] = ""; }
+        }
+      }
       const html = D.fillTemplate(template, values, undefined, itemContext());
       const id = String(valueOf(row, result.idField));
       return pickable

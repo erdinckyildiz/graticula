@@ -277,6 +277,15 @@
     background: var(--white, #fff); color: var(--primary); border: 1px solid currentColor; border-radius: 4px; clip-path: inset(50%); }
   .xbToStage:focus { clip-path: none; z-index: 3; }
   .xbScrollIn.seen.now { transition: none; }
+  /* A card's second face's widgets one after another (step 78). */
+  .xbCard.on > .xb1b .xbWidget { animation: var(--xb-1b-name) var(--xb-1b-ms, 450ms) ease-out both; animation-delay: calc(var(--xb-1b-i, 0) * var(--xb-1b-ms, 450ms) * .5); }
+  .xb1b-fade { --xb-1b-name: xb1bFade; }
+  .xb1b-float { --xb-1b-name: xb1bFloat; }
+  @keyframes xb1bFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes xb1bFloat { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .xbCard.on > .xb1b .xbWidget { animation: none; } }
+  /* A List's row as its Text widgets write it (step 79): each text takes its direction from its own words, as the author's data. */
+  .xbWidget .dbList .row :is(div, p, h1, h2, h3, h4, h5, h6, li) { unicode-bidi: plaintext; text-align: start; }
   .xbScreenSlot { position: relative; }
   /* Past a phone, a panel at its author's share keeps room for a line of words (ux review 30, B4). */
   .xbScreenPanel { min-width: min(100% - 32px, 280px); }

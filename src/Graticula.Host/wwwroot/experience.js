@@ -1152,6 +1152,7 @@
   const nearSetters = new Map();   // Near Me widget id → records → its search from them
   let urlShapes = null;            // the shapes of what the page's address selected (`data_s`, step 76), once found
   const urlNearDone = new Set();   // the Near Me widgets that have searched from them
+  const urlOutputs = new Map();    // the outputs an address selects in, waiting for their producer's first result (step 78)
   const directionSetters = new Map(); // Directions widget id → (how, places) → its stops from them (step 58)
   const editSetters = new Map();      // Edit widget id → { takes(url), open(url, ids) } (step 58)
   const profileSetters = new Map();   // Elevation Profile widget id → shapes → its profile of them (step 58)
@@ -2471,7 +2472,7 @@
           }
           if (mine !== turn || !div.isConnected) return;
           ns.forEach(n => {
-            const v = X.expressionValue(items[n].parts, record, stats);
+            const v = X.expressionValue(items[n].parts, record, stats, runArcadePart);
             if (v === null) write(n, items[n].name, true); else write(n, shown(v, items[n], layer), false);
           });
         } catch { if (mine === turn) none(); }
@@ -2481,6 +2482,19 @@
     // A selection or a filter changed: worked out again.
     const heard = () => { if (!div.isConnected) { window.removeEventListener("graticula-selection", heard); return; } resolve(); };
     window.addEventListener("graticula-selection", heard);
+  }
+
+  /**
+   * A dynamic content's Arcade part (ADR-361 §5.35 step 79) run for one record as `$feature`, its attributes alone:
+   * a number, a text or a true/false is its value, anything else none, and a script that fails is none.
+   */
+  function runArcadePart(script, record) {
+    const A = window.GraticulaArcade;
+    if (!A || !script.trim()) return undefined;
+    try {
+      const v = A.run(script, { $feature: new A.ArcFeature(new A.ArcDict(record), null, true) }).value;
+      return typeof v === "number" || typeof v === "string" || typeof v === "boolean" ? v : undefined;
+    } catch { return undefined; }
   }
 
   /**
@@ -3383,6 +3397,7 @@
   async function publishOutput(out, where) {
     if (!out || !X.outputReaders(state.model, out).length) return;
     await Dash.select(`xbo:${out}`, { where: where || "1=0" }, [], { quiet: true, act: false });
+    if (urlOutputs.has(out)) await urlOutputChosen(out, where);
   }
   /** The records of a list of ids, as a condition. */
   const idsWhere = (idField, ids) => (ids.length ? `${idField} IN (${ids.map(v => (typeof v === "number" || /^-?\d+$/.test(String(v)) ? String(v) : `'${String(v).replace(/'/g, "''")}'`)).join(",")})` : "1=0");
@@ -10035,6 +10050,15 @@
       // Its turn to the pointed-at face (step 46), for a reader who has not asked for less motion.
       const move = X.cardTransition(c);
       if (move && !calmReader()) card.classList.add("moves", `xbCT-${move.type}`, ...(move.down ? ["down"] : []));
+      // Its second face's widgets one after another as it turns (step 78), each a share of the pace later; not for a
+      // reader who asked for less motion.
+      const each = X.cardOneByOne(c);
+      if (each && !calmReader()) {
+        const second = card.querySelector(":scope > .hover");
+        second.classList.add("xb1b", `xb1b-${each.type}`);
+        second.style.setProperty("--xb-1b-ms", `${each.ms}ms`);
+        [...second.querySelectorAll(".xbWidget")].filter(x => x.closest(".xbCardFace") === second).forEach((x, i) => x.style.setProperty("--xb-1b-i", String(i)));
+      }
       // A card of words alone, with no link and no control, is reached and turned without a mouse: it takes the
       // focus, and a tap turns it; both faces stay readable to a screen reader (ux round 23, K2).
       const lp0 = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE";
@@ -12721,6 +12745,45 @@
    * that read it, as a selection made on the page is — and a Near Me that says so (`urlParametersEnabled`) searches
    * from them, as Portal's guide has it: "runs automatically for features selected with URL parameters".
    */
+  /** The records of a layer an address names (`data_s`), by ids, a condition or a shape, under `base`; in degrees. */
+  async function urlQuery(layer, s, base) {
+    const idField = (layer.info || {}).objectIdField || "OBJECTID";
+    const params = { f: "json", outFields: idField, returnGeometry: "true", outSR: "4326", resultRecordCount: "1000", where: base };
+    if (s.type === "id") params.objectIds = s.ids.join(",");
+    else if (s.type === "where") params.where = `(${base}) AND (${s.where})`;
+    else {
+      const sr = (s.geometry.spatialReference && (s.geometry.spatialReference.latestWkid || s.geometry.spatialReference.wkid)) || 4326;
+      Object.assign(params, { geometry: JSON.stringify(s.geometry), geometryType: s.geometryType, inSR: String(sr), spatialRel: "esriSpatialRelIntersects" });
+    }
+    const answer = await Dash.api(`${layer.url}/query`, params);
+    return (answer && answer.features) || [];
+  }
+
+  /**
+   * An output's first result, with an address that selects in it (step 78): its records the address names, among the
+   * result, become the selection of every widget reading the output. Once: a later result is the reader's own.
+   */
+  async function urlOutputChosen(out, where) {
+    const s = urlOutputs.get(out);
+    if (!s || !where || where === "1=0") return;
+    urlOutputs.delete(out);
+    const src = X.layerSource(state.model, { dataSourceId: out, mainDataSourceId: out });
+    if (!src) return;
+    try {
+      const layer = await Dash.layerFor(src);
+      const idField = (layer.info || {}).objectIdField || "OBJECTID";
+      const feats = await urlQuery(layer, s, `(${layer.definitionExpression || "1=1"}) AND (${where})`);
+      const ids = feats.map(f => recordId(f.attributes, idField)).filter(v => v !== undefined && v !== null && v !== "");
+      const geometries = feats.map(f => f.geometry && { ...f.geometry, spatialReference: { wkid: 4326 } }).filter(Boolean);
+      for (const id of X.outputReaders(state.model, out)) {
+        try { await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: (layer.info || {}).name || "" } : null, geometries, { quiet: true, act: false }); }
+        catch { /* a reader that cannot take it keeps its own */ }
+      }
+      heard(ids.length === 0 ? t("No records match this page's address.") : ids.length === 1 ? t("One record is selected by this page's address.")
+        : t("{0} records are selected by this page's address.", ids.length.toLocaleString(document.documentElement.lang || undefined)));
+    } catch { /* the output's layer could not be read: nothing is selected */ }
+  }
+
   async function urlSelection() {
     const wanted = X.urlSelections(location.hash);
     if (!wanted.length || !state.model || typeof Dash.select !== "function") return;
@@ -12732,6 +12795,10 @@
     // the readers whose selection is its, and the maps it was drawn on.
     const drawnFor = [];
     for (const s of wanted) {
+      // Another widget's output (a Query's or a Near Me's results, step 78) holds nothing until its producer runs: the
+      // selection waits for that first result, as Portal selects in an output once it is made.
+      const out = X.urlSelectionOutput(state.model, s.ds);
+      if (out) { urlOutputs.set(out, s); continue; }
       const use = X.urlSelectionUse(state.model, s.ds);
       const src = use && X.layerSource(state.model, use);
       if (!src) continue;
@@ -12739,16 +12806,8 @@
       try { layer = await Dash.layerFor(src); } catch { continue; }
       const info = layer.info || {};
       const idField = info.objectIdField || "OBJECTID";
-      const own = layer.definitionExpression || "1=1";
-      const params = { f: "json", outFields: idField, returnGeometry: "true", outSR: "4326", resultRecordCount: "1000", where: own };
-      if (s.type === "id") params.objectIds = s.ids.join(",");
-      else if (s.type === "where") params.where = `(${own}) AND (${s.where})`;
-      else {
-        const sr = (s.geometry.spatialReference && (s.geometry.spatialReference.latestWkid || s.geometry.spatialReference.wkid)) || 4326;
-        Object.assign(params, { geometry: JSON.stringify(s.geometry), geometryType: s.geometryType, inSR: String(sr), spatialRel: "esriSpatialRelIntersects" });
-      }
       let feats = [];
-      try { const answer = await Dash.api(`${layer.url}/query`, params); feats = (answer && answer.features) || []; } catch { continue; }
+      try { feats = await urlQuery(layer, s, layer.definitionExpression || "1=1"); } catch { continue; }
       const ids = feats.map(f => recordId(f.attributes, idField)).filter(v => v !== undefined && v !== null && v !== "");
       asked++;
       chosen += ids.length;

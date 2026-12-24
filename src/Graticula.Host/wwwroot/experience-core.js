@@ -383,7 +383,7 @@
     const stats = [];
     for (let i = 0; i < seq.length; i++) {
       if (seq[i].type === "FUNCTION") { const call = expCall(seq, i); if (call) { if (!stats.some(s => s.key === call.stat.key)) stats.push(call.stat); i = call.end; } }
-      else if (seq[i].type === "FIELD") record = true;
+      else if (seq[i].type === "FIELD" || seq[i].type === "ARCADE") record = true;
     }
     return { record, stats };
   }
@@ -401,10 +401,10 @@
 
   /**
    * An expression's value from the first record of its view and its statistics (`{ key: value }`), or null where it
-   * cannot be worked out — a value missing, or a part not understood. `+` joins where either side is text, as the
+   * cannot be worked out — a value missing, or a part not understood; an `ARCADE` part asks `arcade(script, record)`. `+` joins where either side is text, as the
    * expression builder's strings are joined.
    */
-  function expressionValue(parts, record, stats) {
+  function expressionValue(parts, record, stats, arcade) {
     const seq = expSeq(parts);
     const toks = [];
     for (let i = 0; i < seq.length; i++) {
@@ -415,6 +415,8 @@
         toks.push({ v: isObject(stats) ? stats[call.stat.key] : undefined });
         i = call.end;
       } else if (p.type === "FIELD") toks.push({ v: expRecordValue(record, p) });
+      // An Arcade part (step 79) is its script's answer for the record, where the page lends a way to run one.
+      else if (p.type === "ARCADE") { if (typeof arcade !== "function" || !isObject(record)) return null; toks.push({ v: arcade(String(p.exp || ""), record) }); }
       else if (p.type === "NUMBER") toks.push({ v: Number(p.exp) });
       else if (p.type === "STRING") toks.push({ v: String(p.exp ?? "").replace(/^"([\s\S]*)"$/, "$1") });
       else if (p.type === "OPERATOR" && ["+", "-", "*", "/", "(", ")"].includes(String(p.exp).trim())) toks.push({ op: String(p.exp).trim() });
@@ -588,6 +590,81 @@
     const tr = isObject(ti.transition) ? ti.transition : {};
     const type = { FADE: "fade", COVER: "cover", CUBE: "cube", BOX: "box", PUSH: "push" }[String(tr.type || "").toUpperCase()];
     return type ? { type, down: tr.direction === "V" } : null;
+  }
+
+  /**
+   * The second face's widgets arriving one after another (`transitionInfo.oneByOneEffect`, §5.35 step 78): `FLOAT_IN` 5
+   * and `FADE_IN` 2 of the survey's 12,051 cards, `NONE` in 97 more. `configType` is how fast: `STIFF`, `GENTLE`,
+   * `SLOW`; the milliseconds are this page's, as Esri's documentation gives none (INFERRED (mmmmmmm)). `null` for none.
+   */
+  function cardOneByOne(config) {
+    const ti = isObject(config) && isObject(config.transitionInfo) ? config.transitionInfo : {};
+    const o = isObject(ti.oneByOneEffect) ? ti.oneByOneEffect : {};
+    const type = { FADE_IN: "fade", FLOAT_IN: "float" }[String(o.type || "").toUpperCase()];
+    if (!type) return null;
+    const pace = String((isObject(o.option) && o.option.configType) || "").toUpperCase();
+    return { type, ms: { STIFF: 300, GENTLE: 600, SLOW: 900 }[pace] || 450 };
+  }
+
+  /**
+   * A List's row as its Text widgets write it (ADR-361 §5.35 step 79): the texts of its template layout, top to bottom,
+   * each as a block, a dynamic content reading the List's record (`isFromRepeatedDataSourceContext`) as the record's
+   * value. One field alone is written `{field}`, for the dashboard list's template to fill; an expression of fields,
+   * strings, numbers and operators becomes an Arcade formatting expression whose attribute the template names; one asking
+   * for statistics, or a part not understood, shows its name, as a Text widget shows it where there is no value
+   * (INFERRED (nnnnnnn)). An `ARCADE` part alone is its script, run for each row with the record as `$feature`.
+   * Answers `{ text, script, rows }` (`rows`: those scripts by the name the template gives them), or null where the List
+   * holds no Text widget.
+   */
+  function listRowTemplate(model, widget) {
+    const m = isObject(model) ? model : {};
+    const w = isObject(widget) ? widget : {};
+    const lays = isObject(w.layouts) && isObject(w.layouts.DEFAULT) ? w.layouts.DEFAULT : {};
+    const layout = isObject(m.layouts) ? m.layouts[lays.LARGE || Object.values(lays)[0]] : null;
+    if (!isObject(layout) || !isObject(layout.content)) return null;
+    const pos = v => { const n = parseFloat(String(v ?? "")); return Number.isFinite(n) ? n : 0; };
+    const texts = (Array.isArray(layout.order) ? layout.order : Object.keys(layout.content))
+      .map(k => layout.content[k]).filter(e => isObject(e) && e.type === "WIDGET" && !e.isPending)
+      .map(e => ({ e, w: isObject(m.widgets) ? m.widgets[e.widgetId] : null }))
+      .filter(x => isObject(x.w) && kindOf(x.w.uri) === "common/text" && isObject(x.w.config) && typeof x.w.config.text === "string")
+      .sort((a, b) => pos((a.e.bbox || {}).top) - pos((b.e.bbox || {}).top) || pos((a.e.bbox || {}).left) - pos((b.e.bbox || {}).left));
+    if (!texts.length) return null;
+    const lits = [];
+    const rows = {};
+    const arcadeOf = parts => {
+      const out = [];
+      for (const p of expSeq(parts)) {
+        if (p.type === "FIELD") { const f = expField(p); if (!f) return null; out.push(/^[A-Za-z_][A-Za-z0-9_]*$/.test(f) ? `$datapoint.${f}` : `$datapoint[${JSON.stringify(f)}]`); }
+        else if (p.type === "STRING") out.push(JSON.stringify(String(p.exp ?? "").replace(/^"([\s\S]*)"$/, "$1")));
+        else if (p.type === "NUMBER" && Number.isFinite(Number(p.exp))) out.push(String(Number(p.exp)));
+        else if (p.type === "OPERATOR" && ["+", "-", "*", "/", "(", ")"].includes(String(p.exp).trim())) out.push(String(p.exp).trim());
+        else return null;
+      }
+      return out.length ? out.join(" ") : null;
+    };
+    const blocks = texts.map(({ w: tw }) => {
+      const { html, items } = textExpressions(tw.config.text);
+      return html.replace(new RegExp(`${EXP_MARK}xbexp(\\d+)${EXP_MARK}`, "g"), (all, i) => {
+        const it = items[Number(i)];
+        const seq = expSeq(it.parts);
+        const named = (it.name || "").replace(/[{}]/g, "");
+        const repeated = seq.some(p => (p.type === "FIELD" || p.type === "ARCADE") && p.isFromRepeatedDataSourceContext === true)
+          || (seq.length === 1 && seq[0].type === "ARCADE");
+        if (!repeated || expressionNeeds(it.parts).stats.length) return named;
+        if (seq.length === 1 && seq[0].type === "ARCADE") {
+          if (!String(seq[0].exp || "").trim()) return named;
+          rows[`xba${Object.keys(rows).length}`] = String(seq[0].exp);
+          return `{expression/xba${Object.keys(rows).length - 1}}`;
+        }
+        if (seq.length === 1 && seq[0].type === "FIELD") return `{${expField(seq[0])}}`;
+        const a = arcadeOf(it.parts);
+        if (!a) return named;
+        lits.push(`xb${lits.length}: ${a}`);
+        return `{expression/xb${lits.length - 1}}`;
+      });
+    });
+    return { text: blocks.map(b => `<div>${b}</div>`).join(""), script: lits.length ? `return { attributes: { ${lits.join(", ")} } };` : null,
+      rows: Object.keys(rows).length ? rows : null };
   }
 
   /**
@@ -3802,6 +3879,15 @@
     return null;
   }
 
+  /**
+   * The output an address's selection names (`data_s` on a Query's or a Near Me's results, step 78), with or without
+   * the `widget_X-` its reader puts before it; "" where it names no output.
+   */
+  function urlSelectionOutput(model, ds) {
+    for (const id of [ds, String(ds).replace(/^widget_[A-Za-z0-9]+-/, "")]) if (outputSources(model).has(String(id))) return String(id);
+    return "";
+  }
+
   /** An esriSFS as a fill and a border: its colours with their alpha, its border's width and dashes. */
   function nearAreaStyle(sym) {
     if (!isObject(sym) || sym.type !== "esriSFS") return null;
@@ -4792,7 +4878,9 @@
         const source = layerSource(model, uses[0]);
         if (!source) continue;
         const order = Array.isArray(c.sorts) ? c.sorts : [];
-        widgets.push({ type: "listWidget", id, name, caption: "", text: "",
+        // Its rows as the Text widgets it holds write them (step 79); the layer's display field where it holds none.
+        const row = listRowTemplate(model, w);
+        widgets.push({ type: "listWidget", id, name, caption: "", text: row ? row.text : "", ...(row && row.script ? { arcadeEnabled: true, expression: row.script } : {}), ...(row && row.rows ? { rowScripts: row.rows } : {}),
           datasets: [main(source, { outFields: ["*"], maxFeatures: Number(c.maxItems) || 100,
             orderByFields: order.filter(isObject).map(s => `${s.fieldName || s.field || ""} ${String(s.order || "ASC").toUpperCase()}`).filter(s => s.trim().length > 4) })] });
         drawn.add(id);
@@ -6167,13 +6255,13 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, textExpressions, expressionNeeds, expressionValue, expressionNumber, dataViewOf, expField, expSeq, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, textExpressions, expressionNeeds, expressionValue, expressionNumber, dataViewOf, expField, expSeq, cardLook, cardTransition, cardOneByOne, listRowTemplate, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareDesign, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     CONVERSION_DEFAULT_LABELS, DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,

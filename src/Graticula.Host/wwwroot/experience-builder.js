@@ -2573,6 +2573,8 @@
       body += `<label class="xbCheck"><input id="xbSetHover" type="checkbox"${hover ? " checked" : ""} aria-describedby="xbSetHover-hint"> ${h(t("A second face when pointed at or focused"))}</label>`
         + `<p class="xbHint" id="xbSetHover-hint">${h(t("A second layout, empty at first, shown while the card is pointed at or has the focus."))}</p>`
         + (hover ? field("xbCardMove", "How it turns to its second face", `<select id="xbCardMove">${options([["", t("At once")], ["FADE", t("Fades")], ["COVER", t("Slides over")], ["PUSH", t("Pushes the first face out")], ["CUBE", t("Turns like a cube")], ["BOX", t("Grows from the middle")]], (X.cardTransition(c) || {}).type ? String(X.cardTransition(c).type).toUpperCase() : "")}</select>`, "Shown at once to a reader who has asked for less motion.") : "")
+        // Its second face's widgets one after another (`oneByOneEffect`, step 78).
+        + (hover ? field("xbCardOne", "Its second face's widgets arrive", `<select id="xbCardOne">${options([["", t("All at once")], ["FADE_IN", t("One after another, fading in")], ["FLOAT_IN", t("One after another, rising in")]], ((X.cardOneByOne(c) || {}).type === "fade" ? "FADE_IN" : (X.cardOneByOne(c) || {}).type === "float" ? "FLOAT_IN" : ""))}</select>`) : "")
         + cardLookSettings(c)
         + (hover ? cardLookSettings(c, "HOVER") : "")
         + opensField(c.linkParam)
@@ -3443,6 +3445,12 @@
     } else if (kind === "common/card") {
       wireOpens(on, lp => { c.linkParam = lp; });
       wireCardLook(on, c);
+      on("xbCardOne", "change", el => {
+        const ti = (c.transitionInfo = isObject(c.transitionInfo) ? c.transitionInfo : {});
+        const was = isObject(ti.oneByOneEffect) && isObject(ti.oneByOneEffect.option) ? ti.oneByOneEffect.option : {};
+        // As Portal writes it: the type, and the option it keeps (the pace is kept where the author had one).
+        ti.oneByOneEffect = { type: el.value || "NONE", option: { direction: null, parentMode: "ONE_BY_ONE", start: "AFTER_PREVIOUS", ...(was.configType ? { configType: was.configType } : {}) } };
+      });
       on("xbCardMove", "change", el => {
         const ti = (c.transitionInfo = isObject(c.transitionInfo) ? c.transitionInfo : { oneByOneEffect: null });
         const was = isObject(ti.transition) ? ti.transition : {};
