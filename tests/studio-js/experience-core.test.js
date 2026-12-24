@@ -632,8 +632,9 @@ test("a Measurement follows its map as the dashboard's measure panel, with its u
   const p = dash.panels.get("me");
   assert.equal(p.kind, "measure");
   assert.equal(p.mapId, "map");
-  assert.deepEqual(p.measure, { distance: true, area: false, distanceUnit: "feet", areaUnit: "acres" });
-  assert.deepEqual(X.measureOptions({ config: { enableDistance: false, enableArea: false } }), { distance: true, area: true, distanceUnit: "metric", areaUnit: "metric" });
+  assert.deepEqual(p.measure, { distance: true, area: false, distanceUnit: "feet", areaUnit: "acres", arrangement: "CLASSIC" });
+  assert.deepEqual(X.measureOptions({ config: { enableDistance: false, enableArea: false } }), { distance: true, area: true, distanceUnit: "metric", areaUnit: "metric", arrangement: "CLASSIC" });
+  assert.equal(X.measureOptions({ config: { arrangement: "TOOLBAR" } }).arrangement, "TOOLBAR", "its toolbar arrangement (step 80)");
 });
 
 test("a Query's items: the clauses that ask, the SQL it always carries, its title", () => {
@@ -2288,7 +2289,8 @@ test("a Near Me's search-area symbol, sketch colour and text styles (§5.35 step
   assert.equal(X.nearAreaStyle({ type: "esriSMS" }), null);
   assert.equal(X.nearSketchColour("rgba(0,0,0,0)"), null, "a transparent sketch colour leaves the page's own");
   assert.equal(X.nearSketchColour("#004ca3"), "#004ca3");
-  assert.equal(X.nearTextStyle({ fontFamily: "Avenir Next", fontSize: "12px", fontColor: "var(--black)" }), "", "the builder's defaults say nothing");
+  assert.equal(X.nearTextStyle({ fontFamily: "Avenir Next", fontSize: "12px", fontColor: "var(--black)" }), "color:var(--black)", "the builder's default size says nothing; its theme colour is the page's");
+  assert.equal(X.nearTextStyle({ fontColor: "var(--x);background:url(x)" }), "", "only a bare theme name is a colour");
   assert.equal(X.nearTextStyle({ fontBold: true, fontItalic: true, fontUnderline: true, fontSize: "16px", fontColor: "#c00" }), "font-weight:700;font-style:italic;text-decoration:underline;font-size:16px;color:#c00");
   const o = X.nearMeOptions({ config: { generalSettings: { highlightColor: "#033960", promptTextMsgStyleSettings: { fontBold: true } } } });
   assert.deepEqual([o.sketch, o.promptStyle, o.noneStyle, o.areaStyle], ["#033960", "font-weight:700", "", null]);
@@ -2467,4 +2469,20 @@ test("an Arcade part is its script's answer where the page runs one, in a Text a
   assert.equal(got.text, "<div><p>{expression/xba0}</p></div>");
   assert.deepEqual(got.rows, { xba0: "return $feature.x;" });
   assert.equal(got.script, null);
+});
+
+test("a Search's own sources, hint and counts (§5.35 step 81)", () => {
+  const o = X.searchOptions({ config: { hint: "Find a place", maxSuggestions: 4, resultMaxNumber: 30, isShowRecentSearches: true, recentSearchesMaxNumber: 3,
+    isAutoSelectFirstResult: true, isUseCurrentLoation: true, datasourceConfig: [
+      { searchServiceType: "GeocodeService", label: "World", hint: "Address or place", countryCode: "tr,de", isSupportSuggest: true },
+      { searchServiceType: "GeocodeService", label: "Second geocoder" },
+      { searchServiceType: "FeatureService", label: "Stations", hint: "A station's name", useDataSource: { dataSourceId: "ds" },
+        searchFields: [{ name: "NAME", type: "STRING" }, { name: "bad name;", type: "STRING" }], displayFields: [{ name: "NAME", type: "STRING" }] },
+      { searchServiceType: "FeatureService", label: "No fields", useDataSource: { dataSourceId: "ds" }, searchFields: [] }] } });
+  assert.deepEqual(o.sources.map(s => [s.kind, s.label, s.hint]), [["geocoder", "World", "Address or place"], ["layer", "Stations", "A station's name"]], "one geocoder; a layer needs a field");
+  assert.equal(o.sources[0].countryCode, "TR,DE");
+  assert.deepEqual(o.sources[1].fields.map(f => f.name), ["NAME"], "a field that is not a column name is left out");
+  assert.deepEqual([o.hint, o.suggestions, o.results, o.recent, o.autoSelect, o.myLocation], ["Find a place", 4, 20, 3, true, true]);
+  assert.deepEqual(X.searchOptions({ config: {} }), { sources: [], hint: "", suggestions: 6, results: 6, recent: 0, autoSelect: false, myLocation: false });
+  assert.equal(X.searchOptions({ config: { datasourceConfig: [{ searchServiceType: "GeocodeService", countryCode: "x'); drop" }] } }).sources[0].countryCode, "");
 });

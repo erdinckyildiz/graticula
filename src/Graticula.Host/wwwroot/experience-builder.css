@@ -66,7 +66,9 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 #xbBarSays { margin: 0; font-size: 13px; line-height: 1.3; white-space: normal; min-width: 12em; flex: 1 1 0; }
 #xbBarSays.bad { color: var(--alert); font-weight: 600; }
 /* Below 1200 px the sentence takes a line of its own rather than being cut. */
-@media (max-width: 1200px) { #xbBarSays { order: 10; flex: 1 0 100%; white-space: normal; } }
+/* Its own row below 1500 px: squeezed between the buttons, a Turkish hint ran to five lines and a 130 px bar (minor
+   finding, review 29). */
+@media (max-width: 1500px) { #xbBarSays { order: 10; flex: 1 0 100%; white-space: normal; } }
 #xbBar button, #xbBar a#xbPreview { font: inherit; font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge);
   background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
 #xbBar button:hover:not(:disabled):not([aria-pressed="true"]), #xbBar a#xbPreview:hover { background: var(--surface-2); }
@@ -269,6 +271,8 @@ body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: n
 .xbEmptyNote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px; text-align: center; color: #5a6573; pointer-events: none; }
 /* A band is short: its note is one line (step 4 ux review 1). */
 .xbAsBand .xbEmptyNote { padding: 2px 12px; font-size: 13px; }
+/* Over a background picture the note is read on a light chip of its own (ux review 29). */
+.xbEmptyNote > span { padding: 4px 10px; border-radius: 4px; background: rgba(255, 255, 255, .92); }
 /* The header or the footer on the page: chosen whole, with its name shown while pointed at or focused. */
 .xbBandShield { position: absolute; inset: 0; z-index: 22; margin: 0; padding: 0; border: 2px dashed transparent; background: transparent; cursor: pointer; }
 .xbBandShield:hover { border-color: var(--accent-line); }

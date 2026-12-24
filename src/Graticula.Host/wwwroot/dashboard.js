@@ -151,7 +151,7 @@
       const walk = layers => { for (const l of layers || []) { if (!l || typeof l !== "object") continue; all.push(l); if (Array.isArray(l.layers)) walk(l.layers); } };
       walk(webmap && webmap.operationalLayers);
       const op = all.find(l => l.id === source.layerId);
-      if (!op) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
+      if (!op) throw new Error(`The map has no layer "${source.layerId}" that can be read here.`);
       const inner = Array.isArray(op.layers) ? op.layers.find(l => String(l.id) === String(source.sublayerId)) : null;
       const base = (inner && inner.url) || op.url;
       if (!base) throw new Error(`The map's layer "${op.title || source.layerId}" has no service address.`);
@@ -179,7 +179,7 @@
       // A web map's table (`tables`) is read as its layers are: a form with no location question publishes one (UX review 48).
       const op = operationalLayers(webmap).find(l => l.id === source.layerId)
         || ((webmap && Array.isArray(webmap.tables)) ? webmap.tables : []).find(l => l && l.id === source.layerId);
-      if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
+      if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" that can be read here.`);
       const url = layerUrl(op.url, op.layerId);
       return { url, info: await layerInfoOf(url), definitionExpression: (op.layerDefinition || {}).definitionExpression || "",
         refreshInterval: Number(op.refreshInterval) || 0, title: op.title || "", popupInfo: op.popupInfo || null,
@@ -2904,10 +2904,12 @@
     for (const [key, source] of state.model.layerSources || []) if (source.mapId === ctx.widget.id) keys.set(source.layerId, key);
     if (!keys.size) return;
     // An experience's map may name its highlight (`selectionHighlightColor`); a transparent one is ignored (INFERRED (ooo)).
-    const tint = (plan && plan.colour) || "#00a3ff";
+    // One selection colour in an experience (minor finding, review 29): its maps, its queries and its address's
+    // records are outlined alike, in a teal that holds 3:1 against a light basemap (#00a3ff measured 2.4:1).
+    const tint = (plan && plan.colour) || (plan ? "#00797a" : "#00a3ff");
     ctx.selectedLayer = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 50, style: new ol.style.Style({
       image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: tint, width: 3 }) }),
-      stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: plan && plan.colour ? plan.fill : "rgba(0,163,255,.12)" }) }) });
+      stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: plan && plan.colour ? plan.fill : plan ? "rgba(0,121,122,.15)" : "rgba(0,163,255,.12)" }) }) });
     ctx.map.addLayer(ctx.selectedLayer);
     ctx.map.on("singleclick", async e => {
       if (ctx.claimed) return;
@@ -3270,9 +3272,14 @@
     for (const k of Object.keys(units)) if (!choices[k].some(c => c[0] === units[k])) units[k] = "metric";
     let mode = offers[0] ? offers[0][0] : "LineString";
     const uid = `dbUnit${Math.random().toString(36).slice(2, 8)}`;
-    panel.innerHTML = `<div class="dbMeasure" role="group" aria-label="Measure">
-      ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false">${o[1]}</button>`).join("")}
-      <button type="button" data-measure="clear">Clear</button></div>
+    // The `TOOLBAR` arrangement (ADR-361 §5.35 step 80): the tools as icons in one row, each named for a screen
+    // reader and when pointed at; `CLASSIC`, the default, names them in words.
+    const bar = options.arrangement === "TOOLBAR";
+    const MEASURE_ICON = { LineString: '<path d="M3 17 17 3M3 17l2-2M7 13l2 2M11 9l2 2M15 5l2 2"/>', Polygon: '<path d="M4 6l8-3 8 5-2 11H6z"/>', clear: '<path d="M5 5l14 14M19 5 5 19"/>' };
+    const face = (key, words) => bar ? `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MEASURE_ICON[key]}</svg><span class="dbSr">${words}</span>` : words;
+    panel.innerHTML = `<div class="dbMeasure${bar ? " toolbar" : ""}" role="group" aria-label="Measure">
+      ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false"${bar ? ` title="${o[1]}"` : ""}>${face(o[0], o[1])}</button>`).join("")}
+      <button type="button" data-measure="clear"${bar ? ' title="Clear"' : ""}>${face("clear", "Clear")}</button></div>
       <p class="dbMeasureUnit"><label for="${uid}">Unit</label> <select id="${uid}"></select></p>
       <p class="dbMeasureKeys" hidden><button type="button" data-measure-key="add">Add a point at the map's centre</button>
       <button type="button" data-measure-key="finish">Finish</button></p>
@@ -3286,7 +3293,12 @@
       const area = geom.getType() === "Polygon";
       const text = D.measureText(area ? "area" : "length", area ? ol.sphere.getArea(geom) : ol.sphere.getLength(geom), units[area ? "Polygon" : "LineString"], LOCALE);
       // Each sentence whole, so the translator finds its words (the template built from a variable was never in the catalog).
-      if (area) return done ? `Area: ${text}.` : `Area ${text}`;
+      // An area is said with its perimeter, as Measurement's Area tool reports both (step 80).
+      if (area) {
+        const ring = new ol.geom.LineString(geom.getCoordinates()[0] || []);
+        const round = D.measureText("length", ol.sphere.getLength(ring), units.LineString, LOCALE);
+        return done ? `Area: ${text}. Perimeter: ${round}.` : `Area ${text}`;
+      }
       return done ? `Distance: ${text}.` : `Distance ${text}`;
     };
     unitSel.addEventListener("change", () => {
@@ -3310,7 +3322,24 @@
       e.preventDefault();
       if (e.shiftKey) draw.finishDrawing(); else draw.appendCoordinates([ctx.map.getView().getCenter()]);
     });
+    // Snapping (step 80): the pointer snaps to the map's shown features and to the measurement's own points, as
+    // Measurement's does in a 2D map; holding Ctrl turns it off while it is held. The setting that turns it off is not
+    // read: no widget of the survey carried it, and its name was not seen (INFERRED (ppppppp)).
+    let snaps = [];
+    const unsnap = () => { for (const it of snaps) ctx.map.removeInteraction(it); snaps = []; };
+    const snapTo = () => {
+      unsnap();
+      if (options.snap === false) return;
+      const theirs = [...(ctx.layers ? ctx.layers.values() : [])].filter(l => l.layer && l.layer.getVisible())
+        .map(l => (l.source && l.source !== true ? l.source : null) || l.features).filter(x => x && typeof x.getFeatures === "function");
+      for (const src of [source, ...theirs]) { const it = new ol.interaction.Snap({ source: src, pixelTolerance: 10 }); ctx.map.addInteraction(it); snaps.push(it); }
+    };
+    const held = e => { if (/^Control$/.test(e.key)) for (const it of snaps) it.setActive(e.type === "keyup"); };
+    window.addEventListener("keydown", held);
+    window.addEventListener("keyup", held);
+    window.addEventListener("blur", () => { for (const it of snaps) it.setActive(true); });
     const stop = () => {
+      unsnap();
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
       cross.hidden = true;
       for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false");
@@ -3350,6 +3379,8 @@
         stop();
       });
       ctx.map.addInteraction(draw);
+      // After the drawing, which a snap has to follow to move its pointer.
+      snapTo();
     });
   }
 

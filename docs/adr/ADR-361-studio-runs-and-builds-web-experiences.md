@@ -312,8 +312,8 @@ read in §4, and grows as each widget is built.
     offering nothing would be a box; the builder keeps one of the two on. Measuring needs no pointer: while a
     measurement is on, the map's centre is marked, the map is panned with the arrow keys, and Enter on the map adds
     its centre and Shift+Enter finishes — *Add a point at the map's centre* and *Finish* do the same from the
-    panel (WCAG 2.1.1). **Not done:** `arrangement` (both are drawn as the panel), snapping, and units the survey
-    did not show (a unit Studio does not know starts as metric).
+    panel (WCAG 2.1.1). **Not done:** ~~`arrangement` (both are drawn as the panel), snapping,~~ *(built 2026-12-24,
+    §5.35 step 80)* and units the survey did not show (a unit Studio does not know starts as metric).
 23. **Query.** *(Added 2026-12-17.)* **Query** (format §5.14), read from 104 widgets of the public survey — none of the
     templates or QA items had one, which is why it waited. Each query asks what its clauses ask: a text, one of the
     layer's own values, several, a predefined list, or a range of numbers or days, each labelled by the author's
@@ -357,8 +357,9 @@ read in §4, and grows as each widget is built.
     stays chosen after a drawing in `continuous` mode — the only one the survey showed — and in any other mode lets
     go after one *(INFERRED (cc))*. The drawings are the reader's, for that visit: nothing is saved, and a print
     does not carry them. The builder chooses the shapes (one is always kept), the mode and whether measurements are
-    said. **Not done:** ~~`text`, symbols and colours,~~ editing a drawing once made, ~~the measurement labels on the map
-    and their decimal places,~~ snapping and the other `drawOptions`, ~~`arrangement` `Toolbar`, redo, freehand,~~ and
+    said. **Not done:** ~~`text`, symbols and colours,~~ ~~editing a drawing once made~~ *(built 2026-12-22, §5.35 step
+    29; this line was left unstruck until 2026-12-24)*, ~~the measurement labels on the map
+    and their decimal places,~~ ~~snapping and the other `drawOptions`~~ *(step 29)*, ~~`arrangement` `Toolbar`, redo, freehand,~~ and
     3D. *(Struck 2026-12-22: §5.35 step 13 draws text, a colour, freehand, Redo, the labels with their units and
     decimals, and the Toolbar.)* In Arabic an area's unit stays the symbol (`km²`) where a length's is translated, as in Measurement.
 26. **Near Me.** *(Added 2026-12-17.)* **Near Me** (format §5.17) follows a map and searches the layers it names for
@@ -1126,8 +1127,8 @@ read in §4, and grows as each widget is built.
       that does not share it is said at the field.
     A widget with no source looks names up among what is drawn on the map, as before *(INFERRED (jj))*. Looking up
     is said while it runs, and a source that cannot be asked is said apart from one that found nothing.
-    **Not done:** a list of suggestions while typing (a combobox), the geocoder's `countryCode` and `zoomScale`, a
-    source's own `hint`, the builder's own settings for the sources (it keeps what came), saving a route, travel modes
+    **Not done:** ~~a list of suggestions while typing (a combobox)~~ *(step 31)*, ~~the geocoder's `countryCode`~~
+    *(step 81)* and `zoomScale`, ~~a source's own `hint`~~ *(read for Search in step 81; Directions keeps the widget's)*, the builder's own settings for the sources (it keeps what came), saving a route, travel modes
     and barriers (`barrierLayers`, 8).
     **INFERRED (iiii):** a geocoder utility, Esri's world geocoder in every one read, is answered by the
     organisation's own geocoder, as a route utility is by its route service (INFERRED (ii)): the utility names a role
@@ -2251,14 +2252,35 @@ read in §4, and grows as each widget is built.
     screen reader's reading order through a screen group's stages — the hidden stages are `inert`, which is what keeps
     Tab out of them, and the order could not be heard without NVDA in this run *(and will not be: by the owner's
     decision of 2026-12-24 no NVDA run is made for it; the order is measured by the keyboard, `exb_stage78_check.py`)*; the panel's physical side on a
-    right-to-left page stays as INFERRED (iiiiiii) decided. *Minor, not done:* the Statistics title's wording, the
-    record-count option's place, the off-site hint's style, focus after a picture's address, ~~`dir="ltr"` on address
-    fields~~ *(done 2026-12-24: every address field is written left to right)*, an error for an invalid picture address, the Navigator tile's name, a hint that wraps in Turkish, ~~Feature
+    right-to-left page stays as INFERRED (iiiiiii) decided. *Minor, not done:* ~~the Statistics title's wording, the
+    record-count option's place, the off-site hint's style, focus after a picture's address~~ *(done 2026-12-24: the
+    window says Statistics with the record set's name under it; the record-count option stands outside the actions'
+    fieldset, off while actions are off; a picture from another server or an address that is not one is warned in
+    the warning style and tied to its field; a change committed by Tab moves the focus on, or back with Shift+Tab,
+    after the settings are drawn again)*, ~~`dir="ltr"` on address
+    fields~~ *(done 2026-12-24: every address field is written left to right)*, ~~an error for an invalid picture
+    address, the Navigator tile's name, a hint that wraps in Turkish~~ *(done 2026-12-24: "This is not a picture
+    address"; Navigator is Gezgin, أداة التنقل, Navegador and नेविगेटर in the four sentences that name it; the
+    builder's status has its own row below 1,500 px)*, ~~Feature
     Info's dates in the reader's format~~ *(done 2026-12-24: a date with no locale named is written in the page's
     language — the dashboard runtime had named the browser's, so a Turkish page wrote 12/24/2025 beside 3,25; the
-    pop-up card does the same where the page is not English; `exb_fidate_check.py`)*, the share pop-up's label, an icon colour warning, the pop-up's title, the
-    open dot's place, the controller's tooltips, the address row shown without a geocoder, and the map's zoom
-    buttons. Checks: the steps' own, rerun in en, tr and ar.
+    pop-up card does the same where the page is not English; `exb_fidate_check.py`)*, ~~the share pop-up's label, an
+    icon colour warning, the pop-up's title, the open dot's place, the controller's tooltips, the address row shown
+    without a geocoder, and the map's zoom buttons~~ *(done 2026-12-24, with the rest of reviews 29–31's minor
+    findings: a pop-up Share's name is its tooltip (WCAG 2.5.3) and its window has a visible title; the builder warns
+    when a chosen icon colour stands out from the button's by less than 3 to 1 (white on the dark see-through grey,
+    2.8); the open mark is a short bar, centred, since a dot under a narrow icon read as "!"; the controller's and the drawer's missing tooltips and icons follow
+    the author's config (`standard.showIcon`, the tooltip switch), so they are not changed; Coordinate Conversion
+    draws no address row without a geocoder, and a cell with more below shows a shadow at its edge; a map's zoom
+    buttons are 32 px wide, 44 on touch. Also: Near Me reads a theme colour by name (`var(--black)`, the builder's
+    default) and its Details button sits on its result's row; a table's error says "that can be read here", not
+    "this dashboard"; a value a record lacks reads in italic grey; the page drawn again at the 600 px step gives the
+    focus back to the control it was on; a map's selection, a Query's and an address's are one colour, the map's
+    `selectionHighlightColor` or `#00797a`, where the map's had been `#00a3ff` (2.4 to 1 on a light basemap); Add
+    Data's file picker is a button in the page's words, not the browser's "Choose File"; a floating controller
+    panel keeps room under its body for the corner grip. `exb_share66_check.py`, `exb_conv34_check.py`,
+    `exb_near33_check.py`, `exb_add38_check.py`, `exb_ctl44_check.py`, `exb_rot81_check.py`)*. Checks: the steps'
+    own, rerun in en, tr and ar.
 
     **UX review 30, 2026-12-24, over review 29's changes and step 77, four reviewers.** Accepted for the builder's
     warnings and the data actions menu, and for screen groups; sent back for the controller's Collapse (two major) and
@@ -2374,6 +2396,42 @@ read in §4, and grows as each widget is built.
     experience runtime's Map widget draws no web scene yet. That, elevation on a scene, and the 3D and imagery
     widgets (Fly Controller, 3D Toolbox, Building Explorer, the four imagery widgets, Suitability Modeler) are back in
     scope, each built or decided on its own from what the server serves.
+
+    **Step 80, built 2026-12-24 — Measurement's arrangement, snapping and perimeter.** Esri's documentation names two
+    arrangements, *Classic* and *Toolbar*, and says no more of how each looks; all five Measurement widgets of the
+    production portal say `CLASSIC`. `TOOLBAR` now draws the tools as icons in one row — distance, area, clear —
+    each named for a screen reader and as its title, 36 px (44 on touch), the unit and the result under them as in
+    `CLASSIC`; the builder offers the two. The same documentation says the pointer snaps to the map's features and
+    that holding Ctrl turns it off while held: while a measurement is drawn, the pointer snaps to the map's shown
+    features and to the measurement's own points, within 10 px, and Ctrl held turns it off until released; no snap
+    is left on the map once the measurement ends. *INFERRED (ppppppp):* the setting that turns snapping off for a 2D
+    map is not read — no widget of the survey carried it and its name was not seen — so a Studio Measurement always
+    snaps; a widget that turns it off snaps here. The area tool reports its perimeter too, as the documentation says,
+    in the distance unit. `exb_measure_check.py`, en, tr and ar.
+
+    **Step 81, built 2026-12-24 — Search reads its own sources.** Until now a Search widget was the map's search panel,
+    which looks the typed words up in each layer's display field and reads nothing of the widget's configuration. The
+    production portal's 35 Search widgets name 62 sources (`datasourceConfig`: 32 geocoders, 30 layers of the
+    experience), a hint (31), how many suggestions and results a source gives (`maxSuggestions`, `resultMaxNumber`, 6
+    in all of them), and a few recent searches, an automatic first result and the reader's location. They are now
+    read, through the same reading of sources as Directions (step 31), which this step moved into one function:
+    - *A field that suggests while typing.* From two letters and a pause, each source suggests at most its
+      `maxSuggestions` — a layer its records whose search fields hold the text, the geocoder through its `suggest`
+      operation — in a list under the field. The field is a combobox: the arrow keys walk the list while the focus
+      stays in the field (`aria-activedescendant`), Enter chooses, Escape closes it, and the count is said once.
+    - *The sources.* A widget with more than one offers *Search in*, all of them or one; a source chosen shows its
+      own `hint`, and with none chosen the widget's hint, or else the sources' names. A geocoder source's
+      `countryCode`, where it names one, is sent with what it is asked; Directions sends it too.
+    - *Results.* Enter or *Search* asks every chosen source for at most `resultMaxNumber` places; one is gone to at
+      once, more are listed to choose from (the first gone to at once with `isAutoSelectFirstResult`). A place gone to
+      is zoomed to, flashed and marked; a suggestion from the geocoder is looked up by its `magicKey`. A coordinate
+      typed is gone to without a lookup. A geocoder the organisation lacks is said plainly.
+    - *Recent searches* (`isShowRecentSearches`, 2 of 35), this visit's, at most `recentSearchesMaxNumber`, are
+      offered on an empty field; *Use my location* where `isUseCurrentLoation` says so.
+    A Search with no source of its own is the map's search panel, as before. *Not done:* `searchResultView` and
+    `arrangementStyle` (one value each in the 35, `Result_Panel` and `Style1`, which is what is drawn),
+    `enableFiltering` (24), which in ArcGIS filters the layer's other widgets by the result, and a Search with no map
+    (`sourceType`, 3), which is drawn as a box as before. `exb_search81_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
@@ -3225,6 +3283,7 @@ is held at runtime on the server, and no migration.
   forty-five, each by letter and what it decides.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
+- INFERRED (ppppppp) (§5.35 step 80: Measurement always snaps in a 2D map; the setting that turns it off is not read), for the owner's confirmation.
 - ~~INFERRED (mmmmmmm) (§5.35 step 78: a card's widgets one by one at 450 ms where no pace is named, each half the
   pace after the one before), (nnnnnnn) (step 79: a statistics expression in a List row shows its name, and a List's
   template widgets other than Text are not drawn in its rows) and (ooooooo) (the Esri content, products and services

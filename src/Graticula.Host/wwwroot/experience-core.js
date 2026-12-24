@@ -659,7 +659,7 @@
         if (seq.length === 1 && seq[0].type === "FIELD") return `{${expField(seq[0])}}`;
         const a = arcadeOf(it.parts);
         if (!a) return named;
-        lits.push(`xb${lits.length}: ${a}`);
+        lits.push([`xb${lits.length}`, a].join(": "));
         return `{expression/xb${lits.length - 1}}`;
       });
     });
@@ -808,7 +808,9 @@
     const none = c.enableDistance === false && c.enableArea === false;
     return { distance: none || c.enableDistance !== false, area: none || c.enableArea !== false,
       distanceUnit: typeof c.defaultDistanceUnit === "string" ? c.defaultDistanceUnit : "metric",
-      areaUnit: typeof c.defaultAreaUnit === "string" ? c.defaultAreaUnit : "metric" };
+      areaUnit: typeof c.defaultAreaUnit === "string" ? c.defaultAreaUnit : "metric",
+      // `CLASSIC` (all five of the production portal's) or `TOOLBAR` (§5.35 step 80).
+      arrangement: String(c.arrangement || "").toUpperCase() === "TOOLBAR" ? "TOOLBAR" : "CLASSIC" };
   }
 
   /** A widget's icon by its kind; a kind without one of its own gets a plain frame. */
@@ -2768,26 +2770,56 @@
   function directionsSearch(c) {
     const sc = isObject(c.searchConfig) ? c.searchConfig : {};
     const text = v => (typeof v === "string" ? v.trim() : "");
-    // A field is named as a column is, or not used: its name goes into a where clause.
-    const named = list => (Array.isArray(list) ? list : []).filter(f => isObject(f) && typeof f.name === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(f.name))
-      .map(f => ({ name: f.name, alias: text(f.alias) || f.name, text: f.type === "STRING" || f.esriType === "esriFieldTypeString" || f.esriType === "esriFieldTypeGUID" || f.esriType === "esriFieldTypeGlobalID",
-        number: f.type === "NUMBER" || /^esriFieldType(Integer|SmallInteger|BigInteger|Double|Single|OID)$/.test(String(f.esriType || "")) }));
-    const sources = [];
-    for (const d of Array.isArray(sc.dataConfig) ? sc.dataConfig : []) {
-      if (!isObject(d)) continue;
-      if (/^FeatureService$/.test(String(d.searchServiceType)) && isObject(d.useDataSource)) {
-        const fields = named(d.searchFields);
-        if (!fields.length) continue;
-        sources.push({ kind: "layer", use: d.useDataSource, label: text(d.label), fields, display: named(d.displayFields),
-          exact: d.searchExact === true, inExtent: d.searchInCurrentMapExtent === true });
-      } else if (/^GeocodeService$/.test(String(d.searchServiceType))) {
-        if (!sources.some(s => s.kind === "geocoder")) sources.push({ kind: "geocoder", label: text(d.label), inExtent: d.searchInCurrentMapExtent === true });
-      }
-    }
+    const sources = searchSources(sc.dataConfig);
     const sg = isObject(sc.suggestionConfig) ? sc.suggestionConfig : {};
     const max = Number(sg.maxSuggestions);
     return { sources, suggestions: Number.isInteger(max) && max >= 1 ? Math.min(max, 20) : 6,
       hint: text(isObject(sc.generalConfig) ? sc.generalConfig.hint : ""), myLocation: sg.isUseCurrentLoation === true };
+  }
+
+  /**
+   * The places a search looks, as Directions' `searchConfig.dataConfig` and Search's `datasourceConfig` write them
+   * alike: a layer of the experience (`FeatureService`, its search and display fields) or a geocoder
+   * (`GeocodeService`, answered by the organisation's own, INFERRED (iiii); the first only). Each keeps its label and
+   * its own `hint` (§5.35 step 81), and a geocoder its `countryCode` where it names one.
+   */
+  function searchSources(list) {
+    const text = v => (typeof v === "string" ? v.trim() : "");
+    // A field is named as a column is, or not used: its name goes into a where clause.
+    const named = fl => (Array.isArray(fl) ? fl : []).filter(f => isObject(f) && typeof f.name === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(f.name))
+      .map(f => ({ name: f.name, alias: text(f.alias) || f.name, text: f.type === "STRING" || f.esriType === "esriFieldTypeString" || f.esriType === "esriFieldTypeGUID" || f.esriType === "esriFieldTypeGlobalID",
+        number: f.type === "NUMBER" || /^esriFieldType(Integer|SmallInteger|BigInteger|Double|Single|OID)$/.test(String(f.esriType || "")) }));
+    const sources = [];
+    for (const d of Array.isArray(list) ? list : []) {
+      if (!isObject(d)) continue;
+      if (/^FeatureService$/.test(String(d.searchServiceType)) && isObject(d.useDataSource)) {
+        const fields = named(d.searchFields);
+        if (!fields.length) continue;
+        sources.push({ kind: "layer", use: d.useDataSource, label: text(d.label), hint: text(d.hint), fields, display: named(d.displayFields),
+          exact: d.searchExact === true, inExtent: d.searchInCurrentMapExtent === true });
+      } else if (/^GeocodeService$/.test(String(d.searchServiceType))) {
+        const cc = text(d.countryCode).toUpperCase();
+        if (!sources.some(x => x.kind === "geocoder")) sources.push({ kind: "geocoder", label: text(d.label), hint: text(d.hint), inExtent: d.searchInCurrentMapExtent === true,
+          countryCode: /^[A-Z]{2,3}(,[A-Z]{2,3})*$/.test(cc) ? cc : "", suggest: d.isSupportSuggest !== false });
+      }
+    }
+    return sources;
+  }
+
+  /**
+   * A Search widget's choices (format §5.4; ADR-361 §5.35 step 81), read from the production portal's 35: its sources
+   * (`datasourceConfig`, 62 — 32 geocoders, 30 layers), the hint (`hint`, 31), how many suggestions while typing
+   * (`maxSuggestions`, 6) and results (`resultMaxNumber`, 6) a source gives, the recent searches offered
+   * (`isShowRecentSearches`, `recentSearchesMaxNumber`), whether the first result is gone to at once
+   * (`isAutoSelectFirstResult`) and whether the reader's location is offered (`isUseCurrentLoation`, spelled so).
+   */
+  function searchOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const count = (v, d) => { const n = Number(v); return Number.isInteger(n) && n >= 1 ? Math.min(n, 20) : d; };
+    return { sources: searchSources(c.datasourceConfig), hint: typeof c.hint === "string" ? c.hint.trim() : "",
+      suggestions: count(c.maxSuggestions, 6), results: count(c.resultMaxNumber, 6),
+      recent: c.isShowRecentSearches === true ? count(c.recentSearchesMaxNumber, 5) : 0,
+      autoSelect: c.isAutoSelectFirstResult === true, myLocation: c.isUseCurrentLoation === true };
   }
 
   /**
@@ -3920,7 +3952,9 @@
     if (deco) css.push(`text-decoration:${deco}`);
     const size = /^(\d{1,2})px$/.exec(String(s.fontSize || ""));
     if (size && size[1] !== "12" && Number(size[1]) >= 10 && Number(size[1]) <= 40) css.push(`font-size:${size[1]}px`);
-    if (typeof s.fontColor === "string" && /^#[0-9a-f]{3,8}$|^rgba?\([\d\s.,%]+\)$/i.test(s.fontColor.trim())) css.push(`color:${s.fontColor.trim()}`);
+    // A theme colour by its name (`var(--black)`, the builder's own default) is the page's colour of that name, as
+    // the experience draws its theme (minor finding, review 29): before, it was refused and the prompt drew in grey.
+    if (typeof s.fontColor === "string" && /^#[0-9a-f]{3,8}$|^rgba?\([\d\s.,%]+\)$|^var\(--[a-z][a-z0-9-]{0,40}\)$/i.test(s.fontColor.trim())) css.push(`color:${s.fontColor.trim()}`);
     return css.join(";");
   }
 
@@ -6255,7 +6289,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

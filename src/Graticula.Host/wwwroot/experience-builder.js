@@ -923,14 +923,14 @@
     const empty = !$("xbApp").querySelector(".xbPageNote") && !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId))));
     $("xbApp").classList.toggle("xbEmptyPage", empty);
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
-      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.band
+      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote"><span>${h(t(S.band
         ? "Empty. Add widgets from Insert."
         : S.held || S.screen
         ? "This is empty. Drag a widget here from Insert, or choose one there."
         : S.view
         ? "This view is empty. Drag a widget here from Insert, or choose one there."
         : S.window ? "This window is empty. Drag a widget here from Insert, or choose one there."
-        : "This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
+        : "This page is empty. Drag a widget here from Insert, or choose one there."))}</span></p>`);
     }
     if (chosen) spot = null;
     for (const cell of $("xbApp").querySelectorAll(".xbPlaceCell")) {
@@ -1493,6 +1493,23 @@
     return (hi + 0.05) / (lo + 0.05);
   }
 
+  /**
+   * The contrast of a Share button's chosen icon colour against its fill laid over a white page, when it is under
+   * 3 to 1; 0 when it is enough, or when the icon colour is the automatic one, or the fill is the theme's.
+   */
+  function shareInkWeak(fill, ink) {
+    if (ink !== "white" && ink !== "black") return 0;
+    const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(String(fill || "").trim());
+    const hx = hexColour(String(fill || "").trim());
+    let rgb;
+    if (m) { const a = m[4] === undefined ? 1 : Math.max(0, Math.min(1, Number(m[4]))); rgb = [m[1], m[2], m[3]].map(v => Math.round(Number(v) * a + 255 * (1 - a))); }
+    else if (hx) rgb = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16));
+    else return 0;
+    const bg = `#${rgb.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("")}`;
+    const r = contrastOf(bg, ink === "white" ? "#ffffff" : "#000000");
+    return r < 3 ? r : 0;
+  }
+
   /** What the band's colours say: nothing when its text can be read, the contrast when it is below 4.5 to 1. */
   function readability(bg, ink) {
     const r = contrastOf(bg, ink);
@@ -1642,8 +1659,7 @@
       + field("xbTgViewBg", "Background colour", `<input id="xbTgViewBg" type="color" value="${h(bg || "#ffffff")}">`, kept(v.backgroundColor))
       + field("xbTgViewInk", "Text colour", `<input id="xbTgViewInk" type="color" value="${h(ink || "#1a1a1a")}">`, kept(v.textColor))
       + `<p class="xbHint" id="xbTgViewRead" aria-live="polite">${h(own && bg && ink ? readability(bg, ink) : "")}</p></div>`
-      + field("xbTgViewPic", "Background picture address", `<input id="xbTgViewPic" type="url" value="${h(pic)}" translate="no">`, offSite(pic) ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.")
-      + (pic ? field("xbTgViewFit", "How the picture fits", `<select id="xbTgViewFit">${options([["fill", t("Covers the view")], ["fit", t("Fits inside the view")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the view")]], ["fit", "center", "stretch"].includes(v.backgroundPosition) ? v.backgroundPosition : "fill")}</select>`) : "");
+      + picField("xbTgViewPic", "Background picture address", pic, () => field("xbTgViewFit", "How the picture fits", `<select id="xbTgViewFit">${options([["fill", t("Covers the view")], ["fit", t("Fits inside the view")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the view")]], ["fit", "center", "stretch"].includes(v.backgroundPosition) ? v.backgroundPosition : "fill")}</select>`));
   }
 
   /** A card's state's style as the format writes it (`DEFAULT` or `HOVER`), its border unwrapped from `border.border`. */
@@ -1676,8 +1692,7 @@
       + (rest ? "" : `<p class="xbHint">${h(t("What is not set here stays as it is at rest."))}</p>`)
       + `<label class="xbCheck"><input id="${id("bgOn")}" type="checkbox"${colourNow ? " checked" : ""}> ${h(t("Fill with a colour"))}</label>`
       + (colourNow ? field(`${id("bg")}`, "Colour", `<input id="${id("bg")}" type="color" value="${h(hex || "#ffffff")}" aria-describedby="${id("read")}">`, kept(colourNow)) : "")
-      + field(`${id("pic")}`, "Background picture address", `<input id="${id("pic")}" type="url" value="${h(pic)}" translate="no">`, offSite(pic) ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.")
-      + (pic ? field(`${id("fit")}`, "How the picture fits", `<select id="${id("fit")}">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`) : "")
+      + picField(`${id("pic")}`, "Background picture address", pic, () => field(`${id("fit")}`, "How the picture fits", `<select id="${id("fit")}">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`))
       + `<label class="xbCheck"><input id="${id("inkOn")}" type="checkbox"${ink ? " checked" : ""}> ${h(t("Text in a colour of its own"))}</label>`
       + (ink ? field(`${id("ink")}`, "Text colour", `<input id="${id("ink")}" type="color" value="${h(hexColour(ink) || "#1a1a1a")}" aria-describedby="${id("read")}">`, kept(ink)) : "")
       // Under the text colour it is about, as a warning rather than help (ux review 2026-12-24, A3).
@@ -1722,6 +1737,42 @@
   const accReadHtml = hd => accReadability(hd).map(x => `<span>${h(x)}</span>`).join(" ");
   const accReadNodes = hd => accReadability(hd).flatMap((x, i) => { const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp]; });
 
+  /**
+   * A field redrawn after its change takes the focus back — unless the change was committed by Tab, when the focus
+   * goes on to the next (or, with Shift, the previous) control, as the reader asked (ux review 29: one Tab was lost
+   * after a picture's address).
+   */
+  let lastTab = null;
+  document.addEventListener("keydown", e => { if (e.key === "Tab") lastTab = { id: document.activeElement && document.activeElement.id, back: e.shiftKey, at: Date.now() }; }, true);
+  function refocus(id) {
+    const el = $(id);
+    if (!el) return;
+    const tab = lastTab && lastTab.id === id && Date.now() - lastTab.at < 1500 ? lastTab : null;
+    lastTab = null;
+    if (tab) {
+      const all = [...document.querySelectorAll("#xbSettings :is(input, select, textarea, button, [tabindex='0']):not([disabled])")].filter(x => x.offsetParent !== null && x.tabIndex >= 0);
+      const i = all.indexOf(el);
+      const to = i < 0 ? null : all[i + (tab.back ? -1 : 1)];
+      if (to) { to.focus(); return; }
+    }
+    el.focus();
+  }
+
+  /**
+   * A picture's address field: the hint says why a picture will not be shown — on another site, or not an address at
+   * all — in the warning's colour, and the field is marked invalid (ux review 29). `fit` is drawn only for a picture
+   * that will be shown.
+   */
+  const badPic = v => !!v && !/^(https?:\/\/|\/|\$\{appResourceUrl\})/i.test(v);
+  function picField(fid, label, pic, fit) {
+    const bad = badPic(pic), off = !bad && offSite(pic);
+    const hint = bad ? "This is not a picture address. Write one that starts with https:// or /."
+      : off ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.";
+    let html = field(fid, label, `<input id="${fid}" type="url" value="${h(pic)}" translate="no"${bad || off ? ' aria-invalid="true"' : ""}>`, hint);
+    if (bad || off) html = html.replace(`class="xbHint" id="${fid}-hint"`, `class="xbHint xbWarnHint" id="${fid}-hint"`);
+    return html + (pic && !bad && !off ? fit() : "");
+  }
+
   /** An address on another site than this one (a picture there is not shown). */
   function offSite(url) {
     if (!url || /^\$\{appResourceUrl\}/.test(url)) return false;
@@ -1760,7 +1811,7 @@
       return (s.border = { type: "solid", color: "", width: "0px", ...was });
     };
     // Choices that change which fields there are draw them again, the focus kept on the choice.
-    const again = id => requestAnimationFrame(() => { drawSettings(); $(id)?.focus(); });
+    const again = id => requestAnimationFrame(() => { drawSettings(); refocus(id); });
     const said = () => { const el = $(`${id("read")}`); if (el) el.textContent = cardReadability(c, state); };
     on(`${id("bgOn")}`, "change", el => { bg().color = el.checked ? "#ffffff" : ""; again(`${id("bgOn")}`); });
     on(`${id("bg")}`, "change", el => { bg().color = el.value; said(); });
@@ -2082,7 +2133,7 @@
       on("xbTgSplash", el => { d.isSplash = el.checked; });
       // How and where it opens, and what it asks (ADR-361 §5.35 step 42). A choice that changes which fields there are
       // draws the settings again, the focus kept on it.
-      const again = id => { drawSettings(); $(id)?.focus(); };
+      const again = id => { drawSettings(); refocus(id); };
       $("xbTgOpens")?.addEventListener("change", e => {
         snapshot();
         d.mode = e.target.value === "anchored" ? "ANCHORED" : "FIXED";
@@ -2627,7 +2678,10 @@
           + (d.hideLabel === true ? `<p class="xbHint">${h(t("Without names, each icon is named when pointed at and to a screen reader."))}</p>` : "")
           + field("xbSetShareFill", "Button colour", `<select id="xbSetShareFill">${options(fills, fill)}</select>`)
           + (fill ? field("xbSetShareRad", "Button corners", `<select id="xbSetShareRad">${options([["0", t("Square")], ["5px", t("Rounded")], ["50%", t("Round")]], d.btnRad === "5px" ? "5px" : d.btnRad === "50%" ? "50%" : "0")}</select>`) : "")
-          + field("xbSetShareInk", "Icon colour", `<select id="xbSetShareInk">${options([["", t("Black or white, whichever reads better")], ["white", t("White")], ["black", t("Black")]], ["white", "black"].includes(d.iconColor) ? d.iconColor : "")}</select>`);
+          + field("xbSetShareInk", "Icon colour", `<select id="xbSetShareInk"${shareInkWeak(fill, d.iconColor) ? ' aria-describedby="xbSetShareInkWarn"' : ""}>${options([["", t("Black or white, whichever reads better")], ["white", t("White")], ["black", t("Black")]], ["white", "black"].includes(d.iconColor) ? d.iconColor : "")}</select>`)
+          // An icon colour chosen against the button's that stands out by less than 3:1, the least a graphic needs
+          // (WCAG 1.4.11; minor finding, review 29: white on the dark see-through grey measured 2.85:1).
+          + (shareInkWeak(fill, d.iconColor) ? `<p class="xbHint xbWarnHint" id="xbSetShareInkWarn">${h(t("The icons stand out from their buttons by only {0} to 1. Icons need at least 3 to 1.", ratioText(shareInkWeak(fill, d.iconColor))))}</p>` : "");
       }
     } else if (kind === "common/menu") {
       // How the menu shows the pages (ADR-361 §5.35 step 41): a row, a column, or a button opening a side panel; and
@@ -2706,7 +2760,9 @@
           + field("xbSetMeDistUnit", "Distance unit", `<select id="xbSetMeDistUnit">${options(lengths, o.distanceUnit)}</select>`)
           + `<label class="xbCheck"><input id="xbSetMeArea" type="checkbox"${o.area ? " checked" : ""}> ${h(t("Area"))}</label>`
           + field("xbSetMeAreaUnit", "Area unit", `<select id="xbSetMeAreaUnit">${options(areas, o.areaUnit)}</select>`)
-          + `<p class="xbHint">${h(t("The reader can change the unit while measuring."))}</p>`;
+          + `<p class="xbHint">${h(t("The reader can change the unit while measuring."))}</p>`
+          // Classic or Toolbar (§5.35 step 80), as Portal's builder offers them.
+          + field("xbSetMeArrange", "Arrangement", `<select id="xbSetMeArrange">${options([["CLASSIC", t("Classic: the tools named in words")], ["TOOLBAR", t("Toolbar: the tools as icons in one row")]], o.arrangement)}</select>`);
       }
       if (kind === "common/select") {
         // The drawing tools offered and how a shape selects (format §5.4, ADR-361 §5.35 step 8); at least one tool stays.
@@ -2964,8 +3020,8 @@
     return `<fieldset class="xbWhen"><legend>${h(t("Actions on its records"))}</legend>
       <label class="xbCheck"><input type="checkbox" id="xbSetDaOn"${on ? " checked" : ""}> ${h(t("Offer an Actions button"))}</label>
       <fieldset class="xbMapActs" id="xbSetDaList"${on ? "" : " disabled"}><legend>${h(t("The actions it offers"))}</legend>
-      ${offered.map(k => box(k, X.DATA_ACTION_NAMES[k] || k)).join("")}${targets.map(([k, label]) => box(k, label)).join("")}
-      <label class="xbCheck"><input type="checkbox" id="xbSetDaCount"${w.showAllDataCount === true ? " checked" : ""}> ${h(t("Show how many records all the data holds"))}</label></fieldset></fieldset>`;
+      ${offered.map(k => box(k, X.DATA_ACTION_NAMES[k] || k)).join("")}${targets.map(([k, label]) => box(k, label)).join("")}</fieldset>
+      <label class="xbCheck"><input type="checkbox" id="xbSetDaCount"${w.showAllDataCount === true ? " checked" : ""}${on ? "" : " disabled"}> ${h(t("Show how many records all the data holds"))}</label></fieldset>`;
   }
 
   function wireDataActions(w) {
@@ -2974,6 +3030,7 @@
       snapshot();
       w.enableDataAction = e.target.checked;
       if (list) list.disabled = !e.target.checked;
+      if ($("xbSetDaCount")) $("xbSetDaCount").disabled = !e.target.checked;
       changed("");
     });
     for (const b of document.querySelectorAll("#xbSettings [data-da-act]")) b.addEventListener("change", () => {
@@ -3194,6 +3251,7 @@
       it.partiallyWithin = el.checked;
     });
     on("xbSetMeAreaUnit", "change", el => { w.config.defaultAreaUnit = el.value; });
+    on("xbSetMeArrange", "change", el => { w.config.arrangement = el.value; });
     on("xbSetPrTitle", "change", el => {
       const cs = w.config.commonSetting = isObject(w.config.commonSetting) ? w.config.commonSetting : {};
       cs.layoutOptions = { ...(isObject(cs.layoutOptions) ? cs.layoutOptions : {}), titleText: el.value.trim() };
@@ -3495,9 +3553,9 @@
       on("xbSetShareDir", "change", el => { design().direction = el.value; });
       on("xbSetShareSize", "change", el => { design().size = el.value; });
       on("xbSetShareNames", "change", el => { design().hideLabel = !el.checked; drawSettings(); });
-      on("xbSetShareFill", "change", el => { design().btnColor = el.value; if (!el.value) design().btnRad = 0; drawSettings(); });
+      on("xbSetShareFill", "change", el => { design().btnColor = el.value; if (!el.value) design().btnRad = 0; drawSettings(); refocus("xbSetShareFill"); });
       on("xbSetShareRad", "change", el => { design().btnRad = el.value === "0" ? 0 : el.value; });
-      on("xbSetShareInk", "change", el => { design().iconColor = el.value; });
+      on("xbSetShareInk", "change", el => { design().iconColor = el.value; drawSettings(); refocus("xbSetShareInk"); });
       for (const box of $("xbSettings").querySelectorAll("[data-share-item]")) {
         box.addEventListener("change", () => {
           before();
@@ -3738,7 +3796,7 @@
   /** A Survey123's settings wired: each change written in the format's shape, and the panel drawn again where it depends on it. */
   function wireSurvey(w, on, before) {
     const c = w.config;
-    const again = id => { drawSettings(); $(id)?.focus(); };
+    const again = id => { drawSettings(); refocus(id); };
     const formSel = $("xbSetSvForm");
     let forms = [];
     page.api("/sharing/rest/search", { f: "json", q: 'type:"Form"', num: 100, sortField: "title", sortOrder: "asc" }).then(found => {

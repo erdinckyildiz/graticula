@@ -1564,8 +1564,10 @@
    */
   function openStatistics(g, back) {
     const fields = X.statisticFields(groupFields(g));
-    const { body, uid } = actionDialog(tn("Statistics of {0}", g.label), back);
-    body.innerHTML = `<p><label for="${uid}-f">${h(t("Field"))}</label>
+    // The title is the action and the records it is of a line beneath it: "Statistics of All 4 shown" read oddly
+    // (ux review 29); the field's label stands above its list, not against it.
+    const { body, uid } = actionDialog(t("Statistics"), back);
+    body.innerHTML = `<p class="xbDaOf">${h(g.label)}</p><p class="xbDaField"><label for="${uid}-f">${h(t("Field"))}</label>
       <select id="${uid}-f">${fields.map(f => `<option value="${h(f.name)}" translate="no">${h(f.alias || f.name)}</option>`).join("")}</select></p>
       <div class="xbDaStats" role="status" aria-live="polite"></div>`;
     const pick = body.querySelector("select"), out = body.querySelector(".xbDaStats");
@@ -2044,6 +2046,7 @@
       if (!ok) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
       host.innerHTML = "";
       if (p.kind === "coordinates") drawCoordinates(state.model.widgets[id], p.mapId, host);
+      else if (p.kind === "search" && X.searchOptions(state.model.widgets[id]).sources.length) drawSearch(state.model.widgets[id], p.mapId, host);
       else {
         const own = state.model.widgets[id];
         // Each layer of a Map Layers has its Actions button (ADR-361 §5.35 step 50).
@@ -3418,8 +3421,8 @@
     for (const ctx of await queryMaps(q)) {
       if (!ctx.xbQChosen) {
         ctx.xbQChosen = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 61, style: new ol.style.Style({
-          image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "rgba(0,255,255,.35)" }), stroke: new ol.style.Stroke({ color: "#00797a", width: 3 }) }),
-          stroke: new ol.style.Stroke({ color: "#00797a", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
+          image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: selectionTint(ctx).fill }), stroke: new ol.style.Stroke({ color: selectionTint(ctx).stroke, width: 3 }) }),
+          stroke: new ol.style.Stroke({ color: selectionTint(ctx).stroke, width: 4 }), fill: new ol.style.Fill({ color: selectionTint(ctx).fill }) }) });
         ctx.map.addLayer(ctx.xbQChosen);
       }
       const src = ctx.xbQChosen.getSource();
@@ -5736,8 +5739,266 @@
     });
   };
 
+  /**
+   * A Search with sources of its own (ADR-361 §5.35 step 81, format §5.4): a field that suggests while typing — a
+   * combobox, the suggestions a list the arrow keys walk — from the widget's sources, each a layer of the experience
+   * or the organisation's geocoder (INFERRED (iiii)); a source chosen where it has more than one; Enter or Search
+   * lists the results, and a result chosen is gone to on the map and marked. Recent searches and the reader's
+   * location where the widget offers them. A Search with no source of its own is the map's search panel, as before.
+   */
+  function drawSearch(w, mapId, host) {
+    const o = X.searchOptions(w);
+    const uid = `xbSr-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const lang = document.documentElement.lang || undefined;
+    const labels = o.sources.map(s => s.label).filter(Boolean);
+    const hintOf = s => (s && s.hint) || o.hint || (o.sources.length === 1 && o.sources[0].hint) || "";
+    host.innerHTML = `<form class="xbSearch" role="search" novalidate>
+        <label for="${uid}-i">${h(D.stripTags(w.label || "") || t("Search"))}</label>
+        ${o.sources.length > 1 ? `<p class="xbSearchFrom"><label for="${uid}-s">${h(t("Search in"))}</label>
+          <select id="${uid}-s"><option value="">${h(t("All sources"))}</option>${o.sources.map((s, i) => `<option value="${i}" translate="no">${h(s.label || t("Source {0}", i + 1))}</option>`).join("")}</select></p>` : ""}
+        <div class="xbSearchRow"><input id="${uid}-i" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
+          aria-expanded="false" aria-controls="${uid}-l" aria-describedby="${uid}-h"><button type="submit">${h(t("Search"))}</button></div>
+        <p class="xbHint" id="${uid}-h" dir="auto"></p>
+        <ul class="xbSearchList" id="${uid}-l" role="listbox" aria-label="${h(t("Suggestions"))}" hidden></ul>
+        ${o.myLocation ? `<p><button type="button" class="xbSearchHere">${h(t("Use my location"))}</button></p>` : ""}
+      </form>
+      <p class="xbSearchSays" role="status" aria-live="polite"></p>
+      <ul class="xbSearchResults" aria-label="${h(t("Results"))}" hidden></ul>`;
+    const form = host.querySelector("form"), input = host.querySelector(`#${uid}-i`), list = host.querySelector(`#${uid}-l`);
+    const from = host.querySelector(`#${uid}-s`), hint = host.querySelector(`#${uid}-h`), says = host.querySelector(".xbSearchSays");
+    const results = host.querySelector(".xbSearchResults");
+    const setHint = () => {
+      const s = from && from.value !== "" ? o.sources[Number(from.value)] : null;
+      hint.textContent = hintOf(s) || (labels.length ? t("Searches {0}.", labels.join(", ")) : "");
+      hint.hidden = !hint.textContent;
+    };
+    setHint();
+    if (from) from.addEventListener("change", () => { setHint(); close(); });
+    const chosenSources = () => (from && from.value !== "" ? [o.sources[Number(from.value)]] : o.sources);
+    let geocoder;
+    const geocoderOf = async () => { if (geocoder === undefined) geocoder = X.geocoderUrl((await helpersOf()).geocode, location.origin) || ""; return geocoder; };
+    const ctxOf = () => Dash.state.maps.get(mapId);
+    const inView = async () => {
+      const ctx = await ctxOf();
+      const e = ol.proj.transformExtent(ctx.map.getView().calculateExtent(ctx.map.getSize()), ctx.map.getView().getProjection(), "EPSG:4326");
+      return { geometry: JSON.stringify({ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: 4326 } }), geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects" };
+    };
+    /** What the sources find for `text`, `max` from each: `{ name, from, geometry?, magicKey?, url? }`. */
+    async function find(text, max, suggesting) {
+      const hits = [];
+      let failed = 0, unanswered = 0;
+      for (const s of chosenSources()) {
+        try {
+          if (s.kind === "layer") {
+            const layer = await Dash.layerFor(X.layerSource(state.model, s.use));
+            const where = X.directionsWhere(s, text);
+            if (!where) continue;
+            const def = layer.definitionExpression || "";
+            const shown = s.display.length ? s.display : s.fields;
+            const body = await Dash.api(`${layer.url}/query`, { f: "json", where: def ? `(${def}) AND (${where})` : where,
+              outFields: [...new Set([...shown, ...s.fields].map(f => f.name))].join(","), returnGeometry: !suggesting, outSR: "4326",
+              resultRecordCount: max, ...(s.inExtent ? await inView() : {}) });
+            const label = s.label || (layer.info && layer.info.name) || "";
+            for (const ft of (body.features || []).slice(0, max)) {
+              const a = ft.attributes || {};
+              const value = n => { const k = Object.keys(a).find(x => x.toLowerCase() === n.toLowerCase()); return k === undefined || a[k] === null ? "" : String(a[k]); };
+              hits.push({ name: shown.map(f => value(f.name)).filter(Boolean).join(", ") || text, from: label, geometry: ft.geometry || null, source: s });
+            }
+          } else {
+            const g = await geocoderOf();
+            if (!g) { unanswered += 1; continue; }
+            const extra = { ...(s.countryCode ? { countryCode: s.countryCode } : {}), ...(s.inExtent ? { searchExtent: (await inView()).geometry } : {}) };
+            if (suggesting && s.suggest) {
+              const body = await Dash.api(`${g}/suggest`, { f: "json", text, maxSuggestions: max, ...extra });
+              for (const sg of (body.suggestions || []).slice(0, max)) if (sg && sg.text) hits.push({ name: String(sg.text), from: s.label || "", magicKey: sg.magicKey || "", source: s });
+            } else {
+              const body = await Dash.api(`${g}/findAddressCandidates`, { f: "json", SingleLine: text, outSR: "4326", maxLocations: max, ...extra });
+              for (const c of (body.candidates || []).slice(0, max)) {
+                const at = c.location || {};
+                if (Number.isFinite(at.x) && Number.isFinite(at.y)) hits.push({ name: String(c.address || text), from: s.label || "", geometry: { x: at.x, y: at.y, spatialReference: { wkid: 4326 } }, source: s });
+              }
+            }
+          }
+        } catch { failed += 1; }
+      }
+      return { hits, failed, unanswered };
+    }
+    // The pin where a result is.
+    let pinLayer = null;
+    async function goTo(hit) {
+      let geometry = hit.geometry;
+      if (!geometry && hit.source && hit.source.kind === "geocoder") {
+        const g = await geocoderOf();
+        try {
+          const body = await Dash.api(`${g}/findAddressCandidates`, { f: "json", SingleLine: hit.name, magicKey: hit.magicKey || "", outSR: "4326", maxLocations: 1,
+            ...(hit.source.countryCode ? { countryCode: hit.source.countryCode } : {}) });
+          const at = ((body.candidates || [])[0] || {}).location || {};
+          if (Number.isFinite(at.x) && Number.isFinite(at.y)) geometry = { x: at.x, y: at.y, spatialReference: { wkid: 4326 } };
+        } catch { geometry = null; }
+      } else if (!geometry && hit.source) {
+        const { hits } = await find(hit.name, 1, false);
+        geometry = hits[0] && hits[0].geometry;
+      }
+      if (!geometry) { says.textContent = t("{0} could not be found on the map.", `\u2068${hit.name}\u2069`); return; }
+      const ctx = await ctxOf();
+      if (!ctx) return;
+      ctx.zoom([geometry]);
+      ctx.flash([geometry]);
+      if (!pinLayer) {
+        pinLayer = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 73, style: new ol.style.Style({ image: new ol.style.Circle({ radius: 7,
+          fill: new ol.style.Fill({ color: "#c81d6d" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) });
+        ctx.map.addLayer(pinLayer);
+      }
+      pinLayer.getSource().clear();
+      const { extent } = ctx.geometriesToExtent([geometry]);
+      if (!ol.extent.isEmpty(extent)) pinLayer.getSource().addFeature(new ol.Feature(new ol.geom.Point(ol.extent.getCenter(extent))));
+      input.value = hit.name;
+      remember(hit.name);
+      says.textContent = t("Found: {0}.", `\u2068${hit.name}\u2069`);
+    }
+    // Recent searches (`isShowRecentSearches`), this visit's, offered on an empty field.
+    const recentKey = `graticula-xb-recent-${(state.item && state.item.id) || ""}-${w.id}`;
+    const recentList = () => { try { return JSON.parse(sessionStorage.getItem(recentKey) || "[]").filter(x => typeof x === "string"); } catch { return []; } };
+    const remember = text => {
+      if (!o.recent) return;
+      try { sessionStorage.setItem(recentKey, JSON.stringify([text, ...recentList().filter(x => x !== text)].slice(0, o.recent))); } catch { /* private mode */ }
+    };
+    // The suggestion list: a listbox the arrow keys walk, the field keeping the focus (aria-activedescendant).
+    let shown = [], active = -1;
+    function close() {
+      list.hidden = true; list.replaceChildren(); shown = []; active = -1;
+      input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+    }
+    function open(items, head) {
+      shown = items; active = -1;
+      list.replaceChildren(...items.map((it, i) => {
+        const li = document.createElement("li");
+        li.id = `${uid}-o${i}`;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", "false");
+        const nm = document.createElement("span"); nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto"); nm.textContent = it.name;
+        li.append(nm);
+        if (it.from) { const f = document.createElement("span"); f.className = "xbSearchFrom"; f.setAttribute("translate", "no"); f.textContent = it.from; li.append(" ", f); }
+        li.addEventListener("mousedown", e => e.preventDefault());
+        li.addEventListener("click", () => { close(); it.recent ? search(it.name) : goTo(it); });
+        return li;
+      }));
+      list.setAttribute("aria-label", head);
+      list.hidden = !items.length;
+      input.setAttribute("aria-expanded", items.length ? "true" : "false");
+    }
+    const mark = i => {
+      active = i;
+      [...list.children].forEach((li, j) => li.setAttribute("aria-selected", j === i ? "true" : "false"));
+      if (i >= 0) { input.setAttribute("aria-activedescendant", `${uid}-o${i}`); list.children[i].scrollIntoView({ block: "nearest" }); }
+      else input.removeAttribute("aria-activedescendant");
+    };
+    let wait = 0, turn = 0;
+    input.addEventListener("input", () => {
+      clearTimeout(wait);
+      const typed = input.value.trim();
+      if (!typed) { close(); offerRecent(); return; }
+      if (typed.length < 2) { close(); return; }
+      const mine = ++turn;
+      wait = setTimeout(async () => {
+        const { hits } = await find(typed, o.suggestions, true);
+        if (mine !== turn || input.value.trim() !== typed) return;
+        open(hits, t("Suggestions"));
+        if (hits.length) says.textContent = hits.length === 1 ? t("1 suggestion below the field.") : t("{0} suggestions below the field.", hits.length.toLocaleString(lang));
+      }, 300);
+    });
+    const offerRecent = () => {
+      const r = o.recent ? recentList() : [];
+      if (r.length && !input.value.trim()) open(r.map(name => ({ name, recent: true })), t("Recent searches"));
+    };
+    input.addEventListener("focus", offerRecent);
+    input.addEventListener("blur", () => setTimeout(() => { if (!host.contains(document.activeElement) || document.activeElement !== input) close(); }, 150));
+    input.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (list.hidden) return;
+        e.preventDefault();
+        const n = shown.length;
+        mark(e.key === "ArrowDown" ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1));
+      } else if (e.key === "Enter" && active >= 0) {
+        e.preventDefault();
+        const it = shown[active];
+        close();
+        it.recent ? search(it.name) : goTo(it);
+      } else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault(); e.stopPropagation(); close();
+      }
+    });
+    async function search(text) {
+      clearTimeout(wait); turn += 1;
+      close();
+      results.hidden = true; results.replaceChildren();
+      if (!text) { says.textContent = t("Type what to look for."); input.focus(); return; }
+      const c = X.parseCoordinate(text);
+      if (c) { goTo({ name: text, geometry: { x: c[1], y: c[0], spatialReference: { wkid: 4326 } } }); return; }
+      says.textContent = t("Searching…");
+      const { hits, failed, unanswered } = await find(text, o.results, false);
+      const n = chosenSources().length;
+      if (!hits.length) {
+        says.textContent = unanswered && unanswered + failed === n ? t("This organization has no address search yet. Type a coordinate.")
+          : failed && failed + unanswered === n ? t("{0} could not be looked up just now.", `\u2068${text}\u2069`)
+          : t("Nothing was found for {0}.", `\u2068${text}\u2069`);
+        return;
+      }
+      if (hits.length === 1 || o.autoSelect) { goTo(hits[0]); if (hits.length === 1) return; }
+      results.replaceChildren(...hits.map(it => {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        const nm = document.createElement("span"); nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto"); nm.textContent = it.name;
+        b.append(nm);
+        if (it.from) { const f = document.createElement("span"); f.className = "xbSearchFrom"; f.setAttribute("translate", "no"); f.textContent = it.from; b.append(" ", f); }
+        b.addEventListener("click", () => goTo(it));
+        li.append(b);
+        return li;
+      }));
+      results.hidden = false;
+      if (!o.autoSelect) says.textContent = t("{0} results. Choose one to go to it.", hits.length.toLocaleString(lang));
+    }
+    form.addEventListener("submit", e => { e.preventDefault(); search(input.value.trim()); });
+    const here = host.querySelector(".xbSearchHere");
+    if (here) here.addEventListener("click", () => {
+      if (!navigator.geolocation) { says.textContent = t("Your location could not be found."); return; }
+      says.textContent = t("Finding your location…");
+      navigator.geolocation.getCurrentPosition(pos => goTo({ name: t("My location"), geometry: { x: pos.coords.longitude, y: pos.coords.latitude, spatialReference: { wkid: 4326 } } }),
+        err => { says.textContent = err && err.code === 1 ? t("Your browser did not allow this page to read your location.") : t("Your location could not be found."); },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+    });
+  }
+
+  /**
+   * A shadow at the edge of a scrolling box where more is beyond it (minor finding, review 29: Coordinate Conversion's
+   * results were cut off mid-label in a short cell with nothing to say more was there). `data-more` is `start`, `end`
+   * or `both`; the style draws it.
+   */
+  function moreCue(el) {
+    const mark = () => {
+      const up = el.scrollTop > 2, down = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+      if (up || down) el.dataset.more = up && down ? "both" : up ? "start" : "end"; else delete el.dataset.more;
+    };
+    el.addEventListener("scroll", mark, { passive: true });
+    if (typeof ResizeObserver === "function") new ResizeObserver(mark).observe(el);
+    if (typeof MutationObserver === "function") new MutationObserver(mark).observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    mark();
+  }
+
+  /**
+   * The one colour a map's selections are outlined in (minor finding, review 29: a map's selection was #00a3ff, a
+   * query's and an address's #00797a): the map's own `selectionHighlightColor` where it names one, else a teal that
+   * holds 3:1 against a light basemap. dashboard.js draws the map's selection with the same pair.
+   */
+  function selectionTint(ctx) {
+    const plan = ctx && ctx.widget && ctx.widget.raw ? ctx.widget.raw.selectLayers : null;
+    return plan && plan.colour ? { stroke: plan.colour, fill: plan.fill || "rgba(0,121,122,.15)" } : { stroke: "#00797a", fill: "rgba(0,121,122,.15)" };
+  }
+
   /** Coordinate Conversion on one drawn map. */
   function conversionTool(o, ctx, wrap, uid) {
+    moreCue(wrap);
     const says = wrap.querySelector(".xbConvSays"), out = wrap.querySelector(".xbConvOut"), input = wrap.querySelector(`#${uid}-c`);
     const err = wrap.querySelector(`#${uid}-e`), pick = wrap.querySelector('[data-cc="pick"]');
     const lang = document.documentElement.lang || undefined;
@@ -5760,7 +6021,13 @@
       return geocoder;
     };
     const addrHint = wrap.querySelector(".xbConvAddrHint"), choices = wrap.querySelector(".xbConvChoices");
-    geocoderOf().then(g => { if (g && addrHint) addrHint.hidden = false; });
+    // Without a geocoder there is no address to show or copy, so the row is not drawn (minor finding, review 29: it
+    // offered to copy "This organization has no geocoder.").
+    geocoderOf().then(g => {
+      if (g && addrHint) addrHint.hidden = false;
+      const row = !g && out.querySelector('[data-cc-out="address"]');
+      if (row) row.closest("div").remove();
+    });
     let shownAt = 0;
     const addressOf = async (lat, lon, el, at) => {
       const g = await geocoderOf();
@@ -5932,8 +6199,8 @@
         <p class="xbHint" id="${uid}-uh">${h(t("A feature layer or service, or a GeoJSON, CSV, KML or GPX file."))}</p>
         <p class="xbFieldError" id="${uid}-ue" hidden></p></form></div>` : ""}
       ${o.file ? `<div class="xbAddPanel" id="${uid}-p-file" data-way="file">
-        <p><label for="${uid}-f">${h(t("Choose a file"))}</label></p>
-        <p><input id="${uid}-f" type="file" accept=".geojson,.json,.csv,.kml,.gpx,.zip" aria-describedby="${uid}-fh"></p>
+        <p><button type="button" class="xbAddPick" data-picks="${uid}-f" aria-describedby="${uid}-fh">${h(t("Choose a file"))}</button>
+          <input id="${uid}-f" type="file" accept=".geojson,.json,.csv,.kml,.gpx,.zip" hidden tabindex="-1"></p>
         <p class="xbHint" id="${uid}-fh">${h(t("GeoJSON, CSV, KML, GPX or a zipped shapefile, up to 20 MB. The file is read here and is not uploaded."))}</p></div>` : ""}
       <p class="xbAddSays" role="status" aria-live="polite"></p>
       ${o.search ? `<ul class="xbAddFound" aria-label="${h(t("Layers found"))}"${ways[0][0] === "search" ? "" : " hidden"}></ul><p class="xbAddMore" hidden><button type="button">${h(t("Show more"))}</button></p>` : ""}
@@ -6715,6 +6982,10 @@
 
     const fileInput = wrap.querySelector(`#${uid}-f`);
     if (fileInput) {
+      // The browser's own picker says "Choose File / No file chosen" in its own language, not the page's (minor finding,
+      // review 30): it is hidden behind a button in the page's words.
+      const picker = wrap.querySelector(`[data-picks="${uid}-f"]`);
+      if (picker) picker.addEventListener("click", () => fileInput.click());
       fileInput.addEventListener("change", async () => { const f = fileInput.files && fileInput.files[0]; if (f) await addFile(f); fileInput.value = ""; });
       const panel = fileInput.closest(".xbAddPanel");
       panel.addEventListener("dragover", e => { e.preventDefault(); panel.classList.add("xbAddDrop"); });
@@ -8810,7 +9081,7 @@
             const url = X.geocoderUrl((await helpersOf()).geocode, location.origin);
             if (!url) { unanswered += 1; continue; }
             const body = await Dash.api(`${url}/findAddressCandidates`, { f: "json", SingleLine: text, outSR: "4326", maxLocations: o.suggestions + 1,
-              ...(s.inExtent ? { searchExtent: inView().geometry } : {}) });
+              ...(s.countryCode ? { countryCode: s.countryCode } : {}), ...(s.inExtent ? { searchExtent: inView().geometry } : {}) });
             if ((body.candidates || []).length > o.suggestions) more = true;
             for (const c of (body.candidates || []).slice(0, o.suggestions)) {
               const at = c.location || {};
@@ -9544,12 +9815,11 @@
       if (!box) return;
       if (box.checked) off.delete(box.dataset.layer); else off.add(box.dataset.layer);
     });
-    const plan = ctx.widget.raw.selectLayers;
-    const tint = (plan && plan.colour) || "#00a3ff";
+    const tint = selectionTint(ctx).stroke;
     if (!ctx.xbSelected) {
       ctx.xbSelected = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 60, style: new ol.style.Style({
         image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: tint, width: 3 }) }),
-        stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: (plan && plan.fill) || "rgba(0,163,255,.15)" }) }) });
+        stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: selectionTint(ctx).fill }) }) });
       ctx.map.addLayer(ctx.xbSelected);
     }
     const CAP = 2000;
@@ -10159,15 +10429,22 @@
   }
 
   /** A small modal window for Share: its content filled once, Escape and × close it, the focus goes back to `opener`. */
+  let shareWindowSeq = 0;
   function shareWindow(label, opener, fill) {
     const dlg = document.createElement("dialog");
     dlg.className = "xbDialog xbShareDialog";
-    dlg.setAttribute("aria-label", label);
+    // A visible title, the window's name (minor finding, review 30): the reader sees what it is, not only hears it.
+    const head = document.createElement("h2");
+    head.className = "xbShareHead";
+    head.id = `xbShareHead${++shareWindowSeq}`;
+    head.textContent = label;
+    dlg.setAttribute("aria-labelledby", head.id);
     const close = document.createElement("button");
     close.type = "button"; close.className = "xbDialogClose"; close.textContent = "×"; close.setAttribute("aria-label", t("Close"));
     close.addEventListener("click", () => dlg.close());
     const body = document.createElement("div");
     body.className = "xbDialogBody";
+    body.appendChild(head);
     dlg.append(close, body);
     dlg.addEventListener("close", () => { dlg.remove(); if (opener.isConnected) opener.focus(); });
     dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
@@ -11061,7 +11338,8 @@
         b.classList.add("iconed");
         const sr = document.createElement("span");
         sr.className = "xbSr";
-        sr.textContent = t("Share");
+        // The name holds the author's tooltip, so what a pointer user reads is what a voice user says (WCAG 2.5.3).
+        sr.textContent = look.tooltip || t("Share");
         b.replaceChildren(iconMark(look.popupIcon.svg, look.popupIcon.css || "inline-size:24px;block-size:24px"), sr);
       }
       if (look.tooltip || look.popupIcon.svg) b.title = look.tooltip || t("Share");
@@ -12729,7 +13007,31 @@
       if (back.startsWith("lang:")) document.querySelector(`.xbLangBtn[data-lang-of="${CSS.escape(back.slice(5))}"]`)?.focus();
     } catch { /* private mode */ }
     let last = state.size;
-    window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
+    // The whole page is drawn again at a size step (a phone turned across 600 px); the focus goes back to the widget
+    // and the control it was on, and the scroll to where it was, not to the page's start (minor finding, review 30, B5).
+    const redrawKeepingFocus = () => {
+      const a = document.activeElement;
+      const frame = a && a !== document.body ? a.closest("[data-widget]") : null;
+      const slot = a && a.closest ? a.closest("[data-screen]") : null;
+      const at = frame ? focusablesOf(frame).indexOf(a) : -1;
+      const id = frame ? frame.dataset.widget : null, screen = slot ? slot.dataset.screen : null;
+      const y = window.scrollY;
+      render();
+      if (!id && !screen) return;
+      const put = () => {
+        const f = id ? document.querySelector(`[data-widget="${CSS.escape(id)}"]`) : null;
+        const all = f ? focusablesOf(f) : [];
+        const to = all[Math.max(0, at)] || all[0] || f || (screen ? document.querySelector(`[data-screen="${CSS.escape(screen)}"]`) : null);
+        if (!to) return false;
+        if (to.tabIndex < 0 && !to.matches("a[href],button,input,select,textarea,summary")) to.setAttribute("tabindex", "-1");
+        to.focus({ preventScroll: true });
+        window.scrollTo(0, y);
+        return document.activeElement === to;
+      };
+      // A widget may draw its controls a moment later (a map's); a second try then.
+      if (!put()) requestAnimationFrame(() => setTimeout(put, 120));
+    };
+    window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; redrawKeepingFocus(); } });
     window.addEventListener("hashchange", () => {
       if (pageFromAddress() !== state.page) { render(); return; }
       // The same page under another name — its folder — is still the page shown; the address says it by its own.
@@ -12825,8 +13127,8 @@
           if (!ctx.widget || !ctx.widget.raw || String(ctx.widget.raw.itemId) !== String(src.itemId) || !ctx.layers || !ctx.layers.has(src.layerId)) continue;
           if (!ctx.xbUrlChosen) {
             ctx.xbUrlChosen = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 61, style: new ol.style.Style({
-              image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "rgba(0,255,255,.35)" }), stroke: new ol.style.Stroke({ color: "#00797a", width: 3 }) }),
-              stroke: new ol.style.Stroke({ color: "#00797a", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
+              image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: selectionTint(ctx).fill }), stroke: new ol.style.Stroke({ color: selectionTint(ctx).stroke, width: 3 }) }),
+              stroke: new ol.style.Stroke({ color: selectionTint(ctx).stroke, width: 4 }), fill: new ol.style.Fill({ color: selectionTint(ctx).fill }) }) });
             ctx.map.addLayer(ctx.xbUrlChosen);
           }
           if (geometries.length) { ctx.xbUrlChosen.getSource().addFeatures(ctx.geometriesToExtent(geometries).features); drawn.maps.push(ctx); }

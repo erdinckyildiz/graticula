@@ -269,7 +269,12 @@
   .xbScreenPanel { box-sizing: border-box; max-width: 100%; pointer-events: auto; background: var(--white, #fff); hyphens: auto; }
   .xbScreenSlot:focus { outline: none; }
   /* A text's live value keeps its own direction among the words round it; in the builder it shows as live (ux B8, B9). */
+  /* A map's zoom buttons at least 32 px wide, 44 on touch (minor finding, review 29: 19 x 32, under the 24 px minimum). */
+  .xbWidget .ol-zoom button { min-width: 32px; min-height: 32px; }
+  @media (pointer: coarse) { .xbWidget .ol-zoom button { min-width: 44px; min-height: 44px; } }
   .xbExp { unicode-bidi: isolate; }
+  /* A value the record does not have reads as an absence, not as a value (minor finding, review 29). */
+  .xbExp.none { color: var(--dark-600, #5f6368); font-style: italic; }
   .xbExp.design { padding: 0 3px; border-radius: 3px; background: var(--light-300, #e8e8e8); color: var(--dark-800, #181818); }
   .xbScreenPanel.side-center { margin-inline: auto; }
   /* Off-screen until the keyboard reaches it, then a plain button at the slot's start (ux review 30, B1). */
@@ -288,6 +293,8 @@
   .xbWidget .dbList .row :is(div, p, h1, h2, h3, h4, h5, h6, li) { unicode-bidi: plaintext; text-align: start; }
   /* An address is written left to right whatever the page's language (ux review 29, minor). */
   input[type="url"] { direction: ltr; }
+  .xbDaOf { margin: 0 0 8px; color: var(--muted, #5f6368); }
+  .xbDaField label { display: block; margin-block-end: 4px; }
   .xbScreenSlot { position: relative; }
   /* Past a phone, a panel at its author's share keeps room for a line of words (ux review 30, B4). */
   .xbScreenPanel { min-width: min(100% - 32px, 280px); }
@@ -469,6 +476,30 @@
   .xbNear { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
   .xbNearHead { margin: 0; font-size: 1rem; }
   .xbConv { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbConv[data-more="end"] { box-shadow: inset 0 -14px 12px -12px rgba(0,0,0,.4); }
+  .xbConv[data-more="start"] { box-shadow: inset 0 14px 12px -12px rgba(0,0,0,.4); }
+  .xbConv[data-more="both"] { box-shadow: inset 0 -14px 12px -12px rgba(0,0,0,.4), inset 0 14px 12px -12px rgba(0,0,0,.4); }
+  @media (forced-colors: active) { .xbConv[data-more="end"], .xbConv[data-more="both"] { border-block-end: 2px dashed CanvasText; } }
+  /* ADR-361 §5.35 step 81: a Search with its own sources. */
+  .xbSearch { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 8px; font-size: 14px; position: relative; }
+  .xbSearchRow { display: flex; gap: 6px; }
+  .xbSearchRow input { flex: 1 1 auto; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
+  .xbSearch button, .xbSearchResults button, .xbSearch select { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbSearchFrom { margin: 0; display: flex; gap: 6px; align-items: center; }
+  span.xbSearchFrom { display: inline; color: var(--dark-600, #5f6368); font-size: 0.9em; }
+  .xbSearchList { list-style: none; margin: 0; padding: 4px 0; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); max-height: 240px; overflow: auto;
+    box-shadow: 0 4px 12px rgba(16,24,38,.15); }
+  .xbSearchList[hidden], .xbSearchResults[hidden] { display: none; }
+  .xbSearchList li { padding: 6px 10px; cursor: pointer; min-height: 24px; }
+  .xbSearchList li:hover { background: var(--light-200, #f3f4f6); }
+  .xbSearchList li[aria-selected="true"] { background: var(--primary); color: var(--on-primary); outline: 2px solid var(--primary); }
+  .xbSearchList li[aria-selected="true"] span.xbSearchFrom { color: inherit; }
+  .xbSearchSays { margin: 0 8px; }
+  .xbSearchResults { list-style: none; margin: 4px 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbSearchResults button { width: 100%; text-align: start; }
+  .xbSearch :is(button, input, select):focus-visible, .xbSearchResults button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (pointer: coarse), (max-width: 599px) { .xbSearch button, .xbSearch input, .xbSearch select, .xbSearchResults button, .xbSearchList li { min-height: 44px; } }
+  @media (forced-colors: active) { .xbSearchList li[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
   .xbConv form { display: flex; flex-direction: column; gap: 4px; margin: 0; }
   .xbConvRow { display: flex; gap: 6px; }
   .xbConvRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
@@ -780,7 +811,11 @@
   .xbNearGroup[data-level="1"] { margin-inline-start: 12px; font-weight: 500; }
   .xbNearGroup[data-level="1"] + ul { margin-inline-start: 12px; }
   @media (pointer:coarse) { .xbNearAddrRow input, .xbNearAddrRow button { min-height: 44px; } }
-  .xbNearMore { margin-inline-start: 6px; }
+  /* A result and its Details button on one row, the details under both (minor finding, review 29: Details sat 6 px off
+     its row and was wider than it, because the row's full-width rule reached it too). */
+  .xbNearLayer li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: stretch; }
+  .xbNearLayer li > .xbNearDetails { grid-column: 1 / -1; }
+  .xbNearMore { margin: 0; }
   .xbNearDetails { padding: 6px 8px; margin: 4px 0 8px; border-inline-start: 2px solid var(--light-500); }
   .xbNearDetails[hidden] { display: none; }
   .xbNearDetails dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0 0 6px; }
@@ -804,7 +839,7 @@
   .xbNearSummary dt { margin: 0; overflow-wrap: anywhere; }
   .xbNearSummary dd { margin: 0; text-align: end; font-weight: 600; font-variant-numeric: tabular-nums; }
   .xbNearLayer ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .xbNearLayer li button { width: 100%; display: flex; justify-content: space-between; gap: 8px; }
+  .xbNearLayer li > button:not(.xbNearMore) { width: 100%; display: flex; justify-content: space-between; gap: 8px; }
   .xbNearLayer li button[aria-current=true] { border-color: var(--primary); outline: 1px solid var(--primary); outline-offset: -2px; background: var(--light-200); font-weight: 600; }
   .xbNearDistance { color: var(--dark-700); white-space: nowrap; }
   .xbNear :is(button, input, select, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -1225,7 +1260,7 @@
   .xbController.shape-square > button[data-opens] { border-radius: 0; }
   .xbController.shape-circle > button[data-opens] { border-radius: calc(var(--xb-ctl-size, 36px) / 2); }
   .xbController.dots > button[data-opens][aria-expanded="true"]::after { content: ""; position: absolute; inset-block-end: 2px; left: 50%;   /* physical: centred in Arabic too (ux review 32) */
-    translate: -50% 0; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    translate: -50% 0; width: 12px; height: 3px; border-radius: 2px; background: currentColor; }   /* a bar, not a dot: under a narrow icon a dot read as "!" (review 31) */
   @media (pointer: coarse), (max-width: 599px) { .xbController > button[data-opens] { min-width: max(44px, var(--xb-ctl-size, 36px)); min-height: max(44px, var(--xb-ctl-size, 36px)); } }
   /* A floating panel's corner: physical, as the panel grows from its left and top edges in either reading direction. */
   .xbCtlGrip { position: absolute; inset-inline-end: 0; bottom: 0; z-index: 6; width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
@@ -1269,6 +1304,9 @@
   .xbCtlHead { margin: 0; padding-block: 10px 8px; padding-inline: 12px 44px; font-weight: 600; border-block-end: 1px solid var(--light-300); }
   /* The panel is as tall as what it holds, up to its limit: the widget flows, and the body scrolls (fifth ux review). */
   .xbCtlBody { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 12px; }
+  /* Room under the body for the corner grip, so it covers none of its last line (minor finding, review 31, 4). */
+  dialog.xbCtlPanel:not(.sheet):has(.xbCtlGrip) .xbCtlBody { padding-block-end: 36px; }
+  @media (pointer: coarse) { dialog.xbCtlPanel:not(.sheet):has(.xbCtlGrip) .xbCtlBody { padding-block-end: 48px; } }
   .xbCtlBody > .xbWidget { position: relative; height: auto; }
   .xbCtlBody .xbPanel { height: auto; overflow: visible; }
   /* Share (ADR-361 §5.16). */
@@ -1304,6 +1342,7 @@
   .xbQrHint { margin: 0; }
   .xbQrUrl { margin: 0; font-size: 0.86em; overflow-wrap: anywhere; color: var(--dark-600, #4a5361); }
   .xbShareDialog .xbDialogBody { box-sizing: border-box; height: auto; padding: 44px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .xbShareHead { margin: -32px 0 4px; margin-inline-end: 40px; font-size: 1.05em; font-weight: 600; line-height: 1.4; }
   .xbOpens { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; }
   .xbOpens:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   dialog.xbDialog { position: fixed; padding: 0; border: 1px solid var(--light-300); border-radius: 6px; background: var(--light);

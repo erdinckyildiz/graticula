@@ -292,6 +292,10 @@ span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: v
 .dbSearchRow input { flex: 1 1 auto; min-width: 0; min-height: 32px; }
 .dbMeasure { display: flex; gap: 6px; flex-wrap: wrap; }
 .dbMeasure button { min-height: 32px; }
+.dbMeasure.toolbar { gap: 2px; }
+.dbMeasure.toolbar button { min-width: 36px; min-height: 36px; padding: 0; display: inline-grid; place-items: center; }
+.dbMeasure.toolbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .dbMeasure.toolbar button { min-width: 44px; min-height: 44px; } }
 .dbMeasure button[aria-pressed="true"] { background: var(--accent-soft, var(--surface-2)); font-weight: 650; }
 .dbMeasureUnit { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
 .dbMeasureUnit select { min-height: 32px; font: inherit; }
