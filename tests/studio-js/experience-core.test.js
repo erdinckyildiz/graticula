@@ -2568,6 +2568,18 @@ test("a 3D Toolbox's tools and a Fly Controller's ways (step 84)", () => {
   assert.deepEqual([tb.tools[0].speed, tb.tools[0].season, tb.tools[0].timezone, tb.tools[0].datePicker], [2, true, false, true]);
   assert.deepEqual([tb.tools[1].open, tb.tools[1].ground], [true, false]);
   assert.equal(tb.tools[2].visualization, "threshold");
+  // Step 94: Daylight's steps, autoplay, season and today; the weather's own values; Shadow Cast's today; Slice's slices.
+  assert.deepEqual([tb.tools[0].steps, tb.tools[0].autoplay, tb.tools[0].currentSeason, tb.tools[0].now], [5, false, null, false]);
+  assert.equal(tb.tools[2].now, false);
+  const tb2 = X.toolboxOptions({ config: { tools: [
+    { id: "daylight", config: { timeSliderSteps: 15, dateTimeAutoPlay: true, currentSeason: "winter", defaultTimeSettingMode: "syncWithCurrentDateAndTime" } },
+    { id: "weather", config: { weatherType: "rainy", rainyConfig: { cloudCover: 0.8, precipitation: 1.7 }, foggyConfig: { fogStrength: "0.2" }, sunnyConfig: {} } },
+    { id: "shadowcast", config: { defaultTimePeriodSettingMode: "syncWithCurrentDateAndTime" } },
+    { id: "slice", config: { analyses: [{ shape: { type: "plane" } }, "x"] } }] } });
+  assert.deepEqual([tb2.tools[0].steps, tb2.tools[0].autoplay, tb2.tools[0].currentSeason, tb2.tools[0].now], [15, true, "winter", true]);
+  assert.deepEqual(tb2.tools[1].values, { rainy: { cloudCover: 0.8, precipitation: 1 }, foggy: { fogStrength: 0.2 } });
+  assert.equal(tb2.tools[2].now, true);
+  assert.equal(tb2.tools[3].analyses.length, 1);
   assert.deepEqual(X.toolboxOptions({}).tools.map(t => t.id), X.TOOLBOX_TOOLS, "a toolbox with no list has every tool");
   const fly = X.flyOptions({ config: { layout: "PALETTE", itemsList: [{ name: "ROTATE", isInUse: true, direction: "CW", defaultSpeed: "slow", rotationPauseTime: "2.5" },
     { name: "PATH", isInUse: false }, { name: "ROUTE", isInUse: true }] } });

@@ -8581,12 +8581,13 @@
     wrap.innerHTML = `<div class="xbTools3d${o.vertical ? " vertical" : ""}${o.icons ? " icons" : ""}" role="group" aria-label="${h(t("3D tools"))}">${o.tools.map(tool =>
       `<button type="button" aria-pressed="false" data-tool3d="${tool.id}">${h(t(NAMES[tool.id]))}</button>`).join("")}</div><div class="xbTool3dPane"></div>`;
     const pane = wrap.querySelector(".xbTool3dPane");
-    let open = null, turn = 0;
+    let open = null, turn = 0, watching = null;
     const set = (target, values) => { for (const [k, v] of Object.entries(values)) { try { target[k] = v; } catch { /* a setting this SDK does not have */ } } };
     const show = async id => {
       // Only the last press counts: a tool whose module arrives after another was pressed is not drawn (ux round 86, A-4).
       const mine = ++turn;
       if (open) { try { open.destroy(); } catch { /* already gone */ } open = null; }
+      if (watching) { watching.remove(); watching = null; }
       pane.innerHTML = "";
       for (const b of wrap.querySelectorAll("[data-tool3d]")) b.setAttribute("aria-pressed", String(b.dataset.tool3d === id));
       if (!id) return;
@@ -8596,11 +8597,48 @@
       const el = document.createElement("div");
       pane.append(el);
       const widget = open = new Widget({ view, container: el });
-      if (id === "daylight") set(widget, { playSpeedMultiplier: tool.speed, dateOrSeason: tool.season ? "season" : "date",
-        visibleElements: { playButtons: tool.playButtons, datePicker: tool.datePicker, timezone: tool.timezone, shadowsToggle: tool.shadows, sunLightingToggle: true } });
-      if (id === "shadowcast") { set(widget, { visibleElements: { datePicker: tool.datePicker, timezone: tool.timezone } }); set(widget.viewModel, { visualizationType: tool.visualization }); }
-      if (id === "slice") set(widget, { tiltEnabled: tool.tilt, excludeGroundSurface: !tool.ground });
-      if (id === "weather") set(view.environment, { weather: { type: tool.weather } });
+      el.xbSdk = widget; // what the page's own checks read the tool's settings from
+      if (id === "daylight") {
+        // Today's date and time first where the toolbox starts from them, so the widget opens on them (step 94).
+        if (tool.now && view.environment && view.environment.lighting) set(view.environment.lighting, { date: new Date() });
+        set(widget, { playSpeedMultiplier: tool.speed, dateOrSeason: tool.season ? "season" : "date", timeSliderSteps: tool.steps,
+          visibleElements: { playButtons: tool.playButtons, datePicker: tool.datePicker, timezone: tool.timezone, shadowsToggle: tool.shadows, sunLightingToggle: true } });
+        // A season of its own only where the widget shows seasons: set on a date, it moves the sun to that season of 1970
+        // (measured).
+        if (tool.currentSeason && tool.season) set(widget.viewModel, { currentSeason: tool.currentSeason });
+        // Played as it opens (`dateTimeAutoPlay`), as long as the reader has not asked for less motion.
+        if (tool.autoplay && tool.playButtons && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) set(widget.viewModel, { dayPlaying: true });
+      }
+      if (id === "shadowcast") {
+        set(widget, { visibleElements: { datePicker: tool.datePicker, timezone: tool.timezone } });
+        set(widget.viewModel, { visualizationType: tool.visualization, ...(tool.now ? { date: new Date() } : {}) });
+      }
+      if (id === "slice") {
+        set(widget, { tiltEnabled: tool.tilt, excludeGroundSurface: !tool.ground });
+        // The slice the author placed, as the SDK writes one (INFERRED (zzzzzzz)); one that cannot be read is left out.
+        if (tool.analyses.length) {
+          try {
+            const [SliceAnalysis] = await sceneRequire(["esri/analysis/SliceAnalysis"]);
+            const { type: _kind, ...given } = tool.analyses[0];
+            const placed = new SliceAnalysis(given);
+            if (placed.shape) set(widget, { analysis: placed });
+          } catch { /* a slice of a form this SDK does not read */ }
+        }
+      }
+      if (id === "weather") {
+        // The weather the toolbox starts on, with its own values, and each other weather's own values when the reader
+        // turns to it (`<type>Config`, step 94).
+        const at = type => ({ type, ...(tool.values[type] || {}) });
+        set(view.environment, { weather: at(tool.weather) });
+        const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+        if (mine !== turn) return;
+        let last = tool.weather;
+        watching = reactiveUtils.watch(() => view.environment.weather && view.environment.weather.type, type => {
+          if (!type || type === last) return;
+          last = type;
+          if (tool.values[type]) set(view.environment, { weather: at(type) });
+        });
+      }
     };
     for (const b of wrap.querySelectorAll("[data-tool3d]")) b.addEventListener("click", () => {
       show(b.getAttribute("aria-pressed") === "true" ? null : b.dataset.tool3d).catch(e => { pane.textContent = t("Could not be drawn: {0}", (e && e.message) || ""); });
@@ -8923,19 +8961,78 @@
   });
 
   /**
-   * A Building Explorer (step 84): the SDK's own on the scene's building scene layers — levels, phases and categories —
-   * zoomed to the first when `general.zoomToLayer` is not false. A scene without one says so.
+   * A Building Explorer (steps 84 and 94): the SDK's own on the scene's building scene layers — levels, phases and
+   * categories — zoomed to the first when `general.zoomToLayer` is not false. A scene without one says so. The layers it
+   * names for its scene (`mapSettings.<data source>.layersOnLoad`, written `<map>-<data source>-<layer>`) are the ones
+   * explored, every building layer where it names none; `layerMode: SINGLE` explores one; `enableLevel`, `enablePhase`
+   * and `enableCtegories` — so spelled in the format — show or hide each part. With `general.applyFilterOnDs` the level
+   * and phase chosen filter the widgets that read the building's layers, as a Filter widget's answers do.
    */
   DRAW["arcgis/building-explorer"] = (w, frame) => onScene(w, frame, "arcgis/building-explorer", async (view, wrap, note) => {
-    const layers = view.map.allLayers.toArray().filter(l => l.type === "building-scene");
-    if (!layers.length) { note(t("This scene has no building layer.")); return; }
+    const all = view.map.allLayers.toArray().filter(l => l.type === "building-scene");
+    if (!all.length) { note(t("This scene has no building layer.")); return; }
+    const c = w.config || {};
+    const sets = Object.entries(c.mapSettings && typeof c.mapSettings === "object" ? c.mapSettings : {}).filter(([, v]) => v && typeof v === "object");
+    const named = sets.flatMap(([ds, v]) => (Array.isArray(v.layersOnLoad) ? v.layersOnLoad : []).map(x => String(x).split(`${ds}-`).slice(1).join(`${ds}-`))).filter(Boolean);
+    let layers = named.length ? all.filter(l => named.includes(String(l.id))) : all;
+    if (!layers.length) layers = all;
+    const setting = (sets.find(([, v]) => Array.isArray(v.layersOnLoad) && v.layersOnLoad.length) || sets[0] || [null, {}])[1];
+    if (setting.layerMode === "SINGLE") layers = layers.slice(0, 1);
     const [BuildingExplorer] = await sceneRequire(["esri/widgets/BuildingExplorer"]);
     const el = document.createElement("div");
     wrap.append(el);
-    new BuildingExplorer({ view, layers, container: el });
-    const g = (w.config && w.config.general) || {};
+    const explorer = new BuildingExplorer({ view, layers, container: el,
+      visibleElements: { levels: setting.enableLevel !== false, phases: setting.enablePhase !== false, disciplines: (setting.enableCategories ?? setting.enableCtegories) !== false } });
+    el.xbSdk = explorer; // what the page's own checks read
+    const g = c.general || {};
     if (g.zoomToLayer !== false) layers[0].when(() => view.goTo(layers[0].fullExtent)).catch(() => {});
+    if (g.applyFilterOnDs === true) shareBuildingFilter(w, view, layers);
   });
+
+  /**
+   * A Building Explorer's level and phase as the filter of the widgets reading its layers (`general.applyFilterOnDs`,
+   * step 94): the explorer's filter on the building layer — its solid blocks, what is drawn whole — is a source of the
+   * page's own, `xbb:<widget>:<layer>`, filtering every widget drawn here whose data source is under that layer of the
+   * scene; registered once the scene's layers are known, as a map's layer sources are. Nothing reads the explorer's
+   * x-ray or wire-frame blocks: they draw what is around the chosen level, not what was chosen (INFERRED (zzzzzzz)).
+   */
+  async function shareBuildingFilter(w, view, layers) {
+    const ds = Dash.state;
+    if (!ds || !ds.model || !ds.model.layerSources || typeof Dash.select !== "function") return;
+    const mapId = Object.keys(state.model.widgets).find(id => scenes.has(id) && (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : []).includes(id))
+      || Object.keys(state.model.widgets).find(id => isScene(id));
+    const sceneItem = mapId ? X.webSceneOf(state.model, state.model.widgets[mapId]) : null;
+    const roots = Object.entries(state.model.dataSources || {}).filter(([, d]) => d && d.type === "WEB_SCENE" && d.itemId === sceneItem).map(([id]) => id);
+    const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+    for (const layer of layers) {
+      const prefixes = roots.map(r => `${r}-${layer.id}`);
+      const readers = Object.entries(state.model.widgets).filter(([wid, x]) => state.dash && state.dash.drawn.has(wid) && x && Array.isArray(x.useDataSources)
+        && x.useDataSources.some(u => u && prefixes.some(p => String(u.dataSourceId || "") === p || String(u.dataSourceId || "").startsWith(`${p}-`)))).map(([wid]) => wid);
+      const sid = `xbb:${w.id}:${layer.id}`;
+      if (!ds.model.layerSources.has(sid)) {
+        const raw = { events: [{ type: "selectionChanged", actions: [{ type: "filter", targets: readers.map(id => ({ targetId: `${id}#main`, by: "whereClause" })) }] }] };
+        ds.model.layerSources.set(sid, { id: sid, type: "xbFilter", name: D.stripTags(w.label || "") || t("Building explorer"), caption: "", description: "",
+          drawn: false, selector: false, place: "page", multiple: true, raw, events: raw.events.map(D.normaliseEvent), datasets: [] });
+        ds.wiring = D.wiring(ds.model);
+      }
+      const active = () => (layer.filters ? layer.filters.toArray().find(f => f.id === layer.activeFilterId) : null);
+      const solid = () => {
+        const f = active();
+        if (!f || !f.filterBlocks) return "";
+        const parts = f.filterBlocks.toArray().filter(b => !b.filterMode || b.filterMode.type === "solid").map(b => b.filterExpression).filter(Boolean);
+        return parts.length > 1 ? parts.map(p => `(${p})`).join(" OR ") : parts[0] || "";
+      };
+      let last = null;
+      const publish = () => {
+        const where = solid();
+        if (where === last) return;
+        last = where;
+        Promise.resolve(Dash.select(sid, where ? { where, label: where } : null, [], { quiet: true, act: false })).catch(() => {});
+      };
+      reactiveUtils.watch(() => { const f = active(); return f && f.filterBlocks ? JSON.stringify(f.filterBlocks.toArray().map(b => [b.filterExpression, b.filterMode && b.filterMode.type])) : ""; }, publish);
+      publish();
+    }
+  }
 
   DRAW["arcgis/elevation-profile"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];

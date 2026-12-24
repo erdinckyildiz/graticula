@@ -2500,11 +2500,33 @@ read in §4, and grows as each widget is built.
     *INFERRED (sssssss):* an `icon` toolbox draws its tools as named buttons, as a `list` one does, and a `PALETTE` fly
     controller as a row: Portal draws icons, whose pictures are Esri's. *INFERRED (ttttttt):* a rotation is 6° a second
     at `default`, half at `slow` and twice at `fast`; a path is flown at 150 m a second at `default`, tilted 60°.
-    **Not done:** Daylight's `timeSliderSteps`, `dateTimeAutoPlay` and `currentSeason`; the weather's own cloud and
+    **Not done:** ~~Daylight's `timeSliderSteps`, `dateTimeAutoPlay` and `currentSeason`; the weather's own cloud and
     precipitation values; Slice's saved `analyses`; Shadow Cast's `defaultTimePeriodSettingMode`; Building Explorer's
-    `applyFilterOnDs`; the builder offering the three (a widget of an experience that has one is drawn and kept). The
+    `applyFilterOnDs`~~ *(built 2026-12-24, step 94)*; the builder offering the three (a widget of an experience that has one is drawn and kept). The
     Building Explorer was measured on a scene without buildings only — the fixture has no building scene layer.
     `exb_scene84_check.py`, en, tr and ar.
+
+    **Step 94, built 2026-12-24 — the 3D Toolbox's own settings and the Building Explorer's.** Counted first, in the
+    three corpora: 131 Daylight tools, 130 Weather, 131 Shadow Cast, 129 Slice, five Building Explorers.
+    - *Daylight:* `timeSliderSteps` (5 in all 131) is the slider's steps in minutes; `dateTimeAutoPlay` plays the day as
+      it opens, unless the reader asked for less motion; `defaultTimeSettingMode: syncWithCurrentDateAndTime` (1 of 60
+      that say) starts from today's date and time, `syncWithScene` from the scene's; `currentSeason` is applied only
+      where the widget shows seasons — set on a date it moved the sun to that season of 1970 (measured), and all 131 say
+      `syncedWithMap`, which keeps the scene's. `dateTimeToggle`, true in all 131, changes nothing that was found.
+    - *Weather:* each weather's own values (`sunnyConfig` … `foggyConfig`: cloud cover, precipitation, fog strength),
+      the one it starts on and each other when the reader turns to it.
+    - *Shadow Cast:* `defaultTimePeriodSettingMode: syncWithCurrentDateAndTime` (3 of 60) starts from today.
+    - *Slice:* a slice the author placed (`analyses`) is drawn as it opens. *INFERRED (zzzzzzz):* its form is the SDK's
+      `SliceAnalysis` — all 129 of the corpus are empty, so there is no written one to read it from.
+    - *Building Explorer:* the layers `mapSettings.<data source>.layersOnLoad` names (`<map>-<data source>-<layer>`),
+      every building layer where it names none; `layerMode: SINGLE` explores one; `enableLevel`, `enablePhase` and
+      `enableCtegories` (so spelled) show each part; `applyFilterOnDs` makes the level and phase chosen — the solid
+      blocks of the explorer's filter, not the x-ray ones around them (same INFERRED) — the filter of every widget
+      drawn here whose data source is under that layer, as a source of the page's own.
+    Measured on a building scene layer the test browser serves itself from the fixture's origin (`bsl_fake.py`): no
+    server here writes one, and the page's policy admits no other origin. It has no geometry, so what was measured is
+    the explorer, its parts and its filter, not a building drawn. `exb_toolbox94_check.py`, en, tr and ar;
+    `exb_scene84_check.py` again.
 
     **Step 85, built 2026-12-24 — image layers on an experience's map, Processing Templates and Image Collection
     Explorer; the other imagery widgets decided.** *Found first:* the dashboard runtime, which draws an experience's 2D

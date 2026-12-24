@@ -1156,6 +1156,10 @@
    */
   const TOOLBOX_TOOLS = ["daylight", "shadowcast", "lineofsight", "weather", "slice"];
   const WEATHER_TYPES = ["sunny", "cloudy", "rainy", "snowy", "foggy"];
+  // Each weather's own values, as the toolbox writes them (`<type>Config`, step 94): what the SDK's weather of that type takes.
+  const WEATHER_VALUES = { sunny: ["cloudCover"], cloudy: ["cloudCover"], rainy: ["cloudCover", "precipitation"], snowy: ["cloudCover", "precipitation"], foggy: ["fogStrength"] };
+  const SEASONS = ["spring", "summer", "fall", "winter"];
+  const unit = v => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(0, Math.min(1, Number(v))) : null);
   function toolboxOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const a = isObject(c.arrangement) ? c.arrangement : {};
@@ -1165,11 +1169,28 @@
         const o = isObject(t.config) ? t.config : {};
         const tool = { id: t.id, open: t.activedOnLoad === true };
         if (t.id === "daylight") Object.assign(tool, { playButtons: o.playButtons !== false, datePicker: o.datePicker !== false, timezone: o.timezone !== false,
-          shadows: o.isShowShadows !== false, season: o.dateOrSeason === "season", speed: Number(o.playSpeedMultiplier) > 0 ? Number(o.playSpeedMultiplier) : 1 });
-        if (t.id === "weather") tool.weather = WEATHER_TYPES.includes(o.weatherType) ? o.weatherType : "sunny";
+          shadows: o.isShowShadows !== false, season: o.dateOrSeason === "season", speed: Number(o.playSpeedMultiplier) > 0 ? Number(o.playSpeedMultiplier) : 1,
+          // Step 94: the time slider's steps in minutes (5 in all 131 of the corpus), playing the day as it opens,
+          // a season of its own (`syncedWithMap`, all 131, keeps the scene's), and today's date and time to start from.
+          steps: Number(o.timeSliderSteps) > 0 ? Number(o.timeSliderSteps) : 5, autoplay: o.dateTimeAutoPlay === true,
+          currentSeason: SEASONS.includes(o.currentSeason) ? o.currentSeason : null, now: o.defaultTimeSettingMode === "syncWithCurrentDateAndTime" });
+        if (t.id === "weather") {
+          tool.weather = WEATHER_TYPES.includes(o.weatherType) ? o.weatherType : "sunny";
+          tool.values = {};
+          for (const [type, names] of Object.entries(WEATHER_VALUES)) {
+            const key = Object.keys(o).find(k => k.toLowerCase() === type + "config");
+            const given = isObject(o[key]) ? o[key] : {};
+            const v = {};
+            for (const n of names) if (unit(given[n]) !== null) v[n] = unit(given[n]);
+            if (Object.keys(v).length) tool.values[type] = v;
+          }
+        }
         if (t.id === "shadowcast") Object.assign(tool, { datePicker: o.datePicker !== false, timezone: o.timezone !== false,
-          visualization: ["threshold", "duration", "discrete"].includes(o.visType) ? o.visType : "threshold" });
-        if (t.id === "slice") Object.assign(tool, { tilt: o.tiltEnabled !== false, ground: o.excludeGroundSurface !== true });
+          visualization: ["threshold", "duration", "discrete"].includes(o.visType) ? o.visType : "threshold",
+          now: o.defaultTimePeriodSettingMode === "syncWithCurrentDateAndTime" });
+        if (t.id === "slice") Object.assign(tool, { tilt: o.tiltEnabled !== false, ground: o.excludeGroundSurface !== true,
+          // A slice the author placed (`analyses`): empty in all 129 of the corpus, so its form is the SDK's (INFERRED (zzzzzzz)).
+          analyses: Array.isArray(o.analyses) ? o.analyses.filter(isObject) : [] });
         return tool;
       });
     return { tools, icons: a.style === "icon", vertical: a.direction === "vertical" };
