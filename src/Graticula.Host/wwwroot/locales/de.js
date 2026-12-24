@@ -4872,6 +4872,7 @@
 "Not drawn at this scale. Zoom in past 1:{0} to see it.": "In diesem Maßstab nicht gezeichnet. Zoomen Sie über 1:{0} hinein, um ihn zu sehen.",
 "Not drawn at this scale. Zoom in past {0} to see it.": "In diesem Maßstab nicht gezeichnet. Zoomen Sie über {0} hinein, um ihn zu sehen.",
 "Not drawn at this scale. Zoom out past {0} to see it.": "In diesem Maßstab nicht gezeichnet. Zoomen Sie über {0} hinaus, um ihn zu sehen.",
+"Not everything was drawn: {0}": "Nicht alles wurde gezeichnet: {0}",
 "Not exported: {0}": "Nicht exportiert: {0}",
 "Not fetched yet.": "Noch nicht abgerufen.",
 "Not filled": "Nicht gefüllt",

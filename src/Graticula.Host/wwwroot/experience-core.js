@@ -4725,6 +4725,9 @@
         ...(Number(v.scale) > 0 ? { scale: Number(v.scale) } : {}) },
       operationalLayers: (Array.isArray(v.layers) ? v.layers : []).filter(l => isObject(l) && l.url).map(l => ({
         id: String(l.id || ""), title: String(l.title || ""), url: String(l.url), opacity: Number.isFinite(l.opacity) ? l.opacity : 1, visibility: true,
+        // An image service layer's kind and rules (ADR-361 step 98).
+        ...(l.layerType ? { layerType: String(l.layerType) } : {}),
+        ...(isObject(l.renderingRule) ? { renderingRule: l.renderingRule } : {}), ...(isObject(l.mosaicRule) ? { mosaicRule: l.mosaicRule } : {}),
         ...(l.where || l.drawingInfo ? { layerDefinition: { ...(l.where ? { definitionExpression: l.where } : {}), ...(l.drawingInfo ? { drawingInfo: l.drawingInfo } : {}) } } : {}),
       })),
       ...(isObject(v.baseMap) ? { baseMap: v.baseMap } : {}),

@@ -59,6 +59,16 @@ public sealed class AFormThatNamesALayerIsMatchedToItTests
     }
 
     [Theory]
+    [InlineData("/studio/rest/services/hosted/x/FeatureServer/0")]
+    [InlineData("https://h/portal/rest/services/hosted/x/FeatureServer/0")]
+    public void The_bases_the_server_answers_its_services_under_are_its_own_whatever_base_the_request_came_in_on(string url)
+    {
+        // ADR-361 step 98: /studio/rest and /portal/rest answer the same services as /rest (Program.cs).
+        Assert.True(SubmissionTarget.TryParse(url, out SubmissionAddress? address, out string? error, string.Empty), error);
+        Assert.Equal("x", address!.Service);
+    }
+
+    [Theory]
     [InlineData("https://gis.example.com/rest/services/hosted/x/FeatureServer/0", "gis.example.com", "https", true)]
     [InlineData("https://GIS.example.com:443/rest/services/hosted/x/FeatureServer/0", "gis.example.com", "https", true)]
     [InlineData("https://gis.example.com:8443/rest/services/hosted/x/FeatureServer/0", "gis.example.com:8443", "https", true)]

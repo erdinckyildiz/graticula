@@ -113,6 +113,13 @@ public static class SubmissionTarget
         {
             parts.RemoveAt(0);
         }
+        // Under /studio/rest and /portal/rest, which answer the same services as /rest whatever base the request came in
+        // on (PrintEndpoints.ServiceBases, ADR-361 step 98).
+        else if (parts.Count > 1 && parts[1].Equals("rest", StringComparison.OrdinalIgnoreCase)
+            && PrintEndpoints.ServiceBases.Any(b => b[1..].Equals(parts[0], StringComparison.OrdinalIgnoreCase)))
+        {
+            parts.RemoveAt(0);
+        }
 
         int at = parts.FindIndex(p => p.Equals("FeatureServer", StringComparison.OrdinalIgnoreCase));
         int? layer = null;

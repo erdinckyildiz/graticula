@@ -4872,6 +4872,7 @@
 "Not drawn at this scale. Zoom in past 1:{0} to see it.": "غير مرسومة بهذا المقياس. كبّر لأكثر من 1:{0} لرؤيتها.",
 "Not drawn at this scale. Zoom in past {0} to see it.": "غير مرسومة بهذا المقياس. كبّر لأبعد من {0} لرؤيتها.",
 "Not drawn at this scale. Zoom out past {0} to see it.": "غير مرسومة بهذا المقياس. صغّر لأبعد من {0} لرؤيتها.",
+"Not everything was drawn: {0}": "لم يُرسم كل شيء: {0}",
 "Not exported: {0}": "لم يتم التصدير: {0}",
 "Not fetched yet.": "لم يُجلب بعد.",
 "Not filled": "لا يُملأ",

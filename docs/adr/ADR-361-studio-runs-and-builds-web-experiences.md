@@ -2539,6 +2539,29 @@ read in §4, and grows as each widget is built.
     where the map shows a scene. `exb_builder95_check.py`, en, tr and ar: written, then read back by the reader on the
     scene.
 
+    **Step 98, built 2026-12-24 — printing a map of image layers, measured, and three faults found by it.** Step 85
+    left *printing an image layer was not measured*; measured, an experience's print of a web map holding one image
+    layer was an empty frame. Three faults, each fixed:
+    - *The print service refused the page's own layers.* The services answer at `/rest`, `/studio/rest` and
+      `/portal/rest` alike, and the Print widget asks the service at `/rest`; a layer named by `/studio/rest` was judged
+      another server's and left out (ADR-265 §5.3, amended). The test is the same for every layer, so a feature layer
+      named under `/studio/rest` or `/portal/rest` was left out the same way. Measured after: a feature layer under each of the three bases, printed through
+      `/rest` and through `/studio/rest`, is drawn in all six. *What else carries this:* a form's layer address
+      (`SubmissionTarget`) refused `/studio/rest` and `/portal/rest` when the server runs at the root; it now takes
+      both, with a test.
+    - *An image layer was printed as published.* The widget now sends it as an `ArcGISImageServiceLayer` with the
+      raster function a Processing Template chose and the mosaic rule an Image Collection Explorer set, and the service
+      draws with both (ADR-265 §5.2, amended). An image the explorer added to the map for the visit is printed too,
+      above the layer, alone. Measured: with Hillshade chosen, the printed picture differs from the one as published.
+      WMS `GetMap` draws an image service through the same code, and so now chooses a mosaic's images as `exportImage`
+      does — by their `ZOrder`, where any has one — where it did so for a multidimensional service only.
+    - *What a print left out was not said.* The service's warnings — a basemap of tiles from elsewhere, a layer of
+      another server — were in its answer and the widget showed none. They are now said under the printed file and in
+      the widget's status, in the service's words.
+    `exb_print98_check.py`, en, tr and ar; `exb_print59_check.py` and `exb_ice97_check.py` still pass.
+    `exb_print32_check.py` fails on the element overrides its step wrote, which step 59 replaced and
+    `exb_print59_check.py` checks; it is stale, not broken by this step.
+
     **Step 97, built 2026-12-24 — the explorer's image type filter and list settings; the builder offers both
     imagery widgets.** Counted: of the corpus's three Image Collection Explorers, all three have list settings on and
     one has the image type filter. ArcGIS's help describes the filter as one choice, *Include overviews*, and list
@@ -2611,7 +2634,8 @@ read in §4, and grows as each widget is built.
       stays a box that names it. *Oriented Imagery Viewer* stays as INFERRED (zz) left it.
     **Not done:** ~~Processing Templates on a scene's imagery (the widgets work on a 2D map and say so over a scene)~~
     *(done by step 96)*; ~~the explorer's image type filter (`enableImageTypeFilter`) and list settings
-    (`enableListSettings`)~~ *(done by step 97)*; printing an image layer was not measured. `exb_imagery85_check.py`, en, tr and ar.
+    (`enableListSettings`)~~ *(done by step 97)*; ~~printing an image layer was not measured~~ *(measured and fixed by
+    step 98)*. `exb_imagery85_check.py`, en, tr and ar.
 
     **ux round 86, 2026-12-24 — steps 80 to 85 reviewed, by two reviewers at once.** The scene and 3D widgets: no
     critical finding, six major, five minor. Fixed: the focus on *Stop* is moved before it is disabled when a

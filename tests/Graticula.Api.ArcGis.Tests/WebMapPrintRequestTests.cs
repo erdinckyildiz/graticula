@@ -96,6 +96,21 @@ public sealed class WebMapPrintRequestTests
     }
 
     [Fact]
+    public void An_image_layer_keeps_its_rendering_and_mosaic_rules()
+    {
+        // ADR-361 step 98: a print draws an image layer as the page showed it.
+        string json = """{"mapOptions": {"extent": {"xmin": 0, "ymin": 0, "xmax": 1, "ymax": 1, "spatialReference": {"wkid": 4326}}}, "operationalLayers": [{"id": "i", "url": "/rest/services/hosted/img/ImageServer", "layerType": "ArcGISImageServiceLayer", "renderingRule": {"rasterFunction": "Hillshade"}, "mosaicRule": {"mosaicMethod": "esriMosaicLockRaster", "lockRasterIds": [3]}}, {"id": "f", "url": "/rest/services/hosted/f/FeatureServer/0"}]}""";
+
+        Assert.True(WebMapPrintRequest.TryParse(json, out WebMapPrintRequest? print, out string? error), error);
+        WebMapPrintLayer image = Assert.Single(print!.Layers, l => l.Id == "i");
+        Assert.Contains("Hillshade", image.RenderingRule, System.StringComparison.Ordinal);
+        Assert.Contains("esriMosaicLockRaster", image.MosaicRule, System.StringComparison.Ordinal);
+        WebMapPrintLayer feature = Assert.Single(print.Layers, l => l.Id == "f");
+        Assert.Null(feature.RenderingRule);
+        Assert.Null(feature.MosaicRule);
+    }
+
+    [Fact]
     public void Custom_text_elements_are_read_in_order_without_the_empty_ones()
     {
         string json = """{"mapOptions": {"extent": {"xmin": 0, "ymin": 0, "xmax": 1, "ymax": 1, "spatialReference": {"wkid": 4326}}}, "layoutOptions": {"customTextElements": [{"Subtitle": " North district "}, {"Notes": ""}, {"Ref": "R-12", "Date": "2026"}]}}""";

@@ -4872,6 +4872,7 @@
 "Not drawn at this scale. Zoom in past 1:{0} to see it.": "इस स्केल पर नहीं बनाया गया। इसे देखने के लिए 1:{0} से आगे ज़ूम इन करें।",
 "Not drawn at this scale. Zoom in past {0} to see it.": "इस स्केल पर नहीं बनाया गया। इसे देखने के लिए {0} से आगे ज़ूम इन करें।",
 "Not drawn at this scale. Zoom out past {0} to see it.": "इस स्केल पर नहीं बनाया गया। इसे देखने के लिए {0} से आगे ज़ूम आउट करें।",
+"Not everything was drawn: {0}": "सब कुछ नहीं बनाया गया: {0}",
 "Not exported: {0}": "निर्यात नहीं हुआ: {0}",
 "Not fetched yet.": "अभी लाया नहीं गया।",
 "Not filled": "नहीं भरा जाता",

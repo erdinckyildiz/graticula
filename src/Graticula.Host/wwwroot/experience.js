@@ -4734,6 +4734,16 @@
   /** Why a request failed, in words a reader can act on: the browser's own "Failed to fetch" is neither (eleventh ux review). */
   const failure = e => (e instanceof TypeError ? t("The server could not be reached. Check the connection and try again.") : (e && e.message) || String(e));
 
+  /**
+   * An image service layer for a print (ADR-361 step 98): as `ArcGISImageServiceLayer`, with the raster function and the
+   * mosaic rule the page draws it with — a Processing Template chosen, an image shown alone — read from its parameters.
+   */
+  function imagePrinted(id, title, url, opacity, params) {
+    const rule = text => { try { const v = JSON.parse(text || "null"); return v && typeof v === "object" ? v : null; } catch { return null; } };
+    const rendering = rule(params && params.RENDERINGRULE), mosaic = rule(params && params.MOSAICRULE);
+    return { id, title, url, opacity, layerType: "ArcGISImageServiceLayer", ...(rendering ? { renderingRule: rendering } : {}), ...(mosaic ? { mosaicRule: mosaic } : {}) };
+  }
+
   DRAW["common/print"] = (w, frame) => {
     if (isScene(firstMapOf(w))) return sceneWidget("print", w, frame);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
@@ -4892,10 +4902,14 @@
       try {
         const size = ctx.map.getSize();
         const conditions = D.mapLayerConditions(Dash.state.model, mapId, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
-        const layers = [...ctx.layers.values()].filter(l => l.layer && l.layer.getVisible() && l.url).map(l => ({
-          id: l.op.id, title: l.op.title, url: l.url, opacity: l.layer.getOpacity(),
-          where: D.and((l.op.layerDefinition || {}).definitionExpression || "", conditions[l.op.id] || ""),
-          drawingInfo: (l.op.layerDefinition || {}).drawingInfo }));
+        // An image layer as the page draws it: with the raster function and the images its widgets chose (step 98).
+        const layers = [...ctx.layers.values()].filter(l => l.layer && l.layer.getVisible() && l.url).map(l => l.image
+          ? imagePrinted(l.op.id, l.op.title, l.url, l.layer.getOpacity(), l.image.getParams())
+          : ({ id: l.op.id, title: l.op.title, url: l.url, opacity: l.layer.getOpacity(),
+            where: D.and((l.op.layerDefinition || {}).definitionExpression || "", conditions[l.op.id] || ""),
+            drawingInfo: (l.op.layerDefinition || {}).drawingInfo }));
+        // And the images an explorer added to the map for the visit, above them.
+        for (const x of ctx.listed || []) if (typeof x.print === "function" && x.getVisible()) layers.push(x.print());
         // What to print: the map's area, the map's scale around its centre, or a scale the reader set (`printExtentType`).
         const view = ctx.map.getView();
         const scaleNow = () => view.getResolution() * ol.proj.getPointResolution(view.getProjection(), 1, view.getCenter()) * view.getProjection().getMetersPerUnit() * 39.37 * 96;
@@ -4911,6 +4925,8 @@
         const out = (Array.isArray(body && body.results) ? body.results : []).find(r => r && /^output_file$/i.test(r.paramName));
         const url = out && out.value && out.value.url;
         if (!url) throw new Error((body && body.error && body.error.message) || t("the print service returned no file"));
+        // What the service left out, in its own words: a layer of another server, a basemap of tiles from elsewhere.
+        const left = (Array.isArray(body && body.messages) ? body.messages : []).map(m => m && m.description).filter(x => typeof x === "string" && x.trim());
         const list = wrap.querySelector(".xbPResults");
         const li = document.createElement("li");
         const a = document.createElement("a");
@@ -4926,11 +4942,18 @@
         tab.className = "xbSr";
         a.append(" ", tab);
         li.appendChild(a);
+        if (left.length) {
+          const note = document.createElement("p");
+          note.className = "xbHint xbPLeft";
+          note.textContent = t("Not everything was drawn: {0}", left.join(" "));
+          li.appendChild(note);
+        }
         list.prepend(li);
         list.hidden = false;
         wrap.querySelector(".xbPHead").hidden = false;
         wrap.querySelector(".xbPClear").hidden = false;
-        says.textContent = name ? t("“{0}” is printed. It is the first in Printed files.", name) : t("The print is ready: it is the first in Printed files.");
+        says.textContent = (name ? t("“{0}” is printed. It is the first in Printed files.", name) : t("The print is ready: it is the first in Printed files."))
+          + (left.length ? " " + t("Not everything was drawn: {0}", left.join(" ")) : "");
       } catch (err) {
         says.textContent = t("Could not print: {0}", failure(err));
       } finally {
@@ -9030,7 +9053,8 @@
         const own = new ol.layer.Image({ source: src });
         ctx.map.addLayer(own);
         ctx.listed = ctx.listed || [];
-        ctx.listed.push({ title: name, getVisible: () => own.getVisible(), setVisible: v => own.setVisible(v) });
+        ctx.listed.push({ title: name, getVisible: () => own.getVisible(), setVisible: v => own.setVisible(v),
+          print: () => imagePrinted(`image-${id}`, name, layer.url, own.getOpacity(), src.getParams()) });
         document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
         // Marked, not disabled: a disabled button drops the focus to the page.
         e.currentTarget.setAttribute("aria-disabled", "true");

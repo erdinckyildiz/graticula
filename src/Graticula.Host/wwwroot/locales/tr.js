@@ -4872,6 +4872,7 @@
 "Not drawn at this scale. Zoom in past 1:{0} to see it.": "Bu ölçekte çizilmiyor. Görmek için 1:{0} ölçeğinin ötesine yakınlaşın.",
 "Not drawn at this scale. Zoom in past {0} to see it.": "Bu ölçekte çizilmiyor. Görmek için {0} ölçeğinin ötesine yakınlaşın.",
 "Not drawn at this scale. Zoom out past {0} to see it.": "Bu ölçekte çizilmiyor. Görmek için {0} ölçeğinin ötesine uzaklaşın.",
+"Not everything was drawn: {0}": "Her şey çizilmedi: {0}",
 "Not exported: {0}": "Dışa aktarılmadı: {0}",
 "Not fetched yet.": "Henüz getirilmedi.",
 "Not filled": "Doldurulmaz",

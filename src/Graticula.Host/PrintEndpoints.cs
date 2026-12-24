@@ -595,7 +595,8 @@ internal static class PrintEndpoints
                 if (one.Coverage is { } coverage)
                 {
                     string? refused = await ImageServerEndpoints.DrawIntoMapAsync(
-                            context, window, coverage, framed, logicalWidth, logicalHeight, srid, readers, projector, cancellation)
+                            context, window, coverage, framed, logicalWidth, logicalHeight, srid, readers, projector, cancellation,
+                            asked.RenderingRule, asked.MosaicRule)
                         .ConfigureAwait(false);
 
                     if (refused is not null)
@@ -929,6 +930,9 @@ internal static class PrintEndpoints
         return (drawn, notes.Count == 0 ? null : string.Join(" ", notes));
     }
 
+    /// <summary>The bases this server also answers its services under (Program.cs: <c>/portal/rest</c>, <c>/studio/rest</c>).</summary>
+    internal static readonly string[] ServiceBases = ["/studio", "/portal"];
+
     /// <summary>
     /// A URL's path below <c>/rest/services</c>, as segments, when it addresses this server — same host and port as this
     /// request, or a path with no host — and null for anywhere else.
@@ -959,6 +963,14 @@ internal static class PrintEndpoints
         if (context.Request.PathBase.HasValue && at.StartsWithSegments(context.Request.PathBase, out PathString below))
         {
             at = below;
+        }
+        // The services answer under /studio/rest and /portal/rest as well as at /rest (Program.cs), whichever of the
+        // three the print request came in on: a page at /studio printing through /rest named its own image layer by
+        // /studio/rest and was told it was another server's, and printed an empty map (ADR-361 step 98).
+        else if (ServiceBases.FirstOrDefault(b => at.StartsWithSegments(b + "/rest")) is { } alias
+            && at.StartsWithSegments(alias, out PathString beneath))
+        {
+            at = beneath;
         }
 
         if (ArcGisAddresses.Map(at, publishing: false) is { Outcome: ArcGisAddresses.Outcome.Rewritten } mapped)

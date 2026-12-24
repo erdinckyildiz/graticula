@@ -19,6 +19,8 @@ namespace Graticula.Api.ArcGis;
 /// <param name="DefinitionExpression">A feature layer's own <c>layerDefinition.definitionExpression</c>.</param>
 /// <param name="DrawingInfo">A feature layer's <c>layerDefinition.drawingInfo</c>, when the client sent its renderer.</param>
 /// <param name="IsBasemap">Whether it came from <c>baseMap.baseMapLayers</c>.</param>
+/// <param name="RenderingRule">An image service layer's <c>renderingRule</c>, as JSON text; null for none.</param>
+/// <param name="MosaicRule">An image service layer's <c>mosaicRule</c>, as JSON text; null for none.</param>
 public sealed record WebMapPrintLayer(
     string? Id,
     string? Title,
@@ -29,7 +31,9 @@ public sealed record WebMapPrintLayer(
     IReadOnlyDictionary<int, string> Definitions,
     string? DefinitionExpression,
     JsonObject? DrawingInfo,
-    bool IsBasemap);
+    bool IsBasemap,
+    string? RenderingRule = null,
+    string? MosaicRule = null);
 
 /// <summary>
 /// A print as ArcGIS's <c>Export Web Map Task</c> takes it — ADR-265 §5.2: <c>Web_Map_as_JSON</c> read into what this
@@ -417,7 +421,10 @@ public sealed record WebMapPrintRequest
             definitions,
             definition is null ? null : Text(definition["definitionExpression"]),
             definition?["drawingInfo"] is JsonObject drawing ? (JsonObject)drawing.DeepClone() : null,
-            isBasemap);
+            isBasemap,
+            // The specification's ArcGISImageServiceLayer: what its picture is drawn through, and which images.
+            layer["renderingRule"] is JsonObject rendering ? rendering.ToJsonString() : null,
+            layer["mosaicRule"] is JsonObject mosaic ? mosaic.ToJsonString() : null);
     }
 
     /// <summary>A spatial reference's code: <c>latestWkid</c> where it is given, else <c>wkid</c>, 102100 read as 3857.</summary>

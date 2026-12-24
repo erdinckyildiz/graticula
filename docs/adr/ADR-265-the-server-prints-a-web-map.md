@@ -86,9 +86,15 @@ second, slower drawing of what the renderer already draws. Not chosen (§5.3).
    and stays. `layoutOptions.customTextElements` is read: the values given, in order, at most six, are set on one line
    under the title, because these layouts have no named text boxes for them to fill. Any other element named there is
    ignored, as before.
+   *Amended 2026-12-24 (ADR-361 §5.35 step 98):* an `ArcGISImageServiceLayer`'s `renderingRule` and `mosaicRule` are
+   read and drawn with, as `exportImage` draws them — a raster function, and the images a rule chooses, a lock-raster
+   one included. Until then a print drew an image service as published whatever the page showed.
 3. **Only this server's own layers are drawn, and nothing is fetched** — **INFERRED**, the conservative reading of
    *"a layer at another origin is SSRF"*. A layer is this server's when its URL has this request's host and port (or no
-   host), under `/rest/services` after the `/arcgis` and `/server/rest` addresses are mapped: a MapServer, FeatureServer
+   host), under `/rest/services` after the `/arcgis` and `/server/rest` addresses are mapped — and, *amended 2026-12-24
+   (ADR-361 §5.35 step 98)*, after `/studio` or `/portal` is taken off a `/studio/rest` or `/portal/rest` address, which
+   answer the same services whatever base the print request came in on: a page at `/studio` printing through `/rest`
+   named its layers by `/studio/rest`, was told every one was another server's, and printed an empty frame: a MapServer, FeatureServer
    (or one of its layers), VectorTileServer (drawn from its layers) or ImageServer. It is resolved from the catalogue and
    drawn by `WmsEndpoints.DrawLayerAsync` / `ImageServerEndpoints.DrawIntoMapAsync`, the code MapServer `export` and WMS
    draw with. Any other address is left out with a warning in the result's messages; so is a feature collection or
