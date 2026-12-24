@@ -2432,8 +2432,8 @@ read in §4, and grows as each widget is built.
       offered on an empty field; *Use my location* where `isUseCurrentLoation` says so.
     A Search with no source of its own is the map's search panel, as before. *Not done:* `searchResultView` and
     `arrangementStyle` (one value each in the 35, `Result_Panel` and `Style1`, which is what is drawn),
-    `enableFiltering` (24), which in ArcGIS filters the layer's other widgets by the result, and a Search with no map
-    (`sourceType`, 3), which is drawn as a box as before. `exb_search81_check.py`, en, tr and ar.
+    ~~`enableFiltering` (24), which in ArcGIS filters the layer's other widgets by the result, and a Search with no map
+    (`sourceType`, 3), which is drawn as a box as before~~ *(built 2026-12-24, step 86)*. `exb_search81_check.py`, en, tr and ar.
 
     **Step 82, built 2026-12-24 — the Survey123 widget's `embeds`, and Portal's other address parameters.**
     - *`embeds`.* Every surveyed Survey123 widget writes `["fullScreen", "onSubmitted"]`, and Studio kept it unread:
@@ -2577,6 +2577,29 @@ read in §4, and grows as each widget is built.
     (A5). The measurement controls and the *Not available* summary are 44 pixels, the summary keeping its marker
     (B5). No new critical or major finding. Seen in passing, not filed: on a phone the owner's *Edit this
     experience* button floats over a table's rows.
+
+    **Step 86, built 2026-12-24 — a Search that filters, a Search with no map, and the Search's settings in the builder.**
+    Of the corpus's Searches, `enableFiltering` is written in 7 (5 true, 2 false); a result of a layer then filters what
+    reads that layer — tables, lists, charts and the map's own drawing of it — to the record found, until the field is
+    emptied, and the Search says so. A Search with no map, which was a box naming it, now searches its layers alone and
+    always filters, as it has nowhere else to show a result; an address search and the reader's location, which need
+    a map, are not offered there. *INFERRED (wwwwwww):* left unwritten, `enableFiltering` is off — a filter the author
+    did not ask for would hide records. The builder had no settings for a Search at all; it now offers the layers of
+    the experience's web maps to search (each by its display field, or its first text field), the organization's
+    address search, the hint, the counts of suggestions and results, recent searches, going to the first result, the
+    reader's location and the filter; with nothing chosen the Search is the map's own, `MapCentric`, as before.
+    *(Closes step 81's* `enableFiltering` *and* `sourceType` *items.)* `exb_search86_check.py`, en, tr and ar.
+
+    **The minors of rounds 86 to 88, closed 2026-12-24.** Search's list opens again on the arrow keys and its recent
+    searches are said (B9); pressed buttons and the Fly path take the theme's `--primary`, with a forced-colours style
+    (B10); lists of names are joined by `Intl.ListFormat` in the page's language, and 94 Arabic strings that put a
+    count before a noun use the language's six plural forms, checked through `i18n.js`'s own `fill` at 0, 1, 2, 3, 11,
+    100 and 101 (B8). The Arabic and Hindi of these widgets were read again by a language reviewer — not a native
+    speaker, which A10 asked for and which this project does not have: seven Hindi strings now use the file's own
+    terms, and Arabic *Slice* and *Stopped* were corrected (A10, as far as it can go here). On a touch screen the
+    measurement hint names its buttons instead of keys and its panel grows to hold it, Map Layers' rows, the zoom
+    buttons and the map's credits are 44 pixels, and on a phone *Edit this experience* ends the page instead of
+    floating over its rows.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
@@ -3429,6 +3452,7 @@ is held at runtime on the server, and no migration.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
 - ~~INFERRED (uuuuuuu) and (vvvvvvv) (§5.35 step 85: the explorer's filter is a part of the name; Image Change Detection, Suitability Modeler and Image Display Order decided not built), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
+- INFERRED (wwwwwww) (§5.35 step 86: a Search's `enableFiltering`, left unwritten, is off), for the owner's confirmation.
 - ~~INFERRED (sssssss) and (ttttttt) (§5.35 step 84: icon toolboxes and palette fly controllers drawn as named buttons; the rotation and path speeds), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - ~~INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - ~~INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.

@@ -24,7 +24,7 @@
    * The format's own values, written as the format writes them (web-experience-format.md §1, §5.1). Parsed from one
    * JSON text so that no reader of Studio's strings takes "Horizontal" or "status: Published" for words to translate.
    */
-  const FORMAT = Object.freeze(JSON.parse('{"across":"Horizontal","upDown":"Vertical","line":"Style0","fit":"Fit","mapCentric":"MapCentric",'
+  const FORMAT = Object.freeze(JSON.parse('{"across":"Horizontal","upDown":"Vertical","line":"Style0","fit":"Fit","mapCentric":"MapCentric","customSources":"CustomSearchSources","featureService":"FeatureService","geocodeService":"GeocodeService","singleLine":"SingleLine",'
     + '"resultPanel":"Result_Panel","exb":"EXB Experience","web":"Web Experience","published":"status: Published","version":"publishVersion:"}'));
 
   let page = null;      // GraticulaExperiencePage
@@ -2764,6 +2764,24 @@
           // Classic or Toolbar (§5.35 step 80), as Portal's builder offers them.
           + field("xbSetMeArrange", "Arrangement", `<select id="xbSetMeArrange">${options([["CLASSIC", t("Classic: the tools named in words")], ["TOOLBAR", t("Toolbar: the tools as icons in one row")]], o.arrangement)}</select>`);
       }
+      if (kind === "common/search") {
+        // What a Search looks in and how it answers (ADR-361 §5.35 step 86): its own layers and the organization's address
+        // search, or — with none chosen — the map's own search; the counts, recent searches and filtering.
+        const o = X.searchOptions(w);
+        const num = (id, label, v, max) => field(id, label, `<input id="${id}" type="number" min="1" max="${max}" step="1" value="${v}" inputmode="numeric">`);
+        body += `<fieldset class="xbWhen" id="xbSetSrFrom" aria-describedby="xbSetSrFrom-hint"><legend>${h(t("Search in"))}</legend>`
+          + `<label class="xbCheck"><input type="checkbox" id="xbSetSrGeo"${o.sources.some(x => x.kind === "geocoder") ? " checked" : ""}> ${h(t("The organization's address search"))}</label>`
+          + `<div id="xbSetSrLayers"><p class="xbHint">${h(t("Loading the layers…"))}</p></div></fieldset>`
+          + `<p class="xbHint" id="xbSetSrFrom-hint">${h(t("A layer is searched in the field it is named by. With nothing chosen, the map's own search is used."))}</p>`
+          + field("xbSetSrHint", "Hint in the field", `<input id="xbSetSrHint" type="text" value="${h(o.hint)}">`)
+          + num("xbSetSrSug", "Suggestions while typing, at most", o.suggestions, 20)
+          + num("xbSetSrRes", "Results, at most", o.results, 20)
+          + `<label class="xbCheck"><input type="checkbox" id="xbSetSrRecent"${o.recent ? " checked" : ""}> ${h(t("Offer recent searches"))}</label>`
+          + `<label class="xbCheck"><input type="checkbox" id="xbSetSrAuto"${o.autoSelect ? " checked" : ""}> ${h(t("Go to the first result at once"))}</label>`
+          + `<label class="xbCheck"><input type="checkbox" id="xbSetSrHere"${o.myLocation ? " checked" : ""}> ${h(t("Offer the reader's location"))}</label>`
+          + `<label class="xbCheck"><input type="checkbox" id="xbSetSrFilter" aria-describedby="xbSetSrFilter-hint"${o.filtering ? " checked" : ""}> ${h(t("A result filters what reads its layer"))}</label>`
+          + `<p class="xbHint" id="xbSetSrFilter-hint">${h(t("Tables, lists and charts reading the layer then show only the record found, until the field is emptied. A Search with no map always does."))}</p>`;
+      }
       if (kind === "common/select") {
         // The drawing tools offered and how a shape selects (format §5.4, ADR-361 §5.35 step 8); at least one tool stays.
         const o = X.selectOptions({ dataSources: raw().dataSources || {} }, w);
@@ -3185,6 +3203,22 @@
     on("xbSetMeDist", "change", el => { w.config.enableDistance = el.checked; if (!el.checked) { w.config.enableArea = true; const a = $("xbSetMeArea"); if (a) a.checked = true; } });
     on("xbSetMeArea", "change", el => { w.config.enableArea = el.checked; if (!el.checked) { w.config.enableDistance = true; const d = $("xbSetMeDist"); if (d) d.checked = true; } });
     on("xbSetMeDistUnit", "change", el => { w.config.defaultDistanceUnit = el.value; });
+    // A Search's settings (step 86).
+    const srList = () => (w.config.datasourceConfig = (Array.isArray(w.config.datasourceConfig) ? w.config.datasourceConfig : []).filter(isObject));
+    const srMode = () => { w.config.sourceType = srList().length ? FORMAT.customSources : FORMAT.mapCentric; };
+    on("xbSetSrGeo", "change", el => {
+      const list = srList().filter(d => d.searchServiceType !== FORMAT.geocodeService);
+      if (el.checked) list.unshift({ configId: `config_${Date.now().toString(36)}`, label: t("Addresses"), hint: "", searchServiceType: FORMAT.geocodeService, isSupportSuggest: true, singleLineFieldName: FORMAT.singleLine });
+      w.config.datasourceConfig = list; srMode();
+    });
+    on("xbSetSrHint", "change", el => { w.config.hint = el.value.trim(); });
+    const count = (el, key) => { const n = Math.round(Number(el.value)); if (Number.isFinite(n) && n >= 1 && n <= 20) w.config[key] = n; else el.value = String(w.config[key] || 6); };
+    on("xbSetSrSug", "change", el => count(el, "maxSuggestions"));
+    on("xbSetSrRes", "change", el => count(el, "resultMaxNumber"));
+    on("xbSetSrRecent", "change", el => { w.config.isShowRecentSearches = el.checked; if (el.checked && !w.config.recentSearchesMaxNumber) w.config.recentSearchesMaxNumber = 5; });
+    on("xbSetSrAuto", "change", el => { w.config.isAutoSelectFirstResult = el.checked; });
+    on("xbSetSrHere", "change", el => { w.config.isUseCurrentLoation = el.checked; });
+    on("xbSetSrFilter", "change", el => { w.config.enableFiltering = el.checked; });
     $("xbSetSelTools")?.addEventListener("change", e => {
       const box = e.target.closest("[data-sel-tool]");
       if (!box) return;
@@ -3404,6 +3438,7 @@
     });
     if (kind === "common/edit") fillEditLayers(w);
     if (kind === "arcgis/analysis") fillAnalysisTools(w);
+    if (kind === "common/search") fillSearchLayers(w);
     // Which route service the page will use, said where the author can act on it.
     if ($("xbDirRoute")) page.api("/sharing/rest/portals/self", { f: "json" }).then(self => {
       const o = X.directionsOptions(w, raw());
@@ -4507,6 +4542,39 @@
    * on the map, and Remove; and the tools of this server's toolboxes to add. A tool is kept as Experience Builder
    * keeps it, with a copy of its task's description (format §5.32).
    */
+  /** The layers a Search may look in: one box a layer of the experience's web maps, searched by its display field. */
+  async function fillSearchLayers(w) {
+    const box = $("xbSetSrLayers");
+    if (!box) return;
+    const choices = await layerChoices();
+    if ($("xbSetSrLayers") !== box) return;
+    const list = () => (w.config.datasourceConfig = (Array.isArray(w.config.datasourceConfig) ? w.config.datasourceConfig : []).filter(isObject));
+    const isOn = x => list().some(d => d.searchServiceType === FORMAT.featureService && d.useDataSource && d.useDataSource.dataSourceId === `${x.dsId}-${x.layerId}`);
+    box.innerHTML = choices.length
+      ? choices.map((x, i) => `<label class="xbCheck"><input type="checkbox" data-sr-layer="${i}"${isOn(x) ? " checked" : ""}> <bdi translate="no">${h(x.label)}</bdi></label>`).join("")
+      : `<p class="xbHint">${h(t("Add a map and choose its web map first"))}</p>`;
+    box.addEventListener("change", async e => {
+      const el = e.target.closest("[data-sr-layer]");
+      if (!el) return;
+      const x = choices[Number(el.dataset.srLayer)];
+      const id = `${x.dsId}-${x.layerId}`;
+      snapshot();
+      let next = list().filter(d => !(d.useDataSource && d.useDataSource.dataSourceId === id));
+      if (el.checked) {
+        const info = await layerInfo(x.url);
+        const fields = ((info && info.fields) || []).filter(f => f && f.type === "esriFieldTypeString");
+        const by = fields.find(f => f.name === (info && info.displayField)) || fields[0];
+        if (!by) { el.checked = false; tell(t("{0} has no text field to search in.", x.label.split(" › ").pop())); return; }
+        const f = { jimuName: by.name, name: by.name, type: "STRING", esriType: "esriFieldTypeString", alias: by.alias || by.name };
+        next = [...next, { configId: `config_${Date.now().toString(36)}`, label: x.label.split(" › ").pop(), hint: "", searchServiceType: FORMAT.featureService,
+          useDataSource: useOf(x.dsId, x.layerId), searchFields: [f], displayFields: [f], searchExact: false }];
+      }
+      w.config.datasourceConfig = next;
+      w.config.sourceType = next.length ? FORMAT.customSources : FORMAT.mapCentric;
+      changed("");
+    });
+  }
+
   async function fillAnalysisTools(w) {
     const box = $("xbSetAnTools");
     if (!box) return;

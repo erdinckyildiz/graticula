@@ -2229,6 +2229,7 @@
     host.className = "xbPanel";
     host.innerHTML = `<p class="dbToolNote">${h(t("Waiting for the map…"))}</p>`;
     frame.appendChild(host);
+    if (p.kind === "search" && !p.mapId) { host.innerHTML = ""; drawSearch(state.model.widgets[id], null, host); return frame; }
     if (isScene(p.mapId)) { drawScenePanel(id, p, host); return frame; }
     whenMap(p.mapId).then(ok => {
       if (!ok) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
@@ -5937,7 +5938,9 @@
    * location where the widget offers them. A Search with no source of its own is the map's search panel, as before.
    */
   function drawSearch(w, mapId, host) {
-    const o = X.searchOptions(w);
+    const all = X.searchOptions(w);
+    // No map: an address has nowhere to be shown, so only the layers are offered.
+    const o = mapId ? all : { ...all, sources: all.sources.filter(x => x.kind === "layer"), myLocation: false };
     const uid = `xbSr-${String(w.id).replace(/[^\w-]/g, "_")}`;
     const lang = document.documentElement.lang || undefined;
     const labels = o.sources.map(s => s.label).filter(Boolean);
@@ -5964,12 +5967,15 @@
     };
     setHint();
     if (from) from.addEventListener("change", () => { setHint(); close(); });
-    const chosenSources = () => (from && from.value !== "" ? [o.sources[Number(from.value)]] : o.sources);
+    // With no map there is nowhere to go: only the layers are searched, and a result filters what reads them (step 86).
+    const filters = !mapId || o.filtering;
+    const chosenSources = () => (from && from.value !== "" ? [o.sources[Number(from.value)]] : o.sources).filter(s => mapId || s.kind === "layer");
     let geocoder;
     const geocoderOf = async () => { if (geocoder === undefined) geocoder = X.geocoderUrl((await helpersOf()).geocode, location.origin) || ""; return geocoder; };
-    const ctxOf = () => Dash.state.maps.get(mapId);
+    const ctxOf = () => (mapId ? Dash.state.maps.get(mapId) : null);
     const inView = async () => {
       const ctx = await ctxOf();
+      if (!ctx) return {};
       const e = ol.proj.transformExtent(ctx.map.getView().calculateExtent(ctx.map.getSize()), ctx.map.getView().getProjection(), "EPSG:4326");
       return { geometry: JSON.stringify({ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: 4326 } }), geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects" };
     };
@@ -5985,14 +5991,16 @@
             if (!where) continue;
             const def = layer.definitionExpression || "";
             const shown = s.display.length ? s.display : s.fields;
+            const idField = (layer.info && layer.info.objectIdField) || ((layer.info && layer.info.fields) || []).find(f => f.type === "esriFieldTypeOID")?.name || "";
             const body = await Dash.api(`${layer.url}/query`, { f: "json", where: def ? `(${def}) AND (${where})` : where,
-              outFields: [...new Set([...shown, ...s.fields].map(f => f.name))].join(","), returnGeometry: !suggesting, outSR: "4326",
+              outFields: [...new Set([...shown, ...s.fields].map(f => f.name).concat(idField ? [idField] : []))].join(","), returnGeometry: !suggesting && !!mapId, outSR: "4326",
               resultRecordCount: max, ...(s.inExtent ? await inView() : {}) });
             const label = s.label || (layer.info && layer.info.name) || "";
             for (const ft of (body.features || []).slice(0, max)) {
               const a = ft.attributes || {};
               const value = n => { const k = Object.keys(a).find(x => x.toLowerCase() === n.toLowerCase()); return k === undefined || a[k] === null ? "" : String(a[k]); };
-              hits.push({ name: shown.map(f => value(f.name)).filter(Boolean).join(", ") || text, from: label, geometry: ft.geometry || null, source: s });
+              hits.push({ name: shown.map(f => value(f.name)).filter(Boolean).join(", ") || text, from: label, geometry: ft.geometry || null, source: s,
+                idField, oid: idField ? a[Object.keys(a).find(x => x.toLowerCase() === idField.toLowerCase())] : undefined, layerName: label });
             }
           } else {
             const g = await geocoderOf();
@@ -6015,7 +6023,28 @@
     }
     // The pin where a result is.
     let pinLayer = null;
+    // The layers this Search has filtered, so a new search, or an emptied field, shows all of them again.
+    const filtered = new Set();
+    const unfilter = async () => {
+      for (const sid of filtered) { try { await Dash.select(sid, null, [], { quiet: true }); } catch { /* a reader gone */ } }
+      filtered.clear();
+    };
+    async function filterTo(hit) {
+      if (!filters || !hit.source || hit.source.kind !== "layer" || hit.oid === undefined || hit.oid === null || !hit.idField) return false;
+      await unfilter();
+      const sid = X.searchFilterId(w.id, hit.source.use);
+      try { await Dash.select(sid, { where: `${hit.idField} = ${Number(hit.oid)}` }, [], { quiet: true }); filtered.add(sid); return true; }
+      catch { return false; }
+    }
     async function goTo(hit) {
+      const narrowed = await filterTo(hit);
+      if (!mapId) {
+        input.value = hit.name;
+        remember(hit.name);
+        says.textContent = narrowed ? t("Found: {0}. What reads {1} shows it alone; empty the field to show all.", `\u2068${hit.name}\u2069`, `\u2068${hit.layerName || ""}\u2069`)
+          : t("Found: {0}.", `\u2068${hit.name}\u2069`);
+        return;
+      }
       let geometry = hit.geometry;
       if (!geometry && hit.source && hit.source.kind === "geocoder") {
         const g = await geocoderOf();
@@ -6044,7 +6073,8 @@
       if (!ol.extent.isEmpty(extent)) pinLayer.getSource().addFeature(new ol.Feature(new ol.geom.Point(ol.extent.getCenter(extent))));
       input.value = hit.name;
       remember(hit.name);
-      says.textContent = t("Found: {0}.", `\u2068${hit.name}\u2069`);
+      says.textContent = narrowed ? t("Found: {0}. What reads {1} shows it alone; empty the field to show all.", `\u2068${hit.name}\u2069`, `\u2068${hit.layerName || ""}\u2069`)
+        : t("Found: {0}.", `\u2068${hit.name}\u2069`);
     }
     // Recent searches (`isShowRecentSearches`), this visit's, offered on an empty field.
     const recentKey = `graticula-xb-recent-${(state.item && state.item.id) || ""}-${w.id}`;
@@ -6087,7 +6117,7 @@
     input.addEventListener("input", () => {
       clearTimeout(wait);
       const typed = input.value.trim();
-      if (!typed) { close(); offerRecent(); return; }
+      if (!typed) { close(); offerRecent(); if (filtered.size) { unfilter(); says.textContent = t("All records are shown again."); } return; }
       if (typed.length < 2) { close(); return; }
       const mine = ++turn;
       wait = setTimeout(async () => {

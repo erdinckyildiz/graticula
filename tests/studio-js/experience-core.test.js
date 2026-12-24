@@ -2486,7 +2486,15 @@ test("a Search's own sources, hint and counts (§5.35 step 81)", () => {
   assert.equal(o.sources[0].countryCode, "TR,DE");
   assert.deepEqual(o.sources[1].fields.map(f => f.name), ["NAME"], "a field that is not a column name is left out");
   assert.deepEqual([o.hint, o.suggestions, o.results, o.recent, o.autoSelect, o.myLocation], ["Find a place", 4, 20, 3, true, true]);
-  assert.deepEqual(X.searchOptions({ config: {} }), { sources: [], hint: "", suggestions: 6, results: 6, recent: 0, autoSelect: false, myLocation: false });
+  assert.deepEqual(X.searchOptions({ config: {} }), { sources: [], hint: "", suggestions: 6, results: 6, recent: 0, autoSelect: false, myLocation: false, filtering: false });
+  assert.equal(X.searchOptions({ config: { enableFiltering: true } }).filtering, true);
+  // A Search that filters, and one with no map, give each layer they search a filter source (step 86).
+  const sm = { widgets: {
+    s1: { uri: "widgets/common/search/", useMapWidgetIds: [], config: { datasourceConfig: [{ searchServiceType: "FeatureService", useDataSource: { dataSourceId: "ds1" }, searchFields: [{ name: "NAME", type: "STRING" }] }] } },
+  }, dataSources: {} };
+  assert.equal(X.searchFilterId("s1", { dataSourceId: "ds1" }), "xbs:s1:ds1");
+  assert.ok(X.toDashboard(sm).panels.get("s1"), "a Search with no map is still drawn");
+  assert.equal(X.toDashboard(sm).panels.get("s1").mapId, null);
   assert.equal(X.searchOptions({ config: { datasourceConfig: [{ searchServiceType: "GeocodeService", countryCode: "x'); drop" }] } }).sources[0].countryCode, "");
 });
 

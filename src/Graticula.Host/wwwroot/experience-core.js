@@ -2874,13 +2874,19 @@
    * (`isShowRecentSearches`, `recentSearchesMaxNumber`), whether the first result is gone to at once
    * (`isAutoSelectFirstResult`) and whether the reader's location is offered (`isUseCurrentLoation`, spelled so).
    */
+  /** The filter source of a Search's layer, `xbs:<widget>:<data source>` (step 86). */
+  function searchFilterId(widgetId, use) { return `xbs:${widgetId}:${use && (use.mainDataSourceId || use.dataSourceId)}`; }
+
   function searchOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
     const count = (v, d) => { const n = Number(v); return Number.isInteger(n) && n >= 1 ? Math.min(n, 20) : d; };
     return { sources: searchSources(c.datasourceConfig), hint: typeof c.hint === "string" ? c.hint.trim() : "",
       suggestions: count(c.maxSuggestions, 6), results: count(c.resultMaxNumber, 6),
       recent: c.isShowRecentSearches === true ? count(c.recentSearchesMaxNumber, 5) : 0,
-      autoSelect: c.isAutoSelectFirstResult === true, myLocation: c.isUseCurrentLoation === true };
+      autoSelect: c.isAutoSelectFirstResult === true, myLocation: c.isUseCurrentLoation === true,
+      // A result of a layer filters what else reads that layer (`enableFiltering`, 24 of the 35; §5.35 step 86).
+      // INFERRED (wwwwwww): left unwritten it is off — a filter nobody asked for hides records.
+      filtering: c.enableFiltering === true };
   }
 
   /**
@@ -5058,6 +5064,8 @@
         || kind === "arcgis/basemap-gallery" || kind === "arcgis/coordinates" || kind === "arcgis/measurement") {
         const map = mapsOf(w)[0] || null;
         const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search", "basemap-gallery": "basemap", coordinates: "coordinates", measurement: "measure" }[kind.split("/")[1]];
+        // A Search with no map searches its layers alone, and its result filters what reads them (step 86).
+        if (!map && kind === "common/search" && searchOptions(w).sources.some(s => s.kind === "layer")) panels.set(id, { kind: "search", mapId: null });
         if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null,
           ...(kind === "arcgis/measurement" ? { measure: measureOptions(w) } : {}),
           ...(kind === "arcgis/basemap-gallery" ? { basemaps: basemapGalleryOptions(w) } : {}) });
@@ -5176,6 +5184,23 @@
         const targets = layerTargets(model, s.use);
         filters.set(s.id, { widgetId: id, targets });
         if (targets.length) widgets.push({ type: "xbFilter", id: s.id, name: typeof w.label === "string" ? w.label : "",
+          events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
+      }
+    }
+    // A Search whose results filter (`enableFiltering`), or that has no map to go to: one source a layer it searches,
+    // filtering what reads that layer to the result chosen (§5.35 step 86).
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || kindOf(w.uri) !== "common/search") continue;
+      const o = searchOptions(w);
+      if (!o.filtering && mapsOf(w).length) continue;
+      for (const s of o.sources) {
+        const ds = s.kind === "layer" && s.use && (s.use.mainDataSourceId || s.use.dataSourceId);
+        if (!ds) continue;
+        const sid = searchFilterId(id, s.use);
+        if (filters.has(sid)) continue;
+        const targets = layerTargets(model, s.use);
+        filters.set(sid, { widgetId: id, targets });
+        if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
       }
     }
@@ -6418,7 +6443,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, webSceneOf, toolboxOptions, flyOptions, TOOLBOX_TOOLS, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, searchFilterId, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, webSceneOf, toolboxOptions, flyOptions, TOOLBOX_TOOLS, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
