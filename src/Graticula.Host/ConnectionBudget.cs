@@ -318,7 +318,7 @@ internal sealed class ConnectionBudget : IDisposable
                 throw new ConnectionBudgetFullException(
                     $"Your organization already has {workerCap} database requests in flight on this server, which is "
                     + $"its share of the {_worker} the server runs at once, and {waiting - 1} more waiting. The share "
-                    + "keeps one organization from taking the whole server (ADR-204). Retry shortly.");
+                    + "keeps one organization from taking the whole server. Retry shortly.");
             }
 
             tookWorker = await workerShare.WaitAsync(_wait, cancellationToken).ConfigureAwait(false);
@@ -333,7 +333,7 @@ internal sealed class ConnectionBudget : IDisposable
             throw new ConnectionBudgetFullException(
                 $"Your organization already has {workerCap} database requests in flight on this server, which is its "
                 + $"share of the {_worker} the server runs at once, and waited {_wait.TotalSeconds:0.#} s for one to "
-                + "finish (ADR-204). Retry shortly.");
+                + "finish. Retry shortly.");
         }
 
         try
@@ -367,7 +367,7 @@ internal sealed class ConnectionBudget : IDisposable
                 throw new ConnectionBudgetFullException(
                     $"Your organization already has {cap} requests in flight against the datastore it shares with "
                     + $"the other organizations on this server, which is its share of {_perSource}, and {queued - 1} "
-                    + "more waiting. The share keeps one organization from taking the whole datastore (ADR-204). "
+                    + "more waiting. The share keeps one organization from taking the whole datastore. "
                     + "Retry shortly.");
             }
 
@@ -383,7 +383,7 @@ internal sealed class ConnectionBudget : IDisposable
             throw new ConnectionBudgetFullException(
                 $"Your organization already has {cap} requests in flight against the datastore it shares with the "
                 + $"other organizations on this server, which is its share of {_perSource}, and waited "
-                + $"{_wait.TotalSeconds:0.#} s for one to finish (ADR-204). Retry shortly.");
+                + $"{_wait.TotalSeconds:0.#} s for one to finish. Retry shortly.");
         }
 
         try

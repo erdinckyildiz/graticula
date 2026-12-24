@@ -383,7 +383,7 @@ internal static class PrintEndpoints
         if (!await Running.WaitAsync(ConnectionBudget.Default, cancellation).ConfigureAwait(false))
         {
             throw new ConnectionBudgetFullException(
-                $"This server already draws {Concurrency} prints at once, which is its bound (ADR-265 §5.8). Retry shortly.");
+                $"The server is already drawing {Concurrency} prints, the most it draws at once. Try again in a moment.");
         }
 
         try

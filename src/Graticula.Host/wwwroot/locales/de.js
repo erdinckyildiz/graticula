@@ -7941,6 +7941,7 @@
 "The second": "Der zweite",
 "The second axis, ADR-052 §3.6.": "Die zweite Achse, ADR-052 §3.6.",
 "The second scene could not be drawn.": "Die zweite Szene konnte nicht gezeichnet werden.",
+"The second view of the swipe": "Die zweite Ansicht des Wischens",
 "The second web map could not be drawn.": "Die zweite Webkarte konnte nicht gezeichnet werden.",
 "The secret is at most 256 characters.": "Das Geheimnis hat höchstens 256 Zeichen.",
 "The secret is sealed when it is saved and is never shown again, here or anywhere.": "Das Geheimnis wird beim Speichern versiegelt und nie wieder angezeigt, weder hier noch anderswo.",

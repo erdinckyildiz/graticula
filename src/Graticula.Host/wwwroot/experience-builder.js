@@ -2746,7 +2746,7 @@
       const scopes = { MY_CONTENT: "My content", MY_GROUP: "My groups", MY_ORGANIZATION: "My organization", PUBLIC: "Public" };
       const curated = listed.filter(x => x.type === "CURATED" && x.enabled !== false);
       body += `<fieldset class="xbWhen" aria-describedby="xbAdWaysHint"><legend>${h(t("Ways to add data"))}</legend>${Object.keys(ways).map(k =>
-          `<label class="xbCheck"><input type="checkbox" data-add-way="${k}"${o[k] || (k === "search" && c.disableAddBySearch !== true) ? " checked" : ""}> ${h(t(ways[k]))}</label>`).join("")}<p class="xbHint" id="xbAdWaysHint">${h(t("At least one way stays offered."))}</p></fieldset>`
+          `<label class="xbCheck"><input type="checkbox" data-add-way="${k}" aria-describedby="xbAdWaysHint"${o[k] || (k === "search" && c.disableAddBySearch !== true) ? " checked" : ""}> ${h(t(ways[k]))}</label>`).join("")}<p class="xbHint" id="xbAdWaysHint">${h(t("At least one way stays offered."))}</p></fieldset>`
         + `<fieldset class="xbWhen" id="xbAdScopes" aria-describedby="xbAdScopesHint"${c.disableAddBySearch === true ? " disabled" : ""}><legend>${h(t("Search in"))}</legend>${Object.keys(scopes).map(k =>
           `<label class="xbCheck"><input type="checkbox" data-add-scope="${k}"${scopeOn(k) ? " checked" : ""}> ${h(t(scopes[k]))}</label>`).join("")}${curated.map(x =>
           `<p class="xbHint" data-add-curated><span translate="no" dir="auto">${h(x.customLabel || t("Curated"))}</span> — ${h(t("a curated search, kept as it came"))}</p>`).join("")}<p class="xbHint" id="xbAdScopesHint">${h(curated.length ? t("My content, My groups and My organization need the reader to be signed in.") : t("At least one stays offered. My content, My groups and My organization need the reader to be signed in."))}</p></fieldset>`
@@ -2907,7 +2907,7 @@
         // Each tool's own settings are shown while the tool is on (ux round 89, D3); the last tool on stays on, and says so (D1).
         const needs = ids => ids.some(on) ? "" : " hidden";
         body += `<fieldset class="xbWhen" aria-describedby="xbTbToolsHint xb3dHint"><legend>${h(t("Tools"))}</legend>${X.TOOLBOX_TOOLS.map(id =>
-            `<label class="xbCheck"><input type="checkbox" data-tb-tool="${id}"${on(id) ? " checked" : ""}> ${h(t(NAMES[id]))}</label>`).join("")}
+            `<label class="xbCheck"><input type="checkbox" data-tb-tool="${id}" aria-describedby="xbTbToolsHint"${on(id) ? " checked" : ""}> ${h(t(NAMES[id]))}</label>`).join("")}
             <p class="xbHint" id="xbTbToolsHint">${h(t("At least one tool stays on: the last one on cannot be turned off."))}</p></fieldset>`
           + field("xbSetTbOpen", "Open when the page opens", `<select id="xbSetTbOpen">${options([["", t("None")], ...X.TOOLBOX_TOOLS.filter(on).map(id => [id, t(NAMES[id])])], opens)}</select>`)
           + field("xbSetTbDir", "Tools laid out", `<select id="xbSetTbDir">${options([["horizontal", t("Across")], ["vertical", t("Up and down")]], a.direction === "vertical" ? "vertical" : "horizontal")}</select>`)
@@ -2922,8 +2922,8 @@
         const item = name => items.find(x => x.name === name) || {};
         const used = name => !items.length || (items.some(x => x.name === name) && item(name).isInUse !== false);
         body += `<fieldset class="xbWhen" aria-describedby="xbFlyWaysHint xb3dHint"><legend>${h(t("Ways of flying"))}</legend>`
-          + `<label class="xbCheck"><input type="checkbox" data-fly-way="ROTATE"${used("ROTATE") ? " checked" : ""}> ${h(t("Rotate"))}</label>`
-          + `<label class="xbCheck"><input type="checkbox" data-fly-way="PATH"${used("PATH") ? " checked" : ""}> ${h(t("Fly a path"))}</label>`
+          + `<label class="xbCheck"><input type="checkbox" data-fly-way="ROTATE" aria-describedby="xbFlyWaysHint"${used("ROTATE") ? " checked" : ""}> ${h(t("Rotate"))}</label>`
+          + `<label class="xbCheck"><input type="checkbox" data-fly-way="PATH" aria-describedby="xbFlyWaysHint"${used("PATH") ? " checked" : ""}> ${h(t("Fly a path"))}</label>`
           + `<p class="xbHint" id="xbFlyWaysHint">${h(t("At least one way stays on: the last one on cannot be turned off."))}</p></fieldset>`
           + `<p class="xbHint" id="xb3dHint">${h(t("The fly controller works on a 3D scene. Over a web map, the widget says so."))}</p>`
           + `<label class="xbCheck"><input id="xbSetFlyCw" type="checkbox"${item("ROTATE").direction === "CW" ? " checked" : ""}> ${h(t("Rotate clockwise"))}</label>`
@@ -2940,9 +2940,9 @@
           + `<p class="xbHint" id="xbBeFilterHint">${h(t("Tables, lists and charts that read the building's layers then show the chosen level and phase only."))}</p>`
           + `<p class="xbHint" id="xb3dHint">${h(t("The building explorer works on a 3D scene with a building layer. Over a web map, the widget says so."))}</p>`
           + (ds ? `<fieldset class="xbWhen" aria-describedby="xbBePartsHint"><legend>${h(t("Shown in the explorer"))}</legend>`
-            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableLevel"${ms.enableLevel !== false ? " checked" : ""}> ${h(t("Levels"))}</label>`
-            + `<label class="xbCheck"><input type="checkbox" data-be-part="enablePhase"${ms.enablePhase !== false ? " checked" : ""}> ${h(t("Phases"))}</label>`
-            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableCtegories"${(ms.enableCategories ?? ms.enableCtegories) !== false ? " checked" : ""}> ${h(t("Categories"))}</label>`
+            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableLevel" aria-describedby="xbBePartsHint"${ms.enableLevel !== false ? " checked" : ""}> ${h(t("Levels"))}</label>`
+            + `<label class="xbCheck"><input type="checkbox" data-be-part="enablePhase" aria-describedby="xbBePartsHint"${ms.enablePhase !== false ? " checked" : ""}> ${h(t("Phases"))}</label>`
+            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableCtegories" aria-describedby="xbBePartsHint"${(ms.enableCategories ?? ms.enableCtegories) !== false ? " checked" : ""}> ${h(t("Categories"))}</label>`
             + `<p class="xbHint" id="xbBePartsHint">${h(t("At least one part stays shown: the last one shown cannot be hidden."))}</p></fieldset>`
             : `<p class="xbHint">${h(t("Choose a map that shows a web scene to choose what the explorer shows."))}</p>`);
       }
@@ -3671,12 +3671,16 @@
     $("xbSetIcePer")?.addEventListener("change", e => {
       const el = e.currentTarget;
       before();
+      const typedText = String(el.value).trim();
       const typed = Number(el.value), n = Math.round(typed);
       const kept = Math.max(1, Math.min(200, Number.isFinite(n) ? n : 60));
       w.config.maxImageItemCountPerPage = kept;
-      changed(String(kept) === String(el.value).trim() ? "" : kept === 200 ? "Images per page set to 200, the most allowed."
+      // The field shows the number kept, not the one typed: the sentence said it changed (ux round 90, A6).
+      el.value = String(kept);
+      changed(String(kept) === typedText ? "" : kept === 200 ? "Images per page set to 200, the most allowed."
         : kept === 1 ? "Images per page set to 1, the fewest allowed." : "Images per page set to a whole number.");
-      $("xbSetIcePer")?.focus();
+      const per = $("xbSetIcePer");
+      if (per) { per.value = String(kept); per.focus(); }
     });
     on("xbSetLcAcc", "change", el => { w.config.highlightInfo = { ...(isObject(w.config.highlightInfo) ? w.config.highlightInfo : {}), showLocationAccuracy: el.checked }; });
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });

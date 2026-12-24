@@ -19,6 +19,9 @@
   const tw = s => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(String(s)) : String(s));
   // A sentence translated now, filled: for one said after another, where the page would match the two as one.
   const tn = (s, ...a) => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(String(s), ...a.map(String)) : t(s, ...a));
+  // Brought into view now, and again once the page has translated what changed above it: a translated sentence is
+  // longer than the English one and pushes the control down (ux round 90, B3, measured in tr and ar).
+  const inView = el => { el.scrollIntoView({ block: "nearest" }); setTimeout(() => el.isConnected && el.scrollIntoView({ block: "nearest" }), 150); };
   const QUERY = new URLSearchParams(location.search);
   const ITEM_ID = (QUERY.get("id") || "").trim();
   const WANT_DRAFT = QUERY.get("draft") === "true";
@@ -1430,7 +1433,7 @@
       pinButton.setAttribute("aria-pressed", "true");
       // The focus comes back to the button once the point is placed, as Query's drawing gives it back to Draw: left on
       // the scene, the next Tab went out of the widget (ux round 89, B6).
-      pinning = view.on("click", e => { e.stopPropagation(); if (e.mapPoint) { place(e.mapPoint); pinButton.focus({ preventScroll: true }); } });
+      pinning = view.on("click", e => { e.stopPropagation(); if (e.mapPoint) { place(e.mapPoint); pinButton.focus({ preventScroll: true }); inView(pinButton); } });
       said.textContent = t("Click the scene to place a point.");
     });
     own.querySelector('[data-co="copy"]').addEventListener("click", async () => {
@@ -3352,7 +3355,7 @@
       if (pinButton.getAttribute("aria-pressed") === "true") { release(false); return; }
       pinButton.setAttribute("aria-pressed", "true");
       // A click gives the focus back to the button, as on a scene (B6); Enter on the map keeps it there, to move on.
-      pinning = e => { place(e.coordinate); pinButton.focus({ preventScroll: true }); };
+      pinning = e => { place(e.coordinate); pinButton.focus({ preventScroll: true }); inView(pinButton); };
       ctx.claimed = true;
       ctx.map.on("singleclick", pinning);
       ctx.map.getTargetElement().style.cursor = "crosshair";
@@ -4181,7 +4184,7 @@
           shape = g;
           c.xbQShape.getSource().clear();
           c.xbQShape.getSource().addFeature(new ol.Feature(g));
-          setTimeout(() => { stopDraw(); b.focus({ preventScroll: true }); }, 0);
+          setTimeout(() => { stopDraw(); b.focus({ preventScroll: true }); inView(b); }, 0);
           shapeSays.textContent = t("A shape is drawn. Apply to search inside it.");
           showBuffer();
         };
@@ -5038,8 +5041,8 @@
         list.hidden = false;
         wrap.querySelector(".xbPHead").hidden = false;
         wrap.querySelector(".xbPClear").hidden = false;
-        says.textContent = (name ? t("“{0}” is printed. It is the first in Printed files.", name) : t("The print is ready: it is the first in Printed files."))
-          + (left.length ? " " + t("Some layers are not in it: the note under the file says which.") : "");
+        says.textContent = (name ? tn("“{0}” is printed. It is the first in Printed files.", name) : tw("The print is ready: it is the first in Printed files."))
+          + (left.length ? " " + tw("Some layers are not in it: the note under the file says which.") : "");
       } catch (err) {
         says.textContent = t("Could not print: {0}", failure(err));
       } finally {
@@ -6772,6 +6775,10 @@
         top = new SceneView({ container: host, map, camera: view.camera.clone(), popupEnabled: false });
         top.ui.components = [];
         await top.when();
+        // Named, though hidden from a screen reader with its host: an application role with no name is a fault in
+        // itself wherever it is read (ux round 90, A3).
+        const topSurface = host.querySelector(".esri-view-surface");
+        if (topSurface) topSurface.setAttribute("aria-label", t("The second view of the swipe"));
         sceneTops.set(mapId, top);
         for (const el of host.querySelectorAll("[tabindex], canvas, button, a, input")) el.setAttribute("tabindex", "-1");
       } catch (e) {
@@ -6836,6 +6843,19 @@
       range.setAttribute("aria-valuetext", o.vertical ? t("Divider at {0} of the map, from the bottom", pct(100 - at)) : t("Divider at {0} of the map, from the left", pct(at)));
       range.disabled = !active;
       on.setAttribute("aria-pressed", String(active));
+      // Each view's credits at its own end of the bar, so that each side shows its own: the second view's bar covered
+      // the first's words where the two met (ux round 90, A2). Across a horizontal divider both bars are whole.
+      const credits = (v, atEnd) => {
+        const a = v.container.querySelector(".esri-attribution");
+        if (!a) return;
+        a.style.flexDirection = atEnd ? "row-reverse" : "";
+        const words = a.querySelector(".esri-attribution__sources");
+        if (words) words.style.textAlign = atEnd ? "end" : "";
+      };
+      const rtl = getComputedStyle(stage).direction === "rtl";
+      const topLeads = !drawnFirst;
+      credits(view, active && !o.vertical && (topLeads !== rtl));
+      credits(top, active && !o.vertical && (topLeads === rtl));
     };
     place();
     if (o.vertical) range.setAttribute("aria-orientation", "vertical");

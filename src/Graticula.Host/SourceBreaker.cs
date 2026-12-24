@@ -190,6 +190,17 @@ internal sealed class SourceBreaker : Graticula.Platform.Catalog.IStoreHealth
         return true;
     }
 
+    /// <summary>Whether a source has failed and not yet been heard to answer.</summary>
+    /// <param name="source">The source key.</param>
+    /// <returns>Whether the source is tripped, inside its cooling window or past it.</returns>
+    /// <remarks>
+    /// <b>Not <see cref="IsOpen"/>, which hands out the probe.</b> This only reads: a caller that
+    /// has the probe asks it to learn whether the probe must really go to the source — D-657,
+    /// where every probe was spent on an anonymous request answered from memory, the breaker
+    /// never heard the store answer, and every signed-in caller was anonymous until a restart.
+    /// </remarks>
+    public bool IsTripped(string source) => !_tripped.IsEmpty && _tripped.ContainsKey(source);
+
     /// <summary>Records that a source answered.</summary>
     /// <param name="source">The source key.</param>
     /// <remarks>

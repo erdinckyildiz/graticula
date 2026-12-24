@@ -163,7 +163,7 @@ internal sealed class StoreGate : IDisposable
                     + (ahead >= _ceiling
                         ? $"waiting, which is the {_ceiling} it will queue at most. "
                         : $"waiting, past the {_depth} it queues once its queue has stopped draining. ")
-                    + "You are told now rather than after a wait that would not have helped (ADR-046). Retry shortly.");
+                    + "You are told now rather than after a wait that would not have helped. Retry shortly.");
             }
         }
         while (Interlocked.CompareExchange(ref _waiting, ahead + 1, ahead) != ahead);
@@ -184,7 +184,7 @@ internal sealed class StoreGate : IDisposable
             Interlocked.Increment(ref _refused);
             throw new ConnectionBudgetFullException(
                 $"This server already has {_permitCount} requests reading its platform store and waited "
-                + $"{_wait.TotalSeconds:0.#} s for one to finish (ADR-046). Retry shortly.");
+                + $"{_wait.TotalSeconds:0.#} s for one to finish. Retry shortly.");
         }
 
         Granted(arrived);

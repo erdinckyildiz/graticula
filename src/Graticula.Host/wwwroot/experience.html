@@ -379,7 +379,7 @@
   .xbQRelRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .xbQRelRow input { inline-size: 7em; }
   /* A radio or a box keeps its own size: the fields' 34px height made a radio's focus ring a 16×34 oval (ux round 89, B16). */
-  .xbQuery :is(input[type=radio], input[type=checkbox]) { min-height: 0; inline-size: auto; }
+  .xbQuery :is(input[type=radio], input[type=checkbox]) { min-height: 0; inline-size: 16px; block-size: 16px; margin: 0; }
   .xbQChecks { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
   .xbQChecks label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
   .xbQActions { display: flex; gap: 8px; }
@@ -1626,7 +1626,13 @@
   .xbCoordsActs { display: inline-flex; gap: 6px; }
   .xbCoordsActs button { font: inherit; font-size: 0.86em; min-height: 28px; padding: 2px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbCoordsActs button[aria-pressed=true] { background: var(--primary); color: var(--light); border-color: var(--primary); }
-  @media (pointer: coarse) { .xbCoordsActs button { min-height: 44px; } }
+  /* At a phone's width too: 28 to 34px there before (ux round 90, B4). The scene's measuring buttons, Query's own and a
+     table's row numbers with them; focus brought back to a button also brings it into view (B3). */
+  @media (pointer: coarse), (max-width: 599px) {
+    .xbCoordsActs button, .xbSceneMeasure button, .xbQTools button, .xbQActions button, .xbQuery .xbQShape button { min-height: 44px; }
+    .xbWidget .dbTable button.pickrow { min-width: 44px; }
+    .xbWidget .esri-elevation-profile calcite-button, .xbWidget .esri-elevation-profile calcite-action { min-height: 44px; min-width: 44px; }
+  }
   .xbCoordsSays { flex-basis: 100%; font-size: 0.86em; color: var(--muted, #5b6472); }
   .xbCoordsSays:empty { flex-basis: 0; width: 0; overflow: hidden; }
   .xbPanel { width: 100%; height: 100%; overflow: auto; background: var(--surface, #fff); padding: 8px; box-sizing: border-box; }
@@ -1654,6 +1660,8 @@
   /* A part whose layout is missing (B17): not a screen of blank page on a phone. */
   #xbApp.stacked .xbCell:has(> .xbNoLayout:not(:has(.xbBox))), #xbApp.stacked .xbNoLayout:not(:has(.xbBox)) { display: none; }
   #xbApp.stacked .xbNoLayout:has(.xbBox) { height: auto !important; min-height: 0 !important; }
+  /* Its cell too, which the stacked page gives a screen's height (ux round 90, B1). */
+  #xbApp.stacked .xbCell:has(> .xbNoLayout) { height: auto !important; min-height: 0 !important; }
   .xbBoxRoad { font-size: 12px; color: var(--primary-700, var(--primary)); }
   /* A short box keeps its name and its link, each on a line, and says its sentence to a screen reader only: the link
      was hidden with the sentence, and the keyboard never reached it (ux round 89, B14). Too short for two lines, the

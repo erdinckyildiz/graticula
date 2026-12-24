@@ -7941,6 +7941,7 @@
 "The second": "दूसरा",
 "The second axis, ADR-052 §3.6.": "दूसरी अक्ष, ADR-052 §3.6.",
 "The second scene could not be drawn.": "दूसरा दृश्य नहीं बनाया जा सका।",
+"The second view of the swipe": "स्वाइप का दूसरा दृश्य",
 "The second web map could not be drawn.": "दूसरा वेब मानचित्र नहीं बन सका।",
 "The secret is at most 256 characters.": "सीक्रेट अधिकतम 256 वर्णों का हो सकता है।",
 "The secret is sealed when it is saved and is never shown again, here or anywhere.": "सीक्रेट सहेजते समय सील किया जाता है और फिर कभी नहीं दिखाया जाता, न यहाँ न कहीं और।",

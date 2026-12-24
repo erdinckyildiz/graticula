@@ -2603,6 +2603,40 @@ read in §4, and grows as each widget is built.
     buttons are 44 pixels at a phone's width (C6). Because majors were found, round 90 reviews these
     fixes.
 
+    **ux round 90, 2026-12-24 — round 89's fixes reviewed by two reviewers.** Reviewer B confirmed fixed fourteen
+    of round 89's findings (B1 to B9 at desktop width, B11, B12, B14, B15, A9) and reported one major and three
+    minors. The major: on a phone, the cell around a part whose layout is missing kept a full screen's height,
+    844 pixels, with a short sentence at its top (B1); the cell is the sentence's direct parent and carried an
+    inline height, so it now folds to its content when the page is stacked — measured 35 pixels in en, tr and ar.
+    The minors: radio buttons were drawn as ovals (B2), now 16 by 16; on a phone, focus returned to *Place a point*
+    and to a query's draw button below the screen's edge (B3), now brought into view, and again once the page has
+    translated the sentence above it, since in Turkish and Arabic that sentence is longer and pushed the button
+    21 pixels out — measured at the edge, 800 to 844, in all three; four groups of controls were under 44 pixels at
+    390 (B4), now none. Reviewer A confirmed A1 to A4 and A6/A7 of round 89, C1, C3, C4, C7, D1, D4, D8 and D10,
+    and reported four majors and six minors over two passes. The second pass was measured after a restart,
+    because during the first one the fixture stopped answering signed-in callers; that is recorded below.
+    *A print's status was English with one word translated in Turkish and Arabic* (A5): the two sentences were
+    joined into one text before the page could match either, so the page matched a single word; each is now
+    translated before they are joined. *Images per page announced 200 but the field kept 999* (A6): the field now
+    shows the number kept. *Three "at least one stays on" hints were not tied to their checkboxes* (A7: the 3D
+    toolbox, the fly controller, the building explorer — and Add data's ways, which had the same shape): each
+    checkbox now names its hint. *The building explorer's filter said "kat" where its hint and section say "düzey"*
+    (A8): one word now. *The print-limit refusal cited an ADR* (A9): it now says the server is already drawing its
+    most prints at once; the five other refusals of the same kind (ADR-204's shares and the platform store's
+    gate) carried the same reference and lost it with this one. In Arabic, *Found: {0}.* now reads as the other
+    two sentences that begin the same way (A10). The scene's credits overlapped while swiping (round 90 A2): each
+    view's credits now sit at their own end, measured apart in en, tr and ar at 1280; the swipe's second view is
+    named (A3). Not changed, and why: *the swipe's Layers list names the wrong sides* (A1) — measured, the view
+    clipped to the left is the web map and its credits are the left ones, which the list says; the left side was
+    grey while its tiles loaded and drew at 390. *The print preview shows a white panel* (A4) is this fixture's
+    layout, which puts a Search over the map, not something the preview adds. The Arabic weather word for snow
+    cover is not this page's: no locale here carries it, so it comes from the SDK's widget (A10). The Search's label and its button read alike in Arabic because they read
+    alike in English: the label is the part's own name, which defaults to *Search* (A10). The outage: after
+    Npgsql timed out for a while, every signed-in request was refused until the server restarted. The cause was a
+    breaker probe spent on the anonymous caller's held grants, which never read the store; it is repaired and
+    tested, and recorded as D-657, closed. Round 91 reviews the fixes to
+    this round's majors only: B1, A5 and A6; A1 and A4 were measured and judged rather than changed.
+
     **Step 97, built 2026-12-24 — the explorer's image type filter and list settings; the builder offers both
     imagery widgets.** Counted: of the corpus's three Image Collection Explorers, all three have list settings on and
     one has the image type filter. ArcGIS's help describes the filter as one choice, *Include overviews*, and list
