@@ -508,6 +508,7 @@
   .xbSearchList li[aria-selected="true"] span.xbSearchFrom { color: inherit; }
   .xbSearchSays { margin: 0 8px; }
   .xbSearchResults { list-style: none; margin: 4px 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbSearchResults { background: var(--light); border: 1px solid var(--light-500); border-radius: 4px; padding: 4px; box-shadow: 0 4px 12px rgba(16,24,38,.15); box-sizing: border-box; }
   .xbSearchResults button { width: 100%; text-align: start; }
   .xbSearch :is(button, input, select):focus-visible, .xbSearchResults button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   @media (pointer: coarse), (max-width: 599px) { .xbSearch button, .xbSearch input, .xbSearch select, .xbSearchResults button, .xbSearchList li { min-height: 44px; } }
@@ -882,6 +883,17 @@
   .xbGridGrow svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   @media (pointer: coarse), (max-width: 599px) { .xbGridGrow { inline-size: 44px; block-size: 44px; } }
   @media (forced-colors: active) { .xbGridGrow { border-color: ButtonText; } }
+  /* The expand button keeps off the part's Actions button and a map's zoom, which sits at the left in both directions
+     (ux round 91, B5); a phone stacks the grid, where filling it means nothing, so there is no button (B6). */
+  .xbGridGrows:has(> .xbWidget > .xbDaButton) > .xbGridGrow { inset-inline-end: 40px; }
+  .xbGridLeaf:has(> .xbWidget[data-kind="arcgis/arcgis-map"]) > .xbGridGrow { inset-inline-end: auto; inset-inline-start: auto; right: 4px; }
+  .xbGridLeaf:has(> .xbWidget[data-kind="arcgis/arcgis-map"] > .xbDaButton) > .xbGridGrow { right: 40px; }
+  .xbWidget[data-kind="arcgis/arcgis-map"] > .xbDaButton { inset-inline-end: auto; inset-inline-start: auto; right: 4px; }
+  @media (pointer: coarse) {
+    .xbGridGrows:has(> .xbWidget > .xbDaButton) > .xbGridGrow { inset-inline-end: 52px; }
+    .xbGridLeaf:has(> .xbWidget[data-kind="arcgis/arcgis-map"] > .xbDaButton) > .xbGridGrow { right: 52px; }
+  }
+  @media (max-width: 599px) { .xbGridGrow { display: none; } }
   .xbGridTabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .xbTabList { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--light-500); flex: 0 0 auto; }
   .xbTab { font: inherit; font-size: .875rem; padding: 8px 14px; min-height: 36px; border: 0; background: none; color: var(--dark-700);
@@ -946,7 +958,8 @@
   .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 32px; padding-inline-end: 40px; box-sizing: border-box; }
   .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 36px; }
   .xbWidget:has(> .xbDaButton) .dbFilterNote { padding-inline-end: 40px; }
-  .xbWidget:has(> .xbDaButton) .dbChart { padding-block-start: 36px; box-sizing: border-box; }   /* the button stays off the plot (ux review 30, A5) */
+  .xbWidget:has(> .xbDaButton) .dbChart { padding-block-start: 36px; box-sizing: border-box; }
+  .xbWidget:has(> .xbDaButton) .dbBody { --dbReserveTop: 36px; }   /* the button stays off the plot (ux review 30, A5) */
   @media (pointer: coarse) { .xbWidget:has(> .xbDaButton) .dbChart { padding-block-start: 48px; } }
   @media (pointer: coarse) { .xbWidget:has(> .xbDaButton) .dbFilterNote { padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 44px; padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 48px; } }
   .xbDaButton:hover, .xbDaButton[aria-expanded="true"] { background: var(--light-300, #eee); }
@@ -1652,7 +1665,7 @@
   .xbCoordsActs { display: inline-flex; gap: 6px; }
   .xbCoordsActs button { font: inherit; font-size: 0.86em; min-height: 28px; padding: 2px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbCoordsActs button[aria-pressed=true] { background: var(--primary); color: var(--light); border-color: var(--primary); }
-  /* At a phone's width too: 28 to 34px there before (ux round 90, B4). The scene's measuring buttons, Query's own and a
+  /* At a phone's width too: 28 to 34px there before (ux round 91, B4). The scene's measuring buttons, Query's own and a
      table's row numbers with them; focus brought back to a button also brings it into view (B3). */
   @media (pointer: coarse), (max-width: 599px) {
     .xbCoordsActs button, .xbSceneMeasure button, .xbQTools button, .xbQActions button, .xbQuery .xbQShape button { min-height: 44px; }
@@ -1686,7 +1699,7 @@
   /* A part whose layout is missing (B17): not a screen of blank page on a phone. */
   #xbApp.stacked .xbCell:has(> .xbNoLayout:not(:has(.xbBox))), #xbApp.stacked .xbNoLayout:not(:has(.xbBox)) { display: none; }
   #xbApp.stacked .xbNoLayout:has(.xbBox) { height: auto !important; min-height: 0 !important; }
-  /* Its cell too, which the stacked page gives a screen's height (ux round 90, B1). */
+  /* Its cell too, which the stacked page gives a screen's height (ux round 91, B1). */
   #xbApp.stacked .xbCell:has(> .xbNoLayout) { height: auto !important; min-height: 0 !important; }
   .xbBoxRoad { font-size: 12px; color: var(--primary-700, var(--primary)); }
   /* A short box keeps its name and its link, each on a line, and says its sentence to a screen reader only: the link

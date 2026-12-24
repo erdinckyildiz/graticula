@@ -2860,7 +2860,8 @@ read in §4, and grows as each widget is built.
     or several, joined by *All of these* or *Any of these*; a condition with no field or no value is left out until it
     has both, and says so. A Query's builder sets the order of the results, the area it may search in — anywhere, the
     map's current area, or a shape drawn (at least one shape stays offered) — with a distance round the shape in
-    metres or kilometres, and a filter by another layer's selection. Directions' builder chooses the geocoder and the
+    metres or kilometres, and a filter by what is selected in other layers — whose control was missing until ux round 91
+    asked where it was, and is now built (below). Directions' builder chooses the geocoder and the
     layers stops are looked up in, the hint, the suggestions, the reader's location, and the stops it opens with, as
     latitude and longitude with a name; a value that cannot be read is refused and the stop kept as it was. Print's
     builder sets the mode, the preview, and the template options step 12 reads: author, copyright, legend, scale bar
@@ -2890,7 +2891,40 @@ read in §4, and grows as each widget is built.
     falls back to the first. Check `exb_out103_check.py`, en, tr and ar: a chart's rows counted, summed and listed by a
     Text widget and a table, a MapCentric Search suggesting from its map's layer and its chosen result read by a Text
     widget, My Location's toolbar, and `/rest/references` — whose area is null on the local PostGIS, which has no
-    `postgis_srs()`, as the admin screen's is there.
+    `postgis_srs()`, as the admin screen's is there; on the development server 32636 answers 30° to 36° east, 0° to
+    84° north, 2154 France's, and 999999 none.
+
+    **ux round 91, 2026-12-24 — steps 99 to 103 reviewed by two reviewers.** Reviewer B read the page and found one
+    critical, five majors and six minors. *A Search's suggestions were clipped by its own widget* (B1, critical): the
+    list now floats over the page under the field, follows it on scroll and resize, and closes on a click outside;
+    measured in en and ar, the point at the first suggestion's centre is the suggestion. *Emptying a Search left its
+    output holding the old result* (B2): emptying the field or searching for nothing now offers an empty output, and a
+    Text reading it says *Nothing found* again — measured. *A chart under the Actions button lost its axis* (B3): the
+    plot's height now leaves the button's room. *Authors' names were offered to the browser's translator* (B4): a
+    widget's frame is named by a hidden span marked `translate="no"`, and so is a table's caption. *The grid's expand
+    button sat on the part's Actions button and on a map's zoom* (B5): it moves beside the Actions button, and on a
+    map it and the map's Actions button keep to the physical right, since the map's zoom is on the left in both
+    directions. *On a phone the grid is stacked, and expanding a part drew it at no height* (B6): a stacked grid
+    offers no expand button. Reviewer B judged the window's screen-side entrances right in Arabic: a wipe with no side
+    mirrors, one that names a side does not. Its minors B7 to B12 are not done; among them, the table's own buttons
+    under 44 pixels on a phone (B10), and a profile's output in metres beside a widget set to another unit (B11), which
+    is INFERRED (iiiiiiii)'s choice seen from the page.
+    Reviewer A read the builder and found one critical, four majors and nine minors. *A window's "Comes in from" and
+    "Pace" were text inside another control's label* (A1, critical): a parenthesis was misplaced; they are controls
+    now. *A filter's condition rows overflowed the settings panel* (A2): the set and its selects may now shrink.
+    *Adding or removing a condition threw away the rows not yet complete* (A3): those rows are kept by their place
+    across the redraw, still marked as left out. *Directions' refusal of a stop was a passing announcement* (A4): it
+    now sits under its field, tied to it, with the reader's text isolated so an Arabic sentence keeps its order, and a
+    good value takes it away and says the stop was set — measured in en, tr and ar (`exb_r90_dir_check.py`). *On a
+    phone the builder's checkboxes, buttons and fields were under 44 pixels* (A5): they are 44 now. Reviewer A also
+    asked where the builder sets the filter by what is selected in other layers that step 102 said it set; it did
+    not. A query now lists every other layer of its map, ticks those it names, and writes each as Portal's builder
+    does (`<data source>-selection`, format §2), with a distance around the selection; the list is drawn again when
+    the query's layer changes, so a query is never limited by its own layer. Measuring it found a fault of the same
+    kind: writing the query's condition replaced the selection with the new item's empty list, so a layer ticked
+    before the field was chosen was lost; it is kept now. Check `exb_query_build_check.py`, en, tr and ar, 24 passes.
+    Its minors A6 to A14 are not done; among them, two fields labelled *Its name* (A7) and a zero that means every
+    record without saying so (A11). Print's builder offers no map size.
 
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override

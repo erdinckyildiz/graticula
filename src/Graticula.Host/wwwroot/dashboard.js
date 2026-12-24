@@ -915,7 +915,7 @@
       if (small && !note) {
         note = document.createElement("p");
         note.className = "dbTooSmallNote";
-        note.textContent = `${f.getAttribute("aria-label") || "Widget"} — Too small to draw`;
+        note.textContent = `${f.getAttribute("aria-label") || ((f.querySelector("[id^=dbname-]") || {}).textContent) || "Widget"} — Too small to draw`;
         note.title = note.textContent;
         f.appendChild(note);
       }
@@ -931,9 +931,14 @@
     const captionId = `dbcap-${widget.id}`;
     const caption = widget.caption ? D.sanitizeHtml(widget.caption) : "";
     const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
-    f.setAttribute("aria-label", label);
+    // The author's name for a widget is theirs and not the page's to translate: as an `aria-label` the page's dictionary
+    // read "Chart rows" word by word and an Arabic table with two rows was named "No rows" (ux round 91, B4). It is
+    // named by a hidden span the dictionary leaves alone; a name the page gave (its type) is still the page's.
+    const own = !!(D.stripTags(widget.caption) || widget.name);
+    const nameId = `dbname-${String(widget.id).replace(/[^A-Za-z0-9_-]/g, "")}`;
+    if (own) f.setAttribute("aria-labelledby", nameId); else f.setAttribute("aria-label", label);
     f.setAttribute("aria-busy", "true");
-    f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}" translate="no">${caption}</div>` : ""}
+    f.innerHTML = `${own ? `<span class="vh" id="${h(nameId)}" translate="no">${h(label)}</span>` : ""}${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}" translate="no">${caption}</div>` : ""}
       <p class="dbFilterNote" hidden></p>
       <div class="dbBody"><p class="dbState">Loading…</p></div>
       ${widget.description && !inHeader ? `<div class="dbDescription" translate="no">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
@@ -1673,7 +1678,14 @@
   /** Watches a chart's box and redraws it at its own size. */
   function sized(body, draw) {
     // A box too small to draw in is the frame's too-small rule's to name (tooSmall, above).
-    const run = () => { const r = body.getBoundingClientRect(); if (r.width > 20 && r.height > 20) draw(r.width, r.height); };
+    // A page that keeps room at the chart's top (an experience's Actions button, `--dbReserveTop`) takes it off the
+    // height drawn in: the plot was drawn the body's full height under 36 pixels of padding, and its axis fell off the
+    // frame (ux round 91, B3).
+    const run = () => {
+      const r = body.getBoundingClientRect();
+      const reserve = parseFloat(getComputedStyle(body).getPropertyValue("--dbReserveTop")) || 0;
+      if (r.width > 20 && r.height - reserve > 20) draw(r.width, r.height - reserve);
+    };
     run();
     if (body._dbObserver) body._dbObserver.disconnect();
     const o = new ResizeObserver(() => run());
@@ -2090,7 +2102,7 @@
     const count = result.rows.length;
     // The count above the table, where it is seen without scrolling (second design review).
     fill(body, `<p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}<span class="dbWideHint" hidden> · scroll sideways for all ${columns.length} columns</span></p>
-      <table class="dbTable"><caption class="vh"><span>${h(D.stripTags(widget.caption) || widget.name || "Table")}</span>${pickable ? `<span>. </span><span>${h("The button in a row's first cell selects the row.")}</span>` : ""}</caption>
+      <table class="dbTable"><caption class="vh"><span${D.stripTags(widget.caption) || widget.name ? ' translate="no"' : ""}>${h(D.stripTags(widget.caption) || widget.name || "Table")}</span>${pickable ? `<span>. </span><span>${h("The button in a row's first cell selects the row.")}</span>` : ""}</caption>
       <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`);
     // D-509: a table wider than its widget says so, beside the count, while it is (a phone's 390 px among them).
     if (!held.wideWatched) { wideWatch.observe(body); held.wideWatched = true; }

@@ -90,6 +90,14 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 .xbTile:hover { border-color: var(--accent); background: var(--accent-soft); }
 .xbTile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .xbFilterSet { margin: 0 0 12px; padding: 8px 10px 10px; border: 1px solid var(--rule-strong); border-radius: 4px; }
+/* A fieldset takes its widest content's width unless told not to: a layer's long name pushed every control past the
+   panel's edge (ux round 91, A2). */
+.xbFilterSet { min-width: 0; }
+.xbField select { min-width: 0; max-width: 100%; }
+@media (pointer: coarse), (max-width: 599px) {
+  #xbSettings .xbCheck { min-height: 44px; }
+  #xbSettings button, #xbSettings .xbField select, #xbSettings .xbField input:not([type=checkbox]) { min-height: 44px; }
+}
 /* A filter's conditions, one block each, ruled off from the one before (ADR-361 §5.35). */
 .xbFClause { margin: 6px 0; padding: 6px 0 0; border-top: 1px solid var(--rule); }
 .xbFClause:first-of-type { border-top: 0; padding-top: 0; }

@@ -20,7 +20,7 @@
   // A sentence translated now, filled: for one said after another, where the page would match the two as one.
   const tn = (s, ...a) => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(String(s), ...a.map(String)) : t(s, ...a));
   // Brought into view now, and again once the page has translated what changed above it: a translated sentence is
-  // longer than the English one and pushes the control down (ux round 90, B3, measured in tr and ar).
+  // longer than the English one and pushes the control down (ux round 91, B3, measured in tr and ar).
   const inView = el => { el.scrollIntoView({ block: "nearest" }); setTimeout(() => el.isConnected && el.scrollIntoView({ block: "nearest" }), 150); };
   /** A Near Me's results layer and the place it searched from, by widget, kept across its panel closing and opening. */
   const nearKept = new Map();
@@ -3612,6 +3612,9 @@
   /** An element holding the author's own words, marked with the experience's language where it is not the page's. */
   function authored(el) {
     if (el && !state.designing && state.locale && state.locale !== document.documentElement.lang) el.lang = state.locale;
+    // The author's words are not the page's dictionary's: a Button's "Toggle layers panel" became "Toggle katman panel"
+    // (ux round 91, B4).
+    if (el) el.setAttribute("translate", "no");
     return el;
   }
 
@@ -7291,7 +7294,7 @@
         top.ui.components = [];
         await top.when();
         // Named, though hidden from a screen reader with its host: an application role with no name is a fault in
-        // itself wherever it is read (ux round 90, A3).
+        // itself wherever it is read (ux round 91, A3).
         const topSurface = host.querySelector(".esri-view-surface");
         if (topSurface) topSurface.setAttribute("aria-label", t("The second view of the swipe"));
         sceneTops.set(mapId, top);
@@ -7359,7 +7362,7 @@
       range.disabled = !active;
       on.setAttribute("aria-pressed", String(active));
       // Each view's credits at its own end of the bar, so that each side shows its own: the second view's bar covered
-      // the first's words where the two met (ux round 90, A2). Across a horizontal divider both bars are whole.
+      // the first's words where the two met (ux round 91, A2). Across a horizontal divider both bars are whole.
       const credits = (v, atEnd) => {
         const a = v.container.querySelector(".esri-attribution");
         if (!a) return;
@@ -7751,6 +7754,28 @@
     const form = host.querySelector("form"), input = host.querySelector(`#${uid}-i`), list = host.querySelector(`#${uid}-l`);
     const from = host.querySelector(`#${uid}-s`), hint = host.querySelector(`#${uid}-h`), says = host.querySelector(".xbSearchSays");
     const results = host.querySelector(".xbSearchResults");
+    // The suggestions and the results float under the field, over whatever is below: inside the widget's frame, which
+    // clips what overflows it, a Search 70 pixels tall showed neither, and only the keys could choose (ux round 91, B1).
+    const row = host.querySelector(".xbSearchRow");
+    const floatBelow = () => {
+      for (const el of [list, results]) {
+        if (el.hidden || !row.isConnected) continue;
+        const r = row.getBoundingClientRect();
+        const room = Math.max(120, window.innerHeight - r.bottom - 8);
+        Object.assign(el.style, { position: "fixed", left: `${Math.round(r.left)}px`, top: `${Math.round(r.bottom + 2)}px`, width: `${Math.round(r.width)}px`,
+          maxHeight: `${Math.min(320, room)}px`, overflow: "auto", zIndex: "75", margin: "0" });
+      }
+    };
+    new MutationObserver(floatBelow).observe(list, { attributes: true, attributeFilter: ["hidden"], childList: true });
+    new MutationObserver(floatBelow).observe(results, { attributes: true, attributeFilter: ["hidden"], childList: true });
+    const refloat = () => { if (!host.isConnected) { window.removeEventListener("scroll", refloat, true); window.removeEventListener("resize", refloat); return; } floatBelow(); };
+    window.addEventListener("scroll", refloat, true);
+    window.addEventListener("resize", refloat);
+    // Floating over other widgets, the results go when the reader turns to something else, as the suggestions do.
+    document.addEventListener("pointerdown", e => {
+      if (!host.isConnected || results.hidden) return;
+      if (!host.contains(e.target)) { results.hidden = true; }
+    }, true);
     const setHint = () => {
       const s = from && from.value !== "" ? o.sources[Number(from.value)] : null;
       hint.textContent = hintOf(s) || (labels.length ? t("Searches {0}.", joinNames(labels)) : "");
@@ -7873,6 +7898,8 @@
      * The result chosen, as the output of the source it came from (ADR-361 §5.35): a place's address under the field
      * whose name is an address, or a layer's record as it is.
      */
+    /** An emptied field empties what the Search offered, so a reader of its output does not show the last result (ux round 91, B2). */
+    function forgetFound() { for (const s of o.sources) if (s.id) offerOutput(w.id, s.id, []); }
     function offerFound(hit, geometry) {
       if (!hit || !hit.source || !hit.source.id) return;
       const out = [...X.pageOutputs(state.model).values()].find(o => o.widgetId === w.id && o.part === hit.source.id);
@@ -7923,7 +7950,7 @@
       clearTimeout(wait);
       const typed = input.value.trim();
       // An emptied field takes what it found with it: "Found: …" stayed after Escape cleared it (ux round 89, A7).
-      if (!typed) { close(); offerRecent(); if (filtered.size) { unfilter(); says.textContent = t("All records are shown again."); } else says.textContent = ""; return; }
+      if (!typed) { close(); offerRecent(); forgetFound(); if (filtered.size) { unfilter(); says.textContent = t("All records are shown again."); } else says.textContent = ""; return; }
       if (typed.length < 2) { close(); return; }
       const mine = ++turn;
       wait = setTimeout(async () => {
@@ -7970,7 +7997,7 @@
       clearTimeout(wait); turn += 1;
       close();
       results.hidden = true; results.replaceChildren();
-      if (!text) { says.textContent = t("Type what to look for."); input.focus(); return; }
+      if (!text) { forgetFound(); says.textContent = t("Type what to look for."); input.focus(); return; }
       const c = X.parseCoordinate(text);
       if (c) { goTo({ name: text, geometry: { x: c[1], y: c[0], spatialReference: { wkid: 4326 } } }); return; }
       says.textContent = t("Searching…");

@@ -1652,11 +1652,11 @@
               + field("xbTgOffY", "Moved down, in pixels", `<input id="xbTgOffY" type="number" dir="ltr" step="1" min="-2000" max="2000" value="${h(num(m.offsetY))}"${follows ? " disabled" : ""}>`, "Negative is up."))
           + `</fieldset>`)
       + (how === "covers" ? `<label class="xbCheck"><input id="xbTgOutside" type="checkbox"${d.closeWhenClickOverlay !== false ? " checked" : ""}> ${h(t("A click outside it closes it"))}</label>` : "")
-      + field("xbTgFx", "How it appears", `<select id="xbTgFx">${options([["NONE", t("At once")], ["FADE_IN", t("Fades in")], ["FLOAT_IN", t("Floats up")], ["FLY_IN", t("Flies in")], ["ZOOM_IN", t("Grows")], ["WIPE_IN", t("Wipes in")]], fx === "SPIN_IN" ? "ZOOM_IN" : fx)}</select>`, "A reader who asks for less motion sees it at once."
+      + field("xbTgFx", "How it appears", `<select id="xbTgFx">${options([["NONE", t("At once")], ["FADE_IN", t("Fades in")], ["FLOAT_IN", t("Floats up")], ["FLY_IN", t("Flies in")], ["ZOOM_IN", t("Grows")], ["WIPE_IN", t("Wipes in")]], fx === "SPIN_IN" ? "ZOOM_IN" : fx)}</select>`, "A reader who asks for less motion sees it at once.")
       // Where it comes from and how quickly (`effect.option`, ADR-361 §5.35): of 2,157 windows' effects read, a side
       // is named in 420 (578 are one of the three that move), a pace in 1,539.
       + (/^(FLOAT_IN|FLY_IN|WIPE_IN)$/.test(fx) ? field("xbTgFxFrom", "Comes in from", `<select id="xbTgFxFrom">${options([["", t("As it usually does")], ["BOTTOM", t("Below")], ["TOP", t("Above")], ["LEFT", t("The left")], ["RIGHT", t("The right")]], fxOpt.direction || "")}</select>`) : "")
-      + (fx !== "NONE" ? field("xbTgFxPace", "Pace", `<select id="xbTgFxPace">${options([["DEFAULT", t("Quick")], ["GENTLE", t("Gentle")], ["SLOW", t("Slow")], ["MOLASSES", t("Very slow")], ["WOBBLY", t("With a bounce")]], fxOpt.configType || "DEFAULT")}</select>`) : ""));
+      + (fx !== "NONE" ? field("xbTgFxPace", "Pace", `<select id="xbTgFxPace">${options([["DEFAULT", t("Quick")], ["GENTLE", t("Gentle")], ["SLOW", t("Slow")], ["MOLASSES", t("Very slow")], ["WOBBLY", t("With a bounce")]], fxOpt.configType || "DEFAULT")}</select>`) : "");
   }
 
   /**
@@ -3697,12 +3697,24 @@
     on("xbSetDirHere", "change", el => { const sc = dirSc(); sc.suggestionConfig = { ...(isObject(sc.suggestionConfig) ? sc.suggestionConfig : {}), isUseCurrentLoation: el.checked }; });
     const presetOf = (box, nameBox, key) => {
       const rc = w.config.routeConfig = isObject(w.config.routeConfig) ? w.config.routeConfig : {};
-      const text = $(box).value.trim();
-      $(box).removeAttribute("aria-invalid");
-      if (!text) { rc[key] = null; return; }
+      const input = $(box), text = input.value.trim(), was = input.getAttribute("aria-invalid") === "true";
+      const why = $(`${box}-why`);
+      const clear = () => { input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); why?.remove(); };
+      if (!text) { clear(); rc[key] = null; return; }
       const ll = X.parseCoordinate(text);
-      if (!ll) { $(box).setAttribute("aria-invalid", "true"); tell(t("{0} cannot be read as a latitude and a longitude. The stop was kept as it was.", text), true); return; }
+      if (!ll) {
+        // The refusal sits under its own field, so a screen reader hears it on the field and it stays until the value is good (ux round 91, A4).
+        const p = why || Object.assign(document.createElement("p"), { className: "xbFieldError", id: `${box}-why` });
+        if (!why) input.insertAdjacentElement("afterend", p);
+        p.textContent = t("{0} cannot be read as a latitude and a longitude. The stop was kept as it was.", `\u2068${text}\u2069`);
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", p.id);
+        tell(p.textContent, true);
+        return;
+      }
+      clear();
       rc[key] = { name: $(nameBox).value.trim(), geometry: { x: ll[1], y: ll[0], spatialReference: { wkid: 4326 } } };
+      if (was) tell(t("The stop was set."));
     };
     for (const [box, nameBox, key] of [["xbSetDirStart", "xbSetDirStartName", "presetStart"], ["xbSetDirEnd", "xbSetDirEndName", "presetEnd"]]) {
       on(box, "change", () => presetOf(box, nameBox, key));
@@ -3893,7 +3905,7 @@
       const typed = Number(el.value), n = Math.round(typed);
       const kept = Math.max(1, Math.min(200, Number.isFinite(n) ? n : 60));
       w.config.maxImageItemCountPerPage = kept;
-      // The field shows the number kept, not the one typed: the sentence said it changed (ux round 90, A6).
+      // The field shows the number kept, not the one typed: the sentence said it changed (ux round 91, A6).
       el.value = String(kept);
       changed(String(kept) === typedText ? "" : kept === 200 ? "Images per page set to 200, the most allowed."
         : kept === 1 ? "Images per page set to 1, the fewest allowed." : "Images per page set to a whole number.");
@@ -5519,6 +5531,9 @@
    */
   // Conditions added to a filter and not yet filled: a row each, kept until the settings are drawn from a filter again.
   const filterRowsAdded = new Map();
+  // What half-filled rows held when the settings were drawn again for a row added or removed: a field chosen without
+  // a value was not written, and the redraw lost it (ux round 91, A3). By row position, used once.
+  const filterDrafts = new Map();
   const filterRowCount = (w, f) => Math.max((f.clauses || []).length || 1, filterRowsAdded.get(`${w.id}:${f.index}`) || 0);
 
   function filterSettings(w) {
@@ -5613,12 +5628,21 @@
       const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layer.value);
       const info = pick ? await layerInfo(pick.url) : null;
       fields = ((info && info.fields) || []).filter(x => x && (CATEGORY.has(x.type) || NUMERIC.has(x.type)));
-      for (const r of rows) {
-        const now = first && r.was ? r.was.field : r.field.value;
+      const drafts = first ? filterDrafts.get(`${w.id}:${i}`) : null;
+      if (drafts) filterDrafts.delete(`${w.id}:${i}`);
+      rows.forEach((r, n) => {
+        const d = drafts && drafts[n];
+        const now = d ? d.field : first && r.was ? r.was.field : r.field.value;
         r.field.innerHTML = options([["", t("Choose a field")], ...fields.map(x => [x.name, x.alias || x.name])], now);
-        fillOps(r, first && r.was ? String(r.was.operator || "").replace(/^(STRING|NUMBER)_OPERATOR_/, "") : r.op.value);
+        fillOps(r, d ? d.op : first && r.was ? String(r.was.operator || "").replace(/^(STRING|NUMBER)_OPERATOR_/, "") : r.op.value);
+        if (d) r.val.value = d.val;
+      });
+      if (drafts && rows.some(r => !r.field.value || r.val.value === "")) {
+        const says = $(`xbFSays-${i}`);
+        if (says) says.textContent = t("A condition with no field or no value is left out until it has both.");
       }
     };
+    const keepDrafts = () => filterDrafts.set(`${w.id}:${i}`, rowsNow().map(r => ({ field: r.field.value, op: r.op.value, val: r.val.value })));
     await fillFields(true);
     const says = $(`xbFSays-${i}`);
     const write = () => {
@@ -5666,6 +5690,7 @@
     document.querySelector(`#xbSettings [data-fcadd="${i}"]`)?.addEventListener("click", () => {
       const n = rowsNow().length;
       filterRowsAdded.set(`${w.id}:${i}`, n + 1);
+      keepDrafts();
       tell(t("Condition {0} was added. Choose its field and give its value.", n + 1));
       drawSettings();
       $(`xbFField-${i}-${n}`)?.focus();
@@ -5676,6 +5701,7 @@
       if (row) row.remove();
       filterRowsAdded.set(`${w.id}:${i}`, rowsNow().length);
       write();
+      keepDrafts();
       tell(t("Condition {0} was removed.", k + 1));
       drawSettings();
       document.querySelector(`#xbSettings [data-fcadd="${i}"]`)?.focus();
@@ -5753,7 +5779,56 @@
       + field(`xbQBufU-${i}`, "Unit", `<select id="xbQBufU-${i}">${options(Q_UNITS.map(([v, n]) => [v, t(n)]), unit)}</select>`)
       + `</div>`
       + field(`xbQRel-${i}`, "A result is one that", `<select id="xbQRel-${i}">${options([["intersects", t("Touches or crosses the area")], ["within", t("Lies wholly inside the area")]], within ? "within" : "intersects")}</select>`)
+      + `</fieldset>`
+      // By what is selected in other layers (`spatialRelationUseDataSources`, format §5.14): its layers are filled in
+      // when the map's layers are known (ux round 91's question: ADR-361 step 102 said it and the builder lacked it).
+      + `<fieldset class="xbWhen" id="xbQSelBox-${i}" aria-describedby="xbQSel-${i}-hint"><legend>${h(t("By what is selected in other layers"))}</legend>`
+      + `<div id="xbQSelList-${i}"></div>`
+      + `<p class="xbHint" id="xbQSel-${i}-hint">${h(t("The reader can limit the query to features near what is selected in the layers ticked here."))}</p>`
+      + `<label class="xbCheck"><input id="xbQSelBuf-${i}" type="checkbox"${q && q.spatialRelationEnableBuffer === true ? " checked" : ""}> ${h(t("Also a distance around what is selected"))}</label>`
+      + field(`xbQSelBufD-${i}`, "Distance around the selection", `<input id="xbQSelBufD-${i}" type="number" min="0" step="any" dir="ltr" value="${h(String(Number(q && q.spatialRelationBufferDistance) || 0))}">`)
+      + field(`xbQSelBufU-${i}`, "Unit of that distance", `<select id="xbQSelBufU-${i}">${options(Q_UNITS.map(([v, n]) => [v, t(n)]), Q_UNITS.some(([v]) => v === (q && q.spatialRelationBufferUnit)) ? q.spatialRelationBufferUnit : Q_UNITS[0][0])}</select>`)
       + `</fieldset>`;
+  }
+
+  /** The layers a query may be limited by the selection of: every layer but its own, ticked where it names it. */
+  function fillQuerySelection(w, i, choices) {
+    const box = $(`xbQSelList-${i}`);
+    if (!box) return;
+    const q = w.config.queryItems[i] || {};
+    const own = isObject(q.useDataSource) ? q.useDataSource.dataSourceId : "";
+    const named = new Set((Array.isArray(q.spatialRelationUseDataSources) ? q.spatialRelationUseDataSources : []).filter(isObject)
+      .map(u => String(u.mainDataSourceId || String(u.dataSourceId || "").replace(/-selection$/, ""))));
+    const others = choices.filter(x => `${x.dsId}-${x.layerId}` !== own);
+    box.innerHTML = others.length
+      ? others.map(x => `<label class="xbCheck"><input type="checkbox" data-qsel="${i}" value="${h(`${x.dsId}-${x.layerId}`)}"${named.has(`${x.dsId}-${x.layerId}`) ? " checked" : ""}> <span translate="no">${h(x.label)}</span></label>`).join("")
+      : `<p class="xbHint">${h(t("The map has no other layer to select in."))}</p>`;
+    const buf = $(`xbQSelBuf-${i}`), d = $(`xbQSelBufD-${i}`), u = $(`xbQSelBufU-${i}`);
+    const show = () => {
+      const any = !!box.querySelector("input:checked");
+      buf.closest(".xbCheck").hidden = !any;
+      d.closest(".xbField").hidden = u.closest(".xbField").hidden = !any || !buf.checked;
+    };
+    show();
+    const write = () => {
+      snapshot();
+      const qi = w.config.queryItems[i] = isObject(w.config.queryItems[i]) ? w.config.queryItems[i] : {};
+      // The selection's id, as Portal's builder writes it (format §2: `<data source id>-selection`).
+      qi.spatialRelationUseDataSources = [...box.querySelectorAll("input:checked")].map(b => {
+        const pick = choices.find(x => `${x.dsId}-${x.layerId}` === b.value);
+        return { dataSourceId: `${b.value}-selection`, mainDataSourceId: b.value, ...(pick ? { rootDataSourceId: pick.dsId } : {}) };
+      });
+      qi.spatialRelationEnableBuffer = buf.checked;
+      const n = Number(d.value);
+      qi.spatialRelationBufferDistance = Number.isFinite(n) && n >= 0 ? n : 0;
+      qi.spatialRelationBufferUnit = u.value;
+      show();
+      changed(qi.spatialRelationUseDataSources.length ? "The query can be limited by what is selected in other layers. Not saved yet." : "The query is not limited by other layers' selection. Not saved yet.");
+    };
+    // Drawn again when the query's own layer changes, so its handlers are set, not added.
+    box.onchange = write;
+    for (const el of [buf, d, u]) el.onchange = write;
+    if (own && named.has(own)) write();
   }
 
   /** A query's name beside "Query n" in its legend, unless it is still the name it was given (ux review 2). */
@@ -5846,6 +5921,7 @@
     layer.innerHTML = choices.length
       ? options([["", t("Choose a layer")], ...choices.map(x => [`${x.dsId}-${x.layerId}`, x.label])], nowLayer)
       : `<option value="">${h(t("Add a map and choose its web map first"))}</option>`;
+    fillQuerySelection(w, i, choices);
     let fields = [];
     const kindNow = () => fieldKind(fields.find(f => f.name === fieldEl.value));
     const fillConds = want => {
@@ -5894,6 +5970,8 @@
           const keep = { ...old };
           delete keep.resultTitleExpression; delete keep.attributeFilterLabel;
           c.queryItems[i] = { ...keep, ...made };
+          // A new item names no other layer's selection; the one set below the query is kept.
+          if (Array.isArray(keep.spatialRelationUseDataSources)) c.queryItems[i].spatialRelationUseDataSources = keep.spatialRelationUseDataSources;
           says.textContent = querySays(fields.find(f => f.name === fieldEl.value), cond, list.checked && !list.disabled, all.find(f => f.name === title.value));
         } catch (e) {
           says.textContent = t("Not written: {0}", e.message);
@@ -5903,7 +5981,7 @@
       syncQueryOutputs(w, choices);
       changed(`The query “${name.value.trim() || t("Query")}” of “${labelOf(w)}” was changed. Not saved yet.`);
     };
-    layer.addEventListener("change", async () => { fieldEl.value = ""; title.value = ""; await fillFields(); write(); });
+    layer.addEventListener("change", async () => { fieldEl.value = ""; title.value = ""; await fillFields(); write(); fillQuerySelection(w, i, choices); });
     fieldEl.addEventListener("change", () => { fillConds(cond.value); write(); });
     cond.addEventListener("change", () => { fillConds(cond.value); write(); });
     for (const el of [list, lbl, hint, title, name]) el.addEventListener("change", write);
