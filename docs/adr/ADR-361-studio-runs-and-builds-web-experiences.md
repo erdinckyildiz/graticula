@@ -2571,6 +2571,13 @@ read in §4, and grows as each widget is built.
     the button instead of suffixing it. **Not done (minor):** on a phone the measurement hint still speaks of keys
     and is cut at the panel's edge; Map Layers' checkboxes and the map's zoom buttons are under 44 pixels there.
 
+    **ux round 88, 2026-12-24 — the two fixes of round 87 checked, and the rounds of steps 80 to 85 closed.** A page
+    loaded at 390 pixels in en, tr and ar: *Stop* is reached at its centre and its corners, its focus ring is not
+    covered (WCAG 2.4.11), no widgets overlap, the scene keeps a usable height, and the layout at 1440 is unchanged
+    (A5). The measurement controls and the *Not available* summary are 44 pixels, the summary keeping its marker
+    (B5). No new critical or major finding. Seen in passing, not filed: on a phone the owner's *Edit this
+    experience* button floats over a table's rows.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
