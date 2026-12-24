@@ -272,6 +272,14 @@
   .xbExp { unicode-bidi: isolate; }
   .xbExp.design { padding: 0 3px; border-radius: 3px; background: var(--light-300, #e8e8e8); color: var(--dark-800, #181818); }
   .xbScreenPanel.side-center { margin-inline: auto; }
+  /* Off-screen until the keyboard reaches it, then a plain button at the slot's start (ux review 30, B1). */
+  .xbToStage { position: absolute; inset-inline-start: 16px; margin-block-start: 8px; padding: 6px 12px; pointer-events: auto;
+    background: var(--white, #fff); color: var(--primary); border: 1px solid currentColor; border-radius: 4px; clip-path: inset(50%); }
+  .xbToStage:focus { clip-path: none; z-index: 3; }
+  .xbScreenSlot { position: relative; }
+  /* Past a phone, a panel at its author's share keeps room for a line of words (ux review 30, B4). */
+  .xbScreenPanel { min-width: min(100% - 32px, 280px); }
+  @media (pointer: coarse) { .xbToStage { min-height: 44px; } }
   .xbScreens.flat .xbScreenFlat { position: relative; height: var(--xb-stage-h); overflow: hidden; outline: 1px dashed var(--light-600, #b5b5b5); }
   .xbScreens.flat .xbStageMain { visibility: visible; opacity: 1; transform: none; }
   .xbScreens.flat .xbScreenPanel { position: absolute; top: 0; max-height: 100%; overflow: auto; z-index: 1; }
@@ -499,8 +507,11 @@
   .xbAddHead { font-size: 14px; margin: 8px 0 0; }
   .xbAddNone[hidden] { display: none; }
   .xbAddDrop { outline: 2px dashed var(--primary); outline-offset: 2px; }
-  .xbAddBusy, .xbAddBusy button { cursor: progress; }
-  .xbExp [data-item][data-saved] { font-weight: 600; }
+  .xbAddBusy, .xbAddBusy .xbAddExportWays button { cursor: progress; }
+  /* Busy or saved, the button keeps the focus, so it is not dimmed as an unavailable one is (ux review 30, D2). */
+  .xbAddExportWays [data-item][aria-disabled="true"] { opacity: 1; color: var(--dark-700, #3d3d3d); border-style: dashed; cursor: default; }
+  .xbAddBusy .xbAddExportWays [data-item][aria-disabled="true"] { cursor: progress; }
+  .xbAddExportWays [data-item][data-saved] { font-weight: 600; }
   .xbAdd .xbFieldError { color: var(--alert); }
   .xbAdd .xbFieldError[hidden] { display: none; }
   /* Analysis (ADR-361 §5.35 step 5): a list of tools, one tool's form, and the results it made. */
@@ -861,6 +872,8 @@
   .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 32px; padding-inline-end: 40px; box-sizing: border-box; }
   .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 36px; }
   .xbWidget:has(> .xbDaButton) .dbFilterNote { padding-inline-end: 40px; }
+  .xbWidget:has(> .xbDaButton) .dbChart { padding-block-start: 36px; box-sizing: border-box; }   /* the button stays off the plot (ux review 30, A5) */
+  @media (pointer: coarse) { .xbWidget:has(> .xbDaButton) .dbChart { padding-block-start: 48px; } }
   @media (pointer: coarse) { .xbWidget:has(> .xbDaButton) .dbFilterNote { padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) :is(.dbCount, .dbDetailsTitle) { min-height: 44px; padding-inline-end: 52px; } .xbWidget:has(> .xbDaButton) .dbBody > .dbList { margin-block-start: 48px; } }
   .xbDaButton:hover, .xbDaButton[aria-expanded="true"] { background: var(--light-300, #eee); }
   .xbDaButton:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -1050,7 +1063,7 @@
   .xbNav button[aria-current="true"] .xbNavAlt { --xb-icon: var(--xb-icon-on); }
   .xbNav.steps button.xbStepIcon { min-width: 32px; padding: 4px 8px; }
   /* On a touch screen a step's buttons are 44 px wide as well as tall (ux review 2026-12-24, C minor). */
-  @media (pointer: coarse) { .xbNav.steps button, .xbNav.steps button.xbStepIcon { min-inline-size: 44px; } }
+  @media (pointer: coarse) { .xbNav button, .xbNav.steps button, .xbNav.steps button.xbStepIcon { min-inline-size: 44px; } }   /* icon-only views too (ux review 30, C5) */
   /* An author's arrows point the way the reading goes: turned for Arabic, as the buttons are. */
   [dir="rtl"] .xbNav.steps button.xbStepIcon .xbNavIcon { transform: scaleX(-1); }
   /* A section that plays by itself: its pause and play button, at the top of its inline end. */
@@ -1216,7 +1229,8 @@
   .xbCtlMove:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   dialog.xbCtlPanel.moves:not(.sheet) .xbCtlHead { padding-inline-start: 40px; cursor: move; touch-action: none; user-select: none; }
   dialog.xbCtlPanel.sheet .xbCtlMove { display: none; }
-  .xbCtlMoves { margin-block: 4px; }
+  .xbCtlMoves { margin-block: 4px 28px; }
+  @media (pointer: coarse) { .xbCtlMoves { margin-block-end: 48px; } }
   /* Collapse and Expand, beside Close (ADR-361 §5.35 step 77): folded, the panel is its head alone. */
   .xbCtlFold { position: absolute; inset-block-start: 4px; inset-inline-end: 40px; z-index: 5; width: 32px; height: 32px; padding: 0; display: grid;
     place-items: center; border: 0; border-radius: 4px; background: none; color: var(--dark-600); cursor: pointer; }
@@ -1225,9 +1239,10 @@
   .xbCtlFold[aria-expanded="false"] svg { rotate: 180deg; }
   dialog.xbCtlPanel .xbCtlHead { padding-inline-end: 80px; }
   dialog.xbCtlPanel.folded { height: auto !important; min-height: 0 !important; }
-  dialog.xbCtlPanel.folded .xbCtlBody, dialog.xbCtlPanel.folded .xbCtlGrip, dialog.xbCtlPanel.folded .xbCtlMoves { display: none; }
+  dialog.xbCtlPanel.folded .xbCtlBody, dialog.xbCtlPanel.folded .xbCtlGrip { display: none; }
   dialog.xbCtlPanel.folded .xbCtlHead { border-block-end: 0; }
-  @media (pointer: coarse) { .xbCtlFold { width: 44px; height: 44px; inset-block-start: 0; inset-inline-end: 48px; } dialog.xbCtlPanel .xbCtlHead { padding-inline-end: 96px; } }
+  @media (pointer: coarse) { .xbCtlFold { width: 44px; height: 44px; inset-block-start: 0; inset-inline-end: 48px; } dialog.xbCtlPanel .xbCtlHead { padding-inline-end: 96px; min-height: 44px; box-sizing: border-box; }
+    dialog.xbCtlPanel .xbDialogClose { inset-block-start: 0; } }
   @media (forced-colors: active) { .xbCtlFold { color: ButtonText; } }
   @media (pointer: coarse) { .xbCtlMove { width: 44px; height: 44px; inset-block-start: 0; inset-inline-start: 0; } dialog.xbCtlPanel.moves:not(.sheet) .xbCtlHead { padding-inline-start: 48px; } }
   @media (forced-colors: active) { .xbCtlMove { color: ButtonText; } }

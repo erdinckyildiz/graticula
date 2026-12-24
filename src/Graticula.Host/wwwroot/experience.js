@@ -132,6 +132,13 @@
     later();
   }
 
+  /** The controls in an element the keyboard can reach, in order (inert aside: a stage is asked before it is shown). */
+  function focusablesOf(el) {
+    if (!el) return [];
+    return [...el.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+      .filter(x => !x.disabled && x.tabIndex >= 0 && !x.closest("[hidden]") && x.getClientRects().length);
+  }
+
   function heard(text) {
     const line = $("xbHeard");
     if (!line) return;
@@ -299,7 +306,8 @@
     };
     // On a phone a panel at its author's share of the width leaves a few letters a line (ux review 2026-12-24, B2):
     // there it is over the stage, in the middle, as wide as the screen allows up to 480 px.
-    const narrow = !state.designing && window.innerWidth < 600;
+    // The builder's phone view draws it as a phone shows it (ux review 30, B3).
+    const narrow = state.designing ? state.size === "SMALL" : window.innerWidth < 600;
     const paneOf = p => {
       if (narrow) p = { ...p, side: "center", overlay: true, size: "min(100% - 32px, 480px)", offset: "0px" };
       const pane = document.createElement("div");
@@ -362,10 +370,32 @@
         if (look.panel === "fade" && !calmReader()) { pane.classList.add("xbScrollIn", "xbIn-fade"); arriving.push(pane); }
         slot.appendChild(pane);
       } else slot.classList.add("bare");
+      // The keyboard's way into this screen's stage (ux review 30, B1): the stages come before the panels and all but the
+      // shown one are inert, so a control in stage 2 could not be reached. Shown only while the stage has one.
+      const into = document.createElement("button");
+      into.type = "button";
+      into.className = "xbToStage";
+      into.textContent = t("Go to this screen's content");
+      into.hidden = true;
+      into.addEventListener("click", () => { show(i); const f = focusablesOf(mains[i])[0]; if (f) f.focus(); });
+      slot.appendChild(into);
       panels.appendChild(slot);
       slots.push(slot);
     });
     box.append(stage, panels);
+    // Tab past a stage's last control, or Shift+Tab before its first, goes back to the button that led there, and on.
+    stage.addEventListener("keydown", e => {
+      if (e.key !== "Tab") return;
+      const i = mains.findIndex(m => m.contains(e.target));
+      if (i < 0) return;
+      const all = focusablesOf(mains[i]);
+      if (e.target !== (e.shiftKey ? all[0] : all[all.length - 1])) return;
+      const into = slots[i].querySelector(".xbToStage");
+      if (!into || into.hidden) return;
+      e.preventDefault();
+      into.focus();
+    });
+    const stageSaid = i => { const into = slots[i] && slots[i].querySelector(".xbToStage"); if (into) into.hidden = !focusablesOf(mains[i]).length; };
     let at = -1;
     const show = i => {
       if (i === at) return;
@@ -380,6 +410,10 @@
       });
       at = i;
       box.dataset.shown = screens[i][0];
+      stageSaid(i);
+      // A panel jumped past from below the screen to above it never meets the observer; shown, it is seen (ux review 30, B6).
+      const fading = slots[i].querySelector(".xbScrollIn");
+      if (fading) fading.classList.add("seen");
       if (lost) slots[i].focus({ preventScroll: true });
       if (back) setTimeout(() => { for (const el of mains) if (!el.classList.contains("on")) el.classList.remove("leaving"); }, 600);
     };
@@ -411,10 +445,20 @@
       const next = slots[i + 1];
       // Already at the line, or past it with the next one not yet there: this screen is shown as it is.
       if (!(off <= 1 && (!next || next.getBoundingClientRect().top > line + 1))) (sc || document.scrollingElement).scrollBy({ top: off, behavior: "instant" });
+      // A control reached while its panel fades in is shown at once, not faint (ux review 30, B2).
+      const fading = slots[i].querySelector(".xbScrollIn");
+      if (fading) fading.classList.add("seen");
       show(i);
     });
     show(0);
-    requestAnimationFrame(() => { fit(); pick(); });
+    requestAnimationFrame(() => { fit(); pick(); if (at >= 0) stageSaid(at); });
+    // A stage's widgets draw late (a map); its button is shown once they have a control.
+    let saidQueued = false;
+    if (typeof MutationObserver === "function") new MutationObserver(() => {
+      if (saidQueued) return;
+      saidQueued = true;
+      requestAnimationFrame(() => { saidQueued = false; if (at >= 0) stageSaid(at); });
+    }).observe(stage, { childList: true, subtree: true });
     if (arriving.length && typeof window.IntersectionObserver === "function") {
       const seen = new IntersectionObserver(entries => {
         for (const e of entries) if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); }
@@ -4729,7 +4773,9 @@
             if (around && l.approx) {
               const sep = document.createElement("span"); sep.className = "xbSr"; sep.textContent = ",";
               const d = document.createElement("span"); d.className = "xbNearDistance";
-              d.textContent = where.shape && !(r.distance > 0) ? t("inside the shape") : lengthText(r.distance, dist.unit);
+              // Searched from points (the records a page's address selects), a result at one is at no distance, not in a shape (ux review 30, D5).
+              const fromPoints = where.shape && typeof where.shape.getType === "function" && /Point/.test(where.shape.getType());
+              d.textContent = where.shape && !(r.distance > 0) && !fromPoints ? t("inside the shape") : lengthText(r.distance || 0, dist.unit);
               b.append(sep, " ", d);
             }
             li2.append(b);
@@ -6626,7 +6672,7 @@
         button.removeAttribute("aria-busy");
         wrap.classList.remove("xbAddBusy");
         // Saved stays saved until the layer is renamed: a second click would make a second, identical item (ux D4b).
-        if (saved) { button.dataset.saved = "true"; button.textContent = t("Saved to My content"); button.setAttribute("aria-label", t("{0}: saved to My content", layerTitle)); }
+        if (saved) { button.dataset.saved = "true"; button.textContent = t("Saved to My content"); button.setAttribute("aria-label", t("{0} is saved to My content", layerTitle)); }
         else button.removeAttribute("aria-disabled");
       }
     };
@@ -11245,10 +11291,26 @@
       b.innerHTML = svg;
     };
     show(false);
-    let kept = "";
+    let kept = "", keptAt = null;
     b.addEventListener("click", () => {
       const folded = !panel.classList.contains("folded");
-      if (folded) { kept = panel.style.height; panel.style.height = ""; } else if (kept) panel.style.height = kept;
+      if (folded) {
+        kept = panel.style.height; panel.style.height = "";
+        // The resize and move lists close with the body, and their buttons say so (ux review 30, C1).
+        for (const list of panel.querySelectorAll(".xbCtlSizes")) list.remove();
+        for (const g of panel.querySelectorAll(".xbCtlGrip, .xbCtlMove")) g.setAttribute("aria-expanded", "false");
+        // A panel held by its bottom edge (opened above its button) is held by its top while folded, so its head and
+        // this button stay under the pointer (ux review 30, C2). A phone's sheet folds down to the screen's foot.
+        keptAt = null;
+        if (!panel.classList.contains("sheet") && panel.style.bottom && panel.style.bottom !== "auto") {
+          keptAt = [panel.style.top, panel.style.bottom];
+          panel.style.top = `${Math.round(panel.getBoundingClientRect().top)}px`;
+          panel.style.bottom = "auto";
+        }
+      } else {
+        if (kept) panel.style.height = kept;
+        if (keptAt) { [panel.style.top, panel.style.bottom] = keptAt; keptAt = null; }
+      }
       panel.classList.toggle("folded", folded);
       body.hidden = folded;
       show(folded);
@@ -12636,6 +12698,9 @@
     await maps();
     const shapes = [];
     let chosen = 0, asked = 0;
+    // The outline drawn from the address goes when the reader chooses anything else in that layer (ux review 30, D1):
+    // the readers whose selection is its, and the maps it was drawn on.
+    const drawnFor = [];
     for (const s of wanted) {
       const use = X.urlSelectionUse(state.model, s.ds);
       const src = use && X.layerSource(state.model, use);
@@ -12661,6 +12726,8 @@
       shapes.push(...geometries);
       const label = (info && info.name) || "";
       if (src.type === "layerDataSource") {
+        const drawn = { readers: new Set(X.layerReaders(state.model, src.itemId, src.layerId).map(String)), maps: [] };
+        drawnFor.push(drawn);
         for (const id of X.layerReaders(state.model, src.itemId, src.layerId)) {
           try { await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label } : null, geometries, { quiet: true, act: false }); }
           catch { /* a reader that cannot take it keeps its own */ }
@@ -12673,11 +12740,22 @@
               stroke: new ol.style.Stroke({ color: "#00797a", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
             ctx.map.addLayer(ctx.xbUrlChosen);
           }
-          if (geometries.length) ctx.xbUrlChosen.getSource().addFeatures(ctx.geometriesToExtent(geometries).features);
+          if (geometries.length) { ctx.xbUrlChosen.getSource().addFeatures(ctx.geometriesToExtent(geometries).features); drawn.maps.push(ctx); }
         }
       }
     }
+    if (drawnFor.some(d => d.maps.length)) {
+      // Added only now, after this function's own selections were made, so they do not take the outline away again.
+      const gone = e => {
+        const id = String((e.detail || {}).sourceId || "");
+        for (const d of drawnFor) if (d.readers.has(id)) { for (const ctx of d.maps) ctx.xbUrlChosen && ctx.xbUrlChosen.getSource().clear(); d.maps = []; }
+        if (!drawnFor.some(d => d.maps.length)) window.removeEventListener("graticula-selection", gone);
+      };
+      setTimeout(() => window.addEventListener("graticula-selection", gone), 0);
+    }
     // Said once, so a reader who did not watch the map knows why records arrive chosen (ux D, data_s).
+    // Nothing matched: a sighted reader following an old link is told too, on the page's own line (ux review 30, D6).
+    if (asked && chosen === 0) say("No records match this page's address.");
     if (asked) heard(chosen === 0 ? t("No records match this page's address.") : chosen === 1 ? t("One record is selected by this page's address.")
       : t("{0} records are selected by this page's address.", chosen.toLocaleString(document.documentElement.lang || undefined)));
     if (!shapes.length) return;

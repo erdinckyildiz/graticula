@@ -1496,7 +1496,11 @@
   /** What the band's colours say: nothing when its text can be read, the contrast when it is below 4.5 to 1. */
   function readability(bg, ink) {
     const r = contrastOf(bg, ink);
-    return r < 4.5 ? t("Hard to read: {0} to 1. Text needs at least 4.5 to 1.", (Math.floor(r * 10) / 10).toFixed(1)) : "";
+    return r < 4.5 ? t("Hard to read: {0} to 1. Text needs at least 4.5 to 1.", ratioText(r)) : "";
+  }
+  /** A contrast ratio as the page's language writes a number, rounded down to one place (ux review 30, A1). */
+  function ratioText(r) {
+    return (Math.floor(r * 10) / 10).toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 
   /** The text colour that reads best on a background: near-black or white. */
@@ -1709,7 +1713,9 @@
       const m = isObject(icon) && icon.svg ? markOf(icon) : "", b = hexColour(bg);
       if (m && b) worst = Math.min(worst, contrastOf(b, m));
     }
-    if (worst < 3) said.push(t("The open or closed mark is hard to see: {0} to 1. A mark needs at least 3 to 1.", (Math.floor(worst * 10) / 10).toFixed(1)));
+    // With the way out: the builder has no colour of its own for a mark, so the headers' colours are what can change (A4).
+    if (worst < 3) said.push(t("The open or closed mark is hard to see: {0} to 1. A mark needs at least 3 to 1.", ratioText(worst)),
+      t("Choose header colours further from the mark's colour."));
     return said;
   }
   /** Each sentence in a node of its own: the page translates a node's text whole, and two sentences joined match no key. */
@@ -2413,7 +2419,13 @@
 
   // ------------------------------------------------------------------------------------------- settings
 
-  const field = (id, label, control, hint = "") => `<div class="xbField"><label for="${id}">${h(t(label))}</label>${hint ? control.replace(new RegExp(`id="${id}"`), `id="${id}" aria-describedby="${id}-hint"`) : control}${hint ? `<p class="xbHint" id="${id}-hint">${h(t(hint))}</p>` : ""}</div>`;
+  // A control that already points somewhere keeps it: a second aria-describedby would be dropped by the parser (ux review 30, A3).
+  const hinted = (id, control) => {
+    const own = new RegExp(`(<[^>]*\\bid="${id}"[^>]*?)\\saria-describedby="([^"]*)"`);
+    return own.test(control) ? control.replace(own, (m, head, ids) => `${head} aria-describedby="${id}-hint ${ids}"`)
+      : control.replace(new RegExp(`id="${id}"`), `id="${id}" aria-describedby="${id}-hint"`);
+  };
+  const field = (id, label, control, hint = "") => `<div class="xbField"><label for="${id}">${h(t(label))}</label>${hint ? hinted(id, control) : control}${hint ? `<p class="xbHint" id="${id}-hint">${h(t(hint))}</p>` : ""}</div>`;
   const options = (list, value) => list.map(([v, l]) => `<option value="${h(v)}"${String(v) === String(value) ? " selected" : ""}>${h(l)}</option>`).join("");
 
   /**
@@ -2902,9 +2914,9 @@
         + `<label class="xbCheck"><input id="xbSetAccIcons" type="checkbox"${hd.showWidgetIcon === true ? " checked" : ""}> ${h(t("Each widget's icon before its name"))}</label>`
         + field("xbSetAccSide", "The open and close mark", `<select id="xbSetAccSide">${options([["right", t("At the end")], ["left", t("At the start")]], hd.togglePosition === "left" ? "left" : "right")}</select>`)
         + `<label class="xbCheck"><input id="xbSetAccOwn" type="checkbox"${own ? " checked" : ""}> ${h(t("Colours of their own"))}</label>`
-        + (own ? field("xbSetAccShut", "When closed", `<input id="xbSetAccShut" type="color" value="${h(hexColour(hd.collapsedColor) || "#f2f2f2")}">`, kept(hd.collapsedColor))
-          + field("xbSetAccOpen", "When open", `<input id="xbSetAccOpen" type="color" value="${h(hexColour(hd.expandedColor) || hexColour(hd.collapsedColor) || "#e6e6e6")}">`, kept(hd.expandedColor))
-          + field("xbSetAccInk", "Text colour", `<input id="xbSetAccInk" type="color" value="${h(hexColour(ts.color) || "#1a1a1a")}">`, kept(ts.color))
+        + (own ? field("xbSetAccShut", "When closed", `<input id="xbSetAccShut" type="color" aria-describedby="xbSetAccRead" value="${h(hexColour(hd.collapsedColor) || "#f2f2f2")}">`, kept(hd.collapsedColor))
+          + field("xbSetAccOpen", "When open", `<input id="xbSetAccOpen" type="color" aria-describedby="xbSetAccRead" value="${h(hexColour(hd.expandedColor) || hexColour(hd.collapsedColor) || "#e6e6e6")}">`, kept(hd.expandedColor))
+          + field("xbSetAccInk", "Text colour", `<input id="xbSetAccInk" type="color" aria-describedby="xbSetAccRead" value="${h(hexColour(ts.color) || "#1a1a1a")}">`, kept(ts.color))
           + `<p class="xbHint xbWarnHint" id="xbSetAccRead" aria-live="polite">${accReadHtml(hd)}</p>` : "")
         + `</fieldset>`;
     } else if (kind === "layout/sidebar") {

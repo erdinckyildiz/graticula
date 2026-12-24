@@ -2257,6 +2257,28 @@ read in §4, and grows as each widget is built.
     open dot's place, the controller's tooltips, the address row shown without a geocoder, and the map's zoom
     buttons. Checks: the steps' own, rerun in en, tr and ar.
 
+    **UX review 30, 2026-12-24, over review 29's changes and step 77, four reviewers.** Accepted for the builder's
+    warnings and the data actions menu, and for screen groups; sent back for the controller's Collapse (two major) and
+    for `data_s` (one major). *Fixed:* collapsing a panel closes its resize and move lists and their buttons say so, and
+    a folded panel can still be moved by its buttons; a panel opened above its button is held by its top while folded,
+    so its head stays under the pointer; on a touch screen the head's buttons line up and the head is 44 pixels; the
+    move list keeps room above the corner grip; the Navigator's icon-only buttons are 44 pixels wide on touch. The
+    outline drawn from a page's address goes as soon as the reader chooses anything else in that layer — it stayed,
+    and the map and the table disagreed — and an address that matches nothing is said on the page's line as well as to
+    a screen reader. Add Data's saved button is not dimmed (it keeps the focus) and the busy cursor reaches it; its
+    name is translated (the key began with a placeholder, which the extractor does not take). A Near Me searched
+    from points gives a result at one a distance, not *inside the shape*. Turkish writes *İçeriğim* one way and a
+    contrast ratio as Turkish writes a number, without a suffix that was wrong for most values; the accordion's mark
+    warning says what to change and its colour fields point to it; a field whose control already points to a
+    warning keeps both. A chart keeps its data actions button off the plot. Review 30 also found, in screen groups,
+    a defect older than review 29: a control in any stage but the one shown when the keyboard entered could not be
+    reached, because the stages come before the panels and the others are inert. Each panel now ends with *Go to
+    this screen's content*, shown while its stage has a control; Tab past the stage's last control, or Shift+Tab
+    before its first, comes back to it. A panel reached while it fades in is shown at once, one jumped past is seen,
+    the builder's phone view draws panels as a phone does, and a panel keeps room for a line of words just above
+    600 pixels. *Not done (minor):* the focus kept across a redraw at the 600-pixel breakpoint; one selection colour
+    for a map's own selection (`#00a3ff`, a dashboard's) and the experience's (`#00797a`).
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
