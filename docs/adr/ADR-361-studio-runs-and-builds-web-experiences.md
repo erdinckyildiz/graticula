@@ -2597,7 +2597,7 @@ read in §4, and grows as each widget is built.
     change the view without a message, as on Portal (B10); the scene's credits come before its tools in the tab order
     because the SDK puts them there (B16); a no-map Search filters what reads its layer, and the map draws the web
     map's own layer, which is another data source — the sentence now says *wherever {1} is used* (A8;
-    *INFERRED (bbbbbbbb):* Portal does the same, not measured there); the coordinate system stays a native select,
+    *INFERRED (bbbbbbbb), confirmed 2026-12-25:* Portal does the same, not measured there); the coordinate system stays a native select,
     which is accessible and is what every other select on this page is (B15); *Edit this experience* is shown only to
     someone who may change the experience, since a reader is not sent to a builder (C9). The toolbox and Fly
     buttons are 44 pixels at a phone's width (C6). Because majors were found, round 90 reviews these
@@ -3801,6 +3801,9 @@ is held at runtime on the server, and no migration.
 - ~~INFERRED (aaaaaaaa) (§5.35 step 97: an image catalog's categories 2 to 4 are its overviews, left out as the list
   opens; the list opens with the name and date and no thumbnail), for the owner's confirmation.~~ **Confirmed by the
   owner 2026-12-24, as written** (*"onayla"*), in answer to the report that named it by letter and what it decides.
+- ~~INFERRED (bbbbbbbb) (ux round 89, A8: a Search on a page with no map does not filter the map's own layer, which
+  is another data source; Portal assumed to do the same, not measured there)~~ **Confirmed by the owner 2026-12-25, as
+  written** (*"Onaylıyorum"*), in answer to the report that named it by letter and what it decides.
 - ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, ~~and the Feature
   Report widget, whose format is not yet read (§5.35 step 3)~~ *(read and built 2026-12-21, §5.35 step 3)*.
 - ~~Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.~~
