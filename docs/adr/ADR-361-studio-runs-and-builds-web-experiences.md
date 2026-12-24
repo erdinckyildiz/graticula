@@ -3205,6 +3205,11 @@ is held at runtime on the server, and no migration.
 - INFERRED (jjjjjjj) (§5.35 step 75: Add Data's export to an item makes a GeoJSON item).
 - INFERRED (kkkkkkk) (§5.35 step 76: Near Me's `urlParametersEnabled` unnamed is off).
 - INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button).
+- ~~INFERRED (mmmmmmm) (§5.35 step 78: a card's widgets one by one at 450 ms where no pace is named, each half the
+  pace after the one before), (nnnnnnn) (step 79: a statistics expression in a List row shows its name, and a List's
+  template widgets other than Text are not drawn in its rows) and (ooooooo) (the Esri content, products and services
+  recorded as will not be done)~~ **Confirmed by the owner 2026-12-24, all as written** (*"onayla"*), in answer to the
+  morning report, which listed each of the three by letter and what it decides.
 - INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black).
 - INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
 - INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
