@@ -794,6 +794,11 @@
   .xbAccPanel { position: relative; }
   .xbAccPanel.auto > .xbWidget { height: auto; min-height: 120px; }
   @media (prefers-reduced-motion: reduce) { .xbAccMark { transition: none; } }
+  /* The header's own icons (ADR-361 §5.35 step 69): one while closed, the other while open, neither turned. */
+  .xbAccHead > button .xbAccMark.own, .xbAccHead > button[aria-expanded=true] .xbAccMark.own { transform: none; display: inline-flex; align-items: center; width: auto; height: auto; }
+  .xbAccMark.own > .xbNavIcon { inline-size: 16px; block-size: 16px; }
+  .xbAccHead > button[aria-expanded=true] .xbAccMark.own > .off, .xbAccHead > button[aria-expanded=false] .xbAccMark.own > .on { display: none; }
+  .xbAccIcon.own { stroke: none; }
   @media (forced-colors: active) { .xbTab { border-bottom-color: Canvas; } .xbTab[aria-selected=true] { border-bottom-color: Highlight; }
     .xbAccHead > button { border-bottom: 1px solid CanvasText; } }
   /* A phone reads a grid top to bottom: each part as tall as it needs, a map as tall as a map (eighth ux review, 1.4.10). */

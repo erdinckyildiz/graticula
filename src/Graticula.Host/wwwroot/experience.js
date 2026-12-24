@@ -502,6 +502,27 @@
       const icon = hd.showWidgetIcon === true && w ? `<svg class="xbAccIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"${Number(hd.widgetIconSize) >= 10 && Number(hd.widgetIconSize) <= 48 ? ` width="${Number(hd.widgetIconSize)}" height="${Number(hd.widgetIconSize)}"` : ""}>${X.iconOf(X.kindOf(w.uri))}</svg>` : "";
       btn.innerHTML = `${icon}<span class="xbAccName" translate="no">${h((w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : wid))}</span>`
         + `<svg class="xbAccMark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>`;
+      // The widget's own icon, where it has one, in place of the one drawn for its kind (§5.35 step 69).
+      const ownIcon = icon && isObj(w.icon) ? X.svgIcon(w.icon) : { svg: "" };
+      if (ownIcon.svg) {
+        const n = Number(hd.widgetIconSize) >= 10 && Number(hd.widgetIconSize) <= 48 ? Number(hd.widgetIconSize) : 20;
+        const mark = iconMark(ownIcon.svg, `inline-size:${n}px;block-size:${n}px`);
+        mark.classList.add("xbAccIcon", "own");
+        btn.querySelector(".xbAccIcon").replaceWith(mark);
+      }
+      // The header's own icons for opening and closing (§5.35 step 69; of 3,213 accordions, 3,163 carry one to open and 3,153 one to close): the one
+      // that opens it while it is closed, the one that closes it while it is open, at their size and colour.
+      const opens = X.svgIcon(hd.expandIcon), closes = X.svgIcon(hd.collapseIcon);
+      if (opens.svg && closes.svg) {
+        const pair = document.createElement("span");
+        pair.className = "xbAccMark own";
+        pair.setAttribute("aria-hidden", "true");
+        const off = iconMark(opens.svg, opens.css), on = iconMark(closes.svg, closes.css);
+        off.classList.add("off");
+        on.classList.add("on");
+        pair.append(off, on);
+        btn.querySelector(".xbAccMark").replaceWith(pair);
+      }
       head.appendChild(btn);
       const panel = document.createElement("div");
       panel.className = "xbAccPanel xbCell";

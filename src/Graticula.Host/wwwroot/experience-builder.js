@@ -1657,6 +1657,17 @@
     return fill && ink ? readability(fill, ink) : "";
   }
 
+  /** Whether an accordion's header text reads on its closed and open colours, where all are colours the builder reads. */
+  function accReadability(hd) {
+    const ink = hexColour(isObject(hd.textStyle) ? hd.textStyle.color : "");
+    if (!ink) return "";
+    for (const bg of [hexColour(hd.collapsedColor), hexColour(hd.expandedColor)]) {
+      const said = bg ? readability(bg, ink) : "";
+      if (said) return said;
+    }
+    return "";
+  }
+
   /** An address on another site than this one (a picture there is not shown). */
   function offSite(url) {
     if (!url || /^\$\{appResourceUrl\}/.test(url)) return false;
@@ -2806,9 +2817,23 @@
       const gap = typeof c.space === "number" ? c.space : isObject(c.space) && Number.isFinite(Number(c.space.distance)) && c.space.distance !== null ? Number(c.space.distance) : "";
       body += field("xbSetGap", "Space between widgets, in pixels", `<input id="xbSetGap" type="number" min="0" max="200" step="1" value="${h(gap)}" placeholder="0">`);
     } else if (kind === "layout/accordion") {
+      const hd = isObject(c.header) ? c.header : {};
+      const ts = isObject(hd.textStyle) ? hd.textStyle : {};
+      const own = !!(hd.collapsedColor || hd.expandedColor || ts.color);
+      const kept = v => (typeof v === "string" && v && !hexColour(v) ? t("Kept as it came: {0}. Choosing a colour replaces it.", v) : "");
       body += `<label class="xbCheck"><input id="xbSetAccOne" type="checkbox"${c.singleMode === true ? " checked" : ""}> ${h(t("One panel open at a time"))}</label>`
         + `<label class="xbCheck"><input id="xbSetAccAll" type="checkbox"${c.showToggleAll === true ? " checked" : ""}${c.singleMode === true ? " disabled" : ""} aria-describedby="xbSetAccAll-hint"> ${h(t("A button that opens or closes them all"))}</label>`
-        + `<p class="xbHint" id="xbSetAccAll-hint">${h(t("Not offered when one panel is open at a time."))}</p>`;
+        + `<p class="xbHint" id="xbSetAccAll-hint">${h(t("Not offered when one panel is open at a time."))}</p>`
+        // Its headers (§5.35 step 69): the widget's icon, the side the open and close mark is on, and colours.
+        + `<fieldset class="xbWhen"><legend>${h(t("Its headers"))}</legend>`
+        + `<label class="xbCheck"><input id="xbSetAccIcons" type="checkbox"${hd.showWidgetIcon === true ? " checked" : ""}> ${h(t("Each widget's icon before its name"))}</label>`
+        + field("xbSetAccSide", "The open and close mark", `<select id="xbSetAccSide">${options([["right", t("At the end")], ["left", t("At the start")]], hd.togglePosition === "left" ? "left" : "right")}</select>`)
+        + `<label class="xbCheck"><input id="xbSetAccOwn" type="checkbox"${own ? " checked" : ""}> ${h(t("Colours of their own"))}</label>`
+        + (own ? field("xbSetAccShut", "When closed", `<input id="xbSetAccShut" type="color" value="${h(hexColour(hd.collapsedColor) || "#f2f2f2")}">`, kept(hd.collapsedColor))
+          + field("xbSetAccOpen", "When open", `<input id="xbSetAccOpen" type="color" value="${h(hexColour(hd.expandedColor) || hexColour(hd.collapsedColor) || "#e6e6e6")}">`, kept(hd.expandedColor))
+          + field("xbSetAccInk", "Text colour", `<input id="xbSetAccInk" type="color" value="${h(hexColour(ts.color) || "#1a1a1a")}">`, kept(ts.color))
+          + `<p class="xbHint" id="xbSetAccRead" aria-live="polite">${h(accReadability(hd))}</p>` : "")
+        + `</fieldset>`;
     } else if (kind === "layout/sidebar") {
       body += field("xbSetSideDir", "Panes", `<select id="xbSetSideDir">${options([["HORIZONTAL", t("Side by side")], ["VERTICAL", t("One above the other")]], c.direction === "VERTICAL" ? "VERTICAL" : "HORIZONTAL")}</select>`)
         + field("xbSetSideFolds", "The pane that folds away", `<select id="xbSetSideFolds">${options([["FIRST", t("The first")], ["SECOND", t("The second")]], c.collapseSide === "SECOND" ? "SECOND" : "FIRST")}</select>`)
@@ -2985,6 +3010,20 @@
     on("xbSetGap", "change", el => { const n = bounded(el, 0, 200, 0); w.config.space = kind === "layout/column" && isObject(w.config.space) ? { ...w.config.space, distance: n } : n; });
     on("xbSetAccOne", "change", el => { w.config.singleMode = el.checked; if (el.checked) w.config.showToggleAll = false; drawSettings(); $("xbSetAccOne")?.focus(); });
     on("xbSetAccAll", "change", el => { w.config.showToggleAll = el.checked; });
+    const accHead = () => (w.config.header = isObject(w.config.header) ? w.config.header : {});
+    const accSaid = () => { const el = $("xbSetAccRead"); if (el) el.textContent = accReadability(accHead()); };
+    on("xbSetAccIcons", "change", el => { accHead().showWidgetIcon = el.checked; });
+    on("xbSetAccSide", "change", el => { accHead().togglePosition = el.value; });
+    on("xbSetAccOwn", "change", el => {
+      const hd = accHead();
+      hd.textStyle = isObject(hd.textStyle) ? hd.textStyle : {};
+      if (el.checked) { hd.collapsedColor = "#f2f2f2"; hd.expandedColor = "#e6e6e6"; hd.textStyle.color = "#1a1a1a"; }
+      else { delete hd.collapsedColor; delete hd.expandedColor; delete hd.textStyle.color; }
+      drawSettings(); $("xbSetAccOwn")?.focus();
+    });
+    on("xbSetAccShut", "change", el => { accHead().collapsedColor = el.value; accSaid(); });
+    on("xbSetAccOpen", "change", el => { accHead().expandedColor = el.value; accSaid(); });
+    on("xbSetAccInk", "change", el => { const hd = accHead(); hd.textStyle = { ...(isObject(hd.textStyle) ? hd.textStyle : {}), color: el.value }; accSaid(); });
     on("xbSetSideDir", "change", el => { w.config.direction = el.value; });
     on("xbSetSideFolds", "change", el => { w.config.collapseSide = el.value; });
     on("xbSetSideSize", "change", el => { w.config.size = `${bounded(el, 40, 2000, 300)}px`; });

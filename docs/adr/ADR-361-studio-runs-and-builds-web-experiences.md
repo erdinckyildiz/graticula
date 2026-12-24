@@ -2110,6 +2110,17 @@ read in §4, and grows as each widget is built.
     level. Where a state's text and fill — each falling back to the resting one — read below 4.5:1 together, the
     contrast is said beside them as a view's colours are. Check `exb_card68_check.py`, en, tr and ar.
 
+    **Step 69, built 2026-12-24 — an accordion header's own icons, and its headers in the builder.** Of the corpus's
+    3,213 accordions, 3,163 give their headers an icon to open with (`header.expandIcon`) and 3,153 one to close with
+    (`collapseIcon`); they were drawn with the reader's own chevron. A header now shows its own: the one to open while
+    closed, the one to close while open, each at its size and colour and not turned, as the chevron was. A widget
+    with an icon of its own shows that icon in its header, at `widgetIconSize`, rather than its kind's. In the
+    builder an accordion's settings now give its headers: whether they show their widgets' icons, whether the mark
+    is at the end or at the start, and colours of their own — closed, open and text — said beside them where the text
+    reads below 4.5:1 on either. **INFERRED (ggggggg):** colours of their own start as light grey closed, a darker
+    grey open and near-black text, which read at well over 4.5:1; Esri's documentation gives no default to copy.
+    Check `exb_acc69_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2151,8 +2162,8 @@ read in §4, and grows as each widget is built.
     `floatingArea` 1 to 9 is read across and down from the top left, and `offsetX` and `offsetY` move it inward
     from the edges it is held to. None of the four is in Esri's documentation or measured against a rendered page;
     each is a reading of the stored values, to be checked when a FLOW page is opened beside its ArcGIS original. **Not done:**
-    screen groups, an accordion header's own expand and collapse icons, and the header colours chosen in the
-    builder.
+    screen groups, ~~an accordion header's own expand and collapse icons, and the header colours chosen in the
+    builder~~ *(built 2026-12-24, step 69)*.
 
     **Step 46, built 2026-12-23 — a card's look.** The corpus has 12,051 cards. Their look was drawn from a border,
     a colour and a shadow; it now also takes the corners of 3,132 (`borderRadius`), the text colour of 1,917, and the
@@ -2896,6 +2907,7 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black).
 - INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
 - INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
 - INFERRED (ddddddd) (§5.35 step 64: Near Me's text styles without the font family and the builder's defaults).
