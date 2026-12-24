@@ -2363,3 +2363,37 @@ test("a scrolling page's screen group (§5.35 step 70)", () => {
   assert.equal(X.screenPanel({ panel: { side: "left" } }), null, "nor one with no layout");
   assert.equal(X.screenPanel({ panel: { side: "left", offset: "-5px", layout: {} } }).offset, "0px");
 });
+
+test("a Text widget's dynamic content (§5.35 step 74)", () => {
+  const enc = o => encodeURIComponent(JSON.stringify(o));
+  const field = { type: "FIELD", exp: "{name}", jimuFieldName: "name", dataSourceId: "ds_1-0" };
+  const html = `<p>Hi <exp data-uniqueid="u1" data-dsid="ds_1-0-dataView_1" data-expression="${enc({ name: "No name", parts: [field] })}">x<span>{name}</span></exp> and <exp data-dsid="ds_1-0" data-expression="${enc({ name: "Total", parts: [{ type: "FUNCTION", exp: "SUM" }, { type: "OPERATOR", exp: "(" }, { type: "FIELD", exp: "{pop}", jimuFieldName: "pop" }, { type: "OPERATOR", exp: ")" }], numberFormat: { useGrouping: true, maximumFractionDigits: 0 } })}"></exp>.</p>`;
+  const r = X.textExpressions(html);
+  assert.equal(r.html, "<p>Hi \u2063xbexp0\u2063 and \u2063xbexp1\u2063.</p>");
+  assert.deepEqual(r.items.map(i => [i.dsid, i.name]), [["ds_1-0-dataView_1", "No name"], ["ds_1-0", "Total"]]);
+  assert.equal(X.textExpressions(`<exp data-expression="${enc({ name: "n", parts: [field] })}"></exp>`).items[0].dsid, "ds_1-0", "no dsid: its field's");
+  assert.equal(X.textExpressions(`<exp data-dsid="a" data-expression="not json"></exp>!`).html, "!");
+  // Needs and values.
+  const sum = r.items[1].parts;
+  assert.deepEqual(X.expressionNeeds(sum), { record: false, stats: [{ key: "sum|pop|", type: "sum", field: "pop", arg: null }] });
+  assert.equal(X.expressionValue(sum, null, { "sum|pop|": 1234.6 }), 1234.6);
+  assert.equal(X.expressionNumber(1234.6, r.items[1].format, "en-US"), "1,235");
+  assert.equal(X.expressionValue([field], { NAME: "Ada" }, {}), "Ada", "a field matched without case");
+  assert.equal(X.expressionValue([field], null, {}), null, "no record, no value");
+  const pct = [{ type: "FUNCTION", exp: "PERCENTILE_CONTINUOUS" }, { type: "OPERATOR", exp: "(" }, { type: "FIELD", exp: "{v}" }, { type: "OPERATOR", exp: "," }, { type: "NUMBER", exp: "50" }, { type: "OPERATOR", exp: ")" }];
+  assert.deepEqual(X.expressionNeeds(pct).stats[0], { key: "percentile_cont|v|50", type: "percentile_cont", field: "v", arg: 50 });
+  const ratio = [{ type: "OPERATOR", exp: "(" }, { type: "FIELD", exp: "{a}" }, { type: "OPERATOR", exp: "\u00a0" }, { type: "OPERATOR", exp: "+" }, { type: "NUMBER", exp: "2" }, { type: "OPERATOR", exp: ")" }, { type: "OPERATOR", exp: "*" }, { type: "OPERATOR", exp: "-" }, { type: "NUMBER", exp: "3" }];
+  assert.equal(X.expressionValue(ratio, { a: 4 }, {}), -18);
+  assert.equal(X.expressionValue([{ type: "FIELD", exp: "{a}" }, { type: "OPERATOR", exp: "/" }, { type: "NUMBER", exp: "0" }], { a: 4 }, {}), null, "a division by nought has no value");
+  const joined = [{ type: "STRING", exp: '"Contact - "' }, { type: "OPERATOR", exp: "+" }, { type: "FIELD", exp: "{name}" }];
+  assert.equal(X.expressionValue(joined, { name: "Ada" }, {}), "Contact - Ada");
+  assert.equal(X.expressionValue(joined, {}, {}), null, "text joined to nothing is no value");
+  const count = [{ type: "FUNCTION", exp: "COUNT" }, { type: "OPERATOR", exp: "(" }, { type: "OPERATOR", exp: ")" }];
+  assert.deepEqual(X.expressionNeeds(count).stats, [{ key: "count||", type: "count", field: "", arg: null }]);
+  assert.equal(X.expressionValue([{ type: "OPERATOR", exp: "%" }], {}, {}), null);
+  // Views.
+  const model = { dataSources: { ds_1: { type: "FEATURE_SERVICE", childDataSourceJsons: { 0: { dataViews: { dataView_1: { id: "dataView_1", where: { sql: "STATUS = 'Open'" }, orderBy: [{ jimuFieldName: "NAME", order: "DESC" }, { jimuFieldName: "x;drop" }] } } } } } } };
+  assert.deepEqual(X.dataViewOf(model, "ds_1-0-dataView_1"), { main: "ds_1-0", selection: false, where: "STATUS = 'Open'", orderBy: ["NAME DESC"], label: "" });
+  assert.deepEqual(X.dataViewOf(model, "ds_1-0-selection"), { main: "ds_1-0", selection: true, where: "", orderBy: [] });
+  assert.deepEqual(X.dataViewOf(model, "ds_1-0"), { main: "ds_1-0", selection: false, where: "", orderBy: [] });
+});

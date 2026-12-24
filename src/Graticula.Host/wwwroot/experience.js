@@ -2259,11 +2259,121 @@
     const align = { start: "flex-start", center: "center", end: "flex-end" }[c.style && c.style.verticalAlign] || "flex-start";
     div.style.justifyContent = align;
     if (c.style && c.style.wrap === false) div.style.whiteSpace = "nowrap";
-    div.innerHTML = D.sanitizeHtml(c.text || "");
+    const dyn = X.textExpressions(c.text || "");
+    div.innerHTML = D.sanitizeHtml(dyn.html);
+    if (dyn.items.length) dynamicText(div, dyn.items);
     authored(div);
     frame.appendChild(div);
     reachable(div, D.stripTags(w.label || "") || t("Text"));
   };
+
+  /** The objects selected on a layer, by its address: what any widget has selected there (step 74). */
+  async function selectedOn(url) {
+    const want = bareUrl(url);
+    for (const [id, sel] of Object.entries(Dash.state.selections || {})) {
+      const picked = sel && Array.isArray(sel.objectIds) ? sel.objectIds.filter(v => v !== null && v !== undefined && v !== "") : [];
+      if (!picked.length) continue;
+      const src = Dash.state.model ? D.sourceOf(Dash.state.model, id) : null;
+      const ds = src && Array.isArray(src.datasets) ? src.datasets.find(d => d && d.source) : null;
+      try { if (ds && bareUrl((await Dash.layerFor(ds.source)).url) === want) return picked; } catch { /* not this one */ }
+    }
+    return [];
+  }
+
+  /**
+   * A Text widget's dynamic content (ADR-361 §5.35 step 74), worked out as Portal's guide says: an attribute is the
+   * first record of its view, in the view's order; a statistic is over the view's records; a view of the selected
+   * records has nothing until something is selected, and then follows the selection. Where there is no value the
+   * expression's name is shown, which the guide makes its "no data" message. In the builder each shows its name.
+   */
+  function dynamicText(div, items) {
+    const spans = [];
+    const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walker.nextNode()) if (walker.currentNode.nodeValue.includes("\u2063xbexp")) found.push(walker.currentNode);
+    for (const node of found) {
+      const bits = node.nodeValue.split(/\u2063xbexp(\d+)\u2063/);
+      const frag = document.createDocumentFragment();
+      bits.forEach((b, i) => {
+        if (i % 2 === 0) { if (b) frag.appendChild(document.createTextNode(b)); return; }
+        const item = items[Number(b)];
+        if (!item) return;
+        const s = document.createElement("span");
+        s.className = "xbExp";
+        s.dataset.n = b;
+        s.textContent = state.designing ? `{${item.name}}` : "";
+        spans.push(s);
+        frag.appendChild(s);
+      });
+      node.parentNode.replaceChild(frag, node);
+    }
+    if (state.designing || !spans.length) return;
+    const lang = document.documentElement.lang || undefined;
+    const write = (n, text, none) => { for (const s of spans) if (s.dataset.n === String(n)) { s.textContent = text; s.classList.toggle("none", !!none); } };
+    const shown = (v, item, layer) => {
+      const seq = X.expSeq(item.parts);
+      const fp = seq.find(p => p.type === "FIELD");
+      const fields = (layer && layer.info && Array.isArray(layer.info.fields)) ? layer.info.fields : [];
+      const f = fp ? fields.find(x => String(x.name).toLowerCase() === X.expField(fp).toLowerCase()) : null;
+      const lone = seq.length === 1 || (seq[0].type === "FUNCTION" && /^(MAX|MIN)$/i.test(seq[0].exp) && seq.length <= 4);
+      if (f && lone && /Date/i.test(f.type || "") && Number.isFinite(Number(v))) return new Date(Number(v)).toLocaleString(lang);
+      if (f && seq.length === 1 && f.domain && Array.isArray(f.domain.codedValues)) {
+        const cv = f.domain.codedValues.find(c => String(c.code) === String(v));
+        if (cv) return String(cv.name);
+      }
+      return typeof v === "number" ? X.expressionNumber(v, item.format, lang) : String(v);
+    };
+    const byView = new Map();
+    items.forEach((item, n) => { if (spans.some(s => s.dataset.n === String(n))) { const k = item.dsid; if (!byView.has(k)) byView.set(k, []); byView.get(k).push(n); } });
+    let turn = 0;
+    const resolve = async () => {
+      const mine = ++turn;
+      for (const [dsid, ns] of byView) {
+        const view = X.dataViewOf(state.model, dsid);
+        const none = () => { for (const n of ns) write(n, items[n].name, true); };
+        try {
+          const src = X.layerSource(state.model, { dataSourceId: view.main, mainDataSourceId: view.main });
+          if (!src) { none(); continue; }
+          const layer = await Dash.layerFor(src);
+          const base = { f: "json", where: view.where || "1=1" };
+          if (view.selection) {
+            const ids = await selectedOn(layer.url);
+            if (!ids.length) { if (mine === turn) none(); continue; }
+            base.objectIds = ids.join(",");
+          }
+          const needs = ns.map(n => X.expressionNeeds(items[n].parts));
+          let record = null, stats = {};
+          if (needs.some(x => x.record)) {
+            const q = { ...base, outFields: "*", returnGeometry: "false", resultRecordCount: "1" };
+            if (view.orderBy.length) q.orderByFields = view.orderBy.join(",");
+            const body = await Dash.api(`${layer.url}/query`, q);
+            const f = body && Array.isArray(body.features) ? body.features[0] : null;
+            record = f && f.attributes ? f.attributes : null;
+          }
+          const all = [];
+          for (const x of needs) for (const s of x.stats) if (!all.some(a => a.key === s.key)) all.push(s);
+          if (all.length) {
+            const oid = (layer.info && layer.info.objectIdField) || "OBJECTID";
+            const out = all.map((s, i) => ({ statisticType: s.type, onStatisticField: s.field || oid, outStatisticFieldName: `xb_s${i}`,
+              ...(s.type.startsWith("percentile") ? { statisticParameters: { value: s.arg / 100 } } : {}) }));
+            const body = await Dash.api(`${layer.url}/query`, { ...base, outStatistics: JSON.stringify(out) });
+            const row = (body && Array.isArray(body.features) && body.features[0] && body.features[0].attributes) || {};
+            all.forEach((s, i) => { const key = Object.keys(row).find(x => x.toLowerCase() === `xb_s${i}`); stats[s.key] = key === undefined ? null : row[key]; });
+          }
+          if (mine !== turn || !div.isConnected) return;
+          ns.forEach(n => {
+            const v = X.expressionValue(items[n].parts, record, stats);
+            if (v === null) write(n, items[n].name, true); else write(n, shown(v, items[n], layer), false);
+          });
+        } catch { if (mine === turn) none(); }
+      }
+    };
+    resolve();
+    if ([...byView.keys()].some(k => X.dataViewOf(state.model, k).selection)) {
+      const heard = () => { if (!div.isConnected) { window.removeEventListener("graticula-selection", heard); return; } resolve(); };
+      window.addEventListener("graticula-selection", heard);
+    }
+  }
 
   /**
    * A text that scrolls is reached by the keyboard (step 47, axe `scrollable-region-focusable`, WCAG 2.1.1): while

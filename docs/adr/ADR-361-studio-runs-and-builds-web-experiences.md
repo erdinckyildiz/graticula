@@ -2171,6 +2171,26 @@ read in §4, and grows as each widget is built.
     away. One on another site is said not to be shown, as a card's is, and is not drawn. Check `exb_vp73_check.py`,
     en, tr and ar.
 
+    **Step 74, built 2026-12-24 — a Text widget's dynamic content.** Of the corpus's 189,630 texts, 20,263 hold
+    dynamic content: 35,698 `<exp>` elements, each naming a data source (`data-dsid`) and an expression of fields,
+    functions, operators, numbers and strings, with a number format in 2,639. They were drawn as their placeholder
+    text. Portal's guide was read for it (*Text widget*, and *Select data*'s *Dynamic content*): an attribute is the
+    value of "the first feature (based on the sort settings in the data view)"; a statistic is over "the feature set
+    defined by the specified data view"; the expression's title "displays as the no data message". The reader now
+    works each out so: the source itself (20,811 of the elements), one of its data views (10,119), with the view's
+    condition and order, or its selected records (4,768), which have nothing until a record is selected anywhere
+    on that layer and then follow the selection. The functions — `COUNT` 3,906, `SUM` 1,990, `MAX` 526, `AVERAGE`
+    372, `MIN` 245, `STANDARD_DEVIATION` 75, `PERCENTILE_CONTINUOUS` 18 — are asked of the layer as statistics, one
+    request for a view's; `+`, `-`, `*`, `/` and brackets combine them, `+` joining where a side is text. A number is
+    written as its `numberFormat` says (grouping, fraction digits, notation), a date in the reader's language, a
+    coded value by its name. Where there is no value — no record, no selection, a division by nought — the
+    expression's name is shown. The builder shows each by its name in braces. **Not done:** content inside a List
+    (15,428 of the field parts are `isFromRepeatedDataSourceContext`), because Studio's List is drawn by the
+    dashboard runtime as rows of text, not as the widgets the List holds, so those texts are not drawn at all; the
+    filters of Filter widgets on the source, which the guide says affect every widget using the data — the reader
+    applies a view's own condition but not another widget's; and the one `ARCADE` part. Check `exb_tx74_check.py`,
+    en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2441,8 +2461,9 @@ read in §4, and grows as each widget is built.
 
     **Not done:** the other widgets' outputs. A chart's statistics (5,594 outputs, read by 16 widgets), Search's
     results (4,529, read by 11), a route (1,032), an elevation profile (461) and a track (278) are not a layer's
-    records, and none of them is read as one. A text's dynamic content, which most readers of outputs are, is not
-    built for any data source.
+    records, and none of them is read as one. ~~A text's dynamic content, which most readers of outputs are, is not
+    built for any data source.~~ *(Built 2026-12-24, step 74, for a layer's records and its views; a chart's or
+    Search's output is still not a layer's records.)*
 
     **Step 52, built 2026-12-24 — Edit with no map, several records at once, related records, the reshape mode and
     the layers snapped to.** Portal's developer guide for the Edit widget was read for it.

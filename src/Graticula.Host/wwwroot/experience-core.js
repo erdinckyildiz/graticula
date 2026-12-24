@@ -334,6 +334,162 @@
   }
 
   /**
+   * A Text widget's dynamic content (ADR-361 §5.35 step 74): the `<exp>` elements of its text — 35,698 in the corpus —
+   * each with its data source (`data-dsid`) and its expression (`data-expression`, URL-encoded JSON: a `name` and
+   * `parts` of `FIELD`, `FUNCTION`, `OPERATOR`, `NUMBER` and `STRING`, and a `numberFormat`). Answers the text with
+   * each element replaced by a mark the reader finds again after the text is made safe, and the expressions.
+   */
+  const EXP_MARK = "\u2063";
+  function textExpressions(html) {
+    const items = [];
+    const unescape = s => String(s || "").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    const text = String(html || "").replace(/<exp\b([^>]*)>[\s\S]*?<\/exp>/gi, (all, attrs) => {
+      const attr = n => { const m = new RegExp(`\\bdata-${n}="([^"]*)"`, "i").exec(attrs); return m ? unescape(m[1]) : ""; };
+      let e = null;
+      try { e = JSON.parse(decodeURIComponent(attr("expression"))); } catch { e = null; }
+      if (!isObject(e) || !Array.isArray(e.parts)) return "";
+      const parts = e.parts.filter(isObject);
+      const field = parts.find(p => p.type === "FIELD" && p.dataSourceId);
+      items.push({ dsid: attr("dsid") || (field ? String(field.dataSourceId) : ""), name: String(e.name || ""), parts,
+        format: isObject(e.numberFormat) ? e.numberFormat : null });
+      return `${EXP_MARK}xbexp${items.length - 1}${EXP_MARK}`;
+    });
+    return { html: text, items };
+  }
+
+  /** The statistics an expression's functions ask for, by the names the query API takes. */
+  const EXP_STATS = { COUNT: "count", SUM: "sum", MAX: "max", MIN: "min", AVERAGE: "avg", STANDARD_DEVIATION: "stddev",
+    PERCENTILE_CONTINUOUS: "percentile_cont", PERCENTILE_DISCRETE: "percentile_disc" };
+  /** A field part's field: its `jimuFieldName`, else the name between its braces. */
+  const expField = p => String((p && p.jimuFieldName) || String((p && p.exp) || "").replace(/^\{|\}$/g, ""));
+  /** The parts that mean something: a space written as an operator is none. */
+  const expSeq = parts => (Array.isArray(parts) ? parts : []).filter(p => isObject(p) && !(p.type === "OPERATOR" && !String(p.exp ?? "").trim()));
+
+  function expCall(seq, i) {
+    const type = EXP_STATS[String(seq[i].exp || "").toUpperCase()];
+    if (!type || !seq[i + 1] || String(seq[i + 1].exp).trim() !== "(") return null;
+    let j = i + 2, field = "", arg = null;
+    if (seq[j] && seq[j].type === "FIELD") { field = expField(seq[j]); j++; }
+    if (seq[j] && String(seq[j].exp).trim() === ",") { j++; if (seq[j] && seq[j].type === "NUMBER") { arg = Number(seq[j].exp); j++; } }
+    if (!seq[j] || String(seq[j].exp).trim() !== ")") return null;
+    if (type.startsWith("percentile") && !(arg >= 0 && arg <= 100)) return null;
+    return { stat: { key: `${type}|${field}|${arg ?? ""}`, type, field, arg }, end: j };
+  }
+
+  /** What an expression needs to be worked out: whether it reads a record's fields, and which statistics. */
+  function expressionNeeds(parts) {
+    const seq = expSeq(parts);
+    let record = false;
+    const stats = [];
+    for (let i = 0; i < seq.length; i++) {
+      if (seq[i].type === "FUNCTION") { const call = expCall(seq, i); if (call) { if (!stats.some(s => s.key === call.stat.key)) stats.push(call.stat); i = call.end; } }
+      else if (seq[i].type === "FIELD") record = true;
+    }
+    return { record, stats };
+  }
+
+  /** A record's value of a field part, its name matched without case. */
+  function expRecordValue(record, part) {
+    if (!isObject(record)) return undefined;
+    for (const name of [expField(part), String(part.exp || "").replace(/^\{|\}$/g, "")]) {
+      if (Object.prototype.hasOwnProperty.call(record, name)) return record[name];
+      const k = Object.keys(record).find(x => x.toLowerCase() === name.toLowerCase());
+      if (k !== undefined) return record[k];
+    }
+    return undefined;
+  }
+
+  /**
+   * An expression's value from the first record of its view and its statistics (`{ key: value }`), or null where it
+   * cannot be worked out — a value missing, or a part not understood. `+` joins where either side is text, as the
+   * expression builder's strings are joined.
+   */
+  function expressionValue(parts, record, stats) {
+    const seq = expSeq(parts);
+    const toks = [];
+    for (let i = 0; i < seq.length; i++) {
+      const p = seq[i];
+      if (p.type === "FUNCTION") {
+        const call = expCall(seq, i);
+        if (!call) return null;
+        toks.push({ v: isObject(stats) ? stats[call.stat.key] : undefined });
+        i = call.end;
+      } else if (p.type === "FIELD") toks.push({ v: expRecordValue(record, p) });
+      else if (p.type === "NUMBER") toks.push({ v: Number(p.exp) });
+      else if (p.type === "STRING") toks.push({ v: String(p.exp ?? "").replace(/^"([\s\S]*)"$/, "$1") });
+      else if (p.type === "OPERATOR" && ["+", "-", "*", "/", "(", ")"].includes(String(p.exp).trim())) toks.push({ op: String(p.exp).trim() });
+      else return null;
+    }
+    const num = v => (v === null || v === undefined || v === "" || typeof v === "boolean" ? NaN : Number(v));
+    let k = 0;
+    const prim = () => {
+      const tk = toks[k++];
+      if (!tk) throw new Error("end");
+      if (tk.op === "(") { const v = sum(); if (!toks[k] || toks[k++].op !== ")") throw new Error(")"); return v; }
+      if (tk.op === "-") return -num(prim());
+      if (tk.op) throw new Error(tk.op);
+      return tk.v;
+    };
+    const prod = () => {
+      let v = prim();
+      while (toks[k] && (toks[k].op === "*" || toks[k].op === "/")) { const op = toks[k++].op, r = prim(); v = op === "*" ? num(v) * num(r) : num(v) / num(r); }
+      return v;
+    };
+    function sum() {
+      let v = prod();
+      while (toks[k] && (toks[k].op === "+" || toks[k].op === "-")) {
+        const op = toks[k++].op, r = prod();
+        v = op === "+" && (typeof v === "string" || typeof r === "string") ? (v === null || v === undefined || r === null || r === undefined ? null : `${v}${r}`)
+          : op === "+" ? num(v) + num(r) : num(v) - num(r);
+      }
+      return v;
+    }
+    try {
+      const v = toks.length ? sum() : null;
+      if (k !== toks.length || v === null || v === undefined || v === "") return null;
+      return typeof v === "number" && !Number.isFinite(v) ? null : v;
+    } catch { return null; }
+  }
+
+  /** An expression's number written as its `numberFormat` says: grouping, fraction digits and notation, nothing else. */
+  function expressionNumber(v, format, lang) {
+    const f = isObject(format) ? format : {};
+    const o = {};
+    const digits = x => (Number.isInteger(Number(x)) && Number(x) >= 0 && Number(x) <= 20 ? Number(x) : undefined);
+    if (typeof f.useGrouping === "boolean") o.useGrouping = f.useGrouping;
+    if (["standard", "compact", "scientific", "engineering"].includes(f.notation)) o.notation = f.notation;
+    const lo = digits(f.minimumFractionDigits), hi = digits(f.maximumFractionDigits);
+    if (lo !== undefined) o.minimumFractionDigits = lo;
+    if (hi !== undefined) o.maximumFractionDigits = Math.max(hi, lo ?? 0);
+    if (Number.isInteger(Number(f.maximumSignificantDigits)) && f.maximumSignificantDigits >= 1 && f.maximumSignificantDigits <= 21) o.maximumSignificantDigits = Number(f.maximumSignificantDigits);
+    try { return Number(v).toLocaleString(lang || undefined, o); } catch { return Number(v).toLocaleString(); }
+  }
+
+  /**
+   * The view a dynamic content's data source id names (step 74): `<source>-selection`, the records selected at run
+   * time; `<source>-<view>`, one of the source's `dataViews`, with its condition (`where.sql`) and order (`orderBy`);
+   * else the source itself, all its records. Views are found on a data source and on its `childDataSourceJsons`.
+   */
+  function dataViewOf(model, dsid) {
+    const id = String(dsid || "");
+    if (id.endsWith("-selection")) return { main: id.slice(0, -"-selection".length), selection: true, where: "", orderBy: [] };
+    const views = new Map();
+    const walk = (ds, full, depth) => {
+      if (!isObject(ds) || depth > 6) return;
+      if (isObject(ds.dataViews)) for (const [vid, v] of Object.entries(ds.dataViews)) if (isObject(v)) views.set(`${full}-${vid}`, { main: full, v });
+      if (isObject(ds.childDataSourceJsons)) for (const [cid, child] of Object.entries(ds.childDataSourceJsons)) walk(child, `${full}-${cid}`, depth + 1);
+    };
+    for (const [rid, ds] of Object.entries(isObject(model && model.dataSources) ? model.dataSources : {})) walk(ds, rid, 0);
+    const hit = views.get(id);
+    if (!hit) return { main: id, selection: false, where: "", orderBy: [] };
+    const v = hit.v;
+    const where = isObject(v.where) && typeof v.where.sql === "string" ? v.where.sql.trim() : "";
+    const orderBy = (Array.isArray(v.orderBy) ? v.orderBy : []).filter(o => isObject(o) && /^[A-Za-z_][\w.]*$/.test(String(o.jimuFieldName || "")))
+      .map(o => `${o.jimuFieldName} ${String(o.order).toUpperCase() === "DESC" ? "DESC" : "ASC"}`);
+    return { main: hit.main, selection: false, where, orderBy, label: String(v.label || "") };
+  }
+
+  /**
    * A screen group of a scrolling page (ADR-361 §5.35 step 70; 142 groups in 68 of the corpus's experiences): a main
    * stage that stays on the screen while each screen's panel scrolls past it, the stage changing to the screen whose
    * panel has reached the trigger line. `triggerType` places that line — `TOP` 29, `UPPER` 34, `LOWER` 24, `BOTTOM` 55
@@ -5961,7 +6117,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, textExpressions, expressionNeeds, expressionValue, expressionNumber, dataViewOf, expField, expSeq, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareDesign, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     CONVERSION_DEFAULT_LABELS, DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,
