@@ -3221,7 +3221,7 @@
       // §5.35 step 38: renaming an added layer unless the widget says not (`disableRenaming`, 131 of 1,279), the formats
       // it may be exported as, and the item types the search shows (`displayedItemTypeCategories`, 16): a feature
       // service only where they name feature layers.
-      rename: c.disableRenaming !== true, exports: addExportFormats(widget),
+      rename: c.disableRenaming !== true, exports: addExportFormats(widget), toItem: addExportToItem(widget),
       types: Array.isArray(c.displayedItemTypeCategories) && !c.displayedItemTypeCategories.includes("Feature Layer") ? ADD_TYPES.filter(x => x !== "Feature Service") : [...ADD_TYPES] };
   }
 
@@ -3534,6 +3534,16 @@
     if (c.disableExport === true) return [];
     const not = new Set((Array.isArray(c.notAllowedExportFormat) ? c.notAllowedExportFormat : []).map(x => String(x).toLowerCase()));
     return ADD_EXPORTS.filter(f => !not.has(f.toLowerCase()));
+  }
+
+  /**
+   * Whether an added layer may also be saved to the reader's own content (§5.35 step 75): Esri's "Item", which
+   * `notAllowedExportFormat` names like the file formats (5 of 1,216 widgets refuse it) and `disableExport` takes away.
+   */
+  function addExportToItem(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    if (c.disableExport === true) return false;
+    return !(Array.isArray(c.notAllowedExportFormat) ? c.notAllowedExportFormat : []).some(x => String(x).toLowerCase() === "item");
   }
 
   /**
@@ -6111,7 +6121,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

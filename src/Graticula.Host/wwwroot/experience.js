@@ -6253,10 +6253,12 @@
       const li = document.createElement("li");
       li.dataset.added = id;
       if (extra.key) onMap.set(extra.key, { li, from: extra.from || null });
+      // §5.35 step 75: an added layer saved to the reader's own content, for a reader signed in.
+      const itemWay = o.toItem && !EDITING() && !!(state.me && state.me.authenticated);
       li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span>
         <span class="xbAddActs"><button type="button" data-act="zoom"></button>${o.rename ? '<button type="button" data-act="rename"></button>' : ""}<button type="button" data-act="remove"></button></span>
-        ${o.exports.length ? `<details class="xbAddExport"><summary></summary><span class="xbAddExportWays">${o.exports.map(f =>
-          `<button type="button" data-export="${h(f)}"><span translate="no">${h(f)}</span></button>`).join("")}</span></details>` : ""}`;
+        ${o.exports.length || itemWay ? `<details class="xbAddExport"><summary></summary><span class="xbAddExportWays">${o.exports.map(f =>
+          `<button type="button" data-export="${h(f)}"><span translate="no">${h(f)}</span></button>`).join("")}${itemWay ? '<button type="button" data-item=""></button>' : ""}</span></details>` : ""}`;
       li.querySelector(".xbAddName").textContent = title;
       // Data actions on what was added (ADR-361 §5.35 step 50): all of it, as the page holds it.
       if (!EDITING() && o.widget && X.dataActionsOf(state.model, o.widget)) {
@@ -6280,6 +6282,7 @@
         if (exportBox) {
           exportBox.querySelector("summary").setAttribute("aria-label", t("Export {0}", title));
           for (const b of exportBox.querySelectorAll("[data-export]")) b.setAttribute("aria-label", t("Export {0} as {1}", title, b.dataset.export));
+          for (const b of exportBox.querySelectorAll("[data-item]")) { b.textContent = t("Save to My content"); b.setAttribute("aria-label", t("Save {0} to My content", title)); }
         }
       };
       named();
@@ -6339,6 +6342,8 @@
       if (exportBox) exportBox.addEventListener("click", e => {
         const b = e.target.closest("[data-export]");
         if (b) exportLayer(b.dataset.export, title, source, ctx.map.getView().getProjection());
+        const it = e.target.closest("[data-item]");
+        if (it) saveLayerItem(it, title, source, ctx.map.getView().getProjection());
       });
       const fit = () => {
         const e = source.getExtent();
@@ -6514,7 +6519,7 @@
     };
 
     /** An added layer written as a file the reader downloads, in degrees (§5.35 step 38). */
-    const exportLayer = (format, layerTitle, source, proj) => {
+    const layerFile = (format, source, proj) => {
       const features = source.getFeatures();
       const opts = { dataProjection: "EPSG:4326", featureProjection: proj };
       let text, type, ext;
@@ -6528,6 +6533,10 @@
       } else if (format === "GeoJSON") { text = new ol.format.GeoJSON().writeFeatures(features, opts); type = "application/geo+json"; ext = "geojson"; }
       else if (format === "KML") { text = new ol.format.KML().writeFeatures(features, opts); type = "application/vnd.google-earth.kml+xml"; ext = "kml"; }
       else { text = JSON.stringify({ ...new ol.format.EsriJSON().writeFeaturesObject(features, opts), spatialReference: { wkid: 4326 } }); type = "application/json"; ext = "json"; }
+      return { text, type, ext, features };
+    };
+    const exportLayer = (format, layerTitle, source, proj) => {
+      const { text, type, ext, features } = layerFile(format, source, proj);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([text], { type }));
       link.download = `${layerTitle.replace(/[^\p{L}\p{N}_-]+/gu, "_") || "layer"}.${ext}`;
@@ -6535,6 +6544,30 @@
       setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       const shapesLost = format === "CSV" && features.some(f => { const g = f.getGeometry(); return g && g.getType() !== "Point"; });
       say(t("{0} exported as {1}.", name(layerTitle), format), shapesLost ? t("A CSV keeps only points' locations; use GeoJSON or KML to keep the shapes.") : "");
+    };
+    /**
+     * Esri's export "to an item" (§5.35 step 75): the layer as a GeoJSON item in the reader's own content, through the
+     * portal's addItem, keeping every shape and its attributes. INFERRED (jjjjjjj): GeoJSON is the type; Esri does not
+     * say which item an Add Data export makes.
+     */
+    const saveLayerItem = async (button, layerTitle, source, proj) => {
+      const user = state.me && (state.me.username || state.me.name);
+      if (!user) { sayNo(t("Sign in to save a layer to your content.")); return; }
+      if (button.getAttribute("aria-disabled") === "true") return;
+      button.setAttribute("aria-disabled", "true");   // not disabled: that would drop the focus it holds
+      try {
+        const { text, type, features } = layerFile("GeoJSON", source, proj);
+        const form = new FormData();
+        form.set("f", "json");
+        form.set("type", "GeoJson");
+        form.set("title", layerTitle);
+        form.set("tags", "Experience");
+        form.set("file", new Blob([text], { type }), X.exportName(layerTitle, "GeoJSON"));
+        const answer = await Dash.api(`${location.origin}/sharing/rest/content/users/${encodeURIComponent(user)}/addItem`, form);
+        if (!answer || answer.success === false || answer.error) throw new Error((answer && answer.error && answer.error.message) || t("the portal refused it"));
+        say(features.length === 1 ? t("{0} was saved to My content with one feature.", name(layerTitle)) : t("{0} was saved to My content with {1} features.", name(layerTitle), count(features.length)));
+      } catch (e) { sayNo(t("{0} could not be saved: {1}", name(layerTitle), e.message || String(e))); }
+      finally { button.removeAttribute("aria-disabled"); }
     };
 
     const fileInput = wrap.querySelector(`#${uid}-f`);

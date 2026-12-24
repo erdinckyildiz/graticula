@@ -995,7 +995,7 @@ test("an Add Data offers the ways and scopes it names; Living Atlas is not one h
     { id: "MY_CONTENT", type: "MY_CONTENT", enabled: true, customLabel: "" }, { id: "LIVING_ATLAS", type: "LIVING_ATLAS", enabled: true },
     { id: "PUBLIC", type: "PUBLIC", enabled: false }, { id: "CURATED_1", type: "CURATED", enabled: true, customLabel: "Census", curatedFilter: "owner:census" }] } });
   assert.deepEqual(o, { search: true, url: false, file: true, livingAtlas: true, placeholder: "Nothing yet",
-    rename: true, exports: ["CSV", "GeoJSON", "KML", "JSON"], types: ["Feature Service", "GeoJson", "CSV", "KML"],
+    rename: true, exports: ["CSV", "GeoJSON", "KML", "JSON"], toItem: true, types: ["Feature Service", "GeoJson", "CSV", "KML"],
     scopes: [{ id: "MY_CONTENT", type: "MY_CONTENT", label: "", filter: "" }, { id: "CURATED_1", type: "CURATED", label: "Census", filter: "owner:census" }] });
   assert.deepEqual(X.addDataOptions({}).scopes.map(s => s.type), ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"]);
 });
@@ -2151,6 +2151,9 @@ test("Add Data's renaming, export formats and item types, as the widget says (§
   const o = X.addDataOptions({ config: { disableRenaming: true, notAllowedExportFormat: ["JSON", "Item", "kml"], displayedItemTypeCategories: ["Tile Layer", "Table"] } });
   assert.deepEqual([o.rename, o.exports, o.types], [false, ["CSV", "GeoJSON"], ["GeoJson", "CSV", "KML"]]);
   assert.deepEqual(X.addDataOptions({ config: { disableExport: true } }).exports, []);
+  // Step 75: "Item" is the export to the reader's own content; refused by name, or with every export.
+  assert.deepEqual([o.toItem, X.addDataOptions({}).toItem, X.addDataOptions({ config: { notAllowedExportFormat: ["item"] } }).toItem,
+    X.addDataOptions({ config: { disableExport: true } }).toItem], [false, true, false, false]);
   assert.match(X.addDataQuery({ type: "PUBLIC" }, "x", {}, ["CSV"]), /^\(type:"CSV"\) access:public x$/);
 });
 

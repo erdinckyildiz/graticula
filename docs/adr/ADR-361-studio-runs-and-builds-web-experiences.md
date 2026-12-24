@@ -450,7 +450,7 @@ read in §4, and grows as each widget is built.
     **Not done:** Living Atlas, which is Esri's content; addresses on other servers, which the page's content policy
     forbids; ~~shapefile zips; renaming an added layer (`disableRenaming`) and exporting it (`disableExport`,
     `notAllowedExportFormat`); and `displayedItemTypeCategories`~~ *(all done in §5.35 step 38, but for export as a
-    shapefile, a file geodatabase or an item)*.
+    shapefile, a file geodatabase ~~or an item~~ *(step 75)*)*.
 31. **Directions.** *(Added 2026-12-18.)* **Directions** (format §5.22) follows a map. A reader gives two stops or
     more — typed as a coordinate in any form Coordinate Conversion reads, typed as the name of something drawn on the
     map, or chosen on the map by a click or by Enter on it for its centre — and the route is solved by this
@@ -1888,7 +1888,8 @@ read in §4, and grows as each widget is built.
     keeps the name, Escape the old one — and exported as CSV, GeoJSON, KML or Esri JSON, in degrees, less the formats
     `notAllowedExportFormat` names and none where `disableExport` is set. The search leaves feature services out where
     `displayedItemTypeCategories` names no feature layers (16 widgets name the categories at all). **Not done:**
-    export as a shapefile, a file geodatabase or an item, and Living Atlas, which is Esri's content.
+    export as a shapefile, a file geodatabase ~~or an item~~ *(built 2026-12-24, step 75)*, and Living Atlas, which is
+    Esri's content.
 
     **Step 39, built 2026-12-22 — Basemap Gallery: the author's list, and thumbnails.** Where a gallery is `CUSTOM`
     (1,650 of 2,487), the basemaps its list names that are web maps of this portal are listed in its order, under the
@@ -2190,6 +2191,18 @@ read in §4, and grows as each widget is built.
     the one `ARCADE` part. A Filter's or a Date Filter's condition counts, as the guide says: one on the source
     reaches all its views, one on a view only that view; the layer's own definition counts too, and each is worked
     out again when a selection or a filter changes. Check `exb_tx74_check.py`, en, tr and ar.
+
+    **Step 75, built 2026-12-24 — Add Data's export to an item.** `notAllowedExportFormat` names `Item` beside the
+    file formats (5 of the corpus's 1,216 Add Data widgets refuse it), which is Esri's export of an added layer to the
+    reader's own content. A signed-in reader's Export menu now ends in *Save to My content*: the layer, every feature
+    and attribute, in degrees, is added to their content as a GeoJSON item through the portal's `addItem`, titled by
+    the layer's name and tagged `Experience`, and the status says how many features went. A widget refusing `Item`,
+    or every export (`disableExport`), offers none; a reader not signed in sees only the files; the menu is there for
+    `Item` alone where every file format is refused. **INFERRED (jjjjjjj):** the item is GeoJSON. Esri's help names
+    the choice but not the type it makes; GeoJSON keeps every geometry and attribute, which CSV does not, and is an
+    item Studio adds to a map. **Not done:** shapefile and file geodatabase, which would need a writer for each in the
+    browser or the server's `createReplica`, which makes a sync replica rather than an export. Check
+    `exb_item75_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
@@ -2980,6 +2993,7 @@ is held at runtime on the server, and no migration.
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
 - INFERRED (hhhhhhh) (§5.35 step 70: where a screen group's four trigger lines are).
 - INFERRED (iiiiiii) (§5.35 step 70: a screen group's panel arrival, stretch, space and sides).
+- INFERRED (jjjjjjj) (§5.35 step 75: Add Data's export to an item makes a GeoJSON item).
 - INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black).
 - INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
 - INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
