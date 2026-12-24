@@ -287,6 +287,7 @@ span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: v
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M1 2.5 7 1l6 1.5L19 1v12.5L13 15l-6-1.5L1 15z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M7 1v12.5M13 2.5V15' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (forced-colors: active) { .dbToolRow[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 .dbChecks label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
+@media (pointer: coarse) { .dbChecks label { min-height: 44px; } .dbChecks input[type=checkbox] { width: 20px; height: 20px; } } /* the row is the target (ux round 86) */
 .dbSearch label { display: block; font-size: 12.5px; margin-bottom: 4px; }
 .dbSearchRow { display: flex; gap: 6px; }
 .dbSearchRow input { flex: 1 1 auto; min-width: 0; min-height: 32px; }
@@ -757,3 +758,5 @@ fieldset.ddClause > legend { font-size: 12.5px; padding: 0 4px; color: var(--mut
   #studioBar { padding: 0 10px; }
   #dbNavMenu > summary .word { display: none; }
 }
+/* A map's own buttons on a touch screen, in a dashboard as in an experience (ux round 86). */
+@media (pointer: coarse) { .ol-zoom button, .ol-attribution button { min-width: 44px; min-height: 44px; } }

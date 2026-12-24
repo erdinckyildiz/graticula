@@ -855,6 +855,11 @@
   const currentView = sid => { const views = X.sectionViews(state.model, sid); const at = state.views.get(sid); return views.includes(at) ? at : X.sectionStart(state.model, sid); };
   /** Whether the reader has asked for less motion: a section then changes at once and does not play by itself. */
   const calmReader = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // Names joined as the page's language joins them — "a, b and c", "a، b و c" — not by a comma written in (ux round 86, B8).
+  const joinNames = names => {
+    try { return new Intl.ListFormat(document.documentElement.lang || undefined, { style: "long", type: "conjunction" }).format(names.map(String)); }
+    catch { return names.join(", "); }
+  };
 
   /**
    * A section (ADR-361 §5.15, format §3.2): its views drawn once, the one shown and the others hidden, so a map or a
@@ -5954,7 +5959,7 @@
     const results = host.querySelector(".xbSearchResults");
     const setHint = () => {
       const s = from && from.value !== "" ? o.sources[Number(from.value)] : null;
-      hint.textContent = hintOf(s) || (labels.length ? t("Searches {0}.", labels.join(", ")) : "");
+      hint.textContent = hintOf(s) || (labels.length ? t("Searches {0}.", joinNames(labels)) : "");
       hint.hidden = !hint.textContent;
     };
     setHint();
@@ -6078,7 +6083,7 @@
       if (i >= 0) { input.setAttribute("aria-activedescendant", `${uid}-o${i}`); list.children[i].scrollIntoView({ block: "nearest" }); }
       else input.removeAttribute("aria-activedescendant");
     };
-    let wait = 0, turn = 0;
+    let wait = 0, turn = 0, kept = null;
     input.addEventListener("input", () => {
       clearTimeout(wait);
       const typed = input.value.trim();
@@ -6088,19 +6093,31 @@
       wait = setTimeout(async () => {
         const { hits } = await find(typed, o.suggestions, true);
         if (mine !== turn || input.value.trim() !== typed) return;
-        open(hits, t("Suggestions"));
+        open(hits, t("Suggestions")); kept = { typed, hits };
         if (hits.length) says.textContent = hits.length === 1 ? t("1 suggestion below the field.") : t("{0} suggestions below the field.", hits.length.toLocaleString(lang));
       }, 300);
     });
     const offerRecent = () => {
       const r = o.recent ? recentList() : [];
-      if (r.length && !input.value.trim()) open(r.map(name => ({ name, recent: true })), t("Recent searches"));
+      if (!r.length || input.value.trim()) return false;
+      open(r.map(name => ({ name, recent: true })), t("Recent searches"));
+      // Said as suggestions are, so a reader who cannot see the list knows it is there (ux round 86, B9).
+      says.textContent = r.length === 1 ? t("1 recent search below the field.") : t("{0} recent searches below the field.", r.length.toLocaleString(lang));
+      return true;
     };
     input.addEventListener("focus", offerRecent);
     input.addEventListener("blur", () => setTimeout(() => { if (!host.contains(document.activeElement) || document.activeElement !== input) close(); }, 150));
     input.addEventListener("keydown", e => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        if (list.hidden) return;
+        // A list closed by Escape opens again on the arrow keys, as a combobox's does (ux round 86, B9).
+        if (list.hidden) {
+          const typed = input.value.trim();
+          const again = !typed ? offerRecent() : kept && kept.typed === typed && kept.hits.length ? (open(kept.hits, t("Suggestions")), true) : false;
+          if (!again) return;
+          e.preventDefault();
+          mark(e.key === "ArrowDown" ? 0 : shown.length - 1);
+          return;
+        }
         e.preventDefault();
         const n = shown.length;
         mark(e.key === "ArrowDown" ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1));
@@ -7407,11 +7424,13 @@
       if (btn("path")) btn("path").disabled = points.length < 2 || drawing;
     };
     const stop = () => { cancelAnimationFrame(raf); raf = 0; run++; flying = ""; if (drawing) endDraw(); calm(); };
+    // The path in the experience's own colour, not one written in (ux round 86, B10).
+    const ink = (getComputedStyle(wrap).getPropertyValue("--primary") || "").trim() || "#1565d8";
     const drawLine = () => {
       line.removeAll();
       if (points.length >= 2) line.add(new Graphic({ geometry: { type: "polyline", paths: [points.map(p => [p.x, p.y])], spatialReference: view.spatialReference },
-        symbol: { type: "simple-line", color: [0, 121, 122, 1], width: 3 } }));
-      for (const p of points) line.add(new Graphic({ geometry: { type: "point", x: p.x, y: p.y, spatialReference: view.spatialReference }, symbol: { type: "simple-marker", color: [0, 121, 122, 1], size: 8, outline: { color: [255, 255, 255, 1], width: 1 } } }));
+        symbol: { type: "simple-line", color: ink, width: 3 } }));
+      for (const p of points) line.add(new Graphic({ geometry: { type: "point", x: p.x, y: p.y, spatialReference: view.spatialReference }, symbol: { type: "simple-marker", color: ink, size: 8, outline: { color: [255, 255, 255, 1], width: 1 } } }));
     };
     const endDraw = () => {
       drawing = false;
@@ -8949,7 +8968,7 @@
       const c = current, failed = await attachTo(c.r, c.oid, files);
       if (current !== c) return;
       await attachments();
-      say(failed.length ? t("Not attached: {0}.", failed.join(", ")) : files.length === 1 ? t("“{0}” is attached.", files[0].name) : t("Files attached: {0}.", files.length));
+      say(failed.length ? t("Not attached: {0}.", joinNames(failed)) : files.length === 1 ? t("“{0}” is attached.", files[0].name) : t("Files attached: {0}.", files.length));
       attBox.querySelector('[data-ed="attadd"]').focus();
     });
     const relBox = form.querySelector(".xbEditRel");
@@ -9245,7 +9264,7 @@
         // The files chosen for a new feature are attached once it has its number.
         const failed = isNew && queued.length && result.objectId !== undefined ? await attachTo(r, result.objectId, queued) : [];
         await settle([isNew ? t("The feature is added to {0}.", iso(r.title)) : t("The feature is saved."),
-          isNew && queued.length ? (failed.length ? t("Not attached: {0}.", failed.join(", ")) : t("Files attached: {0}.", queued.length)) : ""], r);
+          isNew && queued.length ? (failed.length ? t("Not attached: {0}.", joinNames(failed)) : t("Files attached: {0}.", queued.length)) : ""], r);
       } catch (err) {
         say(t("Not saved."), err.status === 403 || err.status === 498 || err.status === 499 ? t("You may not have access to it.") : err.message || "");
       } finally {
@@ -9442,7 +9461,7 @@
     if (o.hint) return `<span class="xbDirHintOwn" translate="no" dir="auto">${h(o.hint)}</span> ${h(t("Or a coordinate, such as 39.92, 32.85."))}`;
     if (o.sources.some(s => s.kind === "geocoder")) return h(t("An address or a place, or a coordinate such as 39.92, 32.85."));
     const labels = o.sources.map(s => s.label).filter(Boolean);
-    if (o.sources.length && labels.length) return `${h(t("A coordinate, such as 39.92, 32.85, or a name to look up in {0}.", "\u2068" + labels.join(", ") + "\u2069"))}`;
+    if (o.sources.length && labels.length) return `${h(t("A coordinate, such as 39.92, 32.85, or a name to look up in {0}.", "\u2068" + joinNames(labels) + "\u2069"))}`;
     return h(t("A coordinate, such as 39.92, 32.85, or the name of something on the map."));
   }
 
@@ -9950,7 +9969,7 @@
       }
       const fenceSaid = [round ? (round === 1 ? t("It goes round 1 barrier.") : t("It goes round {0} barriers.", round.toLocaleString(lang))) : "",
         onBarrier ? (onBarrier === 1 ? t("A stop is on a barrier, so the route goes to it.") : t("{0} stops are on barriers, so the route goes to them.", onBarrier.toLocaleString(lang))) : "",
-        fence.skipped.length ? t("{0} has lines or areas, which this route service cannot go round.", "\u2068" + fence.skipped.join(", ") + "\u2069") : "",
+        fence.skipped.length ? t("{0} has lines or areas, which this route service cannot go round.", "\u2068" + joinNames(fence.skipped) + "\u2069") : "",
         fence.failed ? t("Some barrier layers could not be read.") : ""].filter(Boolean);
       const notes = out.querySelector(".xbDirNotes");
       notes.hidden = !fenceSaid.length;

@@ -3395,7 +3395,10 @@
       ctx.claimed = true;
       keys.hidden = false;
       cross.hidden = false;
-      note.textContent = "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
+      // On a touch screen the keys are not offered: the buttons below do their work (ux round 87).
+      note.textContent = window.matchMedia && window.matchMedia("(pointer:coarse)").matches
+        ? "Tap the map to add points and double-tap to finish; or pan the map, tap Add a point at the map's centre, and tap Finish."
+        : "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
       draw.on("drawstart", ev => {
         ev.feature.getGeometry().on("change", g => {
           note.textContent = said(g.target, false);

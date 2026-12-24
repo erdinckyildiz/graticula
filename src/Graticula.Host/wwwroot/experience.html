@@ -271,7 +271,7 @@
   /* A text's live value keeps its own direction among the words round it; in the builder it shows as live (ux B8, B9). */
   /* A map's zoom buttons at least 32 px wide, 44 on touch (minor finding, review 29: 19 x 32, under the 24 px minimum). */
   .xbWidget .ol-zoom button { min-width: 32px; min-height: 32px; }
-  @media (pointer: coarse) { .xbWidget .ol-zoom button { min-width: 44px; min-height: 44px; } }
+  @media (pointer: coarse) { .xbWidget .ol-zoom button, .xbWidget .ol-attribution button { min-width: 44px; min-height: 44px; } }
   .xbExp { unicode-bidi: isolate; }
   /* A value the record does not have reads as an absence, not as a value (minor finding, review 29). */
   .xbExp.none { color: var(--dark-600, #5f6368); font-style: italic; }
@@ -1524,11 +1524,11 @@
   .xbTools3d, .xbFly { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
   .xbTools3d.vertical, .xbFly.vertical { flex-direction: column; align-items: stretch; }
   .xbTools3d button, .xbFly button { min-block-size: 32px; padding: 4px 12px; font: inherit; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
-  .xbTools3d button[aria-pressed="true"], .xbFly button[aria-pressed="true"] { background: #00797a; border-color: #00797a; color: #fff; }
+  .xbTools3d button[aria-pressed="true"], .xbFly button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbFly button:disabled { opacity: .55; cursor: default; }
   .xbFlySays { margin: 8px 8px 0; min-block-size: 1.2em; }
   .xbTool3dPane { min-inline-size: 0; overflow-x: auto; }
-  .xbSceneSlides button[aria-current="true"] { border-color: #00797a; border-inline-start-width: 5px; font-weight: 600; }
+  .xbSceneSlides button[aria-current="true"] { border-color: var(--primary); border-inline-start-width: 5px; font-weight: 600; }
   .xbSlideSays, .xbSceneMeasureHow { margin: 0 8px 8px; }
   /* On a phone a scene widget is as tall as what it shows, not the authored box (ux round 86, A-5 and A-6). */
   @media (max-width: 599px) {
@@ -1537,6 +1537,10 @@
     /* Its cell, and every cell that holds it, grows with it: the authored height stays the least, so a widget that
        grows as it is used (the Fly controller drawing a path) pushes the next one down (ux round 87, A5). */
     .xbCell:has(.xbScenePart) { min-height: max-content; }
+    /* The measurement panel too: its hint was cut at the panel's edge (ux round 87). */
+    .xbWidget:has(> .xbPanel .dbMeasure) { height: auto !important; }
+    .xbWidget:has(> .xbPanel .dbMeasure) > .xbPanel { height: auto; overflow: visible; }
+    .xbCell:has(> .xbWidget > .xbPanel .dbMeasure) { min-height: max-content; }
   }
   @media (pointer: coarse) { .xbTools3d button, .xbFly button { min-block-size: 44px; } }
   .xbImagery { padding: 8px; overflow: auto; }
@@ -1544,7 +1548,7 @@
   .xbTemplates, .xbIceList { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .xbTemplates button, .xbIceActs button, .xbIceMore button { min-block-size: 32px; padding: 4px 12px; font: inherit; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
   .xbTemplates button { inline-size: 100%; text-align: start; }
-  .xbTemplates button[aria-pressed="true"], .xbIceActs button[aria-pressed="true"] { background: #00797a; border-color: #00797a; color: #fff; }
+  .xbTemplates button[aria-pressed="true"], .xbIceActs button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbIceList li { border-block-end: 1px solid var(--dark-200, #d4d4d4); padding-block: 6px; }
   .xbIceName { margin: 0 0 4px; } .xbIceWhen { color: var(--dark-600, #555); }
   .xbIceActs { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1562,7 +1566,8 @@
   .xbSceneSlides button, .xbSceneMeasure button { min-block-size: 32px; padding: 4px 12px; font: inherit; text-align: start; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
   .xbSceneSlides button { inline-size: 100%; }
   .xbSceneMeasure { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
-  .xbSceneMeasure button[aria-pressed="true"] { background: #00797a; border-color: #00797a; color: #fff; }
+  .xbSceneMeasure button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  @media (forced-colors: active) { .xbTools3d button[aria-pressed="true"], .xbFly button[aria-pressed="true"], .xbTemplates button[aria-pressed="true"], .xbIceActs button[aria-pressed="true"], .xbSceneMeasure button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 2px solid Highlight; } }
   @media (pointer: coarse) { .xbSceneSlides button, .xbSceneMeasure button { min-block-size: 44px; } }
   .xbDash > .dbWidget { width: 100%; height: 100%; box-sizing: border-box; }
   .xbCoords { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-variant-numeric: tabular-nums; container-type: inline-size; }
@@ -1616,6 +1621,14 @@
   /* A page read on a phone ends with room for the edit link, so no widget's control has to sit under it (ux review 27). */
   body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 64px; }
   #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
+  /* On a phone it floated over the rows of a table as the page scrolled (ux round 88): there it ends the page instead, in
+     the flow, where nothing lies under it. */
+  @media (max-width: 599px) {
+    #xbEditNav { display: flex; justify-content: flex-end; padding: 12px; }
+    #xbEdit { position: static; }
+    body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 0; }
+    body.hasEdit #xbSays { inset-block-end: 12px; }
+  }
   @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; }
     .xbController > button[aria-expanded="true"], .xbNav button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     /* The icon on the current one is drawn in the same ink as its text: it was ButtonText on Highlight, 1.39:1 (ux C1). */
