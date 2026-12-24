@@ -2730,7 +2730,7 @@
     } else if (kind === "common/date-filter") {
       body += dateFilterFields(c);
     } else if (kind === "arcgis/arcgis-map") {
-      body += field("xbSetMap", "Web map", `<select id="xbSetMap"><option value="">${h(t("Loading the web maps…"))}</option></select>`)
+      body += field("xbSetMap", "Web map or scene", `<select id="xbSetMap"><option value="">${h(t("Loading the web maps…"))}</option></select>`)
         + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`;
     } else if (FOLLOWS_MAP.has(kind)) {
       const maps = widgetsOfKind("arcgis/arcgis-map");
@@ -3622,7 +3622,7 @@
       wireDateFilter(w, on);
     } else if (kind === "arcgis/arcgis-map") {
       fillWebMaps(w);
-      on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : ""));
+      on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : "", !!(el.selectedOptions[0] && el.selectedOptions[0].hasAttribute("data-scene"))));
       on("xbSetZoom", "change", el => { c.toolConfig = { ...(c.toolConfig || {}), canZoom: el.checked }; });
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
@@ -4432,25 +4432,31 @@
   async function fillWebMaps(w) {
     const select = $("xbSetMap");
     try {
-      const found = await page.api("/sharing/rest/search", { f: "json", q: 'type:"Web Map"', num: 100, sortField: "title", sortOrder: "asc" });
-      const now = X.webMapOf(X.read(raw()), w) || "";
-      const list = (found.results || []).map(r => [r.id, r.title || r.id]);
+      // Web scenes too (step 83): Portal's Map widget shows either, and the experience draws a scene in 3D.
+      const found = await page.api("/sharing/rest/search", { f: "json", q: ["Web Map", "Web Scene"].map(type => `type:"${type}"`).join(" OR "), num: 100, sortField: "title", sortOrder: "asc" });
+      const model = X.read(raw());
+      const now = X.webMapOf(model, w) || X.webSceneOf(model, w) || "";
+      const of = type => (found.results || []).filter(r => r.type === type).map(r => [r.id, r.title || r.id]);
+      const maps = of("Web Map"), scenes = of("Web Scene");
       if ($("xbSetMap") !== select) return;
-      select.innerHTML = options([["", t("Choose a web map")], ...list], now);
-      if (!list.length) select.innerHTML = `<option value="">${h(t("No web map is shared with you"))}</option>`;
+      select.innerHTML = `<option value="">${h(t("Choose a web map or scene"))}</option>`
+        + (maps.length ? `<optgroup label="${h(t("Web maps"))}">${options(maps, now)}</optgroup>` : "")
+        + (scenes.length ? `<optgroup label="${h(t("Web scenes"))}">${scenes.map(([v, l]) => `<option value="${h(v)}" data-scene${v === now ? " selected" : ""}>${h(l)}</option>`).join("")}</optgroup>` : "");
+      if (!maps.length && !scenes.length) select.innerHTML = `<option value="">${h(t("No web map is shared with you"))}</option>`;
     } catch (e) {
       select.innerHTML = `<option value="">${h(t("The web maps could not be listed: {0}", e.message))}</option>`;
     }
   }
 
   /** A map shows a web map through a data source of the experience, one per web map (format §5.2). */
-  function setWebMap(w, itemId, title) {
+  function setWebMap(w, itemId, title, scene = false) {
     if (!itemId) { w.useDataSources = []; delete w.config.initialMapDataSourceID; return; }
     raw().dataSources = isObject(raw().dataSources) ? raw().dataSources : {};
-    let ds = Object.values(raw().dataSources).find(d => d && d.type === "WEB_MAP" && d.itemId === itemId);
+    const type = scene ? "WEB_SCENE" : "WEB_MAP";
+    let ds = Object.values(raw().dataSources).find(d => d && d.type === type && d.itemId === itemId);
     if (!ds) {
       const id = X.nextId(raw().dataSources, "dataSource");
-      ds = raw().dataSources[id] = { id, type: "WEB_MAP", sourceLabel: title, itemId, portalUrl: location.origin };
+      ds = raw().dataSources[id] = { id, type, sourceLabel: title, itemId, portalUrl: location.origin };
     }
     w.useDataSources = [{ dataSourceId: ds.id, mainDataSourceId: ds.id }];
     w.config.initialMapDataSourceID = ds.id;

@@ -2507,3 +2507,15 @@ test("Portal's address parameters, each checked against what it is for (§5.35 s
   assert.deepEqual(X.urlParameters("?views=<script>&dlg=a%20b", "").views, []);
   assert.equal(X.urlParameters("?dlg=a%20b", "").dialog, "");
 });
+
+test("a map widget's web scene is the first source it names, and then it has no web map (step 83)", () => {
+  const model = { dataSources: { m: { id: "m", type: "WEB_MAP", itemId: "map1" }, s: { id: "s", type: "WEB_SCENE", itemId: "scene1" } } };
+  const w = (first, ...uses) => ({ config: first ? { initialMapDataSourceID: first } : {}, useDataSources: uses.map(id => ({ dataSourceId: id })) });
+  assert.equal(X.webSceneOf(model, w(null, "s")), "scene1");
+  assert.equal(X.webMapOf(model, w(null, "s")), null);
+  assert.equal(X.webSceneOf(model, w("s", "m", "s")), "scene1", "initialMapDataSourceID comes first");
+  assert.equal(X.webMapOf(model, w("s", "m", "s")), null);
+  assert.equal(X.webSceneOf(model, w(null, "m", "s")), null, "a web map named first is drawn");
+  assert.equal(X.webMapOf(model, w(null, "m", "s")), "map1");
+  assert.equal(X.webSceneOf(model, w(null)), null);
+});

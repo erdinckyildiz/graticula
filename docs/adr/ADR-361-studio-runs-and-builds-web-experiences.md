@@ -272,7 +272,7 @@ read in §4, and grows as each widget is built.
     neither or is empty *(INFERRED (w): both templates list Web Mercator alone; a reader is likelier to want degrees,
     and a new widget Studio writes lists nothing, since Portal's entries carry a WKT Studio would have to make up)*.
     **Not done:** ~~other systems (a system Studio does not draw is passed over), elevation, `displayUnit`, and the
-    click-to-pin mode~~ *(done in §5.35 step 40, but for elevation, which ArcGIS shows on a web scene only)*.
+    click-to-pin mode~~ *(done in §5.35 step 40, but for elevation, which ArcGIS shows on a web scene only — and is shown on one since step 83)*.
 20. **Feature Info.** *(Added 2026-12-17.)* **Feature Info** (format §5.12) shows the records of one layer one at a
     time, with Previous and Next and where it is among them; it is the dashboard runtime's details widget, so it looks
     and reads as that does (ADR-320). A row picked in a table or a list reading the same layer narrows it to that row,
@@ -512,8 +512,8 @@ read in §4, and grows as each widget is built.
     the organisation's surfaces, and sets the units, export and axis titles. **Not done:** ~~choosing a line already
     on the map (`isSelectToolActive`, `profileSettings.layers`, `selectionModeOptions`)~~ *(done in §5.35 step 37,
     `isSelectToolActive` left unread by (qq))*, more than one ground drawn
-    at once, the legend, assets (`assetSettings`), volumetric objects, `keepResultsWhenClosed`, and the configuration
-    of a 3D scene's map.
+    at once, the legend, assets (`assetSettings`), volumetric objects, `keepResultsWhenClosed`, and ~~the configuration
+    of a 3D scene's map~~ *(on a scene the profile is the SDK's own, §5.35 step 83)*.
 34. **The Survey123 widget (2026-12-18).** *(Added 2026-12-18, after [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md)
     as the owner ordered.)* **Survey123** (format §5.25) shows a survey in an experience; here the survey is a Graticula
     form and the widget is a frame of the form's own page, `/forms/{id}`, addressed with the link parameters that page
@@ -1842,7 +1842,7 @@ read in §4, and grows as each widget is built.
       web map, and the swipe draws the other into it — its basemap and feature layers, styled as the map widget styles
       its own, under the map's layers so what other widgets draw stays on top — on the side the widget's order
       (`mapUseDataSourcesOrderList`) puts it. Each side is named by its web map. **This was refused before**, with a
-      sentence saying so. A web scene is not drawn here, as no scene is.
+      sentence saying so. A web scene is not swiped *(2026-12-24: a Map widget draws a scene since step 83; Swipe still does not)*.
     - *Across the map* (`SIMPLE_VERTICAL` and `ADVANCED_VERTICAL`, 14): the divider is a line from side to side, the
       layers above and below it, the slider saying how far from the top.
     - *A scroll* (the advanced style with `scrollMapViewList`, 12): the layers listed are swiped in one over the last —
@@ -1911,7 +1911,7 @@ read in §4, and grows as each widget is built.
     Enter on it for its centre, places a point that is held, marked and named while the pointer moves, until the button
     lets it go; *Copy* puts what is shown on the clipboard. Both are always offered *(INFERRED (fffff): the format has
     no key for either)*. They speak through a status line of their own; the position that follows the pointer is
-    still in no live region. **Not done:** elevation, which ArcGIS shows on a web scene only and the experience runtime draws no scene yet (Studio's scene viewer does; see the withdrawal under step 79).
+    still in no live region. **Not done:** ~~elevation, which ArcGIS shows on a web scene only and the experience runtime draws no scene yet (Studio's scene viewer does; see the withdrawal under step 79)~~ *(shown on a scene since step 83)*.
     **The ux review of steps 27–28 (round 21) asked for, and got:** the Query's distance fields read as the reader
     writes a number ("1,5" in Turkish is one and a half, which a number field read as 15), as Select's was; the
     results chosen where several may be are the layer's selection — outlined apart on its maps and shared with every
@@ -2393,7 +2393,7 @@ read in §4, and grows as each widget is built.
     [ADR-152](ADR-152-a-mosaic-is-a-catalog.md), [ADR-325](ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md)).
     The list above was written without looking, and INFERRED (ooooooo) was confirmed on that false premise; the
     confirmation stands for what is left in the list and not for what is withdrawn. What is true is narrower: the
-    experience runtime's Map widget draws no web scene yet. That, elevation on a scene, and the 3D and imagery
+    experience runtime's Map widget draws no web scene yet *(it does since step 83)*. That, elevation on a scene, and the 3D and imagery
     widgets (Fly Controller, 3D Toolbox, Building Explorer, the four imagery widgets, Suitability Modeler) are back in
     scope, each built or decided on its own from what the server serves.
 
@@ -2453,6 +2453,29 @@ read in §4, and grows as each widget is built.
       here), the legacy `data_id`, a map's `viewpoint`, `layer_visibility` and `active_datasource_id`, a Filter
       widget's `filters`, a Search's `search_status`, and the two `arcgis-auth-*` parameters, which concern ArcGIS
       Online's sign-in between frames. `exb_url82_check.py`, `exb_survey_check.py`, en, tr and ar.
+
+    **Step 83, built 2026-12-24 — the Map widget draws a web scene.** A Map widget whose data source is a `WEB_SCENE`
+    was drawn as nothing. It is now drawn by the ArcGIS Maps SDK, as `scene.html` draws one
+    ([ADR-253](ADR-253-openlayers-draws-2d-and-the-maps-sdk-draws-scenes.md), [ADR-269](ADR-269-scenes-web-scenes-scene-packages-and-generated-i3s.md)):
+    the scene's item read from this server's portal, OpenStreetMap from its one address as the scene viewer draws it,
+    pop-ups unless `disablePopUp`, and the view's zoom, pan/rotate toggle and compass unless `toolConfig.canZoom` is
+    false. The SDK is fetched only when a scene is on the page, from the address the server gives (`surface.js`), so an
+    experience without one fetches nothing more; a browser without WebGL is told it cannot draw a 3D scene. While the
+    experience is built the scene takes no pointer, so a click still selects the widget. The builder lists web scenes
+    beside web maps, in groups of their own, and writes a `WEB_SCENE` data source for one chosen.
+    The widgets that follow such a map, as Portal's do on a scene: *Legend*, *Map Layers*, *Basemap Gallery* and
+    *Search* are the SDK's own on the scene's view — ADR-270's split, the SDK's widgets drawing into the scene;
+    *Bookmark* lists the scene's slides, which are a scene's bookmarks, and a slide moves the view; *Measurement*
+    measures a distance or an area in 3D; *Coordinates* shows the pointer's place in WGS 84 and its **elevation**, and
+    the view's centre when no pointer is over it; *Elevation Profile* is the SDK's, the ground's line and the scene's.
+    *INFERRED (rrrrrrr):* a map widget naming both a web map and a web scene draws the first it names,
+    `initialMapDataSourceID` first; Portal's widget switches between the two, and Studio does not yet.
+    **Not done:** that switch; Swipe between scenes; a scene's initial camera from the experience
+    (`initialMapState` is a 2D extent and is not applied to a scene); the map's own tools other than zoom
+    (`canSearch`, `canLayers` and the rest are drawn into a web map only); Coordinates' other systems on a scene; and
+    the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
+    Location, Coordinate Conversion, Print, Analysis, Swipe, data actions — which say the map they follow is not drawn
+    here. `exb_scene83_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
@@ -3304,6 +3327,7 @@ is held at runtime on the server, and no migration.
   forty-five, each by letter and what it decides.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
+- INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.
 - INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.
 - INFERRED (ppppppp) (§5.35 step 80: Measurement always snaps in a 2D map; the setting that turns it off is not read), for the owner's confirmation.
 - ~~INFERRED (mmmmmmm) (§5.35 step 78: a card's widgets one by one at 450 ms where no pace is named, each half the

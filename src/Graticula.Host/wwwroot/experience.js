@@ -1106,6 +1106,8 @@
     frame.dataset.kind = kind;
     if (state.dash && state.dash.drawn.has(id)) return drawData(id, widget, kind, frame);
     if (state.dash && state.dash.panels.has(id)) return drawMapPanel(id, frame);
+    const sceneItem = kind === "arcgis/arcgis-map" ? X.webSceneOf(state.model, widget) : null;
+    if (sceneItem) return drawScene(id, widget, frame, sceneItem);
     const draw = DRAW[kind];
     if (!draw) return box(frame, widget, kind);
     try { draw(widget, frame); } catch (e) { box(frame, widget, kind, e.message); }
@@ -1128,6 +1130,169 @@
     if (kind === "arcgis/arcgis-map" && c.isUseCustomMapState && c.initialMapState && c.initialMapState.extent) {
       whenMap(id).then(ok => { if (ok) Dash.fitMap(id, c.initialMapState.extent); });
     }
+    return frame;
+  }
+
+  // --------------------------------------------------------------------------------------------- web scenes
+
+  /**
+   * A map widget showing a web scene (ADR-361 §5.35 step 83). Drawn by the ArcGIS Maps SDK, as the scene viewer draws one
+   * (ADR-253, ADR-269), from the scene's item on this server's portal: the dashboard runtime's maps are OpenLayers and
+   * flat. The SDK is fetched the first time a scene is on the page, from the address the server gives (`surface.js`), so
+   * an experience without one fetches nothing more. `scenes` holds each scene's view, or null when it could not be drawn.
+   */
+  const scenes = new Map();
+  let sceneSdk = null;
+  const sceneRequire = names => new Promise((resolve, reject) => require(names, (...loaded) => resolve(loaded), reject));
+  function sceneScript(src, module = false) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      if (module) el.type = "module";
+      el.src = src;
+      el.onload = () => resolve();
+      el.onerror = () => reject(new Error(t("The map SDK could not be fetched from {0}.", src)));
+      document.head.append(el);
+    });
+  }
+  function loadSceneSdk() {
+    if (!sceneSdk) sceneSdk = (async () => {
+      if (!window.GRATICULA_MAP_SDK) await sceneScript("surface.js");
+      const url = window.GRATICULA_MAP_SDK;
+      if (!url) throw new Error(t("The server named no map SDK for this page."));
+      const dark = document.documentElement.dataset.theme === "dark";
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = `${url}esri/themes/${dark ? "dark" : "light"}/main.css`;
+      document.head.append(css);
+      // The SDK's widgets are Calcite components, which read their mode from an ancestor's class (scene.js).
+      document.body.classList.toggle("calcite-mode-dark", dark);
+      document.body.classList.toggle("calcite-mode-light", !dark);
+      // ADR-281: 5.x is a module (core.js) that still answers `require`; 4.x is its classic script.
+      const modular = !/\/4\.\d+\/$/.test(url);
+      await sceneScript(modular ? url + "core.js" : url, modular);
+      const [esriConfig, WebTileLayer] = await sceneRequire(["esri/config", "esri/layers/WebTileLayer"]);
+      esriConfig.request.useIdentity = false;
+      esriConfig.portalUrl = `${location.origin}/studio`;
+      // A read carries the session cookie; this tab's token is added for this server only, as scene.js adds it.
+      esriConfig.request.interceptors.push({ urls: location.origin, before: params => {
+        let own = false;
+        try { own = new URL(params.url, location.href).origin === location.origin; } catch { /* not an address */ }
+        if (token && own) params.requestOptions.headers = { ...(params.requestOptions.headers || {}), Authorization: "Bearer " + token };
+      } });
+      return { WebTileLayer };
+    })();
+    return sceneSdk;
+  }
+
+  /**
+   * A widget following a map that shows a web scene (step 83): the SDK's own Legend, Layer List, Basemap Gallery and
+   * Search on the scene's view, as Portal's widgets are on one; Bookmark lists the scene's slides, which are its
+   * bookmarks; Measurement measures in 3D, a distance or an area. Coordinates is drawn by drawCoordinates.
+   */
+  function drawScenePanel(id, p, host) {
+    const note = text => { host.innerHTML = `<p class="dbToolNote">${h(text)}</p>`; };
+    whenScene(p.mapId).then(async view => {
+      if (!view) { note(t("The map this widget follows is not drawn here.")); return; }
+      host.innerHTML = "";
+      const own = document.createElement("div");
+      host.append(own);
+      if (p.kind === "bookmarks") {
+        const slides = view.map.presentation ? view.map.presentation.slides.toArray() : [];
+        if (!slides.length) { note(t("This scene has no slides.")); return; }
+        own.innerHTML = `<ul class="xbSceneSlides">${slides.map((sl, i) => `<li><button type="button" data-slide="${i}"><bdi>${h((sl.title && sl.title.text) || t("Slide {0}", i + 1))}</bdi></button></li>`).join("")}</ul>`;
+        for (const b of own.querySelectorAll("[data-slide]")) b.addEventListener("click", () => slides[Number(b.dataset.slide)].applyTo(view));
+        return;
+      }
+      if (p.kind === "coordinates") { sceneCoordinates(view, own); return; }
+      if (p.kind === "measure") {
+        const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
+        own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="" >${h(t("Clear"))}</button></div><div></div>`;
+        const tool = new Measurement({ view, container: own.lastElementChild });
+        for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
+          if (b.dataset.tool) tool.activeTool = b.dataset.tool; else tool.clear();
+          for (const o of own.querySelectorAll("[aria-pressed]")) o.setAttribute("aria-pressed", String(!!b.dataset.tool && o === b));
+        });
+        return;
+      }
+      const module = { legend: "esri/widgets/Legend", layers: "esri/widgets/LayerList", basemap: "esri/widgets/BasemapGallery", search: "esri/widgets/Search" }[p.kind];
+      if (!module) { note(t("This widget is not drawn beside a 3D scene yet.")); return; }
+      const [Widget] = await sceneRequire([module]);
+      new Widget({ view, container: own });
+    }).catch(e => note(t("Could not be drawn: {0}", (e && e.message) || "")));
+  }
+
+  /** Whether a map widget shows a web scene, drawn or still to be. */
+  const isScene = mapId => !!(mapId && state.model.widgets[mapId] && X.webSceneOf(state.model, state.model.widgets[mapId]));
+
+  /** A scene's view once it is made — null when it could not be — waiting up to fifteen seconds for it to be started. */
+  async function whenScene(mapId) {
+    for (let i = 0; i < 150 && !scenes.has(mapId); i++) await new Promise(r => setTimeout(r, 100));
+    return scenes.has(mapId) ? scenes.get(mapId) : null;
+  }
+
+  /**
+   * Coordinates on a scene (step 83, ADR-361 item 9): where the pointer is over the ground, in WGS 84, and its elevation
+   * — the third value Portal's widget shows only on a scene. The centre of the view when no pointer is over it.
+   */
+  function sceneCoordinates(view, own) {
+    own.innerHTML = `<p class="xbSceneXY"><span class="xbSceneAt" dir="ltr"></span><span class="xbSceneZ"></span></p>`;
+    const at = own.querySelector(".xbSceneAt"), z = own.querySelector(".xbSceneZ");
+    const show = point => {
+      if (!point) return;
+      const lat = point.latitude, lon = point.longitude;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      at.textContent = `${Math.abs(lat).toFixed(6)}° ${lat < 0 ? "S" : "N"} ${Math.abs(lon).toFixed(6)}° ${lon < 0 ? "W" : "E"}`;
+      z.textContent = Number.isFinite(point.z) ? t("Elevation: {0} m", (Math.round(point.z) + 0).toLocaleString(document.documentElement.lang || undefined)) : "";
+    };
+    const centre = () => show(view.center);
+    centre();
+    view.watch("stationary", still => { if (still) centre(); });
+    view.on("pointer-move", e => show(view.toMap({ x: e.x, y: e.y })));
+    view.on("pointer-leave", centre);
+  }
+
+  function drawScene(id, widget, frame, itemId) {
+    const c = widget.config || {};
+    const tools = c.toolConfig || {};
+    const host = document.createElement("div");
+    host.className = "xbScene";
+    host.setAttribute("role", "region");
+    host.setAttribute("aria-label", widget.label ? D.stripTags(widget.label) : t("Scene"));
+    // While the experience is built a click places and selects widgets, so the scene takes none.
+    if (state.designing) host.classList.add("still");
+    const says = document.createElement("p");
+    says.className = "xbSceneSays";
+    says.setAttribute("role", "status");
+    says.textContent = t("Loading the scene…");
+    frame.append(host, says);
+    const made = (async () => {
+      const { WebTileLayer } = await loadSceneSdk();
+      const [WebScene, SceneView] = await sceneRequire(["esri/WebScene", "esri/views/SceneView"]);
+      const scene = new WebScene({ portalItem: { id: itemId, portal: { url: `${location.origin}/studio` } } });
+      await scene.load();
+      // OpenStreetMap from its one address, as scene.js draws it: the SDK's own layer asks a., b. and c.tile, which the
+      // page's policy does not name.
+      const bases = scene.basemap ? scene.basemap.baseLayers : null;
+      for (const layer of bases ? bases.toArray() : []) {
+        if (layer.type === "open-street-map") bases.splice(bases.indexOf(layer), 1, new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
+          title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: "Map data © OpenStreetMap contributors" }));
+      }
+      // The view's own zoom, pan/rotate toggle and compass, as Portal's Map widget gives a scene; only the attribution
+      // when the widget turns zooming off. Set once the view is made: SDK 5.2 failed on a `ui` given to its constructor.
+      const view = new SceneView({ container: host, map: scene, popupEnabled: c.disablePopUp !== true });
+      if (tools.canZoom === false) view.ui.components = ["attribution"];
+      await view.when();
+      says.textContent = "";
+      says.hidden = true;
+      return view;
+    })().catch(e => {
+      says.classList.add("bad");
+      // A browser without WebGL draws no scene at all; the scene is not at fault, and is said not to be (scene.js).
+      says.textContent = /webgl/i.test(`${e && e.name} ${e && e.message}`) ? t("This browser cannot draw a 3D scene.")
+        : t("The scene could not be drawn: {0}", (e && e.message) || "");
+      return null;
+    });
+    scenes.set(id, made);
     return frame;
   }
 
@@ -2042,6 +2207,7 @@
     host.className = "xbPanel";
     host.innerHTML = `<p class="dbToolNote">${h(t("Waiting for the map…"))}</p>`;
     frame.appendChild(host);
+    if (isScene(p.mapId)) { drawScenePanel(id, p, host); return frame; }
     whenMap(p.mapId).then(ok => {
       if (!ok) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
       host.innerHTML = "";
@@ -2066,8 +2232,8 @@
    * widget lists. Since §5.35 step 40: every system it lists — WGS 84, Web Mercator and UTM read here, any other
    * projected by this server's GeometryServer once the pointer rests — in its display units, decimals, separators and
    * order; a point placed on the map by a click (or Enter on the map, for its centre) is held until the reader lets it
-   * go; and Copy puts what is shown on the clipboard. Elevation is not shown: ArcGIS shows it on a web scene only, and
-   * the experience runtime draws no scene yet.
+   * go; and Copy puts what is shown on the clipboard. Elevation is shown on a web scene only, as ArcGIS shows it: a
+   * Coordinates following a scene is sceneCoordinates (step 83).
    */
   async function drawCoordinates(w, mapId, host) {
     const ctx = await Dash.state.maps.get(mapId);
@@ -7127,6 +7293,20 @@
    */
   DRAW["arcgis/elevation-profile"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    // On a scene (step 83): the SDK's Elevation Profile on its view, the ground's line and the scene's own, as Portal's.
+    if (isScene(mapId)) {
+      const host = document.createElement("div");
+      host.className = "xbPanel";
+      host.innerHTML = `<p class="dbToolNote">${h(t("Waiting for the map…"))}</p>`;
+      frame.appendChild(host);
+      whenScene(mapId).then(async view => {
+        if (!view) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
+        const [ElevationProfile] = await sceneRequire(["esri/widgets/ElevationProfile"]);
+        host.innerHTML = "<div></div>";
+        new ElevationProfile({ view, container: host.firstElementChild, profiles: [{ type: "ground" }, { type: "view" }] });
+      }).catch(e => { host.innerHTML = `<p class="dbToolNote">${h(t("Could not be drawn: {0}", (e && e.message) || ""))}</p>`; });
+      return;
+    }
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/elevation-profile");
     const m = state.model.widgets[mapId] || {};
     const o = X.elevationOptions(w, ((m.useDataSources || [])[0] || {}).dataSourceId);

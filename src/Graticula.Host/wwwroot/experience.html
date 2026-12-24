@@ -1515,6 +1515,18 @@
   @media (pointer: coarse) { .xbFilterSwitch, .xbFilterButton, .xbFilterActs button, .xbFilterAsks .xbQField input, .xbFilterAsks select { min-height: 44px; } }
   /* A data widget the dashboard runtime draws fills its cell; its own frame keeps its padding and title line. */
   .xbDash { width: 100%; height: 100%; }
+  .xbWidget:has(> .xbScene) { position: relative; }
+  .xbScene { width: 100%; height: 100%; }
+  .xbScene.still { pointer-events: none; }
+  .xbSceneSays { position: absolute; inset-inline: 8px; top: 8px; margin: 0; padding: 6px 10px; border-radius: 4px; background: var(--light, #fff); color: var(--ink, #1a1a1a); font-size: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .xbSceneSays.bad { color: var(--alert, #b3261e); }
+  .xbSceneXY { margin: 0; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+  .xbSceneSlides { list-style: none; margin: 0; padding: 8px; display: grid; gap: 6px; }
+  .xbSceneSlides button, .xbSceneMeasure button { min-block-size: 32px; padding: 4px 12px; font: inherit; text-align: start; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
+  .xbSceneSlides button { inline-size: 100%; }
+  .xbSceneMeasure { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .xbSceneMeasure button[aria-pressed="true"] { background: #00797a; border-color: #00797a; color: #fff; }
+  @media (pointer: coarse) { .xbSceneSlides button, .xbSceneMeasure button { min-block-size: 44px; } }
   .xbDash > .dbWidget { width: 100%; height: 100%; box-sizing: border-box; }
   .xbCoords { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-variant-numeric: tabular-nums; container-type: inline-size; }
   /* A position is read whole: it does not break between its number and its hemisphere (fourth ux review). */
