@@ -1199,18 +1199,34 @@
       if (p.kind === "bookmarks") {
         const slides = view.map.presentation ? view.map.presentation.slides.toArray() : [];
         if (!slides.length) { note(t("This scene has no slides.")); return; }
-        own.innerHTML = `<ul class="xbSceneSlides">${slides.map((sl, i) => `<li><button type="button" data-slide="${i}"><bdi>${h((sl.title && sl.title.text) || t("Slide {0}", i + 1))}</bdi></button></li>`).join("")}</ul>`;
-        for (const b of own.querySelectorAll("[data-slide]")) b.addEventListener("click", () => slides[Number(b.dataset.slide)].applyTo(view));
+        const named = (sl, i) => (sl.title && sl.title.text) || t("Slide {0}", i + 1);
+        own.innerHTML = `<ul class="xbSceneSlides">${slides.map((sl, i) => `<li><button type="button" data-slide="${i}"><bdi translate="no">${h(named(sl, i))}</bdi></button></li>`).join("")}</ul><p class="xbHint xbSlideSays" role="status"></p>`;
+        // The slide shown is marked and said (ux round 86, A-9).
+        for (const b of own.querySelectorAll("[data-slide]")) b.addEventListener("click", () => {
+          const i = Number(b.dataset.slide);
+          slides[i].applyTo(view, { animate: !calmReader() });
+          for (const o of own.querySelectorAll("[data-slide]")) if (o === b) o.setAttribute("aria-current", "true"); else o.removeAttribute("aria-current");
+          own.querySelector(".xbSlideSays").textContent = t("Showing {0}.", named(slides[i], i));
+        });
         return;
       }
       if (p.kind === "coordinates") { sceneCoordinates(view, own); return; }
       if (p.kind === "measure") {
         const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
-        own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="" >${h(t("Clear"))}</button></div><div></div>`;
+        own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="" >${h(t("Clear"))}</button></div><p class="xbHint xbSceneMeasureHow">${h(t("Click on the scene to place the points."))}</p><div></div>`;
         const tool = new Measurement({ view, container: own.lastElementChild });
         for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
-          if (b.dataset.tool) tool.activeTool = b.dataset.tool; else tool.clear();
-          for (const o of own.querySelectorAll("[aria-pressed]")) o.setAttribute("aria-pressed", String(!!b.dataset.tool && o === b));
+          // Pressed again, a tool is put away, as the 3D Toolbox's are (ux round 86, A-8).
+          const on = !!b.dataset.tool && b.getAttribute("aria-pressed") !== "true";
+          if (on) tool.activeTool = b.dataset.tool; else tool.clear();
+          for (const o of own.querySelectorAll("[aria-pressed]")) o.setAttribute("aria-pressed", String(on && o === b));
+          // The SDK takes the focus into the scene; it is given back, so a keyboard reader keeps their place (A-2).
+          // It takes it late, once its own panel has drawn, so for a few seconds any focus that lands in the panel or the
+          // scene is sent back to the button.
+          const back = e => { if (own.lastElementChild.contains(e.target) || view.container.contains(e.target)) b.focus(); };
+          document.addEventListener("focusin", back);
+          setTimeout(() => document.removeEventListener("focusin", back), 2500);
+          requestAnimationFrame(() => { if (document.activeElement !== b) b.focus(); });
         });
         return;
       }
@@ -7328,18 +7344,21 @@
     if (!o.tools.length) { note(t("This toolbox has no tools turned on.")); return; }
     const NAMES = { daylight: "Daylight", shadowcast: "Shadow cast", lineofsight: "Line of sight", weather: "Weather", slice: "Slice" };
     const MODULES = { daylight: "esri/widgets/Daylight", shadowcast: "esri/widgets/ShadowCast", lineofsight: "esri/widgets/LineOfSight", weather: "esri/widgets/Weather", slice: "esri/widgets/Slice" };
-    wrap.innerHTML = `<div class="xbTools3d${o.vertical ? " vertical" : ""}${o.icons ? " icons" : ""}" role="toolbar" aria-label="${h(t("3D tools"))}" aria-orientation="${o.vertical ? "vertical" : "horizontal"}">${o.tools.map(tool =>
+    wrap.innerHTML = `<div class="xbTools3d${o.vertical ? " vertical" : ""}${o.icons ? " icons" : ""}" role="group" aria-label="${h(t("3D tools"))}">${o.tools.map(tool =>
       `<button type="button" aria-pressed="false" data-tool3d="${tool.id}">${h(t(NAMES[tool.id]))}</button>`).join("")}</div><div class="xbTool3dPane"></div>`;
     const pane = wrap.querySelector(".xbTool3dPane");
-    let open = null;
+    let open = null, turn = 0;
     const set = (target, values) => { for (const [k, v] of Object.entries(values)) { try { target[k] = v; } catch { /* a setting this SDK does not have */ } } };
     const show = async id => {
+      // Only the last press counts: a tool whose module arrives after another was pressed is not drawn (ux round 86, A-4).
+      const mine = ++turn;
       if (open) { try { open.destroy(); } catch { /* already gone */ } open = null; }
       pane.innerHTML = "";
       for (const b of wrap.querySelectorAll("[data-tool3d]")) b.setAttribute("aria-pressed", String(b.dataset.tool3d === id));
       if (!id) return;
       const tool = o.tools.find(x => x.id === id);
       const [Widget] = await sceneRequire([MODULES[id]]);
+      if (mine !== turn) return;
       const el = document.createElement("div");
       pane.append(el);
       const widget = open = new Widget({ view, container: el });
@@ -7368,7 +7387,10 @@
     wrap.innerHTML = `<div class="xbFly${o.vertical ? " vertical" : ""}" role="group" aria-label="${h(t("Fly"))}">`
       + (rotate ? `<button type="button" data-fly="rotate" aria-pressed="false">${h(t("Rotate"))}</button>` : "")
       + (path ? `<button type="button" data-fly="draw" aria-pressed="false">${h(t("Draw a path"))}</button><button type="button" data-fly="centre" hidden>${h(t("Add the view's centre"))}</button><button type="button" data-fly="path" disabled>${h(t("Fly the path"))}</button>` : "")
-      + `<button type="button" data-fly="stop" disabled>${h(t("Stop"))}</button></div><p class="xbHint xbFlySays" role="status"></p>`;
+      + `<button type="button" data-fly="stop" disabled>${h(t("Stop"))}</button></div>`;
+    // The status line above the buttons: where the widget's box is short, the buttons are what is scrolled to, not it
+    // (ux round 86, A-5).
+    wrap.insertAdjacentHTML("afterbegin", `<p class="xbHint xbFlySays" role="status"></p>`);
     const says = wrap.querySelector(".xbFlySays");
     const btn = name => wrap.querySelector(`[data-fly="${name}"]`);
     const [Graphic, GraphicsLayer] = path ? await sceneRequire(["esri/Graphic", "esri/layers/GraphicsLayer"]) : [];
@@ -7377,6 +7399,9 @@
     let raf = 0, flying = "", drawing = false, points = [], clicks = null, run = 0;
     const calm = () => {
       if (btn("rotate")) btn("rotate").setAttribute("aria-pressed", String(flying === "rotate"));
+      // A button disabled while it has the focus drops it to the page (ux round 86, A-1): the focus goes to where the
+      // reader would start again.
+      if (!flying && !drawing && document.activeElement === btn("stop")) btn(rotate ? "rotate" : "draw").focus();
       btn("stop").disabled = !flying && !drawing;
       if (btn("path")) btn("path").disabled = points.length < 2 || drawing;
     };
@@ -7397,17 +7422,22 @@
     };
     const add = p => { if (p) { points.push({ x: p.x, y: p.y }); drawLine(); says.textContent = t("Points: {0}.", points.length); } };
     if (rotate) btn("rotate").addEventListener("click", () => {
-      if (flying === "rotate") { stop(); return; }
+      if (flying === "rotate") { stop(); says.textContent = t("Stopped."); return; }
       stop();
       flying = "rotate";
       const centre = view.center.clone();
+      // Less motion asked for: a step of 30° every two seconds instead of a turn that never rests (ux round 86, A-11).
+      const still = calmReader();
       const rate = 6 * rotate.speed * (rotate.clockwise ? 1 : -1);
+      let jumped = 0;
       let last = performance.now(), turned = 0, resume = 0;
       const step = now => {
         if (flying !== "rotate") return;
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
-        if (now >= resume) {
+        if (still) {
+          if (now - jumped >= 2000) { jumped = now; view.goTo({ center: centre, heading: view.camera.heading + 30 * Math.sign(rate) }, { animate: false }).catch(() => {}); }
+        } else if (now >= resume) {
           turned += Math.abs(rate * dt);
           view.goTo({ center: centre, heading: view.camera.heading + rate * dt }, { animate: false }).catch(() => {});
           if (turned >= 360) { turned = 0; resume = now + rotate.pause * 1000; }
@@ -7447,7 +7477,9 @@
           const metres = i ? Math.hypot(here.x - prev.x, here.y - prev.y) : 0;
           const ms = i ? Math.min(20000, Math.max(800, metres / (150 * path.speed) * 1000)) : 1200;
           // A point in the view's own system: an array would be read as longitude and latitude.
-          await view.goTo({ center: { type: "point", x: here.x, y: here.y, spatialReference: view.spatialReference }, heading, tilt: 60, scale }, { duration: ms, easing: path.curved ? "in-out-cubic" : "linear" }).catch(() => {});
+          // A reader who asked for less motion is taken from point to point without the flight between (ux round 86, A-11).
+          if (calmReader()) { await view.goTo({ center: { type: "point", x: here.x, y: here.y, spatialReference: view.spatialReference }, heading, tilt: 60, scale }, { animate: false }).catch(() => {}); await new Promise(r => setTimeout(r, 1500)); }
+          else await view.goTo({ center: { type: "point", x: here.x, y: here.y, spatialReference: view.spatialReference }, heading, tilt: 60, scale }, { duration: ms, easing: path.curved ? "in-out-cubic" : "linear" }).catch(() => {});
         }
         if (run === mine) { flying = ""; says.textContent = t("The flight is over."); calm(); }
       });
@@ -7509,7 +7541,18 @@
     if (!names.length) { note(t("This imagery layer offers no processing templates.")); return; }
     const now = (() => { try { return JSON.parse(layer.image.getParams().RENDERINGRULE || "null"); } catch { return null; } })();
     const current = now && now.rasterFunction || "";
-    body.innerHTML = `<ul class="xbTemplates">${["", ...names].map(n => `<li><button type="button" data-template="${h(n)}" aria-pressed="${n === current}">${n ? `<bdi translate="no">${h(n)}</bdi>` : h(t("As published"))}</button></li>`).join("")}</ul><p class="xbHint xbTemplateSays" role="status"></p>`;
+    // Each asked of the service once, over the map's view, before it is offered: this server lists its functions, and
+    // a function that needs arguments a template would carry is refused. Those are set apart, not offered to fail
+    // (ux round 86, B-3, which found six of eleven refused).
+    const tried = layer.templatesTried || (layer.templatesTried = new Map());
+    body.innerHTML = `<p class="dbToolNote">${h(t("Loading…"))}</p>`;
+    const size = ctx.map.getSize() || [256, 256];
+    const ext = ctx.map.getView().calculateExtent(size);
+    await Promise.all(names.filter(n => !tried.has(n)).map(n => Dash.api(`${layer.url}/exportImage`, { f: "json", bbox: ext.join(","), bboxSR: "3857", imageSR: "3857", size: "64,64", format: "png", renderingRule: JSON.stringify({ rasterFunction: n }) })
+      .then(() => tried.set(n, true), () => tried.set(n, false))));
+    const usable = names.filter(n => tried.get(n)), refused = names.filter(n => !tried.get(n));
+    body.innerHTML = `<ul class="xbTemplates">${["", ...usable].map(n => `<li><button type="button" data-template="${h(n)}" aria-pressed="${n === current}">${n ? `<bdi translate="no">${h(n)}</bdi>` : h(t("As published"))}</button></li>`).join("")}</ul><p class="xbHint xbTemplateSays" role="status"></p>`
+      + (refused.length ? `<details class="xbTemplatesOff"><summary>${h(t("Not available on this layer ({0})", refused.length))}</summary><p class="xbHint">${h(t("These need settings that only a saved template carries."))}</p><ul>${refused.map(n => `<li><bdi translate="no">${h(n)}</bdi></li>`).join("")}</ul></details>` : "");
     const says = body.querySelector(".xbTemplateSays");
     for (const b of body.querySelectorAll("[data-template]")) b.addEventListener("click", async () => {
       const name = b.dataset.template;
@@ -7553,14 +7596,18 @@
     const says = body.querySelector(".xbIceSays"), list = body.querySelector(".xbIceList"), more = body.querySelector(".xbIceMore");
     const val = id => { const el = body.querySelector(`#${uid}-${id}`); return el ? (el.type === "checkbox" ? el.checked : el.value) : null; };
     let shown = 0, total = 0, turn = 0;
+    // The images added to the map this visit, so a row drawn again knows (ux round 86, B-2).
+    const added = layer.addedImages || (layer.addedImages = new Set());
     const locked = () => { try { const r = JSON.parse(layer.image.getParams().MOSAICRULE || "null"); return r && r.mosaicMethod === "esriMosaicLockRaster" ? (r.lockRasterIds || [])[0] : null; } catch { return null; } };
     const query = () => {
       const q = String(val("q") || "").trim();
       const params = { f: "json", where: q && nameField ? `UPPER(${D.field(nameField.name)}) LIKE ${D.literal(`%${q.toUpperCase()}%`, "esriFieldTypeString")}` : "1=1" };
       // The text is made upper case here: a catalog's where takes UPPER on a field and not on a value (measured).
       if (val("v")) {
-        const e = ctx.map.getView().calculateExtent(ctx.map.getSize() || [256, 256]);
-        Object.assign(params, { geometry: JSON.stringify({ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: 3857 } }), geometryType: "esriGeometryEnvelope", inSR: "3857", spatialRel: "esriSpatialRelIntersects" });
+        // In WGS 84: the catalog is queried in its own system, and refused a Web Mercator envelope (ux round 86, B-1).
+        const view = ctx.map.getView();
+        const e = ol.proj.transformExtent(view.calculateExtent(ctx.map.getSize() || [256, 256]), view.getProjection(), "EPSG:4326");
+        Object.assign(params, { geometry: JSON.stringify({ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: 4326 } }), geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects" });
       }
       return params;
     };
@@ -7573,8 +7620,8 @@
         + `<button type="button" data-ice="only" aria-pressed="${locked() === id}">${h(t("Show only this image"))}</button>`
         + (c.enableZoomTo !== false ? `<button type="button" data-ice="zoom">${h(t("Zoom to"))}</button>` : "")
         + (c.enableViewImageDetails !== false ? `<button type="button" data-ice="details" aria-expanded="false">${h(t("Details"))}</button>` : "")
-        + (c.enableAddToMap === true ? `<button type="button" data-ice="add">${h(t("Add to map"))}</button>` : "")
-        + `</p><dl class="xbIceDetails" hidden>${fields.filter(f => a[f.name] != null && a[f.name] !== "").map(f => `<div><dt>${h(f.alias || f.name)}</dt><dd><bdi translate="no">${h(f.type === "esriFieldTypeDate" ? new Date(a[f.name]).toLocaleString(document.documentElement.lang || undefined) : String(a[f.name]))}</bdi></dd></div>`).join("")}</dl>`;
+        + (c.enableAddToMap === true ? (added.has(id) ? `<button type="button" data-ice="add" aria-disabled="true">${h(t("Added to map"))}</button>` : `<button type="button" data-ice="add">${h(t("Add to map"))}</button>`) : "")
+        + `</p><dl class="xbIceDetails" hidden>${fields.filter(f => a[f.name] != null && a[f.name] !== "" && f.type !== "esriFieldTypeOID" && !/^shape_/i.test(f.name)).map(f => `<div><dt>${h(f.alias || f.name)}</dt><dd><bdi translate="no">${h(f.type === "esriFieldTypeDouble" || f.type === "esriFieldTypeSingle" ? Number(a[f.name]).toLocaleString(document.documentElement.lang || undefined, { maximumSignificantDigits: 6 }) : f.type === "esriFieldTypeDate" ? new Date(a[f.name]).toLocaleString(document.documentElement.lang || undefined) : String(a[f.name]))}</bdi></dd></div>`).join("")}</dl>`;
       li.querySelector("[data-ice=only]").addEventListener("click", e => {
         const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
         imageParams(layer, { MOSAICRULE: on ? JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }) : (layer.op.mosaicRule ? JSON.stringify(layer.op.mosaicRule) : null) });
@@ -7594,6 +7641,8 @@
         e.currentTarget.setAttribute("aria-expanded", String(!dl.hidden));
       });
       li.querySelector("[data-ice=add]")?.addEventListener("click", e => {
+        if (added.has(id)) { says.textContent = t("{0} is already on the map.", name); return; }
+        added.add(id);
         const src = new ol.source.ImageArcGISRest({ url: layer.url, ratio: 1, params: { FORMAT: "png",
           MOSAICRULE: JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }), ...(layer.image.getParams().RENDERINGRULE ? { RENDERINGRULE: layer.image.getParams().RENDERINGRULE } : {}) } });
         // Fetched as the map's own image layer is, with this tab's token (dashboard.js).
@@ -7603,7 +7652,9 @@
         ctx.listed = ctx.listed || [];
         ctx.listed.push({ title: name, getVisible: () => own.getVisible(), setVisible: v => own.setVisible(v) });
         document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
-        e.currentTarget.disabled = true;
+        // Marked, not disabled: a disabled button drops the focus to the page.
+        e.currentTarget.setAttribute("aria-disabled", "true");
+        e.currentTarget.textContent = t("Added to map");
         says.textContent = t("{0} was added to the map for this visit.", name);
       });
       return li;
@@ -7623,9 +7674,9 @@
         list.append(...rows.map(row));
         shown += rows.length;
         more.hidden = shown >= total || !rows.length;
-        says.textContent = total ? t("{0} of {1} images.", shown, total) : t("No image matches.");
+        says.textContent = total ? (total === 1 ? t("One image.") : t("{0} of {1} images.", shown, total)) : t("No image matches.");
         if (!fresh) list.children[first]?.querySelector("button")?.focus();
-      } catch (err) { if (mine === turn) says.textContent = t("Could not be drawn: {0}", (err && err.message) || ""); }
+      } catch (err) { if (mine === turn) says.textContent = t("The images could not be listed: {0}", (err && err.message) || ""); }
     };
     let typing = 0;
     body.querySelector(`#${uid}-q`)?.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => load(true), 400); });

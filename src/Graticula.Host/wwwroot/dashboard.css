@@ -297,6 +297,8 @@ span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: v
 .dbMeasure.toolbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (pointer: coarse) { .dbMeasure.toolbar button { min-width: 44px; min-height: 44px; } }
 .dbMeasure button[aria-pressed="true"] { background: var(--accent-soft, var(--surface-2)); font-weight: 650; }
+/* The pressed tool by its outline too: with icons alone the pale fill was the only sign, about 1.1:1 (ux round 86, B-6). */
+.dbMeasure button[aria-pressed="true"] { border: 2px solid var(--primary, #0b5cad); box-shadow: inset 0 0 0 1px var(--primary, #0b5cad); }
 .dbMeasureUnit { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
 .dbMeasureUnit select { min-height: 32px; font: inherit; }
 .dbMeasureKeys { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }

@@ -2538,6 +2538,29 @@ read in §4, and grows as each widget is built.
     the explorer's image type filter (`enableImageTypeFilter`) and list settings (`enableListSettings`); printing an
     image layer was not measured. `exb_imagery85_check.py`, en, tr and ar.
 
+    **ux round 86, 2026-12-24 — steps 80 to 85 reviewed, by two reviewers at once.** The scene and 3D widgets: no
+    critical finding, six major, five minor. Fixed: the focus on *Stop* is moved before it is disabled when a
+    flight ends (A1); a measurement button gives the focus back, though the SDK takes it late, and pressed again
+    puts its tool away, with a line that says where to click (A2, A8); *Rotate* pressed again stops and says so
+    (A3); the 3D Toolbox ignores a tool asked for before the one it is still loading (A4); the Fly controller's
+    status line sits above its buttons and its parts fit a phone (A5, A6); the toolbox is a group, not a toolbar
+    whose arrow keys it did not handle (A7); a slide shown is marked current and said (A9); and a reader who asks
+    for less motion gets a path flown in jumps and a turn of 30° every two seconds (A11). Writing that last one
+    shadowed the Fly controller's own `calm()`, so pressing *Rotate* threw; the check found it, not the review.
+    The imagery, search and measurement widgets: one critical, five major, four minor. Fixed: *Only images in the
+    map's view* sent the view's extent in the map's system to a catalog in another, and found nothing (B1, now
+    sent with its own `inSR`); an image added to the map stays marked *Added to map*, keeps the focus, and pressed
+    again says it is already there (B2); the functions a service lists are tried before they are offered, and
+    those it refuses without arguments are set apart under *Not available on this layer* (B3, the server side is
+    [D-656](../architecture-debt.md)); a polygon's perimeter is in the system its area is in (B4); the controls
+    are 44 pixels where the pointer is coarse (B5); a pressed measurement button is marked by more than colour
+    (B6); an image's details leave out the object ID and shape fields and round their numbers (B7); one image is
+    said as one (B8, in part). **Not done:** Search's list does not reopen on the down arrow and its recent
+    searches are not said (B9); the pressed colour, `#00797a`, is written in rather than taken from the theme (B10);
+    a list of names is not joined by `Intl.ListFormat`, and the Arabic plural of a count is not chosen (B8, the
+    rest); a native speaker has not read the Arabic and Hindi of these widgets (A10). The checks of steps 83, 84
+    and 85 and of the measurement widget gained one for each fix, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with

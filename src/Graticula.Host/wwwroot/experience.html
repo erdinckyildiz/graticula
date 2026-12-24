@@ -1526,7 +1526,15 @@
   .xbTools3d button, .xbFly button { min-block-size: 32px; padding: 4px 12px; font: inherit; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
   .xbTools3d button[aria-pressed="true"], .xbFly button[aria-pressed="true"] { background: #00797a; border-color: #00797a; color: #fff; }
   .xbFly button:disabled { opacity: .55; cursor: default; }
-  .xbFlySays { margin: 0 8px 8px; }
+  .xbFlySays { margin: 8px 8px 0; min-block-size: 1.2em; }
+  .xbTool3dPane { min-inline-size: 0; overflow-x: auto; }
+  .xbSceneSlides button[aria-current="true"] { border-color: #00797a; border-inline-start-width: 5px; font-weight: 600; }
+  .xbSlideSays, .xbSceneMeasureHow { margin: 0 8px 8px; }
+  /* On a phone a scene widget is as tall as what it shows, not the authored box (ux round 86, A-5 and A-6). */
+  @media (max-width: 599px) {
+    .xbWidget:has(> .xbScenePart) { height: auto !important; }
+    .xbScenePart { height: auto; overflow: visible; }
+  }
   @media (pointer: coarse) { .xbTools3d button, .xbFly button { min-block-size: 44px; } }
   .xbImagery { padding: 8px; overflow: auto; }
   .xbImageryLayer { margin: 0 0 6px; font-weight: 600; }
@@ -1539,7 +1547,13 @@
   .xbIceActs { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .xbIceDetails { margin: 6px 0 0; display: grid; gap: 2px; } .xbIceDetails div { display: flex; gap: 8px; } .xbIceDetails dt { font-weight: 600; } .xbIceDetails dd { margin: 0; }
   .xbIceTools .xbField { margin: 0 0 6px; }
-  @media (pointer: coarse) { .xbTemplates button, .xbIceActs button, .xbIceMore button { min-block-size: 44px; } }
+  @media (pointer: coarse), (max-width: 599px) {
+    .xbTemplates button, .xbIceActs button, .xbIceMore button, .xbImagery select, .xbImagery input[type=search] { min-block-size: 44px; }
+    .xbImagery label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; }
+    .xbImagery input[type=checkbox] { inline-size: 20px; block-size: 20px; }
+  }
+  .xbIceActs button[aria-disabled="true"] { opacity: .65; cursor: default; }
+  .xbTemplatesOff { margin-block-start: 8px; } .xbTemplatesOff ul { margin: 4px 0 0; padding-inline-start: 20px; }
   .xbSceneSlides { list-style: none; margin: 0; padding: 8px; display: grid; gap: 6px; }
   .xbSceneSlides button, .xbSceneMeasure button { min-block-size: 32px; padding: 4px 12px; font: inherit; text-align: start; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
   .xbSceneSlides button { inline-size: 100%; }

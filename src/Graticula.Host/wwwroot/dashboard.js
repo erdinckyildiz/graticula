@@ -3322,7 +3322,9 @@
       // An area is said with its perimeter, as Measurement's Area tool reports both (step 80).
       if (area) {
         const ring = new ol.geom.LineString(geom.getCoordinates()[0] || []);
-        const round = D.measureText("length", ol.sphere.getLength(ring), units.LineString, LOCALE);
+        // In the area's own system: a metric area beside a perimeter in feet read as wrong (ux round 86, B-4).
+        const ringUnit = /^(metric|square-meters|square-kilometers|hectares)$/.test(units.Polygon) ? "metric" : "imperial";
+        const round = D.measureText("length", ol.sphere.getLength(ring), ringUnit, LOCALE);
         return done ? `Area: ${text}. Perimeter: ${round}.` : `Area ${text}`;
       }
       return done ? `Distance: ${text}.` : `Distance ${text}`;
