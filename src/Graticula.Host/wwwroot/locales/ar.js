@@ -8509,7 +8509,6 @@
 "This widget is not drawn beside a 3D scene yet.": "لا تُرسم هذه الأداة بجانب مشهد ثلاثي الأبعاد بعد.",
 "This widget reads a map layer, but no map names it.": "يقرأ عنصر الواجهة هذا طبقة خريطة، لكن لا توجد خريطة تذكرها.",
 "This widget reads no data.": "لا تقرأ هذه الأداة أي بيانات.",
-"This widget works on a 2D map, and the map it follows shows a web scene.": "تعمل هذه الأداة على خريطة ثنائية الأبعاد، والخريطة التي تتبعها تعرض مشهد ويب.",
 "This widget works on a 3D scene, and the map it follows shows a web map.": "تعمل هذه الأداة على مشهد ثلاثي الأبعاد، والخريطة التي تتبعها تعرض خريطة ويب.",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "تأتي بيانات عنصر الواجهة هذا من تعبير بيانات Arcade، ولم يُحمَّل البرنامج النصي الذي يشغّله. أعد تحميل الصفحة.",
 "This window is empty. Drag a widget here from Insert, or choose one there.": "هذه النافذة فارغة. اسحب عنصرًا إلى هنا من إدراج، أو اختر واحدًا هناك.",

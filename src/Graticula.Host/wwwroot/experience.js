@@ -8762,7 +8762,8 @@
   });
 
   /**
-   * An imagery widget (ADR-361 §5.35 step 85): `draw(ctx, wrap, note, chosen)` once the 2D map it follows is drawn,
+   * An imagery widget (ADR-361 §5.35 steps 85 and 96): `draw(ctx, wrap, note, chosen)` once the map it follows is
+   * drawn — a 2D map, or a scene through `sceneImageryCtx`, whose image layers are shimmed by `sceneImageLayer` —
    * with the map's image service layers — drawn by the dashboard runtime since this step — and a choice between them
    * where there are two or more. `chosen()` is the image layer chosen; `onPick` hears a change of it.
    */
@@ -8775,12 +8776,24 @@
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t(X.kindName(kind)));
     frame.appendChild(wrap);
     const note = text => { wrap.innerHTML = `<p class="dbToolNote">${h(text)}</p>`; };
-    if (isScene(mapId)) { note(t("This widget works on a 2D map, and the map it follows shows a web scene.")); return frame; }
     note(t("Waiting for the map…"));
-    whenMap(mapId).then(async ok => {
-      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
-      if (!ctx) { note(t("The map this widget follows is not drawn here.")); return; }
-      const images = [...ctx.layers.values()].filter(l => l.image);
+    // On a scene (step 96): the scene's image layers, each seen through the same face a web map's has, so the widgets
+    // below are the same on both.
+    const found = isScene(mapId)
+      ? sceneOf(mapId).then(async view => {
+        if (!view) return null;
+        const imgs = view.map.allLayers.toArray().filter(l => l.type === "imagery");
+        await Promise.all(imgs.map(l => l.load().catch(() => {})));
+        const [MosaicRule] = await sceneRequire(["esri/layers/support/MosaicRule"]);
+        return { ctx: await sceneImageryCtx(view), images: imgs.filter(l => l.loaded).map(l => l.xbShim || (l.xbShim = sceneImageLayer(l, MosaicRule))) };
+      })
+      : whenMap(mapId).then(async ok => {
+        const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+        return ctx ? { ctx, images: [...ctx.layers.values()].filter(l => l.image) } : null;
+      });
+    found.then(async got => {
+      if (!got) { note(t("The map this widget follows is not drawn here.")); return; }
+      const { ctx, images } = got;
       if (!images.length) { note(t("The map this widget follows has no imagery layer.")); return; }
       const uid = `xbIm${++imageryCount}`;
       wrap.innerHTML = images.length > 1
@@ -8796,6 +8809,44 @@
     return frame;
   }
   let imageryCount = 0;
+
+  /**
+   * A scene's image layer seen as a web map's (step 96): `image.getParams` and `updateParams` read and set its raster
+   * function (`RENDERINGRULE`) and mosaic rule (`MOSAICRULE`), so Processing Templates and Image Collection Explorer
+   * act on it as they do on a web map's.
+   */
+  function sceneImageLayer(l, MosaicRule) {
+    const params = {};
+    const fn = l.rasterFunction && l.rasterFunction.functionName;
+    if (fn) params.RENDERINGRULE = JSON.stringify({ rasterFunction: fn });
+    const rule = l.mosaicRule ? l.mosaicRule.toJSON() : null;
+    if (rule) params.MOSAICRULE = JSON.stringify(rule);
+    return {
+      sdk: l, url: l.url, op: { title: l.title || "", mosaicRule: rule },
+      image: {
+        getParams: () => params,
+        updateParams: () => {
+          const rr = params.RENDERINGRULE ? JSON.parse(params.RENDERINGRULE) : null;
+          l.rasterFunction = rr && rr.rasterFunction ? { functionName: rr.rasterFunction } : null;
+          l.mosaicRule = params.MOSAICRULE ? MosaicRule.fromJSON(JSON.parse(params.MOSAICRULE)) : null;
+        },
+      },
+    };
+  }
+
+  /**
+   * A scene as the imagery widgets ask a map for one (step 96): its view in Web Mercator, a zoom to shapes in WGS 84,
+   * and the view's coming to rest as a web map's `moveend`.
+   */
+  async function sceneImageryCtx(view) {
+    const d = await sceneDrawCtx(view);
+    const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+    return {
+      scene: view,
+      map: { ...d.map, on: (name, fn) => { if (name === "moveend") reactiveUtils.when(() => view.stationary, () => fn()); } },
+      zoom: async geometries => { await view.goTo((await sceneGeometries(geometries)).filter(Boolean), { animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches }).catch(() => {}); },
+    };
+  }
   const imageParams = (layer, values) => {
     const p = layer.image.getParams();
     for (const [k, v] of Object.entries(values)) { if (v == null) delete p[k]; else p[k] = v; }
@@ -8917,6 +8968,18 @@
       li.querySelector("[data-ice=add]")?.addEventListener("click", e => {
         if (added.has(id)) { says.textContent = t("{0} is already on the map.", name); return; }
         added.add(id);
+        if (ctx.scene) {
+          // On a scene, an image layer of the SDK's showing this image alone, with the layer's raster function (step 96).
+          const btn = e.currentTarget;
+          sceneRequire(["esri/layers/ImageryLayer", "esri/layers/support/MosaicRule"]).then(([ImageryLayer, MosaicRule]) => {
+            ctx.scene.map.add(new ImageryLayer({ url: layer.url, title: name, mosaicRule: MosaicRule.fromJSON({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }),
+              ...(layer.sdk.rasterFunction ? { rasterFunction: layer.sdk.rasterFunction.clone() } : {}) }));
+            btn.setAttribute("aria-disabled", "true");
+            btn.textContent = t("Added to map");
+            says.textContent = t("{0} was added to the map for this visit.", name);
+          }).catch(err => { added.delete(id); says.textContent = t("Could not be drawn: {0}", (err && err.message) || ""); });
+          return;
+        }
         const src = new ol.source.ImageArcGISRest({ url: layer.url, ratio: 1, params: { FORMAT: "png",
           MOSAICRULE: JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }), ...(layer.image.getParams().RENDERINGRULE ? { RENDERINGRULE: layer.image.getParams().RENDERINGRULE } : {}) } });
         // Fetched as the map's own image layer is, with this tab's token (dashboard.js).

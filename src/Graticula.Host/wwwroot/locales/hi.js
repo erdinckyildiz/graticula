@@ -8509,7 +8509,6 @@
 "This widget is not drawn beside a 3D scene yet.": "यह विजेट अभी 3D दृश्य के साथ नहीं बनता।",
 "This widget reads a map layer, but no map names it.": "यह विजेट एक मानचित्र लेयर पढ़ता है, पर कोई मानचित्र उसका नाम नहीं बताता।",
 "This widget reads no data.": "यह विजेट कोई डेटा नहीं पढ़ता।",
-"This widget works on a 2D map, and the map it follows shows a web scene.": "यह विजेट 2D मैप पर काम करता है, और जिस मैप का यह अनुसरण करता है वह वेब दृश्य दिखाता है।",
 "This widget works on a 3D scene, and the map it follows shows a web map.": "यह विजेट 3D दृश्य पर काम करता है, और जिस मैप का यह अनुसरण करता है वह वेब मैप दिखाता है।",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "इस विजेट का डेटा एक Arcade डेटा एक्सप्रेशन से आता है, और उसे चलाने वाली स्क्रिप्ट लोड नहीं हुई। पेज फिर से लोड करें।",
 "This window is empty. Drag a widget here from Insert, or choose one there.": "यह विंडो खाली है। सम्मिलित करें से यहाँ एक विजेट खींचें, या वहाँ एक चुनें।",

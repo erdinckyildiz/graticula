@@ -8509,7 +8509,6 @@
 "This widget is not drawn beside a 3D scene yet.": "Bu bileşen henüz bir 3B sahnenin yanında çizilmiyor.",
 "This widget reads a map layer, but no map names it.": "Bu widget bir harita katmanı okuyor ama hiçbir harita onu adlandırmıyor.",
 "This widget reads no data.": "Bu pencere öğesi veri okumuyor.",
-"This widget works on a 2D map, and the map it follows shows a web scene.": "Bu bileşen 2B bir haritada çalışır; izlediği harita ise bir web sahnesi gösteriyor.",
 "This widget works on a 3D scene, and the map it follows shows a web map.": "Bu bileşen 3B bir sahnede çalışır; izlediği harita ise bir web haritası gösteriyor.",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "Bu widget'ın verisi bir Arcade veri ifadesinden geliyor ve onu çalıştıran betik yüklenmedi. Sayfayı yeniden yükleyin.",
 "This window is empty. Drag a widget here from Insert, or choose one there.": "Bu pencere boş. Ekle'den buraya bir öğe sürükleyin ya da orada birini seçin.",

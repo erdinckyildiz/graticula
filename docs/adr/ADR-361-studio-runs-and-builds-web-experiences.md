@@ -2539,6 +2539,17 @@ read in §4, and grows as each widget is built.
     where the map shows a scene. `exb_builder95_check.py`, en, tr and ar: written, then read back by the reader on the
     scene.
 
+    **Step 96, built 2026-12-24 — Processing Templates and Image Collection Explorer on a scene.** Both widgets said
+    over a web scene that they work on a 2D map; they now work on the scene's image layers as they do on a 2D map's.
+    A template sets the layer's raster function (`renderingRule` on the service's `exportImage`), *As published*
+    takes it off, and each layer keeps its own choice. The explorer lists the catalog's images, *Show only this
+    image* locks the raster on the scene's layer (`mosaicRule` `esriMosaicLockRaster`) and pressed again shows every
+    image, *Zoom to* moves the camera to the image, *Add to map* adds the image alone to
+    the scene as a layer of its own, and *only the images in view* follows the scene's extent when it stops moving.
+    The 2D code is unchanged: on a scene the widgets are handed the same context — the scene's extent in Web
+    Mercator, a draw layer, a zoom — through a shim. `exb_imagery96_check.py`, en, tr and ar: the scene asks both
+    image services for pictures, and none is refused; `exb_imagery85_check.py` still passes on the 2D map.
+
     **Step 85, built 2026-12-24 — image layers on an experience's map, Processing Templates and Image Collection
     Explorer; the other imagery widgets decided.** *Found first:* the dashboard runtime, which draws an experience's 2D
     map and a dashboard's, passed every image service layer over — a web map of imagery drew only its basemap. It now
@@ -2567,8 +2578,8 @@ read in §4, and grows as each widget is built.
       not have, and its raster functions draw one service at a time; *Suitability Modeler* needs a weighted overlay
       this server does not have; *Image Display Order* has nothing in either survey to take its settings from — each
       stays a box that names it. *Oriented Imagery Viewer* stays as INFERRED (zz) left it.
-    **Not done:** Processing Templates on a scene's imagery (the widgets work on a 2D map and say so over a scene);
-    the explorer's image type filter (`enableImageTypeFilter`) and list settings (`enableListSettings`); printing an
+    **Not done:** ~~Processing Templates on a scene's imagery (the widgets work on a 2D map and say so over a scene)~~
+    *(done by step 96)*; the explorer's image type filter (`enableImageTypeFilter`) and list settings (`enableListSettings`); printing an
     image layer was not measured. `exb_imagery85_check.py`, en, tr and ar.
 
     **ux round 86, 2026-12-24 — steps 80 to 85 reviewed, by two reviewers at once.** The scene and 3D widgets: no

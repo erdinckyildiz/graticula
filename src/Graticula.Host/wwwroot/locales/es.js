@@ -8509,7 +8509,6 @@
 "This widget is not drawn beside a 3D scene yet.": "Este widget aún no se dibuja junto a una escena 3D.",
 "This widget reads a map layer, but no map names it.": "Este widget lee una capa de mapa, pero ningún mapa la incluye.",
 "This widget reads no data.": "Este widget no lee datos.",
-"This widget works on a 2D map, and the map it follows shows a web scene.": "Este widget funciona sobre un mapa 2D, y el mapa que sigue muestra una escena web.",
 "This widget works on a 3D scene, and the map it follows shows a web map.": "Este widget funciona sobre una escena 3D, y el mapa que sigue muestra un mapa web.",
 "This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.": "Los datos de este widget proceden de una expresión de datos Arcade, y el script que la ejecuta no se cargó. Vuelva a cargar la página.",
 "This window is empty. Drag a widget here from Insert, or choose one there.": "Esta ventana está vacía. Arrastre aquí un widget desde Insertar o elija uno allí.",
