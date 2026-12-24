@@ -1063,6 +1063,8 @@
   const markedOnMap = new Map(); // `${source}|${map}` → the layer Add marker added
   const recordSources = new Map(); // widget id → () => its groups, for the widgets the dashboard runtime does not draw
   const nearSetters = new Map();   // Near Me widget id → records → its search from them
+  let urlShapes = null;            // the shapes of what the page's address selected (`data_s`, step 76), once found
+  const urlNearDone = new Set();   // the Near Me widgets that have searched from them
   const directionSetters = new Map(); // Directions widget id → (how, places) → its stops from them (step 58)
   const editSetters = new Map();      // Edit widget id → { takes(url), open(url, ids) } (step 58)
   const profileSetters = new Map();   // Elevation Profile widget id → shapes → its profile of them (step 58)
@@ -5064,6 +5066,8 @@
     });
     // The tool the widget opens with (`activeToolWhenWidgetOpens`), pressed but not given the focus.
     if (o.opening) wrap.querySelector(`[data-near="${o.opening === "polyline" ? "line" : o.opening === "polygon" ? "polygon" : "pick"}"]`)?.click();
+    // Records the page's address selected (step 76): searched from once, when the widget is first drawn after them.
+    if (o.fromUrl && urlShapes && !urlNearDone.has(w.id)) { urlNearDone.add(w.id); nearSetters.get(w.id)(urlShapes); }
   }
 
   /**
@@ -12499,6 +12503,7 @@
     themeMode(storedMode());
     if (editing && window.GraticulaExperienceBuilder) { state.designing = true; window.GraticulaExperienceBuilder.open(page); }
     render();
+    if (!editing) urlSelection().catch(() => { /* the page is shown without it */ });
     try {
       const back = sessionStorage.getItem("graticula-xb-refocus") || "";
       sessionStorage.removeItem("graticula-xb-refocus");
@@ -12513,6 +12518,68 @@
       const v = viewFromAddress();
       if (v) showView(v.section, v.view);
     });
+  }
+
+  /**
+   * The records the page's address selects (Portal's `data_s`, ADR-361 §5.35 step 76), once the page is drawn: each
+   * layer's are its selection — outlined on the maps that show it and handed to the tables, lists and Feature Infos
+   * that read it, as a selection made on the page is — and a Near Me that says so (`urlParametersEnabled`) searches
+   * from them, as Portal's guide has it: "runs automatically for features selected with URL parameters".
+   */
+  async function urlSelection() {
+    const wanted = X.urlSelections(location.hash);
+    if (!wanted.length || !state.model || typeof Dash.select !== "function") return;
+    const maps = async () => (await Promise.all([...Dash.state.maps.values()].map(p => Promise.resolve(p).catch(() => null)))).filter(Boolean);
+    await maps();
+    const shapes = [];
+    for (const s of wanted) {
+      const use = X.urlSelectionUse(state.model, s.ds);
+      const src = use && X.layerSource(state.model, use);
+      if (!src) continue;
+      let layer;
+      try { layer = await Dash.layerFor(src); } catch { continue; }
+      const info = layer.info || {};
+      const idField = info.objectIdField || "OBJECTID";
+      const own = layer.definitionExpression || "1=1";
+      const params = { f: "json", outFields: idField, returnGeometry: "true", outSR: "4326", resultRecordCount: "1000", where: own };
+      if (s.type === "id") params.objectIds = s.ids.join(",");
+      else if (s.type === "where") params.where = `(${own}) AND (${s.where})`;
+      else {
+        const sr = (s.geometry.spatialReference && (s.geometry.spatialReference.latestWkid || s.geometry.spatialReference.wkid)) || 4326;
+        Object.assign(params, { geometry: JSON.stringify(s.geometry), geometryType: s.geometryType, inSR: String(sr), spatialRel: "esriSpatialRelIntersects" });
+      }
+      let feats = [];
+      try { const answer = await Dash.api(`${layer.url}/query`, params); feats = (answer && answer.features) || []; } catch { continue; }
+      const ids = feats.map(f => recordId(f.attributes, idField)).filter(v => v !== undefined && v !== null && v !== "");
+      const geometries = feats.map(f => f.geometry && { ...f.geometry, spatialReference: { wkid: 4326 } }).filter(Boolean);
+      shapes.push(...geometries);
+      const label = (info && info.name) || "";
+      if (src.type === "layerDataSource") {
+        for (const id of X.layerReaders(state.model, src.itemId, src.layerId)) {
+          try { await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label } : null, geometries, { quiet: true, act: false }); }
+          catch { /* a reader that cannot take it keeps its own */ }
+        }
+        for (const ctx of await maps()) {
+          if (!ctx.widget || !ctx.widget.raw || String(ctx.widget.raw.itemId) !== String(src.itemId) || !ctx.layers || !ctx.layers.has(src.layerId)) continue;
+          if (!ctx.xbUrlChosen) {
+            ctx.xbUrlChosen = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 61, style: new ol.style.Style({
+              image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "rgba(0,255,255,.35)" }), stroke: new ol.style.Stroke({ color: "#00a3a3", width: 3 }) }),
+              stroke: new ol.style.Stroke({ color: "#00a3a3", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
+            ctx.map.addLayer(ctx.xbUrlChosen);
+          }
+          if (geometries.length) ctx.xbUrlChosen.getSource().addFeatures(ctx.geometriesToExtent(geometries).features);
+        }
+      }
+    }
+    if (!shapes.length) return;
+    urlShapes = shapes;
+    // A Near Me already drawn searches now; one drawn later (a panel opened after) when it is, at its drawing's end.
+    for (const [id, w] of Object.entries(state.model.widgets || {})) {
+      if (!w || !/near-me/.test(String(w.uri || "")) || urlNearDone.has(id) || !nearSetters.has(id)) continue;
+      if (!X.nearMeOptions(w, "").fromUrl) continue;
+      urlNearDone.add(id);
+      try { await nearSetters.get(id)(shapes); } catch { /* it says its own failure */ }
+    }
   }
 
   /** Edit, for someone who may change the experience: the builder on its draft (ADR-361 §5.3). */

@@ -3747,6 +3747,9 @@
       changeDistance: search.showDistanceSettings !== false, layers, tools, opening,
       // An address typed to search from (`showInputAddress`, 1,468 of 1,827), answered by the organisation's geocoder.
       address: search.showInputAddress === true,
+      // Run from the records the page's address selects (`urlParametersEnabled`, §5.35 step 76): on in 911 of the
+      // survey's 1,626, off in 337, unnamed in 378 — unnamed is off (INFERRED (kkkkkkk)).
+      fromUrl: general.urlParametersEnabled === true,
       noResults: typeof general.noResultsFoundText === "string" ? general.noResultsFoundText : "",
       prompt: typeof general.promptTextMessage === "string" ? general.promptTextMessage : "",
       // The search area's symbol (`searchAreaSymbol`, 1,060 of 1,212), the colour of what the reader draws as the
@@ -3754,6 +3757,49 @@
       // styles for the prompt and the no-results message (§5.35 step 64).
       areaStyle: nearAreaStyle(general.searchAreaSymbol), sketch: nearSketchColour(general.highlightColor),
       promptStyle: nearTextStyle(general.promptTextMsgStyleSettings), noneStyle: nearTextStyle(general.noResultMsgStyleSettings) };
+  }
+
+  /**
+   * The records a page's address selects (Portal's `data_s` URL parameter, §5.35 step 76): after the hash mark,
+   * `data_s=<id|where|geometry>:<data source>:<condition>`, several separated by commas — ids joined by `+`, a where
+   * clause, or a geometry's JSON. Those not understood are left out.
+   */
+  function urlSelections(hash) {
+    const m = /(?:^|[#&?])data_s=([^&]*)/.exec(String(hash || ""));
+    if (!m) return [];
+    let text;
+    try { text = decodeURIComponent(m[1].replace(/\+/g, "%2B")); } catch { return []; }
+    const out = [];
+    for (const part of text.split(/,(?=(?:id|where|geometry):)/)) {
+      const p = /^(id|where|geometry):([\w-]+):([\s\S]+)$/.exec(part.trim());
+      if (!p) continue;
+      const [, type, ds, rest] = p;
+      if (type === "id") {
+        const ids = rest.split("+").map(x => x.trim()).filter(x => /^-?\d+$/.test(x)).map(Number);
+        if (ids.length) out.push({ type, ds, ids });
+      } else if (type === "where") out.push({ type, ds, where: rest });
+      else {
+        let g = null;
+        try { g = JSON.parse(rest); } catch { g = null; }
+        const kind = !isObject(g) ? "" : "x" in g ? "esriGeometryPoint" : Array.isArray(g.points) ? "esriGeometryMultipoint"
+          : Array.isArray(g.paths) ? "esriGeometryPolyline" : Array.isArray(g.rings) ? "esriGeometryPolygon" : "xmin" in g ? "esriGeometryEnvelope" : "";
+        if (kind) out.push({ type, ds, geometry: g, geometryType: kind });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The layer a `data_s` data source names: its id as the page's own, or as a map's view of it — Portal puts the map
+   * widget's id first (`widget_1-dataSource_1-…-layer-2`). Null where it is no layer of the page's.
+   */
+  function urlSelectionUse(model, ds) {
+    for (const id of [ds, String(ds).replace(/^widget_[A-Za-z0-9]+-/, "")]) {
+      const use = { dataSourceId: id, mainDataSourceId: id };
+      const s = layerSource(model, use);
+      if (s && !outputSources(model).has(id)) return use;
+    }
+    return null;
   }
 
   /** An esriSFS as a fill and a border: its colours with their alpha, its border's width and dashes. */
@@ -6121,7 +6167,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

@@ -2400,3 +2400,19 @@ test("a Text widget's dynamic content (§5.35 step 74)", () => {
   assert.deepEqual(X.dataViewOf(model, "ds_1-0-selection"), { main: "ds_1-0", selection: true, where: "", orderBy: [] });
   assert.deepEqual(X.dataViewOf(model, "ds_1-0"), { main: "ds_1-0", selection: false, where: "", orderBy: [] });
 });
+
+test("the records a page's address selects, as Portal's data_s writes them (§5.35 step 76)", () => {
+  const got = X.urlSelections("#page=p1&data_s=id:widget_1-dataSource_1-abc-layer-2:1+2+x,where:dataSource_1-abc-layer-2:a%3E1%20AND%20b%3D'c%2Cd',"
+    + "geometry:dataSource_1-abc-layer-2:" + encodeURIComponent(JSON.stringify({ xmin: 1, ymin: 2, xmax: 3, ymax: 4 })) + ",geometry:ds:{bad,id:ds:");
+  assert.deepEqual(got.map(x => x.type), ["id", "where", "geometry"]);
+  assert.deepEqual(got[0], { type: "id", ds: "widget_1-dataSource_1-abc-layer-2", ids: [1, 2] });
+  assert.equal(got[1].where, "a>1 AND b='c,d'");
+  assert.equal(got[2].geometryType, "esriGeometryEnvelope");
+  assert.deepEqual(X.urlSelections("#page=p1"), []);
+  assert.deepEqual(X.urlSelections("#data_s=%E0%A4%A"), []);
+  const model = { dataSources: { dataSource_1: { id: "dataSource_1", type: "WEB_MAP", itemId: "m1" } }, widgets: {} };
+  assert.deepEqual(X.urlSelectionUse(model, "widget_1-dataSource_1-abc-layer-2"), { dataSourceId: "dataSource_1-abc-layer-2", mainDataSourceId: "dataSource_1-abc-layer-2" });
+  assert.equal(X.urlSelectionUse(model, "dataSource_9-x"), null);
+  assert.equal(X.nearMeOptions({ config: { generalSettings: { urlParametersEnabled: true } } }, "").fromUrl, true);
+  assert.equal(X.nearMeOptions({ config: {} }, "").fromUrl, false);
+});

@@ -2204,6 +2204,23 @@ read in §4, and grows as each widget is built.
     browser or the server's `createReplica`, which makes a sync replica rather than an export. Check
     `exb_item75_check.py`, en, tr and ar.
 
+    **Step 76, built 2026-12-24 — records selected by the page's address, and Near Me run from them.** Near Me's
+    `urlParametersEnabled` is on in 911 of the survey's 1,626 Near Me widgets, off in 337 and unnamed in 378. Portal's
+    guide, read for it the same day, says only that with it on "the Near Me widget runs automatically for features
+    selected with URL parameters", and points at the one such parameter it documents, `data_s`:
+    `#data_s=<id|where|geometry>:<data source>:<condition>`, several separated by commas. Studio did not read `data_s`
+    at all, so the page now does, once it is drawn: ids joined by `+`, a where clause (inside the layer's own
+    definition) or a geometry's JSON, under the source's own id or under a map's view of it, which Portal writes with
+    the map widget's id first. What each names is that layer's selection — outlined on the maps that show it and
+    handed to the tables, lists and Feature Infos that read it, as a selection made on the page is — and a Near Me
+    whose setting is on searches from the selected shapes as it does from records set as its location (step 50): at
+    once where it is drawn, or when it is first drawn, where it waits in a panel not yet opened. A source the page
+    does not have, or a part that cannot be read, is left out without a word. **INFERRED (kkkkkkk):** unnamed is off;
+    a widget without the setting is probably older than it, and running a search a page's author never asked for is
+    the larger surprise. **Not done:** `data_s` on another
+    widget's output (a Query's or a Near Me's results), which only the running page makes; and whatever other data parameters
+    Portal's URL page lists, which were not read for this step. Check `exb_urlsel76_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2994,6 +3011,7 @@ is held at runtime on the server, and no migration.
 - INFERRED (hhhhhhh) (§5.35 step 70: where a screen group's four trigger lines are).
 - INFERRED (iiiiiii) (§5.35 step 70: a screen group's panel arrival, stretch, space and sides).
 - INFERRED (jjjjjjj) (§5.35 step 75: Add Data's export to an item makes a GeoJSON item).
+- INFERRED (kkkkkkk) (§5.35 step 76: Near Me's `urlParametersEnabled` unnamed is off).
 - INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black).
 - INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
 - INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
