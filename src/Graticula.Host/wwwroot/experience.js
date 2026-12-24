@@ -2283,7 +2283,8 @@
   /**
    * A Text widget's dynamic content (ADR-361 §5.35 step 74), worked out as Portal's guide says: an attribute is the
    * first record of its view, in the view's order; a statistic is over the view's records; a view of the selected
-   * records has nothing until something is selected, and then follows the selection. Where there is no value the
+   * records has nothing until something is selected, and then follows the selection; the filters on the source count.
+   * Where there is no value the
    * expression's name is shown, which the guide makes its "no data" message. In the builder each shows its name.
    */
   function dynamicText(div, items) {
@@ -2335,7 +2336,19 @@
           const src = X.layerSource(state.model, { dataSourceId: view.main, mainDataSourceId: view.main });
           if (!src) { none(); continue; }
           const layer = await Dash.layerFor(src);
-          const base = { f: "json", where: view.where || "1=1" };
+          // The conditions on it: the layer's own, the view's, and those of Filter and Date Filter widgets — one on the
+          // source reaching all its views, one on a view only that view, as Portal's guide says.
+          const conds = [layer.definitionExpression, view.where];
+          for (const [fid, sel] of Object.entries(Dash.state.selections || {})) {
+            const m = /^xb[fd]:[^:]*:(.+)$/.exec(fid);
+            if (!m || !sel || typeof sel.where !== "string" || !sel.where.trim()) continue;
+            const fv = X.dataViewOf(state.model, m[1]);
+            const same = fv.main !== m[1] ? m[1] === dsid
+              : X.sourceKey(X.layerSource(state.model, { dataSourceId: m[1], mainDataSourceId: m[1] })) === X.sourceKey(src);
+            if (same) conds.push(sel.where);
+          }
+          const all = conds.filter(x => typeof x === "string" && x.trim());
+          const base = { f: "json", where: all.length ? all.map(x => `(${x})`).join(" AND ") : "1=1" };
           if (view.selection) {
             const ids = await selectedOn(layer.url);
             if (!ids.length) { if (mine === turn) none(); continue; }
@@ -2350,15 +2363,15 @@
             const f = body && Array.isArray(body.features) ? body.features[0] : null;
             record = f && f.attributes ? f.attributes : null;
           }
-          const all = [];
-          for (const x of needs) for (const s of x.stats) if (!all.some(a => a.key === s.key)) all.push(s);
-          if (all.length) {
+          const wanted = [];
+          for (const x of needs) for (const s of x.stats) if (!wanted.some(a => a.key === s.key)) wanted.push(s);
+          if (wanted.length) {
             const oid = (layer.info && layer.info.objectIdField) || "OBJECTID";
-            const out = all.map((s, i) => ({ statisticType: s.type, onStatisticField: s.field || oid, outStatisticFieldName: `xb_s${i}`,
+            const out = wanted.map((s, i) => ({ statisticType: s.type, onStatisticField: s.field || oid, outStatisticFieldName: `xb_s${i}`,
               ...(s.type.startsWith("percentile") ? { statisticParameters: { value: s.arg / 100 } } : {}) }));
             const body = await Dash.api(`${layer.url}/query`, { ...base, outStatistics: JSON.stringify(out) });
             const row = (body && Array.isArray(body.features) && body.features[0] && body.features[0].attributes) || {};
-            all.forEach((s, i) => { const key = Object.keys(row).find(x => x.toLowerCase() === `xb_s${i}`); stats[s.key] = key === undefined ? null : row[key]; });
+            wanted.forEach((s, i) => { const key = Object.keys(row).find(x => x.toLowerCase() === `xb_s${i}`); stats[s.key] = key === undefined ? null : row[key]; });
           }
           if (mine !== turn || !div.isConnected) return;
           ns.forEach(n => {
@@ -2369,10 +2382,9 @@
       }
     };
     resolve();
-    if ([...byView.keys()].some(k => X.dataViewOf(state.model, k).selection)) {
-      const heard = () => { if (!div.isConnected) { window.removeEventListener("graticula-selection", heard); return; } resolve(); };
-      window.addEventListener("graticula-selection", heard);
-    }
+    // A selection or a filter changed: worked out again.
+    const heard = () => { if (!div.isConnected) { window.removeEventListener("graticula-selection", heard); return; } resolve(); };
+    window.addEventListener("graticula-selection", heard);
   }
 
   /**

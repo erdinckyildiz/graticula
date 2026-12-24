@@ -2186,10 +2186,10 @@ read in §4, and grows as each widget is built.
     coded value by its name. Where there is no value — no record, no selection, a division by nought — the
     expression's name is shown. The builder shows each by its name in braces. **Not done:** content inside a List
     (15,428 of the field parts are `isFromRepeatedDataSourceContext`), because Studio's List is drawn by the
-    dashboard runtime as rows of text, not as the widgets the List holds, so those texts are not drawn at all; the
-    filters of Filter widgets on the source, which the guide says affect every widget using the data — the reader
-    applies a view's own condition but not another widget's; and the one `ARCADE` part. Check `exb_tx74_check.py`,
-    en, tr and ar.
+    dashboard runtime as rows of text, not as the widgets the List holds, so those texts are not drawn at all; and
+    the one `ARCADE` part. A Filter's or a Date Filter's condition counts, as the guide says: one on the source
+    reaches all its views, one on a view only that view; the layer's own definition counts too, and each is worked
+    out again when a selection or a filter changes. Check `exb_tx74_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
