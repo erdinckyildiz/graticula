@@ -1223,7 +1223,8 @@
           // The SDK takes the focus into the scene; it is given back, so a keyboard reader keeps their place (A-2).
           // It takes it late, once its own panel has drawn, so for a few seconds any focus that lands in the panel or the
           // scene is sent back to the button.
-          const back = e => { if (own.lastElementChild.contains(e.target) || view.container.contains(e.target)) b.focus(); };
+          // Once only: a reader who tabs on into the panel is not sent back (ux round 87).
+          const back = e => { if (own.lastElementChild.contains(e.target) || view.container.contains(e.target)) { document.removeEventListener("focusin", back); b.focus(); } };
           document.addEventListener("focusin", back);
           setTimeout(() => document.removeEventListener("focusin", back), 2500);
           requestAnimationFrame(() => { if (document.activeElement !== b) b.focus(); });

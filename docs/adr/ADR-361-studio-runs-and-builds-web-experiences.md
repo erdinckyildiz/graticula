@@ -2561,6 +2561,16 @@ read in §4, and grows as each widget is built.
     rest); a native speaker has not read the Arabic and Hindi of these widgets (A10). The checks of steps 83, 84
     and 85 and of the measurement widget gained one for each fix, en, tr and ar.
 
+    **ux round 87, 2026-12-24 — the fixes of round 86 checked again.** Of the twelve critical and major findings, ten
+    held. Two did not, and are fixed: on a phone the Fly controller grew as a path was drawn but its cell did not, so
+    *Stop* lay under the next widget — round 84's check had resized a page drawn wide, which leaves room a page loaded
+    at 390 pixels does not have; a scene widget's cell now grows with what it holds (A5). The measurement widget's
+    unit list, *Add a point at the map's centre* and *Finish* stayed 32 pixels on a touch screen because the rule
+    raising them came before the rule it raised (B5). Also fixed: the focus a measurement button takes back from the
+    SDK is taken back once, so a reader tabbing on is not returned to it; the Turkish *Yol boyunca uç'a basın* names
+    the button instead of suffixing it. **Not done (minor):** on a phone the measurement hint still speaks of keys
+    and is cut at the panel's edge; Map Layers' checkboxes and the map's zoom buttons are under 44 pixels there.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with

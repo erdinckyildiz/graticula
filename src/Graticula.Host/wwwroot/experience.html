@@ -1534,6 +1534,9 @@
   @media (max-width: 599px) {
     .xbWidget:has(> .xbScenePart) { height: auto !important; }
     .xbScenePart { height: auto; overflow: visible; }
+    /* Its cell, and every cell that holds it, grows with it: the authored height stays the least, so a widget that
+       grows as it is used (the Fly controller drawing a path) pushes the next one down (ux round 87, A5). */
+    .xbCell:has(.xbScenePart) { min-height: max-content; }
   }
   @media (pointer: coarse) { .xbTools3d button, .xbFly button { min-block-size: 44px; } }
   .xbImagery { padding: 8px; overflow: auto; }
@@ -1551,6 +1554,7 @@
     .xbTemplates button, .xbIceActs button, .xbIceMore button, .xbImagery select, .xbImagery input[type=search] { min-block-size: 44px; }
     .xbImagery label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; }
     .xbImagery input[type=checkbox] { inline-size: 20px; block-size: 20px; }
+    .xbTemplatesOff summary { padding-block: 12px; cursor: pointer; }
   }
   .xbIceActs button[aria-disabled="true"] { opacity: .65; cursor: default; }
   .xbTemplatesOff { margin-block-start: 8px; } .xbTemplatesOff ul { margin: 4px 0 0; padding-inline-start: 20px; }

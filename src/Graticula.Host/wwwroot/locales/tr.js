@@ -7703,7 +7703,7 @@
 "The password the server issued:": "Sunucunun verdiği parola:",
 "The password you have was chosen by the server and passed to you by somebody else, so it is known to at least two people. Nothing on this server answers to it except this form.": "Elinizdeki parolayı sunucu seçti ve size başka biri iletti; yani en az iki kişi biliyor. Bu sunucuda bu formdan başka hiçbir şey ona yanıt vermez.",
 "The password you were given": "Size verilen parola",
-"The path has {0} points. Press Fly the path.": "Yolun {0} noktası var. Yol boyunca uç'a basın.",
+"The path has {0} points. Press Fly the path.": "Yolun {0} noktası var. «Yol boyunca uç» düğmesine basın.",
 "The people it is shared with send their answers through {0}, a view that only adds records.": "Paylaşıldığı kişiler yanıtlarını, yalnızca kayıt ekleyen bir görünüm olan {0} üzerinden gönderir.",
 "The period \"{0}\" is not one this runtime knows.": "\"{0}\" dönemi bu çalışma ortamının tanıdığı bir dönem değil.",
 "The photo is attached as it is.": "Fotoğraf olduğu gibi eklendi.",

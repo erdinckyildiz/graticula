@@ -304,6 +304,7 @@ span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: v
 .dbMeasureKeys { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .dbMeasureKeys[hidden] { display: none; }
 .dbMeasureKeys button { min-height: 32px; }
+@media (pointer: coarse) { .dbMeasureUnit select, .dbMeasureKeys button { min-height: 44px; } } /* after the 32px rules it raises (ux round 87, B5) */
 .dbCrosshair { position: absolute; inset: 0; width: 24px; height: 24px; margin: auto; pointer-events: none; z-index: 5;
   background: linear-gradient(#d4002b, #d4002b) center / 2px 100% no-repeat, linear-gradient(#d4002b, #d4002b) center / 100% 2px no-repeat;
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
