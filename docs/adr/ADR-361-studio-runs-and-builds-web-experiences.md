@@ -2047,7 +2047,8 @@ read in §4, and grows as each widget is built.
     seconds, the interval the corpus names most. **INFERRED (lllll):** a reader who asked for less motion finds a
     playing section paused, its button there to play it; the format's author asked for it to play, but a view that
     changes by itself is motion that reader asked not to have. **Not done:** ~~a navigator's `variant` styles, its
-    `previousIcon` and `nextIcon`~~ *(built 2026-12-24, step 65)*, and a view's picture chosen from the builder.
+    `previousIcon` and `nextIcon`~~ *(built 2026-12-24, step 65)*, ~~and a view's picture chosen from the builder~~
+    *(built 2026-12-24, step 73)*.
 
     **Step 65, built 2026-12-24 — a Menu's and a Navigator's own look and icons.** Where a menu or a navigator has its
     `advanced` switch on, each state of an item — its own, pointed at, the one shown, one that cannot be used — takes
@@ -2161,6 +2162,14 @@ read in §4, and grows as each widget is built.
     the path above the canvas leave it as they leave a view. *Add a screen* puts a screen at the end of the group, an
     empty stage and an empty white panel on the left over it, and opens its stage. Check `exb_sg70_check.py`, en, tr
     and ar.
+
+    **Step 73, built 2026-12-24 — a view's picture in the builder.** Of 36,079 views in the corpus, 373 have a
+    background picture (`backgroundIMage`), placed by `backgroundPosition` — `fit` 250, `fill` 117, `center` 5,
+    `stretch` 1. The reader drew it since step 43; the builder only said it was kept. A view's settings now give its
+    picture's address and how it fits, the canvas showing each at once. An address typed replaces the picture it came
+    with, keeping what Portal stored beside it only where the address is the same; an emptied one takes the picture
+    away. One on another site is said not to be shown, as a card's is, and is not drawn. Check `exb_vp73_check.py`,
+    en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons

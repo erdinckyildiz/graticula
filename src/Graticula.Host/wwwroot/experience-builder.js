@@ -1626,18 +1626,20 @@
       + `</fieldset>`;
   }
 
-  /** A view's colours (step 43): its own background and text, or the section's; a picture it came with is kept. */
+  /** A view's colours (step 43): its own background and text, or the section's; and its picture and how it fits (step 73). */
   function viewLookSettings(v) {
     const bg = hexColour(v.backgroundColor), ink = hexColour(v.textColor);
     const own = !!(v.backgroundColor || v.textColor);
     const kept = c => typeof c === "string" && c && !hexColour(c) ? t("Kept as it came: {0}. Choosing a colour replaces it.", c) : "";
-    const pic = X.viewLook(v, "").picture;
+    const im = isObject(v.backgroundIMage) ? v.backgroundIMage : {};
+    const pic = String(im.url || im.originalUrl || "").trim();
     return `<label class="xbCheck"><input id="xbTgViewOwn" type="checkbox"${own ? " checked" : ""}> ${h(t("Colours of its own"))}</label>`
       + `<div id="xbTgViewColours"${own ? "" : " hidden"}>`
       + field("xbTgViewBg", "Background colour", `<input id="xbTgViewBg" type="color" value="${h(bg || "#ffffff")}">`, kept(v.backgroundColor))
       + field("xbTgViewInk", "Text colour", `<input id="xbTgViewInk" type="color" value="${h(ink || "#1a1a1a")}">`, kept(v.textColor))
       + `<p class="xbHint" id="xbTgViewRead" aria-live="polite">${h(own && bg && ink ? readability(bg, ink) : "")}</p></div>`
-      + (pic ? `<p class="xbHint">${h(t("Its background picture is kept as it came."))}</p>` : "");
+      + field("xbTgViewPic", "Background picture address", `<input id="xbTgViewPic" type="url" value="${h(pic)}" translate="no">`, offSite(pic) ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.")
+      + (pic ? field("xbTgViewFit", "How the picture fits", `<select id="xbTgViewFit">${options([["fill", t("Covers the view")], ["fit", t("Fits inside the view")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the view")]], ["fit", "center", "stretch"].includes(v.backgroundPosition) ? v.backgroundPosition : "fill")}</select>`) : "");
   }
 
   /** A card's state's style as the format writes it (`DEFAULT` or `HOVER`), its border unwrapped from `border.border`. */
@@ -1960,6 +1962,17 @@
       });
       on("xbTgViewBg", el => { v.backgroundColor = el.value; if (!hexColour(v.textColor)) v.textColor = $("xbTgViewInk").value; said(fitInk()); });
       on("xbTgViewInk", el => { v.textColor = el.value; if (!hexColour(v.backgroundColor)) v.backgroundColor = $("xbTgViewBg").value; said(""); });
+      // Its picture (step 73): an address typed replaces the one it came with; emptied, the picture goes.
+      on("xbTgViewPic", el => {
+        const url = el.value.trim();
+        if (url) {
+          const was = isObject(v.backgroundIMage) ? v.backgroundIMage : {};
+          v.backgroundIMage = was.url === url || was.originalUrl === url ? { ...was, url } : { url };
+          if (!v.backgroundPosition) v.backgroundPosition = "fill";
+        } else delete v.backgroundIMage;
+        requestAnimationFrame(() => { drawSettings(); $("xbTgViewPic")?.focus(); });
+      });
+      on("xbTgViewFit", el => { v.backgroundPosition = el.value; });
       $("xbTgViewLayOwn")?.addEventListener("click", () => {
         snapshot();
         X.ownViewLayout(raw(), S.view.view, at);
