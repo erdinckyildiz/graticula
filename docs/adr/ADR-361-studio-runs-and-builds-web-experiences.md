@@ -3637,6 +3637,9 @@ is held at runtime on the server, and no migration.
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
   is kept as the record of how each was reached.
+- ~~INFERRED (yyyyyyy) (§5.35 step 93: the page's filters reach a scene's layer as a web map's) and (zzzzzzz) (step 94: a
+  placed slice in the SDK's form; only the Building Explorer's solid blocks filter the data)~~ **Confirmed by the owner
+  2026-12-24, as written** (*"onayla"*), in answer to the report that named both by letter and what each decides.
 - ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, ~~and the Feature
   Report widget, whose format is not yet read (§5.35 step 3)~~ *(read and built 2026-12-21, §5.35 step 3)*.
 - ~~Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.~~
