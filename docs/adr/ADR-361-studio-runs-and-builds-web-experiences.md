@@ -2475,9 +2475,9 @@ read in §4, and grows as each widget is built.
     **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; ~~Swipe between scenes~~ *(built 2026-12-24, step 89)*; ~~a scene's initial camera from the experience
     (`initialMapState` is a 2D extent and is not applied to a scene)~~ *(wrong as written, and built 2026-12-24, step 90)*; ~~the map's own tools other than zoom
     (`canSearch`, `canLayers` and the rest are drawn into a web map only)~~ *(built 2026-12-24, step 91, on both)*; ~~Coordinates' other systems on a scene~~ *(built 2026-12-24, step 92)*; and
-    the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
+    ~~the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
     Location, Coordinate Conversion, Print, Analysis, ~~Swipe~~ *(step 89)*, data actions — which say the map they follow is not drawn
-    here. `exb_scene83_check.py`, en, tr and ar.
+    here~~ *(built 2026-12-24, step 93, in three parts; Print says a scene is not printed, as Portal's does)*. `exb_scene83_check.py`, en, tr and ar.
 
     **Step 84, built 2026-12-24 — 3D Toolbox, Fly Controller and Building Explorer.** Counted first: of 2,871
     experiences in the public survey and 6,286 in its recent half, 3D Toolbox is in 17 and 49, Fly Controller in 8 and
@@ -2692,6 +2692,23 @@ read in §4, and grows as each widget is built.
     the route is drawn on the ground, with its length, time and steps, and a step chosen is gone to. Not the SDK's
     Directions: it reads a route service's description this server does not write, and said *Cannot load route
     service* (measured). `exb_scenew93b_check.py`, en, tr and ar.
+
+    **Step 93, part three — Query, data actions, Analysis and the page's filters on a scene.** A Query on a scene's
+    layer outlines what it found on the scene and the results chosen apart from them; its *In the map's current area*
+    is the scene's view, and its shape is drawn on the scene's ground with the SDK's sketch, a click at a time, then sent
+    with x and y alone — the sketch gives heights, and this server refuses a shape that carries them rather than drop
+    them (ADR-074; measured, the first run said so). The data actions offer a scene as a map: *Zoom to* frames the
+    records keeping the camera's tilt and heading, *Pan to* moves to their middle, *Show on map* and *Add marker* draw
+    on the ground until cleared, *Show pop-up* opens the scene's pop-up with the layer's own template where the scene
+    holds the layer. An Analysis that follows a scene offers the scene's feature layers as inputs, and a layer a tool
+    made is added to the scene — the service's own layer, drawn by the SDK, where the tool made one; its features
+    where it gave them back — with Zoom to and Remove. A Filter, a Date Filter, a Timeline, a Search, a data action's
+    *Set filter* and the page's `data_filter` narrow the scene's layer of the same id, joined with its own definition,
+    as they do a web map's: they target the scene's layer as `<map>#<layer>`, which the dashboard runtime passes by
+    and the page applies (INFERRED (yyyyyyy): a scene's layer is filtered by the same sources as a web map's; not checked
+    against Portal running a scene, which this check does not reach).
+    `exb_scene93c_check.py`, en, tr and ar; `exb_query2_check.py`, `exb_analysis_check.py`, `exb_da49_check.py`,
+    `exb_da50_check.py` and `exb_url82_check.py` again on a web map.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons

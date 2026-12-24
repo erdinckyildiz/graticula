@@ -1641,6 +1641,28 @@
   }
 
   /** The widgets that read a layer, as filter targets of the dashboard runtime: a map's layer, a data widget's `main`. */
+  /**
+   * The map widgets that show the web scene a layer data source is a layer of (step 93 part three): where a Query
+   * outlines what it found and an Analysis takes its inputs on a scene. A scene is drawn by the SDK, not by the
+   * dashboard runtime, so it is not one of `layerTargets`, which the runtime filters.
+   */
+  function sceneTargets(model, use) {
+    const src = layerSource(model, use);
+    if (!src || src.type !== "layerDataSource") return [];
+    return Object.entries(model.widgets).filter(([, w]) => isObject(w) && kindOf(w.uri) === "arcgis/arcgis-map" && webSceneOf(model, w) === src.itemId).map(([id]) => id);
+  }
+
+  /**
+   * What a page filter on a layer filters (step 93 part three): `layerTargets`, and the layer of the same id on each
+   * scene that shows it, as `<map>#<layer>`. The dashboard runtime passes the scene's by, as it draws no such map; the
+   * page applies them to the scene's layers.
+   */
+  function filterTargets(model, use) {
+    const src = layerSource(model, use);
+    const own = layerTargets(model, use);
+    return !src ? own : own.concat(sceneTargets(model, use).map(id => ({ targetId: `${id}#${src.layerId}`, by: "whereClause" })));
+  }
+
   function layerTargets(model, use) {
     const src = layerSource(model, use);
     if (!src) return [];
@@ -5244,7 +5266,7 @@
         if (!ds) continue;
         const sid = `xbs:${id}:${ds}`;
         if (filters.has(sid)) continue;
-        const targets = layerTargets(model, use);
+        const targets = filterTargets(model, use);
         filters.set(sid, { widgetId: id, targets });
         if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
@@ -5261,7 +5283,7 @@
     for (const [id, w] of Object.entries(model.widgets)) {
       if (!isObject(w) || kindOf(w.uri) !== "common/filter") continue;
       for (const s of filterSources(model, w).values()) {
-        const targets = layerTargets(model, s.use);
+        const targets = filterTargets(model, s.use);
         filters.set(s.id, { widgetId: id, targets });
         if (targets.length) widgets.push({ type: "xbFilter", id: s.id, name: typeof w.label === "string" ? w.label : "",
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
@@ -5278,7 +5300,7 @@
         if (!ds) continue;
         const sid = searchFilterId(id, s.use);
         if (filters.has(sid)) continue;
-        const targets = layerTargets(model, s.use);
+        const targets = filterTargets(model, s.use);
         filters.set(sid, { widgetId: id, targets });
         if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
@@ -5291,7 +5313,7 @@
       for (const use of Array.isArray(w.useDataSources) ? w.useDataSources : []) {
         const ds = use && (use.mainDataSourceId || use.dataSourceId);
         if (!ds) continue;
-        const targets = layerTargets(model, use);
+        const targets = filterTargets(model, use);
         const sid = `xbt:${id}:${ds}`;
         filters.set(sid, { widgetId: id, targets });
         if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
@@ -5302,7 +5324,7 @@
     for (const [id, w] of Object.entries(model.widgets)) {
       if (!isObject(w) || kindOf(w.uri) !== "common/date-filter") continue;
       for (const l of dateFilterLayers(w)) {
-        const targets = layerTargets(model, l.use);
+        const targets = filterTargets(model, l.use);
         const sid = `xbd:${id}:${l.ds}`;
         filters.set(sid, { widgetId: id, targets });
         if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
@@ -5313,7 +5335,7 @@
     for (const f of Array.isArray(urlFilters) ? urlFilters : []) {
       const use = urlSelectionUse(model, f.ds);
       if (!use) continue;
-      const targets = layerTargets(model, use);
+      const targets = filterTargets(model, use);
       const sid = `xbu:${f.ds}`;
       if (filters.has(sid) || !targets.length) continue;
       filters.set(sid, { widgetId: "", targets, where: f.where });
@@ -6526,7 +6548,7 @@
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, searchFilterId, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, webSceneOf, mapSources, setActiveMapSource, toolboxOptions, flyOptions, TOOLBOX_TOOLS, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
-    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
+    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, sceneTargets, filterTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, textExpressions, expressionNeeds, expressionValue, expressionNumber, dataViewOf, expField, expSeq, cardLook, cardTransition, cardOneByOne, listRowTemplate, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,

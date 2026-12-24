@@ -2017,6 +2017,8 @@
       await view.when();
       await sceneStart(id, c, view);
       await sceneOwnTools(id, c, view, frame);
+      // Filters the page holds already — the address's, a Filter's opening answers — once the scene is made.
+      sceneFilters(id);
       says.textContent = "";
       says.hidden = true;
       return view;
@@ -2029,6 +2031,155 @@
     });
     scenes.set(id, made);
     return frame;
+  }
+
+  // ------------------------------------------------------------------------------- what other widgets do on a scene
+
+  /** A map widget's scene view once drawn (step 93 part three); null where it shows a web map or its scene failed. */
+  const sceneOf = async id => (id && scenes.has(id) ? scenes.get(id) : null);
+
+  /** A colour `#rrggbb` as its three numbers. */
+  const hexRgb = x => [1, 3, 5].map(i => parseInt(String(x).slice(i, i + 2), 16) || 0);
+
+  /** The address of a feature layer the SDK holds, with its layer's number, as the dashboard runtime names layers. */
+  const sdkLayerUrl = l => (!l || !l.url ? "" : /\/\d+\/?$/.test(l.url) ? l.url : `${l.url}/${l.layerId ?? 0}`);
+  const sameLayerUrl = (a, b) => !!a && !!b && bareUrl(new URL(a, location.href).href) === bareUrl(new URL(b, location.href).href);
+
+  /** The symbol a shape is drawn with on a scene: a ring for a point (a solid dot with `solid`), a line, an area lightly filled. */
+  const sceneSymbol = (type, rgb, o = {}) => (type === "point" || type === "multipoint"
+    ? { type: "simple-marker", style: "circle", size: o.size || 14, color: o.solid ? [...rgb, 1] : [255, 255, 255, 0.6],
+      outline: { color: o.solid ? [255, 255, 255, 1] : [...rgb, 1], width: o.solid ? 1.5 : 3 } }
+    : type === "polyline" ? { type: "simple-line", color: [...rgb, 1], width: 3 }
+    : { type: "simple-fill", color: [...rgb, o.fill ?? 0.12], outline: { color: [...rgb, 1], width: 3 } });
+
+  /**
+   * The page's filters on a scene's layers (step 93 part three): what a Filter, a Date Filter, a Timeline, a Search, a
+   * data action's Set filter or the page's address sets on a layer narrows the scene's layer of the same id, joined
+   * with the layer's own definition, as on a web map.
+   */
+  async function sceneFilters(id) {
+    const view = await sceneOf(id);
+    const ds = Dash.state;
+    if (!view || !ds || !ds.model || !ds.wiring) return;
+    const conds = D.mapLayerConditions(ds.model, id, ds.selections, { wiring: ds.wiring });
+    for (const layer of view.map.allLayers.toArray()) {
+      if (layer.type !== "feature") continue;
+      if (layer.xbOwnWhere === undefined) layer.xbOwnWhere = layer.definitionExpression || "";
+      const where = D.and(layer.xbOwnWhere, conds[String(layer.id)] || "");
+      if ((layer.definitionExpression || "") !== where) layer.definitionExpression = where || null;
+    }
+  }
+  window.addEventListener("graticula-selection", () => { for (const id of scenes.keys()) sceneFilters(id); });
+
+  /** Esri JSON shapes, in WGS 84 unless they say otherwise, as the SDK's geometries: null where one cannot be read. */
+  async function sceneGeometries(list) {
+    const [jsonUtils] = await sceneRequire(["esri/geometry/support/jsonUtils"]);
+    return list.map(g => {
+      if (!g) return null;
+      try { return jsonUtils.fromJSON({ ...g, spatialReference: g.spatialReference || { wkid: 4326 } }); } catch { return null; }
+    });
+  }
+
+  /**
+   * Shapes drawn on a scene's ground in a layer of their own under `key`, replacing what that key drew before; an empty
+   * list leaves the layer empty. Answers the geometries drawn. `symbol` is an Esri JSON symbol the author chose.
+   */
+  async function sceneShapes(view, key, list, rgb, opts = {}) {
+    const [GraphicsLayer, Graphic, symbolJson] = await sceneRequire(["esri/layers/GraphicsLayer", "esri/Graphic", "esri/symbols/support/jsonUtils"]);
+    view.xbShapes = view.xbShapes || new Map();
+    let layer = view.xbShapes.get(key);
+    if (!layer) {
+      layer = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
+      view.map.add(layer);
+      view.xbShapes.set(key, layer);
+    }
+    layer.removeAll();
+    let own = null;
+    if (opts.symbol) { try { own = symbolJson.fromJSON(opts.symbol); } catch { own = null; } }
+    const geoms = (await sceneGeometries(list)).filter(Boolean);
+    for (const g of geoms) layer.add(new Graphic({ geometry: g, symbol: own || sceneSymbol(g.type, rgb, opts) }));
+    return geoms;
+  }
+
+  /** Takes away the layer `sceneShapes` drew under a key. */
+  function sceneUnshape(view, key) {
+    const layer = view && view.xbShapes && view.xbShapes.get(key);
+    if (!layer) return;
+    view.map.remove(layer);
+    view.xbShapes.delete(key);
+  }
+
+  /** The middle of shapes given in WGS 84, as `[lon, lat]`; null for none. */
+  function middleOf(geometries) {
+    const pts = geometries.map(g => X.markerPoint(g)).filter(Boolean);
+    if (!pts.length) return null;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  }
+
+  /**
+   * A scene as the Query widget's drawing asks a map for one (step 93 part three): the shape layer is an OpenLayers
+   * source in Web Mercator whose shapes are drawn on the scene's ground, and a shape is drawn with the SDK's sketch, a
+   * click at a time. Only what the drawing and "Within the map's view" read is here.
+   */
+  async function sceneDrawCtx(view) {
+    if (view.xbDrawCtx) return view.xbDrawCtx;
+    const [SketchViewModel, GraphicsLayer, Graphic, jsonUtils, wmu] = await sceneRequire(["esri/widgets/Sketch/SketchViewModel", "esri/layers/GraphicsLayer",
+      "esri/Graphic", "esri/geometry/support/jsonUtils", "esri/geometry/support/webMercatorUtils"]);
+    const merc = ol.proj.get("EPSG:3857");
+    const drawnLayer = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
+    const sketchLayer = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
+    view.map.addMany([drawnLayer, sketchLayer]);
+    const src = new ol.source.Vector();
+    src.on("change", () => {
+      drawnLayer.removeAll();
+      for (const f of src.getFeatures()) {
+        const json = ESRI_JSON.writeGeometryObject(f.getGeometry(), { featureProjection: merc, dataProjection: merc });
+        json.spatialReference = { wkid: 102100 };
+        let g = null;
+        try { g = jsonUtils.fromJSON(json); } catch { g = null; }
+        if (g) drawnLayer.add(new Graphic({ geometry: g, symbol: sceneSymbol(g.type, [179, 92, 0], { fill: 0.1 }) }));
+      }
+    });
+    const sketch = new SketchViewModel({ view, layer: sketchLayer, defaultCreateOptions: { mode: "click" } });
+    const ctx = { scene: view, sketch, xbQShape: { getSource: () => src }, onDrawn: null, claimed: false };
+    sketch.on("create", e => {
+      if (e.state !== "complete") return;
+      sketchLayer.removeAll();
+      let g = e.graphic.geometry;
+      if (g.spatialReference && g.spatialReference.isWGS84) g = wmu.geographicToWebMercator(g);
+      // x and y alone: the sketch draws on the ground and gives heights, which a query's shape does not carry (ADR-074).
+      const json = g.toJSON();
+      delete json.hasZ; delete json.hasM; delete json.z; delete json.m;
+      for (const k of ["rings", "paths"]) if (json[k]) json[k] = json[k].map(part => part.map(pt => pt.slice(0, 2)));
+      if (json.points) json.points = json.points.map(pt => pt.slice(0, 2));
+      const drawn = ESRI_JSON.readGeometry(json, { dataProjection: merc, featureProjection: merc });
+      if (ctx.onDrawn) ctx.onDrawn(drawn);
+    });
+    const olView = {
+      getProjection: () => merc,
+      calculateExtent: () => {
+        let e = view.extent;
+        if (e.spatialReference && e.spatialReference.isWGS84) e = wmu.geographicToWebMercator(e);
+        return [e.xmin, e.ymin, e.xmax, e.ymax];
+      },
+    };
+    ctx.map = { getView: () => olView, getSize: () => [view.width, view.height], getTargetElement: () => view.container,
+      addInteraction: () => {}, removeInteraction: () => sketch.cancel() };
+    view.xbDrawCtx = ctx;
+    return ctx;
+  }
+
+  /**
+   * A scene as the Analysis widget asks a map for one (step 93 part three): the feature layers it holds, by their
+   * addresses, which a tool can be given, and the scene itself, which a result is added to.
+   */
+  function sceneAnalysisCtx(view) {
+    const layers = new Map();
+    for (const l of view.map.allLayers.toArray()) {
+      if (l.type === "feature" && l.url) layers.set(String(l.id), { op: { id: String(l.id), title: l.title || "" }, url: sdkLayerUrl(l) });
+    }
+    return { scene: view, layers };
   }
 
   // --------------------------------------------------------------------------------------------- data actions
@@ -2157,7 +2308,7 @@
   }
 
   /** The maps drawn here, by their labels, in the order they were drawn. */
-  const drawnMaps = () => [...Dash.state.maps.keys()].filter(mid => state.model.widgets[mid])
+  const drawnMaps = () => [...new Set([...Dash.state.maps.keys(), ...scenes.keys()])].filter(mid => state.model.widgets[mid])
     .map(mid => ({ id: mid, name: state.model.widgets[mid].label || t("Map") }));
 
   /** Widgets of a kind drawn on the page now, by their labels: where View in table and Set location may send records. */
@@ -2339,6 +2490,14 @@
       const { features, capped } = await groupFeatures(g);
       const geometries = features.map(f => f.geometry).filter(Boolean);
       if (!geometries.length) { say(t("These records have no shape to show on the map."), true); return; }
+      const view = await sceneOf(m.id);
+      if (view) {
+        // On a scene the camera keeps its tilt and heading, as Portal's Zoom to does on one (step 93 part three).
+        if (how === "zoom") await view.goTo({ target: (await sceneGeometries(geometries)).filter(Boolean), tilt: view.camera.tilt, heading: view.camera.heading });
+        else { const mid = middleOf(geometries); if (mid) await view.goTo({ center: mid }); }
+        heard((how === "zoom" ? tn("Zoomed {0} to the records.", m.name) : tn("Moved {0} to the records.", m.name)) + cappedNote(capped));
+        return;
+      }
       const ctx = await Dash.state.maps.get(m.id);
       if (!ctx) return;
       ctx[how](geometries);
@@ -2354,6 +2513,19 @@
   async function showRecords(id, widget, g, m, symbol) {
     try {
       const { features } = await groupFeatures(g);
+      const view = await sceneOf(m.id);
+      if (view) {
+        const mapActs = X.dataActionsOf(state.model, state.model.widgets[m.id]);
+        const own = symbol || (mapActs && mapActs.symbol) || null;
+        const gt = String((g.local ? g.local.geometryType : g.layer.info && g.layer.info.geometryType) || "");
+        const chosen = own && (/Polygon/.test(gt) ? own.polygon : /Polyline/.test(gt) ? own.line : own.point);
+        const key = `${id}|${m.id}`;
+        const drawn = await sceneShapes(view, `xbShown|${id}`, features.map(f => f.geometry), [0, 183, 255], { symbol: chosen || null, fill: 0.3 });
+        if (!drawn.length) { sceneUnshape(view, `xbShown|${id}`); say(t("These records have no shape to show on the map."), true); return; }
+        shownOnMap.set(key, { view, key: `xbShown|${id}` });
+        heard(drawn.length === 1 ? tn("One record is shown on {0}.", m.name) : tn("{0} records are shown on {1}.", drawn.length, m.name));
+        return;
+      }
       const ctx = await Dash.state.maps.get(m.id);
       if (!ctx) return;
       const drawn = ctx.geometriesToExtent(features.map(f => f.geometry).filter(Boolean)).features;
@@ -2376,7 +2548,7 @@
     const key = `${id}|${m.id}`;
     const held = shownOnMap.get(key);
     if (!held) return;
-    held.ctx.map.removeLayer(held.layer);
+    if (held.view) sceneUnshape(held.view, held.key); else held.ctx.map.removeLayer(held.layer);
     shownOnMap.delete(key);
     if (!quiet) heard(tn("The records were cleared from {0}.", m.name));
   }
@@ -2388,6 +2560,16 @@
   async function addMarkers(id, g, m) {
     try {
       const { features } = await groupFeatures(g);
+      const sv = await sceneOf(m.id);
+      if (sv) {
+        const at = features.map(f => X.markerPoint(f.geometry)).filter(Boolean).map(p => ({ x: p[0], y: p[1], spatialReference: { wkid: 4326 } }));
+        const drawn = await sceneShapes(sv, `xbMarked|${id}`, at, [212, 53, 28], { solid: true, size: 16 });
+        if (!drawn.length) { sceneUnshape(sv, `xbMarked|${id}`); say(t("These records have no shape to show on the map."), true); return; }
+        markedOnMap.set(`${id}|${m.id}`, { view: sv, key: `xbMarked|${id}` });
+        await sv.goTo(drawn.length === 1 ? { center: drawn[0] } : { target: drawn, tilt: sv.camera.tilt }).catch(() => {});
+        heard(drawn.length === 1 ? tn("A marker was added to {0}.", m.name) : tn("{0} markers were added to {1}.", drawn.length, m.name));
+        return;
+      }
       const ctx = await Dash.state.maps.get(m.id);
       if (!ctx) return;
       const proj = ctx.map.getView().getProjection();
@@ -2411,7 +2593,7 @@
     const key = `${id}|${m.id}`;
     const held = markedOnMap.get(key);
     if (!held) return;
-    held.ctx.map.removeLayer(held.layer);
+    if (held.view) sceneUnshape(held.view, held.key); else held.ctx.map.removeLayer(held.layer);
     markedOnMap.delete(key);
     if (!quiet) heard(tn("The markers were cleared from {0}.", m.name));
   }
@@ -2424,6 +2606,23 @@
   async function showPopups(g, m) {
     try {
       const { features } = await groupFeatures(g);
+      const view = await sceneOf(m.id);
+      if (view) {
+        // The layer's own pop-up where the scene holds the layer, every field where it does not, as on a web map.
+        const [Graphic] = await sceneRequire(["esri/Graphic"]);
+        const held = g.layer ? view.map.allLayers.toArray().find(l => l.type === "feature" && sameLayerUrl(sdkLayerUrl(l), g.layer.url)) : null;
+        const template = held ? (held.popupTemplate || (typeof held.createPopupTemplate === "function" ? held.createPopupTemplate() : null)) : null;
+        const some = features.slice(0, 50);
+        const geoms = await sceneGeometries(some.map(f => f.geometry));
+        const graphics = some.map((f, i) => new Graphic({ geometry: geoms[i], attributes: f.attributes || {}, layer: held || undefined,
+          popupTemplate: template || { title: g.name ? D.stripTags(g.name) : "", content: [{ type: "fields", fieldInfos: Object.keys(f.attributes || {}).map(k => ({ fieldName: k, label: k })) }] } }));
+        const first = graphics.find(x => x.geometry);
+        if (!first) { say(t("These records have no shape to show on the map."), true); return; }
+        const where = first.geometry.type === "point" ? first.geometry : first.geometry.extent.center;
+        await view.goTo({ center: where }).catch(() => {});
+        view.openPopup({ features: graphics, location: where });
+        return;
+      }
       const ctx = await Dash.state.maps.get(m.id);
       if (!ctx || typeof ctx.popup !== "function") return;
       const held = g.layer ? [...ctx.layers.values()].find(l => l.url && bareUrl(l.url) === bareUrl(g.layer.url)) : null;
@@ -3858,6 +4057,11 @@
       for (const id of Object.keys(state.model.widgets)) {
         if (X.kindOf(state.model.widgets[id].uri) === "arcgis/arcgis-map" && state.dash && state.dash.drawn.has(id)) { const c = await Dash.state.maps.get(id); if (c) return c; }
       }
+      // A scene where no web map is drawn: the shape is drawn on its ground (step 93 part three).
+      for (const id of [...(sp.maps || []), ...X.sceneTargets(state.model, q.use), ...scenes.keys()]) {
+        const view = await sceneOf(id);
+        if (view) return sceneDrawCtx(view);
+      }
       return null;
     };
     // On a touch screen or a narrow window the instruction and a Stop button are on the map, as the Select widget's are
@@ -3916,7 +4120,13 @@
           shapeSays.textContent = t("A shape is drawn. Apply to search inside it.");
           showBuffer();
         };
-        if (kind === "Rectangle") {
+        if (c.scene) {
+          // On a scene the SDK's sketch draws the shape, a click at a time (step 93 part three).
+          c.onDrawn = drawn;
+          c.sketch.cancel();
+          c.sketch.create({ Point: "point", Polyline: "polyline", Polygon: "polygon", Circle: "circle", Rectangle: "rectangle" }[kind] || "polygon");
+          drawI = c.sketch;
+        } else if (kind === "Rectangle") {
           // Dragged, as Select's rectangle is: one gesture for one tool across the widgets (ux review 2 of step 10).
           drawI = new ol.interaction.DragBox({ condition: ol.events.condition.always });
           const box = drawI;
@@ -4287,8 +4497,16 @@
     return out;
   }
 
+  /** The scenes drawn here that show a query's layer (step 93 part three). */
+  async function queryScenes(q) {
+    const out = [];
+    for (const id of X.sceneTargets(state.model, q.use)) { const view = await sceneOf(id); if (view && !out.includes(view)) out.push(view); }
+    return out;
+  }
+
   /** What a query found, outlined on its maps; a new answer replaces the last. */
   async function outline(q, geometries) {
+    for (const view of await queryScenes(q)) await sceneShapes(view, "xbQueried", geometries, [122, 63, 242]);
     for (const ctx of await queryMaps(q)) {
       if (!ctx.xbQueried) {
         ctx.xbQueried = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 59, style: new ol.style.Style({
@@ -4328,6 +4546,7 @@
    */
   async function chooseQueried(q, feats, idField, layer) {
     const geometries = feats.map(f => f.geometry).filter(Boolean);
+    for (const view of await queryScenes(q)) await sceneShapes(view, "xbQChosen", geometries, [0, 183, 255], { fill: 0.3 });
     for (const ctx of await queryMaps(q)) {
       if (!ctx.xbQChosen) {
         ctx.xbQChosen = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 61, style: new ol.style.Style({
@@ -7394,7 +7613,7 @@
   DRAW["arcgis/analysis"] = (w, frame) => {
     const tools = X.analysisTools(w, location.origin);
     const uid = `xbAn${++analysisCount}`;
-    const mapIds = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : []).filter(id => state.dash && state.dash.drawn.has(id));
+    const mapIds = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : []).filter(id => (state.dash && state.dash.drawn.has(id)) || isScene(id));
     const wrap = document.createElement("div");
     wrap.className = "xbAn";
     wrap.setAttribute("role", "group");
@@ -7421,7 +7640,13 @@
       sp.textContent = x;
       return i ? [" ", sp] : [sp];
     }));
-    const ctxOf = async () => (mapIds.length && (await whenMap(mapIds[0])) ? Dash.state.maps.get(mapIds[0]) : null);
+    const ctxOf = async () => {
+      if (!mapIds.length) return null;
+      // A scene: its feature layers are the inputs and a result is added to it (step 93 part three).
+      const view = await sceneOf(mapIds[0]);
+      if (view) return sceneAnalysisCtx(view);
+      return (await whenMap(mapIds[0])) ? Dash.state.maps.get(mapIds[0]) : null;
+    };
     let run = null;      // { url, job } while a job runs, which Cancel stops
     let made = 0;
     // Layers other widgets set as the input (Set as analysis input, step 58): offered in every layer field, newest last.
@@ -7642,22 +7867,24 @@
         val.setAttribute("dir", "auto");
         return 0;
       }
-      const draw = async () => {
-        const ctx = await ctxOf();
-        if (!ctx) { val.textContent = t("No map is drawn here to show it on."); return 0; }
+      // A layer is named by its own name — the one the reader gave, or the server's — before the tool that made it.
+      const named = info => {
+        const layerName = String(given || (info && info.name) || "").trim();
+        if (layerName) { title = `${layerName} — ${toolName}`; li.querySelector(".xbAnName").textContent = title; }
+      };
+      /** The result on a web map: its features read into a layer of the page's. `{ n, fit, drop }`, or null. */
+      const placeOnMap = async ctx => {
         const proj = ctx.map.getView().getProjection();
         let info = null, read;
         if (url) {
-          try { info = await Dash.api(url, { f: "json" }); } catch { val.textContent = t("The new layer could not be read."); return 0; }
+          try { info = await Dash.api(url, { f: "json" }); } catch { val.textContent = t("The new layer could not be read."); return null; }
           read = info && info.geometryType ? await readPages(url, info, proj) : [];
         } else {
           read = ESRI_JSON.readFeatures(features, { dataProjection: features.spatialReference && features.spatialReference.wkid === 4326 ? "EPSG:4326" : "EPSG:3857", featureProjection: proj });
         }
-        if (!read) { val.textContent = t("The new layer could not be read."); return 0; }
-        // A layer is named by its own name — the one the reader gave, or the server's — before the tool that made it.
-        const layerName = String(given || (info && info.name) || "").trim();
-        if (layerName) { title = `${layerName} — ${toolName}`; li.querySelector(".xbAnName").textContent = title; }
-        if (!read.length) { val.textContent = t("It has no features to draw."); return 0; }
+        if (!read) { val.textContent = t("The new layer could not be read."); return null; }
+        named(info);
+        if (!read.length) { val.textContent = t("It has no features to draw."); return null; }
         const source = new ol.source.Vector({ features: read });
         const look = Dash.rendererStyle(info && info.drawingInfo, ADD_COLOURS[made % ADD_COLOURS.length]);
         const layer = new ol.layer.Vector({ source, style: look.style, zIndex: 40 });
@@ -7665,22 +7892,70 @@
         const id = `analysis-${uid}-${++made}`;
         ctx.layers.set(id, { op: { id, title }, layer, info, url: url || null, added: true, features: source });
         document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
-        val.textContent = read.length === 1 ? t("1 feature") : t("{0} features", count(read.length));
+        return {
+          n: read.length,
+          fit: () => {
+            const e = source.getExtent();
+            if (!ol.extent.isEmpty(e)) ctx.map.getView().fit(e, { padding: [40, 40, 40, 40], maxZoom: 17, duration: 300 });
+          },
+          drop: () => {
+            ctx.map.removeLayer(layer);
+            ctx.layers.delete(id);
+            document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
+          },
+        };
+      };
+      /**
+       * The result on a scene (step 93 part three): the service's own layer where the tool made one, drawn by the SDK
+       * with the service's symbols; its features in a layer of their own where it gave them back. `{ n, fit, drop }`, or null.
+       */
+      const placeOnScene = async view => {
+        const [FeatureLayer, GraphicsLayer, Graphic] = await sceneRequire(["esri/layers/FeatureLayer", "esri/layers/GraphicsLayer", "esri/Graphic"]);
+        let layer, n = 0;
+        try {
+          if (url) {
+            const info = await Dash.api(url, { f: "json" });
+            named(info);
+            if (!info || !info.geometryType) { val.textContent = t("It has no features to draw."); return null; }
+            layer = new FeatureLayer({ url: new URL(url, location.href).href, title, elevationInfo: { mode: "on-the-ground" } });
+            await layer.load();
+            n = await layer.queryFeatureCount();
+          } else {
+            named(null);
+            const sr = features.spatialReference || { wkid: 4326 };
+            const rgb = hexRgb(ADD_COLOURS[made % ADD_COLOURS.length]);
+            const list = features.features || [];
+            const geoms = await sceneGeometries(list.map(f => (f && f.geometry ? { ...f.geometry, spatialReference: f.geometry.spatialReference || sr } : null)));
+            layer = new GraphicsLayer({ title, elevationInfo: { mode: "on-the-ground" } });
+            list.forEach((f, i) => { if (geoms[i]) layer.add(new Graphic({ geometry: geoms[i], attributes: (f && f.attributes) || {}, symbol: sceneSymbol(geoms[i].type, rgb, { solid: true, fill: 0.35 }) })); });
+            n = layer.graphics.length;
+          }
+        } catch { val.textContent = t("The new layer could not be read."); return null; }
+        if (!n) { val.textContent = t("It has no features to draw."); return null; }
+        made++;
+        view.map.add(layer);
+        return {
+          n,
+          fit: () => { view.goTo(layer.type === "graphics" ? layer.graphics.toArray() : layer.fullExtent, { animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches }).catch(() => {}); },
+          drop: () => view.map.remove(layer),
+        };
+      };
+      const draw = async () => {
+        const ctx = await ctxOf();
+        if (!ctx) { val.textContent = t("No map is drawn here to show it on."); return 0; }
+        const placed = ctx.scene ? await placeOnScene(ctx.scene) : await placeOnMap(ctx);
+        if (!placed) return 0;
+        const { n, fit, drop } = placed;
+        val.textContent = n === 1 ? t("1 feature") : t("{0} features", count(n));
         acts.innerHTML = `<button type="button" data-act="zoom"></button><button type="button" data-act="remove"></button>`;
         const zoom = acts.querySelector('[data-act="zoom"]'), remove = acts.querySelector('[data-act="remove"]');
         zoom.textContent = t("Zoom to");
         remove.textContent = t("Remove");
         zoom.setAttribute("aria-label", t("Zoom to {0}", title));
         remove.setAttribute("aria-label", t("Remove {0}", title));
-        const fit = () => {
-          const e = source.getExtent();
-          if (!ol.extent.isEmpty(e)) ctx.map.getView().fit(e, { padding: [40, 40, 40, 40], maxZoom: 17, duration: 300 });
-        };
         zoom.addEventListener("click", fit);
         remove.addEventListener("click", () => {
-          ctx.map.removeLayer(layer);
-          ctx.layers.delete(id);
-          document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
+          drop();
           const next = li.nextElementSibling || li.previousElementSibling;
           li.remove();
           list.hidden = head.hidden = !list.children.length;
@@ -7689,7 +7964,7 @@
           ((next && (next.querySelector('[data-act="remove"]') || next.querySelector("button"))) || body.querySelector(".xbAnRun") || body.querySelector("button"))?.focus();
         });
         fit();
-        return read.length;
+        return n;
       };
       if (out.toMap && mapIds.length) return draw();
       if (!mapIds.length) { val.textContent = t("A new layer. No map is drawn here to show it on."); return 0; }

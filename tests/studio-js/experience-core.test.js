@@ -118,6 +118,12 @@ test("a layer of a web map is named as the dashboard runtime names one, and so i
   // Step 93: a web scene's layer, read as a web map's is.
   const SC = { ...MODEL, dataSources: { ...MODEL.dataSources, sc: { id: "sc", type: "WEB_SCENE", itemId: "scene01" } } };
   assert.deepEqual(X.layerSource(SC, { dataSourceId: "sc-obs" }), { type: "layerDataSource", itemId: "scene01", layerId: "obs" });
+  // Step 93 part three: the maps that show that scene, where a Query outlines on it; a web map's layer has none.
+  const SM = { ...SC, widgets: { ...SC.widgets, sm: { id: "sm", uri: "widgets/arcgis/arcgis-map/", useDataSources: [{ dataSourceId: "sc" }] } } };
+  assert.deepEqual(X.sceneTargets(SM, { dataSourceId: "sc-obs" }), ["sm"]);
+  assert.deepEqual(X.sceneTargets(SM, { dataSourceId: "ds1-op-7" }), []);
+  // A page filter on that layer filters it on the scene too.
+  assert.deepEqual(X.filterTargets(SM, { dataSourceId: "sc-obs" }).map(x => x.targetId), ["sm#obs"]);
 });
 
 test("the map, table and chart become dashboard widgets with the experience's ids; legend and bookmarks become the map's panels", () => {
