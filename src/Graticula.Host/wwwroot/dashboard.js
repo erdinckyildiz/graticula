@@ -328,7 +328,9 @@
 
   // --------------------------------------------------------------------------------------------- values as text
 
-  const LOCALE = navigator.language || undefined;
+  // No locale named: i18n.js writes such dates in the page's language and such numbers in the reader's number style;
+  // naming the browser's language wrote 12/24/2025 on a Turkish page beside 3,25 (ADR-361 ux review 29).
+  const LOCALE = undefined;
 
   /** The `{item/…}` and `{app/…}` placeholders of this dashboard's item (observed in 4.33.0 headers and rich text). */
   const itemContext = () => D.itemContext(state.item, LOCALE, (state.raw && state.raw.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -1936,7 +1938,9 @@
     });
     if (pickable) {
       // One tab stop: the selected row, else the first; arrows, Home and End move, Enter and Space choose (UX review R9).
-      roving(body, "li.row:not([hidden])", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
+      // A chosen row pressed again clears the choice; where more than one is chosen (an experience's address chooses
+      // several), it keeps that row alone, as ArcGIS does (ADR-361 ux review 32).
+      roving(body, "li.row:not([hidden])", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" && selectedIds(widget).size <= 1 ? [] : [Number(el.dataset.i)]),
         el => el.getAttribute("aria-selected") === "true");
     }
   };
@@ -2026,7 +2030,7 @@
       return true;
     };
     // One handler for the body, assigned, whatever is drawn in it (second design review N1).
-    if (pickable) roving(body, "button.pickrow", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" ? [] : [Number(el.dataset.i)]),
+    if (pickable) roving(body, "button.pickrow", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" && selectedIds(widget).size <= 1 ? [] : [Number(el.dataset.i)]),
       el => el.getAttribute("aria-pressed") === "true", sortBy);
     else { body.onclick = sortBy; body.onkeydown = null; }
   };
@@ -2712,7 +2716,7 @@
       attributes, fields: (info && info.fields) || [],
       geometry: geometry ? { spatialReference: { wkid: 102100, latestWkid: 3857 }, ...geometry } : null,
       layer: { objectIdField: info && info.objectIdField, globalIdField: info && info.globalIdField, geometryType: info && info.geometryType },
-      locale: navigator.language || "en-US",
+      locale: (document.documentElement.lang && document.documentElement.lang !== "en" ? document.documentElement.lang : navigator.language) || "en-US",
     });
     return {
       get(fieldName) {

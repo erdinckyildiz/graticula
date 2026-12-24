@@ -2249,11 +2249,14 @@ read in §4, and grows as each widget is built.
     records (`data_s`) says how many it selected, and its outline (and the Query's) is `#00797a`, where `#00a3a3` was
     2.7 to 1 against white; Near Me's builder has the setting `urlParametersEnabled`. *Declined, with the reason:* a
     screen reader's reading order through a screen group's stages — the hidden stages are `inert`, which is what keeps
-    Tab out of them, and the order could not be heard without NVDA in this run; the panel's physical side on a
+    Tab out of them, and the order could not be heard without NVDA in this run *(and will not be: by the owner's
+    decision of 2026-12-24 no NVDA run is made for it; the order is measured by the keyboard, `exb_stage78_check.py`)*; the panel's physical side on a
     right-to-left page stays as INFERRED (iiiiiii) decided. *Minor, not done:* the Statistics title's wording, the
-    record-count option's place, the off-site hint's style, focus after a picture's address, `dir="ltr"` on address
-    fields, an error for an invalid picture address, the Navigator tile's name, a hint that wraps in Turkish, Feature
-    Info's dates in the reader's format, the share pop-up's label, an icon colour warning, the pop-up's title, the
+    record-count option's place, the off-site hint's style, focus after a picture's address, ~~`dir="ltr"` on address
+    fields~~ *(done 2026-12-24: every address field is written left to right)*, an error for an invalid picture address, the Navigator tile's name, a hint that wraps in Turkish, ~~Feature
+    Info's dates in the reader's format~~ *(done 2026-12-24: a date with no locale named is written in the page's
+    language — the dashboard runtime had named the browser's, so a Turkish page wrote 12/24/2025 beside 3,25; the
+    pop-up card does the same where the page is not English; `exb_fidate_check.py`)*, the share pop-up's label, an icon colour warning, the pop-up's title, the
     open dot's place, the controller's tooltips, the address row shown without a geocoder, and the map's zoom
     buttons. Checks: the steps' own, rerun in en, tr and ar.
 
@@ -2300,8 +2303,9 @@ read in §4, and grows as each widget is built.
     phone's width. It is now centred whatever the direction. The same placing was in a controller's open dot and a
     sidebar's toggle; both are centred by a physical side now. A panel expanded near the screen's foot is kept on the
     screen. By the owner's decision of 2026-12-24 this round's major point was fixed and measured
-    (`exb_r32_check.py`) and no further round opened. *Not done (minor):* a click on a row the address already
-    selected clears all of them, where ArcGIS keeps that row.
+    (`exb_r32_check.py`) and no further round opened. *Not done (minor):* ~~a click on a row the address already
+    selected clears all of them, where ArcGIS keeps that row~~ *(done 2026-12-24: where more than one row is chosen, a
+    chosen row pressed again keeps that row alone; `exb_urlsel76_check.py`)*.
 
     **Step 78, built 2026-12-24 — an address selecting in another widget's output, and a card's widgets one by one.**
     Portal's `data_s` may name a widget's output (`widget_q_output_q2`, or the same with the reading widget's id in
@@ -2916,6 +2920,14 @@ is held at runtime on the server, and no migration.
    opened without a session, refused the private item. The sign-in has since been mended and checked without writing
    anything, by opening an existing experience there in both (`prod_signin_probe.py`), and `prod_c3.py` now signs
    in before it adds anything. The measurement waits for the owner's leave for a second item.)*
+   **DISCHARGED 2026-12-24.** The owner gave leave for a second item that morning, on the same terms. Signed in first,
+   the same Studio-made experience was added (private), and Portal's own Experience Builder drew all nine widgets in
+   its viewer and in its builder — text, image, button, divider, card, menu, share, embed and the column — where
+   Studio had placed them, with no page error and no console error; the one empty state shown is Portal's own for an
+   image and an embed given no address. The item was deleted and the deletion confirmed (`prod_c3.py`). With the
+   2026-12-16 measurement on QA (a map, a legend and a chart drawn by Portal's viewer) and condition 2's fifty items
+   made in Portal and opened in Studio, both directions are measured. *Not shown, in either:* a data-bound widget's
+   data in Portal's builder, because neither portal could read the fixture's layers.
 4. The builder adds, moves, resizes and removes each widget of §5.4 by pointer and by keyboard; ux-designer review
    passes. *(2026-12-16: the first review answered **rework**, with one critical and eight major findings: no way to move
    or resize without a drag (WCAG 2.5.7), focus lost after Save and Publish, the wrong state after Publish, Settings
