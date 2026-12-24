@@ -879,7 +879,7 @@ internal static class NaServerEndpoints
 
         NaAttribute impedance = NaAttribute.Of(network)[0];
         IReadOnlyList<NaAttribute> attributes = [];
-        string? refusal = p.Refusal(operation);
+        string? refusal = p.Refusal(operation, shapeBarriers: true);
 
         if (refusal is null)
         {
@@ -1055,6 +1055,44 @@ internal static class NaServerEndpoints
             attributes[i]["BarrierType"] = type;
             attributes[i]["FullEdge"] = 0;
             attributes[i][$"Attr_{impedance.Name}"] = added;
+        }
+
+        // Line and area barriers (ADR-322 §5.6, amended 2026-12-24): each closes the streets it crosses, and an area
+        // also those inside it. Only a restriction: a scaled cost (BarrierType 1) is refused by name.
+        foreach ((string name, bool rings) in new[] { ("polylineBarriers", false), ("polygonBarriers", true) })
+        {
+            if (NaParameters.TryShapes(p[name], name, rings, out List<(List<List<(double X, double Y)>> Parts, JsonObject Attributes)> shapes, out int shapeWkid) is { } wrong)
+            {
+                await Bad(context, wrong).ConfigureAwait(false);
+                return null;
+            }
+
+            foreach ((List<List<(double X, double Y)>> parts, JsonObject shapeAttributes) in shapes)
+            {
+                double kind = shapeAttributes["BarrierType"] is JsonValue bv && bv.TryGetValue(out double bt) ? bt : 0;
+
+                if (kind != 0)
+                {
+                    await Bad(context, $"'{name}' with BarrierType {kind} (a scaled cost) is not supported here: a line or area barrier only closes the streets it meets.").ConfigureAwait(false);
+                    return null;
+                }
+
+                foreach (List<(double X, double Y)> part in parts)
+                {
+                    List<(double, double)>? along = await NaParameters.ProjectPointsAsync(projector, part, shapeWkid, 4326, cancellation).ConfigureAwait(false);
+
+                    if (along is null)
+                    {
+                        await Bad(context, $"'{name}' are in {shapeWkid}, which could not be projected to WGS 84.").ConfigureAwait(false);
+                        return null;
+                    }
+
+                    foreach (NetworkLocation at in network.Crossings(along, rings))
+                    {
+                        located.Add(new NetworkBarrier(at, true));
+                    }
+                }
+            }
         }
 
         return new BarrierSet(inputs, located, attributes);

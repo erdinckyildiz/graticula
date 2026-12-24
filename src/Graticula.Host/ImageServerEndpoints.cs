@@ -1263,20 +1263,36 @@ internal static partial class ImageServerEndpoints
         int srid,
         ICoverageReaderFactory readers,
         IProjector projector,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        string? renderingRule = null,
+        string? mosaicRule = null)
     {
         if (srid != coverage.Info.Srid && !await projector.KnowsAsync(srid, cancellation).ConfigureAwait(false))
         {
             return $"EPSG:{srid.ToString(CultureInfo.InvariantCulture)} is not a reference this server's projection database has.";
         }
 
-        if (IsMultidimensional(coverage))
+        // ADR-361 step 98: a print draws an image layer as the page showed it — its raster function and the images its
+        // mosaic rule chose — where it used to draw the service as published whatever the page had chosen.
+        if (!RasterFunction.TryParseRule(renderingRule, out RasterFunction? chosen, out string? ruleError))
         {
-            (readers, _) = await MosaicReadersAsync(context, _ => null, coverage, readers, extent, cancellation).ConfigureAwait(false);
+            return ruleError;
+        }
+
+        RasterFunction function = chosen ?? RasterFunction.FromStyleText(coverage.Style);
+
+        string? mosaicError;
+        (readers, mosaicError) = await MosaicReadersAsync(
+                context, name => name.Equals("mosaicRule", StringComparison.OrdinalIgnoreCase) ? mosaicRule : null,
+                coverage, readers, extent, cancellation)
+            .ConfigureAwait(false);
+
+        if (mosaicError is not null)
+        {
+            return mosaicError;
         }
 
         ImageServerExportParameters asked = ImageServerExportParameters.ForMap(extent, width, height, srid);
-        RasterFunction function = RasterFunction.FromStyleText(coverage.Style);
         Func<CoverageWindow, IReadOnlyList<BandInfo>, Rgba[]>? painter =
             function.Kind == RasterFunctionKind.None && AttributeTableOf(coverage) is { Colours: true } table ? table.Paint : null;
         Resampling how = painter is not null ? Resampling.Nearest : DefaultResampling(coverage.Info, function, null);

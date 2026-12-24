@@ -728,7 +728,7 @@ internal sealed class FileSystemTileCache : ITileCache, IDisposable
             long target = TargetOf(_budget);
 
             foreach (KeyValuePair<string, Entry> entry in
-                     _index.OrderBy(e => e.Value.Current)
+                     _index.ToArray().OrderBy(e => e.Value.Current)
                            .ThenByDescending(e => e.Value.Zoom)
                            .ThenBy(e => e.Value.LastUsed))
             {

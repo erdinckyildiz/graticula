@@ -39,6 +39,17 @@
     } catch { return false; }
   }
 
+  /** An OpenLayers image fetched by `api`, so it carries this tab's token to this server; a failure is the image's error. */
+  function imageThroughApi(img, src) {
+    const el = img.getImage();
+    api(src, null, { blob: true }).then(blob => {
+      if (!(blob instanceof Blob)) throw new TypeError();
+      const url = URL.createObjectURL(blob);
+      el.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+      el.src = url;
+    }).catch(() => { el.src = "data:,"; });
+  }
+
   /**
    * A request to this server, answering the parsed body or throwing an Error carrying the server's sentence and status.
    * ArcGIS refusals arrive inside a 200 as `{ error }`, so both shapes fail here. A long query goes as a POST.
@@ -104,6 +115,58 @@
     onAddFirst: null,     // the designer's hook: Add on an empty canvas
   };
 
+  /**
+   * Record sets the page makes itself (ADR-361 §5.35): an experience's chart statistics, Search result, route, profile
+   * statistics or track, by output id — `{ features: [{ attributes, geometry }], fields, idField, geometryType }`. A
+   * widget whose dataset names `{ type: "xbPage", itemId }` reads them as it would read a layer.
+   */
+  const pageData = new Map();
+
+  /** Holds a page output's records and redraws what reads them; the same records again redraw nothing. */
+  function putPageData(id, data) {
+    const next = { features: (data && data.features) || [], fields: (data && data.fields) || [], idField: (data && data.idField) || "OBJECTID",
+      geometryType: (data && data.geometryType) || null };
+    let key;
+    try { key = JSON.stringify(next); } catch { key = String(Math.random()); }
+    const held = pageData.get(id);
+    if (held && held.key === key) return 0;
+    pageData.set(id, { ...next, key });
+    window.dispatchEvent(new CustomEvent("graticula-page-data", { detail: { id } }));
+    if (!state.model) return 0;
+    const readers = [...state.model.widgets.values()].filter(w => w.type !== "mapWidget" && state.drawn.has(w.id)
+      && (w.datasets || []).some(d => d.source && d.source.type === "xbPage" && d.source.itemId === id));
+    for (const w of readers) drawWidget(w);
+    return readers.length;
+  }
+
+  /** A page output as a layer: its fields, and no address, since nothing is asked of a server for it. */
+  function pageLayer(id) {
+    const got = pageData.get(id) || { features: [], fields: [], idField: "OBJECTID" };
+    const fields = got.fields.some(f => f.name === got.idField) ? got.fields : [{ name: got.idField, alias: got.idField, type: "esriFieldTypeOID" }, ...got.fields];
+    return { got, layer: { url: "", page: id, info: { fields, objectIdField: got.idField, geometryType: got.geometryType }, definitionExpression: "", refreshInterval: 0, title: "" } };
+  }
+
+  /** A widget's dataset over a page output: as answerArcade answers a data expression's rows. */
+  function answerPage(widget, entry) {
+    const ds = entry.dataset;
+    const { got, layer } = pageLayer(ds.source.itemId);
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
+    if (condition.waiting) return { waiting: condition.waiting, layer };
+    const get = row => name => { const k = Object.keys(row).find(x => x.toLowerCase() === String(name).toLowerCase()); return k === undefined ? null : row[k]; };
+    const test = FS && condition.where ? r => FS.sqlTest(condition.where, get(r)) : () => true;
+    let features = got.features.filter(f => test(f.attributes || {}));
+    if (entry.kind === "stat" || (ds.statistics && ds.statistics.length)) return { rows: D.clientStatistics(features, ds), layer };
+    if (ds.orderBy && ds.orderBy.length) {
+      const keys = ds.orderBy.map(o => { const [name, way] = String(o).trim().split(/\s+/); return { name, desc: /^desc$/i.test(way || "") }; });
+      features = features.map((f, i) => ({ f, i })).sort((a, b) => {
+        for (const k of keys) { const x = get(a.f.attributes)(k.name), y = get(b.f.attributes)(k.name); const c = x === y ? 0 : x === null ? -1 : y === null ? 1 : x < y ? -1 : 1; if (c) return k.desc ? -c : c; }
+        return a.i - b.i;
+      }).map(x => x.f);
+    }
+    if (ds.maxFeatures) features = features.slice(0, ds.maxFeatures);
+    return { features, rows: features.map(f => f.attributes || {}), layer, idField: got.idField };
+  }
+
   const items = new Map();
   const webmaps = new Map();
   const layerInfos = new Map();
@@ -143,6 +206,7 @@
    * layer through the item's `url`; a map layer through the web map's operational layer.
    */
   async function layerFor(source) {
+    if (source && source.type === "xbPage") return pageLayer(source.itemId).layer;
     // A sublayer of a web map's layer (17 items of the 2026-12-14 corpus): a map image layer's sublayer, or a layer of
     // a group, `sublayerId` naming it. Before, it fell through to "the item has no service address".
     if (source.type === "sublayerDataSource") {
@@ -151,7 +215,7 @@
       const walk = layers => { for (const l of layers || []) { if (!l || typeof l !== "object") continue; all.push(l); if (Array.isArray(l.layers)) walk(l.layers); } };
       walk(webmap && webmap.operationalLayers);
       const op = all.find(l => l.id === source.layerId);
-      if (!op) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
+      if (!op) throw new Error(`The map has no layer "${source.layerId}" that can be read here.`);
       const inner = Array.isArray(op.layers) ? op.layers.find(l => String(l.id) === String(source.sublayerId)) : null;
       const base = (inner && inner.url) || op.url;
       if (!base) throw new Error(`The map's layer "${op.title || source.layerId}" has no service address.`);
@@ -179,7 +243,7 @@
       // A web map's table (`tables`) is read as its layers are: a form with no location question publishes one (UX review 48).
       const op = operationalLayers(webmap).find(l => l.id === source.layerId)
         || ((webmap && Array.isArray(webmap.tables)) ? webmap.tables : []).find(l => l && l.id === source.layerId);
-      if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
+      if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" that can be read here.`);
       const url = layerUrl(op.url, op.layerId);
       return { url, info: await layerInfoOf(url), definitionExpression: (op.layerDefinition || {}).definitionExpression || "",
         refreshInterval: Number(op.refreshInterval) || 0, title: op.title || "", popupInfo: op.popupInfo || null,
@@ -209,6 +273,7 @@
     const ds = entry.dataset;
     if (entry.kind === "static") return { rows: [{ value: Number(ds.data) }], static: true };
     if (entry.kind === "arcade") return answerArcade(widget, entry);
+    if (ds.source && ds.source.type === "xbPage") return answerPage(widget, entry);
     const layer = await layerFor(ds.source);
     const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
     if (condition.waiting) return { waiting: condition.waiting, layer };
@@ -328,7 +393,9 @@
 
   // --------------------------------------------------------------------------------------------- values as text
 
-  const LOCALE = navigator.language || undefined;
+  // No locale named: i18n.js writes such dates in the page's language and such numbers in the reader's number style;
+  // naming the browser's language wrote 12/24/2025 on a Turkish page beside 3,25 (ADR-361 ux review 29).
+  const LOCALE = undefined;
 
   /** The `{item/…}` and `{app/…}` placeholders of this dashboard's item (observed in 4.33.0 headers and rich text). */
   const itemContext = () => D.itemContext(state.item, LOCALE, (state.raw && state.raw.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -848,7 +915,7 @@
       if (small && !note) {
         note = document.createElement("p");
         note.className = "dbTooSmallNote";
-        note.textContent = `${f.getAttribute("aria-label") || "Widget"} — Too small to draw`;
+        note.textContent = `${f.getAttribute("aria-label") || ((f.querySelector("[id^=dbname-]") || {}).textContent) || "Widget"} — Too small to draw`;
         note.title = note.textContent;
         f.appendChild(note);
       }
@@ -864,9 +931,14 @@
     const captionId = `dbcap-${widget.id}`;
     const caption = widget.caption ? D.sanitizeHtml(widget.caption) : "";
     const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
-    f.setAttribute("aria-label", label);
+    // The author's name for a widget is theirs and not the page's to translate: as an `aria-label` the page's dictionary
+    // read "Chart rows" word by word and an Arabic table with two rows was named "No rows" (ux round 91, B4). It is
+    // named by a hidden span the dictionary leaves alone; a name the page gave (its type) is still the page's.
+    const own = !!(D.stripTags(widget.caption) || widget.name);
+    const nameId = `dbname-${String(widget.id).replace(/[^A-Za-z0-9_-]/g, "")}`;
+    if (own) f.setAttribute("aria-labelledby", nameId); else f.setAttribute("aria-label", label);
     f.setAttribute("aria-busy", "true");
-    f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}" translate="no">${caption}</div>` : ""}
+    f.innerHTML = `${own ? `<span class="vh" id="${h(nameId)}" translate="no">${h(label)}</span>` : ""}${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}" translate="no">${caption}</div>` : ""}
       <p class="dbFilterNote" hidden></p>
       <div class="dbBody"><p class="dbState">Loading…</p></div>
       ${widget.description && !inHeader ? `<div class="dbDescription" translate="no">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
@@ -1227,7 +1299,7 @@
     const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
     if (!entry) throw new Error("this widget reads no data");
     let columns, rows, capped = false;
-    if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
+    if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static" || (entry.dataset && entry.dataset.source && entry.dataset.source.type === "xbPage")) {
       const got = await answer(widget, entry);
       if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
       const info = got.layer && got.layer.info;
@@ -1591,13 +1663,29 @@
   async function chartData(widget, plan) {
     const got = await answers(widget, plan);
     const main = got.main || Object.values(got)[0];
+    // An experience's chart offers the statistics it drew as data (ADR-361 §5.35): the rows, under their own names.
+    const out = widget.raw && widget.raw.xbOutput;
+    if (out && main && main.result && !main.result.waiting && Array.isArray(main.result.rows)) {
+      const info = main.result.layer && main.result.layer.info;
+      const names = new Set(main.result.rows.flatMap(r => Object.keys(r)));
+      const fields = [...names].map(n => { const f = fieldOf(info, n); return { name: n, alias: (f && f.alias) || n, type: (f && f.type) || (main.result.rows.some(r => typeof r[n] === "number") ? "esriFieldTypeDouble" : "esriFieldTypeString") }; });
+      const idField = widget.raw.xbOutputId || "OBJECTID";
+      putPageData(out, { features: main.result.rows.map((r, i) => ({ attributes: { ...r, [idField]: i + 1 } })), fields, idField });
+    }
     return main;
   }
 
   /** Watches a chart's box and redraws it at its own size. */
   function sized(body, draw) {
     // A box too small to draw in is the frame's too-small rule's to name (tooSmall, above).
-    const run = () => { const r = body.getBoundingClientRect(); if (r.width > 20 && r.height > 20) draw(r.width, r.height); };
+    // A page that keeps room at the chart's top (an experience's Actions button, `--dbReserveTop`) takes it off the
+    // height drawn in: the plot was drawn the body's full height under 36 pixels of padding, and its axis fell off the
+    // frame (ux round 91, B3).
+    const run = () => {
+      const r = body.getBoundingClientRect();
+      const reserve = parseFloat(getComputedStyle(body).getPropertyValue("--dbReserveTop")) || 0;
+      if (r.width > 20 && r.height - reserve > 20) draw(r.width, r.height - reserve);
+    };
     run();
     if (body._dbObserver) body._dbObserver.disconnect();
     const o = new ResizeObserver(() => run());
@@ -1885,6 +1973,7 @@
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const result = main.result;
+    keepResult(widget, result);
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const template = typeof widget.raw.text === "string" && widget.raw.text.trim() ? widget.raw.text
@@ -1909,6 +1998,13 @@
           if (out.backgroundColor) style += `background:${safeColour(out.backgroundColor)};`;
         } catch { /* a failing expression leaves the row as its template draws it */ }
       }
+      // An experience List's Arcade parts (ADR-361 §5.35 step 79): each script run for the row as `$feature`.
+      if (Arcade && widget.raw.rowScripts && typeof widget.raw.rowScripts === "object") {
+        for (const [k, scr] of Object.entries(widget.raw.rowScripts)) {
+          try { const v = D.runFormatting(Arcade, scr, { $feature: row }); values[`expression/${k}`] = ["number", "string", "boolean"].includes(typeof v) ? v : ""; }
+          catch { values[`expression/${k}`] = ""; }
+        }
+      }
       const html = D.fillTemplate(template, values, undefined, itemContext());
       const id = String(valueOf(row, result.idField));
       return pickable
@@ -1928,7 +2024,9 @@
     });
     if (pickable) {
       // One tab stop: the selected row, else the first; arrows, Home and End move, Enter and Space choose (UX review R9).
-      roving(body, "li.row:not([hidden])", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
+      // A chosen row pressed again clears the choice; where more than one is chosen (an experience's address chooses
+      // several), it keeps that row alone, as ArcGIS does (ADR-361 ux review 32).
+      roving(body, "li.row:not([hidden])", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" && selectedIds(widget).size <= 1 ? [] : [Number(el.dataset.i)]),
         el => el.getAttribute("aria-selected") === "true");
     }
   };
@@ -1941,12 +2039,31 @@
   }
   const wideWatch = new ResizeObserver(entries => { for (const entry of entries) markWide(entry.target); });
 
+  /**
+   * What a table, a list or a details widget last drew — its layer, records and id field — kept for an experience's data
+   * actions, which act on the records a widget has loaded (ADR-361 §5.35 step 49).
+   */
+  function keepResult(widget, result) {
+    const held = state.drawn.get(widget.id);
+    if (held) held.result = result;
+  }
+
+  /** A widget's last drawn records, the ids selected in it, and the one a details widget shows. */
+  function recordsOf(id) {
+    const held = state.drawn.get(id);
+    if (!held || !held.result || !held.result.layer) return null;
+    const r = held.result;
+    const at = held.widget && held.widget.type === "detailsWidget" ? Math.min(held.at || 0, Math.max(0, r.rows.length - 1)) : null;
+    return { layer: r.layer, idField: r.idField, rows: r.rows, features: r.features || [], selected: selectedIds(held.widget), at };
+  }
+
   DRAW.tableWidget = async (widget, body, plan) => {
     const got = await answers(widget, plan, { geometry: needsGeometry(widget) });
     const main = got.main || Object.values(got)[0];
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const result = main.result;
+    keepResult(widget, result);
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const columns = D.tableColumns(widget, (info && info.fields) || []);
@@ -1985,7 +2102,7 @@
     const count = result.rows.length;
     // The count above the table, where it is seen without scrolling (second design review).
     fill(body, `<p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}<span class="dbWideHint" hidden> · scroll sideways for all ${columns.length} columns</span></p>
-      <table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? "; the button in a row's first cell selects it" : ""}</caption>
+      <table class="dbTable"><caption class="vh"><span${D.stripTags(widget.caption) || widget.name ? ' translate="no"' : ""}>${h(D.stripTags(widget.caption) || widget.name || "Table")}</span>${pickable ? `<span>. </span><span>${h("The button in a row's first cell selects the row.")}</span>` : ""}</caption>
       <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`);
     // D-509: a table wider than its widget says so, beside the count, while it is (a phone's 390 px among them).
     if (!held.wideWatched) { wideWatch.observe(body); held.wideWatched = true; }
@@ -1999,7 +2116,7 @@
       return true;
     };
     // One handler for the body, assigned, whatever is drawn in it (second design review N1).
-    if (pickable) roving(body, "button.pickrow", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" ? [] : [Number(el.dataset.i)]),
+    if (pickable) roving(body, "button.pickrow", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" && selectedIds(widget).size <= 1 ? [] : [Number(el.dataset.i)]),
       el => el.getAttribute("aria-pressed") === "true", sortBy);
     else { body.onclick = sortBy; body.onkeydown = null; }
   };
@@ -2012,7 +2129,11 @@
     // A selection shared to it — an experience's Select widget (ADR-361 §5.20) — narrows it to the rows selected.
     const chosen = selectedIds(widget);
     const only = chosen.size ? main.result.rows.filter(r => chosen.has(String(valueOf(r, main.result.idField)))) : [];
-    const result = only.length ? { ...main.result, rows: only } : main.result;
+    const narrowed = only.length ? { ...main.result, rows: only, features: (main.result.features || []).filter(f => chosen.has(String(valueOf(f.attributes || {}, main.result.idField)))) } : main.result;
+    // An experience's Feature Info that limits its records keeps that many (`limitGraphics`, `maxGraphics`; ADR-361 §5.12).
+    const most = Number(widget.raw.maxRecords) > 0 ? Number(widget.raw.maxRecords) : 0;
+    const result = most && narrowed.rows.length > most ? { ...narrowed, rows: narrowed.rows.slice(0, most), features: (narrowed.features || []).slice(0, most) } : narrowed;
+    keepResult(widget, result);
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const held = state.drawn.get(widget.id);
@@ -2023,13 +2144,21 @@
     // An experience's Feature Info whose `styleType` is `usePopupDefined` shows the web map's pop-up for its layer, as a
     // map's card does (popup-card.js; ADR-361 §5.35 step 6). Without a pop-up in the map, every field, as before.
     const popupInfo = widget.raw.usePopup && PC ? result.layer.popupInfo : null;
+    // An experience's Feature Info (ADR-361 §5.12): the parts it turns off, who edited the record last, and its text style.
+    const parts = widget.raw.parts || {};
+    const hides = `${parts.fields === false ? " xbNoFields" : ""}${parts.media === false ? " xbNoMedia" : ""}${parts.attachments === false ? " xbNoAttachments" : ""}`;
+    const edited = widget.raw.lastEdit ? lastEditLine(info, row) : "";
+    const ts = widget.raw.textStyle || {};
+    const paint = [ts.color && safeColour(ts.color) !== "inherit" ? `color:${safeColour(ts.color)}` : "", ts.background && safeColour(ts.background) !== "inherit" ? `background:${safeColour(ts.background)}` : "",
+      ts.fontSize && /^\d+(\.\d+)?(px|rem|em)$/.test(ts.fontSize) ? `font-size:${ts.fontSize}` : ""].filter(Boolean).join(";");
+    const styled = (paint ? ` style="${h(paint)}"` : "") + (paint.includes("font-size") ? " data-sized" : "");
     if (popupInfo) {
       const kept = held.popupKept && held.popupKept.row === row ? held.popupKept.map : new Map();
       held.popupKept = { row, map: kept };
       const asks = [];
       const card = popupMarkup(popupInfo, { ...row }, info, null, 0, kept, asks);
       const cardTitle = widget.raw.showTitle === false ? card.replace(/^<h4 class="ptitle"[^>]*>[\s\S]*?<\/h4>/, "") : card;
-      fill(body, `<div class="dbDetails dbPopBody">${cardTitle}
+      fill(body, `<div class="dbDetails dbPopBody${hides}"${styled}>${cardTitle}${edited}
         ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
           <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
           <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
@@ -2050,7 +2179,7 @@
     const display = info && info.displayField && row[info.displayField] !== undefined ? values[info.displayField] : null;
     const title = popupInfo ? "" : widget.raw.showTitle === true && !(typeof widget.raw.text === "string" && widget.raw.text.trim())
       ? `<p class="dbDetailsTitle" translate="no">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
-    if (!popupInfo) fill(body, `<div class="dbDetails">${title}${content}
+    if (!popupInfo) fill(body, `<div class="dbDetails${hides}"${styled}>${title}${parts.fields === false ? "" : content}${edited}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
         <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
         <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
@@ -2066,6 +2195,22 @@
       say(`Record ${held.at + 1} of ${result.rows.length}.`, false, true);
     };
   };
+
+  /**
+   * Who edited a record last and when, where its layer tracks edits (`editFieldsInfo`): an experience's Feature Info
+   * shows it under the pop-up, as Portal's does where the layer has update tracking (ADR-361 §5.12).
+   */
+  function lastEditLine(info, row) {
+    const e = info && info.editFieldsInfo ? info.editFieldsInfo : null;
+    if (!e) return "";
+    const who = e.editorField ? valueOf(row, e.editorField) : null;
+    const when = e.editDateField ? valueOf(row, e.editDateField) : null;
+    const date = when !== null && when !== undefined && when !== "" && !Number.isNaN(new Date(when).getTime())
+      ? new Date(when).toLocaleString(document.documentElement.lang || undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+    const name = who !== null && who !== undefined && String(who).trim() ? String(who).trim() : "";
+    const text = name && date ? `Last edited by ${name} on ${date}.` : date ? `Last edited on ${date}.` : name ? `Last edited by ${name}.` : "";
+    return text ? `<p class="dbLastEdit">${h(text)}</p>` : "";
+  }
 
   // ---- text and content
 
@@ -2408,6 +2553,21 @@
       const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
       const ops = operationalLayers(webmap).filter(l => l.url && l.visibility !== false);
       for (const [i, op] of ops.entries()) {
+        // An image service: a picture from its own exportImage, as the Map Viewer draws one (webmap.js), with the web
+        // map's rendering and mosaic rules. It was passed over until ADR-361 §5.35 step 85, which works on it: an
+        // experience's imagery widgets change `image`'s parameters. It has no features, so no `source`.
+        if (op.layerType === "ArcGISImageServiceLayer" || /\/ImageServer\/?$/i.test(op.url)) {
+          const url = op.url.replace(/\/+$/, "");
+          const image = new ol.source.ImageArcGISRest({ url, ratio: 1, params: { FORMAT: "png",
+            ...(op.renderingRule ? { RENDERINGRULE: JSON.stringify(op.renderingRule) } : {}), ...(op.mosaicRule ? { MOSAICRULE: JSON.stringify(op.mosaicRule) } : {}) } });
+          // Fetched as the layers' queries are, with this tab's token: an image element sends the cookie only, and a
+          // tab signed in by token alone was refused every picture (measured, 401).
+          image.setImageLoadFunction(imageThroughApi);
+          const layer = new ol.layer.Image({ source: image, opacity: Number.isFinite(op.opacity) ? op.opacity : 1 });
+          map.addLayer(layer);
+          layers.set(op.id, { op, url, layer, image });
+          continue;
+        }
         const url = layerUrl(op.url, op.layerId);
         let info = null;
         try { info = await layerInfoOf(url); } catch (e) { layers.set(op.id, { op, url, error: e }); continue; }
@@ -2552,6 +2712,12 @@
           const layerP = card.querySelector(".dbPopLayer");
           layerP.textContent = layerName;
           layerP.hidden = !layerName;
+          // An experience's map puts an Actions button in the card for the feature it shows (ADR-361 §5.35 step 50).
+          card.querySelector(".dbPopActs")?.remove();
+          if (typeof state.popupActions === "function") {
+            const extra = state.popupActions(ctx, f, held);
+            if (extra) { extra.classList.add("dbPopActs"); card.querySelector(".dbPopHead").appendChild(extra); }
+          }
           if (many) {
             card.querySelector(".dbPopNav bdi").textContent = `${at + 1} / ${hits.length}`;
             const set = (b, off) => { if (off) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); };
@@ -2678,7 +2844,7 @@
       attributes, fields: (info && info.fields) || [],
       geometry: geometry ? { spatialReference: { wkid: 102100, latestWkid: 3857 }, ...geometry } : null,
       layer: { objectIdField: info && info.objectIdField, globalIdField: info && info.globalIdField, geometryType: info && info.geometryType },
-      locale: navigator.language || "en-US",
+      locale: (document.documentElement.lang && document.documentElement.lang !== "en" ? document.documentElement.lang : navigator.language) || "en-US",
     });
     return {
       get(fieldName) {
@@ -2866,10 +3032,12 @@
     for (const [key, source] of state.model.layerSources || []) if (source.mapId === ctx.widget.id) keys.set(source.layerId, key);
     if (!keys.size) return;
     // An experience's map may name its highlight (`selectionHighlightColor`); a transparent one is ignored (INFERRED (ooo)).
-    const tint = (plan && plan.colour) || "#00a3ff";
+    // One selection colour in an experience (minor finding, review 29): its maps, its queries and its address's
+    // records are outlined alike, in a teal that holds 3:1 against a light basemap (#00a3ff measured 2.4:1).
+    const tint = (plan && plan.colour) || (plan ? "#00797a" : "#00a3ff");
     ctx.selectedLayer = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 50, style: new ol.style.Style({
       image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: tint, width: 3 }) }),
-      stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: plan && plan.colour ? plan.fill : "rgba(0,163,255,.12)" }) }) });
+      stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: plan && plan.colour ? plan.fill : plan ? "rgba(0,121,122,.15)" : "rgba(0,163,255,.12)" }) }) });
     ctx.map.addLayer(ctx.selectedLayer);
     ctx.map.on("singleclick", async e => {
       if (ctx.claimed) return;
@@ -2915,9 +3083,9 @@
   function legendRows(ctx) {
     const sw = r => SYM.swatchHtml(r.symbol, r.colour);
     return [...ctx.layers.values()].filter(l => l.legend).map(l => l.legend.length === 1 && !l.legend[0].label
-      ? `<li class="dbLegRow">${sw(l.legend[0])} <b>${h(l.op.title || l.info.name || "")}</b></li>`
-      : `<li><b>${h(l.op.title || l.info.name || "")}</b>
-      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li class="dbLegRow">${sw(r)} ${h(r.label || l.op.title || "")}</li>`).join("")}</ul></li>`);
+      ? `<li class="dbLegRow">${sw(l.legend[0])} <b translate="no">${h(l.op.title || l.info.name || "")}</b></li>`
+      : `<li><b translate="no">${h(l.op.title || l.info.name || "")}</b>
+      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li class="dbLegRow">${sw(r)} <span translate="no">${h(r.label || l.op.title || "")}</span></li>`).join("")}</ul></li>`);
   }
 
   /**
@@ -2938,6 +3106,11 @@
     if (named.has("searchTool")) wanted.push(["Search", searchPanel]);
     if (raw.showMeasureTool === true) wanted.push(["Measure", measurePanel]);
     if (raw.showLocate === true && navigator.geolocation) wanted.push(["My location", null]);
+    // A tool the page holding the map draws (an experience's Select, ADR-361 §5.35 step 91).
+    for (const tool of (raw.mapTools || []).filter(x => x && x.type === "pageTool")) {
+      const draw = state.pageTools && state.pageTools[tool.tool];
+      if (typeof draw === "function") wanted.push([tool.name || tool.tool, (c, panel) => draw(c, panel)]);
+    }
     if (!wanted.length) return;
     const bar = document.createElement("div");
     bar.className = "dbMapTools";
@@ -2992,14 +3165,35 @@
   }
 
   /** Map contents: each operational layer drawn here, with a box that shows or hides it. */
-  function layersPanel(ctx, panel) {
-    const held = [...ctx.layers.values()].filter(l => l.layer);
-    if (!held.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
-    panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${h(l.op.title || (l.info && l.info.name) || "Layer")}</label></li>`).join("")}</ul>`;
+  function layersPanel(ctx, panel, options = {}) {
+    // The map's layers, then those a widget of an experience lists beside them (`ctx.listed`: a Draw's drawings,
+    // ADR-361 §5.35 step 54). Drawn again when a layer is added or removed while the page is open (`xb:layers-changed`),
+    // the focus kept on the same layer's box where it was on one.
+    let held = [], listed = [];
+    const render = () => {
+      held = [...ctx.layers.values()].filter(l => l.layer);
+      listed = Array.isArray(ctx.listed) ? ctx.listed : [];
+      const el = panel.contains(document.activeElement) ? document.activeElement : null;
+      const focused = el && el.dataset && el.dataset.layer != null ? `[data-layer="${el.dataset.layer}"]` : el && el.dataset && el.dataset.listed != null ? `[data-listed="${el.dataset.listed}"]` : null;
+      if (!held.length && !listed.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
+      panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${l.op.title || (l.info && l.info.name) ? `<bdi translate="no">${h(l.op.title || l.info.name)}</bdi>` : "Layer"}</label></li>`).join("")}${
+        listed.map((l, i) => `<li data-listed-row><label><input type="checkbox" data-listed="${i}"${l.getVisible() ? " checked" : ""}> ${l.title ? `<bdi translate="no">${h(l.title)}</bdi>` : "Layer"}</label></li>`).join("")}</ul>`;
+      // An experience's Map Layers puts an Actions button on each layer's row (ADR-361 §5.35 step 50).
+      if (typeof options.layerActions === "function") [...panel.querySelectorAll(".dbChecks > li:not([data-listed-row])")].forEach((li, i) => options.layerActions(held[i], li, ctx));
+      if (focused) panel.querySelector(focused)?.focus();
+    };
+    render();
     panel.addEventListener("change", e => {
       const box = e.target.closest("input[data-layer]");
       if (box) held[Number(box.dataset.layer)].layer.setVisible(box.checked);
+      const mine = e.target.closest("input[data-listed]");
+      if (mine && listed[Number(mine.dataset.listed)]) listed[Number(mine.dataset.listed)].setVisible(mine.checked);
     });
+    const again = e => {
+      if (!panel.isConnected) { document.removeEventListener("xb:layers-changed", again); return; }
+      if (e.detail && e.detail.map === ctx.map) render();
+    };
+    document.addEventListener("xb:layers-changed", again);
   }
 
   /** An extent in its own spatial reference as one in the map's (Web Mercator). */
@@ -3211,9 +3405,14 @@
     for (const k of Object.keys(units)) if (!choices[k].some(c => c[0] === units[k])) units[k] = "metric";
     let mode = offers[0] ? offers[0][0] : "LineString";
     const uid = `dbUnit${Math.random().toString(36).slice(2, 8)}`;
-    panel.innerHTML = `<div class="dbMeasure" role="group" aria-label="Measure">
-      ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false">${o[1]}</button>`).join("")}
-      <button type="button" data-measure="clear">Clear</button></div>
+    // The `TOOLBAR` arrangement (ADR-361 §5.35 step 80): the tools as icons in one row, each named for a screen
+    // reader and when pointed at; `CLASSIC`, the default, names them in words.
+    const bar = options.arrangement === "TOOLBAR";
+    const MEASURE_ICON = { LineString: '<path d="M3 17 17 3M3 17l2-2M7 13l2 2M11 9l2 2M15 5l2 2"/>', Polygon: '<path d="M4 6l8-3 8 5-2 11H6z"/>', clear: '<path d="M5 5l14 14M19 5 5 19"/>' };
+    const face = (key, words) => bar ? `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MEASURE_ICON[key]}</svg><span class="dbSr">${words}</span>` : words;
+    panel.innerHTML = `<div class="dbMeasure${bar ? " toolbar" : ""}" role="group" aria-label="Measure">
+      ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false"${bar ? ` title="${o[1]}"` : ""}>${face(o[0], o[1])}</button>`).join("")}
+      <button type="button" data-measure="clear"${bar ? ' title="Clear"' : ""}>${face("clear", "Clear")}</button></div>
       <p class="dbMeasureUnit"><label for="${uid}">Unit</label> <select id="${uid}"></select></p>
       <p class="dbMeasureKeys" hidden><button type="button" data-measure-key="add">Add a point at the map's centre</button>
       <button type="button" data-measure-key="finish">Finish</button></p>
@@ -3227,7 +3426,14 @@
       const area = geom.getType() === "Polygon";
       const text = D.measureText(area ? "area" : "length", area ? ol.sphere.getArea(geom) : ol.sphere.getLength(geom), units[area ? "Polygon" : "LineString"], LOCALE);
       // Each sentence whole, so the translator finds its words (the template built from a variable was never in the catalog).
-      if (area) return done ? `Area: ${text}.` : `Area ${text}`;
+      // An area is said with its perimeter, as Measurement's Area tool reports both (step 80).
+      if (area) {
+        const ring = new ol.geom.LineString(geom.getCoordinates()[0] || []);
+        // In the area's own system: a metric area beside a perimeter in feet read as wrong (ux round 86, B-4).
+        const ringUnit = /^(metric|square-meters|square-kilometers|hectares)$/.test(units.Polygon) ? "metric" : "imperial";
+        const round = D.measureText("length", ol.sphere.getLength(ring), ringUnit, LOCALE);
+        return done ? `Area: ${text}. Perimeter: ${round}.` : `Area ${text}`;
+      }
       return done ? `Distance: ${text}.` : `Distance ${text}`;
     };
     unitSel.addEventListener("change", () => {
@@ -3251,7 +3457,24 @@
       e.preventDefault();
       if (e.shiftKey) draw.finishDrawing(); else draw.appendCoordinates([ctx.map.getView().getCenter()]);
     });
+    // Snapping (step 80): the pointer snaps to the map's shown features and to the measurement's own points, as
+    // Measurement's does in a 2D map; holding Ctrl turns it off while it is held. The setting that turns it off is not
+    // read: no widget of the survey carried it, and its name was not seen (INFERRED (ppppppp)).
+    let snaps = [];
+    const unsnap = () => { for (const it of snaps) ctx.map.removeInteraction(it); snaps = []; };
+    const snapTo = () => {
+      unsnap();
+      if (options.snap === false) return;
+      const theirs = [...(ctx.layers ? ctx.layers.values() : [])].filter(l => l.layer && l.layer.getVisible())
+        .map(l => (l.source && l.source !== true ? l.source : null) || l.features).filter(x => x && typeof x.getFeatures === "function");
+      for (const src of [source, ...theirs]) { const it = new ol.interaction.Snap({ source: src, pixelTolerance: 10 }); ctx.map.addInteraction(it); snaps.push(it); }
+    };
+    const held = e => { if (/^Control$/.test(e.key)) for (const it of snaps) it.setActive(e.type === "keyup"); };
+    window.addEventListener("keydown", held);
+    window.addEventListener("keyup", held);
+    window.addEventListener("blur", () => { for (const it of snaps) it.setActive(true); });
     const stop = () => {
+      unsnap();
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
       cross.hidden = true;
       for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false");
@@ -3279,7 +3502,10 @@
       ctx.claimed = true;
       keys.hidden = false;
       cross.hidden = false;
-      note.textContent = "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
+      // On a touch screen the keys are not offered: the buttons below do their work (ux round 87).
+      note.textContent = window.matchMedia && window.matchMedia("(pointer:coarse)").matches
+        ? "Tap the map to add points and double-tap to finish; or pan the map, tap Add a point at the map's centre, and tap Finish."
+        : "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
       draw.on("drawstart", ev => {
         ev.feature.getGeometry().on("change", g => {
           note.textContent = said(g.target, false);
@@ -3291,6 +3517,8 @@
         stop();
       });
       ctx.map.addInteraction(draw);
+      // After the drawing, which a snap has to follow to move its pointer.
+      snapTo();
     });
   }
 
@@ -3463,6 +3691,7 @@
     if (kind === "measure") { measurePanel(ctx, host, options.measure || {}); return true; }
     if (kind === "basemap") { basemapPanel(ctx, host, options.basemaps || {}); return true; }
     // An experience's bookmark widget keeps its own bookmarks rather than the web map's (web-experience-format.md §5.1).
+    if (kind === "layers") { layersPanel(ctx, host, options); return true; }
     draw(kind === "bookmarks" && Array.isArray(options.bookmarks) ? { ...ctx, webmap: { ...ctx.webmap, bookmarks: options.bookmarks } } : ctx, host);
     return true;
   }
@@ -3535,7 +3764,7 @@
 
   const page = {
     state, api, render, say, layerFor, refreshLayer, otherWebMap, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable, displayValue,
-    embed, drawInto, drawPanel, fitMap, select, rendererStyle,
+    embed, drawInto, drawPanel, fitMap, select, rendererStyle, recordsOf, loadGallery, putPageData, pageData,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;

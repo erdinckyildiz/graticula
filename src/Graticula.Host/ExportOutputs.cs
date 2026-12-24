@@ -93,7 +93,10 @@ internal static class ExportOutputs
 
         long bytes = Pictures.Values.Sum(p => p.Bytes.LongLength);
 
-        foreach ((string name, Picture picture) in Pictures.OrderBy(p => p.Value.Until).ToList())
+        // ToArray is the dictionary's own snapshot, taken under its locks. OrderBy straight on the dictionary copied it
+        // through ICollection.CopyTo, which throws when another request adds a picture between its Count and its copy:
+        // two exports at once answered 500 (2026-12-24, an experience asking two image services together).
+        foreach ((string name, Picture picture) in Pictures.ToArray().OrderBy(p => p.Value.Until))
         {
             if (Pictures.Count < MaximumPictures && bytes + incoming <= MaximumBytes)
             {

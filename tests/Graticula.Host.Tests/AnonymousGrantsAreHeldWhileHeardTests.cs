@@ -208,6 +208,38 @@ public sealed class AnonymousGrantsAreHeldWhileHeardTests
         Assert.Equal(answers, InvalidToken.Applies(method, new PathString("/sharing/rest")));
     }
 
+    [Fact]
+    public async Task A_probe_past_a_tripped_breaker_reads_the_store_so_signed_in_callers_come_back()
+    {
+        // D-657, measured on the fixture 2026-12-24: after a short outage every probe the breaker
+        // handed out went to an anonymous request answered from memory, the breaker never heard the
+        // store answer, and every signed-in caller stayed anonymous until the server was restarted.
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        SourceBreaker breaker = new(now: () => now);
+        Store store = new();
+        AnonymousGrants cache = new();
+        cache.Subscribed(true);
+        Authentication authentication = new(store, TimeProvider.System, breaker: breaker, anonymous: cache);
+
+        // The anonymous answer is held, as it is on a server that has been up a while.
+        await authentication.ResolveAsync(Context(), CancellationToken.None);
+        int heldAfter = store.Reads;
+
+        breaker.Failed(SourceBreaker.PlatformStore, new Npgsql.NpgsqlException("Failed to connect"));
+        now = now.Add(SourceBreaker.Cooling).AddSeconds(1);
+
+        // The window is over: this anonymous request holds the probe, and must spend it on the store.
+        await authentication.ResolveAsync(Context(), CancellationToken.None);
+        Assert.Equal(heldAfter + 1, store.Reads);
+        Assert.False(breaker.IsTripped(SourceBreaker.PlatformStore));
+
+        DefaultHttpContext signedIn = Context();
+        signedIn.Request.Headers.Authorization = "Bearer a-token";
+        RequestPrincipal resolved = await authentication.ResolveAsync(signedIn, CancellationToken.None);
+        Assert.False(resolved.Principal.IsAnonymous);
+        Assert.False(resolved.StoreWasUnreachable);
+    }
+
     private static DefaultHttpContext Context()
     {
         Dictionary<string, string?> values = new()

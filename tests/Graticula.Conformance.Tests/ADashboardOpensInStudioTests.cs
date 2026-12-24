@@ -20,6 +20,8 @@ namespace Graticula.Conformance.Tests;
 /// layout element of this project's own fixture, and `/data` answers it as it was given.
 /// </remarks>
 [Collection("catalogue walk")]
+// Reads the browser's files from the server: CI runs it for a change to nothing else (ADR-365).
+[Trait("Reads", "Web")]
 public sealed class ADashboardOpensInStudioTests : ArcGisClient
 {
     private static string StudioFixture(string name)

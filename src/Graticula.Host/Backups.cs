@@ -167,6 +167,14 @@ internal sealed class Backups
         List<(string, BackupManifest)> found = [];
         foreach (string folder in Directory.EnumerateDirectories(Location, Prefix + "*"))
         {
+            // A backup being taken is a `.partial` folder that holds its manifest for a moment before it is moved to its
+            // name (TakeAsync). Listed in that moment, it was offered to a restore that then said no finished backup had
+            // that name: CI run 51361592144, 2026-12-23.
+            if (folder.EndsWith(".partial", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             if (ReadManifest(folder) is { } manifest)
             {
                 found.Add((Path.GetFileName(folder), manifest));

@@ -182,6 +182,10 @@ public sealed class ASyncOfAnAttachmentTests(OneStartedNode started)
                 ("transportType", "esriTransportTypeUrl")));
             string replicaId = created.GetProperty("replicaID").GetString()!;
             long generation = created.GetProperty("layerServerGens")[0].GetProperty("serverGen").GetInt64();
+            // Past the two attachments above even when another test's writer held createReplica's window back: the window
+            // then began before them and sent replace-me.png again as new (D-654, CI run 51309059183).
+            generation = await new ReplicaClient(Node, token).SettledGenerationAsync(
+                new ReplicaClient.Hosted(feature, service, parts[2], parts[3]), replicaId, generation, directory);
 
             // The record stamps a change when it commits; a change must commit after the generation, by the database's clock.
             await Task.Delay(100);

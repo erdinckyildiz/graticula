@@ -37,7 +37,8 @@ this server's forms rather than the SDK:
 - **E3**: intersect, difference, simplify, cut and buffer answer each input alone, in order — against the other
   operand combined — in the input's dimension and empty where nothing is left; buffer merges only when `unionResults`
   is true; cut answers `cutIndexes`, each piece's target, a target the cutter misses being one piece. Union still
-  combines, as it is for.
+  combines, as it is for. *(Since 2026-12-24 — [ADR-361](ADR-361-studio-runs-and-builds-web-experiences.md) step 53 — it
+  answers one `geometry` rather than a list of one, as ArcGIS's does, and combines within the reference's xy resolution.)*
 - **E4**: a `token` field in a `application/x-www-form-urlencoded` POST body is read, buffered and rewound, whatever
   `AcceptTokenInQueryString` says: a body is not written to request logs (D-120's cost), and like the query parameter it
   is put there by the caller, never attached by the browser, so it carries none of the cookie's forgery risk. Multipart

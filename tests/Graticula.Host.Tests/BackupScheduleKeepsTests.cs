@@ -58,6 +58,25 @@ public sealed class BackupScheduleKeepsTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => backups.Prune(0));
     }
 
+    /// <summary>
+    /// A backup being taken writes its manifest into its <c>.partial</c> folder a moment before the folder takes its
+    /// name. In that moment it was listed, and a restore of it was refused (CI run 51361592144); and pruning, which
+    /// counts what is listed, could have deleted it while it was being written.
+    /// </summary>
+    [Fact]
+    public void A_backup_still_being_written_is_neither_listed_nor_pruned_even_with_its_manifest()
+    {
+        string finished = Finished(1);
+        string partial = Path.Combine(_root, "backups", Finished(0) + ".partial");
+        Directory.Move(Path.Combine(_root, "backups", Path.GetFileName(partial)[..^".partial".Length]), partial);
+
+        Backups backups = At(_root);
+        Assert.Equal([finished], backups.List().Select(b => b.Name));
+
+        Assert.Empty(backups.Prune(1));
+        Assert.True(Directory.Exists(partial));
+    }
+
     [Fact]
     public void Missing_tools_are_said_before_a_backup_is_tried_and_name_the_folder_configured()
     {

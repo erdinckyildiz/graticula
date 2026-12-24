@@ -80,6 +80,45 @@ public sealed class WebMapPrintRequestTests
         Assert.Equal(arrow, print!.NorthArrow);
     }
 
+    [Theory]
+    [InlineData("", true, null)]
+    [InlineData(""", "elementOverrides": {"Scale Line": {"type": "CIMScaleLine", "visible": false}}""", false, null)]
+    [InlineData(""", "elementOverrides": {"Scale": {"type": "CIMGroupElement", "elements": [{"type": "CIMDoubleFillScaleBar", "visible": false}]}}""", false, null)]
+    [InlineData(""", "elementOverrides": {"Legend": {"type": "CIMLegend", "visible": false}}""", true, 0)]
+    public void Scale_bars_and_the_legend_turned_off_in_the_element_overrides_are_left_off(string overrides, bool scaleBar, int? legendLayers)
+    {
+        string json = "{\"mapOptions\": {\"extent\": {\"xmin\": 0, \"ymin\": 0, \"xmax\": 1000, \"ymax\": 1000, \"spatialReference\": {\"wkid\": 3857}}},"
+            + " \"operationalLayers\": [], \"layoutOptions\": {\"titleText\": \"x\"" + overrides + "}}";
+
+        Assert.True(WebMapPrintRequest.TryParse(json, out WebMapPrintRequest? print, out string? error), error);
+        Assert.Equal(scaleBar, print!.ScaleBar);
+        Assert.Equal(legendLayers, print.LegendLayers?.Count);
+    }
+
+    [Fact]
+    public void An_image_layer_keeps_its_rendering_and_mosaic_rules()
+    {
+        // ADR-361 step 98: a print draws an image layer as the page showed it.
+        string json = """{"mapOptions": {"extent": {"xmin": 0, "ymin": 0, "xmax": 1, "ymax": 1, "spatialReference": {"wkid": 4326}}}, "operationalLayers": [{"id": "i", "url": "/rest/services/hosted/img/ImageServer", "layerType": "ArcGISImageServiceLayer", "renderingRule": {"rasterFunction": "Hillshade"}, "mosaicRule": {"mosaicMethod": "esriMosaicLockRaster", "lockRasterIds": [3]}}, {"id": "f", "url": "/rest/services/hosted/f/FeatureServer/0"}]}""";
+
+        Assert.True(WebMapPrintRequest.TryParse(json, out WebMapPrintRequest? print, out string? error), error);
+        WebMapPrintLayer image = Assert.Single(print!.Layers, l => l.Id == "i");
+        Assert.Contains("Hillshade", image.RenderingRule, System.StringComparison.Ordinal);
+        Assert.Contains("esriMosaicLockRaster", image.MosaicRule, System.StringComparison.Ordinal);
+        WebMapPrintLayer feature = Assert.Single(print.Layers, l => l.Id == "f");
+        Assert.Null(feature.RenderingRule);
+        Assert.Null(feature.MosaicRule);
+    }
+
+    [Fact]
+    public void Custom_text_elements_are_read_in_order_without_the_empty_ones()
+    {
+        string json = """{"mapOptions": {"extent": {"xmin": 0, "ymin": 0, "xmax": 1, "ymax": 1, "spatialReference": {"wkid": 4326}}}, "layoutOptions": {"customTextElements": [{"Subtitle": " North district "}, {"Notes": ""}, {"Ref": "R-12", "Date": "2026"}]}}""";
+
+        Assert.True(WebMapPrintRequest.TryParse(json, out WebMapPrintRequest? print, out string? error), error);
+        Assert.Equal(["North district", "R-12", "2026"], print!.Texts);
+    }
+
     [Fact]
     public void Without_export_options_the_map_is_printed_at_96_dpi()
     {

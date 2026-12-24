@@ -139,7 +139,7 @@ function wmatMarkup(state, uid) {
   return `<div class="editfield wmf-el wmat" data-wmf-uid="${uid}" data-wmat="${uid}" role="group" aria-labelledby="${id}-label">
     <span class="field" id="${id}-label">${wmEscape(label)}</span>
     <span class="wmat-ro hint" hidden>Read-only</span>
-    ${element.description ? `<p class="hint wmf-desc">${wmEscape(element.description)}</p>` : ""}
+    ${element.description ? `<p class="hint wmf-desc" translate="no" dir="auto">${wmEscape(element.description)}</p>` : ""}
     <ul class="wmat-list" id="${id}-list"><li class="hint">The feature's files are listed here when it is edited.</li></ul>
     ${input.signature ? `<p class="hint">A signature is drawn in Field Maps; this card does not draw one.</p>` : `<div class="wmat-add" hidden>
       <input type="file" id="${id}-file" class="wmat-file" data-wmat-file="${uid}"${input.accept ? ` accept="${wmEscape(input.accept)}"` : ""}${

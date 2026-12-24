@@ -127,7 +127,8 @@ in memory, and answers `NAServer` at `/rest/services/Network/{name}/NAServer` wi
   is both ways and counted in the build's report.
 - **A street name from a field**, optional, for directions.
 - **Left out**, and refused by name when a request asks for them (§5.6): restrictions, hierarchy, turns and U-turn
-  policies, time-dependent costs, polyline and polygon barriers, time windows, curb approach.
+  policies, time-dependent costs, ~~polyline and polygon barriers~~ *(read since 2026-12-24 as restrictions, §5.6)*,
+  time windows, curb approach.
 
 ### 5.2 Where it is kept and when it is built
 
@@ -219,8 +220,8 @@ plainest `serviceArea.solve`. Both spellings are read. The layer resource says `
 
 ### 5.6 What is refused, by name
 
-A documented parameter whose value asks for something not done here answers 400 naming it: `polylineBarriers`,
-`polygonBarriers`, `findBestSequence=true`, `useTimeWindows=true`, `restrictionAttributeNames` other than empty or
+A documented parameter whose value asks for something not done here answers 400 naming it: ~~`polylineBarriers`,
+`polygonBarriers`~~ *(amended 2026-12-24, below)*, `findBestSequence=true`, `useTimeWindows=true`, `restrictionAttributeNames` other than empty or
 `none`, `attributeParameterValues`, ~~`useHierarchy=true`~~, `restrictUTurns` other than `esriNFSBAllowBacktrack`,
 `outputLines=esriNAOutputLineTrueShapeWithMeasure`, ~~`returnZ=true`~~, `returnTraversedEdges`/`Junctions`/`Turns=true`,
 `directionsOutputType=esriDOTFeatureSets`, `locateSettings`, `overrides`, `returnEmptyResults=true`, `timeOfDayUsage`
@@ -229,6 +230,16 @@ and `timeOfDay` in a closest facility or service area (no time-dependent cost), 
 an `accumulateAttributeNames` entry the network does not have, and a `travelMode` whose `impedanceAttributeName` it
 does not have or that names restrictions. A parameter sent with the value that means what this server does anyway
 (`useHierarchy=false`, `returnZ=false`) is accepted.
+
+**Amended 2026-12-24 — line and area barriers are read** (for the Experience Builder Directions widget's barrier
+layers, [ADR-361](ADR-361-studio-runs-and-builds-web-experiences.md) §5.35 step 57). `polylineBarriers` (`paths`) and
+`polygonBarriers` (`rings`), as feature sets, close every street a line crosses, and every street an area's edge
+crosses or that has a vertex inside it — ArcGIS's restriction barrier (`BarrierType` 0, the default). Each crossing is
+a point restriction on its edge (`RoadNetwork.Crossings`), so the solver needed no change. A scaled cost (`BarrierType`
+1) is still refused by name, as is either parameter at a route service backed by the routing engine, whose endpoints
+read only point barriers. The conformance test that asserted both refusals now asserts that an area over a street and
+a line across it each send the route round, that a line meeting no street closes nothing, and that `BarrierType` 1 is
+refused.
 
 **Amended 2026-12-08, after the real clients of condition 6 were run.** Four refusals came out, because each refused a
 value a client sends by default and asks for nothing this server does differently: `returnZ=true` (the Maps SDK's

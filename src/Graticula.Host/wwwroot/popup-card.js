@@ -23,8 +23,29 @@
       c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  /**
+   * The page's language where it is not English, for dates and numbers written in it (ADR-361 ux review 29: a Turkish
+   * page wrote 3,25 beside 12/24/2025); null on an English page, whose words below are ArcGIS's own.
+   */
+  function pageLocale() {
+    const lang = typeof document !== "undefined" && document.documentElement ? String(document.documentElement.lang || "") : "";
+    if (!lang || /^en\b/i.test(lang)) return null;
+    try { return Intl.DateTimeFormat.supportedLocalesOf([lang]).length ? lang : null; } catch { return null; }
+  }
+
   /** A value in its format: a number with its places and separators, a date in the format named. */
   function formatValue(value, format, type) {
+    const here = pageLocale();
+    if (type === "esriFieldTypeDate" && Number.isFinite(Number(value)) && here) {
+      const d = new Date(Number(value));
+      const time = { hour: "numeric", minute: "2-digit" };
+      const ways = { shortDate: { year: "numeric", month: "numeric", day: "numeric" }, dayShortMonthYear: { day: "numeric", month: "short", year: "numeric" },
+        longMonthDayYear: { month: "long", day: "numeric", year: "numeric" }, longDate: { weekday: "long", month: "long", day: "numeric", year: "numeric" } };
+      ways.shortDateShortTime = { ...ways.shortDate, ...time };
+      ways.shortDateLE = ways.shortDate;
+      ways.shortDateLEShortTime = ways.shortDateShortTime;
+      return d.toLocaleString(here, ways[(format && format.dateFormat) || "shortDateShortTime"] || ways.shortDateShortTime);
+    }
     if (type === "esriFieldTypeDate" && Number.isFinite(Number(value))) {
       const d = new Date(Number(value));
       const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
@@ -47,7 +68,7 @@
     }
     if (NUMBER_TYPES.has(type) && format && Number.isFinite(Number(value))) {
       const places = Number.isFinite(Number(format.places)) ? Number(format.places) : undefined;
-      return Number(value).toLocaleString("en-US", {
+      return Number(value).toLocaleString(here || "en-US", {
         minimumFractionDigits: places, maximumFractionDigits: places ?? 20, useGrouping: !!format.digitSeparator,
       });
     }

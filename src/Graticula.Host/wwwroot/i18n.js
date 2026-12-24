@@ -231,6 +231,13 @@
         // not several words ending in a full stop.
         var said = v.replace(/^\s+|\s+$/g, "");
         if (w.exact[said] !== undefined) v = v.replace(said, w.exact[said]);
+      } else if (v && /\S+ \S+ \S+ \S+ \S/.test(v)) {
+        // A sentence of ours whose full stop the outer pattern took — "It could not be read: {0}." around "The map has
+        // no layer "x" that can be read here." — read with the stop put back (ux round 89, C5). Five words at least: a
+        // name is seldom that long, and one that is would have to be one of the page's sentences to be changed.
+        var whole = v.replace(/^\s+|\s+$/g, "");
+        var back = match(w, whole + ".", rules);
+        if (back !== null) v = v.replace(whole, back.replace(/[.\u06D4\u3002]\s*$/, ""));
       }
       values[best.order[k]] = v;
     }
@@ -374,8 +381,9 @@
   function leftAlone(element) {
     for (var e = element; e && e.nodeType === 1; e = e.parentNode) {
       if (SKIP[e.nodeName]) return true;
-      // A hint is ours even inside a person's words (a name cell's "off: nobody can sign in with it").
-      if (e.classList && e.classList.contains("hint")) return false;
+      // A hint is ours even inside a person's words (a name cell's "off: nobody can sign in with it") — unless the hint
+      // itself is marked as a person's words: a form's or a tool's description is drawn as a hint (D-652, ux review 2).
+      if (e.classList && e.classList.contains("hint") && e.getAttribute("translate") !== "no") return false;
       var no = e.getAttribute("translate");
       if (no === "no") return e.nodeName === "TD" && e.classList.contains("name") ? nameInCell(element, e) : true;
       if (no === "yes") return false;

@@ -35,6 +35,8 @@ public sealed class AJsonReplicaSyncsAttachmentsBothWaysTests(OneStartedNode sta
             int replaced = await client.AddAttachmentAsync(layer, first, "replace-me.png", ReplicaClient.Png);
             int removed = await client.AddAttachmentAsync(layer, first, "remove-me.png", ReplicaClient.Png);
             (string replicaId, long generation) = await client.CreateReplicaAsync(layer, name + "_r");
+            // Past the two attachments above even when another test's writer held createReplica's window back (D-654).
+            generation = await client.SettledGenerationAsync(layer, replicaId, generation, directory);
             await Task.Delay(100);
 
             int added = await client.AddAttachmentAsync(layer, first, "server-added.png", ReplicaClient.Png);

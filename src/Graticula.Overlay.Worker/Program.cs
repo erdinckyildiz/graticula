@@ -438,9 +438,15 @@ internal static class Program
                 break;
 
             case "Union":
+                // <b>Within the spatial reference's resolution, as ArcGIS's union is.</b> Two areas that
+                // share an edge but went through a projection on the way here can be 1e-15 of a degree
+                // apart, and an exact union answers two parts with a seam between them where ArcGIS answers
+                // one. Snapping to ArcGIS's default xy resolution (1e-9 of a degree, 0.0001 of a metre or
+                // foot) closes such a seam and moves nothing a reader could see (ADR-361 §5.35 step 53).
+                PrecisionModel grid = new(Geographic(request.Srid) ? 1e9 : 1e4);
                 result = second is null
-                    ? OverlayNGRobust.Union(first)
-                    : OverlayNGRobust.Overlay(first, second, SpatialFunction.Union);
+                    ? UnaryUnionNG.Union(first, grid)
+                    : OverlayNG.Overlay(first, second, SpatialFunction.Union, grid);
                 break;
 
             case "Buffer":
@@ -886,6 +892,9 @@ internal static class Program
     /// answer into fifty and lose the fact that they are one feature's worth of
     /// shape.
     /// </remarks>
+    /// <summary>Whether a spatial reference counts in degrees: EPSG's geographic systems are 4000 to 4999.</summary>
+    private static bool Geographic(int srid) => srid is >= 4000 and < 5000;
+
     private static IEnumerable<NetTopologySuite.Geometries.Geometry> Flatten(
         NetTopologySuite.Geometries.Geometry geometry)
     {

@@ -321,7 +321,7 @@ internal static class PrintEndpoints
 
         if (Jobs.Count >= MaximumJobs)
         {
-            foreach ((string key, _) in Jobs.OrderBy(j => j.Value.Until).Take(Jobs.Count - MaximumJobs + 1).ToList())
+            foreach ((string key, _) in Jobs.ToArray().OrderBy(j => j.Value.Until).Take(Jobs.Count - MaximumJobs + 1).ToList())
             {
                 Jobs.TryRemove(key, out _);
             }
@@ -383,7 +383,7 @@ internal static class PrintEndpoints
         if (!await Running.WaitAsync(ConnectionBudget.Default, cancellation).ConfigureAwait(false))
         {
             throw new ConnectionBudgetFullException(
-                $"This server already draws {Concurrency} prints at once, which is its bound (ADR-265 §5.8). Retry shortly.");
+                $"The server is already drawing {Concurrency} prints, the most it draws at once. Try again in a moment.");
         }
 
         try
@@ -545,7 +545,7 @@ internal static class PrintEndpoints
                 .ConfigureAwait(false);
 
             foreach (string note in PageComposer.DrawFurniture(page, layout, new PageFurniture(
-                         print.Title, print.Author, print.Copyright, metres, print.Units, legend, print.NorthArrow)))
+                         print.Title, print.Author, print.Copyright, metres, print.Units, legend, print.NorthArrow, print.Texts, print.ScaleBar)))
             {
                 messages.Add(Warning(note));
             }
@@ -595,7 +595,8 @@ internal static class PrintEndpoints
                 if (one.Coverage is { } coverage)
                 {
                     string? refused = await ImageServerEndpoints.DrawIntoMapAsync(
-                            context, window, coverage, framed, logicalWidth, logicalHeight, srid, readers, projector, cancellation)
+                            context, window, coverage, framed, logicalWidth, logicalHeight, srid, readers, projector, cancellation,
+                            asked.RenderingRule, asked.MosaicRule)
                         .ConfigureAwait(false);
 
                     if (refused is not null)
@@ -929,6 +930,9 @@ internal static class PrintEndpoints
         return (drawn, notes.Count == 0 ? null : string.Join(" ", notes));
     }
 
+    /// <summary>The bases this server also answers its services under (Program.cs: <c>/portal/rest</c>, <c>/studio/rest</c>).</summary>
+    internal static readonly string[] ServiceBases = ["/studio", "/portal"];
+
     /// <summary>
     /// A URL's path below <c>/rest/services</c>, as segments, when it addresses this server — same host and port as this
     /// request, or a path with no host — and null for anywhere else.
@@ -959,6 +963,14 @@ internal static class PrintEndpoints
         if (context.Request.PathBase.HasValue && at.StartsWithSegments(context.Request.PathBase, out PathString below))
         {
             at = below;
+        }
+        // The services answer under /studio/rest and /portal/rest as well as at /rest (Program.cs), whichever of the
+        // three the print request came in on: a page at /studio printing through /rest named its own image layer by
+        // /studio/rest and was told it was another server's, and printed an empty map (ADR-361 step 98).
+        else if (ServiceBases.FirstOrDefault(b => at.StartsWithSegments(b + "/rest")) is { } alias
+            && at.StartsWithSegments(alias, out PathString beneath))
+        {
+            at = beneath;
         }
 
         if (ArcGisAddresses.Map(at, publishing: false) is { Outcome: ArcGisAddresses.Outcome.Rewritten } mapped)

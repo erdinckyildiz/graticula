@@ -31,6 +31,8 @@ namespace Graticula.Conformance.Tests;
 /// second place to keep in step, which is the shape of the defect this condition is about.
 /// </para>
 /// </remarks>
+// Reads the browser's files from the server: CI runs it for a change to nothing else (ADR-365).
+[Trait("Reads", "Web")]
 public sealed class OneCopyAcrossSurfacesTests : ArcGisClient
 {
     /// <summary>The mounts over one directory: ADR-034 §5's two, and ADR-221's third, the system administrator's.</summary>

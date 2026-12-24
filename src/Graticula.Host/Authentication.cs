@@ -296,7 +296,14 @@ internal sealed class Authentication
             // breaker it was would close it on a request that never asked.
             AnonymousGrants.Snapshot? held = null;
 
-            if (session is null && byCertificate is null && _anonymous is { } cache && cache.TryGet(out held))
+            // <b>Not while the breaker is tripped — D-657.</b> A request that got this far past a
+            // tripped breaker holds its one probe, and a probe answered from memory proves
+            // nothing: the breaker was never told the store was back, its window moved on, and
+            // the next probe went the same way. Whenever the probe fell to an anonymous request
+            // it was spent here, and signed-in callers stayed anonymous until the server was
+            // restarted (D-657). Reading the store here is the probe.
+            if (session is null && byCertificate is null && _anonymous is { } cache
+                && !(_breaker?.IsTripped(SourceBreaker.PlatformStore) ?? false) && cache.TryGet(out held))
             {
                 if (_grants is PostgresRoleGrants heldLive)
                 {

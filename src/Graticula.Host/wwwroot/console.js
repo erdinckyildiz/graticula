@@ -303,7 +303,9 @@ const pill = value => {
  * The same scope was *Only you (private)* in the map viewer, *Owner* in Share and *private* in this pill.
  */
 const SCOPE_WORDS = { private: "Owner only", group: "Groups", organization: "Organization",
-  allorganizations: "All organizations", public: "Everyone (public)", failing: "Started, failing" };
+  allorganizations: "All organizations", public: "Everyone (public)", failing: "Started, failing",
+  // A service's state, in the words its status choice uses, so the badge is translated with them (D-652).
+  started: "Started", stopped: "Stopped" };
 
 /**
  * ADR-220's fifth level — *every organization on this server*, signed in, and not the public — and whether this reader
@@ -876,7 +878,7 @@ function drawGroupOverview(one) {
   // <b>One line that links, not two that repeat each other</b> (UX sweep 2026-10-19). The summary's empty state
   // already sends a manager to Settings; this one does only when the summary is there and that one is not.
   $("groupAbout").innerHTML = one.description
-    ? `<p class="lede">${h(one.description)}</p>`
+    ? `<p class="lede" translate="no" dir="auto">${h(one.description)}</p>`
     : one.mayManage
       ? `<p class="hint">No description yet${one.summary
           ? `. <a href="#/group/${encodeURIComponent(one.name)}/settings">Add one in Settings</a>.` : "."}</p>`
@@ -1438,7 +1440,7 @@ async function drawGroupAdd(one) {
             : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}</td>
           <td class="name" translate="no">${h(i.name)}
             <div class="rowmeta">${h(i.kind)}${i.description
-              ? ` · ${h(i.description)}` : ""} · ${num(i.layers)} layer${i.layers === 1 ? "" : "s"}
+              ? ` · <span translate="no" dir="auto">${h(i.description)}</span>` : ""} · ${num(i.layers)} layer${i.layers === 1 ? "" : "s"}
               ${here ? `· <b>already in ${h(one.name)}</b>` : ""}</div></td>
           <td>${pill(i.sharing)}</td>
           <td class="val">${day(i.updated)}</td>
@@ -1771,7 +1773,7 @@ function drawServiceAccounts(focus) {
       return `
       <tr${open ? ' class="on"' : ""}>
         <td class="name" translate="no"><b>${h(a.name)}</b>
-          <div class="rowmeta">${a.description ? `${h(a.description)} · ` : ""}made ${day(a.created)}</div></td>
+          <div class="rowmeta">${a.description ? `<span translate="no" dir="auto">${h(a.description)}</span> · ` : ""}made ${day(a.created)}</div></td>
         <td class="val" data-l="User type and role"><span>${h(userTypeDisplay(a.userType))} · ${h(role)}</span></td>
         <td class="val" data-l="Live keys and secrets"><span>${h(saLive(a))}</span></td>
         <td class="val" data-l="State"><span>${a.disabled ? "Turned off: its keys and secrets are refused" : "On"}</span></td>
@@ -3467,10 +3469,10 @@ function pagerFor(id, total) {
 
   return `<div class="pager">
     <button class="tiny ghost" data-page="${h(id)}" data-page-to="${at - 1}"
-      ${at === 0 ? "disabled" : ""} title="Previous ${PAGE_SIZE}">&larr;</button>
+      ${at === 0 ? "disabled" : ""} title="Previous ${PAGE_SIZE}" aria-label="Previous ${PAGE_SIZE}"><span aria-hidden="true">&larr;</span></button>
     <span class="val">${num(first)}&ndash;${num(upto)} of ${num(total)}</span>
     <button class="tiny ghost" data-page="${h(id)}" data-page-to="${at + 1}"
-      ${at === last ? "disabled" : ""} title="Next ${PAGE_SIZE}">&rarr;</button>
+      ${at === last ? "disabled" : ""} title="Next ${PAGE_SIZE}" aria-label="Next ${PAGE_SIZE}"><span aria-hidden="true">&rarr;</span></button>
   </div>`;
 }
 
@@ -6152,7 +6154,7 @@ function drawMyContentList() {
               <div class="svctitle"><a href="#/service/${
                 i.name.split("/").map(encodeURIComponent).join("/")}" title="${h(i.name)}">${h(titleOfItem(i))}</a>
                 <span class="svctype type">${h(itemTypeName(i.kind))}</span></div>
-              ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
+              ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
               <div class="svcmeta">${facts}</div>
             </td>
             <td class="acts">${rowMenu(i, {
@@ -7515,12 +7517,12 @@ function drawMapAbout(editing = false) {
   // ADR-119: the summary and the description; the picture is in the head card, as a layer item's is.
   $("mapAbout").innerHTML = `
     <h4>Summary</h4>
-    <p>${map.snippet ? h(map.snippet) : `<span class="hint">No summary yet. A line on what the map shows makes it easier to find.</span>`}</p>
+    <p>${map.snippet ? `<span translate="no" dir="auto">${h(map.snippet)}</span>` : `<span class="hint">No summary yet. A line on what the map shows makes it easier to find.</span>`}</p>
     ${(map.tags || []).length ? `<p class="tagline">${map.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
-    ${map.description ? `<div class="mapdescription">${h(map.description).replace(/\n/g, "<br>")}</div>`
+    ${map.description ? `<div class="mapdescription" translate="no" dir="auto">${h(map.description).replace(/\n/g, "<br>")}</div>`
       : `<p class="hint">No description yet.<span class="widewords"> What the map is for, where its data comes from and how current it is.</span></p>`}
-    ${map.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(map.licenseInfo)}</p></details>` : ""}
+    ${map.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(map.licenseInfo)}</p></details>` : ""}
     ${map.manages ? `<button type="button" class="tiny ghost" id="mapEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
     ${itemCategoriesLine(itemOf("map") || map, "map")}
     <p class="hint" id="mapAboutSays" role="status" aria-live="polite"></p>`;
@@ -7862,7 +7864,7 @@ function mapRow(i) {
     <td class="name" translate="no">
       <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}">${h(i.name)}</a>
         <span class="svctype type">Web map</span></div>
-      ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
+      ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
       <div class="svcmeta">${facts}</div>
     </td>
     <td class="acts">${rowMenu(i, {
@@ -9521,7 +9523,7 @@ async function drawServiceDetails(qualified, knownKind) {
       // ADR-213: a table is counted as a table. The listing's `layers` counts both, so the document's split wins once
       // it has arrived; a service of tables alone has no Layers row to say 0 in.
       ...(kind === "ImageServer" || (serviceCounted()?.layers === 0 && serviceCounted()?.tables > 0) ? []
-        : [["Layers", `<span title="${num(serviceEntries)} entr${serviceEntries === 1 ? "y" : "ies"} in the service document, which counts a group layer and what is nested under it">${
+        : [["Layers", `<span title="${serviceEntries === 1 ? "1 entry in the service document, which counts a group layer and what is nested under it" : `${num(serviceEntries)} entries in the service document, which counts a group layer and what is nested under it`}">${
         num(serviceCounted()?.layers ?? (item.layers || serviceLayers.length || 0))}</span>`]]),
       ...(kind !== "ImageServer" && serviceCounted()?.tables > 0
         ? [["Tables", `<span title="Rows without a location, read and edited on Data and never drawn">${
@@ -10649,12 +10651,12 @@ function describedAs(item) {
   // D-305: its terms of use (ADR-202's licenseInfo), which an open-data portal states and every ArcGIS client reads.
   // Folded, because they can run to pages, and as written: line breaks kept, nothing read as markup.
   const terms = item.licenseInfo
-    ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(item.licenseInfo)}</p></details>` : "";
+    ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(item.licenseInfo)}</p></details>` : "";
 
   const categories = itemCategoriesLine(item, "");
 
   return item.description
-    ? `<p class="lede">${h(item.description)}</p>${credits}${terms}${tags}${edit}${categories}`
+    ? `<p class="lede" translate="no" dir="auto">${h(item.description)}</p>${credits}${terms}${tags}${edit}${categories}`
     : item.manages === false
       ? `<p class="hint">No description.</p>${terms}${tags}${categories}`
       : `<p class="hint">No description yet.<span class="widewords"> A few words on what this is and where it came from make it
@@ -16734,10 +16736,10 @@ function memberPager(total) {
   const last = Math.max(0, Math.ceil(total / MEMBERS_PAGE) - 1);
   return `<div class="pager">
     <button class="tiny ghost" data-page="members" data-page-to="${at - 1}" ${at === 0 ? "disabled" : ""}
-      title="Previous ${MEMBERS_PAGE}">&larr;</button>
+      title="Previous ${MEMBERS_PAGE}" aria-label="Previous ${MEMBERS_PAGE}"><span aria-hidden="true">&larr;</span></button>
     <span class="val">${num(Math.min(total, at * MEMBERS_PAGE + 1))}&ndash;${num(Math.min(total, (at + 1) * MEMBERS_PAGE))} of ${num(total)}</span>
     <button class="tiny ghost" data-page="members" data-page-to="${at + 1}" ${at >= last ? "disabled" : ""}
-      title="Next ${MEMBERS_PAGE}">&rarr;</button>
+      title="Next ${MEMBERS_PAGE}" aria-label="Next ${MEMBERS_PAGE}"><span aria-hidden="true">&rarr;</span></button>
   </div>`;
 }
 
@@ -18435,7 +18437,8 @@ function drawServiceSummary(rows) {
     // One text, so it is translated as one: the number alone in <b> left "services" English (ux review 17).
     `<b>${num(rows.length)} service${rows.length === 1 ? "" : "s"}</b>`,
     `<span class="dot ok" aria-hidden="true"></span>${num(rows.length - stopped - failing)} started`,
-    ...(failing ? [`<span class="failword">${icon("failing")}${num(failing)} failing</span>`] : []),
+    // The count and its word in a text of their own, as the others are, so "{0} failing" is one sentence (D-652).
+    ...(failing ? [`<span class="failword">${icon("failing")}<span>${num(failing)} failing</span></span>`] : []),
     `<span class="dot ${stopped ? "degraded" : "unknown"}" aria-hidden="true"></span>${num(stopped)} stopped`,
     ...(refusing ? [`<span class="dot degraded" aria-hidden="true"></span>${num(refusing)} refusing`] : []),
   ].join(`<span class="sep" aria-hidden="true">·</span>`)
@@ -18880,12 +18883,12 @@ async function loadServices() {
         <td class="thumbcell">${r.cover && !stopped
           ? `<img class="thumb" alt="" loading="lazy"
                data-thumb="${h(thumbnailFor(r.cover.url))}">`
-          : `<div class="thumb empty">${stopped ? "stopped" : r.cover ? "" : "no preview"}</div>`}</td>
+          : `<div class="thumb empty">${stopped ? "Stopped" : r.cover ? "" : "No preview"}</div>`}</td>
 
         <td class="svcbody">
           <div class="svctitle"><a class="name" translate="no" href="${page}">${h(r.name)}</a>
             <span class="svctype dup">${h(typeOf(r))}</span></div>
-          ${r.description ? `<p class="svcdesc">${h(r.description)}</p>` : ""}
+          ${r.description ? `<p class="svcdesc" translate="no" dir="auto">${h(r.description)}</p>` : ""}
           <div class="svcmeta">${facts}</div>
           ${deleteWhy}
           ${theirs ? mayEnterSystem()
@@ -26293,7 +26296,7 @@ async function loadSources() {
     : pageOf("sources", dataSources).map(d => `<tr>
         <td class="name" translate="no">${h(d.name)}${d.name === "datastore"
             ? ` <span class="pill p-hosted" tabindex="0"
-                  title="This server's own hosted store: its connection comes from the Graticula:PlatformStore setting on every start, so it is neither edited here nor removed.">built-in</span>`
+                  title="This server's own hosted store: its connection comes from the Graticula:PlatformStore setting on every start, so it is neither edited here nor removed.">Built-in</span>`
             : ""}
           <div class="rowmeta">${sourcePlatformSays(d)}</div>
           ${d.publisherAddress ? `<div class="rowmeta">ArcGIS Pro reaches it at <code>${h(d.publisherAddress)}</code></div>` : ""}
@@ -35854,7 +35857,7 @@ function logRow(row) {
       aria-label="Show the detail of this entry">
     <td class="nowrap" data-l="When"><span class="val" title="${h(when.toISOString())}"
       >${h(when.toLocaleString())}</span></td>
-    <td data-l="What">${row.ok ? "" : `<span class="pill p-unusable">failed</span> `}<code>${h(row.what)}</code></td>
+    <td data-l="What">${row.ok ? "" : `<span class="pill p-unusable">Failed</span> `}<code>${h(row.what)}</code></td>
     <td data-l="Who · From">${row.who
       ? h(row.who)
       // A server entry has no caller; *anonymous* would say somebody unsigned did it.
@@ -36279,7 +36282,7 @@ function docRow(i) {
     <td class="name" translate="no">
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">${h(DOC_KINDS[d.kind] || d.type || "Document")}</span></div>
-      ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
+      ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
       <div class="svcmeta">${facts}</div>
     </td>
     <td class="acts"><details class="menu">
@@ -36646,7 +36649,7 @@ function drawDocAbout(editing = false) {
 
   $("docAbout").innerHTML = `
     <h4>Summary</h4>
-    <p>${doc.snippet ? h(doc.snippet) : `<span class="hint">${!doc.manages
+    <p>${doc.snippet ? `<span translate="no" dir="auto">${h(doc.snippet)}</span>` : `<span class="hint">${!doc.manages
       // Advice to write a summary is for whoever can write one; a reader is told only that there is none (ux review 53).
       ? "No summary."
       : doc.link
@@ -36661,7 +36664,7 @@ function drawDocAbout(editing = false) {
       : "No summary yet. A line on what the file is makes it easier to find."}</span>`}</p>
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
-    ${doc.description ? `<div class="mapdescription">${h(doc.description).replace(/\n/g, "<br>")}</div>`
+    ${doc.description ? `<div class="mapdescription" translate="no" dir="auto">${h(doc.description).replace(/\n/g, "<br>")}</div>`
       : !doc.manages ? `<p class="hint">No description.</p>`
       : `<p class="hint">No description yet.<span class="widewords"> ${doc.link ? "What it is, who runs it and what it is for."
         : doc.kind === "webscene" ? "What the scene is for, which layers it draws and where its data comes from."
@@ -36670,7 +36673,7 @@ function drawDocAbout(editing = false) {
         : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
-    ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
+    ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title and details</button>` : ""}
     <p class="hint" id="docAboutSays" role="status" aria-live="polite"></p>`;
 }
@@ -45679,7 +45682,7 @@ function toolboxRow(i) {
     <td class="name" translate="no">
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">Python toolbox</span></div>
-      <p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>
+      <p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>
       <div class="svcmeta">${facts}</div>
     </td>
     <td class="acts"></td>
@@ -45890,7 +45893,7 @@ async function showToolbox(name) {
     ${t.tools.map(tool => `
       <section class="tbtool" aria-labelledby="tbh_${h(tool.name)}">
         <h3 id="tbh_${h(tool.name)}">${h(tool.label || tool.name)}</h3>
-        ${tool.description ? `<p class="hint">${h(tool.description)}</p>` : ""}
+        ${tool.description ? `<p class="hint" translate="no" dir="auto">${h(tool.description)}</p>` : ""}
         ${tool.parameters.filter(p => p.direction === "Input").map(p => field(tool, p)).join("")}
         ${tool.parameters.filter(p => p.direction === "Output").map(p => output(tool, p)).join("")}
         <div class="row"><button type="button" class="primary" data-tb-run="${h(tool.name)}">Run</button>
@@ -46998,7 +47001,8 @@ function imcDraw() {
         <div class="imcwho"><b>${h(c.owner || "—")}</b> <time class="hint" datetime="${h(imcIso(c.created))}">${
           h(imcWhen(c.created))}</time>
           ${canDelete(c) ? `<button type="button" class="tiny danger" data-imc-delete="${h(c.id)}"
-            data-imc-focus="delete-${h(c.id)}" aria-label="Delete ${signedInAs && c.owner === signedInAs ? "your" : `${h(c.owner || "")}'s`} comment ${h(imcOpening(c.comment))}, ${h(imcWhen(c.created))}"
+            data-imc-focus="delete-${h(c.id)}" aria-label="${signedInAs && c.owner === signedInAs ? `Delete your comment ${h(imcOpening(c.comment))}, ${h(imcWhen(c.created))}`
+              : `Delete the comment by ${h(c.owner || "")}: ${h(imcOpening(c.comment))}, ${h(imcWhen(c.created))}`}"
             >Delete</button>` : ""}</div>
         <p class="imctext" id="imcText-${h(c.id)}">${h(c.comment)}</p>
         <button type="button" class="tiny ghost imcmore" data-imc-more="${h(c.id)}" data-imc-focus="more-${h(c.id)}"
@@ -47138,9 +47142,11 @@ async function imcDelete(commentId) {
   // used to find nothing and so delete without a question.
   const mine = comment?.owner === signedInAs;
   if (!await askServerConfirm({
-    title: !comment ? "Delete this comment?" : mine ? "Delete your comment?" : `Delete ${comment.owner}'s comment?`,
-    body: `${comment ? `${mine ? "Your" : `${comment.owner}'s`} comment ${imcOpening(comment.comment)}, left ${imcWhen(comment.created)},`
-      : "The comment"} will be removed for everyone who can open this item. This cannot be undone.`,
+    // Whole sentences, with no English possessive written into a value, so each is translated whole (D-652).
+    title: !comment ? "Delete this comment?" : mine ? "Delete your comment?" : `Delete the comment by ${comment.owner}?`,
+    body: !comment ? "The comment will be removed for everyone who can open this item. This cannot be undone."
+      : mine ? `Your comment ${imcOpening(comment.comment)}, left ${imcWhen(comment.created)}, will be removed for everyone who can open this item. This cannot be undone.`
+      : `The comment by ${comment.owner}, ${imcOpening(comment.comment)}, left ${imcWhen(comment.created)}, will be removed for everyone who can open this item. This cannot be undone.`,
     action: "Delete comment",
   })) {
     // Cancel gives the cursor back to this comment's Delete — the one drawn now, if the list was read again behind the

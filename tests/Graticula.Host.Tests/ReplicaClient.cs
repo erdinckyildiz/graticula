@@ -140,6 +140,46 @@ internal sealed class ReplicaClient(TwoNodeSite.Node node, string token)
             ("returnAttachments", "true"),
             ("async", "false")));
 
+    /// <summary>
+    /// A generation past everything a new replica already holds. Another test's young writer counts for a layer's generation
+    /// (D-498), so <c>createReplica</c>'s generation can close before edits made just ahead of it, and the server then rightly
+    /// sends one of them again as new — which a test that expects only its later changes reads as a wrong delta (D-654,
+    /// CI run 51309059183). Syncs from the replica's generation, as a device would, until a window that moved on sends
+    /// nothing, and answers where that window ends.
+    /// </summary>
+    public async Task<long> SettledGenerationAsync(Hosted layer, string replicaId, long generation, string directory)
+    {
+        OfflineLayer shape = await ShapeAsync(layer);
+        Graticula.Offline.Sqlite.SqliteOfflineDeltaReader reader = new();
+        for (int attempt = 0; attempt < WindowAttempts(TimeSpan.FromSeconds(1)); attempt++)
+        {
+            if (attempt > 0)
+            {
+                await Task.Delay(1000);
+            }
+
+            JsonElement status = await DownloadSyncAsync(layer, replicaId, generation);
+            long next = status.GetProperty("layerServerGens")[0].GetProperty("serverGen").GetInt64();
+            if (next <= generation)
+            {
+                // The window has not moved: a writer still holds it, and an empty delta here says nothing.
+                continue;
+            }
+
+            string file = await FetchAsync(status, directory, $"settle-{attempt}.geodatabase");
+            IReadOnlyList<OfflineLayerChanges> seen = (await reader.ReadDeltaAsync(file, [shape], CancellationToken.None)).Layers;
+            generation = next;
+            if (seen.All(l => l.Inserts.Count == 0 && l.Updates.Count == 0 && l.Deletes.Count == 0
+                && l.AttachmentInserts.Count == 0 && l.AttachmentUpdates.Count == 0 && l.AttachmentDeletes.Count == 0))
+            {
+                return generation;
+            }
+        }
+
+        Assert.Fail($"No quiet sync window followed the replica's generation within {WindowWait}.");
+        return generation;
+    }
+
     /// <summary>Downloads the file a finished job points at.</summary>
     public async Task<string> FetchAsync(JsonElement status, string directory, string name)
     {

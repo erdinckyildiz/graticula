@@ -29,6 +29,8 @@ namespace Graticula.Conformance.Tests;
 /// indistinguishable from absent, specifically so nobody can learn it is there.
 /// </para>
 /// </remarks>
+// Reads the browser's files from the server: CI runs it for a change to nothing else (ADR-365).
+[Trait("Reads", "Web")]
 public sealed class SecurityHeaderConformanceTests : ArcGisClient
 {
     private static HttpClient Client() => new(new HttpClientHandler

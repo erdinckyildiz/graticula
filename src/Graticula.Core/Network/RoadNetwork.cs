@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Graticula.Network;
 
@@ -559,6 +560,130 @@ public sealed class RoadNetwork
         double fraction = _length[edge] > 0 ? Math.Clamp(alongHere / _length[edge], 0, 1) : 0;
 
         return new NetworkLocation(edge, fraction, snapLon, snapLat, distance);
+    }
+
+    /// <summary>
+    /// Where a line barrier, or an area barrier's ring, meets the network — ADR-322 §5.6 as amended 2026-12-24: each place
+    /// a network segment crosses the barrier's line, and for a ring also the first vertex of each segment inside it, so an
+    /// edge wholly inside an area is closed as well as the edges that cross its edge.
+    /// </summary>
+    /// <param name="shape">The barrier's vertices, longitude then latitude; a ring may repeat its first vertex or not.</param>
+    /// <param name="ring">Whether it is an area's ring.</param>
+    /// <param name="maxCells">The most grid cells looked in, so an area the size of a country does not walk the world.</param>
+    /// <returns>A location for each, on the edge it closes; the same edge may appear more than once.</returns>
+    public List<NetworkLocation> Crossings(IReadOnlyList<(double Lon, double Lat)> shape, bool ring, int maxCells = 400_000)
+    {
+        List<NetworkLocation> found = [];
+
+        if (_from.Length == 0 || shape is null || shape.Count < 2)
+        {
+            return found;
+        }
+
+        List<(double X, double Y)> local = [.. shape.Where(p => double.IsFinite(p.Lon) && double.IsFinite(p.Lat)).Select(p => ToLocal(p.Lon, p.Lat))];
+
+        if (ring && local.Count > 2 && local[0] != local[^1])
+        {
+            local.Add(local[0]);
+        }
+
+        if (local.Count < 2 || (ring && local.Count < 4))
+        {
+            return found;
+        }
+
+        double minX = local.Min(p => p.X), maxX = local.Max(p => p.X), minY = local.Min(p => p.Y), maxY = local.Max(p => p.Y);
+        int cx0 = (int)Math.Floor(minX / _cell), cx1 = (int)Math.Floor(maxX / _cell);
+        int cy0 = (int)Math.Floor(minY / _cell), cy1 = (int)Math.Floor(maxY / _cell);
+        HashSet<int> candidates = [];
+
+        if ((long)(cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= maxCells)
+        {
+            for (int cx = cx0; cx <= cx1; cx++)
+            {
+                for (int cy = cy0; cy <= cy1; cy++)
+                {
+                    if (_grid.TryGetValue(Key(cx, cy), out List<int>? list))
+                    {
+                        candidates.UnionWith(list);
+                    }
+                }
+            }
+        }
+        else
+        {
+            foreach (List<int> list in _grid.Values)
+            {
+                candidates.UnionWith(list);
+            }
+        }
+
+        foreach (int v in candidates)
+        {
+            double ax = _x[v], ay = _y[v], bx = _x[v + 1], by = _y[v + 1];
+
+            if (Math.Max(ax, bx) < minX || Math.Min(ax, bx) > maxX || Math.Max(ay, by) < minY || Math.Min(ay, by) > maxY)
+            {
+                continue;
+            }
+
+            for (int i = 0; i + 1 < local.Count; i++)
+            {
+                if (Intersect(ax, ay, bx, by, local[i].X, local[i].Y, local[i + 1].X, local[i + 1].Y, out double t))
+                {
+                    found.Add(At(v, t));
+                }
+            }
+
+            if (ring && Inside(local, ax, ay))
+            {
+                found.Add(At(v, 0));
+            }
+        }
+
+        return found;
+
+        NetworkLocation At(int v, double t)
+        {
+            int edge = _segmentEdge[v];
+            double lon = _lon[v] + ((_lon[v + 1] - _lon[v]) * t), lat = _lat[v] + ((_lat[v + 1] - _lat[v]) * t);
+            double along = _along[v] + ((_along[v + 1] - _along[v]) * t);
+            return new NetworkLocation(edge, _length[edge] > 0 ? Math.Clamp(along / _length[edge], 0, 1) : 0, lon, lat, 0);
+        }
+    }
+
+    /// <summary>Whether segment a–b meets segment c–d, and where along a–b (0 to 1).</summary>
+    private static bool Intersect(double ax, double ay, double bx, double by, double cx, double cy, double dx, double dy, out double t)
+    {
+        t = 0;
+        double rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy;
+        double denominator = (rx * sy) - (ry * sx);
+
+        if (Math.Abs(denominator) < 1e-12)
+        {
+            return false;
+        }
+
+        t = (((cx - ax) * sy) - ((cy - ay) * sx)) / denominator;
+        double u = (((cx - ax) * ry) - ((cy - ay) * rx)) / denominator;
+        return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+    }
+
+    /// <summary>Whether a point is inside a closed ring, by the even–odd rule.</summary>
+    private static bool Inside(List<(double X, double Y)> ring, double x, double y)
+    {
+        bool inside = false;
+
+        for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
+        {
+            if ((ring[i].Y > y) != (ring[j].Y > y)
+                && x < ((ring[j].X - ring[i].X) * (y - ring[i].Y) / (ring[j].Y - ring[i].Y)) + ring[i].X)
+            {
+                inside = !inside;
+            }
+        }
+
+        return inside;
     }
 
     /// <summary>The part of an edge's shape between two fractions, in travel order (a falling pair walks it backwards).</summary>

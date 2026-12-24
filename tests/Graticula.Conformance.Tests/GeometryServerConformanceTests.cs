@@ -444,6 +444,43 @@ public sealed class GeometryServerConformanceTests : ArcGisClient
     }
 
     /// <summary>
+    /// union answers the one geometry, as ArcGIS's does: two squares side by side are one area of 200. It answered a
+    /// list of one until 2026-12-24 (ADR-361 §5.35 step 53).
+    /// </summary>
+    [Fact]
+    public async Task Union_answers_one_geometry_of_both_areas()
+    {
+        JsonElement result = await PostAsync(
+            "union",
+            ("sr", "3857"),
+            ("geometries", "{\"geometryType\":\"esriGeometryPolygon\",\"geometries\":["
+                + "{\"rings\":[[[0,0],[0,10],[10,10],[10,0],[0,0]]]},{\"rings\":[[[10,0],[10,10],[20,10],[20,0],[10,0]]]}]}"),
+            ("f", "json"));
+
+        Assert.False(result.TryGetProperty("geometries", out _));
+        Assert.Equal(200, RingArea(result.GetProperty("geometry")), 6);
+    }
+
+    /// <summary>
+    /// union closes a seam narrower than the spatial reference's resolution, as ArcGIS's does: two squares whose shared
+    /// edge is 1e-15 of a degree apart, as a round trip through Web Mercator leaves it, are one ring (ADR-361 §5.35
+    /// step 53).
+    /// </summary>
+    [Fact]
+    public async Task Union_closes_a_seam_finer_than_the_resolution()
+    {
+        JsonElement result = await PostAsync(
+            "union",
+            ("sr", "4326"),
+            ("geometries", "{\"geometryType\":\"esriGeometryPolygon\",\"geometries\":["
+                + "{\"rings\":[[[32.8,39.9],[32.8,39.91],[32.809999999999995,39.91],[32.809999999999995,39.9],[32.8,39.9]]]},"
+                + "{\"rings\":[[[32.81,39.9],[32.81,39.91],[32.82,39.91],[32.82,39.9],[32.81,39.9]]]}]}"),
+            ("f", "json"));
+
+        Assert.Equal(1, result.GetProperty("geometry").GetProperty("rings").GetArrayLength());
+    }
+
+    /// <summary>
     /// reshape of a line replaces its middle and keeps its direction.
     /// </summary>
     [Fact]

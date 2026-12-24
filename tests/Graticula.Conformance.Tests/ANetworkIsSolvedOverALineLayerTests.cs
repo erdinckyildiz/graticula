@@ -195,6 +195,30 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
             Metres(2 * East + 2 * North,
                 barred.GetProperty("routes").GetProperty("features")[0].GetProperty("attributes").GetProperty("Total_Kilometers").GetDouble() * 1000);
 
+            // ---- an area over Row 0, and a line across it, send it round too (ADR-322 §5.6, amended 2026-12-24)
+            double q = Step / 4;
+            JsonElement fenced = await FormAsync(http, token, $"{na}/Route/solve", new(eastward)
+            {
+                ["polygonBarriers"] = JsonSerializer.Serialize(new { features = new[] { new { geometry = new { rings = new[] { new[]
+                {
+                    new[] { Lon0 + q, Lat0 - q }, new[] { Lon0 + 3 * q, Lat0 - q }, new[] { Lon0 + 3 * q, Lat0 + q }, new[] { Lon0 + q, Lat0 + q }, new[] { Lon0 + q, Lat0 - q },
+                } } } } } }),
+            });
+            Metres(2 * East + 2 * North,
+                fenced.GetProperty("routes").GetProperty("features")[0].GetProperty("attributes").GetProperty("Total_Kilometers").GetDouble() * 1000);
+            JsonElement crossed = await FormAsync(http, token, $"{na}/Route/solve", new(eastward)
+            {
+                ["polylineBarriers"] = JsonSerializer.Serialize(new { features = new[] { new { geometry = new { paths = new[] { new[] { new[] { Lon0 + 2 * q, Lat0 - q }, new[] { Lon0 + 2 * q, Lat0 + q } } } } } } }),
+            });
+            Metres(2 * East + 2 * North,
+                crossed.GetProperty("routes").GetProperty("features")[0].GetProperty("attributes").GetProperty("Total_Kilometers").GetDouble() * 1000);
+            // A line that meets no street closes nothing.
+            JsonElement aside = await FormAsync(http, token, $"{na}/Route/solve", new(eastward)
+            {
+                ["polylineBarriers"] = JsonSerializer.Serialize(new { features = new[] { new { geometry = new { paths = new[] { new[] { new[] { Lon0 + 2 * q, Lat0 - 3 * q }, new[] { Lon0 + 2 * q, Lat0 - q } } } } } } }),
+            });
+            Metres(2 * East, aside.GetProperty("routes").GetProperty("features")[0].GetProperty("attributes").GetProperty("Total_Kilometers").GetDouble() * 1000);
+
             // ---- a service area from the middle junction: 0.2 minutes is 100 m
             JsonElement area = await FormAsync(http, token, $"{na}/ServiceArea/solveServiceArea", new()
             {
@@ -236,7 +260,7 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
             // ---- every refusal of ADR-322 §5.6, each by its name
             (string Operation, string Parameter, string Value)[] refusals =
             [
-                ("Route/solve", "polygonBarriers", JsonSerializer.Serialize(new { features = new[] { new { geometry = new { rings = new[] { new[] { new[] { Lon0, Lat0 }, new[] { Lon0 + Step, Lat0 }, new[] { Lon0, Lat0 + Step }, new[] { Lon0, Lat0 } } } } } } })),
+                ("Route/solve", "polygonBarriers", JsonSerializer.Serialize(new { features = new[] { new { attributes = new { BarrierType = 1 }, geometry = new { rings = new[] { new[] { new[] { Lon0, Lat0 }, new[] { Lon0 + Step, Lat0 }, new[] { Lon0, Lat0 + Step }, new[] { Lon0, Lat0 } } } } } } })),
                 ("Route/solve", "findBestSequence", "true"),
                 ("Route/solve", "useTimeWindows", "true"),
                 ("Route/solve", "restrictionAttributeNames", "Oneway,HeightRestriction"),
@@ -288,7 +312,7 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
             Assert.Contains("trimmed", sdkArea.GetProperty("messages")[0].GetProperty("description").GetString(), StringComparison.Ordinal);
             JsonElement lines = await FormAsync(http, token, $"{na}/Route/solve", new(eastward)
             {
-                ["polylineBarriers"] = JsonSerializer.Serialize(new { features = new[] { new { geometry = new { paths = new[] { new[] { new[] { Lon0, Lat0 }, new[] { Lon0, Lat0 + Step } } } } } } }),
+                ["polylineBarriers"] = JsonSerializer.Serialize(new { features = new[] { new { attributes = new { BarrierType = 1 }, geometry = new { paths = new[] { new[] { new[] { Lon0, Lat0 }, new[] { Lon0, Lat0 + Step } } } } } } }),
             }, expectError: true);
             Assert.Contains("'polylineBarriers'", lines.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
 

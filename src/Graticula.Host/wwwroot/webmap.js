@@ -3737,7 +3737,7 @@ function wmDrawMapForm() {
   const reading = document.body.classList.contains("reader");
   wm$("mapReadOnly").hidden = !reading;
   wm$("mapReadOnly").innerHTML = reading
-    ? `<h3>${wmEscape(meta.title || "Untitled map")}</h3>${meta.snippet ? `<p>${wmEscape(meta.snippet)}</p>` : ""}`
+    ? `<h3${meta.title ? ' translate="no" dir="auto"' : ""}>${wmEscape(meta.title || "Untitled map")}</h3>${meta.snippet ? `<p translate="no" dir="auto">${wmEscape(meta.snippet)}</p>` : ""}`
     : "";
   wm$("tab-map").querySelector(".tl").textContent = reading ? "About" : "Map";
   wmOfferAllOrganizations(meta.sharing);

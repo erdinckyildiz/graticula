@@ -115,6 +115,15 @@ test("a layer of a web map is named as the dashboard runtime names one, and so i
   assert.deepEqual(X.layerSource(MODEL, { dataSourceId: "ds1-op-7" }), { type: "layerDataSource", itemId: "map0001", layerId: "op-7" });
   assert.deepEqual(X.layerSource(MODEL, { dataSourceId: "fl" }), { type: "itemDataSource", itemId: "item0002", layerId: 3 });
   assert.equal(X.layerSource(MODEL, { dataSourceId: "nowhere-1" }), null);
+  // Step 93: a web scene's layer, read as a web map's is.
+  const SC = { ...MODEL, dataSources: { ...MODEL.dataSources, sc: { id: "sc", type: "WEB_SCENE", itemId: "scene01" } } };
+  assert.deepEqual(X.layerSource(SC, { dataSourceId: "sc-obs" }), { type: "layerDataSource", itemId: "scene01", layerId: "obs" });
+  // Step 93 part three: the maps that show that scene, where a Query outlines on it; a web map's layer has none.
+  const SM = { ...SC, widgets: { ...SC.widgets, sm: { id: "sm", uri: "widgets/arcgis/arcgis-map/", useDataSources: [{ dataSourceId: "sc" }] } } };
+  assert.deepEqual(X.sceneTargets(SM, { dataSourceId: "sc-obs" }), ["sm"]);
+  assert.deepEqual(X.sceneTargets(SM, { dataSourceId: "ds1-op-7" }), []);
+  // A page filter on that layer filters it on the scene too.
+  assert.deepEqual(X.filterTargets(SM, { dataSourceId: "sc-obs" }).map(x => x.targetId), ["sm#obs"]);
 });
 
 test("the map, table and chart become dashboard widgets with the experience's ids; legend and bookmarks become the map's panels", () => {
@@ -124,6 +133,11 @@ test("the map, table and chart become dashboard widgets with the experience's id
   assert.equal(byId.m.type, "mapWidget");
   assert.equal(byId.m.itemId, "map0001");
   assert.deepEqual(byId.m.mapTools, [{ type: "searchTool" }]);
+  // Step 91: the map's own Measure, My location and Select.
+  assert.equal(byId.m.showMeasureTool, false);
+  const tooled = X.toDashboard({ ...MODEL, widgets: { ...MODEL.widgets, m: { ...MODEL.widgets.m, config: { ...MODEL.widgets.m.config, toolConfig: { canMeasure: true, canLocate: true, canSelect: true } } } } });
+  const tm = tooled.raw.desktopView.widgets.find(w => w.id === "m");
+  assert.deepEqual([tm.showMeasureTool, tm.showLocate, tm.mapTools], [true, true, [{ type: "pageTool", tool: "select", name: "Select" }]]);
   assert.equal(byId.tb.type, "tableWidget");
   assert.deepEqual(byId.tb.datasets[0].dataSource, { type: "layerDataSource", itemId: "map0001", layerId: "op-7" });
   assert.deepEqual(byId.tb.columnSettings, [{ fieldName: "a", title: "A", visible: true }, { fieldName: "b", title: "b", visible: false }]);
@@ -300,7 +314,7 @@ test("a filter widget's filters filter every widget reading their layer, joined 
   assert.equal(X.filterWhere(m.widgets.filter, sources.get("xbf:filter:ds-op2"), new Set([2])), "", "a filter with no condition adds none");
   const d = X.toDashboard(m);
   const made = d.raw.desktopView.widgets.filter(w => w.type === "xbFilter");
-  assert.deepEqual(made.map(w => [w.id, w.events[0].actions[0].targets.map(t => t.targetId)]),
+  assert.deepEqual(made.filter(w => w.id.startsWith("xbf:")).map(w => [w.id, w.events[0].actions[0].targets.map(t => t.targetId)]),
     [["xbf:filter:ds-op1", ["map#op1", "table#main"]], ["xbf:filter:ds-op2", ["map#op2", "list#main"]]]);
   assert.equal(d.raw.desktopView.layout.rootElement.elements.some(e => e.widgetId.startsWith("xbf:")), false, "nothing draws a filter's source");
 });
@@ -632,8 +646,9 @@ test("a Measurement follows its map as the dashboard's measure panel, with its u
   const p = dash.panels.get("me");
   assert.equal(p.kind, "measure");
   assert.equal(p.mapId, "map");
-  assert.deepEqual(p.measure, { distance: true, area: false, distanceUnit: "feet", areaUnit: "acres" });
-  assert.deepEqual(X.measureOptions({ config: { enableDistance: false, enableArea: false } }), { distance: true, area: true, distanceUnit: "metric", areaUnit: "metric" });
+  assert.deepEqual(p.measure, { distance: true, area: false, distanceUnit: "feet", areaUnit: "acres", arrangement: "CLASSIC" });
+  assert.deepEqual(X.measureOptions({ config: { enableDistance: false, enableArea: false } }), { distance: true, area: true, distanceUnit: "metric", areaUnit: "metric", arrangement: "CLASSIC" });
+  assert.equal(X.measureOptions({ config: { arrangement: "TOOLBAR" } }).arrangement, "TOOLBAR", "its toolbar arrangement (step 80)");
 });
 
 test("a Query's items: the clauses that ask, the SQL it always carries, its title", () => {
@@ -852,8 +867,9 @@ test("a Swipe across the map, a scroll through layers, the sides' names and the 
 test("a My Location follows the reader only when it says so, and zooms to its scale", () => {
   const all = [...X.TRACK_FIELDS];
   assert.deepEqual(X.myLocationOptions({ config: { watchLocation: true, zoomScale: 2500, highlightInfo: { showLocationAccuracy: false, symbolColor: "#007AC2" } } }),
-    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all });
-  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all });
+    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false, toolbar: false });
+  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false, toolbar: false });
+  assert.equal(X.myLocationOptions({ config: { showRuntimeLayers: true } }).runtime, true, "the track listed among the map's layers (step 61)");
 });
 
 test("a My Location's compass, zoom, mark, time-out and track (§5.35 step 35)", () => {
@@ -994,7 +1010,7 @@ test("an Add Data offers the ways and scopes it names; Living Atlas is not one h
     { id: "MY_CONTENT", type: "MY_CONTENT", enabled: true, customLabel: "" }, { id: "LIVING_ATLAS", type: "LIVING_ATLAS", enabled: true },
     { id: "PUBLIC", type: "PUBLIC", enabled: false }, { id: "CURATED_1", type: "CURATED", enabled: true, customLabel: "Census", curatedFilter: "owner:census" }] } });
   assert.deepEqual(o, { search: true, url: false, file: true, livingAtlas: true, placeholder: "Nothing yet",
-    rename: true, exports: ["CSV", "GeoJSON", "KML", "JSON"], types: ["Feature Service", "GeoJson", "CSV", "KML"],
+    rename: true, exports: ["CSV", "GeoJSON", "KML", "JSON"], toItem: true, types: ["Feature Service", "GeoJson", "CSV", "KML"],
     scopes: [{ id: "MY_CONTENT", type: "MY_CONTENT", label: "", filter: "" }, { id: "CURATED_1", type: "CURATED", label: "Census", filter: "owner:census" }] });
   assert.deepEqual(X.addDataOptions({}).scopes.map(s => s.type), ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"]);
 });
@@ -1034,8 +1050,8 @@ test("a Directions reads its route utility, units and preset stops", () => {
   const exp = { utilities: { utility_2: { id: "utility_2", type: "ROUTING", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", source: "org" } } };
   const o = X.directionsOptions({ config: { unit: "imperial", routeConfig: { useUtility: { utilityId: "utility_2" }, presetStart: { x: 32.8, y: 39.9, name: "Home" }, presetEnd: null } } }, exp);
   assert.deepEqual(o, { utility: { id: "utility_2", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", org: true }, imperial: true,
-    start: { x: 32.8, y: 39.9, name: "Home" }, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false });
-  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false });
+    start: { x: 32.8, y: 39.9, name: "Home" }, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false, runtime: false });
+  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false, runtime: false });
   // The survey's preset stops are in Web Mercator under `geometry` (step 31), and its barriers a list by map.
   const g = X.directionsOptions({ config: { routeConfig: { presetStart: { name: "A", geometry: { spatialReference: { latestWkid: 3857, wkid: 102100 }, x: 3653423.3, y: 4852834.1 } },
     presetEnd: { name: "B", geometry: { x: 1e12, y: 0, spatialReference: { wkid: 102100 } } }, barrierLayers: { "w-ds1": ["w-ds1-a", "w-ds1-b"], "w-ds2": ["w-ds1-a"] } } } }, {});
@@ -1234,7 +1250,10 @@ const FORM = "0123456789abcdef0123456789abcdef";
 
 test("a Survey123's options read every observed shape, the older and the odd ones too", () => {
   const plain = X.surveyOptions({ config: { surveyItemId: FORM, portalUrl: "", embeds: ["fullScreen", "onSubmitted"], hides: ["navbar", "footer", "theme"], mode: "new" } });
-  assert.deepEqual(plain, { formId: FORM, portalUrl: "", mode: "new", hide: ["navbar", "footer", "theme"], mapping: [], linked: false, use: null, title: "" });
+  assert.deepEqual(plain, { formId: FORM, portalUrl: "", mode: "new", hide: ["navbar", "footer", "theme"], mapping: [], fullScreen: true, onSubmitted: true, linked: false, use: null, title: "" });
+  const embeds = X.surveyOptions({ config: { surveyItemId: FORM, embeds: ["onSubmitted"] } });
+  assert.deepEqual([embeds.fullScreen, embeds.onSubmitted], [false, true], "a list of embeds gets what it names (step 82)");
+  assert.deepEqual([X.surveyOptions({ config: { surveyItemId: FORM } }).fullScreen, X.surveyOptions({ config: { surveyItemId: FORM, embeds: [] } }).onSubmitted], [true, false], "none named: both; an empty list: neither");
   // No mode at all (2 of 20), an empty mapping with the link off, and the older copy of the survey.
   const older = X.surveyOptions({ config: { surveyItemId: "", hides: ["header", "Navbar", "navbar", "nonsense"], fieldQuestionMapping: [], activeLinkData: false,
     selectedSurvey: { id: FORM, value: FORM, title: "Feedback", label: "Feedback" } } });
@@ -1390,15 +1409,16 @@ test("a table or a list on the layer a Survey123 widget follows lets its rows be
     dataSources: { ds1: { id: "ds1", type: "WEB_MAP", itemId: "map0001" } },
     pages: { p: { id: "p", layout: { LARGE: "l" } } }, layouts: { l: { type: "FIXED", content: {} } },
     widgets: {
-      tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }, tableFields: [] }] } },
-      li: { id: "li", uri: "widgets/common/list/", useDataSources: [{ dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }], config: {} },
-      other: { id: "other", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-2", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+      // No data actions of their own: a widget with them lets its rows be picked anyway (step 49).
+      tb: { id: "tb", uri: "widgets/common/table/", enableDataAction: false, config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+      li: { id: "li", uri: "widgets/common/list/", enableDataAction: false, useDataSources: [{ dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }], config: {} },
+      other: { id: "other", uri: "widgets/common/table/", enableDataAction: false, config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-2", rootDataSourceId: "ds1" }, tableFields: [] }] } },
       ...(sw ? { sv: sw } : {}),
     },
   });
   const use = [{ dataSourceId: "ds1-tbl-1", mainDataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }];
   const FORM = "0123456789abcdef0123456789abcdef";
-  const picked = sw => Object.fromEntries(X.toDashboard(base(sw)).raw.desktopView.widgets.map(w => [w.id, !!w.selectable]));
+  const picked = sw => Object.fromEntries(X.toDashboard(base(sw)).raw.desktopView.widgets.filter(w => !w.id.startsWith("xbs:")).map(w => [w.id, !!w.selectable]));
   assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "edit" } }), { tb: true, li: true, other: false });
   assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "view" } }), { tb: true, li: true, other: false });
   assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "new", fieldQuestionMapping: [{ field: "a", question: "a" }], activeLinkData: true } }),
@@ -1732,7 +1752,7 @@ test("an experience's map: its pop-ups as `disablePopUp` says, and a click selec
       m: { id: "m", uri: "widgets/arcgis/arcgis-map/", config: { disablePopUp: true, selectionHighlightColor: "#fbad51" }, useDataSources: [{ dataSourceId: "ds1" }] },
       m2: { id: "m2", uri: "widgets/arcgis/arcgis-map/", config: { showPopupUponSelection: true, selectionHighlightColor: "rgba(0,255,255,0)" }, useDataSources: [{ dataSourceId: "ds2" }] },
       fi: { id: "fi", uri: "widgets/arcgis/feature-info/", config: { styleType: "usePopupDefined" }, useDataSources: [{ dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }] },
-      fc: { id: "fc", uri: "widgets/arcgis/feature-info/", config: { styleType: "custom" }, useDataSources: [{ dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }] },
+      fc: { id: "fc", uri: "widgets/arcgis/feature-info/", config: { styleType: "custom", media: false, lastEditInfo: false, limitGraphics: true, maxGraphics: 1 }, useDataSources: [{ dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }] },
       tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }, tableFields: [] }] } },
     },
     messageConfigs: {
@@ -1749,7 +1769,13 @@ test("an experience's map: its pop-ups as `disablePopUp` says, and a click selec
   assert.equal(byId.m.selectLayers.colour, "rgb(251,173,81)");
   assert.equal(byId.m2.selectLayers.colour, undefined);
   assert.equal(byId.fi.usePopup, true);
-  assert.equal(byId.fc.usePopup, false);
+  // `styleType` is the text's style (INFERRED (dddddddd)): a custom one still shows the pop-up, in its own colours.
+  assert.equal(byId.fc.usePopup, true);
+  assert.equal(byId.fc.textStyle, undefined);
+  assert.deepEqual(byId.fc.parts, { fields: true, media: false, attachments: true });
+  assert.equal(byId.fc.lastEdit, false);
+  assert.equal(byId.fc.maxRecords, 1);
+  assert.equal(byId.fi.lastEdit, true);
   // showPopupUponSelection: a row picked in a table of one of the map's layers opens its pop-up.
   assert.deepEqual(byId.tb.events[0].actions.find(a => a.type === "identify"), { type: "identify", targets: [{ targetId: "m2", by: "whereClause" }] });
 });
@@ -2136,7 +2162,12 @@ test("an Elevation Profile's lines to choose from, one or several, and no tool r
   assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[1, 0], [2, 0]]]), [[0, 0], [1, 0], [2, 0]], "end to start: the shared point once");
   assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[2, 0], [1, 0]]]), [[0, 0], [1, 0], [2, 0]], "the next turned round");
   assert.deepEqual(X.joinLines([[[1, 0], [0, 0]], [[1, 0], [2, 0]]]), [[0, 0], [1, 0], [2, 0]], "the first turned round");
-  assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[5, 0], [6, 0]]]), [[0, 0], [1, 0], [5, 0], [6, 0]], "apart: joined by a straight step");
+  const apart = X.joinLines([[[0, 0], [1, 0]], [[5, 0], [6, 0]]]);
+  assert.deepEqual([...apart], [[0, 0], [1, 0], [5, 0], [6, 0]], "apart: joined by a straight step");
+  // The step put in is kept, with any of lines joined before, so the profile can say it crossed it (step 62).
+  assert.deepEqual(apart.bridges, [[[1, 0], [5, 0]]]);
+  assert.equal(X.joinLines([[[0, 0], [1, 0]], [[1, 0], [2, 0]]]).bridges, undefined, "lines that meet have none");
+  assert.deepEqual(X.joinLines([apart, [[9, 0], [8, 0]]]).bridges, [[[1, 0], [5, 0]], [[6, 0], [8, 0]]], "carried from a joined line");
   assert.deepEqual(X.joinLines([[[0, 0]]]), []);
 });
 
@@ -2144,6 +2175,9 @@ test("Add Data's renaming, export formats and item types, as the widget says (§
   const o = X.addDataOptions({ config: { disableRenaming: true, notAllowedExportFormat: ["JSON", "Item", "kml"], displayedItemTypeCategories: ["Tile Layer", "Table"] } });
   assert.deepEqual([o.rename, o.exports, o.types], [false, ["CSV", "GeoJSON"], ["GeoJson", "CSV", "KML"]]);
   assert.deepEqual(X.addDataOptions({ config: { disableExport: true } }).exports, []);
+  // Step 75: "Item" is the export to the reader's own content; refused by name, or with every export.
+  assert.deepEqual([o.toItem, X.addDataOptions({}).toItem, X.addDataOptions({ config: { notAllowedExportFormat: ["item"] } }).toItem,
+    X.addDataOptions({ config: { disableExport: true } }).toItem], [false, true, false, false]);
   assert.match(X.addDataQuery({ type: "PUBLIC" }, "x", {}, ["CSV"]), /^\(type:"CSV"\) access:public x$/);
 });
 
@@ -2270,4 +2304,292 @@ test("Coordinates: every system it lists, its units, decimals, separators and or
   assert.equal(X.coordinateLine(geo, [32.8597, 39.9321], "en"), "39.9321° N, 32.8597° E");
   assert.equal(X.coordinateLine({ ...geo, unit: "ddm", decimals: null }, [32.5, 39.99999999], "en"), "40° 0.000′ N, 32° 30.000′ E", "a minute that rounds to sixty carries");
   assert.deepEqual([X.utmOfWkid(32736), X.utmOfWkid(25835), X.utmOfWkid(2960), X.utmOfWkid(2193)], [{ zone: 36, south: true }, { zone: 35, south: false }, { zone: 19, south: false }, null]);
+});
+
+test("a Near Me's search-area symbol, sketch colour and text styles (§5.35 step 64)", () => {
+  assert.deepEqual(X.nearAreaStyle({ type: "esriSFS", color: { r: 220, g: 89, b: 0, a: 0.3 }, outline: { type: "esriSLS", color: { r: 220, g: 89, b: 0, a: 1 }, width: 1.5, style: "esriSLSDash" } }),
+    { fill: "rgba(220,89,0,0.3)", stroke: "rgba(220,89,0,1)", width: 2, dash: [6, 4] });
+  assert.equal(X.nearAreaStyle({ type: "esriSMS" }), null);
+  assert.equal(X.nearSketchColour("rgba(0,0,0,0)"), null, "a transparent sketch colour leaves the page's own");
+  assert.equal(X.nearSketchColour("#004ca3"), "#004ca3");
+  assert.equal(X.nearTextStyle({ fontFamily: "Avenir Next", fontSize: "12px", fontColor: "var(--black)" }), "color:var(--black)", "the builder's default size says nothing; its theme colour is the page's");
+  assert.equal(X.nearTextStyle({ fontColor: "var(--x);background:url(x)" }), "", "only a bare theme name is a colour");
+  assert.equal(X.nearTextStyle({ fontBold: true, fontItalic: true, fontUnderline: true, fontSize: "16px", fontColor: "#c00" }), "font-weight:700;font-style:italic;text-decoration:underline;font-size:16px;color:#c00");
+  const o = X.nearMeOptions({ config: { generalSettings: { highlightColor: "#033960", promptTextMsgStyleSettings: { fontBold: true } } } });
+  assert.deepEqual([o.sketch, o.promptStyle, o.noneStyle, o.areaStyle], ["#033960", "font-weight:700", "", null]);
+});
+
+test("a Menu's and a Navigator's own look and icons (§5.35 step 65)", () => {
+  const off = X.navVariant(false, { item: { default: { color: "#c00" } } }, null);
+  assert.equal(off.item.default, "", "the advanced switch off says nothing");
+  const v = X.navVariant(true, {
+    item: { default: { color: "#c00", bg: "var(--light-100)", bold: true, size: 14 }, hover: { underline: true }, active: { icon: { color: "#fff", size: 18 } } },
+    gutter: 8, root: { borderRadius: "6px" },
+  }, { bg: "#eee", paddingX: 4, paddingY: 2, border: { width: "1px", color: "#999" } });
+  assert.equal(v.item.default, "color:#c00;background:var(--light-100);font-weight:700;font-size:14px");
+  assert.equal(v.item.hover, "text-decoration:underline");
+  assert.equal(v.icon.active, "width:18px;height:18px;color:#fff;background-color:#fff");
+  assert.deepEqual([v.list, v.root], ["gap:8px", "border-radius:6px"]);
+  assert.equal(v.paper, "background:#eee;padding:2px 4px;border:1px solid #999");
+  const bad = X.navVariant(true, { item: { default: { color: "red;} body{display:none", bg: "url(x)", size: "1px;x" } } }, { bg: "}*{" });
+  assert.deepEqual([bad.item.default, bad.paper], ["", ""], "nothing an author wrote breaks out of its rule");
+  const svg = '<svg viewBox="0 0 16 16"><path d="M1 1h14"/></svg>';
+  assert.deepEqual(X.svgIcon({ svg, properties: { size: 20, color: "#ffffff" } }), { svg, css: "inline-size:20px;block-size:20px;color:#ffffff" });
+  assert.deepEqual(X.svgIcon({ svg, properties: { size: 900, color: "red;x" } }), { svg, css: "" });
+  assert.equal(X.svgIcon({ svg: "<script>alert(1)</script>" }).svg, "");
+  assert.equal(X.svgIcon(null).svg, "");
+});
+
+test("a Share widget's own design (§5.35 step 66)", () => {
+  const w = (d, p) => ({ config: { uiMode: "INLINE", inline: { design: d }, popup: p || {} } });
+  const plain = X.shareDesign(w({ direction: "HORIZONTAL", hideLabel: true, btnRad: 0, btnColor: "", iconColor: "", size: "default", labelColor: "var(--dark)" }));
+  assert.deepEqual([plain.down, plain.hideLabel, plain.size, plain.fill, plain.radius, plain.iconInk, plain.labelInk], [false, true, "default", "", "", "", "var(--dark)"],
+    "no fill of its own: the page's own button, and its corners not applied");
+  const dim = X.shareDesign(w({ btnRad: "5px", btnColor: "rgba(0,0,0,0.4)", iconColor: "", size: "sm" }));
+  assert.deepEqual([dim.fill, dim.radius, dim.iconInk, dim.size], ["rgba(0,0,0,0.4)", "5px", "#000000", "sm"], "a light grey over white: a black icon reads better");
+  const dark = X.shareDesign(w({ btnColor: "rgba(0,0,0,0.9)", iconColor: "default", size: "lg", direction: "VERTICAL" }));
+  assert.deepEqual([dark.iconInk, dark.down, dark.size, dark.radius], ["#ffffff", true, "lg", "0px"]);
+  assert.equal(X.shareDesign(w({ btnColor: "#1d4f91cc" })).iconInk, "#ffffff", "an eight-digit colour's alpha counts");
+  assert.equal(X.shareDesign(w({ btnColor: "var(--primary)" })).iconInk, "", "a theme's colour cannot be read here: the page's own ink");
+  assert.equal(X.shareDesign(w({ btnColor: "#000", iconColor: "white" })).iconInk, "white", "the author's icon colour is kept");
+  const bad = X.shareDesign(w({ btnColor: "red;}body{x", btnRad: "5px;x", labelColor: "url(x)" }));
+  assert.deepEqual([bad.fill, bad.radius, bad.labelInk], ["", "", ""]);
+  const pop = X.shareDesign({ config: { uiMode: "POPUP", popup: { tooltip: " Share Site ", icon: { svg: '<svg viewBox="0 0 1 1"></svg>', properties: { size: 24, color: "#585858" } } } } });
+  assert.deepEqual([pop.tooltip, pop.popupIcon.css], ["Share Site", "inline-size:24px;block-size:24px;color:#585858"]);
+  assert.equal(X.shareDesign({}).size, "default");
+});
+
+test("a Widget Controller's own look (§5.35 step 67)", () => {
+  const plain = X.controllerLook({ space: 0, advanced: false, card: { showLabel: false, avatar: { type: "primary", size: "default", shape: "circle" } } });
+  assert.deepEqual([plain.space, plain.size, plain.icon, plain.shape, plain.indicator, plain.tooltip, plain.variant.item.default], [0, 36, 20, "circle", false, true, ""]);
+  const lg = X.controllerLook({ space: 10, card: { avatar: { size: "lg", shape: "rectangle" }, showIndicator: true, showTooltip: false } });
+  assert.deepEqual([lg.space, lg.size, lg.icon, lg.shape, lg.indicator, lg.tooltip], [10, 48, 24, "rectangle", true, false]);
+  const own = X.controllerLook({ card: { avatar: { size: "custom", buttonSize: 30, iconSize: 40 } } });
+  assert.deepEqual([own.size, own.icon], [30, 30], "an icon no larger than its button");
+  assert.deepEqual([X.controllerLook({ card: { avatar: { size: "custom", buttonSize: null } } }).size, X.controllerLook({ card: { avatar: { size: "custom", buttonSize: 4 } } }).size], [36, 24]);
+  const v = X.controllerLook({ advanced: true, card: { variant: {
+    default: { bg: "#ffffff", color: "#080808", iconColor: "#000000", bold: true, border: { color: "#076fe5", width: "1px" }, boxShadow: { offsetX: "1px", offsetY: "1px", blur: "2px", spread: "0px", color: "#000000" } },
+    active: { bg: "#005eca", color: "#ffffff", iconColor: "#ffffff" }, hover: { bg: "var(--primary-600)", iconColor: "red;x" } } } }).variant;
+  assert.equal(v.item.default, "color:#080808;background:#ffffff;font-weight:700;border:1px solid #076fe5;box-shadow:1px 1px 2px 0px #000000");
+  assert.deepEqual([v.item.active, v.icon.active, v.item.hover, v.icon.hover], ["color:#ffffff;background:#005eca", "color:#ffffff", "background:var(--primary-600)", ""]);
+  assert.equal(X.controllerLook({ advanced: false, card: { variant: { default: { bg: "#000" } } } }).variant.item.default, "", "its variant only where advanced is on");
+  assert.equal(X.controllerLook(null).size, 36);
+});
+
+test("a scrolling page's screen group (§5.35 step 70)", () => {
+  const g = X.screenGroupLook({ screens: ["s1", 3, "s2"], label: "Story", triggerType: "UPPER", transitionType: "COVER", panelTransitionType: "FADE", stretchPanel: true, verticalSpace: "20%" });
+  assert.deepEqual([g.screens, g.label, g.trigger, g.main, g.panel, g.stretch, g.space], [["s1", "s2"], "Story", 0.25, "cover", "fade", true, { share: 0.2 }]);
+  const d = X.screenGroupLook({ triggerType: "x", transitionType: "SLIDE", verticalSpace: "0" });
+  assert.deepEqual([d.trigger, d.main, d.panel, d.stretch, d.space], [0.5, "fade", "push", false, { px: 0 }]);
+  assert.deepEqual([X.screenGroupLook({ triggerType: "TOP" }).trigger, X.screenGroupLook({ triggerType: "BOTTOM" }).trigger, X.screenGroupLook({ verticalSpace: "250%" }).space], [0, 1, { share: 1 }]);
+  const p = X.screenPanel({ panel: { side: "right", size: "20%", offset: "50px", overlay: true, layout: { LARGE: "l1" }, padding: { number: [20], unit: "px" }, gap: 10, textColor: "#fff", background: { color: "#000", fillType: "fit", image: { url: "u" } } } });
+  assert.deepEqual([p.side, p.size, p.offset, p.overlay, p.padding, p.gap], ["right", "20%", "50px", true, "20px 20px 20px 20px", "10px"]);
+  assert.deepEqual(p.look, { backgroundColor: "#000", backgroundIMage: { url: "u" }, backgroundPosition: "fit", textColor: "#fff" });
+  const c = X.screenPanel({ panel: { side: "center", size: null, offset: "nullpx", layout: {} } });
+  assert.deepEqual([c.side, c.size, c.offset, c.overlay, c.gap], ["center", "30%", "0px", false, null]);
+  assert.equal(X.screenPanel({ main: {} }), null, "a screen with no panel");
+  assert.equal(X.screenPanel({ panel: { side: "left" } }), null, "nor one with no layout");
+  assert.equal(X.screenPanel({ panel: { side: "left", offset: "-5px", layout: {} } }).offset, "0px");
+});
+
+test("a Text widget's dynamic content (§5.35 step 74)", () => {
+  const enc = o => encodeURIComponent(JSON.stringify(o));
+  const field = { type: "FIELD", exp: "{name}", jimuFieldName: "name", dataSourceId: "ds_1-0" };
+  const html = `<p>Hi <exp data-uniqueid="u1" data-dsid="ds_1-0-dataView_1" data-expression="${enc({ name: "No name", parts: [field] })}">x<span>{name}</span></exp> and <exp data-dsid="ds_1-0" data-expression="${enc({ name: "Total", parts: [{ type: "FUNCTION", exp: "SUM" }, { type: "OPERATOR", exp: "(" }, { type: "FIELD", exp: "{pop}", jimuFieldName: "pop" }, { type: "OPERATOR", exp: ")" }], numberFormat: { useGrouping: true, maximumFractionDigits: 0 } })}"></exp>.</p>`;
+  const r = X.textExpressions(html);
+  assert.equal(r.html, "<p>Hi \u2063xbexp0\u2063 and \u2063xbexp1\u2063.</p>");
+  assert.deepEqual(r.items.map(i => [i.dsid, i.name]), [["ds_1-0-dataView_1", "No name"], ["ds_1-0", "Total"]]);
+  assert.equal(X.textExpressions(`<exp data-expression="${enc({ name: "n", parts: [field] })}"></exp>`).items[0].dsid, "ds_1-0", "no dsid: its field's");
+  assert.equal(X.textExpressions(`<exp data-dsid="a" data-expression="not json"></exp>!`).html, "!");
+  // Needs and values.
+  const sum = r.items[1].parts;
+  assert.deepEqual(X.expressionNeeds(sum), { record: false, stats: [{ key: "sum|pop|", type: "sum", field: "pop", arg: null }] });
+  assert.equal(X.expressionValue(sum, null, { "sum|pop|": 1234.6 }), 1234.6);
+  assert.equal(X.expressionNumber(1234.6, r.items[1].format, "en-US"), "1,235");
+  assert.equal(X.expressionValue([field], { NAME: "Ada" }, {}), "Ada", "a field matched without case");
+  assert.equal(X.expressionValue([field], null, {}), null, "no record, no value");
+  const pct = [{ type: "FUNCTION", exp: "PERCENTILE_CONTINUOUS" }, { type: "OPERATOR", exp: "(" }, { type: "FIELD", exp: "{v}" }, { type: "OPERATOR", exp: "," }, { type: "NUMBER", exp: "50" }, { type: "OPERATOR", exp: ")" }];
+  assert.deepEqual(X.expressionNeeds(pct).stats[0], { key: "percentile_cont|v|50", type: "percentile_cont", field: "v", arg: 50 });
+  const ratio = [{ type: "OPERATOR", exp: "(" }, { type: "FIELD", exp: "{a}" }, { type: "OPERATOR", exp: "\u00a0" }, { type: "OPERATOR", exp: "+" }, { type: "NUMBER", exp: "2" }, { type: "OPERATOR", exp: ")" }, { type: "OPERATOR", exp: "*" }, { type: "OPERATOR", exp: "-" }, { type: "NUMBER", exp: "3" }];
+  assert.equal(X.expressionValue(ratio, { a: 4 }, {}), -18);
+  assert.equal(X.expressionValue([{ type: "FIELD", exp: "{a}" }, { type: "OPERATOR", exp: "/" }, { type: "NUMBER", exp: "0" }], { a: 4 }, {}), null, "a division by nought has no value");
+  const joined = [{ type: "STRING", exp: '"Contact - "' }, { type: "OPERATOR", exp: "+" }, { type: "FIELD", exp: "{name}" }];
+  assert.equal(X.expressionValue(joined, { name: "Ada" }, {}), "Contact - Ada");
+  assert.equal(X.expressionValue(joined, {}, {}), null, "text joined to nothing is no value");
+  const count = [{ type: "FUNCTION", exp: "COUNT" }, { type: "OPERATOR", exp: "(" }, { type: "OPERATOR", exp: ")" }];
+  assert.deepEqual(X.expressionNeeds(count).stats, [{ key: "count||", type: "count", field: "", arg: null }]);
+  assert.equal(X.expressionValue([{ type: "OPERATOR", exp: "%" }], {}, {}), null);
+  // Views.
+  const model = { dataSources: { ds_1: { type: "FEATURE_SERVICE", childDataSourceJsons: { 0: { dataViews: { dataView_1: { id: "dataView_1", where: { sql: "STATUS = 'Open'" }, orderBy: [{ jimuFieldName: "NAME", order: "DESC" }, { jimuFieldName: "x;drop" }] } } } } } } };
+  assert.deepEqual(X.dataViewOf(model, "ds_1-0-dataView_1"), { main: "ds_1-0", selection: false, where: "STATUS = 'Open'", orderBy: ["NAME DESC"], label: "" });
+  assert.deepEqual(X.dataViewOf(model, "ds_1-0-selection"), { main: "ds_1-0", selection: true, where: "", orderBy: [] });
+  assert.deepEqual(X.dataViewOf(model, "ds_1-0"), { main: "ds_1-0", selection: false, where: "", orderBy: [] });
+});
+
+test("the records a page's address selects, as Portal's data_s writes them (§5.35 step 76)", () => {
+  const got = X.urlSelections("#page=p1&data_s=id:widget_1-dataSource_1-abc-layer-2:1+2+x,where:dataSource_1-abc-layer-2:a%3E1%20AND%20b%3D'c%2Cd',"
+    + "geometry:dataSource_1-abc-layer-2:" + encodeURIComponent(JSON.stringify({ xmin: 1, ymin: 2, xmax: 3, ymax: 4 })) + ",geometry:ds:{bad,id:ds:");
+  assert.deepEqual(got.map(x => x.type), ["id", "where", "geometry"]);
+  assert.deepEqual(got[0], { type: "id", ds: "widget_1-dataSource_1-abc-layer-2", ids: [1, 2] });
+  assert.equal(got[1].where, "a>1 AND b='c,d'");
+  assert.equal(got[2].geometryType, "esriGeometryEnvelope");
+  assert.deepEqual(X.urlSelections("#page=p1"), []);
+  assert.deepEqual(X.urlSelections("#data_s=%E0%A4%A"), []);
+  const model = { dataSources: { dataSource_1: { id: "dataSource_1", type: "WEB_MAP", itemId: "m1" } }, widgets: {} };
+  assert.deepEqual(X.urlSelectionUse(model, "widget_1-dataSource_1-abc-layer-2"), { dataSourceId: "dataSource_1-abc-layer-2", mainDataSourceId: "dataSource_1-abc-layer-2" });
+  assert.equal(X.urlSelectionUse(model, "dataSource_9-x"), null);
+  assert.equal(X.nearMeOptions({ config: { generalSettings: { urlParametersEnabled: true } } }, "").fromUrl, true);
+  assert.equal(X.nearMeOptions({ config: {} }, "").fromUrl, false);
+});
+
+test("a card's second face arrives one by one only for FADE_IN and FLOAT_IN, at its pace (step 78)", () => {
+  const one = (type, configType) => X.cardOneByOne({ transitionInfo: { oneByOneEffect: { type, option: { configType } } } });
+  assert.deepEqual(one("FLOAT_IN", "SLOW"), { type: "float", ms: 900 });
+  assert.deepEqual(one("FADE_IN", "GENTLE"), { type: "fade", ms: 600 });
+  assert.deepEqual(one("FADE_IN"), { type: "fade", ms: 450 });
+  assert.equal(one("NONE", "SLOW"), null);
+  assert.equal(X.cardOneByOne({ transitionInfo: { oneByOneEffect: null } }), null);
+  assert.equal(X.cardOneByOne({}), null);
+});
+
+test("an address's selection on a Query's output is named as that output (step 78)", () => {
+  const model = { widgets: { q: { uri: "widgets/arcgis/query/", config: { queryItems: [{ configId: "1", useDataSource: { dataSourceId: "ds_1-0", mainDataSourceId: "ds_1-0" }, outputDataSourceId: "widget_q_output_1" }] } } }, dataSources: {} };
+  assert.equal(X.urlSelectionOutput(model, "widget_q_output_1"), "widget_q_output_1");
+  assert.equal(X.urlSelectionOutput(model, "widget_7-widget_q_output_1"), "widget_q_output_1");
+  assert.equal(X.urlSelectionOutput(model, "ds_1-0"), "");
+});
+
+test("a List's row as its Text widgets write it (§5.35 step 79)", () => {
+  const exp = (parts, name) => `<exp data-dsid="ds-1" data-expression="${encodeURIComponent(JSON.stringify({ name, parts }))}">x</exp>`;
+  const fld = (f, rep = true) => ({ type: "FIELD", exp: `{${f}}`, dataSourceId: "ds-1", jimuFieldName: f, ...(rep ? { isFromRepeatedDataSourceContext: true } : {}) });
+  const model = {
+    layouts: { tl: { type: "FIXED", order: ["a", "b", "c"], content: {
+      a: { type: "WIDGET", widgetId: "t2", bbox: { top: "50%", left: "0%" } },
+      b: { type: "WIDGET", widgetId: "t1", bbox: { top: "0%", left: "0%" } },
+      c: { type: "WIDGET", widgetId: "img", bbox: { top: "10%", left: "0%" } } } } },
+    widgets: {
+      t1: { uri: "widgets/common/text/", config: { text: `<p>Tree: ${exp([fld("tree")], "{Tree}")}</p>` } },
+      t2: { uri: "widgets/common/text/", config: { text: `<p>${exp([fld("height"), { type: "OPERATOR", exp: "*" }, { type: "NUMBER", exp: "2" }, { type: "OPERATOR", exp: "+" }, { type: "STRING", exp: "\" m\"" }], "{Twice}")}`
+        + ` ${exp([{ type: "FUNCTION", exp: "COUNT" }, { type: "OPERATOR", exp: "(" }, fld("tree"), { type: "OPERATOR", exp: ")" }], "{Count}")}`
+        + ` ${exp([fld("tree", false)], "{Other}")}</p>` } },
+      img: { uri: "widgets/common/image/", config: {} } } };
+  const got = X.listRowTemplate(model, { layouts: { DEFAULT: { LARGE: "tl" } } });
+  assert.equal(got.text, "<div><p>Tree: {tree}</p></div><div><p>{expression/xb0} Count Other</p></div>");
+  assert.equal(got.script, 'return { attributes: { xb0: $datapoint.height * 2 + " m" } };');
+  assert.equal(X.listRowTemplate(model, { layouts: { DEFAULT: { LARGE: "none" } } }), null);
+  assert.equal(X.listRowTemplate({ layouts: { e: { content: {} } }, widgets: {} }, { layouts: { DEFAULT: { LARGE: "e" } } }), null);
+});
+
+test("an Arcade part is its script's answer where the page runs one, in a Text and in a List's row (step 79)", () => {
+  const parts = [{ type: "ARCADE", exp: "return $feature.a + 1;" }];
+  assert.equal(X.expressionValue(parts, { a: 1 }, {}), null);
+  assert.equal(X.expressionValue(parts, { a: 1 }, {}, (s, r) => r.a + 1), 2);
+  assert.equal(X.expressionValue(parts, null, {}, () => 2), null);
+  assert.equal(X.expressionNeeds(parts).record, true);
+  const exp = `<exp data-expression="${encodeURIComponent(JSON.stringify({ name: "{Full}", parts: [{ type: "ARCADE", exp: "return $feature.x;", isFromRepeatedDataSourceContext: true }] }))}">x</exp>`;
+  const model = { layouts: { l: { content: { a: { type: "WIDGET", widgetId: "t", bbox: {} } } } }, widgets: { t: { uri: "widgets/common/text/", config: { text: `<p>${exp}</p>` } } } };
+  const got = X.listRowTemplate(model, { layouts: { DEFAULT: { LARGE: "l" } } });
+  assert.equal(got.text, "<div><p>{expression/xba0}</p></div>");
+  assert.deepEqual(got.rows, { xba0: "return $feature.x;" });
+  assert.equal(got.script, null);
+});
+
+test("a Search's own sources, hint and counts (§5.35 step 81)", () => {
+  const o = X.searchOptions({ config: { hint: "Find a place", maxSuggestions: 4, resultMaxNumber: 30, isShowRecentSearches: true, recentSearchesMaxNumber: 3,
+    isAutoSelectFirstResult: true, isUseCurrentLoation: true, datasourceConfig: [
+      { searchServiceType: "GeocodeService", label: "World", hint: "Address or place", countryCode: "tr,de", isSupportSuggest: true },
+      { searchServiceType: "GeocodeService", label: "Second geocoder" },
+      { searchServiceType: "FeatureService", label: "Stations", hint: "A station's name", useDataSource: { dataSourceId: "ds" },
+        searchFields: [{ name: "NAME", type: "STRING" }, { name: "bad name;", type: "STRING" }], displayFields: [{ name: "NAME", type: "STRING" }] },
+      { searchServiceType: "FeatureService", label: "No fields", useDataSource: { dataSourceId: "ds" }, searchFields: [] }] } });
+  assert.deepEqual(o.sources.map(s => [s.kind, s.label, s.hint]), [["geocoder", "World", "Address or place"], ["layer", "Stations", "A station's name"]], "one geocoder; a layer needs a field");
+  assert.equal(o.sources[0].countryCode, "TR,DE");
+  assert.deepEqual(o.sources[1].fields.map(f => f.name), ["NAME"], "a field that is not a column name is left out");
+  assert.deepEqual([o.hint, o.suggestions, o.results, o.recent, o.autoSelect, o.myLocation], ["Find a place", 4, 20, 3, true, true]);
+  assert.deepEqual(X.searchOptions({ config: {} }), { sources: [], hint: "", suggestions: 6, results: 6, recent: 0, autoSelect: false, myLocation: false, filtering: false });
+  assert.equal(X.searchOptions({ config: { enableFiltering: true } }).filtering, true);
+  // A Search that filters, and one with no map, give each layer they search a filter source (step 86).
+  const sm = { widgets: {
+    s1: { uri: "widgets/common/search/", useMapWidgetIds: [], config: { datasourceConfig: [{ searchServiceType: "FeatureService", useDataSource: { dataSourceId: "ds1" }, searchFields: [{ name: "NAME", type: "STRING" }] }] } },
+  }, dataSources: {} };
+  assert.equal(X.searchFilterId("s1", { dataSourceId: "ds1" }), "xbs:s1:ds1");
+  // Step 87: a map's viewpoint, layer visibility and active source; a Filter's filters; a Search's status; print preview; a block.
+  const e = o => encodeURIComponent(JSON.stringify(o));
+  const u87 = X.urlParameters("?print_preview=1&block_id=layout_0_3",
+    `#m=viewpoint:${e({ rotation: 10, scale: 5000, targetGeometry: { x: 1, y: 2, spatialReference: { wkid: 3857 } } })},layer_visibility:${e({ d: { "d-L1": false, "d-L2": "no" } })},active_datasource_id:dataSource_4`
+    + `&f=filters:${e([{ name: "A", clauses: [{ index: 0, values: 3 }] }, { clauses: [] }])}&s=search_status:${e({ enabledList: ["c1", "bad id"] })}`);
+  const vp87 = { rotation: 10, scale: 5000, targetGeometry: { x: 1, y: 2, spatialReference: { wkid: 3857 } } };
+  assert.deepEqual(u87.widgets.m, { viewpoint: { center: { x: 1, y: 2, wkid: 3857 }, scale: 5000, rotation: 10 }, sceneViewpoint: vp87, layerVisibility: { d: { "d-L1": false } }, activeDataSource: "dataSource_4" });
+  // Step 90: a camera alone is a scene's viewpoint, which a web map has no use for.
+  const cam90 = { camera: { position: { x: 5, y: 6, z: 700, spatialReference: { wkid: 102100 } }, heading: 20, tilt: 50 } };
+  assert.deepEqual(X.urlParameters("", `#m=viewpoint:${e(cam90)}`).widgets.m, { sceneViewpoint: cam90 });
+  assert.deepEqual(u87.widgets.f, { filters: [{ name: "A", clauses: [{ index: 0, values: [3] }] }] });
+  assert.deepEqual(u87.widgets.s, { searchStatus: { sources: ["c1"] } });
+  assert.equal(u87.printPreview, true);
+  assert.equal(u87.block, "layout_0_3");
+  assert.equal(X.urlParameters("?block_id=a b", "").block, "");
+  assert.ok(X.toDashboard(sm).panels.get("s1"), "a Search with no map is still drawn");
+  assert.equal(X.toDashboard(sm).panels.get("s1").mapId, null);
+  assert.equal(X.searchOptions({ config: { datasourceConfig: [{ searchServiceType: "GeocodeService", countryCode: "x'); drop" }] } }).sources[0].countryCode, "");
+});
+
+test("Portal's address parameters, each checked against what it is for (§5.35 step 82)", () => {
+  const u = X.urlParameters("?views=View-2,v3&dlg=Window-1&disable_window_focus=true&data_filter=ds1:objectid%3D1,ds2:name%20IN%20('a','b')&zoom_to_selection=true",
+    "#page=p1&widget_2=center:-10373125.39%2C4598516.55%2C102100,level:12,rotation:45&map_9=scale:19257701,marker:120%2C40%3B%3BTitle%3BLabel&search_1=text:K%C4%B1z%C4%B1lay&bad=center:x%2Cy");
+  assert.deepEqual(u.views, ["View-2", "v3"]);
+  assert.equal(u.dialog, "Window-1");
+  assert.equal(u.dialogFocus, false);
+  assert.deepEqual(u.filters, [{ ds: "ds1", where: "objectid=1" }, { ds: "ds2", where: "name IN ('a','b')" }], "a where clause keeps its own commas");
+  assert.equal(u.zoomToSelection, true);
+  assert.deepEqual(u.widgets.widget_2, { center: { x: -10373125.39, y: 4598516.55, wkid: 102100 }, level: 12, rotation: 45 });
+  assert.deepEqual(u.widgets.map_9, { scale: 19257701, marker: { x: 120, y: 40, wkid: 4326, title: "Title", label: "Label" } });
+  assert.deepEqual(u.widgets.search_1, { text: "Kızılay" });
+  assert.equal(u.widgets.bad, undefined, "a centre that is not numbers is left out");
+  assert.equal(u.widgets.page, undefined, "Studio's own page= is not a widget");
+  assert.equal(X.urlParameters("", "#data_s=id:ds:1&zoom_to_selection=false").zoomToSelection, false);
+  assert.deepEqual(X.urlParameters("?views=<script>&dlg=a%20b", "").views, []);
+  assert.equal(X.urlParameters("?dlg=a%20b", "").dialog, "");
+});
+
+test("a map widget's web scene is the first source it names, and then it has no web map (step 83)", () => {
+  const model = { dataSources: { m: { id: "m", type: "WEB_MAP", itemId: "map1" }, s: { id: "s", type: "WEB_SCENE", itemId: "scene1" } } };
+  const w = (first, ...uses) => ({ config: first ? { initialMapDataSourceID: first } : {}, useDataSources: uses.map(id => ({ dataSourceId: id })) });
+  assert.equal(X.webSceneOf(model, w(null, "s")), "scene1");
+  assert.equal(X.webMapOf(model, w(null, "s")), null);
+  assert.equal(X.webSceneOf(model, w("s", "m", "s")), "scene1", "initialMapDataSourceID comes first");
+  assert.equal(X.webMapOf(model, w("s", "m", "s")), null);
+  assert.equal(X.webSceneOf(model, w(null, "m", "s")), null, "a web map named first is drawn");
+  assert.equal(X.webMapOf(model, w(null, "m", "s")), "map1");
+  assert.equal(X.webSceneOf(model, w(null)), null);
+});
+
+test("a 3D Toolbox's tools and a Fly Controller's ways (step 84)", () => {
+  const tb = X.toolboxOptions({ config: { arrangement: { style: "icon", direction: "vertical" }, tools: [
+    { id: "daylight", enable: true, config: { playSpeedMultiplier: "2.0", dateOrSeason: "season", timezone: false } },
+    { id: "weather", enable: false }, { id: "measure", enable: true }, { id: "slice", enable: true, activedOnLoad: true, config: { excludeGroundSurface: true } },
+    { id: "shadowcast", enable: true, config: { visType: "nonsense" } }] } });
+  assert.deepEqual(tb.tools.map(t => t.id), ["daylight", "slice", "shadowcast"], "disabled and unknown tools are passed over");
+  assert.equal(tb.icons, true);
+  assert.equal(tb.vertical, true);
+  assert.deepEqual([tb.tools[0].speed, tb.tools[0].season, tb.tools[0].timezone, tb.tools[0].datePicker], [2, true, false, true]);
+  assert.deepEqual([tb.tools[1].open, tb.tools[1].ground], [true, false]);
+  assert.equal(tb.tools[2].visualization, "threshold");
+  // Step 94: Daylight's steps, autoplay, season and today; the weather's own values; Shadow Cast's today; Slice's slices.
+  assert.deepEqual([tb.tools[0].steps, tb.tools[0].autoplay, tb.tools[0].currentSeason, tb.tools[0].now], [5, false, null, false]);
+  assert.equal(tb.tools[2].now, false);
+  const tb2 = X.toolboxOptions({ config: { tools: [
+    { id: "daylight", config: { timeSliderSteps: 15, dateTimeAutoPlay: true, currentSeason: "winter", defaultTimeSettingMode: "syncWithCurrentDateAndTime" } },
+    { id: "weather", config: { weatherType: "rainy", rainyConfig: { cloudCover: 0.8, precipitation: 1.7 }, foggyConfig: { fogStrength: "0.2" }, sunnyConfig: {} } },
+    { id: "shadowcast", config: { defaultTimePeriodSettingMode: "syncWithCurrentDateAndTime" } },
+    { id: "slice", config: { analyses: [{ shape: { type: "plane" } }, "x"] } }] } });
+  assert.deepEqual([tb2.tools[0].steps, tb2.tools[0].autoplay, tb2.tools[0].currentSeason, tb2.tools[0].now], [15, true, "winter", true]);
+  assert.deepEqual(tb2.tools[1].values, { rainy: { cloudCover: 0.8, precipitation: 1 }, foggy: { fogStrength: 0.2 } });
+  assert.equal(tb2.tools[2].now, true);
+  assert.equal(tb2.tools[3].analyses.length, 1);
+  assert.deepEqual(X.toolboxOptions({}).tools.map(t => t.id), X.TOOLBOX_TOOLS, "a toolbox with no list has every tool");
+  const fly = X.flyOptions({ config: { layout: "PALETTE", itemsList: [{ name: "ROTATE", isInUse: true, direction: "CW", defaultSpeed: "slow", rotationPauseTime: "2.5" },
+    { name: "PATH", isInUse: false }, { name: "ROUTE", isInUse: true }] } });
+  assert.deepEqual(fly.ways, [{ name: "ROTATE", speed: 0.5, clockwise: true, pause: 2.5 }]);
+  assert.equal(fly.vertical, false);
+  assert.deepEqual(X.flyOptions({}).ways.map(w => w.name), ["ROTATE", "PATH"]);
 });

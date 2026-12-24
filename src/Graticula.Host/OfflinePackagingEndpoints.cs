@@ -317,7 +317,7 @@ internal static class OfflinePackagingEndpoints
 
         if (Jobs.Count >= MaximumJobs)
         {
-            foreach ((string key, _) in Jobs.OrderBy(j => j.Value.Until).Take(Jobs.Count - MaximumJobs + 1).ToList())
+            foreach ((string key, _) in Jobs.ToArray().OrderBy(j => j.Value.Until).Take(Jobs.Count - MaximumJobs + 1).ToList())
             {
                 Jobs.TryRemove(key, out _);
             }

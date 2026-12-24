@@ -21,8 +21,12 @@ on:
   workflow_dispatch:
     inputs:
       since:
-        description: "Measure the change from this commit (default: where the branch left main)"
+        description: "Measure the change from this commit (default: the branch's last green run, else where it left main)"
         required: false
+      full:
+        description: "Run everything, as before a release (ADR-365)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,6 +51,13 @@ jobs:
       mysql: ${{ steps.decide.outputs.mysql }}
       sqlserver: ${{ steps.decide.outputs.sqlserver }}
       android: ${{ steps.decide.outputs.android }}
+      web: ${{ steps.decide.outputs.web }}
+
+    # ADR-365: reads this workflow's own runs, to measure a dispatch from the branch's last green one and to know
+    # whether a push to main carries a tree already tested in full.
+    permissions:
+      contents: read
+      actions: read
 
     steps:
       - uses: actions/checkout@v4
@@ -60,11 +71,33 @@ jobs:
           BEFORE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           SINCE: ${{ inputs.since }}
+          FULL: ${{ inputs.full }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # ADR-365 §5.4: a release commit is a branch's tree committed onto main. Where a green run has already
+          # tested that very tree in full, the push runs the registers and nothing else.
+          if [ "$EVENT" = push ]; then
+            tested=$(python3 tools/ci-changes.py --tested-tree "$REPO" || true)
+            if [ -n "$tested" ]; then
+              echo "this tree was tested in full by run $tested: only the registers run"
+              printf 'code=false\nweb=false\noracle=false\nmysql=false\nsqlserver=false\nandroid=false\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           case "$EVENT" in
             push) base="$BEFORE" ;;
             pull_request) base="$PR_BASE" ;;
-            *) base="${SINCE:-$(git merge-base HEAD origin/main 2>/dev/null || true)}" ;;
+            *)
+              if [ "$FULL" = true ]; then base=""
+              else
+                # ADR-365 §5.3: from the branch's last green run, so a commit is measured by what it changed and
+                # not by everything the branch ever changed.
+                base="$SINCE"
+                [ -n "$base" ] || base=$(python3 tools/ci-changes.py --last-green "$REPO" "$BRANCH" || true)
+                [ -n "$base" ] || base=$(git merge-base HEAD origin/main 2>/dev/null || true)
+              fi ;;
           esac
           echo "measured from: ${base:-(nothing: everything runs)}"
           python3 tools/ci-changes.py "$base" --why
@@ -100,6 +133,7 @@ jobs:
       # because every developer machine had a newer SDK, which resolves all three.
       # A configuration nobody builds is a configuration that stops building.
       - name: it builds in Debug too
+        if: needs.changes.outputs.web != 'true'
         run: dotnet build graticula.sln -c Debug --no-restore
 
       # <b>The dependency gate lives in security.yml, not here.</b> It was in
@@ -114,7 +148,8 @@ jobs:
   unit:
     name: unit
     runs-on: ubuntu-latest
-    needs: build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -229,7 +264,7 @@ jobs:
   oracle:
     name: oracle
     runs-on: ubuntu-latest
-    needs: [changes, build]
+    needs: changes
     if: needs.changes.outputs.oracle == 'true'
 
     services:
@@ -279,7 +314,7 @@ jobs:
   mysql:
     name: mysql
     runs-on: ubuntu-latest
-    needs: [changes, build]
+    needs: changes
     if: needs.changes.outputs.mysql == 'true'
 
     services:
@@ -326,7 +361,7 @@ jobs:
   mariadb:
     name: mariadb
     runs-on: ubuntu-latest
-    needs: [changes, build]
+    needs: changes
     if: needs.changes.outputs.mysql == 'true'
 
     services:
@@ -369,7 +404,7 @@ jobs:
   sqlserver:
     name: sqlserver
     runs-on: ubuntu-latest
-    needs: [changes, build]
+    needs: changes
     if: needs.changes.outputs.sqlserver == 'true'
 
     services:
@@ -411,7 +446,8 @@ jobs:
   datastore:
     name: datastore
     runs-on: ubuntu-latest
-    needs: build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
 
     services:
       postgis:
@@ -483,6 +519,7 @@ jobs:
       # that is inventing a fake OSM database so a gate can go green on data it was
       # written not to trust.
       - name: platform store and providers
+        if: needs.changes.outputs.web != 'true'
         run: |
           dotnet test tests/Graticula.Platform.Postgres.Tests -c Release --no-build \
             --filter 'Needs!=RealCorpus'
@@ -541,13 +578,18 @@ jobs:
       # dropped, they are moved to the job that can satisfy them.
       - name: host and geometry worker
         run: |
+          # ADR-365 §5.2: a change to the browser's files runs the classes that read them, and only those.
+          only=""; [ "$WEB" = true ] && only="&Reads=Web"
           dotnet test tests/Graticula.Host.Tests -c Release --no-build \
-            --filter 'Needs!=RunningHost&Needs!=RealCorpus&Needs!=QuietMachine&Needs!=PreviousBuild&Needs!=ModelConverter&Needs!=StandbyStore'
+            --filter "Needs!=RunningHost&Needs!=RealCorpus&Needs!=QuietMachine&Needs!=PreviousBuild&Needs!=ModelConverter&Needs!=StandbyStore$only"
+        env:
+          WEB: ${{ needs.changes.outputs.web }}
 
   conformance:
     name: conformance (${{ matrix.part }})
     runs-on: ubuntu-latest
-    needs: build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
 
     # <b>Four jobs, each with its own server — owner, 2026-11-02: the run took twenty-five to
     # thirty minutes, sixteen of them the console suite in one browser after another.</b>
@@ -564,7 +606,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [suites]
+        part: ${{ fromJSON(needs.changes.outputs.web == 'true' && '["web"]' || '["suites"]') }}
 
     services:
       postgis:
@@ -722,6 +764,7 @@ jobs:
       # ADR-223: users' toolboxes run on this interpreter, with the wheels grapy needs, fenced by the runner's kernel —
       # the same fence the image's runs put up, measured here by AToolboxIsPublishedAndRunTests.
       - name: the interpreter users' tools run on
+        if: matrix.part == 'suites'
         # ADR-248: PyTorch and torchvision, CPU builds from PyTorch's own index (PyPI's x86-64 wheel carries CUDA).
         run: |
           python -m pip install --quiet shapely pyproj numpy pyarrow rasterio scipy laspy lazrs xarray manifold3d
@@ -729,18 +772,21 @@ jobs:
 
       # ADR-282: a 3D object layer converts OBJ, COLLADA and FBX with Assimp's command-line tool, which the image carries.
       - name: the 3D model converter
+        if: matrix.part == 'suites'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends assimp-utils && assimp version | head -3
 
       # ADR-283 §5.2: IFC by IfcOpenShell's IfcConvert (the pinned release, without its CGAL kernels) and USD by our own
       # usd2glb against tinyusdz, as the image carries them. usd2glb is compiled once per change to tools/usd2glb and
       # kept in the cache, so the four parts do not each spend minutes on it.
       - name: the IFC and USD converters, as last built
+        if: matrix.part == 'suites'
         uses: actions/cache@v4
         with:
           path: ~/usd2glb
           key: usd2glb-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/usd2glb/**') }}
 
       - name: the IFC and USD converters
+        if: matrix.part == 'suites'
         run: |
           sh tools/ifcconvert-fetch.sh amd64 "$HOME/ifcconvert"
           sudo ln -sf "$HOME/ifcconvert/IfcConvert" /usr/local/bin/IfcConvert
@@ -768,6 +814,7 @@ jobs:
       # SHA-256, never committed (they are other people's, under the licences tools/real-models.py names). Measured on
       # Windows on 2026-11-20 and 2026-12-09, and on the arm64 image's own tools on 2026-12-09.
       - name: real 3D models through the converters
+        if: matrix.part == 'suites'
         run: python tools/real-models.py
 
       # ADR-266: the webhook tests post to a listener inside the test on 127.0.0.1, which a webhook refuses unless the
@@ -849,6 +896,11 @@ jobs:
       - name: conformance
         if: matrix.part == 'suites'
         run: dotnet test tests/Graticula.Conformance.Tests -c Release --no-build
+
+      # ADR-365 §5.2: the classes that fetch the browser's files from this server, for a change to nothing else.
+      - name: conformance, the pages
+        if: matrix.part == 'web'
+        run: dotnet test tests/Graticula.Conformance.Tests -c Release --no-build --filter 'Reads=Web'
 
       # <b>The tests the datastore job could not run, in the job that can — ADR-048
       # §5a.</b> A server is up by now, so its background pollers hold the sessions
@@ -966,7 +1018,8 @@ jobs:
   quickstart:
     name: quickstart
     runs-on: ubuntu-latest
-    needs: build
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.web != 'true'
 
     # <b>Its own job because a red check called `quickstart` says what broke.</b> The four
     # commands in the README are the first thing anybody runs and the last thing anybody
@@ -988,7 +1041,7 @@ jobs:
     name: grapy
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.web != 'true'
 
     # <b>ADR-223 condition 1: the fence is measured holding on the runner's own kernel.</b> grapy's tests run a hostile
     # toolbox that opens a socket, reads outside its run, reads /proc/1/environ, allocates past its limit and starts a
