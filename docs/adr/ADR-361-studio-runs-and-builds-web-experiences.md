@@ -2473,8 +2473,8 @@ read in §4, and grows as each widget is built.
     *INFERRED (rrrrrrr):* a map widget naming both a web map and a web scene draws the first it names,
     `initialMapDataSourceID` first; Portal's widget switches between the two, and Studio does not yet.
     **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; ~~Swipe between scenes~~ *(built 2026-12-24, step 89)*; ~~a scene's initial camera from the experience
-    (`initialMapState` is a 2D extent and is not applied to a scene)~~ *(wrong as written, and built 2026-12-24, step 90)*; the map's own tools other than zoom
-    (`canSearch`, `canLayers` and the rest are drawn into a web map only); Coordinates' other systems on a scene; and
+    (`initialMapState` is a 2D extent and is not applied to a scene)~~ *(wrong as written, and built 2026-12-24, step 90)*; ~~the map's own tools other than zoom
+    (`canSearch`, `canLayers` and the rest are drawn into a web map only)~~ *(built 2026-12-24, step 91, on both)*; Coordinates' other systems on a scene; and
     the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
     Location, Coordinate Conversion, Print, Analysis, ~~Swipe~~ *(step 89)*, data actions — which say the map they follow is not drawn
     here. `exb_scene83_check.py`, en, tr and ar.
@@ -2644,6 +2644,23 @@ read in §4, and grows as each widget is built.
     map's, as Esri's page says. A web map's own initial view now turns to its `rotation` as well as fitting its extent.
     The builder had no Initial view; it now has Portal's two — where the web map or scene opens, or a view the author
     sets — and a button that keeps the map's view as it is on the page, a scene's camera with it. `exb_view90_check.py`,
+    en, tr and ar.
+
+    **Step 91, built 2026-12-24 — the Map widget's own tools, on a web map and on a scene.** Esri's page lists
+    fourteen: Zoom, Home, Navigation, My location, Compass, Search, Layers, Basemap, Measure, Fullscreen, Scale bar,
+    Select, Extent navigate and Overview map. Of 597 map widgets in the corpus that show a scene, 558 turn zoom on,
+    537 Home, 411 Navigation, 315 the compass, 282 Search, 241 the scale bar, 204 My location, 163 Fullscreen, 129
+    Measure, 92 Select, 43 Extent navigate and 26 the overview map. Studio drew zoom, Search, Layers, Basemap and
+    Legend on a web map and zoom alone on a scene, and the rest on neither. On a web map, Measure and My location are
+    now the dashboard runtime's own; Select opens the Select widget's tools, every shape of them, in the map's tool
+    bar; Home, the compass, Previous and Next view and Fullscreen sit under the zoom buttons; and the scale bar and
+    the overview map are the map library's. On a scene the zoom, the pan and rotate toggle and the compass follow the
+    widget's switches — they were always drawn — Home, My location and Fullscreen are the SDK's, and Search, Layers,
+    Basemap, Measure, Select and the overview map each open from a button. Select on a scene asks each feature layer
+    for what a rectangle, polygon, circle, line or point drawn on the ground touches, or what the view holds, and
+    highlights it; the scale bar is measured on the ground across the middle of the view. The builder had only the
+    zoom switch; it now has all fourteen. A scene's toolConfig set over again fails in SDK 5.2, so the tools turned off
+    are taken away one by one — which was also why a scene with zoom turned off failed before. `exb_tools91_check.py`,
     en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559

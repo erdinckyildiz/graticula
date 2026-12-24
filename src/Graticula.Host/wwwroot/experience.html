@@ -1518,6 +1518,24 @@
   .xbWidget:has(> .xbScene) { position: relative; }
   .xbScene { width: 100%; height: 100%; }
   .xbScene.still { pointer-events: none; }
+  .xbMapOwn { top: .5em; left: .5em; display: flex; flex-direction: column; pointer-events: auto; }
+  .xbMapOwn button { display: grid; place-items: center; min-width: 32px; min-height: 32px; margin: 1px; }
+  .xbMapOwn button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+  .xbMapOwn button:disabled { opacity: .45; }
+  .xbMapOwn svg { transition: transform .2s; }
+  @media (prefers-reduced-motion: reduce) { .xbMapOwn svg { transition: none; } }
+  @media (pointer:coarse) { .xbMapOwn button { min-width: 44px; min-height: 44px; } }
+  .xbWidget .xbOverview { left: auto; right: .5em; bottom: 2.2em; }
+  .xbWidget .xbScaleLine { bottom: .5em; left: .5em; }
+  .xbSceneTool { padding: .5em; max-width: 320px; max-height: 60vh; overflow: auto; }
+  .xbSceneTool .xbSelectTools { display: flex; flex-wrap: wrap; gap: 4px; }
+  .xbSceneOverview { width: 220px; height: 160px; }
+  .xbSceneNav { display: flex; flex-direction: column; }
+  .xbSceneNav button { min-width: 32px; min-height: 32px; }
+  .xbSceneNav button:disabled { opacity: .45; }
+  .xbSceneScale { display: flex; flex-direction: column; padding: 2px 6px; font-size: 12px; }
+  .xbSceneScaleLine { display: block; height: 6px; border: 2px solid currentColor; border-top: 0; }
+  @media (pointer:coarse) { .xbSceneNav button { min-width: 44px; min-height: 44px; } }
   .xbSceneTop { position: absolute; inset: 0; z-index: 2; }
   .xbWidget:has(> .xbSceneTop) .xbSwipeBar { z-index: 6; }
   .xbSwipeToScene { margin-inline-start: .5em; min-height: 32px; }

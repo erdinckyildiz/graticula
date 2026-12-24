@@ -124,6 +124,11 @@ test("the map, table and chart become dashboard widgets with the experience's id
   assert.equal(byId.m.type, "mapWidget");
   assert.equal(byId.m.itemId, "map0001");
   assert.deepEqual(byId.m.mapTools, [{ type: "searchTool" }]);
+  // Step 91: the map's own Measure, My location and Select.
+  assert.equal(byId.m.showMeasureTool, false);
+  const tooled = X.toDashboard({ ...MODEL, widgets: { ...MODEL.widgets, m: { ...MODEL.widgets.m, config: { ...MODEL.widgets.m.config, toolConfig: { canMeasure: true, canLocate: true, canSelect: true } } } } });
+  const tm = tooled.raw.desktopView.widgets.find(w => w.id === "m");
+  assert.deepEqual([tm.showMeasureTool, tm.showLocate, tm.mapTools], [true, true, [{ type: "pageTool", tool: "select", name: "Select" }]]);
   assert.equal(byId.tb.type, "tableWidget");
   assert.deepEqual(byId.tb.datasets[0].dataSource, { type: "layerDataSource", itemId: "map0001", layerId: "op-7" });
   assert.deepEqual(byId.tb.columnSettings, [{ fieldName: "a", title: "A", visible: true }, { fieldName: "b", title: "b", visible: false }]);

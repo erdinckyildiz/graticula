@@ -5080,9 +5080,12 @@
         if (tools.canBaseMap) mapTools.push({ type: "basemapGalleryTool" });
         if (tools.canLayers || tools.canMapLayers) mapTools.push({ type: "mapContentsTool" });
         if (tools.canLegend) mapTools.push({ type: "legendTool" });
+        // Select on the map (step 91): the Select widget's own tools, in a panel of the map's tool bar.
+        if (tools.canSelect) mapTools.push({ type: "pageTool", tool: "select", name: "Select" });
         // `disablePopUp` (2,472 of the public survey's 10,138 maps carry it, 1,586 true) turns the map's pop-ups off.
         // A click on a feature selects it in its layer, as in Portal's Experience Builder (ADR-361 §5.35 step 6).
         widgets.push({ type: "mapWidget", id, name, caption: "", itemId, mapTools, showNavigation: tools.canZoom !== false,
+          showMeasureTool: tools.canMeasure === true, showLocate: tools.canLocate === true,
           showPopup: c.disablePopUp !== true, selectLayers: { events: dashboardEvents(mapClickActions(model, id)), follow: {}, ...(highlightOf(c.selectionHighlightColor) || {}) } });
         drawn.add(id);
       } else if (kind === "arcgis/feature-info") {

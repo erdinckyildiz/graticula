@@ -2734,7 +2734,11 @@
         // A second, which readers switch to (§5.35 step 88), as Portal's Map widget holds two.
         + field("xbSetMap2", "Second map or scene", `<select id="xbSetMap2" aria-describedby="xbSetMap2-hint"><option value="">${h(t("Loading the web maps…"))}</option></select>`
           + `<p class="xbHint" id="xbSetMap2-hint">${h(t("Readers switch between the two with a button on the map."))}</p>`)
-        + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`
+        + `<fieldset class="xbWhen" id="xbSetTools"><legend>${h(t("Map tools"))}</legend>`
+        + `<label class="xbCheck"><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label>`
+        // Portal's other map tools (step 91), in its order; Navigation is drawn on a scene only.
+        + MAP_TOOLS.map(([key, name]) => `<label class="xbCheck"><input type="checkbox" data-map-tool="${key}"${c.toolConfig && c.toolConfig[key] === true ? " checked" : ""}> ${h(t(name))}</label>`).join("")
+        + `</fieldset>`
         // Where the map opens (step 90), as Portal's Initial view: the map's own, or the view the author leaves it at.
         + `<fieldset class="xbWhen" id="xbSetView" aria-describedby="xbSetView-hint"><legend>${h(t("Initial view"))}</legend>`
         + `<label class="xbCheck"><input type="radio" name="xbSetView" value="default"${c.isUseCustomMapState && c.initialMapState ? "" : " checked"}> ${h(t("Where the web map or scene opens"))}</label>`
@@ -3669,6 +3673,9 @@
       on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : "", !!(el.selectedOptions[0] && el.selectedOptions[0].hasAttribute("data-scene"))));
       on("xbSetMap2", "change", el => setSecondMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : "", !!(el.selectedOptions[0] && el.selectedOptions[0].hasAttribute("data-scene"))));
       on("xbSetZoom", "change", el => { c.toolConfig = { ...(c.toolConfig || {}), canZoom: el.checked }; });
+      for (const box of document.querySelectorAll("[data-map-tool]")) box.addEventListener("change", () => {
+        before(); c.toolConfig = { ...(c.toolConfig || {}), [box.dataset.mapTool]: box.checked }; changed("");
+      });
       for (const r of document.querySelectorAll('input[name="xbSetView"]')) r.addEventListener("change", () => {
         if (!r.checked) return;
         before(); c.isUseCustomMapState = r.value === "custom" && !!c.initialMapState; changed("");
@@ -4532,6 +4539,11 @@
   }
 
   /** The second map or scene of a map widget (step 88): added after the first, or taken away. */
+  /** The Map widget's tools beyond zoom, as Portal's settings list them (`toolConfig`, step 91). */
+  const MAP_TOOLS = [["canHome", "Home"], ["canNavigation", "Pan and rotate (3D)"], ["canLocate", "My location"], ["canCompass", "Compass"],
+    ["canSearch", "Search"], ["canLayers", "Layers"], ["canBaseMap", "Basemap"], ["canMeasure", "Measure"], ["canFullScreen", "Full screen"],
+    ["canScaleBar", "Scale bar"], ["canSelect", "Select"], ["canExtentNavigate", "Previous and next view"], ["canOverviewMap", "Overview map"]];
+
   function setSecondMap(w, itemId, title, scene = false) {
     const first = (Array.isArray(w.useDataSources) ? w.useDataSources : []).find(u => u && u.dataSourceId === w.config.initialMapDataSourceID) || (w.useDataSources || [])[0];
     if (!first) return;

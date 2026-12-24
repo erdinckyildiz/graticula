@@ -3004,6 +3004,11 @@
     if (named.has("searchTool")) wanted.push(["Search", searchPanel]);
     if (raw.showMeasureTool === true) wanted.push(["Measure", measurePanel]);
     if (raw.showLocate === true && navigator.geolocation) wanted.push(["My location", null]);
+    // A tool the page holding the map draws (an experience's Select, ADR-361 §5.35 step 91).
+    for (const tool of (raw.mapTools || []).filter(x => x && x.type === "pageTool")) {
+      const draw = state.pageTools && state.pageTools[tool.tool];
+      if (typeof draw === "function") wanted.push([tool.name || tool.tool, (c, panel) => draw(c, panel)]);
+    }
     if (!wanted.length) return;
     const bar = document.createElement("div");
     bar.className = "dbMapTools";

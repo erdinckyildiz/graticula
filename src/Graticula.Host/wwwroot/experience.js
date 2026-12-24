@@ -1172,9 +1172,11 @@
       if (ctx) viewsNow.set(id, { ctx });
       // The author's own initial view (step 90 gave it its rotation, and the builder a way to set it).
       const ims = c.isUseCustomMapState ? c.initialMapState : null;
-      if (!ims || !ims.extent) return;
-      await Dash.fitMap(id, ims.extent);
-      if (ctx && Number.isFinite(Number(ims.rotation)) && Number(ims.rotation)) ctx.map.getView().setRotation(-Number(ims.rotation) * Math.PI / 180);
+      if (ims && ims.extent) {
+        await Dash.fitMap(id, ims.extent);
+        if (ctx && Number.isFinite(Number(ims.rotation)) && Number(ims.rotation)) ctx.map.getView().setRotation(-Number(ims.rotation) * Math.PI / 180);
+      }
+      if (ctx) mapOwnTools(id, c, ctx, frame);
     });
     return frame;
   }
@@ -1353,6 +1355,281 @@
     viewsNow.set(id, { view });
   }
 
+  /** A number of metres as a scale bar's label: a round length that fits, in metres or kilometres. */
+  function scaleLength(metresPerPixel, most = 100) {
+    const most_m = metresPerPixel * most;
+    if (!(most_m > 0)) return null;
+    const p = Math.pow(10, Math.floor(Math.log10(most_m)));
+    const n = [5, 2, 1].map(k => k * p).find(v => v <= most_m) || p;
+    const lang = document.documentElement.lang || undefined;
+    return { px: n / metresPerPixel, text: n >= 1000 ? t("{0} km", (n / 1000).toLocaleString(lang)) : t("{0} m", n.toLocaleString(lang)) };
+  }
+
+  /**
+   * The Map widget's own tools on a web map (step 91), those its `toolConfig` turns on beyond zoom, search, layers,
+   * basemap, legend, measure, my location and select, which the dashboard runtime draws: Home, back to where the map
+   * opened; Compass, which shows north and turns the map back to it; Extent navigate, the views before and after;
+   * Fullscreen; a scale bar; an overview map.
+   */
+  function mapOwnTools(id, c, ctx, frame) {
+    const tools = c.toolConfig || {};
+    const map = ctx.map, view = map.getView(), target = map.getTargetElement();
+    if (!target || target.querySelector(".xbMapOwn")) return;
+    const group = document.createElement("div");
+    group.className = "xbMapOwn ol-unselectable ol-control";
+    const zoom = target.querySelector(".ol-zoom");
+    if (zoom) group.classList.add("xbUnderZoom");
+    const button = (cls, label, svg, act) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = cls; b.title = label; b.setAttribute("aria-label", label);
+      b.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg>`;
+      b.addEventListener("click", act);
+      group.append(b);
+      return b;
+    };
+    const says = document.createElement("p");
+    says.className = "xbSr";
+    says.setAttribute("role", "status");
+    target.append(says);
+    const home = { center: view.getCenter(), resolution: view.getResolution(), rotation: view.getRotation() };
+    const calm = calmReader() ? 0 : 400;
+    if (tools.canHome) button("xbMapHome", t("Default map view"), '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>', () => {
+      view.animate({ ...home, duration: calm });
+      says.textContent = t("The map is back where it opened.");
+    });
+    if (tools.canCompass) {
+      const b = button("xbMapCompass", t("Reset map to north"), '<path d="M12 2l4 10h-8z" fill="currentColor"/><path d="M12 22l-4-10h8z"/>', () => {
+        view.animate({ rotation: 0, duration: calm });
+        says.textContent = t("North is up.");
+      });
+      const turn = () => { b.firstElementChild.style.transform = `rotate(${view.getRotation()}rad)`; };
+      view.on("change:rotation", turn); turn();
+    }
+    if (tools.canExtentNavigate) {
+      // Each view the map settles at, kept as the reader moves it; Previous and Next walk them.
+      const seen = [{ center: view.getCenter(), resolution: view.getResolution(), rotation: view.getRotation() }];
+      let at = 0, walking = false;
+      const prev = button("xbMapPrev", t("Previous view"), '<path d="M15 5l-7 7 7 7"/>', () => go(-1));
+      const next = button("xbMapNext", t("Next view"), '<path d="M9 5l7 7-7 7"/>', () => go(1));
+      const mark = () => { prev.disabled = at <= 0; next.disabled = at >= seen.length - 1; };
+      const go = step => {
+        const i = at + step;
+        if (i < 0 || i >= seen.length) return;
+        at = i; walking = true;
+        view.animate({ ...seen[i], duration: calm }, () => { walking = false; });
+        mark();
+        says.textContent = t("View {0} of {1}.", i + 1, seen.length);
+      };
+      map.on("moveend", () => {
+        if (walking) return;
+        const now = { center: view.getCenter(), resolution: view.getResolution(), rotation: view.getRotation() };
+        const last = seen[at];
+        if (last && last.resolution === now.resolution && last.rotation === now.rotation && last.center[0] === now.center[0] && last.center[1] === now.center[1]) return;
+        seen.splice(at + 1);
+        seen.push(now);
+        if (seen.length > 50) seen.shift();
+        at = seen.length - 1;
+        mark();
+      });
+      mark();
+    }
+    if (tools.canFullScreen && document.fullscreenEnabled) {
+      const b = button("xbMapFull", t("Full screen"), '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', () => {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else frame.requestFullscreen().catch(() => {});
+      });
+      b.setAttribute("aria-pressed", "false");
+      document.addEventListener("fullscreenchange", () => {
+        const on = document.fullscreenElement === frame;
+        b.setAttribute("aria-pressed", String(on));
+        setTimeout(() => map.updateSize(), 50);
+      });
+    }
+    if (group.children.length) {
+      (target.querySelector(".ol-overlaycontainer-stopevent") || target).append(group);
+      // Under the zoom buttons, however tall a touch screen makes them.
+      const under = () => { if (zoom && zoom.isConnected) group.style.top = `${zoom.offsetTop + zoom.offsetHeight + 4}px`; };
+      under(); requestAnimationFrame(under);
+      window.matchMedia("(pointer:coarse)").addEventListener("change", under);
+    }
+    if (tools.canScaleBar) {
+      const lang = document.documentElement.lang;
+      map.addControl(new ol.control.ScaleLine({ units: lang === "en-US" ? "us" : "metric", className: "xbScaleLine ol-scale-line" }));
+    }
+    if (tools.canOverviewMap) {
+      const over = new ol.control.OverviewMap({ className: ["ol-overviewmap", "xbOverview"].join(" "), collapsed: true, tipLabel: t("Overview map"),
+        layers: [new ol.layer.Tile({ source: new ol.source.XYZ({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", maxZoom: 19 }) })] });
+      map.addControl(over);
+      const b = target.querySelector(".xbOverview button");
+      if (b) b.setAttribute("aria-label", t("Overview map"));
+    }
+  }
+
+  /**
+   * The Map widget's own tools on a web scene (step 91), as Portal's on a scene: zoom, the pan and rotate toggle
+   * (Navigation) and the compass where the widget turns them on; Home, My location and Fullscreen; Search, Layers,
+   * Basemap, Measure, Select and an overview map, each behind a button that opens it; Previous and Next view; and a
+   * scale bar, measured on the ground at the middle of the view, which the SDK's own does not do on a scene.
+   */
+  async function sceneOwnTools(id, c, view, frame) {
+    const tools = c.toolConfig;
+    if (!tools || typeof tools !== "object") return;
+    // Taken away one by one: SDK 5.2 fails when the list of components is set over again.
+    for (const [name, on] of [["zoom", tools.canZoom !== false], ["navigation-toggle", !!tools.canNavigation], ["compass", !!tools.canCompass]]) if (!on) view.ui.remove(name);
+    const [Home, Locate, Fullscreen, Expand] = await sceneRequire(["esri/widgets/Home", "esri/widgets/Locate", "esri/widgets/Fullscreen", "esri/widgets/Expand"]);
+    if (tools.canHome) view.ui.add(new Home({ view, container: document.createElement("div") }), "top-left");
+    if (tools.canLocate && navigator.geolocation) view.ui.add(new Locate({ view, container: document.createElement("div") }), "top-left");
+    if (tools.canFullScreen && document.fullscreenEnabled) view.ui.add(new Fullscreen({ view, element: frame, container: document.createElement("div") }), "top-right");
+    const expand = async (module, label, icon, make) => {
+      const holder = document.createElement("div");
+      holder.className = "xbSceneTool";
+      const ex = new Expand({ view, container: document.createElement("div"), content: holder, expandTooltip: label, collapseTooltip: label, ...(icon ? { expandIcon: icon } : {}), group: `xbScene-${id}` });
+      view.ui.add(ex, "top-right");
+      let made = false;
+      ex.watch("expanded", async open => { if (open && !made) { made = true; await make(holder); } });
+      return ex;
+    };
+    const sdk = async (module, holder) => { const [Widget] = await sceneRequire([module]); new Widget({ view, container: holder }); };
+    if (tools.canSearch) await expand("search", t("Search"), "search", h2 => sdk("esri/widgets/Search", h2));
+    if (tools.canLayers || tools.canMapLayers) await expand("layers", t("Layers"), "layers", h2 => sdk("esri/widgets/LayerList", h2));
+    if (tools.canBaseMap) await expand("basemap", t("Basemap"), "basemap", h2 => sdk("esri/widgets/BasemapGallery", h2));
+    if (tools.canLegend) await expand("legend", t("Legend"), "legend", h2 => sdk("esri/widgets/Legend", h2));
+    if (tools.canMeasure) await expand("measure", t("Measure"), "measure", h2 => sceneMeasure(view, h2));
+    if (tools.canSelect) await expand("select", t("Select"), "cursor-marquee", h2 => sceneSelect(view, h2));
+    if (tools.canOverviewMap) await expand("overview", t("Overview map"), "zoom-to-object", h2 => sceneOverview(view, h2));
+    if (tools.canExtentNavigate) sceneExtentNav(view);
+    if (tools.canScaleBar) sceneScaleBar(view);
+  }
+
+  /** Distance and area in 3D, behind its buttons (the Measurement widget's panel, as on a scene's Measurement). */
+  async function sceneMeasure(view, own) {
+    const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
+    own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="">${h(t("Clear"))}</button></div><p class="xbHint">${h(t("Click on the scene to place the points."))}</p><div></div>`;
+    const tool = new Measurement({ view, container: own.lastElementChild });
+    for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
+      const on = !!b.dataset.tool && b.getAttribute("aria-pressed") !== "true";
+      if (on) tool.activeTool = b.dataset.tool; else tool.clear();
+      for (const o of own.querySelectorAll("[aria-pressed]")) o.setAttribute("aria-pressed", String(on && o === b));
+    });
+  }
+
+  /**
+   * Select on a scene (step 91): a rectangle, a polygon or a circle drawn on the ground, or what the view holds,
+   * selects the features of every feature layer of the scene inside it or touching it, each layer asked by its
+   * service; they are highlighted, and how many is said.
+   */
+  async function sceneSelect(view, own) {
+    const [SketchViewModel, GraphicsLayer] = await sceneRequire(["esri/widgets/Sketch/SketchViewModel", "esri/layers/GraphicsLayer"]);
+    const shapes = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
+    view.map.add(shapes);
+    const sk = new SketchViewModel({ view, layer: shapes, defaultCreateOptions: { mode: "click" } });
+    const TOOLS = { rectangle: t("Select by rectangle"), polygon: t("Select by polygon"), circle: t("Select by circle"), polyline: t("Select by line"), point: t("Select by point") };
+    own.innerHTML = `<div class="xbSelectTools" role="group" aria-label="${h(t("Draw to select"))}">${Object.entries(TOOLS).map(([k, v]) => `<button type="button" data-tool="${k}" aria-pressed="false">${h(v)}</button>`).join("")}
+      <button type="button" data-view>${h(t("Select what is in view"))}</button><button type="button" data-clear disabled>${h(t("Clear selection"))}</button></div><p class="xbSelectSays" role="status"></p>`;
+    const says = own.querySelector(".xbSelectSays"), clear = own.querySelector("[data-clear]");
+    let lit = [];
+    const unlight = () => { for (const x of lit) x.remove(); lit = []; };
+    const select = async geometry => {
+      unlight();
+      let total = 0;
+      for (const layer of view.map.allLayers.toArray().filter(l => l.type === "feature" && l.visible)) {
+        try {
+          // A point selects what is drawn under it: six pixels around it, as a click finds a feature.
+          const near = geometry.type === "point" ? { distance: Math.max(1, (view.extent ? view.extent.width / view.width : 1) * 6), units: "meters" } : {};
+          const ids = await layer.queryObjectIds({ geometry, ...near, spatialRelationship: "intersects", where: layer.definitionExpression || "1=1" });
+          if (!ids || !ids.length) continue;
+          total += ids.length;
+          const lv = await view.whenLayerView(layer);
+          lit.push(lv.highlight(ids));
+        } catch { /* a layer that cannot be asked keeps nothing selected */ }
+      }
+      clear.disabled = !total;
+      says.textContent = total === 0 ? t("Nothing is selected.") : total === 1 ? t("One feature selected.") : t("{0} features selected.", total.toLocaleString(document.documentElement.lang || undefined));
+    };
+    sk.on("create", e => {
+      if (e.state !== "complete") return;
+      shapes.removeAll();
+      for (const b of own.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
+      select(e.graphic.geometry);
+    });
+    for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      sk.cancel();
+      for (const o of own.querySelectorAll("[data-tool]")) o.setAttribute("aria-pressed", String(on && o === b));
+      if (on) { sk.create(b.dataset.tool); says.textContent = t("Click on the scene to place the points."); }
+    });
+    own.querySelector("[data-view]").addEventListener("click", () => select(view.extent));
+    clear.addEventListener("click", () => { sk.cancel(); shapes.removeAll(); unlight(); clear.disabled = true; says.textContent = t("Nothing is selected."); });
+  }
+
+  /** An overview of a scene: a small 2D map of its basemap with the ground the scene shows drawn on it. */
+  async function sceneOverview(view, own) {
+    const [Map, MapView, Graphic] = await sceneRequire(["esri/Map", "esri/views/MapView", "esri/Graphic"]);
+    own.innerHTML = `<div class="xbSceneOverview" role="img" aria-label="${h(t("Overview map"))}"></div>`;
+    const ov = new MapView({ container: own.firstElementChild, map: new Map({ basemap: view.map.basemap ? view.map.basemap.clone() : undefined }), constraints: { rotationEnabled: false }, ui: { components: [] } });
+    ov.when(() => {
+      const box = new Graphic({ symbol: { type: "simple-fill", color: [0, 0, 0, 0.1], outline: { color: [200, 30, 30, 1], width: 2 } } });
+      ov.graphics.add(box);
+      const follow = () => { if (!view.extent) return; box.geometry = view.extent; ov.goTo({ center: view.extent.center, scale: view.scale * 8 }, { animate: false }).catch(() => {}); };
+      view.watch("stationary", still => { if (still) follow(); });
+      follow();
+    });
+  }
+
+  /** Previous and next view of a scene: each camera it settles at, as the 2D map keeps its views. */
+  function sceneExtentNav(view) {
+    const holder = document.createElement("div");
+    holder.className = "xbSceneNav esri-widget";
+    holder.setAttribute("role", "group");
+    holder.setAttribute("aria-label", t("Views"));
+    holder.innerHTML = `<button type="button" class="esri-widget--button" data-step="-1" aria-label="${h(t("Previous view"))}" title="${h(t("Previous view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="esri-widget--button" data-step="1" aria-label="${h(t("Next view"))}" title="${h(t("Next view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>`;
+    view.ui.add(holder, "top-left");
+    const seen = [view.camera.clone()];
+    let at = 0, walking = false;
+    const [prev, next] = holder.querySelectorAll("button");
+    const mark = () => { prev.disabled = at <= 0; next.disabled = at >= seen.length - 1; };
+    view.watch("stationary", still => {
+      if (!still || walking) return;
+      const cam = view.camera;
+      if (seen[at] && seen[at].equals && seen[at].equals(cam)) return;
+      seen.splice(at + 1); seen.push(cam.clone());
+      if (seen.length > 50) seen.shift();
+      at = seen.length - 1; mark();
+    });
+    for (const b of [prev, next]) b.addEventListener("click", () => {
+      const i = at + Number(b.dataset.step);
+      if (i < 0 || i >= seen.length) return;
+      at = i; walking = true; mark();
+      view.goTo(seen[i], { animate: !calmReader() }).catch(() => {}).finally(() => { walking = false; });
+    });
+    mark();
+  }
+
+  /** A scale bar on a scene: the ground's metres across a hundred pixels at the middle of the view, once it settles. */
+  function sceneScaleBar(view) {
+    const bar = document.createElement("div");
+    bar.className = "xbSceneScale esri-widget";
+    bar.innerHTML = `<span class="xbSceneScaleLine"></span><span class="xbSceneScaleText"></span>`;
+    view.ui.add(bar, "bottom-left");
+    const line = bar.firstElementChild, text = bar.lastElementChild;
+    const show = () => {
+      const w = view.width, hgt = view.height;
+      const a = view.toMap({ x: w / 2 - 50, y: hgt / 2 }), b = view.toMap({ x: w / 2 + 50, y: hgt / 2 });
+      if (!a || !b) { bar.hidden = true; return; }
+      const R = 6371008.8, rad = Math.PI / 180;
+      const dLat = (b.latitude - a.latitude) * rad, dLon = (b.longitude - a.longitude) * rad;
+      const q = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
+      const m = 2 * R * Math.asin(Math.min(1, Math.sqrt(q)));
+      const s = scaleLength(m / 100);
+      if (!s) { bar.hidden = true; return; }
+      bar.hidden = false;
+      line.style.width = `${Math.round(s.px)}px`;
+      text.textContent = s.text;
+    };
+    view.watch("stationary", still => { if (still) show(); });
+    show();
+  }
+
   function drawScene(id, widget, frame, itemId) {
     const c = widget.config || {};
     const tools = c.toolConfig || {};
@@ -1382,9 +1659,10 @@
       // The view's own zoom, pan/rotate toggle and compass, as Portal's Map widget gives a scene; only the attribution
       // when the widget turns zooming off. Set once the view is made: SDK 5.2 failed on a `ui` given to its constructor.
       const view = new SceneView({ container: host, map: scene, popupEnabled: c.disablePopUp !== true });
-      if (tools.canZoom === false) view.ui.components = ["attribution"];
+      if (tools.canZoom === false) for (const name of ["zoom", "navigation-toggle", "compass"]) view.ui.remove(name);
       await view.when();
       await sceneStart(id, c, view);
+      await sceneOwnTools(id, c, view, frame);
       says.textContent = "";
       says.hidden = true;
       return view;
@@ -2300,6 +2578,14 @@
     li.appendChild(button);
   }
 
+  // Select in the map's tool bar (step 91): the Select widget's own panel, following that map.
+  if (Dash && Dash.state) Dash.state.pageTools = { ...(Dash.state.pageTools || {}), select: (ctx, panel) => {
+    const mapId = ctx.widget && ctx.widget.raw ? ctx.widget.raw.id : null;
+    if (!mapId) return;
+    DRAW["common/select"]({ id: `${mapId}-select`, uri: "widgets/common/select/", label: t("Select"), useMapWidgetIds: [mapId],
+      // Portal's map Select offers every shape: rectangle, lasso, circle, line and point.
+      config: { interactiveTools: { tools: X.SELECT_TOOLS ? [...X.SELECT_TOOLS] : ["rectangle", "polygon", "circle", "polyline", "point"] } } }, panel);
+  } };
   // The map's pop-up asks this page for its Actions button (dashboard.js `popupActions`).
   if (Dash && Dash.state) Dash.state.popupActions = (ctx, f, held) => mapPopupActions(ctx, f, held);
 
