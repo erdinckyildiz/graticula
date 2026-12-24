@@ -2637,6 +2637,12 @@ read in §4, and grows as each widget is built.
     tested, and recorded as D-657, closed. Round 91 reviews the fixes to
     this round's majors only: B1, A5 and A6; A1 and A4 were measured and judged rather than changed.
 
+    **ux round 91, 2026-12-24 — round 90's three majors, re-measured by one reviewer in en, tr and ar.** All three
+    fixed, and no new critical or major finding on those screens: the cell around a missing layout is 35 pixels at
+    390 (B1); a print's status is wholly Turkish or Arabic (A5); *Images per page* shows 200 after 999 and 1 after 0,
+    valid, with the announcement translated (A6). The builder was measured offline, with no request but GET. The
+    ux rounds of steps 86 to 98 are closed.
+
     **Step 97, built 2026-12-24 — the explorer's image type filter and list settings; the builder offers both
     imagery widgets.** Counted: of the corpus's three Image Collection Explorers, all three have list settings on and
     one has the image type filter. ArcGIS's help describes the filter as one choice, *Include overviews*, and list
