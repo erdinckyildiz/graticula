@@ -3200,40 +3200,60 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
-- INFERRED (hhhhhhh) (§5.35 step 70: where a screen group's four trigger lines are).
-- INFERRED (iiiiiii) (§5.35 step 70: a screen group's panel arrival, stretch, space and sides).
-- INFERRED (jjjjjjj) (§5.35 step 75: Add Data's export to an item makes a GeoJSON item).
-- INFERRED (kkkkkkk) (§5.35 step 76: Near Me's `urlParametersEnabled` unnamed is off).
-- INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button).
+- ~~INFERRED (hhhhhhh) (§5.35 step 70: where a screen group's four trigger lines are)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (iiiiiii) (§5.35 step 70: a screen group's panel arrival, stretch, space and sides)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (jjjjjjj) (§5.35 step 75: Add Data's export to an item makes a GeoJSON item)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (kkkkkkk) (§5.35 step 76: Near Me's `urlParametersEnabled` unnamed is off)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
 - ~~INFERRED (mmmmmmm) (§5.35 step 78: a card's widgets one by one at 450 ms where no pace is named, each half the
   pace after the one before), (nnnnnnn) (step 79: a statistics expression in a List row shows its name, and a List's
   template widgets other than Text are not drawn in its rows) and (ooooooo) (the Esri content, products and services
   recorded as will not be done)~~ **Confirmed by the owner 2026-12-24, all as written** (*"onayla"*), in answer to the
   morning report, which listed each of the three by letter and what it decides.
-- INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black).
-- INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
-- INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
-- INFERRED (ddddddd) (§5.35 step 64: Near Me's text styles without the font family and the builder's defaults).
-- INFERRED (ccccccc) (§5.35 step 64: Near Me's general highlightColor is the sketch colour).
-- INFERRED (bbbbbbb) (§5.35 step 61: saving the track is Save to My content and the item's own publishing).
-- INFERRED (aaaaaaa) (§5.35 step 60: Address offered among Coordinate Conversion's notations in the builder).
-- INFERRED (zzzzzz) (§5.35 step 59: the custom texts on one line under the title).
-- INFERRED (tttttt) to (yyyyyy) (§5.35 step 58: `view` as View elevation profile, Directions on one record and a
+- ~~INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (ddddddd) (§5.35 step 64: Near Me's text styles without the font family and the builder's defaults)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (ccccccc) (§5.35 step 64: Near Me's general highlightColor is the sketch colour)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (bbbbbbb) (§5.35 step 61: saving the track is Save to My content and the item's own publishing)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (aaaaaaa) (§5.35 step 60: Address offered among Coordinate Conversion's notations in the builder)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (zzzzzz) (§5.35 step 59: the custom texts on one line under the title)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (tttttt) to (yyyyyy) (§5.35 step 58: `view` as View elevation profile, Directions on one record and a
   route on several, Edit on several without batch editing, the analysis input's condition, `showAllDataCount` off
-  when absent, the targets' actions on every source).
-- INFERRED (rrrrrr) and (ssssss) (§5.35 step 55: the grid in the map's units and spacing with the zoom, the two
-  guides).
-- INFERRED (oooooo) to (qqqqqq) (§5.35 step 54: the reader's drawings always snapped to, no labels on a freehand
-  shape, turning and sizing by buttons).
-- INFERRED (kkkkkk) to (nnnnnn) (§5.35 step 53: the advanced tools' switches, where a paste goes, a split piece's
-  attributes, the feature a merge keeps).
-- INFERRED (ffffff) to (jjjjjj) (§5.35 step 52: `liveDataEditing` as runtime data editing, the reshape mode, a selected
-  record listed rather than opened, a related record deleted, a batch form requiring nothing).
-- INFERRED (aaaaaa) to (eeeeee) (§5.35 step 51: run-time layers in a Select with no map, an output empty until its
-  producer runs, what an output holds, a Select with no map ignoring other filters, a Filter reaching an output).
-- INFERRED (ttttt) to (zzzzz) (§5.35 step 50: the ceiling of 10,000 records, a pop-up for a layer not on the map,
+  when absent, the targets' actions on every source)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (rrrrrr) and (ssssss) (§5.35 step 55: the grid in the map's units and spacing with the zoom, the two
+  guides)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (oooooo) to (qqqqqq) (§5.35 step 54: the reader's drawings always snapped to, no labels on a freehand
+  shape, turning and sizing by buttons)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (kkkkkk) to (nnnnnn) (§5.35 step 53: the advanced tools' switches, where a paste goes, a split piece's
+  attributes, the feature a merge keeps)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (ffffff) to (jjjjjj) (§5.35 step 52: `liveDataEditing` as runtime data editing, the reshape mode, a selected
+  record listed rather than opened, a related record deleted, a batch form requiring nothing)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (aaaaaa) to (eeeeee) (§5.35 step 51: run-time layers in a Select with no map, an output empty until its
+  producer runs, what an output holds, a Select with no map ignoring other filters, a Filter reaching an output)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
+- ~~INFERRED (ttttt) to (zzzzz) (§5.35 step 50: the ceiling of 10,000 records, a pop-up for a layer not on the map,
   Set filter on a map layer, a sheet sent again, `locate` as Set location, saving to My content, and the symbol of
-  records shown), for the owner's confirmation.
+  records shown)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
+  forty-five, each by letter and what it decides.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
