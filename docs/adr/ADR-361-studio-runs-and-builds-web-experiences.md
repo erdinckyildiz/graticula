@@ -2121,6 +2121,38 @@ read in §4, and grows as each widget is built.
     grey open and near-black text, which read at well over 4.5:1; Esri's documentation gives no default to copy.
     Check `exb_acc69_check.py`, en, tr and ar.
 
+    **Step 70, built 2026-12-24 — a scrolling page's screen groups.** The corpus has 142 screen groups in 68
+    experiences, placed on `FLOW` layouts by 196 `SCREEN_GROUP` elements, over 334 screens. Each screen has a main
+    stage, always a `FIXED` layout, and — all but 48 — a panel, a `COLUMN` layout. A group is now drawn as one
+    element across the page: its stage held on the screen while the panels scroll past it, the stage showing the
+    screen whose panel last crossed the trigger line (`triggerType`), and changing as `transitionType` says — fading
+    (91), covering (45) or pushing (6) —, at once for a reader who asked for less motion. A panel lies over the stage
+    (`overlay`, 190) or beside it, the stage then taking the rest of the width; it sits at its side (`left` 110,
+    `right` 94, `center` 82) at its width and `offset`, with its padding, space, colours and picture, and the stage
+    with its own. A screen with no panel is given a screen's height of scrolling, so that its stage is seen. The
+    stages not shown are inert, so that neither the keyboard nor a screen reader reaches what cannot be seen; the
+    group is a region named by its label. In the builder each screen is drawn as its own block, its panel over or
+    beside its stage, so that every widget in it can be chosen. Four corpus experiences with groups were opened on
+    the fixture: each drew its groups, one stage shown in each, with no page error. **INFERRED (hhhhhhh):** the
+    trigger line is at the top of the screen for `TOP`, a quarter down for `UPPER`, three quarters for `LOWER` and the
+    bottom for `BOTTOM`, and half way where it is missing; Esri's documentation names the four without placing
+    them. **INFERRED (iiiiiii):** a `FADE` panel fades in as it comes into sight, a `PUSH` one scrolls in as it is;
+    `stretchPanel` makes a panel at least a screen tall; a percentage `verticalSpace` is a share of the screen's
+    height; `left` and `right` are the screen's left and right in either reading direction, as they are named.
+    **Not done:** ~~the builder does not yet change a group or a screen's settings, nor add or remove a screen; it
+    draws and chooses what is there~~ *(settings, order and removal built 2026-12-24, step 71)*; adding a screen.
+    Check `exb_sg70_check.py`, en, tr and ar, and with less motion.
+
+    **Step 71, built 2026-12-24 — a screen group in the builder.** A button over each group chooses it; its
+    settings give its name, how its stage changes, where a panel changes it, how a panel arrives, the space between
+    panels as a percentage of the screen's height — refused past 0 to 100, the last value kept and said — and
+    whether each panel is at least a screen tall; and for each screen its name, its panel's side and width and
+    whether it lies over the stage, moving it earlier or later, and removing it with its layouts and the widgets in
+    them, which Undo brings back. A group keeps one screen at least. The canvas shows each change at once. **Not
+    done:** adding a screen. A new screen's stage and panel are empty layouts, and the builder puts a widget only on
+    the page, a view, a window or what a widget holds; a screen is none of these, so a screen added now could not
+    be filled. It waits for a screen to be edited on its own, as a view is. Check `exb_sg70_check.py`.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2162,7 +2194,7 @@ read in §4, and grows as each widget is built.
     `floatingArea` 1 to 9 is read across and down from the top left, and `offsetX` and `offsetY` move it inward
     from the edges it is held to. None of the four is in Esri's documentation or measured against a rendered page;
     each is a reading of the stored values, to be checked when a FLOW page is opened beside its ArcGIS original. **Not done:**
-    screen groups, ~~an accordion header's own expand and collapse icons, and the header colours chosen in the
+    ~~screen groups~~ *(drawn 2026-12-24, step 70)*, ~~an accordion header's own expand and collapse icons, and the header colours chosen in the
     builder~~ *(built 2026-12-24, step 69)*.
 
     **Step 46, built 2026-12-23 — a card's look.** The corpus has 12,051 cards. Their look was drawn from a border,
@@ -2907,6 +2939,8 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (hhhhhhh) (§5.35 step 70: where a screen group's four trigger lines are).
+- INFERRED (iiiiiii) (§5.35 step 70: a screen group's panel arrival, stretch, space and sides).
 - INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black).
 - INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
 - INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).

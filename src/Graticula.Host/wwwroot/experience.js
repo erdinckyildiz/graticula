@@ -214,7 +214,7 @@
    * A FLOW layout (ADR-361 §5.35 step 45), the page of 4,493 scrolling pages: its elements one under another in
    * their order, `gutter` pixels apart, each as wide and as tall as its setting says; a floating one stays in its
    * area of the screen as the page scrolls; one with a scroll-in effect arrives as it comes into sight, for a reader
-   * who has not asked for less motion. A screen group is not drawn yet.
+   * who has not asked for less motion. A screen group is drawn as one element across the page (step 70).
    */
   function drawFlow(layout, host) {
     const st = isObj(layout.setting) ? layout.setting : {};
@@ -225,6 +225,15 @@
     const arriving = [];
     for (const el of X.elements(layout)) {
       const section = el.type === "SECTION" && el.sectionId ? String(el.sectionId) : null;
+      const group = el.type === "SCREEN_GROUP" && el.screenGroupId ? String(el.screenGroupId) : null;
+      if (group) {
+        const cell = document.createElement("div");
+        cell.className = "xbCell xbFlowItem xbScreenCell";
+        cell.dataset.key = el.key;
+        cell.appendChild(drawScreenGroup(group));
+        host.appendChild(cell);
+        continue;
+      }
       if (!el.widgetId && !section) continue;
       const cell = document.createElement("div");
       cell.className = "xbCell xbFlowItem";
@@ -250,6 +259,147 @@
       for (const c of arriving) seen.observe(c);
     } else for (const c of arriving) c.classList.add("seen");
     return host;
+  }
+
+  /** The element a page scrolls in: the nearest one above `el` whose content scrolls, or null where the window does. */
+  function scrollerOf(el) {
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if (o === "auto" || o === "scroll") return p;
+    }
+    return null;
+  }
+
+  /**
+   * A screen group (ADR-361 §5.35 step 70): a main stage held on the screen while the panels scroll past it; the
+   * stage shows the screen whose panel last crossed the trigger line, changing by fading, covering or pushing — at
+   * once for a reader who asked for less motion. The stages not shown are inert, so that neither the keyboard nor a
+   * screen reader finds what cannot be seen. In the builder each screen is drawn as its own block, its panel over or
+   * beside its stage, so that every widget in it can be chosen.
+   */
+  function drawScreenGroup(gid) {
+    const m = state.model;
+    const look = X.screenGroupLook(m.screenGroups[gid]);
+    const box = document.createElement("section");
+    box.classList.add("xbScreens", "xbMain-" + look.main);
+    box.dataset.screenGroup = gid;
+    box.setAttribute("aria-label", D.stripTags(look.label) || t("Screen group"));
+    const screens = look.screens.map(id => [id, m.screens[id]]).filter(([, s]) => isObj(s));
+    if (!screens.length) { box.innerHTML = `<p class="xbBox">${h(t("This screen group has no screen yet."))}</p>`; return box; }
+    const space = look.space.px !== undefined ? `${look.space.px}px` : `calc(var(--xb-stage-h) * ${look.space.share})`;
+    const layoutOf = map => X.layoutFor(map, state.size, m.mainSize);
+    const mainOf = (s, sid) => {
+      const mb = isObj(s.main) ? s.main : {};
+      const main = document.createElement("div");
+      main.className = "xbStageMain";
+      main.dataset.screen = sid;
+      viewLookOn(main, X.screenLook(mb));
+      main.appendChild(drawLayout(layoutOf(mb.layout), document.createElement("div")));
+      return main;
+    };
+    const paneOf = p => {
+      const pane = document.createElement("div");
+      pane.classList.add("xbScreenPanel", "side-" + p.side);
+      styleOf(pane, { width: p.size, padding: p.padding });
+      if (p.side === "left") { pane.style.marginLeft = p.offset; pane.style.marginRight = "auto"; }
+      else if (p.side === "right") { pane.style.marginLeft = "auto"; pane.style.marginRight = p.offset; }
+      if (look.stretch) pane.style.minHeight = "var(--xb-stage-h)";
+      viewLookOn(pane, p.look);
+      const inner = drawLayout(layoutOf(p.layout), document.createElement("div"));
+      if (p.gap) inner.style.gap = p.gap;
+      pane.appendChild(inner);
+      return pane;
+    };
+    // Beside the stage rather than over it, the panel's side of the stage is left to the panel.
+    const beside = (main, p) => { if (p && !p.overlay && p.side !== "center") main.style[p.side] = `calc(${p.size} + ${p.offset})`; };
+    const fit = () => {
+      const sc = scrollerOf(box);
+      const tall = sc ? sc.clientHeight : window.innerHeight;
+      box.style.setProperty("--xb-stage-h", `${Math.max(200, tall)}px`);
+    };
+    if (state.designing) {
+      box.classList.add("flat");
+      screens.forEach(([sid, s], i) => {
+        const p = X.screenPanel(s);
+        const one = document.createElement("div");
+        one.className = "xbScreenFlat";
+        if (i) one.style.marginBlockStart = space;
+        one.setAttribute("aria-label", t("Screen {0}: {1}", i + 1, D.stripTags(s.label || "") || sid));
+        one.setAttribute("role", "group");
+        const main = mainOf(s, sid);
+        beside(main, p);
+        one.appendChild(main);
+        if (p) one.appendChild(paneOf(p));
+        box.appendChild(one);
+      });
+      requestAnimationFrame(fit);
+      return box;
+    }
+    const stage = document.createElement("div");
+    stage.className = "xbStage";
+    const panels = document.createElement("div");
+    panels.className = "xbPanels";
+    panels.style.paddingBlockEnd = `calc(var(--xb-stage-h) * ${1 - look.trigger})`;
+    const mains = [], slots = [], arriving = [];
+    screens.forEach(([sid, s], i) => {
+      const p = X.screenPanel(s);
+      const main = mainOf(s, sid);
+      beside(main, p);
+      main.inert = true;
+      stage.appendChild(main);
+      mains.push(main);
+      const slot = document.createElement("div");
+      slot.className = "xbScreenSlot";
+      slot.dataset.screen = sid;
+      if (i) slot.style.marginBlockStart = space;
+      if (p) {
+        const pane = paneOf(p);
+        if (look.panel === "fade" && !calmReader()) { pane.classList.add("xbScrollIn", "xbIn-fade"); arriving.push(pane); }
+        slot.appendChild(pane);
+      } else slot.classList.add("bare");
+      panels.appendChild(slot);
+      slots.push(slot);
+    });
+    box.append(stage, panels);
+    let at = -1;
+    const show = i => {
+      if (i === at) return;
+      const back = i < at;
+      mains.forEach((el, j) => {
+        el.classList.toggle("on", j === i);
+        el.classList.toggle("before", j < i);
+        el.classList.toggle("leaving", back && j === at);
+        el.inert = j !== i;
+      });
+      at = i;
+      box.dataset.shown = screens[i][0];
+      if (back) setTimeout(() => { for (const el of mains) if (!el.classList.contains("on")) el.classList.remove("leaving"); }, 600);
+    };
+    let queued = false, joined = false;
+    const pick = () => {
+      queued = false;
+      if (!box.isConnected) { if (joined) { removeEventListener("scroll", later, true); removeEventListener("resize", resized); } return; }
+      joined = true;
+      const sc = scrollerOf(box);
+      const top = sc ? sc.getBoundingClientRect().top : 0;
+      const line = top + box.style.getPropertyValue("--xb-stage-h").replace("px", "") * look.trigger;
+      let i = 0;
+      slots.forEach((s, j) => { if (s.getBoundingClientRect().top <= line + 1) i = j; });
+      show(i);
+    };
+    const later = () => { if (!queued) { queued = true; requestAnimationFrame(pick); } };
+    const resized = () => { fit(); later(); };
+    addEventListener("scroll", later, { capture: true, passive: true });
+    addEventListener("resize", resized);
+    show(0);
+    requestAnimationFrame(() => { fit(); pick(); });
+    if (arriving.length && typeof window.IntersectionObserver === "function") {
+      const seen = new IntersectionObserver(entries => {
+        for (const e of entries) if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); }
+      }, { threshold: 0, rootMargin: ["0px", "0px", "-10%", "0px"].join(" ") });
+      for (const c of arriving) seen.observe(c);
+    } else for (const c of arriving) c.classList.add("seen");
+    return box;
   }
 
   /**

@@ -2347,3 +2347,19 @@ test("a Widget Controller's own look (§5.35 step 67)", () => {
   assert.equal(X.controllerLook({ advanced: false, card: { variant: { default: { bg: "#000" } } } }).variant.item.default, "", "its variant only where advanced is on");
   assert.equal(X.controllerLook(null).size, 36);
 });
+
+test("a scrolling page's screen group (§5.35 step 70)", () => {
+  const g = X.screenGroupLook({ screens: ["s1", 3, "s2"], label: "Story", triggerType: "UPPER", transitionType: "COVER", panelTransitionType: "FADE", stretchPanel: true, verticalSpace: "20%" });
+  assert.deepEqual([g.screens, g.label, g.trigger, g.main, g.panel, g.stretch, g.space], [["s1", "s2"], "Story", 0.25, "cover", "fade", true, { share: 0.2 }]);
+  const d = X.screenGroupLook({ triggerType: "x", transitionType: "SLIDE", verticalSpace: "0" });
+  assert.deepEqual([d.trigger, d.main, d.panel, d.stretch, d.space], [0.5, "fade", "push", false, { px: 0 }]);
+  assert.deepEqual([X.screenGroupLook({ triggerType: "TOP" }).trigger, X.screenGroupLook({ triggerType: "BOTTOM" }).trigger, X.screenGroupLook({ verticalSpace: "250%" }).space], [0, 1, { share: 1 }]);
+  const p = X.screenPanel({ panel: { side: "right", size: "20%", offset: "50px", overlay: true, layout: { LARGE: "l1" }, padding: { number: [20], unit: "px" }, gap: 10, textColor: "#fff", background: { color: "#000", fillType: "fit", image: { url: "u" } } } });
+  assert.deepEqual([p.side, p.size, p.offset, p.overlay, p.padding, p.gap], ["right", "20%", "50px", true, "20px 20px 20px 20px", "10px"]);
+  assert.deepEqual(p.look, { backgroundColor: "#000", backgroundIMage: { url: "u" }, backgroundPosition: "fit", textColor: "#fff" });
+  const c = X.screenPanel({ panel: { side: "center", size: null, offset: "nullpx", layout: {} } });
+  assert.deepEqual([c.side, c.size, c.offset, c.overlay, c.gap], ["center", "30%", "0px", false, null]);
+  assert.equal(X.screenPanel({ main: {} }), null, "a screen with no panel");
+  assert.equal(X.screenPanel({ panel: { side: "left" } }), null, "nor one with no layout");
+  assert.equal(X.screenPanel({ panel: { side: "left", offset: "-5px", layout: {} } }).offset, "0px");
+});

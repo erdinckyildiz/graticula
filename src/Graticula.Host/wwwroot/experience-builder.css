@@ -221,6 +221,10 @@ body.xbDesigning .xbText { overflow: hidden; }
 .xbCtlOrder button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* A view is opened from its row: the arrow says so. */
 .xbTargets [data-edit-view]::after { content: " ›" / ""; }
+.xbScreenEdit { position: sticky; top: 0; z-index: 25; display: block; margin: 0 0 4px; padding: 4px 10px; font: inherit; font-size: 13px;
+  border: 1px solid var(--accent); border-radius: 4px; background: var(--white, #fff); color: var(--accent); cursor: pointer; }
+.xbScreenEdit[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.xbScreens.flat .xbScreenPanel > .xbLayout { min-height: 80px; }
 .xbChosen > .xbShield { border: 2px solid var(--accent); }
 /* Where the chosen one has no handles (a row, a column, a flow), its corners are marked. */
 .xbChosen:not(:has(> .xbHandle)) > .xbShield::before { content: ""; position: absolute; inset: -6px; pointer-events: none;

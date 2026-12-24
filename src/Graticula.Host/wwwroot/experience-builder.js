@@ -883,6 +883,18 @@
         }
       }
     }
+    // A screen group is chosen by a button over it (step 71): its screens' widgets have shields of their own.
+    for (const box of $("xbApp").querySelectorAll(".xbScreens.flat[data-screen-group]")) {
+      const gid = box.dataset.screenGroup;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "xbScreenEdit";
+      b.id = `xbScreenEdit-${gid}`;
+      b.setAttribute("aria-pressed", String(gid === chosen));
+      b.textContent = t("Screen group: {0}", D.stripTags((groupOf(gid) || {}).label || "") || gid);
+      b.addEventListener("click", () => { choose(gid); focusSettings(); });
+      box.prepend(b);
+    }
     if (!$("xbMoveHow")) {
       const how = document.createElement("p");
       how.id = "xbMoveHow";
@@ -2446,6 +2458,12 @@
     if (!panel) return;
     // A refusal about one widget is not left standing under another (ux reviews 24 D5 and 25 F25-1).
     if (refusedFor !== undefined && refusedFor !== chosen && $("xbBarSays").classList.contains("bad")) tell("");
+    const group = chosen && !raw().widgets[chosen] ? groupOf(chosen) : null;
+    if (group) {
+      panel.innerHTML = screenGroupSettings(chosen, group);
+      wireScreenGroup(chosen, group);
+      return;
+    }
     const sec = chosen && !raw().widgets[chosen] ? sectionOf(chosen) : null;
     if (sec) {
       panel.innerHTML = sectionSettings(sec);
@@ -3987,6 +4005,124 @@
     }
     // Escape in the settings goes back to the widget on the page.
     $("xbSettings").onkeydown = e => { if (e.key === "Escape" && chosen && !e.target.closest("select")) { e.preventDefault(); focusShield(chosen); } };
+  }
+
+  /** A screen group on the page, or null (step 71). */
+  const groupOf = id => (id && isObject(raw().screenGroups) && isObject(raw().screenGroups[id]) ? raw().screenGroups[id] : null);
+  const screenOf = id => (isObject(raw().screens) && isObject(raw().screens[id]) ? raw().screens[id] : null);
+
+  /**
+   * A screen group's settings (ADR-361 §5.35 step 71): its name; how its stage changes, where a panel changes it, how
+   * a panel arrives, the space between panels and whether each is a screen tall; and each screen's name, its panel's
+   * side, width and whether it lies over the stage, its place in the group and its removal.
+   */
+  function screenGroupSettings(gid, g) {
+    const look = X.screenGroupLook(g);
+    const share = look.space.share !== undefined ? Math.round(look.space.share * 100) : "";
+    let body = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(t("Screen group"))}</p>`
+      + field("xbSgLabel", "Name", `<input id="xbSgLabel" type="text" value="${h(look.label)}" translate="no">`)
+      + field("xbSgMain", "How the stage changes", `<select id="xbSgMain">${options([["FADE", t("It fades into the next")], ["COVER", t("The next slides over it")], ["PUSH", t("The next pushes it away")]], look.main.toUpperCase())}</select>`)
+      + field("xbSgTrigger", "Where a panel changes the stage", `<select id="xbSgTrigger">${options([["TOP", t("At the top of the screen")], ["UPPER", t("A quarter of the way down")], ["LOWER", t("Three quarters of the way down")], ["BOTTOM", t("At the bottom of the screen")]], g.triggerType in { TOP: 1, UPPER: 1, LOWER: 1, BOTTOM: 1 } ? g.triggerType : "LOWER")}</select>`)
+      + field("xbSgPanel", "How a panel arrives", `<select id="xbSgPanel">${options([["PUSH", t("It scrolls in")], ["FADE", t("It fades in")]], look.panel.toUpperCase())}</select>`)
+      + field("xbSgSpace", "Space between panels, in percent of the screen's height", `<input id="xbSgSpace" type="number" min="0" max="100" step="5" value="${h(share)}" placeholder="${look.space.px !== undefined ? h(String(look.space.px) + " px") : ""}">`)
+      + `<label class="xbCheck"><input id="xbSgStretch" type="checkbox"${look.stretch ? " checked" : ""}> ${h(t("Each panel at least a screen tall"))}</label>`;
+    const ids = look.screens.filter(screenOf);
+    body += `<h3>${h(t("Screens"))}</h3>`;
+    ids.forEach((sid, i) => {
+      const s = screenOf(sid), p = X.screenPanel(s);
+      const name = D.stripTags(s.label || "") || sid;
+      const pct = p && /%$/.test(p.size) ? Math.round(parseFloat(p.size)) : "";
+      body += `<fieldset class="xbGroupBox" data-screen="${h(sid)}"><legend>${h(t("Screen {0}: {1}", i + 1, name))}</legend>`
+        + field(`xbSc${i}Label`, "Name", `<input id="xbSc${i}Label" type="text" value="${h(s.label || "")}" translate="no">`)
+        + (p ? field(`xbSc${i}Side`, "Its panel", `<select id="xbSc${i}Side">${options([["left", t("On the left")], ["center", t("In the middle")], ["right", t("On the right")]], p.side)}</select>`)
+            + field(`xbSc${i}Size`, "Panel width, in percent", `<input id="xbSc${i}Size" type="number" min="10" max="100" step="5" value="${h(pct)}" placeholder="${pct === "" ? h(p.size) : ""}">`)
+            + `<label class="xbCheck"><input id="xbSc${i}Over" type="checkbox"${p.overlay ? " checked" : ""}> ${h(t("The panel lies over the stage"))}</label>`
+          : `<p class="xbHint">${h(t("This screen has no panel: its stage is shown on its own for a screen of scrolling."))}</p>`)
+        + `<div class="xbActions"><button type="button" id="xbSc${i}Up"${i === 0 ? " disabled" : ""}>${h(t("Move earlier"))}</button>`
+        + `<button type="button" id="xbSc${i}Down"${i === ids.length - 1 ? " disabled" : ""}>${h(t("Move later"))}</button>`
+        + `<button type="button" id="xbSc${i}Del" class="danger"${ids.length < 2 ? " disabled" : ""}>${h(t("Remove this screen"))}</button></div>`
+        + (ids.length < 2 && i === 0 ? `<p class="xbHint">${h(t("A screen group keeps at least one screen."))}</p>` : "")
+        + `</fieldset>`;
+    });
+    return body;
+  }
+
+  function wireScreenGroup(gid, g) {
+    let snapped = false;
+    const before = () => { if (!snapped) { snapshot(); snapped = true; } };
+    $("xbSettings").onfocusin = () => { snapped = false; };
+    const on = (id, fn, again = false) => {
+      const el = $(id);
+      if (el) el.addEventListener("change", () => {
+        before();
+        const said = fn(el);
+        changed(said === false ? "" : said || "");
+        if (again) { drawSettings(); $(id)?.focus(); }
+      });
+    };
+    const name = () => D.stripTags(g.label || "") || t("Screen group");
+    on("xbSgLabel", el => { g.label = el.value.trim() || g.id || gid; return t("The screen group is called “{0}”. Not saved yet.", name()); });
+    on("xbSgMain", el => { g.transitionType = el.value; return "How the stage changes was set. Not saved yet."; });
+    on("xbSgTrigger", el => { g.triggerType = el.value; return "Where a panel changes the stage was set. Not saved yet."; });
+    on("xbSgPanel", el => { g.panelTransitionType = el.value; return "How a panel arrives was set. Not saved yet."; });
+    on("xbSgStretch", el => { g.stretchPanel = el.checked; return el.checked ? "Each panel is at least a screen tall. Not saved yet." : "Each panel is as tall as what is in it. Not saved yet."; });
+    on("xbSgSpace", el => {
+      const n = Number(el.value);
+      if (el.value === "" || !Number.isFinite(n) || n < 0 || n > 100) {
+        const look = X.screenGroupLook(g);
+        el.value = look.space.share !== undefined ? String(Math.round(look.space.share * 100)) : "";
+        tell(t("Between {0} and {1}. {2} was kept.", el.min, el.max, el.value || g.verticalSpace || "0"), true);
+        return false;
+      }
+      g.verticalSpace = `${Math.round(n)}%`;
+      return t("Panels are {0}% of the screen's height apart. Not saved yet.", Math.round(n));
+    });
+    const ids = X.screenGroupLook(g).screens.filter(screenOf);
+    ids.forEach((sid, i) => {
+      const s = screenOf(sid);
+      on(`xbSc${i}Label`, el => { s.label = el.value.trim() || sid; return t("The screen is called “{0}”. Not saved yet.", s.label); }, true);
+      on(`xbSc${i}Side`, el => { s.panel.side = el.value; return "The panel's side was set. Not saved yet."; });
+      on(`xbSc${i}Over`, el => { s.panel.overlay = el.checked; return el.checked ? "The panel lies over the stage. Not saved yet." : "The panel is beside the stage. Not saved yet."; });
+      on(`xbSc${i}Size`, el => {
+        const n = Number(el.value);
+        if (el.value === "" || !Number.isFinite(n) || n < 10 || n > 100) {
+          const p = X.screenPanel(s);
+          el.value = p && /%$/.test(p.size) ? String(Math.round(parseFloat(p.size))) : "";
+          tell(t("Between {0} and {1}. {2} was kept.", el.min, el.max, el.value || (p ? p.size : "")), true);
+          return false;
+        }
+        s.panel.size = `${Math.round(n)}%`;
+        return t("The panel is {0}% wide. Not saved yet.", Math.round(n));
+      });
+      const move = (by, focusId) => {
+        snapshot();
+        const list = g.screens;
+        const a = list.indexOf(sid), b = list.indexOf(ids[i + by]);
+        if (a < 0 || b < 0) return;
+        [list[a], list[b]] = [list[b], list[a]];
+        changed(t("“{0}” is screen {1} of {2}. Not saved yet.", D.stripTags(s.label || "") || sid, i + by + 1, ids.length));
+        drawSettings();
+        const k = i + by;
+        const target = $(`xbSc${k}${focusId}`);
+        (target && !target.disabled ? target : $(`xbSc${k}${focusId === "Up" ? "Down" : "Up"}`))?.focus();
+      };
+      $(`xbSc${i}Up`)?.addEventListener("click", () => move(-1, "Up"));
+      $(`xbSc${i}Down`)?.addEventListener("click", () => move(1, "Down"));
+      $(`xbSc${i}Del`)?.addEventListener("click", () => {
+        if (ids.length < 2) return;
+        const label = D.stripTags(s.label || "") || sid;
+        snapshot();
+        g.screens = g.screens.filter(x => x !== sid);
+        const used = new Set(Object.values(raw().screenGroups).flatMap(x => (Array.isArray(x.screens) ? x.screens : [])));
+        if (!used.has(sid)) {
+          for (const part of [s.main, s.panel]) for (const lid of Object.values(isObject(part) && isObject(part.layout) ? part.layout : {})) if (typeof lid === "string") dropLayout(lid);
+          delete raw().screens[sid];
+        }
+        changed(t("The screen “{0}” was removed. Undo brings it back. Not saved yet.", label));
+        drawSettings();
+        ($(`xbSc${Math.min(i, ids.length - 2)}Del`) || $("xbSgLabel"))?.focus();
+      });
+    });
   }
 
   /** A section's settings: its name and place, its views — each opened to edit it — and how a reader changes them. */

@@ -79,6 +79,7 @@
       pages, pageOrder: order, pageTree: tree, home,
       layouts: obj("layouts"), widgets: obj("widgets"), views: obj("views"), sections: obj("sections"),
       dataSources: obj("dataSources"), messageConfigs: obj("messageConfigs"), dialogs: obj("dialogs"),
+      screens: obj("screens"), screenGroups: obj("screenGroups"),
       header: isObject(c.header) ? c.header : null,
       footer: isObject(c.footer) ? c.footer : null,
     };
@@ -330,6 +331,63 @@
     const s = isObject(el && el.setting) ? el.setting : {};
     const e = isObject(s.effect) && isObject(s.effect.SCROLL_IN) ? s.effect.SCROLL_IN : {};
     return { FADE_IN: "fade", FLOAT_IN: "float", FLY_IN: "fly", ZOOM_IN: "zoom", WIPE_IN: "wipe" }[e.type] || "";
+  }
+
+  /**
+   * A screen group of a scrolling page (ADR-361 §5.35 step 70; 142 groups in 68 of the corpus's experiences): a main
+   * stage that stays on the screen while each screen's panel scrolls past it, the stage changing to the screen whose
+   * panel has reached the trigger line. `triggerType` places that line — `TOP` 29, `UPPER` 34, `LOWER` 24, `BOTTOM` 55
+   * — at the top, a quarter, three quarters or the bottom of the screen (INFERRED (hhhhhhh)); `transitionType` is how
+   * the stage changes (`FADE` 91, `COVER` 45, `PUSH` 6), `panelTransitionType` how a panel arrives (`PUSH` 96 scrolls
+   * in as it is, `FADE` 46 fades in), `verticalSpace` the space between panels, as a share of the screen's height
+   * where it is a percentage, and `stretchPanel` (63 of 142) makes each panel at least a screen tall.
+   */
+  const SCREEN_TRIGGER = { TOP: 0, UPPER: 0.25, LOWER: 0.75, BOTTOM: 1 };
+  function screenGroupLook(group) {
+    const g = isObject(group) ? group : {};
+    const v = length(g.verticalSpace);
+    const space = v && /%$/.test(v) ? { share: Math.min(1, Math.max(0, parseFloat(v) / 100)) }
+      : v && /px$/.test(v) ? { px: Math.min(2000, Math.max(0, parseFloat(v))) } : { share: 0 };
+    return {
+      screens: Array.isArray(g.screens) ? g.screens.filter(x => typeof x === "string" && x) : [],
+      label: typeof g.label === "string" ? g.label : "",
+      trigger: Object.prototype.hasOwnProperty.call(SCREEN_TRIGGER, g.triggerType) ? SCREEN_TRIGGER[g.triggerType] : 0.5,
+      main: ["FADE", "COVER", "PUSH"].includes(g.transitionType) ? g.transitionType.toLowerCase() : "fade",
+      panel: g.panelTransitionType === "FADE" ? "fade" : "push",
+      stretch: g.stretchPanel === true,
+      space,
+    };
+  }
+
+  /**
+   * A screen's panel (step 70), or null where it has none (48 of 334 screens show their main stage alone): its side —
+   * `left` 110, `right` 94, `center` 82 —, its width (`size`), its distance from its side (`offset`), whether it lies
+   * over the stage (`overlay`, 190) or beside it, its padding, space between its elements, colours and picture.
+   */
+  function screenPanel(screen) {
+    const p = isObject(screen) && isObject(screen.panel) ? screen.panel : null;
+    if (!p || !isObject(p.layout)) return null;
+    const side = ["left", "right", "center"].includes(p.side) ? p.side : "left";
+    const size = length(p.size);
+    const off = length(p.offset);
+    const gap = Number(p.gap);
+    return {
+      side,
+      size: size && size !== "auto" && !size.startsWith("-") ? size : "30%",
+      offset: side !== "center" && off && off !== "auto" && !off.startsWith("-") ? off : "0px",
+      overlay: p.overlay === true,
+      layout: p.layout,
+      padding: padding(p.padding),
+      gap: Number.isFinite(gap) && gap >= 0 ? `${Math.min(gap, 200)}px` : null,
+      look: screenLook(p),
+    };
+  }
+
+  /** A screen's main stage or panel as a view's look (step 70): `background.color`, `background.image` placed by its `fillType`, `textColor`. */
+  function screenLook(part) {
+    const o = isObject(part) ? part : {};
+    const bg = isObject(o.background) ? o.background : {};
+    return { backgroundColor: bg.color, backgroundIMage: isObject(bg.image) ? bg.image : null, backgroundPosition: bg.fillType === "fit" ? "fit" : bg.fillType === "stretch" ? "stretch" : "fill", textColor: o.textColor };
   }
 
   /**
@@ -5903,7 +5961,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareDesign, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     CONVERSION_DEFAULT_LABELS, DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,
