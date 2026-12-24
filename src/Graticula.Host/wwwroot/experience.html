@@ -1213,7 +1213,7 @@
   .xbController.shape-rectangle > button[data-opens] { border-radius: 4px; }
   .xbController.shape-square > button[data-opens] { border-radius: 0; }
   .xbController.shape-circle > button[data-opens] { border-radius: calc(var(--xb-ctl-size, 36px) / 2); }
-  .xbController.dots > button[data-opens][aria-expanded="true"]::after { content: ""; position: absolute; inset-block-end: 2px; inset-inline-start: 50%;
+  .xbController.dots > button[data-opens][aria-expanded="true"]::after { content: ""; position: absolute; inset-block-end: 2px; left: 50%;   /* physical: centred in Arabic too (ux review 32) */
     translate: -50% 0; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
   @media (pointer: coarse), (max-width: 599px) { .xbController > button[data-opens] { min-width: max(44px, var(--xb-ctl-size, 36px)); min-height: max(44px, var(--xb-ctl-size, 36px)); } }
   /* A floating panel's corner: physical, as the panel grows from its left and top edges in either reading direction. */
@@ -1484,7 +1484,7 @@
   .xbSidebar.down > .xbPane.folds { border-bottom: 1px solid var(--light-500); }
   .xbToggle { position: absolute; z-index: 2; inset-block-start: 50%; inset-inline-start: 0; translate: 0 -50%; width: 20px; height: 48px;
     border: 1px solid var(--light-500); border-radius: 0 4px 4px 0; background: var(--white); color: var(--dark-800); cursor: pointer; padding: 0; }
-  .xbSidebar.down > .xbToggle { inset-block-start: 0; inset-inline-start: 50%; translate: -50% 0; width: 48px; height: 20px; border-radius: 0 0 4px 4px; }
+  .xbSidebar.down > .xbToggle { inset-block-start: 0; inset-inline-start: auto; left: 50%; translate: -50% 0; width: 48px; height: 20px; border-radius: 0 0 4px 4px; }
   .xbToggle::before { content: "‹"; }
   .xbToggle[aria-expanded="false"]::before { content: "›"; }
   .xbToggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -1500,8 +1500,9 @@
   @container (max-height: 64px) { .xbBox span, .xbBox .xbBoxRoad { display: none; } .xbBox { padding: 2px 6px; } .xbBox strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
   .xbBox a { color: var(--primary-700); }
 
-  #xbSays { position: fixed; z-index: 50; inset-block-end: 12px; inset-inline-start: 50%; translate: -50% 0; margin: 0; padding: 8px 14px;
-    border-radius: 6px; background: #22272e; color: #fff; font-size: 13px; max-width: min(640px, 92vw); }
+  /* Centred whatever the writing direction: a 50% inline start with a -50% shift is off the screen in Arabic (ux review 32). */
+  #xbSays { position: fixed; z-index: 50; inset-block-end: 12px; inset-inline: 12px; margin: 0 auto; width: fit-content; box-sizing: border-box; padding: 8px 14px;
+    border-radius: 6px; background: #22272e; color: #fff; font-size: 13px; max-width: min(640px, calc(100vw - 24px)); }
   #xbSays.bad { background: #8a1c1c; }
   body.hasEdit #xbSays { inset-block-end: 64px; }   /* above the Edit link, not under it (ux review 31, D2) */
   /* Edit, for someone who may change the experience: out of the way, above everything the author placed. */

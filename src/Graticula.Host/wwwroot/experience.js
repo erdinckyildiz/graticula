@@ -11337,6 +11337,12 @@
       }
       panel.classList.toggle("folded", folded);
       body.hidden = folded;
+      // Expanded near the screen's foot, it is kept on the screen, as the move list keeps it (ux review 32): measured
+      // once it is open again, not while still folded.
+      if (!folded && !panel.classList.contains("sheet")) {
+        const r = panel.getBoundingClientRect();
+        if (r.bottom > window.innerHeight - 8) { panel.style.bottom = "auto"; panel.style.top = `${Math.max(8, window.innerHeight - 8 - r.height)}px`; }
+      }
       show(folded);
       heard(t(folded ? "{0} is collapsed to its title." : "{0} is expanded.", `\u2066${name}\u2069`));
     });

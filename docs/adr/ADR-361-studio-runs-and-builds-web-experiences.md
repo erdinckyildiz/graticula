@@ -2293,6 +2293,16 @@ read in §4, and grows as each widget is built.
     a touch screen's corner grip over the body's corner. Checks: `exb_stage78_check.py` and `exb_fold77_check.py`,
     en, tr and ar.
 
+    **UX review 32, 2026-12-24, one reviewer.** The keyboard order through screen groups is accepted, the same in
+    both directions, from the page's start and end, on a phone and in all three languages. One major point, older
+    than these steps and now carrying the new sentence: the page's status line was placed from the inline start at
+    50% and shifted back by half its width, which in Arabic put half of it off the screen, and capped it at half the
+    phone's width. It is now centred whatever the direction. The same placing was in a controller's open dot and a
+    sidebar's toggle; both are centred by a physical side now. A panel expanded near the screen's foot is kept on the
+    screen. By the owner's decision of 2026-12-24 this round's major point was fixed and measured
+    (`exb_r32_check.py`) and no further round opened. *Not done (minor):* a click on a row the address already
+    selected clears all of them, where ArcGIS keeps that row.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
