@@ -222,7 +222,7 @@ read in §4, and grows as each widget is built.
     ~~`transition` and `autoPlay` (a view that changes by itself needs a pause the format does not carry, WCAG 2.2.2), a
     view's own `MEDIUM` and `SMALL` layouts in the builder (the reader's page uses them when they exist), a view's
     background image, and a navigator's icons~~ *(built 2026-12-23, §5.35 step 43: the pause is the reader page's own)*
-    and `variant` styles.
+    ~~and `variant` styles~~ *(built 2026-12-24, §5.35 step 65)*.
 16. **Card and Share, and what a widget holds.** *(Added 2026-12-17.)* A **Card** (format §5.7) is a frame with a layout
     of its own; when its pointed-at state is on, a second layout replaces the first while it is pointed at **or has the
     focus**, so a keyboard reaches what a pointer does. Its link — a page, a view, a window, an address — makes the whole
@@ -1998,7 +1998,7 @@ read in §4, and grows as each widget is built.
     a folder is refused and said. The Menu's own settings choose a row, a column or a drawer, how pages under others
     show, and the side a drawer opens from. **INFERRED (iiiii):** removing a folder, or a page with pages under it,
     moves those pages up to where it was rather than removing them; Portal's builder was not watched doing either.
-    **Not done:** a menu's `variant` colours, its icons, and `paper`.
+    **Not done:** ~~a menu's `variant` colours, its icons, and `paper`~~ *(built 2026-12-24, step 65)*.
 
     **Step 42, built 2026-12-23 — how a window opens, where, and what it asks.** The corpus has 9,847 windows. Of the
     places their sizes name, 10,066 are the middle; the rest use the other eight of nine places (`MIDDLE_RIGHT` 433,
@@ -2046,8 +2046,28 @@ read in §4, and grows as each widget is built.
     three). **INFERRED (kkkkk):** a section that plays with no `interval`, or one under a second, changes every five
     seconds, the interval the corpus names most. **INFERRED (lllll):** a reader who asked for less motion finds a
     playing section paused, its button there to play it; the format's author asked for it to play, but a view that
-    changes by itself is motion that reader asked not to have. **Not done:** a navigator's `variant` styles, its
-    `previousIcon` and `nextIcon`, and a view's picture chosen from the builder.
+    changes by itself is motion that reader asked not to have. **Not done:** ~~a navigator's `variant` styles, its
+    `previousIcon` and `nextIcon`~~ *(built 2026-12-24, step 65)*, and a view's picture chosen from the builder.
+
+    **Step 65, built 2026-12-24 — a Menu's and a Navigator's own look and icons.** Where a menu or a navigator has its
+    `advanced` switch on, each state of an item — its own, pointed at, the one shown, one that cannot be used — takes
+    the `variant`'s text colour, fill, bold, italic, underline, strike, size, corners and border, and its icon's
+    size and colour; the gap between items and the box's corners follow, and a menu's `paper` gives the box round it
+    its colour, text colour, padding and border. Only colours, lengths and the theme's variables are kept, written into
+    a rule for that one widget, so nothing an author wrote can run or reach another widget. A page's own icon is drawn
+    before or above its name where the menu shows icons (591 of 6,422 menus; 1,921 of 21,757 pages carry one), the
+    name kept for a screen reader where the menu hides text. A drawer's own icon (1,439 of 1,865 drawers) replaces the
+    three lines at its size and colour. A step navigator's own arrows (678 of 703) are drawn with the words kept for a
+    screen reader and as a title, turned for a right-to-left page as the buttons are. A navigator's `alternateIcon`
+    and `activedIcon` (71 of 6,539) are drawn for the views with no icon of their own, the second for the one shown.
+    Every icon is a mask over the text's colour, never run. Along the way: the step navigator's *"3 of 3: End"* stayed
+    English on every other language's page, because the element is kept from the translator for the view's name and the pattern was
+    left for the translator to find; it and four fallback names under the same mark (*Query {0}*, *Query*, *Group*,
+    *Related records*) are now translated before they are written. Check `exb_nv65_check.py`, en, tr and ar.
+
+    INFERRED (eeeeeee): a navigator's `alternateIcon` is for a view with no icon of its own and `activedIcon` for the
+    one shown, read from their names alone: 71 navigators carry each and Portal's builder was not watched setting
+    them. A view's own icon is kept because an author who drew one chose it.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
@@ -2833,6 +2853,7 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
 - INFERRED (ddddddd) (§5.35 step 64: Near Me's text styles without the font family and the builder's defaults).
 - INFERRED (ccccccc) (§5.35 step 64: Near Me's general highlightColor is the sketch colour).
 - INFERRED (bbbbbbb) (§5.35 step 61: saving the track is Save to My content and the item's own publishing).

@@ -5009,6 +5009,90 @@
   const viewIcon = view => (isObject(view) && isObject(view.icon) && typeof view.icon.svg === "string" && /^\s*<svg[\s>]/i.test(view.icon.svg) ? view.icon.svg : "");
 
   /**
+   * A Menu's or a Navigator's own look, where its `advanced` switch is on (§5.35 step 65): each state of an item —
+   * `default`, `hover`, `active`, `disabled` — as CSS declarations from its text colour, fill, bold, italic,
+   * underline, strike, size, corners, border and icon; the sizes and gap of `variant.size` and `gutter`; the corners
+   * of `variant.root`; and a menu's `paper`, the box round it. Only values that are colours, lengths or the theme's
+   * variables are kept, so nothing an author wrote can run or break out of its rule.
+   */
+  /**
+   * An icon as the format stores it on a menu, a page and a navigator (`{ svg, properties: { size, color } }`, step 65):
+   * its SVG, drawn as a mask and never run, or "", and its size and colour as CSS, only where they are a length and a
+   * colour.
+   */
+  function svgIcon(icon) {
+    const svg = isObject(icon) && typeof icon.svg === "string" && /^\s*<svg[\s>]/i.test(icon.svg) && icon.svg.length < 20000 ? icon.svg : "";
+    const pr = svg && isObject(icon.properties) ? icon.properties : {};
+    const size = Number(pr.size);
+    const colour = String(pr.color || "").trim();
+    const css = [
+      Number.isFinite(size) && size >= 8 && size <= 64 ? `inline-size:${size}px;block-size:${size}px` : "",
+      /^#[0-9a-f]{3,8}$/i.test(colour) || /^(rgb|hsl)a?\([\d\s.,%/]+\)$/i.test(colour) || /^var\(--[a-z0-9-]+\)$/i.test(colour) ? `color:${colour}` : "",
+    ].filter(Boolean).join(";");
+    return { svg, css };
+  }
+
+  function navVariant(advanced, variant, paper) {
+    const out = { item: { default: "", hover: "", active: "", disabled: "" }, icon: { default: "", hover: "", active: "" }, list: "", root: "", paper: "" };
+    if (advanced !== true) return out;
+    const ink = c => {
+      const s = String(c === undefined || c === null ? "" : c).trim();
+      return /^var\(--[a-z0-9-]+\)$/i.test(s) || /^#[0-9a-f]{3,8}$/i.test(s) || /^(rgb|hsl)a?\([\d\s.,%/]+\)$/i.test(s) || /^(transparent|inherit|currentcolor|[a-z]{3,20})$/i.test(s) ? s : "";
+    };
+    const len = v => {
+      if (typeof v === "number" && Number.isFinite(v)) return `${Math.max(0, Math.min(200, v))}px`;
+      const s = String(v === undefined || v === null ? "" : v).trim();
+      return /^\d{1,4}(\.\d+)?(px|rem|em|%)$/.test(s) ? s : "";
+    };
+    const decl = (o, size) => {
+      if (!isObject(o)) return "";
+      const d = [];
+      if (ink(o.color)) d.push(`color:${ink(o.color)}`);
+      if (ink(o.bg)) d.push(`background:${ink(o.bg)}`);
+      if (typeof o.bold === "boolean") d.push(`font-weight:${o.bold ? 700 : 400}`);
+      if (typeof o.italic === "boolean") d.push(`font-style:${o.italic ? "italic" : "normal"}`);
+      if (typeof o.underline === "boolean" || typeof o.strike === "boolean") {
+        const deco = [o.underline === true ? "underline" : "", o.strike === true ? "line-through" : ""].filter(Boolean).join(" ");
+        d.push(`text-decoration:${deco || "none"}`);
+      }
+      if (len(o.size)) d.push(`font-size:${len(o.size)}`);
+      if (len(o.borderRadius)) d.push(`border-radius:${len(o.borderRadius)}`);
+      if (isObject(o.border)) {
+        const w = len(o.border.width), type = /^(solid|dashed|dotted|double|none)$/.test(String(o.border.type || "")) ? o.border.type : "solid";
+        if (w) d.push(`border:${w} ${type} ${ink(o.border.color) || "currentColor"}`);
+      }
+      if (o.shadow === "none") d.push("box-shadow:none");
+      if (size) {
+        if (len(size.paddingX) || len(size.paddingY)) d.push(`padding:${len(size.paddingY) || "6px"} ${len(size.paddingX) || "12px"}`);
+        if (len(size.fontSize) && !len(o.size)) d.push(`font-size:${len(size.fontSize)}`);
+        if (Number.isFinite(Number(size.lineHeight)) && Number(size.lineHeight) > 0 && Number(size.lineHeight) < 4) d.push(`line-height:${Number(size.lineHeight)}`);
+        if (len(size.borderRadius) && !len(o.borderRadius)) d.push(`border-radius:${len(size.borderRadius)}`);
+      }
+      return d.join(";");
+    };
+    const iconDecl = o => {
+      const i = isObject(o) && isObject(o.icon) ? o.icon : null;
+      if (!i) return "";
+      return [len(i.size) ? `width:${len(i.size)};height:${len(i.size)}` : "", ink(i.color) ? `color:${ink(i.color)};background-color:${ink(i.color)}` : ""].filter(Boolean).join(";");
+    };
+    const v = isObject(variant) ? variant : {};
+    const item = isObject(v.item) ? v.item : {};
+    for (const k of ["default", "hover", "active", "disabled"]) out.item[k] = decl(item[k], k === "default" && isObject(v.size) ? v.size : null);
+    for (const k of ["default", "hover", "active"]) out.icon[k] = iconDecl(item[k]);
+    if (len(v.gutter)) out.list = `gap:${len(v.gutter)}`;
+    if (isObject(v.root) && len(v.root.borderRadius)) out.root = `border-radius:${len(v.root.borderRadius)}`;
+    if (isObject(paper)) {
+      const p = [];
+      if (ink(paper.bg)) p.push(`background:${ink(paper.bg)}`);
+      if (ink(paper.color)) p.push(`color:${ink(paper.color)}`);
+      if (Number.isFinite(Number(paper.paddingX)) || Number.isFinite(Number(paper.paddingY))) p.push(`padding:${len(Number(paper.paddingY) || 0)} ${len(Number(paper.paddingX) || 0)}`);
+      if (isObject(paper.border) && len(paper.border.width) && len(paper.border.width) !== "0px") p.push(`border:${len(paper.border.width)} solid ${ink(paper.border.color) || "currentColor"}`);
+      out.paper = p.join(";");
+    }
+    return out;
+  }
+
+  /**
    * The views a Navigator steps through (format §5.6): every view of its section when `data.type` is `AUTO`, as all
    * forty observed are; otherwise the ones `data.views` lists that the section still holds (INFERRED (t)).
    */
@@ -5706,7 +5790,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     CONVERSION_DEFAULT_LABELS, DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,

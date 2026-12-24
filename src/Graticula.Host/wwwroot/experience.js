@@ -826,7 +826,7 @@
       if (b.dataset.view === now) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     }
     const at = nav.querySelector(".xbStepAt");
-    if (at) at.textContent = t("{0} of {1}: {2}", views.indexOf(now) + 1, views.length, viewName(sid, now));
+    if (at) at.textContent = tn("{0} of {1}: {2}", views.indexOf(now) + 1, views.length, viewName(sid, now));
   }
 
   // --------------------------------------------------------------------------------------------- widgets
@@ -2427,7 +2427,7 @@
     const lazy = /^lazy/i.test(String(c.resultPagingStyle || ""));
     const list = () => {
       wrap.innerHTML = `<h3 class="xbQHead">${h(t("Choose a query"))}</h3><ul class="xbQList">${items.map((q, i) =>
-        `<li><button type="button" data-q="${i}" translate="no">${h(q.name || t("Query {0}", i + 1))}</button></li>`).join("")}</ul>`;
+        `<li><button type="button" data-q="${i}" translate="no">${h(q.name || tn("Query {0}", i + 1))}</button></li>`).join("")}</ul>`;
       wrap.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => openQuery(w, wrap, items[Number(b.dataset.q)], size, lazy, () => { list(); wrap.querySelector(`[data-q="${b.dataset.q}"]`)?.focus(); })));
     };
     // Side by side (`INLINE`, 18) or as buttons that open each (`POPPER`, 23): a row of the queries, the one chosen
@@ -2438,7 +2438,7 @@
       bar.className = "xbQTabs";
       bar.setAttribute("role", "group");
       bar.setAttribute("aria-label", t("Queries"));
-      bar.innerHTML = items.map((q, i) => `<button type="button" data-q="${i}" aria-pressed="false" translate="no">${h(q.name || t("Query {0}", i + 1))}</button>`).join("");
+      bar.innerHTML = items.map((q, i) => `<button type="button" data-q="${i}" aria-pressed="false" translate="no">${h(q.name || tn("Query {0}", i + 1))}</button>`).join("");
       const pane = document.createElement("div");
       pane.className = "xbQPane";
       wrap.append(bar, pane);
@@ -2459,7 +2459,7 @@
   async function openQuery(w, wrap, q, size, lazy, back) {
     const uid = `xbQ-${String(w.id).replace(/[^\w-]/g, "_")}-${q.index}`;
     wrap.innerHTML = (back ? `<button type="button" class="xbQBack">${h(t("All queries"))}</button>` : "")
-      + `<h3 class="xbQHead" id="${uid}-h" tabindex="-1"><bdi translate="no">${h(q.name || D.stripTags(w.label || "") || t("Query"))}</bdi></h3>`
+      + `<h3 class="xbQHead" id="${uid}-h" tabindex="-1"><bdi translate="no">${h(q.name || D.stripTags(w.label || "") || tn("Query"))}</bdi></h3>`
       // Not when a field already says it: the label was read twice (ux review 1 of ADR-361 §5.35).
       + (q.label && !q.asks.some(a => String(a.label || "").replace(/\s*:\s*$/, "") === String(q.label).replace(/\s*:\s*$/, "")) ? `<p class="xbQLabel" translate="no"><bdi>${h(q.label)}</bdi></p>` : "")
       + (q.desc ? `<p class="xbHint" translate="no" dir="auto">${h(q.desc)}</p>` : "")
@@ -7473,7 +7473,7 @@
       const at = new Map(r.fields.map((f, i) => [f.name, i]));
       const item = x => (x.type === "field" ? fieldHtml(x.field, at.get(x.field.name), x.hint, x.key)
         : x.type === "text" ? `<div class="xbEditText" data-key="${h(x.key)}"${x.markdown ? " data-md" : ""} translate="no"></div>`
-        : `<details class="xbEditGroup" data-key="${h(x.key)}"${x.collapsed ? "" : " open"}><summary><bdi translate="no">${h(x.label || t("Group"))}</bdi></summary>`
+        : `<details class="xbEditGroup" data-key="${h(x.key)}"${x.collapsed ? "" : " open"}><summary><bdi translate="no">${h(x.label || tn("Group"))}</bdi></summary>`
           + `${x.hint ? `<p class="xbHint" translate="no"><bdi>${h(x.hint)}</bdi></p>` : ""}${x.children.map(item).join("")}</details>`);
       fieldsBox.innerHTML = ((r.layout ? r.layout.map(item).join("") : r.fields.map((f, i) => fieldHtml(f, i)).join(""))
         || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`);
@@ -7704,7 +7704,7 @@
       for (const rel of rels) {
         const d = document.createElement("details");
         d.className = "xbEditRelOne";
-        d.innerHTML = `<summary><bdi translate="no">${h(rel.name || t("Related records"))}</bdi> <span class="xbEditRelN"></span></summary><ul class="xbEditRelList"></ul>`;
+        d.innerHTML = `<summary><bdi translate="no">${h(rel.name || tn("Related records"))}</bdi> <span class="xbEditRelN"></span></summary><ul class="xbEditRelList"></ul>`;
         relBox.appendChild(d);
         try {
           const tableUrl = `${String(c.r.url).replace(/\/\d+\/?$/, "")}/${rel.relatedTableId}`;
@@ -9428,6 +9428,43 @@
    * A Navigator (ADR-361 §5.15, format §5.6): the views of a section, as tabs of buttons (`nav`) or as Previous and
    * Next with where the section is (`navButtonGroup`); across or down (`vertical`), in the style it names.
    */
+  /**
+   * A Menu's or a Navigator's own look (§5.35 step 65) as a style scoped to this one widget: `items` names its entries,
+   * `active` the one shown, `dead` one that cannot be used, `icons` their icons.
+   */
+  let variantSeq = 0;
+  /** An icon as a mask over the text's colour, as a view's is in a navigator (step 43). */
+  const iconMark = (svg, css = "") => {
+    const mark = document.createElement("span");
+    mark.className = "xbNavIcon";
+    mark.setAttribute("aria-hidden", "true");
+    if (css) mark.style.cssText = css;
+    if (svg) mark.style.setProperty("--xb-icon", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+    return mark;
+  };
+  function applyVariant(el, v, sel) {
+    const parts = [];
+    const key = `v${++variantSeq}`;
+    el.dataset.xbv = key;
+    const at = s => s.split(",").map(x => `[data-xbv="${key}"] ${x.trim()}`).join(", ");
+    const rule = (s, d) => { if (d) parts.push(`${s} { ${d}; }`); };
+    rule(`[data-xbv="${key}"]`, [v.paper, v.root].filter(Boolean).join(";"));
+    rule(at("ul"), v.list);
+    rule(at(sel.items), v.item.default);
+    rule(at(sel.items.split(",").map(x => `${x.trim()}:hover`).join(", ")), v.item.hover);
+    rule(at(sel.active), v.item.active);
+    if (sel.dead) rule(at(sel.dead), v.item.disabled);
+    if (sel.icons) {
+      rule(at(sel.icons), v.icon.default);
+      rule(at(sel.items.split(",").map(x => `${x.trim()}:hover ${sel.icons}`).join(", ")), v.icon.hover);
+      rule(at(sel.active.split(",").map(x => `${x.trim()} ${sel.icons}`).join(", ")), v.icon.active);
+    }
+    if (!parts.length) { delete el.dataset.xbv; return; }
+    const style = document.createElement("style");
+    style.textContent = parts.join("\n");
+    el.prepend(style);
+  }
+
   DRAW["common/navigator"] = (w, frame) => {
     const { section, views } = X.navigatorViews(state.model, w);
     if (!section) return box(frame, w, "common/navigator");
@@ -9441,6 +9478,21 @@
       nav.classList.add("steps");
       nav.innerHTML = `<button type="button" data-step="-1">${h(t("Previous"))}</button><span class="xbStepAt" translate="no"></span>`
         + `<button type="button" data-step="1">${h(t("Next"))}</button>`;
+      // Its own arrows (`previousIcon`, `nextIcon`, 678 of 703 step navigators; step 65): the arrow shown, its word kept
+      // for a screen reader and as the button's title.
+      const st0 = isObj(d.standard) ? d.standard : {};
+      for (const [sel, icon] of [['[data-step="-1"]', st0.previousIcon], ['[data-step="1"]', st0.nextIcon]]) {
+        const ic = X.svgIcon(icon), b = nav.querySelector(sel);
+        if (!ic.svg || !b) continue;
+        const word = b.textContent;
+        b.textContent = "";
+        b.title = word;
+        b.classList.add("xbStepIcon");
+        const sr = document.createElement("span");
+        sr.className = "xbSr";
+        sr.textContent = word;
+        b.append(iconMark(ic.svg, ic.css), sr);
+      }
     } else {
       // A view's icon where the navigator shows icons (step 43, 1,129 of 6,474), drawn as a mask over the text's colour,
       // so nothing in the SVG runs; its name kept for a screen reader where the navigator hides the text (719).
@@ -9456,12 +9508,28 @@
         const svg = X.viewIcon(state.model.views[mark.closest("[data-view]").dataset.view]);
         mark.style.setProperty("--xb-icon", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
       }
+      // A view with no icon of its own takes the navigator's (`alternateIcon`), and the one shown `activedIcon`
+      // (71 of 6,539 navigators; INFERRED (eeeeeee)).
+      const alt = icons ? X.svgIcon(st.alternateIcon) : { svg: "" }, on = icons ? X.svgIcon(st.activedIcon) : { svg: "" };
+      if (alt.svg) {
+        nav.style.setProperty("--xb-icon-off", `url("data:image/svg+xml,${encodeURIComponent(alt.svg)}")`);
+        nav.style.setProperty("--xb-icon-on", `url("data:image/svg+xml,${encodeURIComponent(on.svg || alt.svg)}")`);
+        for (const b of nav.querySelectorAll("button[data-view]")) {
+          if (b.querySelector(".xbNavIcon")) continue;
+          const mark = iconMark("", alt.css);
+          mark.classList.add("xbNavAlt");
+          b.prepend(mark);
+          const name = b.querySelector("span:not(.xbNavIcon)");
+          if (!words && name) { name.className = "xbSr"; b.title = name.textContent; }
+        }
+      }
     }
     nav.addEventListener("click", e => {
       const b = e.target.closest("button");
       if (!b || state.designing) return;
       if (b.dataset.view) showView(section, b.dataset.view); else step(section, Number(b.dataset.step), views);
     });
+    applyVariant(nav, X.navVariant(d.advanced, d.variant, null), { items: "button[data-view], button[data-step]", active: 'button[aria-current="true"]', icons: ".xbNavIcon" });
     frame.appendChild(nav);
     syncNav(nav);
   };
@@ -10894,6 +10962,22 @@
       a.href = `#page=${encodeURIComponent(id)}`;
       a.textContent = nameOf(id);
       a.setAttribute("translate", "no");
+      // A page's own icon where the menu shows icons (`standard.showIcon`, 591 of 6,422 menus; step 65), before or above its
+      // name, the name kept for a screen reader where the menu hides the text.
+      const ic = st.showIcon === true ? X.svgIcon(p.icon) : { svg: "" };
+      if (ic.svg) {
+        a.classList.add("xbMenuIconed");
+        if (st.iconPosition === "above") a.classList.add("above");
+        if (st.showText === false) {
+          a.textContent = "";
+          a.title = nameOf(id);
+          const sr = document.createElement("span");
+          sr.className = "xbSr";
+          sr.textContent = nameOf(id);
+          a.append(sr);
+        }
+        a.prepend(iconMark(ic.svg, ic.css));
+      }
       if (id === state.page) a.setAttribute("aria-current", "page");
       return a;
     };
@@ -10966,6 +11050,7 @@
     nav.className = `xbMenu ${down ? "down" : "across"} ${mode} ${style}`;
     nav.setAttribute("aria-label", name);
     nav.appendChild(list(X.menuTree(m), true));
+    applyVariant(nav, X.navVariant(c.advanced, c.variant, c.paper), { items: "a, button[data-holds], .xbMenuHead", active: 'a[aria-current="page"]', dead: ".xbMenuDead" });
     if (mode === "dropdown") {
       nav.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
@@ -10999,6 +11084,9 @@
     open.setAttribute("aria-haspopup", "dialog");
     open.setAttribute("aria-expanded", "false");
     open.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="xbSr" translate="no">${h(name)}</span>`;
+    // The drawer's own icon (`standard.icon`, 1,439 of 1,865 drawers; step 65) in place of the three lines, at its size and colour.
+    const own = X.svgIcon(st.icon);
+    if (own.svg) open.firstElementChild.replaceWith(iconMark(own.svg, own.css || "inline-size:24px;block-size:24px"));
     authored(open.lastElementChild);
     const panel = document.createElement("dialog");
     panel.className = `xbMenuDrawer ${side}`;

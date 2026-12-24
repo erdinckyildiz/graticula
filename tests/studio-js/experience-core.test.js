@@ -2290,3 +2290,24 @@ test("a Near Me's search-area symbol, sketch colour and text styles (§5.35 step
   const o = X.nearMeOptions({ config: { generalSettings: { highlightColor: "#033960", promptTextMsgStyleSettings: { fontBold: true } } } });
   assert.deepEqual([o.sketch, o.promptStyle, o.noneStyle, o.areaStyle], ["#033960", "font-weight:700", "", null]);
 });
+
+test("a Menu's and a Navigator's own look and icons (§5.35 step 65)", () => {
+  const off = X.navVariant(false, { item: { default: { color: "#c00" } } }, null);
+  assert.equal(off.item.default, "", "the advanced switch off says nothing");
+  const v = X.navVariant(true, {
+    item: { default: { color: "#c00", bg: "var(--light-100)", bold: true, size: 14 }, hover: { underline: true }, active: { icon: { color: "#fff", size: 18 } } },
+    gutter: 8, root: { borderRadius: "6px" },
+  }, { bg: "#eee", paddingX: 4, paddingY: 2, border: { width: "1px", color: "#999" } });
+  assert.equal(v.item.default, "color:#c00;background:var(--light-100);font-weight:700;font-size:14px");
+  assert.equal(v.item.hover, "text-decoration:underline");
+  assert.equal(v.icon.active, "width:18px;height:18px;color:#fff;background-color:#fff");
+  assert.deepEqual([v.list, v.root], ["gap:8px", "border-radius:6px"]);
+  assert.equal(v.paper, "background:#eee;padding:2px 4px;border:1px solid #999");
+  const bad = X.navVariant(true, { item: { default: { color: "red;} body{display:none", bg: "url(x)", size: "1px;x" } } }, { bg: "}*{" });
+  assert.deepEqual([bad.item.default, bad.paper], ["", ""], "nothing an author wrote breaks out of its rule");
+  const svg = '<svg viewBox="0 0 16 16"><path d="M1 1h14"/></svg>';
+  assert.deepEqual(X.svgIcon({ svg, properties: { size: 20, color: "#ffffff" } }), { svg, css: "inline-size:20px;block-size:20px;color:#ffffff" });
+  assert.deepEqual(X.svgIcon({ svg, properties: { size: 900, color: "red;x" } }), { svg, css: "" });
+  assert.equal(X.svgIcon({ svg: "<script>alert(1)</script>" }).svg, "");
+  assert.equal(X.svgIcon(null).svg, "");
+});

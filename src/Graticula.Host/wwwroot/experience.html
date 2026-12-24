@@ -960,6 +960,9 @@
   .xbMenuOpen { font: inherit; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
     background: none; border: 0; border-radius: 4px; color: inherit; cursor: pointer; }
   .xbMenuOpen svg { width: 24px; height: 24px; }
+  /* A page's own icon in a menu (ADR-361 §5.35 step 65), before its name or above it. */
+  .xbMenu a.xbMenuIconed { display: flex; align-items: center; gap: 6px; }
+  .xbMenu a.xbMenuIconed.above { flex-direction: column; gap: 2px; }
   .xbMenuOpen:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   dialog.xbMenuDrawer { margin: 0; inset-block: 0; height: 100%; max-height: 100%; width: min(320px, 86vw); max-width: 86vw; padding: 0;
     border: 0; background: var(--light); color: var(--dark-800); box-shadow: 0 0 24px rgb(0 0 0 / .25); }
@@ -1002,6 +1005,12 @@
   .xbNav.above button { flex-direction: column; gap: 2px; }
   .xbNavIcon { flex: none; inline-size: 16px; block-size: 16px; background: currentColor;
     -webkit-mask: var(--xb-icon) center / contain no-repeat; mask: var(--xb-icon) center / contain no-repeat; }
+  /* A navigator's own icon for a view that has none, and for the one shown (step 65). */
+  .xbNavAlt { --xb-icon: var(--xb-icon-off); }
+  .xbNav button[aria-current="true"] .xbNavAlt { --xb-icon: var(--xb-icon-on); }
+  .xbNav.steps button.xbStepIcon { min-width: 32px; padding: 4px 8px; }
+  /* An author's arrows point the way the reading goes: turned for Arabic, as the buttons are. */
+  [dir="rtl"] .xbNav.steps button.xbStepIcon .xbNavIcon { transform: scaleX(-1); }
   /* A section that plays by itself: its pause and play button, at the top of its inline end. */
   .xbPlay { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; z-index: 6; inline-size: 32px; block-size: 32px; padding: 0;
     display: grid; place-items: center; border: 1px solid var(--light-400); border-radius: 50%; background: var(--light); color: var(--dark-800); cursor: pointer; }
