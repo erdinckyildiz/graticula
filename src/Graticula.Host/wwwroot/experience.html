@@ -1518,6 +1518,10 @@
   .xbWidget:has(> .xbScene) { position: relative; }
   .xbScene { width: 100%; height: 100%; }
   .xbScene.still { pointer-events: none; }
+  .xbSceneTop { position: absolute; inset: 0; z-index: 2; }
+  .xbWidget:has(> .xbSceneTop) .xbSwipeBar { z-index: 6; }
+  .xbSwipeToScene { margin-inline-start: .5em; min-height: 32px; }
+  @media (pointer:coarse) { .xbSwipeToScene { min-height: 44px; } }
   .xbSceneSays { position: absolute; inset-inline: 8px; top: 8px; margin: 0; padding: 6px 10px; border-radius: 4px; background: var(--light, #fff); color: var(--ink, #1a1a1a); font-size: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
   .xbSceneSays.bad { color: var(--alert, #b3261e); }
   .xbSceneXY { margin: 0; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums; }

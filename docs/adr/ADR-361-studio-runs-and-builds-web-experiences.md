@@ -2472,11 +2472,11 @@ read in §4, and grows as each widget is built.
     the view's centre when no pointer is over it; *Elevation Profile* is the SDK's, the ground's line and the scene's.
     *INFERRED (rrrrrrr):* a map widget naming both a web map and a web scene draws the first it names,
     `initialMapDataSourceID` first; Portal's widget switches between the two, and Studio does not yet.
-    **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; Swipe between scenes; a scene's initial camera from the experience
+    **Not done:** ~~that switch~~ *(built 2026-12-24, step 88)*; ~~Swipe between scenes~~ *(built 2026-12-24, step 89)*; a scene's initial camera from the experience
     (`initialMapState` is a 2D extent and is not applied to a scene); the map's own tools other than zoom
     (`canSearch`, `canLayers` and the rest are drawn into a web map only); Coordinates' other systems on a scene; and
     the widgets that work on the map's features — Select, Draw, Near Me, Directions, Query, Edit, Add Data, My
-    Location, Coordinate Conversion, Print, Analysis, Swipe, data actions — which say the map they follow is not drawn
+    Location, Coordinate Conversion, Print, Analysis, ~~Swipe~~ *(step 89)*, data actions — which say the map they follow is not drawn
     here. `exb_scene83_check.py`, en, tr and ar.
 
     **Step 84, built 2026-12-24 — 3D Toolbox, Fly Controller and Building Explorer.** Counted first: of 2,871
@@ -2626,6 +2626,15 @@ read in §4, and grows as each widget is built.
     choice is the page's, kept apart from the experience, which is saved. `active_datasource_id` opens the map on the
     source it names. The builder offers a second map or scene beside the first. `exb_switch88_check.py`, en, tr and
     ar.
+
+    **Step 89, built 2026-12-24 — a Swipe on a web scene.** Portal's swipe between web maps or web scenes takes a
+    scene; its swipe between the layers of one map and its scroll do not. On a map showing a scene, the map's other
+    source — a second scene, or a web map, drawn in 3D — is drawn in a second view over the first and cut at the
+    divider, and whichever view the reader moves leads the other's camera, so the two sides are one place seen two
+    ways. The second view is seen and not used: it takes no focus, and the screen reader hears the scene. The slider,
+    the drag handle, the button and the lists of each side's layers are the 2D swipe's. A swipe between one map's
+    layers says on a scene that it compares two maps or scenes; on a 2D map whose other source is a scene, the swipe
+    says it is drawn on the scene and offers a button that shows it. `exb_swipe89_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons

@@ -1181,6 +1181,7 @@
    * an experience without one fetches nothing more. `scenes` holds each scene's view, or null when it could not be drawn.
    */
   const scenes = new Map();
+  const sceneTops = new Map(); // map widget id → the second view a Swipe draws over its scene (step 89)
   let sceneSdk = null;
   const sceneRequire = names => new Promise((resolve, reject) => require(names, (...loaded) => resolve(loaded), reject));
   function sceneScript(src, module = false) {
@@ -5448,6 +5449,8 @@
    */
   DRAW["arcgis/swipe"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    // On a scene (step 89): between it and the map's other web scene or web map, as Portal's swipes a scene.
+    if (isScene(mapId)) return sceneSwipe(w, frame, mapId);
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/swipe");
     const m = state.model.widgets[mapId] || {};
     const drawnItem = X.webMapOf(state.model, m);
@@ -5462,6 +5465,16 @@
       const otherSource = both.find(id => id !== drawnSource);
       const item = otherSource && (state.model.dataSources[otherSource] || {}).itemId;
       if (!item) { frame.innerHTML = `<p class="xbBox">${h(t("This swipe compares two web maps, and its map has only one."))}</p>`; return; }
+      // The other is a web scene: the two are swiped in 3D, once the map shows its scene (step 89).
+      if ((state.model.dataSources[otherSource] || {}).type === "WEB_SCENE") {
+        frame.innerHTML = `<p class="xbBox">${h(t("This swipe compares the map with a 3D scene, and is drawn on the scene."))} <button type="button" class="xbSwipeToScene">${h(t("Show the 3D scene"))}</button></p>`;
+        frame.querySelector(".xbSwipeToScene").addEventListener("click", () => {
+          state.activeSources = { ...(state.activeSources || {}), [mapId]: otherSource };
+          render();
+          requestAnimationFrame(() => { const b = document.querySelector(`.xbWidget[data-widget="${CSS.escape(w.id)}"] .xbSwipeOn`); if (b) b.focus(); });
+        });
+        return;
+      }
       other = { item, drawnFirst: both[0] === drawnSource };
     }
     const scroll = o.scroll;
@@ -5671,6 +5684,147 @@
     handle.addEventListener("pointerup", drop);
     handle.addEventListener("pointercancel", drop);
     // The map's own drag does not begin on the handle.
+    for (const ev of ["pointerdown", "mousedown", "touchstart", "click", "dblclick"]) handle.addEventListener(ev, e => e.stopPropagation());
+  }
+
+  /**
+   * A Swipe on a web scene (step 89): the map's other web scene or web map drawn in a second view over the scene, cut
+   * at the divider, with the two cameras kept together, so each side is one of them, as Portal's swipe between web
+   * maps or web scenes. Portal's swipe between the layers of one map, and its scroll, take no scene; nor do these.
+   */
+  function sceneSwipe(w, frame, mapId) {
+    const m = state.model.widgets[mapId] || {};
+    const sources = X.mapSources(state.model, m);
+    const drawn = X.webSceneOf(state.model, m);
+    const drawnSource = (sources.find(x => x.itemId === drawn && x.type === "WEB_SCENE") || {}).id;
+    const o = X.swipeOptions(w, mapId, drawnSource);
+    const note = text => { frame.innerHTML = `<p class="xbBox">${h(text)}</p>`; return frame; };
+    if (o.oneMap || o.scroll) return note(t("On a 3D scene, a swipe compares two maps or scenes, not the layers of one."));
+    const order = o.order.filter(id => sources.some(x => x.id === id));
+    const both = [...order, ...sources.map(x => x.id).filter(id => !order.includes(id))].slice(0, 2);
+    const other = sources.find(x => x.id === both.find(id => id !== drawnSource));
+    if (!other) return note(t("This swipe compares two maps or scenes, and its map has only one."));
+    const drawnFirst = both[0] === drawnSource;
+    const uid = `xbSw-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbSwipe";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Swipe"));
+    const [first, second] = o.vertical ? [t("Above the divider"), t("Below the divider")] : [t("Left of the divider"), t("Right of the divider")];
+    const named = (alias, plain) => (alias ? `<bdi translate="no">${h(alias)}</bdi> <span class="xbHint">(<span>${h(plain)}</span>)</span>` : h(plain));
+    wrap.innerHTML = `<button type="button" class="xbSwipeOn" aria-pressed="${o.on}">${h(t("Swipe"))}</button>
+      <label for="${uid}-p">${h(t("Divider position"))}</label>
+      <input type="range" id="${uid}-p" dir="ltr" min="0" max="100" step="1" value="${o.vertical ? 100 - Math.round(o.position) : Math.round(o.position)}">
+      <details class="xbSwipeDetails"${o.details ? " open" : ""}><summary>${h(t("Layers"))}</summary>
+      <div class="xbSwipeSides" dir="ltr"><div dir="auto"><h3>${named(o.leadingName, first)}</h3><ul class="xbSwipeL"></ul></div>
+      <div dir="auto"><h3>${named(o.trailingName, second)}</h3><ul class="xbSwipeR"></ul></div></div></details>
+      <p class="xbSwipeSays" role="status" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    const says = wrap.querySelector(".xbSwipeSays");
+    whenScene(mapId).then(async view => {
+      if (!view) { says.textContent = t("The map this widget follows is not drawn here."); return; }
+      says.textContent = other.type === "WEB_SCENE" ? t("Drawing the second scene…") : t("Drawing the second web map…");
+      let top = null;
+      try {
+        const { WebTileLayer } = await loadSceneSdk();
+        const [WebScene, WebMap, SceneView] = await sceneRequire(["esri/WebScene", "esri/WebMap", "esri/views/SceneView"]);
+        const Kind = other.type === "WEB_SCENE" ? WebScene : WebMap;
+        const map = new Kind({ portalItem: { id: other.itemId, portal: { url: `${location.origin}/studio` } } });
+        await map.load();
+        const bases = map.basemap ? map.basemap.baseLayers : null;
+        for (const layer of bases ? bases.toArray() : []) {
+          if (layer.type === "open-street-map") bases.splice(bases.indexOf(layer), 1, new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
+            title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: "Map data © OpenStreetMap contributors" }));
+        }
+        const host = document.createElement("div");
+        host.className = "xbSceneTop";
+        // The second view is seen, not used: the keyboard and the screen reader stay on the scene itself.
+        host.setAttribute("aria-hidden", "true");
+        view.container.parentElement.append(host);
+        top = new SceneView({ container: host, map, camera: view.camera.clone(), popupEnabled: false });
+        top.ui.components = [];
+        await top.when();
+        sceneTops.set(mapId, top);
+        for (const el of host.querySelectorAll("[tabindex], canvas, button, a, input")) el.setAttribute("tabindex", "-1");
+      } catch (e) {
+        says.textContent = other.type === "WEB_SCENE" ? t("The second scene could not be drawn.") : t("The second web map could not be drawn.");
+        if (top) top.destroy();
+        return;
+      }
+      says.textContent = "";
+      // The camera moved in either view is the other's: whichever the reader is moving leads.
+      let lead = null;
+      const follow = from => { if (lead !== from || !from.viewpoint) return; for (const v of [view, top]) if (v !== from) v.viewpoint = from.viewpoint; };
+      for (const v of [view, top]) {
+        v.watch(["interacting", "animation"], () => { lead = v; follow(v); });
+        v.watch("viewpoint", () => follow(v));
+      }
+      // Each side's layers, by the item's title where the author gave the side no name.
+      const listOf = (mp, ul) => {
+        const names = [...mp.layers.toArray().map(l => l.title || ""), t("Basemap")].filter(Boolean);
+        for (const n of names) { const li = document.createElement("li"); const sp = document.createElement("span"); sp.setAttribute("dir", "auto"); sp.setAttribute("translate", "no"); sp.textContent = n; li.append(sp); ul.append(li); }
+      };
+      listOf(drawnFirst ? view.map : top.map, wrap.querySelector(".xbSwipeL"));
+      listOf(drawnFirst ? top.map : view.map, wrap.querySelector(".xbSwipeR"));
+      const titleOf = mp => (mp.portalItem && mp.portalItem.title) || "";
+      const titles = drawnFirst ? [titleOf(view.map), titleOf(top.map)] : [titleOf(top.map), titleOf(view.map)];
+      wrap.querySelectorAll(".xbSwipeSides h3").forEach((hd, i) => { if (!(i ? o.trailingName : o.leadingName) && titles[i]) hd.innerHTML = named(titles[i], i ? second : first); });
+      sceneSwipeTool(o, view, top, drawnFirst, wrap, uid);
+    }).catch(e => { says.textContent = t("Could not be drawn: {0}", (e && e.message) || ""); });
+    return frame;
+  }
+
+  /** The divider of a Swipe on a scene: the second view cut to its side, the slider its keyboard and the handle its drag. */
+  function sceneSwipeTool(o, view, top, drawnFirst, wrap, uid) {
+    const on = wrap.querySelector(".xbSwipeOn"), range = wrap.querySelector(`#${uid}-p`), says = wrap.querySelector(".xbSwipeSays");
+    const lang = document.documentElement.lang || undefined;
+    const stage = view.container.parentElement, cover = top.container;
+    let at = o.position, active = o.on;
+    const bar = document.createElement("div");
+    bar.className = "xbSwipeBar";
+    if (o.vertical) bar.classList.add("xbSwipeAcross");
+    if (o.divider) bar.style.setProperty("--xb-swipe-line", o.divider);
+    if (o.handle) bar.style.setProperty("--xb-swipe-handle", o.handle);
+    bar.innerHTML = `<span class="xbSwipeHandle" aria-hidden="true"></span>`;
+    stage.append(bar);
+    const handle = bar.querySelector(".xbSwipeHandle");
+    const pct = n => (Math.round(n) / 100).toLocaleString(lang, { style: "percent" });
+    const place = () => {
+      // The second view shows on its side of the divider only; with the swipe off, not at all.
+      const keep = `${at}%`, cut = `${100 - at}%`;
+      cover.style.clipPath = !active ? "inset(0 0 100% 0)" : o.vertical
+        ? (drawnFirst ? `inset(${keep} 0 0 0)` : `inset(0 0 ${cut} 0)`)
+        : (drawnFirst ? `inset(0 0 0 ${keep})` : `inset(0 ${cut} 0 0)`);
+      bar.hidden = !active;
+      bar.style.left = o.vertical ? "" : `${at}%`;
+      bar.style.top = o.vertical ? `${at}%` : "";
+      const size = o.vertical ? stage.clientHeight : stage.clientWidth, half = 18, px = size * at / 100;
+      handle.style.setProperty("--xb-swipe-shift", (!size ? 0 : px < half ? half - px : px > size - half ? size - half - px : 0) + "px");
+      range.value = String(o.vertical ? 100 - Math.round(at) : Math.round(at));
+      range.setAttribute("aria-valuetext", o.vertical ? t("Divider at {0} of the map, from the bottom", pct(100 - at)) : t("Divider at {0} of the map, from the left", pct(at)));
+      range.disabled = !active;
+      on.setAttribute("aria-pressed", String(active));
+    };
+    place();
+    if (o.vertical) range.setAttribute("aria-orientation", "vertical");
+    range.addEventListener("input", () => { at = o.vertical ? 100 - Number(range.value) : Number(range.value); place(); });
+    on.addEventListener("click", () => {
+      active = !active;
+      place();
+      says.textContent = active ? t("Swipe is on. Each map is drawn on its own side of the divider.") : t("Swipe is off. Only the scene is drawn.");
+    });
+    let dragging = null;
+    handle.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); dragging = e.pointerId; handle.setPointerCapture(e.pointerId); });
+    handle.addEventListener("pointermove", e => {
+      if (dragging !== e.pointerId) return;
+      e.stopPropagation();
+      const r = stage.getBoundingClientRect();
+      at = Math.max(0, Math.min(100, o.vertical ? (e.clientY - r.top) / r.height * 100 : (e.clientX - r.left) / r.width * 100));
+      place();
+    });
+    const drop = e => { if (dragging === e.pointerId) { dragging = null; handle.releasePointerCapture(e.pointerId); } };
+    handle.addEventListener("pointerup", drop);
+    handle.addEventListener("pointercancel", drop);
     for (const ev of ["pointerdown", "mousedown", "touchstart", "click", "dblclick"]) handle.addEventListener(ev, e => e.stopPropagation());
   }
 
@@ -14050,7 +14204,7 @@
     }
   }
 
-  const page = { state, api, render, say, drawWidget, get itemId() { return ITEM_ID; } };
+  const page = { state, api, render, say, drawWidget, scenes, sceneTops, get itemId() { return ITEM_ID; } };
   window.GraticulaExperiencePage = page;
   start();
 })();
