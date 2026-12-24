@@ -7456,6 +7456,186 @@
   });
 
   /**
+   * An imagery widget (ADR-361 §5.35 step 85): `draw(ctx, wrap, note, chosen)` once the 2D map it follows is drawn,
+   * with the map's image service layers — drawn by the dashboard runtime since this step — and a choice between them
+   * where there are two or more. `chosen()` is the image layer chosen; `onPick` hears a change of it.
+   */
+  function onImagery(w, frame, kind, draw) {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.model.widgets[mapId]) return box(frame, w, kind);
+    const wrap = document.createElement("div");
+    wrap.className = "xbPanel xbImagery";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t(X.kindName(kind)));
+    frame.appendChild(wrap);
+    const note = text => { wrap.innerHTML = `<p class="dbToolNote">${h(text)}</p>`; };
+    if (isScene(mapId)) { note(t("This widget works on a 2D map, and the map it follows shows a web scene.")); return frame; }
+    note(t("Waiting for the map…"));
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { note(t("The map this widget follows is not drawn here.")); return; }
+      const images = [...ctx.layers.values()].filter(l => l.image);
+      if (!images.length) { note(t("The map this widget follows has no imagery layer.")); return; }
+      const uid = `xbIm${++imageryCount}`;
+      wrap.innerHTML = images.length > 1
+        ? `<p class="xbField"><label for="${uid}-l">${h(t("Imagery layer"))}</label> <select id="${uid}-l">${images.map((l, i) => `<option value="${i}" translate="no">${h(l.op.title || l.url)}</option>`).join("")}</select></p><div class="xbImageryBody"></div>`
+        : `<p class="xbImageryLayer"><bdi translate="no">${h(images[0].op.title || images[0].url)}</bdi></p><div class="xbImageryBody"></div>`;
+      const body = wrap.querySelector(".xbImageryBody");
+      const pick = wrap.querySelector("select");
+      const chosen = () => images[pick ? Number(pick.value) : 0];
+      const run = () => { body.innerHTML = ""; draw(ctx, body, text => { body.innerHTML = `<p class="dbToolNote">${h(text)}</p>`; }, chosen(), uid); };
+      if (pick) pick.addEventListener("change", run);
+      run();
+    }).catch(e => note(t("Could not be drawn: {0}", (e && e.message) || "")));
+    return frame;
+  }
+  let imageryCount = 0;
+  const imageParams = (layer, values) => {
+    const p = layer.image.getParams();
+    for (const [k, v] of Object.entries(values)) { if (v == null) delete p[k]; else p[k] = v; }
+    layer.image.updateParams({});
+  };
+
+  /**
+   * Processing Templates (step 85): the raster functions the image service lists (`rasterFunctionInfos`), one pressed
+   * at a time, the service's own drawing first. A function is asked of the service once, over the map's view, before
+   * the layer is drawn with it, so one the service refuses — most of this server's need arguments a template would
+   * carry — says the service's reason and leaves the layer as it was.
+   */
+  DRAW["arcgis/processing-templates"] = (w, frame) => onImagery(w, frame, "arcgis/processing-templates", async (ctx, body, note, layer) => {
+    let info;
+    try { info = await Dash.api(`${layer.url}/rasterFunctionInfos`, { f: "json" }); } catch { info = null; }
+    const names = ((info && info.rasterFunctionInfos) || []).map(f => f && f.name).filter(n => typeof n === "string" && n && n !== "None");
+    if (!names.length) { note(t("This imagery layer offers no processing templates.")); return; }
+    const now = (() => { try { return JSON.parse(layer.image.getParams().RENDERINGRULE || "null"); } catch { return null; } })();
+    const current = now && now.rasterFunction || "";
+    body.innerHTML = `<ul class="xbTemplates">${["", ...names].map(n => `<li><button type="button" data-template="${h(n)}" aria-pressed="${n === current}">${n ? `<bdi translate="no">${h(n)}</bdi>` : h(t("As published"))}</button></li>`).join("")}</ul><p class="xbHint xbTemplateSays" role="status"></p>`;
+    const says = body.querySelector(".xbTemplateSays");
+    for (const b of body.querySelectorAll("[data-template]")) b.addEventListener("click", async () => {
+      const name = b.dataset.template;
+      if (name) {
+        const size = ctx.map.getSize() || [256, 256];
+        const e = ctx.map.getView().calculateExtent(size);
+        try {
+          await Dash.api(`${layer.url}/exportImage`, { f: "json", bbox: e.join(","), bboxSR: "3857", imageSR: "3857", size: "64,64", format: "png", renderingRule: JSON.stringify({ rasterFunction: name }) });
+        } catch (err) { says.textContent = t("{0} could not be applied: {1}", name, (err && err.message) || ""); return; }
+      }
+      imageParams(layer, { RENDERINGRULE: name ? JSON.stringify({ rasterFunction: name }) : null });
+      for (const o of body.querySelectorAll("[data-template]")) o.setAttribute("aria-pressed", String(o === b));
+      says.textContent = name ? t("The layer is drawn with {0}.", name) : t("The layer is drawn as published.");
+    });
+  });
+
+  /**
+   * Image Collection Explorer (step 85): the images of an image service's catalog, a page at a time
+   * (`maxImageItemCountPerPage`), filtered by name (`enableAttributeFilter`) and to the map's view
+   * (`enableSpatialFilter`), sorted by a field (`enableSort`). Each image may be shown alone on the layer — a
+   * lock-raster mosaic rule — zoomed to (`enableZoomTo`), its attributes read (`enableViewImageDetails`), or added to the
+   * map as a layer of its own (`enableAddToMap`), listed in Map Layers for the visit.
+   */
+  DRAW["arcgis/image-collection-explorer"] = (w, frame) => onImagery(w, frame, "arcgis/image-collection-explorer", async (ctx, body, note, layer, uid) => {
+    const c = w.config || {};
+    const per = Math.max(1, Math.min(200, Number(c.maxImageItemCountPerPage) || 60));
+    let info;
+    try { info = await Dash.api(layer.url, { f: "json" }); } catch (e) { note(t("Could not be drawn: {0}", (e && e.message) || "")); return; }
+    if (!/Catalog/i.test(info.capabilities || "")) { note(t("This imagery layer has no catalog of images.")); return; }
+    const fields = (info.fields || []).filter(f => f && f.name);
+    const idField = (fields.find(f => f.type === "esriFieldTypeOID") || { name: "OBJECTID" }).name;
+    const nameField = fields.find(f => /^name$/i.test(f.name)) || fields.find(f => f.type === "esriFieldTypeString");
+    const dateField = fields.find(f => f.type === "esriFieldTypeDate");
+    const sortable = fields.filter(f => ["esriFieldTypeString", "esriFieldTypeDate", "esriFieldTypeInteger", "esriFieldTypeDouble", "esriFieldTypeSmallInteger", "esriFieldTypeOID"].includes(f.type));
+    body.innerHTML = `<div class="xbIceTools">`
+      + (c.enableAttributeFilter !== false && nameField ? `<p class="xbField"><label for="${uid}-q">${h(t("Name contains"))}</label> <input id="${uid}-q" type="search" dir="auto"></p>` : "")
+      + (c.enableSpatialFilter === true ? `<p class="xbField"><label><input id="${uid}-v" type="checkbox"> ${h(t("Only images in the map's view"))}</label></p>` : "")
+      + (c.enableSort !== false && sortable.length ? `<p class="xbField"><label for="${uid}-s">${h(t("Sort by"))}</label> <select id="${uid}-s">${sortable.map(f => `<option value="${h(f.name)}"${f === (dateField || nameField) ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
+          <select id="${uid}-o" aria-label="${h(t("Order"))}"><option value="ASC">${h(t("Ascending"))}</option><option value="DESC"${dateField ? " selected" : ""}>${h(t("Descending"))}</option></select></p>` : "")
+      + `</div><p class="xbHint xbIceSays" role="status"></p><ul class="xbIceList"></ul><p class="xbIceMore" hidden><button type="button">${h(t("Show more"))}</button></p>`;
+    const says = body.querySelector(".xbIceSays"), list = body.querySelector(".xbIceList"), more = body.querySelector(".xbIceMore");
+    const val = id => { const el = body.querySelector(`#${uid}-${id}`); return el ? (el.type === "checkbox" ? el.checked : el.value) : null; };
+    let shown = 0, total = 0, turn = 0;
+    const locked = () => { try { const r = JSON.parse(layer.image.getParams().MOSAICRULE || "null"); return r && r.mosaicMethod === "esriMosaicLockRaster" ? (r.lockRasterIds || [])[0] : null; } catch { return null; } };
+    const query = () => {
+      const q = String(val("q") || "").trim();
+      const params = { f: "json", where: q && nameField ? `UPPER(${D.field(nameField.name)}) LIKE ${D.literal(`%${q.toUpperCase()}%`, "esriFieldTypeString")}` : "1=1" };
+      // The text is made upper case here: a catalog's where takes UPPER on a field and not on a value (measured).
+      if (val("v")) {
+        const e = ctx.map.getView().calculateExtent(ctx.map.getSize() || [256, 256]);
+        Object.assign(params, { geometry: JSON.stringify({ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: 3857 } }), geometryType: "esriGeometryEnvelope", inSR: "3857", spatialRel: "esriSpatialRelIntersects" });
+      }
+      return params;
+    };
+    const row = a => {
+      const id = a[idField];
+      const name = nameField && a[nameField.name] != null ? String(a[nameField.name]) : t("Image {0}", id);
+      const when = dateField && a[dateField.name] != null ? new Date(a[dateField.name]).toLocaleDateString(document.documentElement.lang || undefined) : "";
+      const li = document.createElement("li");
+      li.innerHTML = `<p class="xbIceName"><bdi translate="no">${h(name)}</bdi>${when ? ` <span class="xbIceWhen">${h(when)}</span>` : ""}</p><p class="xbIceActs">`
+        + `<button type="button" data-ice="only" aria-pressed="${locked() === id}">${h(t("Show only this image"))}</button>`
+        + (c.enableZoomTo !== false ? `<button type="button" data-ice="zoom">${h(t("Zoom to"))}</button>` : "")
+        + (c.enableViewImageDetails !== false ? `<button type="button" data-ice="details" aria-expanded="false">${h(t("Details"))}</button>` : "")
+        + (c.enableAddToMap === true ? `<button type="button" data-ice="add">${h(t("Add to map"))}</button>` : "")
+        + `</p><dl class="xbIceDetails" hidden>${fields.filter(f => a[f.name] != null && a[f.name] !== "").map(f => `<div><dt>${h(f.alias || f.name)}</dt><dd><bdi translate="no">${h(f.type === "esriFieldTypeDate" ? new Date(a[f.name]).toLocaleString(document.documentElement.lang || undefined) : String(a[f.name]))}</bdi></dd></div>`).join("")}</dl>`;
+      li.querySelector("[data-ice=only]").addEventListener("click", e => {
+        const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
+        imageParams(layer, { MOSAICRULE: on ? JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }) : (layer.op.mosaicRule ? JSON.stringify(layer.op.mosaicRule) : null) });
+        for (const b of list.querySelectorAll("[data-ice=only]")) b.setAttribute("aria-pressed", String(on && b === e.currentTarget));
+        says.textContent = on ? t("Only {0} is shown.", name) : t("Every image is shown again.");
+      });
+      li.querySelector("[data-ice=zoom]")?.addEventListener("click", async () => {
+        try {
+          const got = await Dash.api(`${layer.url}/query`, { f: "json", objectIds: String(id), returnGeometry: "true", outSR: "4326", outFields: idField });
+          const g = got.features && got.features[0] && got.features[0].geometry;
+          if (g) { ctx.zoom([g]); says.textContent = t("The map is zoomed to {0}.", name); }
+        } catch (err) { says.textContent = t("Could not be drawn: {0}", (err && err.message) || ""); }
+      });
+      li.querySelector("[data-ice=details]")?.addEventListener("click", e => {
+        const dl = li.querySelector(".xbIceDetails");
+        dl.hidden = !dl.hidden;
+        e.currentTarget.setAttribute("aria-expanded", String(!dl.hidden));
+      });
+      li.querySelector("[data-ice=add]")?.addEventListener("click", e => {
+        const src = new ol.source.ImageArcGISRest({ url: layer.url, ratio: 1, params: { FORMAT: "png",
+          MOSAICRULE: JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }), ...(layer.image.getParams().RENDERINGRULE ? { RENDERINGRULE: layer.image.getParams().RENDERINGRULE } : {}) } });
+        // Fetched as the map's own image layer is, with this tab's token (dashboard.js).
+        src.setImageLoadFunction(layer.image.getImageLoadFunction());
+        const own = new ol.layer.Image({ source: src });
+        ctx.map.addLayer(own);
+        ctx.listed = ctx.listed || [];
+        ctx.listed.push({ title: name, getVisible: () => own.getVisible(), setVisible: v => own.setVisible(v) });
+        document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
+        e.currentTarget.disabled = true;
+        says.textContent = t("{0} was added to the map for this visit.", name);
+      });
+      return li;
+    };
+    const load = async fresh => {
+      const mine = fresh ? ++turn : turn;
+      if (fresh) { shown = 0; list.innerHTML = ""; says.textContent = t("Loading…"); }
+      const params = query();
+      try {
+        if (fresh) total = Number((await Dash.api(`${layer.url}/query`, { ...params, returnCountOnly: "true" })).count) || 0;
+        const sortBy = val("s");
+        const got = await Dash.api(`${layer.url}/query`, { ...params, outFields: "*", returnGeometry: "false", resultOffset: String(shown), resultRecordCount: String(per),
+          ...(sortBy ? { orderByFields: `${sortBy} ${val("o") === "DESC" ? "DESC" : "ASC"}` } : {}) });
+        if (mine !== turn) return;
+        const rows = (got.features || []).map(f => f.attributes || {});
+        const first = list.children.length;
+        list.append(...rows.map(row));
+        shown += rows.length;
+        more.hidden = shown >= total || !rows.length;
+        says.textContent = total ? t("{0} of {1} images.", shown, total) : t("No image matches.");
+        if (!fresh) list.children[first]?.querySelector("button")?.focus();
+      } catch (err) { if (mine === turn) says.textContent = t("Could not be drawn: {0}", (err && err.message) || ""); }
+    };
+    let typing = 0;
+    body.querySelector(`#${uid}-q`)?.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => load(true), 400); });
+    for (const id of ["v", "s", "o"]) body.querySelector(`#${uid}-${id}`)?.addEventListener("change", () => load(true));
+    if (c.enableSpatialFilter === true) ctx.map.on("moveend", () => { if (val("v")) load(true); });
+    more.querySelector("button").addEventListener("click", () => load(false));
+    load(true);
+  });
+
+  /**
    * A Building Explorer (step 84): the SDK's own on the scene's building scene layers — levels, phases and categories —
    * zoomed to the first when `general.zoomToLayer` is not false. A scene without one says so.
    */

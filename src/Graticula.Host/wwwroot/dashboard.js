@@ -39,6 +39,17 @@
     } catch { return false; }
   }
 
+  /** An OpenLayers image fetched by `api`, so it carries this tab's token to this server; a failure is the image's error. */
+  function imageThroughApi(img, src) {
+    const el = img.getImage();
+    api(src, null, { blob: true }).then(blob => {
+      if (!(blob instanceof Blob)) throw new TypeError();
+      const url = URL.createObjectURL(blob);
+      el.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+      el.src = url;
+    }).catch(() => { el.src = "data:,"; });
+  }
+
   /**
    * A request to this server, answering the parsed body or throwing an Error carrying the server's sentence and status.
    * ArcGIS refusals arrive inside a 200 as `{ error }`, so both shapes fail here. A long query goes as a POST.
@@ -2440,6 +2451,21 @@
       const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
       const ops = operationalLayers(webmap).filter(l => l.url && l.visibility !== false);
       for (const [i, op] of ops.entries()) {
+        // An image service: a picture from its own exportImage, as the Map Viewer draws one (webmap.js), with the web
+        // map's rendering and mosaic rules. It was passed over until ADR-361 §5.35 step 85, which works on it: an
+        // experience's imagery widgets change `image`'s parameters. It has no features, so no `source`.
+        if (op.layerType === "ArcGISImageServiceLayer" || /\/ImageServer\/?$/i.test(op.url)) {
+          const url = op.url.replace(/\/+$/, "");
+          const image = new ol.source.ImageArcGISRest({ url, ratio: 1, params: { FORMAT: "png",
+            ...(op.renderingRule ? { RENDERINGRULE: JSON.stringify(op.renderingRule) } : {}), ...(op.mosaicRule ? { MOSAICRULE: JSON.stringify(op.mosaicRule) } : {}) } });
+          // Fetched as the layers' queries are, with this tab's token: an image element sends the cookie only, and a
+          // tab signed in by token alone was refused every picture (measured, 401).
+          image.setImageLoadFunction(imageThroughApi);
+          const layer = new ol.layer.Image({ source: image, opacity: Number.isFinite(op.opacity) ? op.opacity : 1 });
+          map.addLayer(layer);
+          layers.set(op.id, { op, url, layer, image });
+          continue;
+        }
         const url = layerUrl(op.url, op.layerId);
         let info = null;
         try { info = await layerInfoOf(url); } catch (e) { layers.set(op.id, { op, url, error: e }); continue; }
@@ -2955,9 +2981,9 @@
   function legendRows(ctx) {
     const sw = r => SYM.swatchHtml(r.symbol, r.colour);
     return [...ctx.layers.values()].filter(l => l.legend).map(l => l.legend.length === 1 && !l.legend[0].label
-      ? `<li class="dbLegRow">${sw(l.legend[0])} <b>${h(l.op.title || l.info.name || "")}</b></li>`
-      : `<li><b>${h(l.op.title || l.info.name || "")}</b>
-      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li class="dbLegRow">${sw(r)} ${h(r.label || l.op.title || "")}</li>`).join("")}</ul></li>`);
+      ? `<li class="dbLegRow">${sw(l.legend[0])} <b translate="no">${h(l.op.title || l.info.name || "")}</b></li>`
+      : `<li><b translate="no">${h(l.op.title || l.info.name || "")}</b>
+      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li class="dbLegRow">${sw(r)} <span translate="no">${h(r.label || l.op.title || "")}</span></li>`).join("")}</ul></li>`);
   }
 
   /**
@@ -3043,8 +3069,8 @@
       const el = panel.contains(document.activeElement) ? document.activeElement : null;
       const focused = el && el.dataset && el.dataset.layer != null ? `[data-layer="${el.dataset.layer}"]` : el && el.dataset && el.dataset.listed != null ? `[data-listed="${el.dataset.listed}"]` : null;
       if (!held.length && !listed.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
-      panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${h(l.op.title || (l.info && l.info.name) || "Layer")}</label></li>`).join("")}${
-        listed.map((l, i) => `<li data-listed-row><label><input type="checkbox" data-listed="${i}"${l.getVisible() ? " checked" : ""}> ${h(l.title || "Layer")}</label></li>`).join("")}</ul>`;
+      panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${l.op.title || (l.info && l.info.name) ? `<bdi translate="no">${h(l.op.title || l.info.name)}</bdi>` : "Layer"}</label></li>`).join("")}${
+        listed.map((l, i) => `<li data-listed-row><label><input type="checkbox" data-listed="${i}"${l.getVisible() ? " checked" : ""}> ${l.title ? `<bdi translate="no">${h(l.title)}</bdi>` : "Layer"}</label></li>`).join("")}</ul>`;
       // An experience's Map Layers puts an Actions button on each layer's row (ADR-361 §5.35 step 50).
       if (typeof options.layerActions === "function") [...panel.querySelectorAll(".dbChecks > li:not([data-listed-row])")].forEach((li, i) => options.layerActions(held[i], li, ctx));
       if (focused) panel.querySelector(focused)?.focus();

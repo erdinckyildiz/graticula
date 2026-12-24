@@ -693,8 +693,9 @@ read in §4, and grows as each widget is built.
     - QuickCapture: it opens Esri's field app.
     - Floor Filter: it needs ArcGIS Indoors' floor-aware layers.
     - Oriented Imagery Viewer: it needs an oriented imagery layer, which this server does not serve.
-    - The four imagery widgets (Processing Templates, Image Display Order, Image Collection Explorer, Image Change
-      Detection), Suitability Modeler, ~~3D Toolbox, Fly Controller and Building Explorer~~ *(built in §5.35 step 84)*:
+    - The four imagery widgets (~~Processing Templates~~, Image Display Order, ~~Image Collection Explorer~~, Image Change
+      Detection), Suitability Modeler, ~~3D Toolbox, Fly Controller and Building Explorer~~ *(built in §5.35 steps 84
+      and 85; the rest decided in step 85)*:
       each needs a server capability or a 3D map that Studio's experiences do not have yet. Each is a decision of its
       own when that capability exists.
 
@@ -2505,6 +2506,38 @@ read in §4, and grows as each widget is built.
     Building Explorer was measured on a scene without buildings only — the fixture has no building scene layer.
     `exb_scene84_check.py`, en, tr and ar.
 
+    **Step 85, built 2026-12-24 — image layers on an experience's map, Processing Templates and Image Collection
+    Explorer; the other imagery widgets decided.** *Found first:* the dashboard runtime, which draws an experience's 2D
+    map and a dashboard's, passed every image service layer over — a web map of imagery drew only its basemap. It now
+    draws one as the Map Viewer does (`webmap.js`): a picture from the service's own `exportImage`, with the web map's
+    `renderingRule` and `mosaicRule`, fetched through the page's own requests so a tab signed in by token is not
+    refused (it was, 401, until this step's check measured it). Dashboards gain it too. A layer's title in Map Layers
+    and the legend is now marked `translate="no"`: a layer named *CI imagery* was turned into Arabic by the page's
+    translator, which had matched it to a sentence of the catalogue.
+    Counted: of 9,157 experiences in the two public surveys (2,871 and 6,286), Processing Templates is in 2, Image
+    Collection Explorer in 3, Image Change Detection in 3, Suitability Modeler in 8, Image Display Order in none.
+    - *Processing Templates* (no settings in the survey): the raster functions the image service lists
+      (`rasterFunctionInfos`), with *As published* first, one pressed at a time, for the image layer chosen where the
+      map has two or more. This server lists its functions rather than saved templates, and most need arguments a
+      template would carry (measured: of eleven, Hillshade, Slope, Aspect, Statistics and Arithmetic draw without
+      any); so a function is asked of the service once, over the map's view, before the layer is drawn with it, and
+      one refused says the service's reason and leaves the layer as it was.
+    - *Image Collection Explorer* (`enableAttributeFilter`, `enableSpatialFilter`, `enableSort`,
+      `enableViewImageDetails`, `enableZoomTo`, `enableAddToMap`, `maxImageItemCountPerPage`): the images of the
+      layer's catalog, a page at a time with *Show more*, their number said; filtered by a part of the name in any
+      case, and to the map's view; sorted by a field, newest first where there is a date. Each may be shown alone on
+      the layer (a lock-raster mosaic rule, pressed again to show all), zoomed to by its footprint, its attributes
+      read, or added to the map as a layer of its own, listed in Map Layers for the visit. *INFERRED (uuuuuuu):* the
+      attribute filter is a part of the image's name — Portal's builds a where clause on any field.
+    - **Decided, not built — INFERRED (vvvvvvv), the owner's *"each decided from what the server serves"*:** *Image
+      Change Detection* compares two image layers by a change raster function (Compute Change) that this server does
+      not have, and its raster functions draw one service at a time; *Suitability Modeler* needs a weighted overlay
+      this server does not have; *Image Display Order* has nothing in either survey to take its settings from — each
+      stays a box that names it. *Oriented Imagery Viewer* stays as INFERRED (zz) left it.
+    **Not done:** Processing Templates on a scene's imagery (the widgets work on a 2D map and say so over a scene);
+    the explorer's image type filter (`enableImageTypeFilter`) and list settings (`enableListSettings`); printing an
+    image layer was not measured. `exb_imagery85_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -3355,6 +3388,7 @@ is held at runtime on the server, and no migration.
   forty-five, each by letter and what it decides.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
+- INFERRED (uuuuuuu) and (vvvvvvv) (§5.35 step 85: the explorer's filter is a part of the name; Image Change Detection, Suitability Modeler and Image Display Order decided not built), for the owner's confirmation.
 - INFERRED (sssssss) and (ttttttt) (§5.35 step 84: icon toolboxes and palette fly controllers drawn as named buttons; the rotation and path speeds), for the owner's confirmation.
 - INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.
 - INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.
