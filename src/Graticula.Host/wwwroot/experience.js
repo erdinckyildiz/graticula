@@ -9700,12 +9700,37 @@
   }
 
   /** A Share widget's tools in `host`: each item it enables, in its order (format §5.8). */
+  // Each way to share as an icon (§5.35 step 66): drawn here, not a site's mark; a site is named by its own letters.
+  const SHARE_GLYPH = { sharelink: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.5 2.5 0 013.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 01-3.5-3.5L5.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>', email: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v8H2zM2 4l6 5 6-5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>', qrcode: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 4h1v1H4zM11 4h1v1h-1zM4 11h1v1H4zM9 9h2v2H9zM12 12h2v2h-2zM12 9h2v1h-2zM9 12h1v2H9z" fill="currentColor"/></svg>', embed: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
+  const SHARE_MONO = { facebook: "f", twitter: "X", linkedin: "in", pinterest: "P" };
+
+  /** A way to share drawn as the widget's design says: its icon in a button of its size, its name under it or hidden. */
+  function shareFace(el, id, words, look) {
+    const ico = document.createElement("span");
+    ico.className = "xbShareIco";
+    ico.setAttribute("aria-hidden", "true");
+    if (SHARE_GLYPH[id]) ico.innerHTML = SHARE_GLYPH[id];
+    else { ico.textContent = SHARE_MONO[id] || ""; ico.classList.add("mono"); ico.setAttribute("translate", "no"); }
+    const name = document.createElement("span");
+    name.className = look.hideLabel ? "xbSr" : "xbShareLbl";
+    name.append(...words);
+    if (look.hideLabel) el.title = name.textContent.trim();
+    el.replaceChildren(ico, name);
+  }
+
   function shareTools(w, host, inWindow = false) {
     const items = X.shareItems(w);
+    // The design is the row's (`inline.design`): a pop-up Share's window shows its ways to share in the page's own look.
+    const look = inWindow ? X.shareDesign({}) : X.shareDesign(w);
     const url = shareUrl();
     const title = state.item.title || "";
     const tools = document.createElement("div");
-    tools.className = "xbShareTools";
+    tools.className = ["xbShareTools", "faces", look.size, look.down && !inWindow ? "down" : ""].join(" ").trim();
+    if (look.fill) tools.style.setProperty("--xb-share-fill", look.fill);
+    if (look.radius) tools.style.setProperty("--xb-share-rad", look.radius);
+    if (look.iconInk) tools.style.setProperty("--xb-share-ink", look.iconInk);
+    if (look.labelInk) tools.style.setProperty("--xb-share-label", look.labelInk);
+    if (look.fill) tools.classList.add("filled");
     const says = document.createElement("p");
     says.className = "xbShareSays";
     says.setAttribute("aria-live", "polite");
@@ -9720,6 +9745,7 @@
         b.type = "button";
         b.textContent = t("Copy link");
         b.addEventListener("click", () => copyText(url, says, box));
+        shareFace(b, id, [b.textContent], look);
         tools.appendChild(b);
         more.push(box);
       } else if (id === "email" || names[id]) {
@@ -9727,6 +9753,8 @@
         a.href = X.shareTarget(id, url, title);
         if (id !== "email") { a.target = "_blank"; a.rel = "noopener noreferrer"; }
         a.innerHTML = id === "email" ? h(t("Email")) : `<span translate="no">${h(names[id])}</span><span class="xbSr"> ${h(t("(opens in a new tab)"))}</span>`;
+        shareFace(a, id, [...a.childNodes], look);
+        if (look.hideLabel && id !== "email") a.title = names[id];
         tools.appendChild(a);
       } else if ((id === "qrcode" || id === "embed") && !inWindow) {
         // In a row the widget is a strip: the code opens in a window of its own rather than inside it.
@@ -9744,6 +9772,7 @@
           if (id === "embed") body.append(said);
           sharePanel(id, panel, url, title, said);
         }));
+        shareFace(b, id, [b.textContent], look);
         tools.appendChild(b);
       } else if (id === "qrcode" || id === "embed") {
         const panel = document.createElement("div");
@@ -9764,6 +9793,7 @@
             sharePanel(id, panel, url, title, says);
           }
         });
+        shareFace(b, id, [b.textContent], look);
         tools.appendChild(b);
         more.push(panel);
       }
@@ -10546,6 +10576,17 @@
       b.className = "xbShareOpen";
       b.setAttribute("aria-haspopup", "dialog");
       b.textContent = t("Share");
+      // Its own icon and tooltip (§5.35 step 66; 2,159 of the 5,038 Share widgets carry an icon): the word kept for a
+      // screen reader, the tooltip as the button's title.
+      const look = X.shareDesign(w);
+      if (look.popupIcon.svg) {
+        b.classList.add("iconed");
+        const sr = document.createElement("span");
+        sr.className = "xbSr";
+        sr.textContent = t("Share");
+        b.replaceChildren(iconMark(look.popupIcon.svg, look.popupIcon.css || "inline-size:24px;block-size:24px"), sr);
+      }
+      if (look.tooltip || look.popupIcon.svg) b.title = look.tooltip || t("Share");
       b.addEventListener("click", () => { if (!state.designing) shareWindow(label, b, body => shareTools(w, body, true)); });
       wrap.appendChild(b);
     } else {

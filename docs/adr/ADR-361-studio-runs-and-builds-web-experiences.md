@@ -239,7 +239,7 @@ read in §4, and grows as each widget is built.
     how an experience made in Portal, with its widgets inside such layouts, becomes editable here. A new card's
     pointed-at layout starts empty: a copy would put the same widgets in two layouts. **Not done:** ~~a card's background
     image~~ *(built 2026-12-23, §5.35 step 46)*, its `itemStyle` presets, ~~and its transition~~ *(built 2026-12-23,
-    §5.35 step 46)*; Share's `hideLabel`, colours and sizes; ~~moving a widget inside a
+    §5.35 step 46)*; ~~Share's `hideLabel`, colours and sizes~~ *(built 2026-12-24, §5.35 step 66)*; ~~moving a widget inside a
     row or a column (adding and removing work)~~ *(built 2026-12-21, §5.35 step 1)*.
 17. **The Widget Controller.** *(Added 2026-12-17.)* A **Widget Controller** (format §5.9) is a row of buttons, or a
     column of them, each opening one widget — a legend, a layer list, a search, whatever the author put in it — in a
@@ -2069,6 +2069,24 @@ read in §4, and grows as each widget is built.
     one shown, read from their names alone: 71 navigators carry each and Portal's builder was not watched setting
     them. A view's own icon is kept because an author who drew one chose it.
 
+    **Step 66, built 2026-12-24 — the Share widget's own design.** Every one of the corpus's 5,038 Share widgets carries
+    an `inline.design`, and none of it was read: each way to share was a text button. Each is now an icon in a button
+    of the size `size` names (`sm` 2,021, `default` 2,709, `lg` 308), its name under it or, where `hideLabel` (2,646),
+    kept for a screen reader and as the button's title; in a column where `direction` is `VERTICAL` (210). A widget
+    with a fill of its own (`btnColor`, 1,519) draws its buttons in it with its corners (`btnRad`); one without draws
+    the page's own round button (3,519 leave the fill empty). The icon takes
+    `iconColor` where the author chose one; the name takes `labelColor`. A pop-up Share's button takes its own icon
+    (2,159) at its size and colour, the word *Share* kept for a screen reader, and its `tooltip` as its title; its
+    window shows the ways to share in the page's look, as `design` belongs to the row. The icons are drawn here — a
+    chain, an envelope, a code, a pair of brackets — and a social site is named by its own letters, not its mark. The
+    builder sets the layout, the size, the names, the fill and its corners, the icon colour, and a pop-up's tooltip.
+    Check `exb_share66_check.py`, en, tr and ar.
+
+    INFERRED (fffffff): with no icon colour, the icon is black or white, whichever reads better on the fill laid over a
+    white page. The common fill, `rgba(0,0,0,0.4)` (1,518), is a mid grey over white, on which a white icon reads at
+    2.85:1, below the 3:1 a control's graphic needs, and a black one at 7.37:1; what icon colour Portal draws there was
+    not watched. An author who chose white still gets white.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2853,6 +2871,7 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
 - INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
 - INFERRED (ddddddd) (§5.35 step 64: Near Me's text styles without the font family and the builder's defaults).
 - INFERRED (ccccccc) (§5.35 step 64: Near Me's general highlightColor is the sketch colour).

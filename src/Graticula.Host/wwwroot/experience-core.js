@@ -553,6 +553,68 @@
     return list.filter(i => isObject(i) && i.enable !== false).map(i => String(i.id)).filter(id => SHARE_ITEMS.includes(id));
   }
 
+  /**
+   * How a Share widget draws its ways to share (§5.35 step 66): in a row or a column (`direction`), each a button of
+   * the size `size` names with its name under it unless `hideLabel`; the button's own fill (`btnColor`), corners
+   * (`btnRad`, only with a fill of its own), icon colour (`iconColor`) and name colour (`labelColor`); and the one
+   * button of a pop-up Share with its own icon and tooltip. With no icon colour, the icon is black or white, whichever
+   * reads better on the fill drawn over a white page *(INFERRED (fffffff))*. Colours are kept only where they are a
+   * colour or the theme's variable.
+   */
+  function shareDesign(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const d = isObject(c.inline) && isObject(c.inline.design) ? c.inline.design : {};
+    const pop = isObject(c.popup) ? c.popup : {};
+    const ink = v => {
+      const s = String(v === undefined || v === null ? "" : v).trim();
+      return /^#[0-9a-f]{3,8}$/i.test(s) || /^(rgb|hsl)a?\([\d\s.,%/]+\)$/i.test(s) || /^var\(--[a-z0-9-]+\)$/i.test(s) || /^(white|black)$/i.test(s) ? s : "";
+    };
+    const fill = ink(d.btnColor);
+    const rad = typeof d.btnRad === "number" && Number.isFinite(d.btnRad) ? `${Math.max(0, Math.min(99, d.btnRad))}px`
+      : /^\d{1,2}(\.\d+)?(px|%)$/.test(String(d.btnRad || "").trim()) ? String(d.btnRad).trim() : "0px";
+    // A fill over white, as the eye sees a see-through one: its colour, its alpha laid over 255.
+    const over = colour => {
+      const s = String(colour).trim().toLowerCase();
+      if (s === "white") return [255, 255, 255];
+      if (s === "black") return [0, 0, 0];
+      let m = /^#([0-9a-f]{3,8})$/i.exec(s);
+      let rgb = null, a = 1;
+      if (m) {
+        let hx = m[1];
+        if (hx.length <= 4) hx = hx.split("").map(x => x + x).join("");
+        if (hx.length !== 6 && hx.length !== 8) return null;
+        rgb = [0, 2, 4].map(i => parseInt(hx.slice(i, i + 2), 16));
+        if (hx.length === 8) a = parseInt(hx.slice(6, 8), 16) / 255;
+      } else if ((m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+)(%?))?/i.exec(s))) {
+        rgb = [m[1], m[2], m[3]].map(Number);
+        if (m[4] !== undefined) a = Number(m[4]) / (m[5] ? 100 : 1);
+      }
+      if (!rgb) return null;
+      a = Math.max(0, Math.min(1, a));
+      return rgb.map(v => v * a + 255 * (1 - a));
+    };
+    const lum = c3 => {
+      const [r, g, b] = c3.map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let iconInk = String(d.iconColor || "").trim().toLowerCase() === "default" ? "" : ink(d.iconColor);
+    if (!iconInk && fill) {
+      const bg = over(fill);
+      if (bg) iconInk = (1.05) / (lum(bg) + 0.05) >= (lum(bg) + 0.05) / 0.05 ? "#ffffff" : "#000000";
+    }
+    return {
+      down: d.direction === "VERTICAL",
+      hideLabel: d.hideLabel === true,
+      size: ["sm", "lg"].includes(d.size) ? d.size : "default",
+      fill,
+      radius: fill ? rad : "",
+      iconInk,
+      labelInk: ink(d.labelColor),
+      tooltip: typeof pop.tooltip === "string" ? pop.tooltip.trim() : "",
+      popupIcon: svgIcon(pop.icon),
+    };
+  }
+
   /** Where each social item shares an address, by its public share address (format §5.8). */
   function shareTarget(id, url, title) {
     const u = encodeURIComponent(url), tt = encodeURIComponent(title || "");
@@ -5059,11 +5121,11 @@
       if (len(o.borderRadius)) d.push(`border-radius:${len(o.borderRadius)}`);
       if (isObject(o.border)) {
         const w = len(o.border.width), type = /^(solid|dashed|dotted|double|none)$/.test(String(o.border.type || "")) ? o.border.type : "solid";
-        if (w) d.push(`border:${w} ${type} ${ink(o.border.color) || "currentColor"}`);
+        if (w) d.push(`border:${[w, type, ink(o.border.color) || "currentColor"].join(" ")}`);
       }
       if (o.shadow === "none") d.push("box-shadow:none");
       if (size) {
-        if (len(size.paddingX) || len(size.paddingY)) d.push(`padding:${len(size.paddingY) || "6px"} ${len(size.paddingX) || "12px"}`);
+        if (len(size.paddingX) || len(size.paddingY)) d.push(`padding:${[len(size.paddingY) || "6px", len(size.paddingX) || "12px"].join(" ")}`);
         if (len(size.fontSize) && !len(o.size)) d.push(`font-size:${len(size.fontSize)}`);
         if (Number.isFinite(Number(size.lineHeight)) && Number(size.lineHeight) > 0 && Number(size.lineHeight) < 4) d.push(`line-height:${Number(size.lineHeight)}`);
         if (len(size.borderRadius) && !len(o.borderRadius)) d.push(`border-radius:${len(size.borderRadius)}`);
@@ -5085,8 +5147,8 @@
       const p = [];
       if (ink(paper.bg)) p.push(`background:${ink(paper.bg)}`);
       if (ink(paper.color)) p.push(`color:${ink(paper.color)}`);
-      if (Number.isFinite(Number(paper.paddingX)) || Number.isFinite(Number(paper.paddingY))) p.push(`padding:${len(Number(paper.paddingY) || 0)} ${len(Number(paper.paddingX) || 0)}`);
-      if (isObject(paper.border) && len(paper.border.width) && len(paper.border.width) !== "0px") p.push(`border:${len(paper.border.width)} solid ${ink(paper.border.color) || "currentColor"}`);
+      if (Number.isFinite(Number(paper.paddingX)) || Number.isFinite(Number(paper.paddingY))) p.push(`padding:${[len(Number(paper.paddingY) || 0), len(Number(paper.paddingX) || 0)].join(" ")}`);
+      if (isObject(paper.border) && len(paper.border.width) && len(paper.border.width) !== "0px") p.push(`border:${[len(paper.border.width), "solid", ink(paper.border.color) || "currentColor"].join(" ")}`);
       out.paper = p.join(";");
     }
     return out;
@@ -5792,7 +5854,7 @@
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
-    SHARE_ITEMS, shareItems, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
+    SHARE_ITEMS, shareItems, shareDesign, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     CONVERSION_DEFAULT_LABELS, DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,
     LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };

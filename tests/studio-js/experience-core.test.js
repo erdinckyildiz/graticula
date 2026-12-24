@@ -2311,3 +2311,22 @@ test("a Menu's and a Navigator's own look and icons (§5.35 step 65)", () => {
   assert.equal(X.svgIcon({ svg: "<script>alert(1)</script>" }).svg, "");
   assert.equal(X.svgIcon(null).svg, "");
 });
+
+test("a Share widget's own design (§5.35 step 66)", () => {
+  const w = (d, p) => ({ config: { uiMode: "INLINE", inline: { design: d }, popup: p || {} } });
+  const plain = X.shareDesign(w({ direction: "HORIZONTAL", hideLabel: true, btnRad: 0, btnColor: "", iconColor: "", size: "default", labelColor: "var(--dark)" }));
+  assert.deepEqual([plain.down, plain.hideLabel, plain.size, plain.fill, plain.radius, plain.iconInk, plain.labelInk], [false, true, "default", "", "", "", "var(--dark)"],
+    "no fill of its own: the page's own button, and its corners not applied");
+  const dim = X.shareDesign(w({ btnRad: "5px", btnColor: "rgba(0,0,0,0.4)", iconColor: "", size: "sm" }));
+  assert.deepEqual([dim.fill, dim.radius, dim.iconInk, dim.size], ["rgba(0,0,0,0.4)", "5px", "#000000", "sm"], "a light grey over white: a black icon reads better");
+  const dark = X.shareDesign(w({ btnColor: "rgba(0,0,0,0.9)", iconColor: "default", size: "lg", direction: "VERTICAL" }));
+  assert.deepEqual([dark.iconInk, dark.down, dark.size, dark.radius], ["#ffffff", true, "lg", "0px"]);
+  assert.equal(X.shareDesign(w({ btnColor: "#1d4f91cc" })).iconInk, "#ffffff", "an eight-digit colour's alpha counts");
+  assert.equal(X.shareDesign(w({ btnColor: "var(--primary)" })).iconInk, "", "a theme's colour cannot be read here: the page's own ink");
+  assert.equal(X.shareDesign(w({ btnColor: "#000", iconColor: "white" })).iconInk, "white", "the author's icon colour is kept");
+  const bad = X.shareDesign(w({ btnColor: "red;}body{x", btnRad: "5px;x", labelColor: "url(x)" }));
+  assert.deepEqual([bad.fill, bad.radius, bad.labelInk], ["", "", ""]);
+  const pop = X.shareDesign({ config: { uiMode: "POPUP", popup: { tooltip: " Share Site ", icon: { svg: '<svg viewBox="0 0 1 1"></svg>', properties: { size: 24, color: "#585858" } } } } });
+  assert.deepEqual([pop.tooltip, pop.popupIcon.css], ["Share Site", "inline-size:24px;block-size:24px;color:#585858"]);
+  assert.equal(X.shareDesign({}).size, "default");
+});

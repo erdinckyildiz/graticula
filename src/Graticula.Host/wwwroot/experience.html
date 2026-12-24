@@ -1178,6 +1178,24 @@
   .xbSharePanel { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   .xbShareBox { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; }
   .xbShareSays { margin: 0; }
+  /* Each way to share as an icon with its name under it (ADR-361 §5.35 step 66), in the widget's own colours. */
+  .xbShareTools.faces { --xb-share-size: 40px; align-items: flex-start; }
+  .xbShareTools.faces.sm { --xb-share-size: 32px; }
+  .xbShareTools.faces.lg { --xb-share-size: 48px; }
+  .xbShareTools.faces.down { flex-direction: column; flex-wrap: nowrap; }
+  .xbShareTools.faces > button, .xbShareTools.faces > a { display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+    min-height: 0; padding: 2px; border: 0; background: none; color: var(--xb-share-label, var(--dark-800)); text-decoration: none; font-size: 12px; line-height: 1.3; }
+  .xbShareTools.faces > button:hover, .xbShareTools.faces > a:hover { background: none; }
+  .xbShareTools.faces > button:hover .xbShareIco, .xbShareTools.faces > a:hover .xbShareIco { filter: brightness(.92); }
+  .xbShareIco { box-sizing: border-box; inline-size: var(--xb-share-size); block-size: var(--xb-share-size); display: grid; place-items: center; flex: none;
+    border-radius: 50%; background: var(--light-300); border: 1px solid var(--dark-300); color: var(--dark-800); }
+  .xbShareTools.filled .xbShareIco { background: var(--xb-share-fill); border-color: transparent; border-radius: var(--xb-share-rad, 50%); }
+  .xbShareIco { color: var(--xb-share-ink, var(--dark-800)); }
+  .xbShareIco svg { inline-size: 50%; block-size: 50%; }
+  .xbShareIco.mono { font-weight: 700; font-size: calc(var(--xb-share-size) * .4); line-height: 1; }
+  .xbShareLbl { max-inline-size: 7em; text-align: center; overflow-wrap: anywhere; }
+  .xbShareOpen.iconed { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 4px; }
+  @media (forced-colors: active) { .xbShareIco { border: 1px solid ButtonText; } }
   .xbShareDialog { width: min(420px, 96vw); }
   .xbSharePanel.qr { align-items: center; text-align: center; }
   .xbQrHint { margin: 0; }

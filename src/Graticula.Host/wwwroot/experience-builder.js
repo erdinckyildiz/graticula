@@ -2443,6 +2443,24 @@
         + `<fieldset class="xbWhen"><legend>${h(t("Ways to share"))}</legend>`
         + X.SHARE_ITEMS.map(id => `<label class="xbCheck"><input type="checkbox" data-share-item="${h(id)}"${items.has(id) ? " checked" : ""}> ${["facebook", "twitter", "linkedin", "pinterest"].includes(id) ? `<span translate="no">${h(names[id])}</span>` : h(t(names[id]))}</label>`).join("")
         + `<p class="xbHint">${h(t("Facebook, X, LinkedIn and Pinterest open that site with this experience's address."))}</p></fieldset>`;
+      // How each way to share is drawn (§5.35 step 66), where the widget shows them in a row; a pop-up Share's button
+      // has its tooltip.
+      if (c.uiMode === "POPUP") {
+        const tip = isObject(c.popup) && typeof c.popup.tooltip === "string" ? c.popup.tooltip : "";
+        body += field("xbSetShareTip", "The button's tooltip", `<input id="xbSetShareTip" type="text" value="${h(tip)}">`, "Shown when the button is pointed at; with none, it says Share.");
+      } else {
+        const d = isObject(c.inline) && isObject(c.inline.design) ? c.inline.design : {};
+        const fills = [["", t("The theme's own")], ["rgba(0,0,0,0.4)", t("Dark, see-through")], ["rgba(255,255,255,0.4)", t("Light, see-through")]];
+        const fill = String(d.btnColor || "");
+        if (fill && !fills.some(([v]) => v === fill)) fills.push([fill, t("Its own colour ({0})", fill)]);
+        body += field("xbSetShareDir", "Laid out", `<select id="xbSetShareDir">${options([["HORIZONTAL", t("In a row")], ["VERTICAL", t("In a column")]], d.direction === "VERTICAL" ? "VERTICAL" : "HORIZONTAL")}</select>`)
+          + field("xbSetShareSize", "Button size", `<select id="xbSetShareSize">${options([["sm", t("Small")], ["default", t("Medium")], ["lg", t("Large")]], ["sm", "lg"].includes(d.size) ? d.size : "default")}</select>`)
+          + `<label class="xbCheck"><input id="xbSetShareNames" type="checkbox"${d.hideLabel === true ? "" : " checked"}> ${h(t("Names under the icons"))}</label>`
+          + (d.hideLabel === true ? `<p class="xbHint">${h(t("Without names, each icon is named when pointed at and to a screen reader."))}</p>` : "")
+          + field("xbSetShareFill", "Button colour", `<select id="xbSetShareFill">${options(fills, fill)}</select>`)
+          + (fill ? field("xbSetShareRad", "Button corners", `<select id="xbSetShareRad">${options([["0", t("Square")], ["5px", t("Rounded")], ["50%", t("Round")]], d.btnRad === "5px" ? "5px" : d.btnRad === "50%" ? "50%" : "0")}</select>`) : "")
+          + field("xbSetShareInk", "Icon colour", `<select id="xbSetShareInk">${options([["", t("Black or white, whichever reads better")], ["white", t("White")], ["black", t("Black")]], ["white", "black"].includes(d.iconColor) ? d.iconColor : "")}</select>`);
+      }
     } else if (kind === "common/menu") {
       // How the menu shows the pages (ADR-361 §5.35 step 41): a row, a column, or a button opening a side panel; and
       // the pages under a folder or a page — dropped down under a row, folded or always open in a column.
@@ -3252,7 +3270,18 @@
       });
     } else if (kind === "common/share") {
       const lists = () => ["inline", "popup"].map(k => (c[k] = isObject(c[k]) ? c[k] : {}));
-      on("xbSetShareMode", "change", el => { c.uiMode = el.value; });
+      on("xbSetShareMode", "change", el => { c.uiMode = el.value; drawSettings(); });
+      const design = () => {
+        c.inline = isObject(c.inline) ? c.inline : {};
+        return (c.inline.design = isObject(c.inline.design) ? c.inline.design : {});
+      };
+      on("xbSetShareTip", "change", el => { c.popup = isObject(c.popup) ? c.popup : {}; c.popup.tooltip = el.value.trim(); });
+      on("xbSetShareDir", "change", el => { design().direction = el.value; });
+      on("xbSetShareSize", "change", el => { design().size = el.value; });
+      on("xbSetShareNames", "change", el => { design().hideLabel = !el.checked; drawSettings(); });
+      on("xbSetShareFill", "change", el => { design().btnColor = el.value; if (!el.value) design().btnRad = 0; drawSettings(); });
+      on("xbSetShareRad", "change", el => { design().btnRad = el.value === "0" ? 0 : el.value; });
+      on("xbSetShareInk", "change", el => { design().iconColor = el.value; });
       for (const box of $("xbSettings").querySelectorAll("[data-share-item]")) {
         box.addEventListener("change", () => {
           before();
