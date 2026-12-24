@@ -2217,8 +2217,8 @@ read in §4, and grows as each widget is built.
     once where it is drawn, or when it is first drawn, where it waits in a panel not yet opened. A source the page
     does not have, or a part that cannot be read, is left out without a word. **INFERRED (kkkkkkk):** unnamed is off;
     a widget without the setting is probably older than it, and running a search a page's author never asked for is
-    the larger surprise. **Not done:** `data_s` on another
-    widget's output (a Query's or a Near Me's results), which only the running page makes; and whatever other data parameters
+    the larger surprise. **Not done:** ~~`data_s` on another
+    widget's output (a Query's or a Near Me's results), which only the running page makes~~ *(built 2026-12-24, step 78)*; and whatever other data parameters
     Portal's URL page lists, which were not read for this step. Check `exb_urlsel76_check.py`, en, tr and ar.
 
     **Step 77, built 2026-12-24 — Collapse and Expand on a controller's panel.** Portal's guide for the Widget
@@ -2329,6 +2329,33 @@ read in §4, and grows as each widget is built.
     with no value; a List's template widgets that are not Text (images, buttons) are not drawn in its rows. Check
     `exb_list79_check.py`, en, tr and ar.
 
+    **Will not be done, and why (2026-12-24).** What is left of Experience Builder after step 79 falls in three parts:
+    what this server cannot do because it is Esri's content, product or service; what waited on another system (the
+    conditions measured on a production portal, and a screen reader); and what could be built. The second and third
+    were the night's work. The first is recorded here so that it stops reading as a list of gaps. **INFERRED
+    (ooooooo):** the owner's instruction that night named the second and third parts and not this one; it is read as
+    agreement that these are not done, and listed for confirmation.
+    - *Living Atlas* in Add Data: it is Esri's content, and this server has no copy of it.
+    - The widgets of INFERRED (zz): Business Analyst (Esri's demographic data), Document Explorer, Document Viewer and
+      Link Explorer (Autodesk Construction Cloud), QuickCapture (Esri's field app), Floor Filter (ArcGIS Indoors'
+      floor-aware layers), Oriented Imagery Viewer, the four imagery widgets, Suitability Modeler, 3D Toolbox, Fly
+      Controller and Building Explorer (an imagery or 3D capability this server does not serve). Each stays a box
+      that names it, and becomes a decision of its own if the capability ever exists.
+    - Print's *layout items and reports*, its *datum transformation* and its *north arrow*: they are parts of Esri's
+      print service and layouts; this server's print service has its own layouts, which have no north arrow to turn
+      off and take no transformation.
+    - *Elevation* in Coordinates and anything that needs a 3D web scene: ArcGIS shows them on a scene only, and Studio
+      draws none.
+    - Directions' *saving the route*, which writes a Route Layer item that nothing here opens, and *travel modes*
+      beyond time and distance, which this server's route service, with one network, does not publish.
+    - Add Data's export to *shapefile* and *file geodatabase*: each needs a writer of Esri's formats, in the browser
+      or on the server; CSV, GeoJSON, KML, JSON and an item in the reader's content are
+      offered.
+    - The Card's eleven *`itemStyle` presets*: what each puts into a new card is not in Esri's documentation, so
+      offering them would be inventing looks under Esri's names; a card's written look is drawn.
+    - A *fixed* controller panel's *nine points*: no controller in the corpus carries one, so there is nothing to place
+      it by.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2392,8 +2419,8 @@ read in §4, and grows as each widget is built.
     `STYLE0` 1,843, `STYLE9` 1,784, …) are not offered. The corpus shows that a preset is only a name once chosen —
     every card carries its look written out in `DEFAULT` and `HOVER`, and that is what is drawn — and what a preset
     puts into a new card in Esri's builder is not in Esri's documentation, so offering them would be inventing
-    eleven looks under Esri's names. Also not done: a card's own `oneByOneEffect` (fewer than ten cards set an effect other than `NONE`)~~, and a
-    pointed-at state's picture and text colour chosen in the builder~~ *(built 2026-12-24, §5.35 step 68)*.
+    eleven looks under Esri's names. Also not done: ~~a card's own `oneByOneEffect` (fewer than ten cards set an effect other than `NONE`)~~
+    *(built 2026-12-24, §5.35 step 78)*, and ~~a pointed-at state's picture and text colour chosen in the builder~~ *(built 2026-12-24, §5.35 step 68)*.
 
     **Step 47, built 2026-12-23 — what axe reports on every page.** An experience with a header, a footer, a page
     and a Button that opens another page was measured with axe in the reader and in the builder, in English,
