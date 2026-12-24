@@ -1576,8 +1576,14 @@
   .xbIceActs { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .xbIceDetails { margin: 6px 0 0; display: grid; gap: 2px; } .xbIceDetails div { display: flex; gap: 8px; } .xbIceDetails dt { font-weight: 600; } .xbIceDetails dd { margin: 0; }
   .xbIceTools .xbField { margin: 0 0 6px; }
+  .xbIceTools .xbField > .xbIceSet, .xbIcePanel .xbField > .xbIceDone { align-self: flex-start; }
+  .xbIceList li:has(> .xbIceThumb) { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: start; }
+  .xbIceThumb { inline-size: 72px; block-size: 72px; object-fit: contain; background: var(--light-200, #eee); border: 1px solid var(--dark-200, #d4d4d4); }
+  .xbIceAttrs { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--dark-600, #555); } .xbIceKey { font-weight: 600; }
+  .xbIcePanel { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--dark-200, #d4d4d4); border-radius: 4px; } .xbIcePanel legend { font-weight: 600; padding-inline: 4px; }
+  .xbIceSet, .xbIceDone { min-block-size: 32px; padding: 4px 12px; font: inherit; border: 1px solid var(--dark-400, #6b6b6b); border-radius: 4px; background: var(--light, #fff); color: inherit; cursor: pointer; }
   @media (pointer: coarse), (max-width: 599px) {
-    .xbTemplates button, .xbIceActs button, .xbIceMore button, .xbImagery select, .xbImagery input[type=search] { min-block-size: 44px; }
+    .xbTemplates button, .xbIceActs button, .xbIceMore button, .xbIceSet, .xbIceDone, .xbImagery select, .xbImagery input[type=search] { min-block-size: 44px; }
     .xbImagery label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; }
     .xbImagery input[type=checkbox] { inline-size: 20px; block-size: 20px; }
     .xbTemplatesOff summary { padding-block: 12px; cursor: pointer; }

@@ -2539,6 +2539,37 @@ read in §4, and grows as each widget is built.
     where the map shows a scene. `exb_builder95_check.py`, en, tr and ar: written, then read back by the reader on the
     scene.
 
+    **Step 97, built 2026-12-24 — the explorer's image type filter and list settings; the builder offers both
+    imagery widgets.** Counted: of the corpus's three Image Collection Explorers, all three have list settings on and
+    one has the image type filter. ArcGIS's help describes the filter as one choice, *Include overviews*, and list
+    settings as the fields shown for each image and a thumbnail, applied by *Done*.
+    - *Include overviews* (`enableImageTypeFilter`): where the catalog has a `Category` field, as a mosaic dataset's
+      does, its overviews are left out until the box is ticked (`Category IS NULL OR Category NOT IN (2, 3, 4)`). This
+      server's catalogs have no overviews and no such field; there, the widget says that every item is an image and
+      offers no box. *INFERRED (aaaaaaaa):* categories 2 to 4 are the overviews (overview, unprocessed overview,
+      partial overview), and the list leaves them out as it opens.
+    - *List settings* (`enableListSettings`): a button that opens a panel of the catalog's fields, without its id, name
+      and shape, and *Thumbnails*. *Done* applies them and closes the panel, Escape closes it unchanged, and the focus
+      goes back to the button either way. A field chosen is shown under each image's name. A thumbnail is the image
+      alone over its own footprint, drawn by the service's `exportImage` locked to that image with the layer's raster
+      function, 72 pixels square; the list then asks for the footprints. *INFERRED (aaaaaaaa):* the list opens as it
+      did before, the name and the date, no thumbnail, until the reader chooses otherwise; nothing is kept between
+      visits.
+    - *The builder* offers Processing Templates and Image Collection Explorer in the Map group, each with an icon of
+      its own, following the page's map. Processing Templates has nothing to set and says so. The explorer offers its
+      eight switches and the images per page (1 to 200). A new one starts as two of the corpus's three: filtered by name
+      and to the view, sorted, list settings, details, zoom and adding to the map on, the image type filter off, 60 a
+      page. A switch the experience does not write is shown as the runtime reads its absence.
+    - *Found while measuring, and fixed:* two image exports at once could answer 500. The output directory's sweep
+      (`ExportOutputs`) ordered its `ConcurrentDictionary` directly, and `OrderBy` copies a collection through
+      `ICollection.CopyTo`, which throws when another request adds an entry between its count and its copy. *What else
+      carries this:* five more sweeps did the same — the print and offline packaging jobs, the tile cache index, the
+      service thumbnails, the basic credentials. All six now order the dictionary's own `ToArray`, a snapshot taken
+      under its locks. 180 exports at once, 30 at a time, all answered 200 afterwards.
+    `exb_ice97_check.py`, en, tr and ar: the builder writes the settings, and the runtime reads them, with the
+    catalog given a `Category` field through a route and as served; `exb_imagery85_check.py` and
+    `exb_imagery96_check.py` still pass.
+
     **Step 96, built 2026-12-24 — Processing Templates and Image Collection Explorer on a scene.** Both widgets said
     over a web scene that they work on a 2D map; they now work on the scene's image layers as they do on a 2D map's.
     A template sets the layer's raster function (`renderingRule` on the service's `exportImage`), *As published*
@@ -2579,8 +2610,8 @@ read in §4, and grows as each widget is built.
       this server does not have; *Image Display Order* has nothing in either survey to take its settings from — each
       stays a box that names it. *Oriented Imagery Viewer* stays as INFERRED (zz) left it.
     **Not done:** ~~Processing Templates on a scene's imagery (the widgets work on a 2D map and say so over a scene)~~
-    *(done by step 96)*; the explorer's image type filter (`enableImageTypeFilter`) and list settings (`enableListSettings`); printing an
-    image layer was not measured. `exb_imagery85_check.py`, en, tr and ar.
+    *(done by step 96)*; ~~the explorer's image type filter (`enableImageTypeFilter`) and list settings
+    (`enableListSettings`)~~ *(done by step 97)*; printing an image layer was not measured. `exb_imagery85_check.py`, en, tr and ar.
 
     **ux round 86, 2026-12-24 — steps 80 to 85 reviewed, by two reviewers at once.** The scene and 3D widgets: no
     critical finding, six major, five minor. Fixed: the focus on *Stop* is moved before it is disabled when a
@@ -3662,6 +3693,8 @@ is held at runtime on the server, and no migration.
 - ~~INFERRED (yyyyyyy) (§5.35 step 93: the page's filters reach a scene's layer as a web map's) and (zzzzzzz) (step 94: a
   placed slice in the SDK's form; only the Building Explorer's solid blocks filter the data)~~ **Confirmed by the owner
   2026-12-24, as written** (*"onayla"*), in answer to the report that named both by letter and what each decides.
+- INFERRED (aaaaaaaa) (§5.35 step 97: an image catalog's categories 2 to 4 are its overviews, left out as the list
+  opens; the list opens with the name and date and no thumbnail), for the owner's confirmation.
 - ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, ~~and the Feature
   Report widget, whose format is not yet read (§5.35 step 3)~~ *(read and built 2026-12-21, §5.35 step 3)*.
 - ~~Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.~~

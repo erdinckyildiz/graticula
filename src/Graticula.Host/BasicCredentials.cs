@@ -196,7 +196,7 @@ internal sealed class BasicCredentials
         }
 
         while (_held.Count >= Capacity
-            && _held.OrderBy(p => p.Value.Until).FirstOrDefault() is { Key: not null } oldest)
+            && _held.ToArray().OrderBy(p => p.Value.Until).FirstOrDefault() is { Key: not null } oldest)
         {
             _held.TryRemove(oldest.Key, out _);
         }

@@ -228,7 +228,14 @@ public sealed class ServiceThumbnails
         // hit, the path this exists to make cheap. An entry evicted here is read back from disk.
         while (_held.Count > Capacity)
         {
-            KeyValuePair<string, Held> oldest = _held.OrderBy(e => e.Value.Drawn).First();
+            // A snapshot (ExportOutputs.Sweep): OrderBy on the dictionary itself throws when another request writes
+            // between its count and its copy, and another may have emptied it.
+            KeyValuePair<string, Held> oldest = _held.ToArray().OrderBy(e => e.Value.Drawn).FirstOrDefault();
+            if (oldest.Key is null)
+            {
+                break;
+            }
+
             _held.TryRemove(oldest);
         }
 

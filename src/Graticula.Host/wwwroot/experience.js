@@ -8899,7 +8899,10 @@
    * (`maxImageItemCountPerPage`), filtered by name (`enableAttributeFilter`) and to the map's view
    * (`enableSpatialFilter`), sorted by a field (`enableSort`). Each image may be shown alone on the layer — a
    * lock-raster mosaic rule — zoomed to (`enableZoomTo`), its attributes read (`enableViewImageDetails`), or added to the
-   * map as a layer of its own (`enableAddToMap`), listed in Map Layers for the visit.
+   * map as a layer of its own (`enableAddToMap`), listed in Map Layers for the visit. Step 97: *Include overviews*
+   * (`enableImageTypeFilter`) — a mosaic catalog's overviews, its `Category` 2 to 4, are left out until it is ticked, and a
+   * catalog with no such field says it has none — and *List settings* (`enableListSettings`): the fields shown under
+   * each image's name and a thumbnail of it, drawn by the service's own `exportImage` locked to that image.
    */
   DRAW["arcgis/image-collection-explorer"] = (w, frame) => onImagery(w, frame, "arcgis/image-collection-explorer", async (ctx, body, note, layer, uid) => {
     const c = w.config || {};
@@ -8912,9 +8915,23 @@
     const nameField = fields.find(f => /^name$/i.test(f.name)) || fields.find(f => f.type === "esriFieldTypeString");
     const dateField = fields.find(f => f.type === "esriFieldTypeDate");
     const sortable = fields.filter(f => ["esriFieldTypeString", "esriFieldTypeDate", "esriFieldTypeInteger", "esriFieldTypeDouble", "esriFieldTypeSmallInteger", "esriFieldTypeOID"].includes(f.type));
+    // A mosaic dataset's catalog says what each item is in `Category`: 1 a primary image, 2 to 4 overviews (step 97).
+    const categoryField = fields.find(f => /^category$/i.test(f.name) && /Integer/.test(f.type));
+    const shownFields = fields.filter(f => f.type !== "esriFieldTypeOID" && !/^shape_/i.test(f.name) && f !== nameField && f.type !== "esriFieldTypeGeometry");
+    const fmt = (f, v) => f.type === "esriFieldTypeDouble" || f.type === "esriFieldTypeSingle" ? Number(v).toLocaleString(document.documentElement.lang || undefined, { maximumSignificantDigits: 6 })
+      : f.type === "esriFieldTypeDate" ? new Date(v).toLocaleString(document.documentElement.lang || undefined) : String(v);
+    // What the list shows, as *Done* last applied it (step 97).
+    const listing = { fields: [], thumbs: false };
     body.innerHTML = `<div class="xbIceTools">`
       + (c.enableAttributeFilter !== false && nameField ? `<p class="xbField"><label for="${uid}-q">${h(t("Name contains"))}</label> <input id="${uid}-q" type="search" dir="auto"></p>` : "")
       + (c.enableSpatialFilter === true ? `<p class="xbField"><label><input id="${uid}-v" type="checkbox"> ${h(t("Only images in the map's view"))}</label></p>` : "")
+      + (c.enableImageTypeFilter === true ? (categoryField ? `<p class="xbField"><label><input id="${uid}-ov" type="checkbox"> ${h(t("Include overviews"))}</label></p>`
+        : `<p class="xbHint">${h(t("This catalog has no overviews: every item in it is an image."))}</p>`) : "")
+      + (c.enableListSettings === true ? `<p class="xbField"><button type="button" class="xbIceSet" id="${uid}-ls" aria-expanded="false" aria-controls="${uid}-lp">${h(t("List settings"))}</button></p>`
+        + `<fieldset class="xbIcePanel" id="${uid}-lp" hidden><legend>${h(t("Show in the list"))}</legend>`
+        + `<p class="xbField"><label><input type="checkbox" data-ice-thumb> ${h(t("Thumbnails"))}</label></p>`
+        + shownFields.map(f => `<p class="xbField"><label><input type="checkbox" data-ice-field="${h(f.name)}"> <bdi>${h(f.alias || f.name)}</bdi></label></p>`).join("")
+        + `<p class="xbField"><button type="button" class="xbIceDone">${h(t("Done"))}</button></p></fieldset>` : "")
       + (c.enableSort !== false && sortable.length ? `<p class="xbField"><label for="${uid}-s">${h(t("Sort by"))}</label> <select id="${uid}-s">${sortable.map(f => `<option value="${h(f.name)}"${f === (dateField || nameField) ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
           <select id="${uid}-o" aria-label="${h(t("Order"))}"><option value="ASC">${h(t("Ascending"))}</option><option value="DESC"${dateField ? " selected" : ""}>${h(t("Descending"))}</option></select></p>` : "")
       + `</div><p class="xbHint xbIceSays" role="status"></p><ul class="xbIceList"></ul><p class="xbIceMore" hidden><button type="button">${h(t("Show more"))}</button></p>`;
@@ -8926,7 +8943,11 @@
     const locked = () => { try { const r = JSON.parse(layer.image.getParams().MOSAICRULE || "null"); return r && r.mosaicMethod === "esriMosaicLockRaster" ? (r.lockRasterIds || [])[0] : null; } catch { return null; } };
     const query = () => {
       const q = String(val("q") || "").trim();
-      const params = { f: "json", where: q && nameField ? `UPPER(${D.field(nameField.name)}) LIKE ${D.literal(`%${q.toUpperCase()}%`, "esriFieldTypeString")}` : "1=1" };
+      const parts = [];
+      if (q && nameField) parts.push(`UPPER(${D.field(nameField.name)}) LIKE ${D.literal(`%${q.toUpperCase()}%`, "esriFieldTypeString")}`);
+      // Overviews left out unless asked for; an item with no category is kept (step 97).
+      if (c.enableImageTypeFilter === true && categoryField && !val("ov")) parts.push(`(${D.field(categoryField.name)} IS NULL OR ${D.field(categoryField.name)} NOT IN (2, 3, 4))`);
+      const params = { f: "json", where: parts.length ? parts.join(" AND ") : "1=1" };
       // The text is made upper case here: a catalog's where takes UPPER on a field and not on a value (measured).
       if (val("v")) {
         // In WGS 84: the catalog is queried in its own system, and refused a Web Mercator envelope (ux round 86, B-1).
@@ -8936,17 +8957,39 @@
       }
       return params;
     };
-    const row = a => {
+    const row = (a, geom) => {
       const id = a[idField];
       const name = nameField && a[nameField.name] != null ? String(a[nameField.name]) : t("Image {0}", id);
       const when = dateField && a[dateField.name] != null ? new Date(a[dateField.name]).toLocaleDateString(document.documentElement.lang || undefined) : "";
       const li = document.createElement("li");
-      li.innerHTML = `<p class="xbIceName"><bdi translate="no">${h(name)}</bdi>${when ? ` <span class="xbIceWhen">${h(when)}</span>` : ""}</p><p class="xbIceActs">`
+      const attrs = listing.fields.map(n => fields.find(f => f.name === n)).filter(f => f && a[f.name] != null && a[f.name] !== "");
+      li.innerHTML = (listing.thumbs ? `<img class="xbIceThumb" alt="" width="72" height="72">` : "") + `<div class="xbIceBody">`
+        + `<p class="xbIceName"><bdi translate="no">${h(name)}</bdi>${when ? ` <span class="xbIceWhen">${h(when)}</span>` : ""}</p>`
+        + (attrs.length ? `<p class="xbIceAttrs">${attrs.map(f => `<span><span class="xbIceKey">${h(f.alias || f.name)}:</span> <bdi translate="no">${h(fmt(f, a[f.name]))}</bdi></span>`).join(" ")}</p>` : "")
+        + `<p class="xbIceActs">`
         + `<button type="button" data-ice="only" aria-pressed="${locked() === id}">${h(t("Show only this image"))}</button>`
         + (c.enableZoomTo !== false ? `<button type="button" data-ice="zoom">${h(t("Zoom to"))}</button>` : "")
         + (c.enableViewImageDetails !== false ? `<button type="button" data-ice="details" aria-expanded="false">${h(t("Details"))}</button>` : "")
         + (c.enableAddToMap === true ? (added.has(id) ? `<button type="button" data-ice="add" aria-disabled="true">${h(t("Added to map"))}</button>` : `<button type="button" data-ice="add">${h(t("Add to map"))}</button>`) : "")
-        + `</p><dl class="xbIceDetails" hidden>${fields.filter(f => a[f.name] != null && a[f.name] !== "" && f.type !== "esriFieldTypeOID" && !/^shape_/i.test(f.name)).map(f => `<div><dt>${h(f.alias || f.name)}</dt><dd><bdi translate="no">${h(f.type === "esriFieldTypeDouble" || f.type === "esriFieldTypeSingle" ? Number(a[f.name]).toLocaleString(document.documentElement.lang || undefined, { maximumSignificantDigits: 6 }) : f.type === "esriFieldTypeDate" ? new Date(a[f.name]).toLocaleString(document.documentElement.lang || undefined) : String(a[f.name]))}</bdi></dd></div>`).join("")}</dl>`;
+        + `</p><dl class="xbIceDetails" hidden>${fields.filter(f => a[f.name] != null && a[f.name] !== "" && f.type !== "esriFieldTypeOID" && !/^shape_/i.test(f.name)).map(f => `<div><dt>${h(f.alias || f.name)}</dt><dd><bdi translate="no">${h(fmt(f, a[f.name]))}</bdi></dd></div>`).join("")}</dl></div>`;
+      if (listing.thumbs) {
+        const img = li.querySelector(".xbIceThumb");
+        const xs = [], ys = [];
+        for (const ring of (geom && geom.rings) || []) for (const p of ring) { xs.push(p[0]); ys.push(p[1]); }
+        if (!xs.length) img.remove();
+        else {
+          // The image alone, over its own footprint, with the layer's raster function — as the service draws it.
+          const rr = layer.image.getParams().RENDERINGRULE;
+          Dash.api(`${layer.url}/exportImage`, { f: "image", format: "png", size: "72,72", bboxSR: "4326", imageSR: "4326",
+            bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].join(","),
+            mosaicRule: JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }), ...(rr ? { renderingRule: rr } : {}) }, { blob: true }).then(blob => {
+            if (!(blob instanceof Blob)) throw new TypeError();
+            const url = URL.createObjectURL(blob);
+            img.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+            img.src = url;
+          }).catch(() => img.remove());
+        }
+      }
       li.querySelector("[data-ice=only]").addEventListener("click", e => {
         const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
         imageParams(layer, { MOSAICRULE: on ? JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }) : (layer.op.mosaicRule ? JSON.stringify(layer.op.mosaicRule) : null) });
@@ -9003,12 +9046,14 @@
       try {
         if (fresh) total = Number((await Dash.api(`${layer.url}/query`, { ...params, returnCountOnly: "true" })).count) || 0;
         const sortBy = val("s");
-        const got = await Dash.api(`${layer.url}/query`, { ...params, outFields: "*", returnGeometry: "false", resultOffset: String(shown), resultRecordCount: String(per),
+        const got = await Dash.api(`${layer.url}/query`, { ...params, outFields: "*", resultOffset: String(shown), resultRecordCount: String(per),
+          ...(listing.thumbs ? { returnGeometry: "true", outSR: "4326" } : { returnGeometry: "false" }),
           ...(sortBy ? { orderByFields: `${sortBy} ${val("o") === "DESC" ? "DESC" : "ASC"}` } : {}) });
         if (mine !== turn) return;
         const rows = (got.features || []).map(f => f.attributes || {});
+        const geoms = (got.features || []).map(f => f.geometry);
         const first = list.children.length;
-        list.append(...rows.map(row));
+        list.append(...rows.map((a, i) => row(a, geoms[i])));
         shown += rows.length;
         more.hidden = shown >= total || !rows.length;
         says.textContent = total ? (total === 1 ? t("One image.") : t("{0} of {1} images.", shown, total)) : t("No image matches.");
@@ -9017,7 +9062,29 @@
     };
     let typing = 0;
     body.querySelector(`#${uid}-q`)?.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => load(true), 400); });
-    for (const id of ["v", "s", "o"]) body.querySelector(`#${uid}-${id}`)?.addEventListener("change", () => load(true));
+    for (const id of ["v", "s", "o", "ov"]) body.querySelector(`#${uid}-${id}`)?.addEventListener("change", () => load(true));
+    const setBtn = body.querySelector(`#${uid}-ls`), panel = body.querySelector(`#${uid}-lp`);
+    if (setBtn && panel) {
+      // The panel shows what is applied each time it opens; *Done* applies its boxes and closes it (step 97).
+      const open = on => {
+        panel.hidden = !on;
+        setBtn.setAttribute("aria-expanded", String(on));
+        if (on) {
+          panel.querySelector("[data-ice-thumb]").checked = listing.thumbs;
+          for (const b of panel.querySelectorAll("[data-ice-field]")) b.checked = listing.fields.includes(b.dataset.iceField);
+          panel.querySelector("input")?.focus();
+        }
+      };
+      setBtn.addEventListener("click", () => open(panel.hidden));
+      panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); open(false); setBtn.focus(); } });
+      panel.querySelector(".xbIceDone").addEventListener("click", () => {
+        listing.thumbs = panel.querySelector("[data-ice-thumb]").checked;
+        listing.fields = [...panel.querySelectorAll("[data-ice-field]")].filter(b => b.checked).map(b => b.dataset.iceField);
+        open(false);
+        setBtn.focus();
+        load(true);
+      });
+    }
     if (c.enableSpatialFilter === true) ctx.map.on("moveend", () => { if (val("v")) load(true); });
     more.querySelector("button").addEventListener("click", () => load(false));
     load(true);

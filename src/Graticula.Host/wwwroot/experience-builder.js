@@ -95,6 +95,9 @@
       { kind: "arcgis/3d-toolbox", name: "3D toolbox", icon: "tools3d", w: 26, h: 40 },
       { kind: "arcgis/fly-controller", name: "Fly controller", icon: "fly", w: 30, h: 10 },
       { kind: "arcgis/building-explorer", name: "Building explorer", icon: "building", w: 24, h: 45 },
+      // The two that work on the map's image layers (step 97), on a web map or a scene.
+      { kind: "arcgis/processing-templates", name: "Processing templates", icon: "templates", w: 24, h: 40 },
+      { kind: "arcgis/image-collection-explorer", name: "Image collection explorer", icon: "imagecoll", w: 28, h: 60 },
     ] },
     { group: "Data", items: [
       { kind: "common/table", name: "Table", icon: "table", w: 60, h: 35 },
@@ -115,7 +118,7 @@
    * edged ones until the owner pointed at a Map layers with no edge at all (2026-12-21): most widgets draw none.
    */
   const OWN_EDGE = new Set(["arcgis/arcgis-map"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline", "arcgis/analysis", "arcgis/3d-toolbox", "arcgis/fly-controller", "arcgis/building-explorer"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline", "arcgis/analysis", "arcgis/3d-toolbox", "arcgis/fly-controller", "arcgis/building-explorer", "arcgis/processing-templates", "arcgis/image-collection-explorer"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** The web scene data source of the map a widget follows (step 95), or null where it follows none or a web map. */
@@ -157,6 +160,10 @@
       case "arcgis/fly-controller": return { itemsList: [{ uuid: "0", name: "ROTATE", isInUse: true, direction: "CCW", defaultSpeed: "default", targetMode: "MAPCENTER", rotationPauseTime: "0" },
         { uuid: "1", name: "PATH", isInUse: true, direction: "FORWARD", style: "CURVED", defaultSpeed: "default" }, { uuid: "2", name: "ROUTE", isInUse: false, routes: [] }], layout: "HORIZONTAL" };
       case "arcgis/building-explorer": return { mapSettings: {}, general: { applyFilterOnDs: false, zoomToLayer: true } };
+      // The corpus's: two of its three explorers filter to the view and add to the map, all three have list settings,
+      // one has the image type filter (step 97). Processing Templates has nothing to set.
+      case "arcgis/image-collection-explorer": return { enableAttributeFilter: true, enableSpatialFilter: true, enableImageTypeFilter: false, enableSort: true,
+        enableListSettings: true, enableViewImageDetails: true, enableZoomTo: true, enableAddToMap: true, maxImageItemCountPerPage: 60 };
       case "arcgis/near-me": return { configInfo: {}, generalSettings: { noResultsFoundText: "", promptTextMessage: "", keepResultsWhenClosed: true } };
       // One map, divided down the middle and on when the page opens: the survey's common case (format §5.18).
       case "arcgis/swipe": return { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL", swipeMapViewList: {},
@@ -2932,6 +2939,18 @@
             + `<label class="xbCheck"><input type="checkbox" data-be-part="enableCtegories"${(ms.enableCategories ?? ms.enableCtegories) !== false ? " checked" : ""}> ${h(t("Categories"))}</label></fieldset>`
             : `<p class="xbHint">${h(t("Choose a map that shows a web scene to choose what the explorer shows."))}</p>`);
       }
+      if (kind === "arcgis/processing-templates") {
+        body += `<p class="xbHint">${h(t("The raster functions of the map's image layers are offered, with As published first. There is nothing to set."))}</p>`;
+      }
+      if (kind === "arcgis/image-collection-explorer") {
+        // Each as the runtime reads it when the setting is absent (step 97).
+        const ICE = [["enableAttributeFilter", "Filter by name", true], ["enableSpatialFilter", "Filter to the map's view", false], ["enableImageTypeFilter", "Include overviews on request", false],
+          ["enableSort", "Sort", true], ["enableListSettings", "List settings", false], ["enableViewImageDetails", "Details of an image", true], ["enableZoomTo", "Zoom to an image", true], ["enableAddToMap", "Add an image to the map", false]];
+        const per = Math.max(1, Math.min(200, Number(c.maxImageItemCountPerPage) || 60));
+        body += `<fieldset class="xbWhen"><legend>${h(t("Offered to readers"))}</legend>${ICE.map(([k, label, dflt]) =>
+            `<label class="xbCheck"><input type="checkbox" data-ice-opt="${k}"${(typeof c[k] === "boolean" ? c[k] : dflt) ? " checked" : ""}> ${h(t(label))}</label>`).join("")}</fieldset>`
+          + field("xbSetIcePer", "Images per page", `<input id="xbSetIcePer" type="number" min="1" max="200" step="1" value="${per}">`, "From 1 to 200; Show more lists the next page.");
+      }
       if (kind === "arcgis/coordinate-conversion") {
         const o = X.conversionOptions(w);
         const names = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds", utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y (Web Mercator, metres)", address: "Address" };
@@ -3616,6 +3635,14 @@
       $("xbSettings").querySelector(`[data-be-part="${box.dataset.bePart}"]`)?.focus();
     });
     on("xbSetLcStart", "change", el => { w.config.defaultActivation = el.checked; });
+    // The Image Collection Explorer's switches and page size (step 97).
+    for (const box of $("xbSettings").querySelectorAll("[data-ice-opt]")) box.addEventListener("change", () => {
+      before();
+      w.config[box.dataset.iceOpt] = box.checked;
+      changed("");
+      $("xbSettings").querySelector(`[data-ice-opt="${box.dataset.iceOpt}"]`)?.focus();
+    });
+    on("xbSetIcePer", "change", el => { const n = Math.round(Number(el.value)); w.config.maxImageItemCountPerPage = Math.max(1, Math.min(200, Number.isFinite(n) && n > 0 ? n : 60)); });
     on("xbSetLcAcc", "change", el => { w.config.highlightInfo = { ...(isObject(w.config.highlightInfo) ? w.config.highlightInfo : {}), showLocationAccuracy: el.checked }; });
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });
     on("xbSetDrToolbar", "change", el => { w.config.arrangement = el.checked ? X.DRAW_ARRANGE.toolbar : X.DRAW_ARRANGE.panel; });
