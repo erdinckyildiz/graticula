@@ -1912,9 +1912,24 @@ read in §4, and grows as each widget is built.
     cancelled by touch; a CSV of lines or areas says it keeps no shapes; every control is 44 px on touch. The builder's
     basemap list shows the order readers get, numbered, with Move up and Move down, and marks one not on this portal;
     the reader says why a basemap is not listed — not on the portal, or a web map with no basemap. **Not done from
-    the round:** Draw's crosshair after a mouse click, Edit's touch sizes beyond its search and checkboxes, Elevation's
+    the round:** ~~Draw's crosshair after a mouse click, Edit's touch sizes beyond its search and checkboxes, Elevation's
     readout beside the chart, its axis units and its joining note, Directions' scroll inside a scroll, My Location's
-    disabled track button, and the Swipe across-style's value counting from the bottom.
+    disabled track button, and the Swipe across-style's value counting from the bottom~~ *(step 62)*.
+
+    **Step 62, built 2026-12-24 — what ux review 22 left.** Draw's and Near Me's centre mark is the keys' aim, so a
+    click or a tap on the map hides it and the next key brings it back; their own centre buttons keep it, by touch as
+    by keys. Elevation writes the place the chart points at above it, as the slider already said it (hidden from a
+    screen reader, which hears it once); without axis titles the last tick of each axis carries its unit ("860 m",
+    "2 km"); lines chosen or sent that do not meet say they are joined by a straight piece, and how long it is — a gap
+    under a metre is the lines' rounding and is not said; where lines can be chosen, its hint names both ways and the
+    second button is the secondary one. My Location's Record a track is no longer a disabled button no key reaches: it
+    waits with `aria-disabled` and the reason under it, "Show your location first.", which a press says. Swipe's
+    across style counts from the bottom, so Up raises the slider's value and the divider together, and the slider says
+    it is vertical. Coordinate Conversion isolates an author's label in a `bdi` kept from the translator rather than
+    turning the whole term round, which set the Arabic list's labels against its edge; it and Near Me bring the map
+    into view when a pick on it begins and it is off screen. Directions and Near Me shade their bottom edge while more
+    of the panel is below it. Every control of Edit is 44 px on a coarse pointer, a tablet's too, where it had been so
+    only under 600 px. Check `exb_l62_check.py`, en, tr and ar.
 
     **The round's re-checks shipped all twelve** (2026-12-23). Most of what the first re-check still sent back was
     English in Turkish and Arabic, and the cause was the order the locale tools were run in: built before the new

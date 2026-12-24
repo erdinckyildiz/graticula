@@ -2781,9 +2781,13 @@
    * one nearer, and the first turned round where that brings the two together. Coordinates are any one projection's.
    */
   function joinLines(lines) {
-    const parts = (Array.isArray(lines) ? lines : []).filter(l => Array.isArray(l) && l.length > 1).map(l => l.map(c => [c[0], c[1]]));
+    const given = (Array.isArray(lines) ? lines : []).filter(l => Array.isArray(l) && l.length > 1);
+    const parts = given.map(l => l.map(c => [c[0], c[1]]));
     if (!parts.length) return [];
     const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    // The straight pieces put in where two lines do not meet, each as its two ends, with those of lines already joined
+    // (`bridges`), so that a profile can say it crossed them (ux review 22, E4).
+    const bridges = given.flatMap(l => Array.isArray(l.bridges) ? l.bridges : []);
     let out = parts[0];
     for (const next of parts.slice(1)) {
       const s = out[0], e = out[out.length - 1], ns = next[0], ne = next[next.length - 1];
@@ -2791,8 +2795,10 @@
       if (best === d(s, ns) || best === d(s, ne)) out = out.slice().reverse();
       const end = out[out.length - 1];
       const piece = d(end, next[0]) <= d(end, next[next.length - 1]) ? next : next.slice().reverse();
+      if (d(end, piece[0]) !== 0) bridges.push([end.slice(), piece[0].slice()]);
       out = out.concat(d(end, piece[0]) === 0 ? piece.slice(1) : piece);
     }
+    if (bridges.length) out.bridges = bridges;
     return out;
   }
 

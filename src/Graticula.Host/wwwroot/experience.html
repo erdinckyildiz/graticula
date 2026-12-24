@@ -510,6 +510,10 @@
   @media (max-width: 599px) { .xbAnRun { width: 100%; min-height: 44px; } }
   .xbDir { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
   .xbDir p, .xbDir form, .xbDir ol { margin: 0; }
+  /* More of the panel below its edge (ux review 22, D9): a shade that stays on the bottom edge as it scrolls. */
+  :is(.xbDir, .xbNear).xbMoreBelow::after { content: ""; position: sticky; inset-block-end: -12px; flex: 0 0 28px; margin-block-start: -28px;
+    margin-inline: -12px; pointer-events: none; background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .16)); }
+  @media (forced-colors: active) { :is(.xbDir, .xbNear).xbMoreBelow::after { background: none; border-block-end: 2px solid CanvasText; } }
   .xbDirForm { display: flex; flex-direction: column; gap: 6px; }
   .xbDirStops { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .xbDirStops li { display: flex; flex-direction: column; gap: 2px; }
@@ -615,13 +619,14 @@
   .xbEditText :is(h1, h2, h3, h4) { font-size: 14px; }
   .xbEditField :is(input, select, textarea) { font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; width: 100%; }
   .xbEditField :is(input, textarea)[readonly] { background: var(--light-300, #eef2f6); border-style: dashed; }
-  @media (max-width: 599px) { .xbEdit button, .xbEditField :is(input, select) { min-height: 44px; } }
+  /* Every control of Edit is 44 px on touch, a tablet's too, as Draw, Elevation and Add Data are (ux review 22). */
+  @media (pointer: coarse), (max-width: 599px) { .xbEdit button, .xbEdit select, .xbEdit input:not([type=checkbox]):not([type=radio]), .xbEditField textarea { min-height: 44px; } }
   .xbEdit [aria-invalid=true] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .xbEditReq { color: var(--dark-600, #4a5560); font-size: 12px; font-weight: 400; margin-inline-start: 4px; padding: 0 6px; border: 1px solid var(--light-500); border-radius: 8px; }
   .xbEditField [readonly] { cursor: default; }
   .xbEditText > * { unicode-bidi: plaintext; text-align: match-parent; }
   .xbEditFields { display: flex; flex-direction: column; gap: 8px; }
-  @media (max-width: 599px) { .xbEditGroup > summary { min-height: 44px; } }
+  @media (pointer: coarse), (max-width: 599px) { .xbEditGroup > summary, .xbEdit summary { min-height: 44px; } }
   .xbEdit .xbFieldError { color: var(--alert); font-size: 13px; }
   .xbEdit .xbHint { margin: 0; }
   .xbEditSays > span, .xbEditTitle { unicode-bidi: plaintext; }
@@ -641,6 +646,9 @@
   .xbElevStats dt { font-size: 12px; color: var(--dark-600, #4a5560); }
   .xbElevStats dd { margin: 0; font-weight: 600; }
   .xbElevSays:empty { margin-block-end: -8px; }
+  .xbElevAtText { font-size: 13px; font-variant-numeric: tabular-nums; min-height: 1.4em; }
+  .xbElev .xbElevHome button.xbElevSecond { background: var(--light); border-color: var(--light-500); color: inherit; }
+  .xbElev .xbElevHome button.xbElevSecond:hover:not(:disabled) { background: var(--light-200, #eef1f4); border-color: var(--light-500); color: inherit; }
   @media (pointer: coarse), (max-width: 599px) { .xbElev button { min-height: 44px; } }
   body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint, .xbAdd, .xbDir, .xbEdit, .xbElev, .xbAn) { padding-block-end: 64px; }
   .xbConvSays { margin: 0; color: var(--dark-800); }
@@ -668,6 +676,9 @@
   .xbSwipe button, .xbLoc button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; align-self: flex-start; }
   .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbLoc button.xbLocTrack.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .xbLoc button.xbLocTrack[aria-disabled="true"] { opacity: .6; cursor: default; }
+  .xbLocTrackWhy { margin: 2px 0 0; }
+  .xbLocTrackWhy[hidden] { display: none; }
   .xbSwipe button[aria-pressed="true"]:hover, .xbLoc button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbSwipe input[type=range] { width: 100%; min-height: 24px; margin-inline: 0; box-sizing: border-box; }
   @media (pointer: coarse) { .xbSwipeSides li label { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; } .xbSwipe .xbSwipeDetails summary { min-height: 44px; display: flex; align-items: center; } }

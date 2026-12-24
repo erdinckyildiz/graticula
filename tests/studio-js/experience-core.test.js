@@ -300,7 +300,7 @@ test("a filter widget's filters filter every widget reading their layer, joined 
   assert.equal(X.filterWhere(m.widgets.filter, sources.get("xbf:filter:ds-op2"), new Set([2])), "", "a filter with no condition adds none");
   const d = X.toDashboard(m);
   const made = d.raw.desktopView.widgets.filter(w => w.type === "xbFilter");
-  assert.deepEqual(made.map(w => [w.id, w.events[0].actions[0].targets.map(t => t.targetId)]),
+  assert.deepEqual(made.filter(w => w.id.startsWith("xbf:")).map(w => [w.id, w.events[0].actions[0].targets.map(t => t.targetId)]),
     [["xbf:filter:ds-op1", ["map#op1", "table#main"]], ["xbf:filter:ds-op2", ["map#op2", "list#main"]]]);
   assert.equal(d.raw.desktopView.layout.rootElement.elements.some(e => e.widgetId.startsWith("xbf:")), false, "nothing draws a filter's source");
 });
@@ -852,8 +852,9 @@ test("a Swipe across the map, a scroll through layers, the sides' names and the 
 test("a My Location follows the reader only when it says so, and zooms to its scale", () => {
   const all = [...X.TRACK_FIELDS];
   assert.deepEqual(X.myLocationOptions({ config: { watchLocation: true, zoomScale: 2500, highlightInfo: { showLocationAccuracy: false, symbolColor: "#007AC2" } } }),
-    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all });
-  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all });
+    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false });
+  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false });
+  assert.equal(X.myLocationOptions({ config: { showRuntimeLayers: true } }).runtime, true, "the track listed among the map's layers (step 61)");
 });
 
 test("a My Location's compass, zoom, mark, time-out and track (§5.35 step 35)", () => {
@@ -1034,8 +1035,8 @@ test("a Directions reads its route utility, units and preset stops", () => {
   const exp = { utilities: { utility_2: { id: "utility_2", type: "ROUTING", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", source: "org" } } };
   const o = X.directionsOptions({ config: { unit: "imperial", routeConfig: { useUtility: { utilityId: "utility_2" }, presetStart: { x: 32.8, y: 39.9, name: "Home" }, presetEnd: null } } }, exp);
   assert.deepEqual(o, { utility: { id: "utility_2", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", org: true }, imperial: true,
-    start: { x: 32.8, y: 39.9, name: "Home" }, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false });
-  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false });
+    start: { x: 32.8, y: 39.9, name: "Home" }, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false, runtime: false });
+  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null, barriers: [], sources: [], suggestions: 6, hint: "", myLocation: false, runtime: false });
   // The survey's preset stops are in Web Mercator under `geometry` (step 31), and its barriers a list by map.
   const g = X.directionsOptions({ config: { routeConfig: { presetStart: { name: "A", geometry: { spatialReference: { latestWkid: 3857, wkid: 102100 }, x: 3653423.3, y: 4852834.1 } },
     presetEnd: { name: "B", geometry: { x: 1e12, y: 0, spatialReference: { wkid: 102100 } } }, barrierLayers: { "w-ds1": ["w-ds1-a", "w-ds1-b"], "w-ds2": ["w-ds1-a"] } } } }, {});
@@ -1390,15 +1391,16 @@ test("a table or a list on the layer a Survey123 widget follows lets its rows be
     dataSources: { ds1: { id: "ds1", type: "WEB_MAP", itemId: "map0001" } },
     pages: { p: { id: "p", layout: { LARGE: "l" } } }, layouts: { l: { type: "FIXED", content: {} } },
     widgets: {
-      tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }, tableFields: [] }] } },
-      li: { id: "li", uri: "widgets/common/list/", useDataSources: [{ dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }], config: {} },
-      other: { id: "other", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-2", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+      // No data actions of their own: a widget with them lets its rows be picked anyway (step 49).
+      tb: { id: "tb", uri: "widgets/common/table/", enableDataAction: false, config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+      li: { id: "li", uri: "widgets/common/list/", enableDataAction: false, useDataSources: [{ dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }], config: {} },
+      other: { id: "other", uri: "widgets/common/table/", enableDataAction: false, config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-2", rootDataSourceId: "ds1" }, tableFields: [] }] } },
       ...(sw ? { sv: sw } : {}),
     },
   });
   const use = [{ dataSourceId: "ds1-tbl-1", mainDataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }];
   const FORM = "0123456789abcdef0123456789abcdef";
-  const picked = sw => Object.fromEntries(X.toDashboard(base(sw)).raw.desktopView.widgets.map(w => [w.id, !!w.selectable]));
+  const picked = sw => Object.fromEntries(X.toDashboard(base(sw)).raw.desktopView.widgets.filter(w => !w.id.startsWith("xbs:")).map(w => [w.id, !!w.selectable]));
   assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "edit" } }), { tb: true, li: true, other: false });
   assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "view" } }), { tb: true, li: true, other: false });
   assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "new", fieldQuestionMapping: [{ field: "a", question: "a" }], activeLinkData: true } }),
@@ -2136,7 +2138,12 @@ test("an Elevation Profile's lines to choose from, one or several, and no tool r
   assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[1, 0], [2, 0]]]), [[0, 0], [1, 0], [2, 0]], "end to start: the shared point once");
   assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[2, 0], [1, 0]]]), [[0, 0], [1, 0], [2, 0]], "the next turned round");
   assert.deepEqual(X.joinLines([[[1, 0], [0, 0]], [[1, 0], [2, 0]]]), [[0, 0], [1, 0], [2, 0]], "the first turned round");
-  assert.deepEqual(X.joinLines([[[0, 0], [1, 0]], [[5, 0], [6, 0]]]), [[0, 0], [1, 0], [5, 0], [6, 0]], "apart: joined by a straight step");
+  const apart = X.joinLines([[[0, 0], [1, 0]], [[5, 0], [6, 0]]]);
+  assert.deepEqual([...apart], [[0, 0], [1, 0], [5, 0], [6, 0]], "apart: joined by a straight step");
+  // The step put in is kept, with any of lines joined before, so the profile can say it crossed it (step 62).
+  assert.deepEqual(apart.bridges, [[[1, 0], [5, 0]]]);
+  assert.equal(X.joinLines([[[0, 0], [1, 0]], [[1, 0], [2, 0]]]).bridges, undefined, "lines that meet have none");
+  assert.deepEqual(X.joinLines([apart, [[9, 0], [8, 0]]]).bridges, [[[1, 0], [5, 0]], [[6, 0], [8, 0]]], "carried from a joined line");
   assert.deepEqual(X.joinLines([[[0, 0]]]), []);
 });
 

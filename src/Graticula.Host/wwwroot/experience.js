@@ -102,6 +102,36 @@
   };
 
   /** A sentence for a screen reader only: what an action changed somewhere else on the page (WCAG 4.1.3). */
+  /** Whether the reader last used the pointer on `el` rather than a key anywhere: the map's centre mark is the
+   * keys' aim, and after a click or a tap on the map it sat on what the pointer drew (ux review 22, D12). */
+  function pointerLast(el, then, keys) {
+    let p = false;
+    const off = () => { if (p) { p = false; setTimeout(then, 0); } };
+    el.addEventListener("pointerdown", () => { p = true; then(); }, true);
+    document.addEventListener("keydown", off, true);
+    // The widget's own centre buttons aim with the mark, by touch as by keys.
+    if (keys) keys.addEventListener("pointerdown", off, true);
+    return () => p;
+  }
+
+  /** The map brought into view where it is wholly off screen, as a pick on it begins (ux review 22, C4). */
+  function mapIntoView(map) {
+    const el = map.getTargetElement(), m = el.getBoundingClientRect();
+    if (m.bottom < 0 || m.top > window.innerHeight) el.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
+  /** A panel that scrolls says that more of it is below, with a shade along its bottom edge while it does: on a phone
+   * the panel scrolls inside the page, and its Print and Clear sat under the fold unseen (ux review 22, D9). */
+  function moreBelow(el) {
+    const check = () => el.classList.toggle("xbMoreBelow", el.scrollHeight - el.clientHeight - el.scrollTop > 4);
+    let queued = false;
+    const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; check(); }); } };
+    el.addEventListener("scroll", later, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(later).observe(el);
+    new MutationObserver(later).observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    later();
+  }
+
   function heard(text) {
     const line = $("xbHeard");
     if (!line) return;
@@ -3650,8 +3680,9 @@
     const textWhy = textRow.querySelector(".xbFieldError");
     // The centre's mark is shown only while the keys can use it: with the focus on the map or on its buttons, so it
     // does not sit on the labels of what a pointer drew (ux review 6, D7).
-    const showCross = () => { cross.hidden = !draw || !(target.contains(document.activeElement) || (keys.contains(document.activeElement) && (sketch || first))); };
+    const showCross = () => { cross.hidden = !draw || byPointer() || !(target.contains(document.activeElement) || (keys.contains(document.activeElement) && (sketch || first))); };
     const later = () => setTimeout(showCross, 0);
+    const byPointer = pointerLast(target, later, keys);
     target.addEventListener("focusin", later); target.addEventListener("focusout", later);
     // What the centre button does, by the tool and by how far the shape has got.
     const addLabel = () => {
@@ -4106,6 +4137,7 @@
     const unitName = { meters: "Meters", kilometers: "Kilometers", feet: "Feet", miles: "Miles", yards: "Yards" };
     const wrap = document.createElement("div");
     wrap.className = "xbNear";
+    moreBelow(wrap);
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Near me"));
     wrap.innerHTML = (o.heading ? `<h3 class="xbNearHead"><bdi translate="no">${h(o.heading)}</bdi></h3>` : "")
@@ -4589,7 +4621,8 @@
     const mapEl = ctx.map.getTargetElement();
     let cross = mapEl.querySelector(":scope > .dbCrosshair");
     if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); mapEl.appendChild(cross); }
-    const showCross = () => { cross.hidden = !sketching || !(mapEl.contains(document.activeElement) || finish.contains(document.activeElement)); };
+    const showCross = () => { cross.hidden = !sketching || byPointer() || !(mapEl.contains(document.activeElement) || finish.contains(document.activeElement)); };
+    const byPointer = pointerLast(mapEl, () => setTimeout(showCross, 0), finish);
     mapEl.addEventListener("focusin", () => setTimeout(showCross, 0)); mapEl.addEventListener("focusout", () => setTimeout(showCross, 0));
     const stopPick = () => {
       if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking && !sketching) ctx.claimed = false; }, 0); }
@@ -4677,6 +4710,7 @@
         pick.setAttribute("aria-pressed", "true");
         ctx.map.getTargetElement().style.cursor = "crosshair";
         says.textContent = t("Click on the map, or press Enter on it to search from its centre.");
+        mapIntoView(ctx.map);
         picking = ev => { stopPick(); search({ point: ev.coordinate }); };
         ctx.claimed = true;
         ctx.map.on("singleclick", picking);
@@ -4772,7 +4806,7 @@
     const named = (alias, plain) => (alias ? `<bdi translate="no">${h(alias)}</bdi> <span class="xbHint">(<span>${h(plain)}</span>)</span>` : h(plain));
     wrap.innerHTML = `<button type="button" class="xbSwipeOn" aria-pressed="${o.on}">${h(t("Swipe"))}</button>
       <label for="${uid}-p">${h(scroll ? t("Swipe through the layers") : t("Divider position"))}</label>
-      <input type="range" id="${uid}-p" dir="ltr" min="0" max="${scroll ? 100 * scroll.length : 100}" step="1" value="${scroll ? 100 : Math.round(o.position)}">
+      <input type="range" id="${uid}-p" dir="ltr" min="0" max="${scroll ? 100 * scroll.length : 100}" step="1" value="${scroll ? 100 : o.vertical ? 100 - Math.round(o.position) : Math.round(o.position)}">
       ${scroll ? `<p class="xbSwipeNow" aria-hidden="true"></p>
         <p class="xbSwipeSteps"><button type="button" data-sw="prev">${h(t("Previous layer"))}</button> <button type="button" data-sw="next">${h(t("Next layer"))}</button></p>` : ""}
       <details class="xbSwipeDetails"${o.details ? " open" : ""}><summary>${h(t("Layers"))}</summary>
@@ -4915,14 +4949,15 @@
       const vp = ctx.map.getViewport(), size = o.vertical ? vp.clientHeight : vp.clientWidth, half = 18, px = size * cut / 100;
       const shift = !size ? 0 : px < half ? half - px : px > size - half ? size - half - px : 0;
       handle.style.setProperty("--xb-swipe-shift", shift + "px");
-      range.value = String(Math.round(at));
+      const across = o.vertical && !s;
+      range.value = String(across ? 100 - Math.round(at) : Math.round(at));
       if (s) {
         const e = entries[s.index];
         const text = tn("Layer {0} of {1}, {2}, drawn to {3} of the map", s.index + 1, entries.length, e ? e.name : "", pct(cut));
         range.setAttribute("aria-valuetext", text);
         if (now) now.textContent = text;
         wrap.querySelectorAll(".xbSwipeScroll li").forEach((li, i) => li.classList.toggle("on", i === s.index));
-      } else range.setAttribute("aria-valuetext", o.vertical ? t("Divider at {0} of the map, from the top", pct(at)) : t("Divider at {0} of the map, from the left", pct(at)));
+      } else range.setAttribute("aria-valuetext", o.vertical ? t("Divider at {0} of the map, from the bottom", pct(100 - at)) : t("Divider at {0} of the map, from the left", pct(at)));
       range.disabled = !active;
       for (const b of wrap.querySelectorAll("[data-sw]")) b.disabled = !active;
       on.setAttribute("aria-pressed", String(active));
@@ -4930,14 +4965,8 @@
     };
     showAll(active);
     place();
-    range.addEventListener("input", () => { at = Number(range.value); place(); });
-    if (o.vertical && !scroll) range.addEventListener("keydown", e => {
-      const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-      if (!step || range.disabled) return;
-      e.preventDefault();
-      at = Math.max(0, Math.min(100, at + step));
-      place();
-    });
+    range.addEventListener("input", () => { at = o.vertical && !scroll ? 100 - Number(range.value) : Number(range.value); place(); });
+    if (o.vertical && !scroll) range.setAttribute("aria-orientation", "vertical");
     wrap.addEventListener("click", e => {
       const b = e.target.closest("[data-sw]");
       if (!b || !scroll) return;
@@ -4990,7 +5019,8 @@
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("My location"));
     wrap.innerHTML = `<div class="xbLocActs"><button type="button" class="xbLocGo" aria-pressed="false">${h(t("Show my location"))}</button>
       <button type="button" class="xbLocFollow" hidden>${h(t("Follow me again"))}</button>
-      ${o.track && o.track.manual ? `<button type="button" class="xbLocTrack" disabled>${h(t("Record a track"))}</button>` : ""}</div>
+      ${o.track && o.track.manual ? `<button type="button" class="xbLocTrack" aria-disabled="true" aria-describedby="xbLocTw-${h(w.id || "")}">${h(t("Record a track"))}</button>` : ""}</div>
+      ${o.track && o.track.manual ? `<p class="xbHint xbLocTrackWhy" id="xbLocTw-${h(w.id || "")}">${h(t("Show your location first."))}</p>` : ""}
       <p class="xbLocAcc"></p><p class="xbLocSays" role="status" aria-live="polite"></p>
       ${o.track ? `<div class="xbLocTrackBox" hidden><p class="xbLocTrackSays"></p>
         <p class="xbLocTrackActs"><button type="button" data-loc="csv">${h(t("Download the track (CSV)"))}</button>
@@ -5032,6 +5062,16 @@
     let heading = null, lastFix = null;
     // The track: the points kept, which line each is on, and whether it is being recorded.
     const trackBtn = wrap.querySelector(".xbLocTrack"), trackBox = wrap.querySelector(".xbLocTrackBox");
+    // Record a track waits for a location, and says so: it stays where the keys and a screen reader find it, with the
+    // reason under it, rather than being a disabled button no one can reach (ux review 22, L1).
+    const trackReady = ready => {
+      if (!trackBtn) return;
+      const why = wrap.querySelector(".xbLocTrackWhy");
+      if (ready) { trackBtn.removeAttribute("aria-disabled"); trackBtn.removeAttribute("aria-describedby"); }
+      else { trackBtn.setAttribute("aria-disabled", "true"); if (why) trackBtn.setAttribute("aria-describedby", why.id); }
+      if (why) why.hidden = ready;
+    };
+    const trackWaits = () => !!trackBtn && trackBtn.getAttribute("aria-disabled") === "true";
     let points = [], line = 0, recording = false;
     // The status is said once for each thing that happens; how accurate the location is changes with every fix, so it
     // is written beside it, where it is read when the reader looks and not said each time.
@@ -5045,7 +5085,7 @@
       if (watch !== null) navigator.geolocation.clearWatch(watch);
       watch = null; last = null; paused = false;
       if (recording) record(false);
-      if (trackBtn) trackBtn.disabled = true;
+      trackReady(false);
       src.clear();
       go.setAttribute("aria-pressed", "false");
       again.hidden = true;
@@ -5080,7 +5120,7 @@
         else if (o.follow) go2(c, view.getResolution(), 400);
         say(o.mark ? t("Your location is shown on the map.") : t("Your location is found."), o.follow ? t("The map follows you as you move.") : "",
           o.track && !o.track.manual ? t("Your track is being recorded.") : "");
-        if (trackBtn) trackBtn.disabled = false;
+        trackReady(true);
         if (o.track && !o.track.manual) record(true);
       } else if (o.follow && !paused) go2(c, view.getResolution(), 200);
       first = false;
@@ -5171,6 +5211,7 @@
       wrap.querySelector(".xbLocActs").appendChild(daBtn);
     }
     if (trackBtn) trackBtn.addEventListener("click", () => {
+      if (trackWaits()) { say(t("Show your location first.")); return; }
       record(!trackBtn.classList.contains("on"));
       say(recording ? t("Your track is being recorded.") : t("The track is stopped. It stays on the map until you clear it."));
     });
@@ -5180,7 +5221,7 @@
       if (b.dataset.loc === "clear") {
         points = []; trackDrawn();
         say(t("The track is cleared."));
-        (trackBtn && !trackBtn.disabled ? trackBtn : go).focus();
+        (trackBtn && !trackWaits() ? trackBtn : go).focus();
       } else if (b.dataset.loc === "csv") {
         const iso = at => new Date(at).toISOString();
         const value = (p, i, f) => ({ OBJECTID: i + 1, location_timestamp: iso(p.at), Latitude: Math.round(p.lat * 1e7) / 1e7, Longitude: Math.round(p.lon * 1e7) / 1e7, altitude: p.alt, speed: p.speed,
@@ -5263,7 +5304,7 @@
       <div class="xbNearWhere"><button type="button" data-cc="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>
         <button type="button" data-cc="centre">${h(t("Use the map's centre"))}</button></div>
       <p class="xbConvSays" role="status" aria-live="polite"></p>
-      <dl class="xbConvOut" hidden>${o.formats.map(f => `<div><dt id="${uid}-${f}"${o.labels[f] ? ' translate="no" dir="auto"' : ""}>${h(o.labels[f] || t(CONVERSION_NAMES[f]))}</dt>
+      <dl class="xbConvOut" hidden>${o.formats.map(f => `<div><dt id="${uid}-${f}">${o.labels[f] ? `<bdi translate="no">${h(o.labels[f])}</bdi>` : h(t(CONVERSION_NAMES[f]))}</dt>
         <dd><span class="xbConvVal" data-cc-out="${f}" ${f === "address" ? 'dir="auto"' : 'dir="ltr"'} translate="no"></span>
         <button type="button" data-cc-copy="${f}" aria-describedby="${uid}-${f}">${h(t("Copy"))}</button></dd></div>`).join("")}</dl>`;
     frame.appendChild(wrap);
@@ -5414,6 +5455,7 @@
         pick.setAttribute("aria-pressed", "true");
         ctx.map.getTargetElement().style.cursor = "crosshair";
         says.textContent = t("Click on the map, or press Enter on it to use its centre.");
+        mapIntoView(ctx.map);
         picking = ev => { stopPick(); fromMap(ev.coordinate, "picked"); };
         ctx.claimed = true;
         ctx.map.on("singleclick", picking);
@@ -6344,9 +6386,9 @@
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Elevation profile"));
     wrap.innerHTML = `<p class="xbElevSays" role="status" aria-live="polite"></p>
-      <div class="xbElevHome" hidden><p class="xbHint">${h(t("Draw a line on the map to see how the ground rises and falls along it."))}</p>
+      <div class="xbElevHome" hidden><p class="xbHint xbElevHomeHow">${h(t("Draw a line on the map to see how the ground rises and falls along it."))}</p>
         <p class="xbElevActs"><button type="button" data-el="draw">${h(t("Draw a profile line"))}</button>
-        <button type="button" data-el="pick" hidden>${h(t("Choose a line on the map"))}</button></p></div>
+        <button type="button" data-el="pick" class="xbElevSecond" hidden>${h(t("Choose a line on the map"))}</button></p></div>
       <div class="xbElevPick" hidden><p class="xbHint xbElevPickHow"></p>
         <p class="xbElevActs"><button type="button" data-el="pickcentre">${h(t("Choose the line nearest the map's centre"))}</button>
         <button type="button" data-el="pickdone" hidden>${h(t("Finish"))}</button><button type="button" data-el="pickstop">${h(t("Cancel"))}</button></p></div>
@@ -6356,6 +6398,7 @@
         <button type="button" data-el="stop">${h(t("Cancel"))}</button></p></div>
       <div class="xbElevOut" hidden>
         <h3 class="xbElevHead" tabindex="-1" id="${uid}-h">${h(t("Elevation profile"))}</h3>
+        <p class="xbElevAtText" aria-hidden="true"></p>
         <div class="xbElevChart" role="slider" tabindex="0" aria-labelledby="${uid}-h" aria-describedby="${uid}-k" aria-valuemin="0"><svg aria-hidden="true" focusable="false"></svg></div>
         <p class="xbHint" id="${uid}-k">${h(t("Use the arrow keys on the chart to move along the line; the place is marked on the map."))}</p>
         <p class="xbHint xbElevPart" hidden></p>
@@ -6483,6 +6526,7 @@
     const pickBox = wrap.querySelector(".xbElevPick"), pickButton = wrap.querySelector('[data-el="pick"]');
     const pickable = o.select.layers.map(id => ctx.layers.get(id)).filter(l => l && l.layer && /Polyline/i.test(String((l.info && l.info.geometryType) || "")));
     pickButton.hidden = !pickable.length;
+    if (pickable.length) home.querySelector(".xbElevHomeHow").textContent = t("Draw a line on the map, or choose one of its lines, to see how the ground rises and falls along it.");
     wrap.querySelector('[data-el="pickagain"]').hidden = !pickable.length;
     let picking = null, chosen = [], kept = [];
     const lineOf = f => {
@@ -6544,7 +6588,7 @@
       const line = X.joinLines(chosen.map(lineOf));
       stopPick();
       chosen = [];
-      sample(new ol.geom.LineString(line));
+      sample(new ol.geom.LineString(line), line.bridges);
     };
     const pickCancel = () => {
       stopPick(); chosen = []; lineSource.clear();
@@ -6576,7 +6620,7 @@
     };
 
     // ---- sampling the surface along the line
-    const sample = async g => {
+    const sample = async (g, bridges = []) => {
       if (!ol.sphere.getLength(g)) { startDraw(); say(t("The shape has no size, so it was not drawn. Pan the map between its points.")); return; }
       stopDraw();
       const coords = g.getCoordinates().map(c => ol.proj.toLonLat(c));
@@ -6602,10 +6646,15 @@
       at = Math.max(0, p.findIndex(x => x.z !== null));
       // A line partly off the surface keeps its whole length, and says how much of it the profile covers.
       const part = p.some(x => x.z === null) ? t("Only {0} of its {1} is on the elevation surface; the profile shows only the parts on it.", lengthText(st.covered), lengthText(st.maxDistance)) : "";
+      // Lines that do not meet are joined by straight pieces the profile also crosses, which it says, with their
+      // length; a gap under a metre is the lines' own rounding and is not one (ux review 22, E4).
+      const proj = view.getProjection();
+      const gap = (bridges || []).reduce((sum, b) => sum + ol.sphere.getLength(new ol.geom.LineString(b), { projection: proj }), 0);
+      const joinedSay = gap >= 1 ? t("The lines do not meet; the profile joins them in a straight line ({0}).", lengthText(gap)) : "";
       const partBox = wrap.querySelector(".xbElevPart");
-      partBox.textContent = part; partBox.hidden = !part;
+      partBox.textContent = [part, joinedSay].filter(Boolean).join(" "); partBox.hidden = !partBox.textContent;
       show();
-      say(t("Profile drawn."), t("It is {0} long; its elevation is between {1} and {2}.", lengthText(st.maxDistance), heightText(st.minElevation), heightText(st.maxElevation)), part);
+      say(t("Profile drawn."), t("It is {0} long; its elevation is between {1} and {2}.", lengthText(st.maxDistance), heightText(st.minElevation), heightText(st.maxElevation)), part, joinedSay);
       wrap.querySelector(".xbElevHead").focus();
     };
 
@@ -6616,7 +6665,8 @@
       if (!lines.length) return false;
       stopDraw(); stopPick(); chosen = [];
       home.hidden = true; out.hidden = true;
-      await sample(new ol.geom.LineString(lines.length === 1 ? lines[0] : X.joinLines(lines)));
+      const joined = lines.length === 1 ? lines[0] : X.joinLines(lines);
+      await sample(new ol.geom.LineString(joined), joined.bridges);
       return true;
     });
 
@@ -6639,16 +6689,20 @@
       svg.setAttribute("width", String(W)); svg.setAttribute("height", String(H));
       svg.replaceChildren();
       const ink = "#4a5560";
-      for (const v of yt) {
+      // Without axis titles the units are said on the last tick of each axis (ux review 22, E3).
+      const tick = (v, i, all, unit) => o.axisTitles || i !== all.length - 1 ? v.toLocaleString(lang) : `${v.toLocaleString(lang)} ${unit}`;
+      yt.forEach((v, i) => {
         const y = top + (1 - (v - y0) / ((y1 - y0) || 1)) * (H - top - bottom);
         if (o.grid) svg.appendChild(el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: "#dde3ea" }));
-        svg.appendChild(el("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 12, fill: ink }, v.toLocaleString(lang)));
-      }
-      for (const v of xt) {
+        svg.appendChild(el("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 12, fill: ink }, tick(v, i, yt, zSymbol)));
+      });
+      xt.forEach((v, i) => {
         const x = left + v / (dMax || 1) * (W - left - right);
         if (o.grid) svg.appendChild(el("line", { x1: x, x2: x, y1: top, y2: H - bottom, stroke: "#dde3ea" }));
-        svg.appendChild(el("text", { x, y: H - bottom + 15, "text-anchor": "middle", "font-size": 12, fill: ink }, v.toLocaleString(lang)));
-      }
+        // The last one, with its unit, ends at the chart's edge rather than running past it.
+        const last = !o.axisTitles && i === xt.length - 1 && x > W - right - 30;
+        svg.appendChild(el("text", { x: last ? W - right : x, y: H - bottom + 15, "text-anchor": last ? "end" : "middle", "font-size": 12, fill: ink }, tick(v, i, xt, dSymbol)));
+      });
       if (o.axisTitles) {
         svg.appendChild(el("text", { x: (left + W - right) / 2, y: H - 5, "text-anchor": "middle", "font-size": 12, fill: ink }, t("Distance ({0})", dSymbol)));
         const yTitle = el("text", { x: 0, y: 0, "text-anchor": "middle", "font-size": 12, fill: ink, transform: `translate(12 ${(top + H - bottom) / 2}) rotate(-90)` }, t("Elevation ({0})", zSymbol));
@@ -6679,6 +6733,7 @@
       chart.setAttribute("aria-valuenow", String(at));
       chart.setAttribute("aria-valuetext", p.z === null ? t("Distance from the start {0}, off the elevation surface", lengthText(p.d))
         : t("Distance from the start {0}, elevation {1}", lengthText(p.d), heightText(p.z)));
+      wrap.querySelector(".xbElevAtText").textContent = chart.getAttribute("aria-valuetext");
       markSource.clear();
       markSource.addFeature(new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([p.x, p.y]))));
     };
@@ -8006,6 +8061,7 @@
     const uid = `xbDir${++directionsCount}`;
     const wrap = document.createElement("div");
     wrap.className = "xbDir";
+    moreBelow(wrap);
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Directions"));
     wrap.innerHTML = `<form class="xbDirForm" novalidate hidden><ol class="xbDirStops"></ol>
