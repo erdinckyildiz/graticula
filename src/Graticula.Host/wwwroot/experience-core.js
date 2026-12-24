@@ -2856,11 +2856,11 @@
       if (/^FeatureService$/.test(String(d.searchServiceType)) && isObject(d.useDataSource)) {
         const fields = named(d.searchFields);
         if (!fields.length) continue;
-        sources.push({ kind: "layer", use: d.useDataSource, label: text(d.label), hint: text(d.hint), fields, display: named(d.displayFields),
+        sources.push({ kind: "layer", id: text(d.configId), use: d.useDataSource, label: text(d.label), hint: text(d.hint), fields, display: named(d.displayFields),
           exact: d.searchExact === true, inExtent: d.searchInCurrentMapExtent === true });
       } else if (/^GeocodeService$/.test(String(d.searchServiceType))) {
         const cc = text(d.countryCode).toUpperCase();
-        if (!sources.some(x => x.kind === "geocoder")) sources.push({ kind: "geocoder", label: text(d.label), hint: text(d.hint), inExtent: d.searchInCurrentMapExtent === true,
+        if (!sources.some(x => x.kind === "geocoder")) sources.push({ kind: "geocoder", id: text(d.configId), label: text(d.label), hint: text(d.hint), inExtent: d.searchInCurrentMapExtent === true,
           countryCode: /^[A-Z]{2,3}(,[A-Z]{2,3})*$/.test(cc) ? cc : "", suggest: d.isSupportSuggest !== false });
       }
     }
@@ -3989,7 +3989,14 @@
   function urlParameters(search, hash) {
     const q = new URLSearchParams(String(search || "").replace(/^\?/, ""));
     const num = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
-    const out = { views: [], dialog: "", dialogFocus: true, filters: [], zoomToSelection: null, widgets: {} };
+    const out = { views: [], dialog: "", dialogFocus: true, filters: [], zoomToSelection: null, widgets: {}, printPreview: false, block: "" };
+    out.printPreview = /^(true|1)$/i.test((q.get("print_preview") || "").trim());
+    // `block_id`: a block of a layout, `<layout>_<its item>`, opened — scrolled to — when the page opens (step 87).
+    const blk = (q.get("block_id") || "").trim();
+    out.block = /^[\w-]{3,160}$/.test(blk) ? blk : "";
+    const json = v => { try { return JSON.parse(v); } catch { return undefined; } };
+    const wkidOf = sr => (isObject(sr) && Number.isFinite(Number(sr.latestWkid || sr.wkid)) ? Math.round(Number(sr.latestWkid || sr.wkid)) : 4326);
+    const ident = v => typeof v === "string" && /^[\w.-]{1,200}$/.test(v);
     for (const v of (q.get("views") || "").split(",")) if (/^[\w-]{1,80}$/.test(v.trim())) out.views.push(v.trim());
     const dlg = (q.get("dlg") || "").trim();
     if (/^[\w-]{1,80}$/.test(dlg)) out.dialog = dlg;
@@ -4025,6 +4032,46 @@
           const c = String(xy || "").split(",").map(num);
           if (c.length >= 2 && c[0] !== null && c[1] !== null) w.marker = { x: c[0], y: c[1], wkid: num(wkid) ? Math.round(num(wkid)) : 4326, title: title || "", label: label || "" };
         } else if (p[1] === "text" && v.trim()) w.text = v.trim().slice(0, 200);
+        // Step 87: a map's whole `viewpoint`, which its center, scale and rotation override; `layer_visibility`, data
+        // source -> layer -> shown; `active_datasource_id`, the web map or scene it opens on.
+        else if (p[1] === "viewpoint") {
+          const vp = json(v);
+          if (!isObject(vp)) continue;
+          const g = isObject(vp.targetGeometry) ? vp.targetGeometry : {};
+          const at = {};
+          if ([g.x, g.y].every(Number.isFinite)) at.center = { x: g.x, y: g.y, wkid: wkidOf(g.spatialReference) };
+          else if ([g.xmin, g.ymin, g.xmax, g.ymax].every(Number.isFinite)) at.extent = { xmin: g.xmin, ymin: g.ymin, xmax: g.xmax, ymax: g.ymax, wkid: wkidOf(g.spatialReference) };
+          if (num(vp.scale) > 0) at.scale = num(vp.scale);
+          if (num(vp.rotation) !== null) at.rotation = num(vp.rotation);
+          if (Object.keys(at).length) w.viewpoint = at;
+        } else if (p[1] === "layer_visibility") {
+          const lv = json(v);
+          if (!isObject(lv)) continue;
+          const shown = {};
+          for (const [ds, layers] of Object.entries(lv)) {
+            if (!ident(ds) || !isObject(layers)) continue;
+            for (const [layer, on] of Object.entries(layers)) if (ident(layer) && typeof on === "boolean") (shown[ds] = shown[ds] || {})[layer] = on;
+          }
+          if (Object.keys(shown).length) w.layerVisibility = shown;
+        } else if (p[1] === "active_datasource_id" && ident(v.trim())) w.activeDataSource = v.trim();
+        // A Filter widget's `filters`: each item by its name, its clauses' answers by index.
+        else if (p[1] === "filters") {
+          const items = json(v);
+          if (!Array.isArray(items)) continue;
+          const got = items.filter(x => isObject(x) && typeof x.name === "string" && x.name.trim()).slice(0, 50).map(x => ({ name: x.name.trim(),
+            clauses: (Array.isArray(x.clauses) ? x.clauses : []).filter(c => isObject(c) && Number.isInteger(c.index) && c.index >= 0)
+              .map(c => ({ index: c.index, values: Array.isArray(c.values) ? c.values : [c.values] })) }));
+          if (got.length) w.filters = got;
+        // A Search's `search_status`: the sources ticked, or the text searched and its source.
+        } else if (p[1] === "search_status") {
+          const st = json(v);
+          if (!isObject(st)) continue;
+          const status = {};
+          if (Array.isArray(st.enabledList)) status.sources = st.enabledList.filter(ident);
+          if (typeof st.text === "string" && st.text.trim()) status.text = st.text.trim().slice(0, 200);
+          if (isObject(st.status) && ident(st.status.configId)) status.source = st.status.configId;
+          if (Object.keys(status).length) w.searchStatus = status;
+        }
       }
       if (Object.keys(w).length) out.widgets[m[1]] = w;
     }

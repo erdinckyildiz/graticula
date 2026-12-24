@@ -1621,6 +1621,16 @@
   /* A page read on a phone ends with room for the edit link, so no widget's control has to sit under it (ux review 27). */
   body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 64px; }
   #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
+  /* print_preview (step 87): the bar above the page, and the page as it prints. */
+  .xbPrintBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; background: #f3f4f6; border-block-end: 1px solid #c3c7ce; color: #1b1f24; }
+  .xbPrintBar p { margin: 0; margin-inline-end: auto; font-weight: 600; }
+  .xbPrintBar button { min-height: 32px; padding: 4px 12px; font: inherit; border: 1px solid #6b7280; border-radius: 4px; background: #fff; color: inherit; cursor: pointer; }
+  @media (pointer: coarse) { .xbPrintBar button { min-height: 44px; } }
+  body.xbPrintPreview #xbEditNav { display: none; }
+  body.xbPrintPreview #xbSays { position: fixed !important; inline-size: 1px !important; block-size: 1px !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body.xbPrintPreview { background: #fff; }
+  body.xbPrintPreview .xbWidget { box-shadow: none !important; }
+  @media print { .xbPrintBar { display: none; } }
   /* On a phone it floated over the rows of a table as the page scrolled (ux round 88): there it ends the page instead, in
      the flow, where nothing lies under it. */
   @media (max-width: 599px) {

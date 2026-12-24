@@ -3647,6 +3647,27 @@
 
   /** Every Filter widget's selections, given to the dashboard runtime before anything is drawn, so nothing draws twice. */
   function presetFilters() {
+    // A Filter widget's `filters` in the address (step 87), once: each item named is turned on, its asking clauses
+    // answered by their place among them. An item the widget does not have is left out.
+    if (state.url && !state.urlFiltersSet) {
+      state.urlFiltersSet = true;
+      for (const [id, p] of Object.entries(state.url.widgets)) {
+        const w = state.model.widgets[id];
+        if (!w || X.kindOf(w.uri) !== "common/filter" || !p.filters) continue;
+        const items = X.filterItems(w);
+        for (const u of p.filters) {
+          const f = items.find(x => x.name.trim() === u.name);
+          if (!f) continue;
+          filtersOn(w).add(f.index);
+          const answers = filterAnswers(w);
+          for (const c of u.clauses) {
+            const a = f.asks[c.index];
+            if (!a) continue;
+            (answers[f.index] = answers[f.index] || {})[a.key] = c.values.length === 1 && !/MULTI|CHECK/i.test(a.editor) ? c.values[0] : c.values;
+          }
+        }
+      }
+    }
     for (const w of Object.values(state.model.widgets)) {
       if (!w || X.kindOf(w.uri) !== "common/filter") continue;
       for (const s of X.filterSources(state.model, w).values()) {
@@ -6193,7 +6214,15 @@
     }
     form.addEventListener("submit", e => { e.preventDefault(); search(input.value.trim()); });
     // Portal's `#<search widget>=text:<words>` (step 82): typed and searched once the page opens.
-    const asked = state.url && state.url.widgets[w.id] && state.url.widgets[w.id].text;
+    // `search_status` (step 87): the source it names chosen — one of several ticked is the choice the list allows —
+    // and its text searched.
+    const status = state.url && state.url.widgets[w.id] && state.url.widgets[w.id].searchStatus;
+    if (status && from && !host.dataset.urlStatus) {
+      const ids = status.source ? [status.source] : status.sources || [];
+      const k = ids.length === 1 ? o.sources.findIndex(x => x.id && x.id === ids[0]) : -1;
+      if (k >= 0) { from.value = String(k); setHint(); }
+    }
+    const asked = state.url && state.url.widgets[w.id] && (state.url.widgets[w.id].text || (status && status.text));
     if (asked && !state.designing && !host.dataset.urlSearched) { host.dataset.urlSearched = "1"; input.value = asked; search(asked); }
     const here = host.querySelector(".xbSearchHere");
     if (here) here.addEventListener("click", () => {
@@ -12728,7 +12757,7 @@
    * when it says so; one anchored to what opened it is drawn beside it and is not modal. Escape and × close it, and the
    * focus goes back to what opened it.
    */
-  function openDialog(id, opener = null) {
+  function openDialog(id, opener = null, quiet = false) {
     const d = state.model.dialogs[id];
     if (!d) return;
     const open = document.querySelector(`dialog.xbDialog[data-dialog="${CSS.escape(id)}"]`);
@@ -12856,9 +12885,14 @@
       if (at.height === "auto") { el.style.height = "auto"; body.style.height = ""; }
       el.style.transform = at.transform;
     }
+    // `disable_window_focus` (step 87): a window the page opens of itself takes no focus, so a page embedded in another
+    // does not pull its host to it. Inert while it opens, the window cannot be given the focus; it is a window like
+    // any other a moment later.
+    if (quiet) el.inert = true;
     if (modal) el.showModal();
-    else {
-      el.show();
+    else el.show();
+    if (quiet) requestAnimationFrame(() => { el.inert = false; });
+    if (!modal) {
       if (anchored) {
         el.classList.add("anchored");
         // Beside what opened it: below where there is room, else above, and kept on the screen.
@@ -12890,7 +12924,7 @@
     state.splashed = true;
     const first = Object.values(state.model.dialogs).filter(d => isObj(d) && d.isSplash === true).sort((a, b) => (a.index || 0) - (b.index || 0))[0];
     // A splash whose box was ticked here — Don't show this again, or a confirmation that is shown once — stays shut.
-    if (first && !(X.dialogAsks(first) && kept(`hide-${first.id}`))) openDialog(first.id);
+    if (first && !(X.dialogAsks(first) && kept(`hide-${first.id}`))) openDialog(first.id, null, !!state.url && !state.url.dialogFocus);
   }
 
   DRAW["common/divider"] = (w, frame) => {
@@ -13767,10 +13801,47 @@
   async function urlWidgets() {
     const u = state.url;
     if (!u || !state.model) return;
+    // `print_preview` (step 87): the page as it prints — no edit link, no passing messages, the page's own colours on
+    // white — with a bar that prints it or leaves the preview. INFERRED (xxxxxxx): Esri's page says only that it turns
+    // print preview mode on.
+    if (u.printPreview && !document.querySelector(".xbPrintBar")) {
+      document.body.classList.add("xbPrintPreview");
+      const bar = document.createElement("div");
+      bar.className = "xbPrintBar";
+      bar.setAttribute("role", "region");
+      bar.setAttribute("aria-label", t("Print preview"));
+      bar.innerHTML = `<p>${h(t("Print preview"))}</p><button type="button" data-pp="print">${h(t("Print"))}</button><button type="button" data-pp="leave">${h(t("Leave the preview"))}</button>`;
+      document.body.prepend(bar);
+      bar.querySelector('[data-pp="print"]').addEventListener("click", () => window.print());
+      bar.querySelector('[data-pp="leave"]').addEventListener("click", () => {
+        document.body.classList.remove("xbPrintPreview");
+        bar.remove();
+        const q = new URLSearchParams(location.search);
+        q.delete("print_preview");
+        history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}${location.hash}`);
+        heard(t("The preview is closed."));
+      });
+    }
+    // `block_id` (step 87): the layout and its item are split where the page has both; the block is scrolled to and
+    // given the focus, as a link to it would.
+    if (u.block && !state.urlBlockDone) {
+      state.urlBlockDone = true;
+      const parts = u.block.split("_");
+      for (let i = parts.length - 1; i > 0; i--) {
+        const layoutId = parts.slice(0, i).join("_"), key = parts.slice(i).join("_");
+        const host = [...document.querySelectorAll("[data-layout]")].find(e => e.dataset.layout === layoutId);
+        const cell = host && [...host.querySelectorAll("[data-key]")].find(e => e.dataset.key === key && e.closest("[data-layout]") === host);
+        if (!cell) continue;
+        if (!cell.hasAttribute("tabindex")) cell.setAttribute("tabindex", "-1");
+        cell.scrollIntoView({ block: "start", behavior: calmReader() ? "auto" : "smooth" });
+        if (u.dialogFocus) cell.focus({ preventScroll: true });
+        break;
+      }
+    }
     if (u.dialog) {
       const ds = state.model.dialogs || {};
       const id = ds[u.dialog] ? u.dialog : Object.keys(ds).find(k => D.stripTags((ds[k] && ds[k].label) || "") === u.dialog);
-      if (id) openDialog(id);
+      if (id) openDialog(id, null, !u.dialogFocus);
     }
     for (const [id, p] of Object.entries(u.widgets)) {
       const w = state.model.widgets[id];
@@ -13785,6 +13856,29 @@
           return ol.proj.transform([c.x, c.y], code, proj);
         } catch { return null; }
       };
+      // `viewpoint` first (step 87); a center, scale or rotation of its own overrides it.
+      if (p.viewpoint) {
+        const vp = p.viewpoint;
+        if (vp.center) { const c = at(vp.center); if (c) view.setCenter(c); }
+        else if (vp.extent) {
+          const a = at({ x: vp.extent.xmin, y: vp.extent.ymin, wkid: vp.extent.wkid }), b = at({ x: vp.extent.xmax, y: vp.extent.ymax, wkid: vp.extent.wkid });
+          if (a && b) view.fit([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], { size: ctx.map.getSize() });
+        }
+        if (vp.scale && !p.scale && p.level === undefined) view.setResolution(vp.scale * 0.0254 / 96 / (proj.getMetersPerUnit() || 1));
+        if (vp.rotation !== undefined && p.rotation === undefined) view.setRotation(-vp.rotation * Math.PI / 180);
+      }
+      // `layer_visibility`: a layer is named by its data source's id and its own, `<data source>-<layer id>`.
+      if (p.layerVisibility) {
+        for (const layers of Object.values(p.layerVisibility)) {
+          for (const [name, on] of Object.entries(layers)) {
+            for (const l of ctx.layers ? ctx.layers.values() : []) {
+              const lid = l.op && l.op.id;
+              if (lid && (name === lid || name.endsWith(`-${lid}`)) && l.layer) l.layer.setVisible(on);
+            }
+          }
+        }
+        document.dispatchEvent(new CustomEvent("xb:layers-changed", { detail: { map: ctx.map } }));
+      }
       if (p.center) { const c = at(p.center); if (c) view.setCenter(c); }
       if (p.scale) view.setResolution(p.scale * 0.0254 / 96 / (proj.getMetersPerUnit() || 1));
       else if (p.level !== undefined) view.setZoom(p.level);

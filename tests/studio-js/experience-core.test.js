@@ -2493,6 +2493,17 @@ test("a Search's own sources, hint and counts (§5.35 step 81)", () => {
     s1: { uri: "widgets/common/search/", useMapWidgetIds: [], config: { datasourceConfig: [{ searchServiceType: "FeatureService", useDataSource: { dataSourceId: "ds1" }, searchFields: [{ name: "NAME", type: "STRING" }] }] } },
   }, dataSources: {} };
   assert.equal(X.searchFilterId("s1", { dataSourceId: "ds1" }), "xbs:s1:ds1");
+  // Step 87: a map's viewpoint, layer visibility and active source; a Filter's filters; a Search's status; print preview; a block.
+  const e = o => encodeURIComponent(JSON.stringify(o));
+  const u87 = X.urlParameters("?print_preview=1&block_id=layout_0_3",
+    `#m=viewpoint:${e({ rotation: 10, scale: 5000, targetGeometry: { x: 1, y: 2, spatialReference: { wkid: 3857 } } })},layer_visibility:${e({ d: { "d-L1": false, "d-L2": "no" } })},active_datasource_id:dataSource_4`
+    + `&f=filters:${e([{ name: "A", clauses: [{ index: 0, values: 3 }] }, { clauses: [] }])}&s=search_status:${e({ enabledList: ["c1", "bad id"] })}`);
+  assert.deepEqual(u87.widgets.m, { viewpoint: { center: { x: 1, y: 2, wkid: 3857 }, scale: 5000, rotation: 10 }, layerVisibility: { d: { "d-L1": false } }, activeDataSource: "dataSource_4" });
+  assert.deepEqual(u87.widgets.f, { filters: [{ name: "A", clauses: [{ index: 0, values: [3] }] }] });
+  assert.deepEqual(u87.widgets.s, { searchStatus: { sources: ["c1"] } });
+  assert.equal(u87.printPreview, true);
+  assert.equal(u87.block, "layout_0_3");
+  assert.equal(X.urlParameters("?block_id=a b", "").block, "");
   assert.ok(X.toDashboard(sm).panels.get("s1"), "a Search with no map is still drawn");
   assert.equal(X.toDashboard(sm).panels.get("s1").mapId, null);
   assert.equal(X.searchOptions({ config: { datasourceConfig: [{ searchServiceType: "GeocodeService", countryCode: "x'); drop" }] } }).sources[0].countryCode, "");

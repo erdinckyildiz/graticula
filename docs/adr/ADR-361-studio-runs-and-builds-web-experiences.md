@@ -2450,11 +2450,11 @@ read in §4, and grows as each widget is built.
       widget's is), `zoom_to_selection` (true zooms each map to what `data_s` selected, false pans), a map's own
       `#<map>=center:x,y,wkid`, `scale`, `level`, `rotation` and `marker:x,y;wkid;title;label` (the marker a pin with
       its label, its title said), and a Search's `#<search>=text:` (typed and searched once the page opens). Each value
-      is checked against what it is for and one that does not fit is left out. *Not done:* `block_id`,
+      is checked against what it is for and one that does not fit is left out. ~~*Not done:* `block_id`,
       `disable_window_focus` (read, not acted on), `print_preview`, `org`, `data_version` (no versioned geodatabase
       here), the legacy `data_id`, a map's `viewpoint`, `layer_visibility` and `active_datasource_id`, a Filter
       widget's `filters`, a Search's `search_status`, and the two `arcgis-auth-*` parameters, which concern ArcGIS
-      Online's sign-in between frames. `exb_url82_check.py`, `exb_survey_check.py`, en, tr and ar.
+      Online's sign-in between frames~~ *(done or decided 2026-12-24, step 87)*. `exb_url82_check.py`, `exb_survey_check.py`, en, tr and ar.
 
     **Step 83, built 2026-12-24 — the Map widget draws a web scene.** A Map widget whose data source is a `WEB_SCENE`
     was drawn as nothing. It is now drawn by the ArcGIS Maps SDK, as `scene.html` draws one
@@ -2600,6 +2600,22 @@ read in §4, and grows as each widget is built.
     measurement hint names its buttons instead of keys and its panel grows to hold it, Map Layers' rows, the zoom
     buttons and the map's credits are 44 pixels, and on a phone *Edit this experience* ends the page instead of
     floating over its rows.
+
+    **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
+    `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override
+    it) and `layer_visibility` (data source → layer → shown, a layer named `<data source>-<layer>`) are applied once
+    the map is drawn; `active_datasource_id` is read for the map that holds two sources (step 88). A Filter widget's
+    `filters` turn on each item they name and answer its asking clauses by their place; a Search's `search_status`
+    chooses the source it names and searches its text. `disable_window_focus`, read since step 82, now acts: a window
+    the page opens of itself — the splash, or `?dlg=` — opens without taking the focus, inert for the moment it opens,
+    so a page embedded in another does not pull its host to it. `block_id` scrolls to the block named,
+    `<layout>_<item>`, split where the page has both. `print_preview` shows the page as it prints, with a bar that
+    prints it or leaves the preview; *INFERRED (xxxxxxx):* Esri's page says only that it turns print preview mode on.
+    **Decided, not built:** `data_id`, which Esri's page names as older, about to be deprecated, and gives no syntax
+    for — `data_s` does its work; `org`, which sends a private app's reader to an organization's own sign-in, where
+    this server has one organization and its sign-in is already that; `data_version`, as there is no versioned
+    geodatabase here; `arcgis-auth-origin` and `arcgis-auth-portal`, which pass an ArcGIS Online sign-in between
+    frames, a sign-in this server does not use. `exb_url87_check.py`, en, tr and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
@@ -3453,6 +3469,7 @@ is held at runtime on the server, and no migration.
   forty-five, each by letter and what it decides.
 - ~~INFERRED (uuuuuuu) and (vvvvvvv) (§5.35 step 85: the explorer's filter is a part of the name; Image Change Detection, Suitability Modeler and Image Display Order decided not built), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - INFERRED (wwwwwww) (§5.35 step 86: a Search's `enableFiltering`, left unwritten, is off), for the owner's confirmation.
+- INFERRED (xxxxxxx) (§5.35 step 87: `print_preview` shows the page as it prints, with a bar that prints it or leaves the preview), for the owner's confirmation.
 - ~~INFERRED (sssssss) and (ttttttt) (§5.35 step 84: icon toolboxes and palette fly controllers drawn as named buttons; the rotation and path speeds), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - ~~INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - ~~INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
