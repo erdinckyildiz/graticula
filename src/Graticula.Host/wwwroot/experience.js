@@ -1767,8 +1767,221 @@
         new Editor({ view, container: own });
         return;
       }
+      if (kind === "near-me") { await sceneNearMe(w, view, own, mapId); return; }
+      if (kind === "add-data") { await sceneAddData(w, view, own); return; }
+      if (kind === "directions") {
+        const o = X.directionsOptions(w, state.model);
+        const hs = await helpersOf().catch(() => ({}));
+        const url = X.routeServiceUrl(o.utility, (hs.route && hs.route.url) || "", location.origin);
+        if (!url) { note(t("This organization has no route service. An administrator can choose one under Network services.")); return; }
+        // Not the SDK's Directions: it reads a route service's description this server does not write (measured).
+        await sceneDirections(w, view, own, url, hs);
+        return;
+      }
     }).catch(e => note(t("Could not be drawn: {0}", (e && e.message) || "")));
     return frame;
+  }
+
+  /**
+   * Near Me on a scene (step 93): a place chosen by a click on the scene, or its centre; each layer the widget names —
+   * or every feature layer of the scene where it names none — asked for what lies within its distance; the results
+   * listed by layer, nearest first, and highlighted; a result chosen is gone to.
+   */
+  async function sceneNearMe(w, view, own, mapId) {
+    const m = state.model.widgets[mapId] || {};
+    const src = (X.mapSources(state.model, m).find(x => x.type === "WEB_SCENE") || {}).id;
+    const o = X.nearMeOptions(w, src);
+    const unit = o.unit || "kilometers", size = { meters: 1, kilometers: 1000, feet: 0.3048, miles: 1609.344, yards: 0.9144 }[unit] || 1000;
+    const UNIT_NAMES = { meters: "Meters", kilometers: "Kilometers", feet: "Feet", miles: "Miles", yards: "Yards" };
+    const named = (o.layers || []).map(l => ({ l, s: X.layerSource(state.model, l.use) })).filter(x => x.s && x.s.layerId);
+    const uid = `xbNs-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    own.innerHTML = `<div class="xbNearScene"><p><label for="${uid}-d">${h(t("Distance"))}</label> <input id="${uid}-d" type="number" min="0" step="any" value="${o.distance || 1}" style="width:7em"> <span>${h(t(UNIT_NAMES[unit] || "Kilometers"))}</span></p>
+      <p class="xbSelectTools"><button type="button" data-at="click" aria-pressed="false">${h(t("Choose a place on the scene"))}</button> <button type="button" data-at="centre">${h(t("Search around the centre of the view"))}</button></p>
+      <p class="xbSelectSays" role="status"></p><div class="xbNearResults"></div></div>`;
+    const says = own.querySelector(".xbSelectSays"), results = own.querySelector(".xbNearResults"), pickBtn = own.querySelector('[data-at="click"]');
+    let lit = [], picking = null;
+    const R = 6371008.8, rad = Math.PI / 180;
+    const metres = (a, b) => { const q = Math.sin((b[1] - a[1]) * rad / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin((b[0] - a[0]) * rad / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(q))); };
+    const near = async point => {
+      for (const x of lit) x.remove(); lit = [];
+      const d = Number(own.querySelector(`#${uid}-d`).value) || 0;
+      if (!(d > 0)) { says.textContent = t("Give a distance greater than zero."); return; }
+      says.textContent = t("Searching…");
+      const layers = view.map.allLayers.toArray().filter(l => l.type === "feature" && (!named.length || named.some(x => String(x.s.layerId) === String(l.id))));
+      const at = [point.longitude, point.latitude];
+      let total = 0;
+      const blocks = [];
+      for (const layer of layers) {
+        try {
+          const fs = await layer.queryFeatures({ geometry: point, distance: d * size, units: "meters", spatialRelationship: "intersects", where: layer.definitionExpression || "1=1", outFields: ["*"], returnGeometry: true, outSpatialReference: { wkid: 4326 } });
+          const label = (named.find(x => String(x.s.layerId) === String(layer.id)) || {}).l;
+          const shown = (label && label.label) || layer.title || "";
+          const field = (label && label.displayField) || layer.displayField || layer.objectIdField;
+          const rows = fs.features.map(f => {
+            const g = f.geometry, c = g && (g.type === "point" ? g : g.extent && g.extent.center);
+            return { f, m: c ? metres(at, [c.longitude ?? c.x, c.latitude ?? c.y]) : 0 };
+          }).sort((a, b) => a.m - b.m);
+          total += rows.length;
+          if (rows.length) { const lv = await view.whenLayerView(layer); lit.push(lv.highlight(rows.map(r => r.f.attributes[layer.objectIdField]))); }
+          blocks.push({ shown, field, rows, layer });
+        } catch { /* a layer that cannot be asked shows nothing */ }
+      }
+      const lang = document.documentElement.lang || undefined;
+      const len = mm => mm >= 1000 ? t("{0} km", (mm / 1000).toLocaleString(lang, { maximumFractionDigits: 2 })) : t("{0} m", Math.round(mm).toLocaleString(lang));
+      results.innerHTML = blocks.map((b, i) => `<details${b.rows.length ? " open" : ""}><summary><bdi translate="no">${h(b.shown)}</bdi> (${h(b.rows.length.toLocaleString(lang))})</summary><ul>${b.rows.map((r, j) =>
+        `<li><button type="button" data-b="${i}" data-r="${j}"><bdi translate="no" dir="auto">${h(String(r.f.attributes[b.field] ?? r.f.attributes[b.layer.objectIdField]))}</bdi> — ${h(len(r.m))}</button></li>`).join("")}</ul></details>`).join("");
+      for (const btn of results.querySelectorAll("button")) btn.addEventListener("click", () => {
+        const r = blocks[Number(btn.dataset.b)].rows[Number(btn.dataset.r)];
+        view.goTo({ target: r.f.geometry, zoom: Math.max(view.zoom, 15) }, { animate: !calmReader() }).catch(() => {});
+      });
+      says.textContent = total === 0 ? t("Nothing is near enough.") : total === 1 ? t("One feature found.") : t("{0} features found.", total.toLocaleString(lang));
+    };
+    pickBtn.addEventListener("click", () => {
+      if (picking) { picking.remove(); picking = null; pickBtn.setAttribute("aria-pressed", "false"); says.textContent = ""; return; }
+      pickBtn.setAttribute("aria-pressed", "true");
+      says.textContent = t("Click the scene to place a point.");
+      picking = view.on("click", e => { e.stopPropagation(); picking.remove(); picking = null; pickBtn.setAttribute("aria-pressed", "false"); if (e.mapPoint) near(e.mapPoint); });
+    });
+    own.querySelector('[data-at="centre"]').addEventListener("click", () => near(view.center));
+  }
+
+  /**
+   * Add Data on a scene (step 93): a layer by its address on this server, an item of this portal found by its title,
+   * or a GeoJSON or CSV file from the reader's computer, added to the scene for the visit and listed with Remove.
+   */
+  async function sceneAddData(w, view, own) {
+    const uid = `xbAs-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    own.innerHTML = `<div class="xbAddScene">
+      <form data-way="search"><label for="${uid}-q">${h(t("Search this portal"))}</label> <input id="${uid}-q" type="search" dir="auto"> <button type="submit">${h(t("Search"))}</button></form><ul class="xbAddFound"></ul>
+      <form data-way="url"><label for="${uid}-u">${h(t("An address on this server"))}</label> <input id="${uid}-u" type="url" dir="ltr"> <button type="submit">${h(t("Add"))}</button></form>
+      <p><label for="${uid}-f">${h(t("A file from the reader's computer"))}</label> <input id="${uid}-f" type="file" accept=".geojson,.json,.csv"></p>
+      <p class="xbSelectSays" role="status"></p><h3>${h(t("Added"))}</h3><ul class="xbAddList"></ul></div>`;
+    const says = own.querySelector(".xbSelectSays"), list = own.querySelector(".xbAddList"), found = own.querySelector(".xbAddFound");
+    const [Layer, GeoJSONLayer, CSVLayer] = await sceneRequire(["esri/layers/Layer", "esri/layers/GeoJSONLayer", "esri/layers/CSVLayer"]);
+    const added = async (make, name) => {
+      says.textContent = t("Adding…");
+      try {
+        const layer = await make();
+        view.map.add(layer);
+        await layer.load();
+        if (layer.fullExtent) view.goTo(layer.fullExtent, { animate: !calmReader() }).catch(() => {});
+        const li = document.createElement("li");
+        li.innerHTML = `<bdi translate="no" dir="auto">${h(layer.title || name)}</bdi> <button type="button">${h(t("Remove"))}</button>`;
+        li.querySelector("button").addEventListener("click", () => { view.map.remove(layer); li.remove(); says.textContent = tn("{0} is removed.", layer.title || name); (own.querySelector("input") || own).focus(); });
+        list.append(li);
+        says.textContent = tn("{0} is added to the map.", layer.title || name);
+      } catch (e) { says.textContent = t("This could not be added: {0}", (e && e.message) || ""); }
+    };
+    own.querySelector('[data-way="url"]').addEventListener("submit", e => {
+      e.preventDefault();
+      const u = own.querySelector(`#${uid}-u`).value.trim();
+      let mine = false; try { mine = new URL(u, location.href).origin === location.origin; } catch { mine = false; }
+      if (!mine) { says.textContent = t("Only layers of this server can be added."); return; }
+      added(() => Layer.fromArcGISServerUrl({ url: u }), u);
+    });
+    own.querySelector('[data-way="search"]').addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = own.querySelector(`#${uid}-q`).value.trim();
+      // The 2D widget's own search (addDataQuery), across the portal (`PUBLIC` reads every item the reader may see).
+      const r = await api("/sharing/rest/search", { f: "json", num: 20, q: X.addDataQuery({ type: "PUBLIC" }, text).replace(/ access:public/, "") }).catch(() => null);
+      const items = (r && r.results) || [];
+      found.innerHTML = items.length ? items.map((it, i) => `<li><bdi translate="no" dir="auto">${h(it.title)}</bdi> <span class="xbHint">${h(it.type)}</span> <button type="button" data-i="${i}">${h(t("Add"))}</button></li>`).join("") : `<li>${h(t("Nothing was found."))}</li>`;
+      for (const b of found.querySelectorAll("[data-i]")) b.addEventListener("click", () => { const it = items[Number(b.dataset.i)]; added(() => Layer.fromPortalItem({ portalItem: { id: it.id, portal: { url: `${location.origin}/studio` } } }), it.title); });
+    });
+    own.querySelector(`#${uid}-f`).addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const csv = /\.csv$/i.test(file.name);
+      added(async () => (csv ? new CSVLayer({ url, title: file.name }) : new GeoJSONLayer({ url, title: file.name })), file.name);
+    });
+  }
+
+  /**
+   * Directions on a scene (step 93): its stops typed — an address, found by this organization's geocoder, or a
+   * coordinate — or chosen by a click on the scene; the route solved by the same route service the 2D widget asks,
+   * drawn on the ground, its length, time and steps listed, a step chosen gone to.
+   */
+  async function sceneDirections(w, view, own, url, hs) {
+    const [GraphicsLayer, Graphic] = await sceneRequire(["esri/layers/GraphicsLayer", "esri/Graphic"]);
+    const geocoder = X.geocoderUrl(hs.geocode, location.origin);
+    const lang = document.documentElement.lang || undefined;
+    const uid = `xbDs-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const lines = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
+    view.map.add(lines);
+    const stops = [{ text: "", point: null }, { text: "", point: null }];
+    own.innerHTML = `<form class="xbDirScene"><ol class="xbDirStops"></ol>
+      <p><button type="button" data-add>${h(t("Add a stop"))}</button> <button type="submit">${h(t("Get directions"))}</button></p>
+      <p class="xbSelectSays" role="status"></p><div class="xbDirOut" hidden><p class="xbDirSum"></p><ol class="xbDirSteps"></ol></div></form>`;
+    const form = own.querySelector("form"), list = own.querySelector(".xbDirStops"), says = own.querySelector(".xbSelectSays");
+    const name = i => i === 0 ? t("Start") : i === stops.length - 1 ? t("Destination") : t("Stop {0}", i + 1);
+    let picking = null;
+    const draw = () => {
+      list.innerHTML = stops.map((st, i) => `<li><label for="${uid}-${i}">${h(name(i))}</label> <input id="${uid}-${i}" type="text" dir="auto" value="${h(st.text)}">
+        <button type="button" data-pick="${i}" aria-pressed="false">${h(t("Choose on the scene"))}</button></li>`).join("");
+      list.querySelectorAll("input").forEach((input, i) => input.addEventListener("input", () => { stops[i] = { text: input.value, point: null }; }));
+      list.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => {
+        const i = Number(b.dataset.pick);
+        if (picking) { picking.remove(); picking = null; }
+        if (b.getAttribute("aria-pressed") === "true") { b.setAttribute("aria-pressed", "false"); says.textContent = ""; return; }
+        b.setAttribute("aria-pressed", "true");
+        says.textContent = t("Click the scene to place a point.");
+        picking = view.on("click", e => {
+          e.stopPropagation(); picking.remove(); picking = null;
+          if (!e.mapPoint) return;
+          const p = e.mapPoint, text = `${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}`;
+          stops[i] = { text, point: { x: p.longitude, y: p.latitude, name: text } };
+          draw();
+          says.textContent = tn("{0}: {1}", name(i), text);
+          list.querySelector(`[data-pick="${i}"]`).focus();
+        });
+      }));
+    };
+    draw();
+    own.querySelector("[data-add]").addEventListener("click", () => { stops.splice(stops.length - 1, 0, { text: "", point: null }); draw(); list.querySelectorAll("input")[stops.length - 2].focus(); });
+    const find = async st => {
+      if (st.point) return st.point;
+      const text = st.text.trim();
+      if (!text) return null;
+      const c = X.parseCoordinate(text);
+      if (c) return { x: c[1], y: c[0], name: text };
+      if (!geocoder) return null;
+      const body = await Dash.api(`${geocoder}/findAddressCandidates`, { f: "json", SingleLine: text, outSR: "4326", maxLocations: 1 }).catch(() => null);
+      const at = (((body && body.candidates) || [])[0] || {}).location || {};
+      return Number.isFinite(at.x) ? { x: at.x, y: at.y, name: text } : null;
+    };
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      says.textContent = t("Finding the route…");
+      const points = [];
+      for (const [i, st] of stops.entries()) {
+        const pt = await find(st);
+        if (!pt) { says.textContent = t("{0} could not be found. Type a coordinate, or choose the place on the scene.", name(i)); list.querySelectorAll("input")[i].focus(); return; }
+        points.push(pt);
+      }
+      let answer;
+      try {
+        answer = await Dash.api(`${url}/solve`, { f: "json", stops: JSON.stringify(X.routeStops(points)), returnDirections: "true", returnRoutes: "true", outSR: "4326",
+          directionsLanguage: "en", directionsLengthUnits: "esriNAUKilometers" }, { method: "POST" });
+      } catch { answer = null; }
+      const r = answer && X.routeSteps(answer);
+      lines.removeAll();
+      const out = own.querySelector(".xbDirOut");
+      if (!r) { out.hidden = true; says.textContent = t("No route was found between these stops."); return; }
+      lines.add(new Graphic({ geometry: { type: "polyline", paths: r.paths, spatialReference: { wkid: 4326 } }, symbol: { type: "simple-line", color: [0, 95, 200, 0.9], width: 5 } }));
+      for (const pt of points) lines.add(new Graphic({ geometry: { type: "point", x: pt.x, y: pt.y, spatialReference: { wkid: 4326 } }, symbol: { type: "simple-marker", color: [255, 255, 255], size: 10, outline: { color: [0, 95, 200], width: 3 } } }));
+      view.goTo(lines.graphics.toArray(), { animate: !calmReader() }).catch(() => {});
+      const km = r.km.toLocaleString(lang, { maximumFractionDigits: 1 }), min = Math.round(r.minutes).toLocaleString(lang);
+      out.querySelector(".xbDirSum").textContent = t("{0} km, about {1} minutes", km, min);
+      const steps = out.querySelector(".xbDirSteps");
+      steps.innerHTML = r.steps.map((st, i) => `<li><button type="button" data-step="${i}">${h(t(X.routeSentence(st.text).replace(/\u2066.*\u2069/, "{0}"), (X.routeSentence(st.text).match(/\u2066(.*)\u2069/) || [])[1] || ""))}</button></li>`).join("");
+      steps.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+        const st = r.steps[Number(b.dataset.step)];
+        if (st.paths.length) view.goTo({ type: "polyline", paths: st.paths, spatialReference: { wkid: 4326 } }, { animate: !calmReader() }).catch(() => {});
+      }));
+      out.hidden = false;
+      says.textContent = t("{0} km, about {1} minutes", km, min);
+    });
   }
 
   function drawScene(id, widget, frame, itemId) {
@@ -5258,6 +5471,7 @@
    * layer's colour with the area searched, and choosing a result zooms to it.
    */
   DRAW["arcgis/near-me"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("near-me", w, frame);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/near-me");
     const m = state.model.widgets[mapId] || {};
@@ -7103,6 +7317,7 @@
    * browser. With more than one map on the page, the reader chooses which one (INFERRED (gg)).
    */
   DRAW["common/add-data"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("add-data", w, frame);
     const named = Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [];
     const maps = Object.entries(state.model.widgets || {})
       .filter(([id, m]) => m && X.kindOf(m.uri) === "arcgis/arcgis-map" && state.dash && state.dash.drawn.has(id))
@@ -10142,6 +10357,7 @@
   }
 
   DRAW["arcgis/directions"] = (w, frame) => {
+    if (isScene(firstMapOf(w))) return sceneWidget("directions", w, frame);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/directions");
     const o = X.directionsOptions(w, state.raw);

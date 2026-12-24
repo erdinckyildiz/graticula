@@ -2683,6 +2683,16 @@ read in §4, and grows as each widget is built.
     its Track where the widget follows the reader; Coordinate Conversion and Edit are the SDK's own; and Print says
     that a scene is not printed, as Portal's does. `exb_scenew93_check.py`, en, tr and ar.
 
+    **Step 93, part two — Near Me, Add Data and Directions on a scene.** Near Me searches around a place clicked on the
+    scene or around its centre, in each layer the widget names (every feature layer where it names none), within its
+    distance, and lists what it finds by layer, nearest first, highlighted; a result chosen is gone to. Add Data adds a
+    layer of this server by its address, an item of this portal found by the 2D widget's own search, or a GeoJSON or
+    CSV file, for the visit, each listed with Remove. Directions takes its stops typed — an address the organization's
+    geocoder finds, or a coordinate — or clicked on the scene, and solves with the route service the 2D widget asks;
+    the route is drawn on the ground, with its length, time and steps, and a step chosen is gone to. Not the SDK's
+    Directions: it reads a route service's description this server does not write, and said *Cannot load route
+    service* (measured). `exb_scenew93b_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
