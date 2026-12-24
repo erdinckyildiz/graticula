@@ -1671,14 +1671,15 @@
     return `<fieldset class="xbWhen"><legend>${h(t(rest ? "Its look" : "Its look when pointed at or focused"))}</legend>`
       + (rest ? "" : `<p class="xbHint">${h(t("What is not set here stays as it is at rest."))}</p>`)
       + `<label class="xbCheck"><input id="${id("bgOn")}" type="checkbox"${colourNow ? " checked" : ""}> ${h(t("Fill with a colour"))}</label>`
-      + (colourNow ? field(`${id("bg")}`, "Colour", `<input id="${id("bg")}" type="color" value="${h(hex || "#ffffff")}">`, kept(colourNow)) : "")
+      + (colourNow ? field(`${id("bg")}`, "Colour", `<input id="${id("bg")}" type="color" value="${h(hex || "#ffffff")}" aria-describedby="${id("read")}">`, kept(colourNow)) : "")
       + field(`${id("pic")}`, "Background picture address", `<input id="${id("pic")}" type="url" value="${h(pic)}" translate="no">`, offSite(pic) ? "This picture is on another site and will not be shown." : "A picture on this server. One on another site is not shown.")
       + (pic ? field(`${id("fit")}`, "How the picture fits", `<select id="${id("fit")}">${options([["fill", t("Covers the card")], ["fit", t("Fits inside the card")], ["center", t("At its own size, in the middle")], ["stretch", t("Stretched to the card")]], ["fit", "center", "stretch"].includes(bg.fillType) ? bg.fillType : "fill")}</select>`) : "")
       + `<label class="xbCheck"><input id="${id("inkOn")}" type="checkbox"${ink ? " checked" : ""}> ${h(t("Text in a colour of its own"))}</label>`
-      + (ink ? field(`${id("ink")}`, "Text colour", `<input id="${id("ink")}" type="color" value="${h(hexColour(ink) || "#1a1a1a")}">`, kept(ink)) : "")
+      + (ink ? field(`${id("ink")}`, "Text colour", `<input id="${id("ink")}" type="color" value="${h(hexColour(ink) || "#1a1a1a")}" aria-describedby="${id("read")}">`, kept(ink)) : "")
+      // Under the text colour it is about, as a warning rather than help (ux review 2026-12-24, A3).
+      + `<p class="xbHint xbWarnHint" id="${id("read")}" aria-live="polite">${h(cardReadability(c, state))}</p>`
       + field(`${id("lineW")}`, "Border width, in pixels", `<input id="${id("lineW")}" type="number" min="0" max="20" step="1" value="${lineWidth}">`)
       + (lineWidth > 0 ? field(`${id("lineC")}`, "Border colour", `<input id="${id("lineC")}" type="color" value="${h(hexColour(lineColour) || "#6a6a6a")}">`, kept(lineColour)) : "")
-      + `<p class="xbHint" id="${id("read")}" aria-live="polite">${h(cardReadability(c, state))}</p>`
       + (rest ? field("xbCardRound", "Rounded corners, in pixels", `<input id="xbCardRound" type="number" min="0" max="200" step="1" value="${Number.isFinite(Number(r)) && r !== null ? Number(r) : ""}" placeholder="4">`) : "")
       + `</fieldset>`;
   }
@@ -1694,13 +1695,26 @@
   /** Whether an accordion's header text reads on its closed and open colours, where all are colours the builder reads. */
   function accReadability(hd) {
     const ink = hexColour(isObject(hd.textStyle) ? hd.textStyle.color : "");
-    if (!ink) return "";
-    for (const bg of [hexColour(hd.collapsedColor), hexColour(hd.expandedColor)]) {
-      const said = bg ? readability(bg, ink) : "";
-      if (said) return said;
+    const said = [];
+    if (ink) for (const bg of [hexColour(hd.collapsedColor), hexColour(hd.expandedColor)]) {
+      const s = bg ? readability(bg, ink) : "";
+      if (s) { said.push(s); break; }
     }
-    return "";
+    // The header's own open and closed marks against the colour each is shown on, at 3 to 1 for a graphic (ux review
+    // 2026-12-24, A4: authored marks at 1.26 and 1.77 to 1 were all but invisible and nothing said so). A mark with no
+    // colour of its own is drawn in the text's.
+    const markOf = icon => hexColour(isObject(icon) && isObject(icon.properties) ? icon.properties.color : "") || ink;
+    let worst = 21;
+    for (const [icon, bg] of [[hd.expandIcon, hd.collapsedColor], [hd.collapseIcon, hd.expandedColor]]) {
+      const m = isObject(icon) && icon.svg ? markOf(icon) : "", b = hexColour(bg);
+      if (m && b) worst = Math.min(worst, contrastOf(b, m));
+    }
+    if (worst < 3) said.push(t("The open or closed mark is hard to see: {0} to 1. A mark needs at least 3 to 1.", (Math.floor(worst * 10) / 10).toFixed(1)));
+    return said;
   }
+  /** Each sentence in a node of its own: the page translates a node's text whole, and two sentences joined match no key. */
+  const accReadHtml = hd => accReadability(hd).map(x => `<span>${h(x)}</span>`).join(" ");
+  const accReadNodes = hd => accReadability(hd).flatMap((x, i) => { const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp]; });
 
   /** An address on another site than this one (a picture there is not shown). */
   function offSite(url) {
@@ -2730,6 +2744,9 @@
           + `<p class="xbHint" id="xbSetNmAddrHint">${h(t("Found with the organization's geocoder; where it has none, the field is not shown."))}</p>`
           + `<p class="xbFieldError" id="xbSetNmToolsErr" role="status"${o.tools.length || o.address || o.area ? " hidden" : ""}>${h(t("Readers have no way to choose a location."))}</p></fieldset>`
           + field("xbSetNmOpen", "Chosen when the widget opens", `<select id="xbSetNmOpen">${options([["", t("None")], ...o.tools.map(x => [x, t({ point: "A point", polyline: "A line", polygon: "An area" }[x])])], o.opening)}</select>`)
+          // Search from the records the page's address selects (`urlParametersEnabled`, §5.35 step 76; ux D).
+          + `<label class="xbCheck"><input id="xbSetNmUrl" type="checkbox" aria-describedby="xbSetNmUrlHint"${o.fromUrl ? " checked" : ""}> ${h(t("Search from the records the page's address selects"))}</label>`
+          + `<p class="xbHint" id="xbSetNmUrlHint">${h(t("When a link to this page names records (data_s), Near me searches around them as the page opens."))}</p>`
           + field("xbSetNmNone", "When nothing is found", `<input id="xbSetNmNone" type="text" dir="auto" maxlength="200" value="${h(o.noResults)}" placeholder="${h(t("No results found."))}">`)
           + `<fieldset class="xbWhen" id="xbSetNmLayers"><legend>${h(t("Layers to search"))}</legend><p class="xbHint">${h(t(mapDs ? "Loading the layers…" : "Choose a map, and its web map, first."))}</p></fieldset>`;
       }
@@ -2888,7 +2905,7 @@
         + (own ? field("xbSetAccShut", "When closed", `<input id="xbSetAccShut" type="color" value="${h(hexColour(hd.collapsedColor) || "#f2f2f2")}">`, kept(hd.collapsedColor))
           + field("xbSetAccOpen", "When open", `<input id="xbSetAccOpen" type="color" value="${h(hexColour(hd.expandedColor) || hexColour(hd.collapsedColor) || "#e6e6e6")}">`, kept(hd.expandedColor))
           + field("xbSetAccInk", "Text colour", `<input id="xbSetAccInk" type="color" value="${h(hexColour(ts.color) || "#1a1a1a")}">`, kept(ts.color))
-          + `<p class="xbHint" id="xbSetAccRead" aria-live="polite">${h(accReadability(hd))}</p>` : "")
+          + `<p class="xbHint xbWarnHint" id="xbSetAccRead" aria-live="polite">${accReadHtml(hd)}</p>` : "")
         + `</fieldset>`;
     } else if (kind === "layout/sidebar") {
       body += field("xbSetSideDir", "Panes", `<select id="xbSetSideDir">${options([["HORIZONTAL", t("Side by side")], ["VERTICAL", t("One above the other")]], c.direction === "VERTICAL" ? "VERTICAL" : "HORIZONTAL")}</select>`)
@@ -3067,7 +3084,7 @@
     on("xbSetAccOne", "change", el => { w.config.singleMode = el.checked; if (el.checked) w.config.showToggleAll = false; drawSettings(); $("xbSetAccOne")?.focus(); });
     on("xbSetAccAll", "change", el => { w.config.showToggleAll = el.checked; });
     const accHead = () => (w.config.header = isObject(w.config.header) ? w.config.header : {});
-    const accSaid = () => { const el = $("xbSetAccRead"); if (el) el.textContent = accReadability(accHead()); };
+    const accSaid = () => { const el = $("xbSetAccRead"); if (el) el.replaceChildren(...accReadNodes(accHead())); };
     on("xbSetAccIcons", "change", el => { accHead().showWidgetIcon = el.checked; });
     on("xbSetAccSide", "change", el => { accHead().togglePosition = el.value; });
     on("xbSetAccOwn", "change", el => {
@@ -3230,6 +3247,7 @@
     on("xbSetNmChange", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.showDistanceSettings = el.checked; });
     on("xbSetNmArea", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.searchByActiveMapArea = el.checked; });
     on("xbSetNmPrompt", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), promptTextMessage: el.value.trim() }; });
+    on("xbSetNmUrl", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), urlParametersEnabled: el.checked }; });
     on("xbSetNmNone", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), noResultsFoundText: el.value.trim() }; });
     on("xbSetNmUnit", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.distanceUnits = el.value; });
     // The ways to choose the location: a tool no longer offered is not the one pressed on opening, and a widget left

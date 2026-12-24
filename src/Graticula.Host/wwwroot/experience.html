@@ -266,7 +266,11 @@
   .xbStageMain > .xbLayout { width: 100%; height: 100%; }
   .xbPanels { position: relative; z-index: 1; margin-top: calc(-1 * var(--xb-stage-h)); pointer-events: none; }
   .xbScreenSlot.bare { height: var(--xb-stage-h); }
-  .xbScreenPanel { box-sizing: border-box; max-width: 100%; pointer-events: auto; background: var(--white, #fff); }
+  .xbScreenPanel { box-sizing: border-box; max-width: 100%; pointer-events: auto; background: var(--white, #fff); hyphens: auto; }
+  .xbScreenSlot:focus { outline: none; }
+  /* A text's live value keeps its own direction among the words round it; in the builder it shows as live (ux B8, B9). */
+  .xbExp { unicode-bidi: isolate; }
+  .xbExp.design { padding: 0 3px; border-radius: 3px; background: var(--light-300, #e8e8e8); color: var(--dark-800, #181818); }
   .xbScreenPanel.side-center { margin-inline: auto; }
   .xbScreens.flat .xbScreenFlat { position: relative; height: var(--xb-stage-h); overflow: hidden; outline: 1px dashed var(--light-600, #b5b5b5); }
   .xbScreens.flat .xbStageMain { visibility: visible; opacity: 1; transform: none; }
@@ -495,6 +499,8 @@
   .xbAddHead { font-size: 14px; margin: 8px 0 0; }
   .xbAddNone[hidden] { display: none; }
   .xbAddDrop { outline: 2px dashed var(--primary); outline-offset: 2px; }
+  .xbAddBusy, .xbAddBusy button { cursor: progress; }
+  .xbExp [data-item][data-saved] { font-weight: 600; }
   .xbAdd .xbFieldError { color: var(--alert); }
   .xbAdd .xbFieldError[hidden] { display: none; }
   /* Analysis (ADR-361 §5.35 step 5): a list of tools, one tool's form, and the results it made. */
@@ -748,7 +754,8 @@
   .xbNearAddrRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
   .xbNearAddrRow input[aria-invalid="true"] { border-color: var(--alert); }
   .xbNearGroup { margin: 8px 0 2px; font-size: 13px; font-weight: 600; }
-  h5.xbNearGroup { margin-inline-start: 12px; font-weight: 500; }
+  .xbNearGroup[data-level="1"] { margin-inline-start: 12px; font-weight: 500; }
+  .xbNearGroup[data-level="1"] + ul { margin-inline-start: 12px; }
   @media (pointer:coarse) { .xbNearAddrRow input, .xbNearAddrRow button { min-height: 44px; } }
   .xbNearMore { margin-inline-start: 6px; }
   .xbNearDetails { padding: 6px 8px; margin: 4px 0 8px; border-inline-start: 2px solid var(--light-500); }
@@ -1042,6 +1049,8 @@
   .xbNavAlt { --xb-icon: var(--xb-icon-off); }
   .xbNav button[aria-current="true"] .xbNavAlt { --xb-icon: var(--xb-icon-on); }
   .xbNav.steps button.xbStepIcon { min-width: 32px; padding: 4px 8px; }
+  /* On a touch screen a step's buttons are 44 px wide as well as tall (ux review 2026-12-24, C minor). */
+  @media (pointer: coarse) { .xbNav.steps button, .xbNav.steps button.xbStepIcon { min-inline-size: 44px; } }
   /* An author's arrows point the way the reading goes: turned for Arabic, as the buttons are. */
   [dir="rtl"] .xbNav.steps button.xbStepIcon .xbNavIcon { transform: scaleX(-1); }
   /* A section that plays by itself: its pause and play button, at the top of its inline end. */
@@ -1208,6 +1217,18 @@
   dialog.xbCtlPanel.moves:not(.sheet) .xbCtlHead { padding-inline-start: 40px; cursor: move; touch-action: none; user-select: none; }
   dialog.xbCtlPanel.sheet .xbCtlMove { display: none; }
   .xbCtlMoves { margin-block: 4px; }
+  /* Collapse and Expand, beside Close (ADR-361 §5.35 step 77): folded, the panel is its head alone. */
+  .xbCtlFold { position: absolute; inset-block-start: 4px; inset-inline-end: 40px; z-index: 5; width: 32px; height: 32px; padding: 0; display: grid;
+    place-items: center; border: 0; border-radius: 4px; background: none; color: var(--dark-600); cursor: pointer; }
+  .xbCtlFold:hover { color: var(--dark-800); background: var(--light-300); }
+  .xbCtlFold:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbCtlFold[aria-expanded="false"] svg { rotate: 180deg; }
+  dialog.xbCtlPanel .xbCtlHead { padding-inline-end: 80px; }
+  dialog.xbCtlPanel.folded { height: auto !important; min-height: 0 !important; }
+  dialog.xbCtlPanel.folded .xbCtlBody, dialog.xbCtlPanel.folded .xbCtlGrip, dialog.xbCtlPanel.folded .xbCtlMoves { display: none; }
+  dialog.xbCtlPanel.folded .xbCtlHead { border-block-end: 0; }
+  @media (pointer: coarse) { .xbCtlFold { width: 44px; height: 44px; inset-block-start: 0; inset-inline-end: 48px; } dialog.xbCtlPanel .xbCtlHead { padding-inline-end: 96px; } }
+  @media (forced-colors: active) { .xbCtlFold { color: ButtonText; } }
   @media (pointer: coarse) { .xbCtlMove { width: 44px; height: 44px; inset-block-start: 0; inset-inline-start: 0; } dialog.xbCtlPanel.moves:not(.sheet) .xbCtlHead { padding-inline-start: 48px; } }
   @media (forced-colors: active) { .xbCtlMove { color: ButtonText; } }
   .xbCtlHeld { min-height: 160px; }
@@ -1473,7 +1494,9 @@
   body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 64px; }
   #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
   @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; }
-    .xbController > button[aria-expanded="true"], .xbNav button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+    .xbController > button[aria-expanded="true"], .xbNav button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    /* The icon on the current one is drawn in the same ink as its text: it was ButtonText on Highlight, 1.39:1 (ux C1). */
+    .xbController > button[aria-expanded="true"] .xbNavIcon, .xbNav button[aria-current="true"] .xbNavIcon { background: HighlightText; } }
 </style>
 </head>
 <body>

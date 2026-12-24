@@ -297,7 +297,11 @@
       main.appendChild(drawLayout(layoutOf(mb.layout), document.createElement("div")));
       return main;
     };
+    // On a phone a panel at its author's share of the width leaves a few letters a line (ux review 2026-12-24, B2):
+    // there it is over the stage, in the middle, as wide as the screen allows up to 480 px.
+    const narrow = !state.designing && window.innerWidth < 600;
     const paneOf = p => {
+      if (narrow) p = { ...p, side: "center", overlay: true, size: "min(100% - 32px, 480px)", offset: "0px" };
       const pane = document.createElement("div");
       pane.classList.add("xbScreenPanel", "side-" + p.side);
       styleOf(pane, { width: p.size, padding: p.padding });
@@ -311,7 +315,7 @@
       return pane;
     };
     // Beside the stage rather than over it, the panel's side of the stage is left to the panel.
-    const beside = (main, p) => { if (p && !p.overlay && p.side !== "center") main.style[p.side] = `calc(${p.size} + ${p.offset})`; };
+    const beside = (main, p) => { if (p && !narrow && !p.overlay && p.side !== "center") main.style[p.side] = `calc(${p.size} + ${p.offset})`; };
     const fit = () => {
       const sc = scrollerOf(box);
       const tall = sc ? sc.clientHeight : window.innerHeight;
@@ -351,6 +355,7 @@
       const slot = document.createElement("div");
       slot.className = "xbScreenSlot";
       slot.dataset.screen = sid;
+      slot.tabIndex = -1;
       if (i) slot.style.marginBlockStart = space;
       if (p) {
         const pane = paneOf(p);
@@ -365,6 +370,8 @@
     const show = i => {
       if (i === at) return;
       const back = i < at;
+      // The focus in a stage that goes is given to its screen's panel, not dropped to the page (ux B4).
+      const lost = mains.some((el, j) => j !== i && el.contains(document.activeElement));
       mains.forEach((el, j) => {
         el.classList.toggle("on", j === i);
         el.classList.toggle("before", j < i);
@@ -373,6 +380,7 @@
       });
       at = i;
       box.dataset.shown = screens[i][0];
+      if (lost) slots[i].focus({ preventScroll: true });
       if (back) setTimeout(() => { for (const el of mains) if (!el.classList.contains("on")) el.classList.remove("leaving"); }, 600);
     };
     let queued = false, joined = false;
@@ -391,6 +399,20 @@
     const resized = () => { fit(); later(); };
     addEventListener("scroll", later, { capture: true, passive: true });
     addEventListener("resize", resized);
+    // The keyboard reaching a panel brings its screen with it (ux review 2026-12-24, B1): the browser scrolls a focused
+    // control only into view, short of the trigger line, so the slot is brought to the line.
+    panels.addEventListener("focusin", e => {
+      const i = slots.findIndex(s => s.contains(e.target));
+      if (i < 0) return;
+      const sc = scrollerOf(box);
+      const top = sc ? sc.getBoundingClientRect().top : 0;
+      const line = top + box.style.getPropertyValue("--xb-stage-h").replace("px", "") * look.trigger;
+      const off = slots[i].getBoundingClientRect().top - line;
+      const next = slots[i + 1];
+      // Already at the line, or past it with the next one not yet there: this screen is shown as it is.
+      if (!(off <= 1 && (!next || next.getBoundingClientRect().top > line + 1))) (sc || document.scrollingElement).scrollBy({ top: off, behavior: "instant" });
+      show(i);
+    });
     show(0);
     requestAnimationFrame(() => { fit(); pick(); });
     if (arriving.length && typeof window.IntersectionObserver === "function") {
@@ -1279,7 +1301,14 @@
     const r = button.getBoundingClientRect();
     const rtl = getComputedStyle(button).direction === "rtl";
     const w = menu.offsetWidth, hgt = menu.offsetHeight;
-    const top = r.bottom + 4 + hgt > innerHeight && r.top - 4 - hgt > 0 ? r.top - 4 - hgt : r.bottom + 4;
+    // Where it fits neither below nor above, it goes where there is more room and is made as tall as that room, so
+    // its last item can be scrolled to (ux review 2026-12-24, A1: a 24-item menu ended 74 px below the window).
+    const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    let top;
+    if (hgt <= below) top = r.bottom + 4;
+    else if (hgt <= above) top = r.top - 4 - hgt;
+    else if (below >= above) { top = r.bottom + 4; menu.style.maxHeight = `${Math.max(120, below)}px`; }
+    else { menu.style.maxHeight = `${Math.max(120, above)}px`; top = r.top - 4 - Math.min(menu.offsetHeight, Math.max(120, above)); }
     const left = rtl ? Math.min(innerWidth - w - 8, r.left) : Math.max(8, r.right - w);
     menu.style.top = `${Math.max(8, top)}px`;
     menu.style.left = `${Math.max(8, left)}px`;
@@ -2302,7 +2331,7 @@
         const item = items[Number(b)];
         if (!item) return;
         const s = document.createElement("span");
-        s.className = "xbExp";
+        s.className = state.designing ? "xbExp design" : "xbExp";
         s.dataset.n = b;
         s.textContent = state.designing ? `{${item.name}}` : "";
         spans.push(s);
@@ -3309,8 +3338,8 @@
     for (const ctx of await queryMaps(q)) {
       if (!ctx.xbQChosen) {
         ctx.xbQChosen = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 61, style: new ol.style.Style({
-          image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "rgba(0,255,255,.35)" }), stroke: new ol.style.Stroke({ color: "#00a3a3", width: 3 }) }),
-          stroke: new ol.style.Stroke({ color: "#00a3a3", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
+          image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "rgba(0,255,255,.35)" }), stroke: new ol.style.Stroke({ color: "#00797a", width: 3 }) }),
+          stroke: new ol.style.Stroke({ color: "#00797a", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
         ctx.map.addLayer(ctx.xbQChosen);
       }
       const src = ctx.xbQChosen.getSource();
@@ -4730,6 +4759,7 @@
           for (const g of groups) {
             const head = document.createElement(`h${Math.min(6, (o.heading ? 4 : 3) + level)}`);
             head.className = "xbNearGroup";
+            head.dataset.level = String(level);
             const name = document.createElement("span");
             if (g.label === null) name.textContent = t("No value");
             else { name.setAttribute("translate", "no"); name.setAttribute("dir", "auto"); name.textContent = g.label; }
@@ -4801,6 +4831,13 @@
       }
       for (const [label, why] of failures) parts.push(parts.length ? " " : "", t("Could not search {0}: {1}", label, why));
       say(parts);
+      // Nothing found: the status line says it in the author's no-results style, the one place it is said (ux D2c).
+      if (counts.length && !total && o.noneStyle && says.firstChild) {
+        const sp = document.createElement("span");
+        sp.style.cssText = o.noneStyle;
+        sp.textContent = says.firstChild.textContent;
+        says.firstChild.replaceWith(sp);
+      }
     };
     /** A result's details opened or closed: its pop-up's fields, or the layer's, and a button for the way there. */
     function nearDetails(b) {
@@ -6286,7 +6323,12 @@
         if (exportBox) {
           exportBox.querySelector("summary").setAttribute("aria-label", t("Export {0}", title));
           for (const b of exportBox.querySelectorAll("[data-export]")) b.setAttribute("aria-label", t("Export {0} as {1}", title, b.dataset.export));
-          for (const b of exportBox.querySelectorAll("[data-item]")) { b.textContent = t("Save to My content"); b.setAttribute("aria-label", t("Save {0} to My content", title)); }
+          // A rename makes a new copy worth saving again (ux D4b); one still being saved keeps its state.
+          for (const b of exportBox.querySelectorAll("[data-item]")) {
+            if (b.getAttribute("aria-busy") === "true") continue;
+            b.textContent = t("Save to My content"); b.setAttribute("aria-label", t("Save {0} to My content", title));
+            b.removeAttribute("aria-disabled");
+          }
         }
       };
       named();
@@ -6557,8 +6599,16 @@
     const saveLayerItem = async (button, layerTitle, source, proj) => {
       const user = state.me && (state.me.username || state.me.name);
       if (!user) { sayNo(t("Sign in to save a layer to your content.")); return; }
-      if (button.getAttribute("aria-disabled") === "true") return;
+      if (button.getAttribute("aria-disabled") === "true") {
+        if (button.dataset.saved) say(t("{0} is already in My content. Rename the layer to save another copy.", name(layerTitle)));
+        return;
+      }
       button.setAttribute("aria-disabled", "true");   // not disabled: that would drop the focus it holds
+      button.setAttribute("aria-busy", "true");
+      delete button.dataset.saved;
+      wrap.classList.add("xbAddBusy");
+      say(t("Saving {0}…", name(layerTitle)));
+      let saved = false;
       try {
         const { text, type, features } = layerFile("GeoJSON", source, proj);
         const form = new FormData();
@@ -6569,9 +6619,16 @@
         form.set("file", new Blob([text], { type }), X.exportName(layerTitle, "GeoJSON"));
         const answer = await Dash.api(`${location.origin}/sharing/rest/content/users/${encodeURIComponent(user)}/addItem`, form);
         if (!answer || answer.success === false || answer.error) throw new Error((answer && answer.error && answer.error.message) || t("the portal refused it"));
+        saved = true;
         say(features.length === 1 ? t("{0} was saved to My content with one feature.", name(layerTitle)) : t("{0} was saved to My content with {1} features.", name(layerTitle), count(features.length)));
       } catch (e) { sayNo(t("{0} could not be saved: {1}", name(layerTitle), e.message || String(e))); }
-      finally { button.removeAttribute("aria-disabled"); }
+      finally {
+        button.removeAttribute("aria-busy");
+        wrap.classList.remove("xbAddBusy");
+        // Saved stays saved until the layer is renamed: a second click would make a second, identical item (ux D4b).
+        if (saved) { button.dataset.saved = "true"; button.textContent = t("Saved to My content"); button.setAttribute("aria-label", t("{0}: saved to My content", layerTitle)); }
+        else button.removeAttribute("aria-disabled");
+      }
     };
 
     const fileInput = wrap.querySelector(`#${uid}-f`);
@@ -10980,6 +11037,9 @@
       body.className = "xbCtlBody";
       body.appendChild(drawWidget(id));
       panel.append(head, close, body);
+      // Collapse and Expand (§5.35 step 77): the panel folded to its head and opened again, without closing it.
+      body.id = `${panel.id}-body`;
+      panel.insertBefore(panelFolder(panel, name, body), close);
       // A floating panel the reader makes larger or smaller (step 44), by its corner or by the keyboard (WCAG 2.5.7),
       // and moves (step 67), by its head, its move button or the keyboard.
       if (be.arrangement !== "fixed") {
@@ -11029,7 +11089,13 @@
       const ownSvg = X.svgIcon(own);
       const ownPic = own && !ownSvg.svg && typeof own.svg === "string" && /^\$\{appResourceUrl\}\//.test(own.svg) ? X.resourceUrl(own.svg, state.item && state.item.id) : "";
       if (ownSvg.svg) b.firstElementChild.replaceWith(iconMark(ownSvg.svg, ""));
-      else if (ownPic) { const img = document.createElement("img"); img.className = "xbCtlPic"; img.alt = ""; img.src = ownPic; b.firstElementChild.replaceWith(img); }
+      else if (ownPic) {
+        const img = document.createElement("img"); img.className = "xbCtlPic"; img.alt = "";
+        // A picture that does not come gives back the kind's own icon, never the browser's broken one (ux C3).
+        const kind = b.firstElementChild;
+        img.addEventListener("error", () => img.replaceWith(kind), { once: true });
+        img.src = ownPic; b.firstElementChild.replaceWith(img);
+      }
       if (!showLabel && look.tooltip) b.title = name;
       b.addEventListener("click", () => {
         if (state.designing) return;
@@ -11161,6 +11227,36 @@
    * it says where the panel is. Pressed, it opens buttons that do the same one press at a time and one that puts the
    * panel back beside its button (WCAG 2.5.7). The panel stays on the screen. Its sides are the screen's.
    */
+  /**
+   * A controller panel's Collapse and Expand (ADR-361 §5.35 step 77). Portal's guide: the reader uses them "to change
+   * the amount of space that panels take up without fully closing them". Collapsed, the panel is its head alone, in
+   * the same place; expanded, it is as it was. INFERRED (lllllll): the two are one button that says which it will do.
+   */
+  function panelFolder(panel, name, body) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "xbCtlFold";
+    b.setAttribute("aria-controls", body.id);
+    const svg = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const show = folded => {
+      b.setAttribute("aria-expanded", folded ? "false" : "true");
+      b.setAttribute("aria-label", t(folded ? "Expand “{0}”" : "Collapse “{0}”", name));
+      b.title = t(folded ? "Expand" : "Collapse");
+      b.innerHTML = svg;
+    };
+    show(false);
+    let kept = "";
+    b.addEventListener("click", () => {
+      const folded = !panel.classList.contains("folded");
+      if (folded) { kept = panel.style.height; panel.style.height = ""; } else if (kept) panel.style.height = kept;
+      panel.classList.toggle("folded", folded);
+      body.hidden = folded;
+      show(folded);
+      heard(t(folded ? "{0} is collapsed to its title." : "{0} is expanded.", `\u2066${name}\u2069`));
+    });
+    return b;
+  }
+
   function panelMover(panel, name, head, home) {
     const g = document.createElement("button");
     g.type = "button";
@@ -11211,6 +11307,9 @@
       if (dragged) { dragged = false; return; }
       const shown = panel.querySelector(".xbCtlMoves");
       if (shown) { shown.remove(); g.setAttribute("aria-expanded", "false"); return; }
+      // A move fixed the panel's height; the buttons below need room, so it grows to them and is kept on the screen
+      // (ux review 2026-12-24, C2: four of five were cut off after a move).
+      if (!panel.classList.contains("folded")) { panel.style.height = ""; panel.style.maxHeight = ""; }
       const bar = document.createElement("div");
       bar.className = "xbCtlSizes xbCtlMoves";
       bar.id = `${panel.id}-moves`;
@@ -11228,7 +11327,11 @@
       back.textContent = t("Back beside its button");
       back.addEventListener("click", () => { panel.style.height = ""; home(); const r = panel.getBoundingClientRect(); heard(t("{0} pixels from the left and {1} from the top.", Math.round(r.left), Math.round(r.top))); });
       bar.appendChild(back);
+      // Left and right are the screen's, so the pair is laid out as the screen is, in Arabic too (ux C4).
+      bar.style.direction = "ltr";
+      for (const x of bar.children) x.dir = "auto";
       head.after(bar);
+      { const r = panel.getBoundingClientRect(); if (r.bottom > window.innerHeight - 8) panel.style.top = `${Math.max(8, window.innerHeight - 8 - r.height)}px`; }
       g.setAttribute("aria-expanded", "true");
       bar.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
@@ -12532,6 +12635,7 @@
     const maps = async () => (await Promise.all([...Dash.state.maps.values()].map(p => Promise.resolve(p).catch(() => null)))).filter(Boolean);
     await maps();
     const shapes = [];
+    let chosen = 0, asked = 0;
     for (const s of wanted) {
       const use = X.urlSelectionUse(state.model, s.ds);
       const src = use && X.layerSource(state.model, use);
@@ -12551,6 +12655,8 @@
       let feats = [];
       try { const answer = await Dash.api(`${layer.url}/query`, params); feats = (answer && answer.features) || []; } catch { continue; }
       const ids = feats.map(f => recordId(f.attributes, idField)).filter(v => v !== undefined && v !== null && v !== "");
+      asked++;
+      chosen += ids.length;
       const geometries = feats.map(f => f.geometry && { ...f.geometry, spatialReference: { wkid: 4326 } }).filter(Boolean);
       shapes.push(...geometries);
       const label = (info && info.name) || "";
@@ -12563,14 +12669,17 @@
           if (!ctx.widget || !ctx.widget.raw || String(ctx.widget.raw.itemId) !== String(src.itemId) || !ctx.layers || !ctx.layers.has(src.layerId)) continue;
           if (!ctx.xbUrlChosen) {
             ctx.xbUrlChosen = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 61, style: new ol.style.Style({
-              image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "rgba(0,255,255,.35)" }), stroke: new ol.style.Stroke({ color: "#00a3a3", width: 3 }) }),
-              stroke: new ol.style.Stroke({ color: "#00a3a3", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
+              image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "rgba(0,255,255,.35)" }), stroke: new ol.style.Stroke({ color: "#00797a", width: 3 }) }),
+              stroke: new ol.style.Stroke({ color: "#00797a", width: 4 }), fill: new ol.style.Fill({ color: "rgba(0,255,255,.25)" }) }) });
             ctx.map.addLayer(ctx.xbUrlChosen);
           }
           if (geometries.length) ctx.xbUrlChosen.getSource().addFeatures(ctx.geometriesToExtent(geometries).features);
         }
       }
     }
+    // Said once, so a reader who did not watch the map knows why records arrive chosen (ux D, data_s).
+    if (asked) heard(chosen === 0 ? t("No records match this page's address.") : chosen === 1 ? t("One record is selected by this page's address.")
+      : t("{0} records are selected by this page's address.", chosen.toLocaleString(document.documentElement.lang || undefined)));
     if (!shapes.length) return;
     urlShapes = shapes;
     // A Near Me already drawn searches now; one drawn later (a panel opened after) when it is, at its drawing's end.

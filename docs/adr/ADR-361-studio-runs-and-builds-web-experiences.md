@@ -2221,6 +2221,42 @@ read in §4, and grows as each widget is built.
     widget's output (a Query's or a Near Me's results), which only the running page makes; and whatever other data parameters
     Portal's URL page lists, which were not read for this step. Check `exb_urlsel76_check.py`, en, tr and ar.
 
+    **Step 77, built 2026-12-24 — Collapse and Expand on a controller's panel.** Portal's guide for the Widget
+    Controller says the reader can "use the Expand and Collapse buttons to change the amount of space that panels take
+    up without fully closing them"; it is no setting, and no key in the 7,149 controllers of the survey's recent part names it. Every
+    panel a controller opens, floating or fixed, now has a button beside Close: collapsed, the panel is its head
+    alone, in the same place (on a phone, where it is a sheet at the screen's foot, it folds down to that foot), still
+    open, its body hidden and its corner grip gone; expanded, it is as it was,
+    including a size the reader gave it. The button says which it will do (`aria-expanded`, *Collapse “…”* or
+    *Expand “…”*), keeps the focus, and the change is said. **INFERRED (lllllll):** the two are one button, not two;
+    Portal's guide names both and shows neither. Check `exb_fold77_check.py`, en, tr and ar, at 1440 px and at 390 px
+    with touch.
+
+    **UX review 29, 2026-12-24, over steps 50–76, four reviewers.** One critical defect and nine major ones; all
+    critical and major points but one are fixed. *Fixed:* the data actions menu could open off the screen at a
+    widget's foot — it now opens below or above, where the room is, and scrolls in that room. A card's readability
+    warning stood away from the fields it warns about — it now stands under the text colour, both colour fields point
+    to it, and it is shown in the alert colour. An accordion's open and closed marks were not checked — the builder
+    now warns when the mark is under 3 to 1 against its section's head. A screen group's stage did not follow the
+    keyboard — focus in a panel now brings its stage into view, and a stage whose focus is lost gives it to its own
+    slot; on a phone (under 600 pixels) a panel is the screen's width less 32 pixels, at most 480, and never beside
+    another. A pressed screen button lost its colour under the pointer. On a controller, the current widget's icon
+    vanished in forced colours, the Move menu was clipped by the panel's height, and an icon that would not load left
+    an empty box (it now falls back to the widget's own mark). Near Me's subgroups are indented by level, its
+    summary's checkbox no longer takes the row's width, and the author's style for *nothing found* is the style the
+    sentence is shown in. Add Data says *Saving …* while it saves and shows the wait; once saved, the button says so
+    and a second press says the layer is already there, until the layer is renamed. A page whose address selects
+    records (`data_s`) says how many it selected, and its outline (and the Query's) is `#00797a`, where `#00a3a3` was
+    2.7 to 1 against white; Near Me's builder has the setting `urlParametersEnabled`. *Declined, with the reason:* a
+    screen reader's reading order through a screen group's stages — the hidden stages are `inert`, which is what keeps
+    Tab out of them, and the order could not be heard without NVDA in this run; the panel's physical side on a
+    right-to-left page stays as INFERRED (iiiiiii) decided. *Minor, not done:* the Statistics title's wording, the
+    record-count option's place, the off-site hint's style, focus after a picture's address, `dir="ltr"` on address
+    fields, an error for an invalid picture address, the Navigator tile's name, a hint that wraps in Turkish, Feature
+    Info's dates in the reader's format, the share pop-up's label, an icon colour warning, the pop-up's title, the
+    open dot's place, the controller's tooltips, the address row shown without a geocoder, and the map's zoom
+    buttons. Checks: the steps' own, rerun in en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2239,8 +2275,12 @@ read in §4, and grows as each widget is built.
     opens its panels beside their buttons as a floating one does, but without the corner to resize them: Esri's
     documentation places a fixed panel at one of nine points of the canvas with offsets, and no controller in the
     corpus carries such a point, so there is nothing to place it by. **Not done:** ~~a panel the reader moves~~ *(built
-    2026-12-24, step 67)*, a fixed panel's nine points, the controller's *expand* and *collapse*, ~~and
-    `appearance.space`~~ *(built 2026-12-24, step 67)*.
+    2026-12-24, step 67)*, a fixed panel's nine points, ~~the controller's *expand* and *collapse*~~ *(built 2026-12-24,
+    step 77)*, ~~and `appearance.space`~~ *(built 2026-12-24, step 67)*. *(The nine points were looked for again on
+    2026-12-24, in the place Portal keeps a controller's panels: the 2,210 fixed controllers of the survey's recent part, 1,102 of them with an
+    `_openwidget` layout, and every one of those layouts empty — no point, offset or size in any. Portal's guide
+    names the nine points and the offsets as a setting, but what it writes for them is not in any experience the
+    survey holds, so there is still nothing to place a panel by.)*
 
     **Step 45, built 2026-12-23 — scrolling pages, splits the reader moves, an accordion's look.** The corpus has
     7,691 `FLOW` layouts, the layout of its 4,493 `AUTO_SCROLL` pages, which were drawn as a plain stack. A FLOW page
@@ -3035,6 +3075,7 @@ is held at runtime on the server, and no migration.
 - INFERRED (iiiiiii) (§5.35 step 70: a screen group's panel arrival, stretch, space and sides).
 - INFERRED (jjjjjjj) (§5.35 step 75: Add Data's export to an item makes a GeoJSON item).
 - INFERRED (kkkkkkk) (§5.35 step 76: Near Me's `urlParametersEnabled` unnamed is off).
+- INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button).
 - INFERRED (ggggggg) (§5.35 step 69: an accordion header's colours of their own start light grey, darker grey and near-black).
 - INFERRED (fffffff) (§5.35 step 66: a Share icon with no colour of its own is black or white, whichever reads on its fill).
 - INFERRED (eeeeeee) (§5.35 step 65: a navigator's alternate icon for views without one, its active icon for the one shown).
