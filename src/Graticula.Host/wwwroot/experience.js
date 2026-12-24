@@ -12114,7 +12114,7 @@
     // In the builder the canvas is the builder's main region, holding the page with its header and footer; the page
     // itself is a group in it, so nothing on the canvas is outside a landmark and there is one main (step 47).
     if (state.designing) { main.setAttribute("role", "group"); app.setAttribute("role", "main"); } else app.removeAttribute("role");
-    if (state.designing && !X.isDrawnPage(m, state.page) && !state.window && !state.view && !state.held && !state.band) {
+    if (state.designing && !X.isDrawnPage(m, state.page) && !state.window && !state.view && !state.screen && !state.held && !state.band) {
       // A folder or a link has no page to place widgets on: the canvas says what it is instead (ADR-361 §5.35 step 41).
       main.classList.add("xbAsWindow", "xbPageNote");
       main.setAttribute("aria-label", pageName || state.page);
@@ -12158,6 +12158,24 @@
         }
         main.appendChild(list);
       } else main.appendChild(drawLayout(X.widgetLayout(holder, state.held.slot, state.held.size || "LARGE", "LARGE"), document.createElement("div"), holder));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
+    // The builder edits a screen's stage or panel on its own, at the size it has on the page (ADR-361 §5.35 step 72).
+    const screen = state.designing && state.screen && isObj(m.screens[state.screen.screen]) ? m.screens[state.screen.screen] : null;
+    if (screen) {
+      const panel = state.screen.part === "panel" && isObj(screen.panel);
+      const part = panel ? screen.panel : isObj(screen.main) ? screen.main : {};
+      main.classList.add("xbAsWindow");
+      main.style.width = state.screen.width || "800px";
+      main.style.height = state.screen.height || "500px";
+      main.dataset.screen = state.screen.screen;
+      viewLookOn(main, X.screenLook(part));
+      const pad = panel ? X.padding(part.padding) : null;
+      if (pad) { main.style.padding = pad; main.style.boxSizing = "border-box"; }
+      main.setAttribute("aria-label", t(panel ? "The panel of “{0}”" : "The stage of “{0}”", D.stripTags(screen.label || "") || state.screen.screen));
+      main.appendChild(drawLayout(X.layoutFor(part.layout, state.size, m.mainSize), document.createElement("div")));
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
       return;

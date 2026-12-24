@@ -2140,7 +2140,7 @@ read in §4, and grows as each widget is built.
     `stretchPanel` makes a panel at least a screen tall; a percentage `verticalSpace` is a share of the screen's
     height; `left` and `right` are the screen's left and right in either reading direction, as they are named.
     **Not done:** ~~the builder does not yet change a group or a screen's settings, nor add or remove a screen; it
-    draws and chooses what is there~~ *(settings, order and removal built 2026-12-24, step 71)*; adding a screen.
+    draws and chooses what is there~~ *(settings, order and removal built 2026-12-24, step 71; adding a screen, step 72)*.
     Check `exb_sg70_check.py`, en, tr and ar, and with less motion.
 
     **Step 71, built 2026-12-24 — a screen group in the builder.** A button over each group chooses it; its
@@ -2149,9 +2149,18 @@ read in §4, and grows as each widget is built.
     whether each panel is at least a screen tall; and for each screen its name, its panel's side and width and
     whether it lies over the stage, moving it earlier or later, and removing it with its layouts and the widgets in
     them, which Undo brings back. A group keeps one screen at least. The canvas shows each change at once. **Not
-    done:** adding a screen. A new screen's stage and panel are empty layouts, and the builder puts a widget only on
+    done:** ~~adding a screen. A new screen's stage and panel are empty layouts, and the builder puts a widget only on
     the page, a view, a window or what a widget holds; a screen is none of these, so a screen added now could not
-    be filled. It waits for a screen to be edited on its own, as a view is. Check `exb_sg70_check.py`.
+    be filled. It waits for a screen to be edited on its own, as a view is~~ *(built 2026-12-24, step 72)*. Check
+    `exb_sg70_check.py`.
+
+    **Step 72, built 2026-12-24 — a screen's stage and panel edited on their own, and a screen added.** As a view is,
+    a screen's stage or its panel is now opened on its own from the group's settings, at the size it has on the page
+    — the panel at its width —, with its colours and padding; a widget added from Insert goes onto it, and its
+    settings move between the stage and the panel and back to the page, where the group is chosen again. Escape and
+    the path above the canvas leave it as they leave a view. *Add a screen* puts a screen at the end of the group, an
+    empty stage and an empty white panel on the left over it, and opens its stage. Check `exb_sg70_check.py`, en, tr
+    and ar.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons

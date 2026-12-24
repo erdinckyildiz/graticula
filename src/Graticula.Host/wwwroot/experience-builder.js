@@ -232,6 +232,7 @@
 
   const raw = () => S.raw;
   const pageLayoutId = () => {
+    if (S.screen) { const part = screenPart(); return part ? X.layoutFor(part.layout, size(), "LARGE") : null; }
     if (S.held) return raw().widgets[S.held.widget] ? X.widgetLayout(raw().widgets[S.held.widget], S.held.slot, S.held.size || "LARGE", "LARGE") : null;
     if (S.band) return isObject(raw()[S.band]) ? X.layoutFor(raw()[S.band].layout, "LARGE", "LARGE") : null;
     const v = S.view && isObject(raw().views) ? raw().views[S.view.view] : null;
@@ -254,6 +255,7 @@
     if (S.held) { const w = raw().widgets[S.held.widget]; return isObject(w) && isObject(w.layouts) ? w.layouts[S.held.slot] : null; }
     if (S.window) { const d = isObject(raw().dialogs) ? raw().dialogs[S.window] : null; return isObject(d) ? d.layout : null; }
     if (S.view) { const v = isObject(raw().views) ? raw().views[S.view.view] : null; return isObject(v) ? v.layout : null; }
+    if (S.screen) { const part = screenPart(); return part ? part.layout : null; }
     const p = raw().pages[S.page];
     return isObject(p) ? p.layout : null;
   };
@@ -264,7 +266,7 @@
     // A window at a medium or phone size follows the larger layout until it has its own (ADR-361 §5.35 step 19).
     if (S.window) return X.dialogLayoutFollows(isObject(raw().dialogs) ? raw().dialogs[S.window] : null, size());
     if (S.view) return X.viewLayoutFollows(isObject(raw().views) ? raw().views[S.view.view] : null, size());
-    if (S.band || size() === "LARGE") return false;
+    if (S.band || S.screen || size() === "LARGE") return false;
     const p = raw().pages[S.page];
     return !(p && isObject(p.layout) && p.layout[size()]);
   };
@@ -273,7 +275,7 @@
    * is in it, and another layout keeps it (ADR-361 §5.35 step 16).
    */
   const hereOnly = id => {
-    if (!id || following() || S.band || S.view || (S.held ? heldSize() : size()) === "LARGE") return false;
+    if (!id || following() || S.band || S.view || S.screen || (S.held ? heldSize() : size()) === "LARGE") return false;
     const here = pageLayoutId();
     const holds = l => X.elements(l).some(el => el.widgetId === id || el.sectionId === id);
     return !!here && holds(raw().layouts[here]) && Object.entries(raw().layouts).some(([k, l]) => k !== here && holds(l));
@@ -387,7 +389,7 @@
     const offer = offered && S.band ? { ...offered, h: 80 } : offered;
     const layoutId = pageLayoutId();
     const layout = layoutId && raw().layouts[layoutId];
-    if (offer && !layout && !S.window && !S.view && !S.held && !S.band && !X.isDrawnPage(X.read(raw()), S.page)) {
+    if (offer && !layout && !S.window && !S.view && !S.screen && !S.held && !S.band && !X.isDrawnPage(X.read(raw()), S.page)) {
       // A folder or a link has nowhere to put a widget (ADR-361 §5.35 step 41): said, rather than nothing happening.
       tell(t("A folder or a link has no page to put a widget on. Choose a page first."), true);
       return;
@@ -519,6 +521,7 @@
       : { widget: id, slot, width: px(r && r.width, 120, "600px"), height: px(r && r.height, 80, "400px"), size: at, from: size() };
     S.window = null;
     S.view = null;
+    S.screen = null;
     S.editSize = at;
     chosen = null;
     page.render();
@@ -922,7 +925,7 @@
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
       $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.band
         ? "Empty. Add widgets from Insert."
-        : S.held
+        : S.held || S.screen
         ? "This is empty. Drag a widget here from Insert, or choose one there."
         : S.view
         ? "This view is empty. Drag a widget here from Insert, or choose one there."
@@ -1092,7 +1095,11 @@
     if (S.window && m.dialogs[S.window]) crumbs.push([D.stripTags(m.dialogs[S.window].label || "") || S.window, unchoose]);
     else {
       const p = m.pages[S.page || m.home];
-      crumbs.push([D.stripTags((p && p.label) || "") || S.page, () => (S.band ? leaveBand() : S.held ? leaveHeld() : S.view ? leaveView() : unchoose())]);
+      crumbs.push([D.stripTags((p && p.label) || "") || S.page, () => (S.band ? leaveBand() : S.held ? leaveHeld() : S.view ? leaveView() : S.screen ? leaveScreen() : unchoose())]);
+      if (S.screen && groupOf(S.screen.group)) {
+        crumbs.push([D.stripTags(groupOf(S.screen.group).label || "") || t("Screen group"), leaveScreen]);
+        crumbs.push([screenName(S.screen.screen), unchoose]);
+      }
       if (S.band) crumbs.push([authored(S.band === "header" ? "Page header" : "Page footer"), unchoose]);
       if (S.view && sectionOf(S.view.section)) {
         crumbs.push([labelOf(sectionOf(S.view.section)), leaveView]);
@@ -1129,7 +1136,7 @@
     const had = document.activeElement && document.activeElement.dataset ? (document.activeElement.dataset.targetPage || document.activeElement.dataset.targetWindow) : null;
     // The pages as the menu has them (ADR-361 §5.35 step 41): a folder or a page, and the pages under it a level in.
     const what = id => { const k = X.pageKind(m.pages[id]); return k === "FOLDER" ? ` <span class="xbHome">${h(authored("Folder"))}</span>` : k === "LINK" ? ` <span class="xbHome">${h(authored("Link"))}</span>` : ""; };
-    const entry = id => `<button type="button" data-target-page="${h(id)}"${!S.window && !S.view && !S.held && !S.band && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${what(id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button>`;
+    const entry = id => `<button type="button" data-target-page="${h(id)}"${!S.window && !S.view && !S.screen && !S.held && !S.band && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${what(id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button>`;
     $("xbPages").innerHTML = m.pageTree.map(n => `<li>${entry(n.id)}${n.under.length ? `<ul class="xbTargets xbTargetsUnder">${n.under.map(u => `<li>${entry(u)}</li>`).join("")}</ul>` : ""}</li>`).join("");
     const windows = Object.values(m.dialogs).filter(isObject).sort((a, b) => (a.index || 0) - (b.index || 0));
     $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}"${S.window === d.id ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
@@ -1188,6 +1195,7 @@
     S.editSize = next;
     S.window = null;
     S.view = null;
+    S.screen = null;
     S.held = null;
     S.band = null;
     chosen = null;
@@ -1205,6 +1213,7 @@
     chosen = null;
     S.window = windowId;
     S.view = null;
+    S.screen = null;
     S.held = null;
     S.band = null;
     if (pageId && pageId !== S.page) {
@@ -1230,6 +1239,7 @@
     const r = drawn ? drawn.getBoundingClientRect() : null;
     const px = (n, lo, fallback) => (r && n >= lo ? `${Math.round(n)}px` : fallback);
     S.view = { section: sid, view: vid, width: px(r && r.width, 120, "800px"), height: px(r && r.height, 80, "400px") };
+    S.screen = null;
     S.window = null;
     S.held = null;
     S.band = null;
@@ -1246,6 +1256,7 @@
   function leaveView() {
     const sid = S.view && S.view.section;
     S.view = null;
+    S.screen = null;
     chosen = sid && sectionOf(sid) ? sid : null;
     page.render();
     drawSettings();
@@ -1271,6 +1282,7 @@
     }
     tidy();
     S.view = null;
+    S.screen = null;
     chosen = sid;
     changed(`The view “${name}” was removed with what was in it. Undo brings it back. Not saved yet.`);
     drawSettings();
@@ -1348,6 +1360,13 @@
   /** Settings with no widget chosen: the page's or the window's own. */
   function targetSettings() {
     const m = X.read(raw());
+    if (S.screen && screenPart()) {
+      const panel = S.screen.part === "panel", sc = screenOf(S.screen.screen);
+      return `<h2>${h(t(panel ? "Its panel" : "Its stage"))}</h2>`
+        + `<p class="xbHint">${h(t(panel ? "The panel of “{0}”, which scrolls past the stage. Widgets added now go into it." : "The stage of “{0}”, held on the screen while its panel scrolls past. Widgets added now go onto it.", screenName(S.screen.screen)))}</p>`
+        + `<div class="xbActions">${sc.panel ? `<button type="button" id="xbTgOther">${h(t(panel ? "Edit its stage" : "Edit its panel"))}</button>` : ""}`
+        + `<button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
+    }
     if (S.held && raw().widgets[S.held.widget]) {
       const w = raw().widgets[S.held.widget];
       return `<h2>${h(t(S.held.slot === "HOVER" ? "When pointed at" : "What it holds"))}</h2>`
@@ -1516,6 +1535,7 @@
     S.band = which;
     S.window = null;
     S.view = null;
+    S.screen = null;
     S.held = null;
     S.editSize = "LARGE";
     chosen = null;
@@ -1822,6 +1842,11 @@
   }
 
   function wireTarget() {
+    if (S.screen) {
+      $("xbTgBack")?.addEventListener("click", leaveScreen);
+      $("xbTgOther")?.addEventListener("click", () => { editScreen(S.screen.group, S.screen.screen, S.screen.part === "panel" ? "main" : "panel"); $("xbTgOther")?.focus(); });
+      return;
+    }
     $("xbTgPutBack")?.addEventListener("click", () => {
       const id = $("xbTgMissing").value;
       const w = itemOf(id);
@@ -2263,7 +2288,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || !S || !S.designing || chosen || e.defaultPrevented) return;
     if (e.target.closest && e.target.closest("input, select, textarea, dialog, .xbShield")) return;
-    if (S.held) { e.preventDefault(); leaveHeld(); } else if (S.band) { e.preventDefault(); leaveBand(); } else if (S.view) { e.preventDefault(); leaveView(); }
+    if (S.held) { e.preventDefault(); leaveHeld(); } else if (S.band) { e.preventDefault(); leaveBand(); } else if (S.view) { e.preventDefault(); leaveView(); } else if (S.screen) { e.preventDefault(); leaveScreen(); }
   });
 
   // Keys on a chosen widget: arrows move, Shift by more, Ctrl resizes; Delete removes; Escape lets go.
@@ -2274,7 +2299,7 @@
     if (e.key === "Enter") { e.preventDefault(); choose(id); focusSettings(); return; }
     if (e.key === " ") { e.preventDefault(); choose(id); focusShield(id); return; }
     // With nothing chosen, Escape on a shield inside a held layout or a view goes back to the page (fourth ux review).
-    if (e.key === "Escape" && !chosen && (S.held || S.view || S.band)) { e.preventDefault(); if (S.held) leaveHeld(); else if (S.band) leaveBand(); else leaveView(); return; }
+    if (e.key === "Escape" && !chosen && (S.held || S.view || S.band || S.screen)) { e.preventDefault(); if (S.held) leaveHeld(); else if (S.band) leaveBand(); else if (S.screen) leaveScreen(); else leaveView(); return; }
     if (e.key === "Escape") { chosen = null; page.render(); drawSettings(); focusShield(id); return; }
     if (/^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); if (hereOnly(id)) removeHere(id); else removeWidget(id); return; }
     const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
@@ -4011,6 +4036,66 @@
   const groupOf = id => (id && isObject(raw().screenGroups) && isObject(raw().screenGroups[id]) ? raw().screenGroups[id] : null);
   const screenOf = id => (isObject(raw().screens) && isObject(raw().screens[id]) ? raw().screens[id] : null);
 
+  /** The part of a screen being edited on its own: its stage or its panel (step 72). */
+  const screenPart = () => {
+    const sc = S.screen ? screenOf(S.screen.screen) : null;
+    const part = sc && (S.screen.part === "panel" ? sc.panel : sc.main);
+    return isObject(part) ? part : null;
+  };
+  const screenName = sid => D.stripTags((screenOf(sid) || {}).label || "") || sid;
+
+  /**
+   * A screen's stage or panel edited on its own (ADR-361 §5.35 step 72), as a view is: at the size it has on the page,
+   * where a widget added goes into it.
+   */
+  function editScreen(gid, sid, part) {
+    const sc = screenOf(sid);
+    if (!sc || !groupOf(gid)) return;
+    const drawn = $("xbApp").querySelector(`.xbScreens[data-screen-group="${CSS.escape(gid)}"] .xbScreenFlat`);
+    const r = drawn ? drawn.getBoundingClientRect() : null;
+    const wide = r && r.width >= 120 ? r.width : 800, tall = r && r.height >= 80 ? r.height : 500;
+    const p = X.screenPanel(sc);
+    const panel = part === "panel" && !!p;
+    const across = panel ? (/%$/.test(p.size) ? wide * parseFloat(p.size) / 100 : parseFloat(p.size) || wide * 0.3) : wide;
+    S.view = null;
+    S.screen = null;
+    S.window = null;
+    S.held = null;
+    S.band = null;
+    S.screen = { group: gid, screen: sid, part: panel ? "panel" : "main", width: `${Math.round(Math.max(120, across))}px`, height: `${Math.round(tall)}px` };
+    chosen = null;
+    page.render();
+    drawSettings();
+    tell(t(panel ? "Editing the panel of “{0}”." : "Editing the stage of “{0}”.", screenName(sid)));
+    focusSettings();
+  }
+
+  /** Back from a screen to the page, its group chosen. */
+  function leaveScreen() {
+    const gid = S.screen && S.screen.group;
+    S.screen = null;
+    chosen = groupOf(gid) ? gid : null;
+    page.render();
+    drawSettings();
+    tell(`Editing the page “${D.stripTags((raw().pages[S.page] || {}).label || "") || S.page}”.`);
+    if (chosen) requestAnimationFrame(() => $(`xbScreenEdit-${chosen}`)?.focus());
+  }
+
+  /** A new screen at the end of a group: an empty stage, and an empty panel on the left over it (step 72). Its id. */
+  function addScreen(g) {
+    raw().screens = isObject(raw().screens) ? raw().screens : {};
+    const id = X.nextId(raw().screens, "screen");
+    const stage = newLayout();
+    const panel = X.nextId(raw().layouts, "layout");
+    raw().layouts[panel] = { type: "COLUMN", content: {}, order: [] };
+    const blank = { color: "", fillType: "fill", image: { url: "" } };
+    raw().screens[id] = { id, label: `${authored("Screen")} ${(Array.isArray(g.screens) ? g.screens.length : 0) + 1}`,
+      main: { layout: { LARGE: stage }, background: { ...blank } },
+      panel: { side: "left", size: "30%", offset: "0px", overlay: true, layout: { LARGE: panel }, padding: { number: [20, 20, 20, 20], unit: "px" }, background: { ...blank, color: "#ffffff" } } };
+    g.screens = Array.isArray(g.screens) ? [...g.screens, id] : [id];
+    return id;
+  }
+
   /**
    * A screen group's settings (ADR-361 §5.35 step 71): its name; how its stage changes, where a panel changes it, how
    * a panel arrives, the space between panels and whether each is a screen tall; and each screen's name, its panel's
@@ -4038,16 +4123,24 @@
             + field(`xbSc${i}Size`, "Panel width, in percent", `<input id="xbSc${i}Size" type="number" min="10" max="100" step="5" value="${h(pct)}" placeholder="${pct === "" ? h(p.size) : ""}">`)
             + `<label class="xbCheck"><input id="xbSc${i}Over" type="checkbox"${p.overlay ? " checked" : ""}> ${h(t("The panel lies over the stage"))}</label>`
           : `<p class="xbHint">${h(t("This screen has no panel: its stage is shown on its own for a screen of scrolling."))}</p>`)
+        + `<div class="xbActions"><button type="button" id="xbSc${i}Main">${h(t("Edit its stage"))}</button>${p ? `<button type="button" id="xbSc${i}Panel">${h(t("Edit its panel"))}</button>` : ""}</div>`
         + `<div class="xbActions"><button type="button" id="xbSc${i}Up"${i === 0 ? " disabled" : ""}>${h(t("Move earlier"))}</button>`
         + `<button type="button" id="xbSc${i}Down"${i === ids.length - 1 ? " disabled" : ""}>${h(t("Move later"))}</button>`
         + `<button type="button" id="xbSc${i}Del" class="danger"${ids.length < 2 ? " disabled" : ""}>${h(t("Remove this screen"))}</button></div>`
         + (ids.length < 2 && i === 0 ? `<p class="xbHint">${h(t("A screen group keeps at least one screen."))}</p>` : "")
         + `</fieldset>`;
     });
+    body += `<div class="xbActions"><button type="button" id="xbSgAdd">${h(t("Add a screen"))}</button></div>`;
     return body;
   }
 
   function wireScreenGroup(gid, g) {
+    $("xbSgAdd")?.addEventListener("click", () => {
+      snapshot();
+      const sid = addScreen(g);
+      changed(t("The screen “{0}” was added at the end. Add widgets to its stage and its panel. Not saved yet.", screenName(sid)), false);
+      editScreen(gid, sid, "main");
+    });
     let snapped = false;
     const before = () => { if (!snapped) { snapshot(); snapped = true; } };
     $("xbSettings").onfocusin = () => { snapped = false; };
@@ -4106,6 +4199,8 @@
         const target = $(`xbSc${k}${focusId}`);
         (target && !target.disabled ? target : $(`xbSc${k}${focusId === "Up" ? "Down" : "Up"}`))?.focus();
       };
+      $(`xbSc${i}Main`)?.addEventListener("click", () => editScreen(gid, sid, "main"));
+      $(`xbSc${i}Panel`)?.addEventListener("click", () => editScreen(gid, sid, "panel"));
       $(`xbSc${i}Up`)?.addEventListener("click", () => move(-1, "Up"));
       $(`xbSc${i}Down`)?.addEventListener("click", () => move(1, "Down"));
       $(`xbSc${i}Del`)?.addEventListener("click", () => {
