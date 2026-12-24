@@ -136,7 +136,7 @@
   function focusablesOf(el) {
     if (!el) return [];
     return [...el.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
-      .filter(x => !x.disabled && x.tabIndex >= 0 && !x.closest("[hidden]") && x.getClientRects().length);
+      .filter(x => !x.disabled && (x.tabIndex >= 0 || x.hasAttribute("data-xb-tab")) && !x.closest("[hidden]") && x.getClientRects().length);
   }
 
   function heard(text) {
@@ -323,7 +323,8 @@
       return pane;
     };
     // Beside the stage rather than over it, the panel's side of the stage is left to the panel.
-    const beside = (main, p) => { if (p && !narrow && !p.overlay && p.side !== "center") main.style[p.side] = `calc(${p.size} + ${p.offset})`; };
+    // As wide as the panel is at its least (its 280-pixel floor), so it covers none of the stage (ux review 31, B5).
+    const beside = (main, p) => { if (p && !narrow && !p.overlay && p.side !== "center") main.style[p.side] = `calc(max(${p.size}, min(100% - 32px, 280px)) + ${p.offset})`; };
     const fit = () => {
       const sc = scrollerOf(box);
       const tall = sc ? sc.clientHeight : window.innerHeight;
@@ -377,7 +378,9 @@
       into.className = "xbToStage";
       into.textContent = t("Go to this screen's content");
       into.hidden = true;
-      into.addEventListener("click", () => { show(i); const f = focusablesOf(mains[i])[0]; if (f) f.focus(); });
+      // Beside its own panel, on the side the author put it, in Arabic too (ux review 31, B3).
+      if (p && !narrow && (p.side === "left" || p.side === "right")) { into.style.insetInlineStart = "auto"; into.style[p.side] = "16px"; }
+      into.addEventListener("click", () => { show(i); enter(i); const f = focusablesOf(mains[i])[0]; if (f) f.focus(); });
       slot.appendChild(into);
       panels.appendChild(slot);
       slots.push(slot);
@@ -395,7 +398,25 @@
       e.preventDefault();
       into.focus();
     });
-    const stageSaid = i => { const into = slots[i] && slots[i].querySelector(".xbToStage"); if (into) into.hidden = !focusablesOf(mains[i]).length; };
+    // A stage's controls are out of the Tab order until its button lets the keyboard in (ux review 31, B1): the shown
+    // stage is not inert (the pointer needs it) and comes before the panels, so Tab met it before its panel and
+    // Shift+Tab went round it. They are back in only while the focus is in that stage.
+    let entered = -1;
+    const quiet = j => { for (const x of focusablesOf(mains[j])) if (!x.hasAttribute("data-xb-tab")) { x.dataset.xbTab = x.getAttribute("tabindex") ?? ""; x.tabIndex = -1; } };
+    const enter = j => {
+      if (entered >= 0 && entered !== j) quiet(entered);
+      entered = j;
+      for (const x of mains[j].querySelectorAll("[data-xb-tab]")) { const was = x.dataset.xbTab; delete x.dataset.xbTab; if (was === "") x.removeAttribute("tabindex"); else x.setAttribute("tabindex", was); }
+    };
+    stage.addEventListener("focusout", e => {
+      if (entered < 0 || (e.relatedTarget && mains[entered].contains(e.relatedTarget))) return;
+      const j = entered; entered = -1; quiet(j);
+    });
+    const stageSaid = () => mains.forEach((m, j) => {
+      if (j !== entered) quiet(j);
+      const into = slots[j] && slots[j].querySelector(".xbToStage");
+      if (into) into.hidden = !focusablesOf(m).length;
+    });
     let at = -1;
     const show = i => {
       if (i === at) return;
@@ -410,7 +431,7 @@
       });
       at = i;
       box.dataset.shown = screens[i][0];
-      stageSaid(i);
+      stageSaid();
       // A panel jumped past from below the screen to above it never meets the observer; shown, it is seen (ux review 30, B6).
       const fading = slots[i].querySelector(".xbScrollIn");
       if (fading) fading.classList.add("seen");
@@ -445,19 +466,19 @@
       const next = slots[i + 1];
       // Already at the line, or past it with the next one not yet there: this screen is shown as it is.
       if (!(off <= 1 && (!next || next.getBoundingClientRect().top > line + 1))) (sc || document.scrollingElement).scrollBy({ top: off, behavior: "instant" });
-      // A control reached while its panel fades in is shown at once, not faint (ux review 30, B2).
+      // A control reached while its panel fades in is shown at once, not faint (ux review 30, B2; 31, B4: no fade either).
       const fading = slots[i].querySelector(".xbScrollIn");
-      if (fading) fading.classList.add("seen");
+      if (fading) fading.classList.add("seen", "now");
       show(i);
     });
     show(0);
-    requestAnimationFrame(() => { fit(); pick(); if (at >= 0) stageSaid(at); });
+    requestAnimationFrame(() => { fit(); pick(); stageSaid(); });
     // A stage's widgets draw late (a map); its button is shown once they have a control.
     let saidQueued = false;
     if (typeof MutationObserver === "function") new MutationObserver(() => {
       if (saidQueued) return;
       saidQueued = true;
-      requestAnimationFrame(() => { saidQueued = false; if (at >= 0) stageSaid(at); });
+      requestAnimationFrame(() => { saidQueued = false; stageSaid(); });
     }).observe(stage, { childList: true, subtree: true });
     if (arriving.length && typeof window.IntersectionObserver === "function") {
       const seen = new IntersectionObserver(entries => {
@@ -11295,7 +11316,7 @@
     b.addEventListener("click", () => {
       const folded = !panel.classList.contains("folded");
       if (folded) {
-        kept = panel.style.height; panel.style.height = "";
+        kept = panel.style.height || "auto"; panel.style.height = "";   // "auto" too: a move while folded writes the head's height (ux review 31, C1)
         // The resize and move lists close with the body, and their buttons say so (ux review 30, C1).
         for (const list of panel.querySelectorAll(".xbCtlSizes")) list.remove();
         for (const g of panel.querySelectorAll(".xbCtlGrip, .xbCtlMove")) g.setAttribute("aria-expanded", "false");
@@ -11306,10 +11327,13 @@
           keptAt = [panel.style.top, panel.style.bottom];
           panel.style.top = `${Math.round(panel.getBoundingClientRect().top)}px`;
           panel.style.bottom = "auto";
+          keptAt.push(panel.style.top);
         }
       } else {
-        if (kept) panel.style.height = kept;
-        if (keptAt) { [panel.style.top, panel.style.bottom] = keptAt; keptAt = null; }
+        panel.style.height = kept === "auto" ? "" : kept;
+        // Put back where it was held only if the reader did not move it meanwhile; a move is kept (ux review 31, C2).
+        if (keptAt && panel.style.top === keptAt[2] && panel.style.bottom === "auto") { panel.style.top = keptAt[0]; panel.style.bottom = keptAt[1]; }
+        keptAt = null;
       }
       panel.classList.toggle("folded", folded);
       body.hidden = folded;
@@ -12755,7 +12779,14 @@
     }
     // Said once, so a reader who did not watch the map knows why records arrive chosen (ux D, data_s).
     // Nothing matched: a sighted reader following an old link is told too, on the page's own line (ux review 30, D6).
-    if (asked && chosen === 0) say("No records match this page's address.");
+    // Gone after a while, or as soon as the reader chooses something: it must not stay over the data (ux review 31, D2).
+    if (asked && chosen === 0) {
+      say("No records match this page's address.");
+      const line = $("xbSays"), mine = line && line.textContent;
+      const off = () => { window.removeEventListener("graticula-selection", off); if (line && line.textContent === mine) say(""); };
+      window.addEventListener("graticula-selection", off);
+      setTimeout(off, 8000);
+    }
     if (asked) heard(chosen === 0 ? t("No records match this page's address.") : chosen === 1 ? t("One record is selected by this page's address.")
       : t("{0} records are selected by this page's address.", chosen.toLocaleString(document.documentElement.lang || undefined)));
     if (!shapes.length) return;

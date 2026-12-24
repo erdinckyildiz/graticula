@@ -276,6 +276,7 @@
   .xbToStage { position: absolute; inset-inline-start: 16px; margin-block-start: 8px; padding: 6px 12px; pointer-events: auto;
     background: var(--white, #fff); color: var(--primary); border: 1px solid currentColor; border-radius: 4px; clip-path: inset(50%); }
   .xbToStage:focus { clip-path: none; z-index: 3; }
+  .xbScrollIn.seen.now { transition: none; }
   .xbScreenSlot { position: relative; }
   /* Past a phone, a panel at its author's share keeps room for a line of words (ux review 30, B4). */
   .xbScreenPanel { min-width: min(100% - 32px, 280px); }
@@ -1231,6 +1232,7 @@
   dialog.xbCtlPanel.sheet .xbCtlMove { display: none; }
   .xbCtlMoves { margin-block: 4px 28px; }
   @media (pointer: coarse) { .xbCtlMoves { margin-block-end: 48px; } }
+  dialog.xbCtlPanel.folded .xbCtlMoves { margin-block-end: 8px; }   /* no grip to keep clear while folded (ux review 31, C3) */
   /* Collapse and Expand, beside Close (ADR-361 §5.35 step 77): folded, the panel is its head alone. */
   .xbCtlFold { position: absolute; inset-block-start: 4px; inset-inline-end: 40px; z-index: 5; width: 32px; height: 32px; padding: 0; display: grid;
     place-items: center; border: 0; border-radius: 4px; background: none; color: var(--dark-600); cursor: pointer; }
@@ -1501,6 +1503,7 @@
   #xbSays { position: fixed; z-index: 50; inset-block-end: 12px; inset-inline-start: 50%; translate: -50% 0; margin: 0; padding: 8px 14px;
     border-radius: 6px; background: #22272e; color: #fff; font-size: 13px; max-width: min(640px, 92vw); }
   #xbSays.bad { background: #8a1c1c; }
+  body.hasEdit #xbSays { inset-block-end: 64px; }   /* above the Edit link, not under it (ux review 31, D2) */
   /* Edit, for someone who may change the experience: out of the way, above everything the author placed. */
   #xbEdit { position: fixed; z-index: 60; inset-block-end: 12px; inset-inline-end: 12px; padding: 6px 14px; border-radius: 4px;
     background: #1565d8; color: #fff; font-size: 13px; text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.25); }

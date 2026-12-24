@@ -2279,6 +2279,20 @@ read in §4, and grows as each widget is built.
     600 pixels. *Not done (minor):* the focus kept across a redraw at the 600-pixel breakpoint; one selection colour
     for a map's own selection (`#00a3ff`, a dashboard's) and the experience's (`#00797a`).
 
+    **UX review 31, 2026-12-24, over review 30's changes, two reviewers.** Accepted for the controller's Collapse;
+    sent back for two major points, both fixed. The new way into a stage opened a worse order: the shown stage is
+    not inert, because the pointer needs it, and stands before the panels, so Tab met its controls before its panel
+    and Shift+Tab went round in a loop. A stage's controls are now out of the Tab order until its button lets the
+    keyboard in, and back out when the focus leaves that stage; every screen's button is shown or hidden at once, so
+    one is there from either direction. The sentence for an address that matches nothing stayed on the screen over
+    the data: it now goes after eight seconds or at the reader's first choice, and stands above the *Edit* link.
+    Also fixed: a collapsed panel moved and expanded comes back at its height, and a move made while folded is kept;
+    no empty margin under a folded panel's move list; the way into a stage stands on its panel's side; a panel
+    reached by the keyboard does not fade; a stage beside a panel leaves room for the panel's 280-pixel least
+    width; Arabic writes *My content* one way. *Not done (minor):* the browser's own file picker words in Add Data;
+    a touch screen's corner grip over the body's corner. Checks: `exb_stage78_check.py` and `exb_fold77_check.py`,
+    en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
