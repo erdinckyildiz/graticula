@@ -3388,11 +3388,11 @@ is held at runtime on the server, and no migration.
   forty-five, each by letter and what it decides.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
-- INFERRED (uuuuuuu) and (vvvvvvv) (§5.35 step 85: the explorer's filter is a part of the name; Image Change Detection, Suitability Modeler and Image Display Order decided not built), for the owner's confirmation.
-- INFERRED (sssssss) and (ttttttt) (§5.35 step 84: icon toolboxes and palette fly controllers drawn as named buttons; the rotation and path speeds), for the owner's confirmation.
-- INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.
-- INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.
-- INFERRED (ppppppp) (§5.35 step 80: Measurement always snaps in a 2D map; the setting that turns it off is not read), for the owner's confirmation.
+- ~~INFERRED (uuuuuuu) and (vvvvvvv) (§5.35 step 85: the explorer's filter is a part of the name; Image Change Detection, Suitability Modeler and Image Display Order decided not built), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
+- ~~INFERRED (sssssss) and (ttttttt) (§5.35 step 84: icon toolboxes and palette fly controllers drawn as named buttons; the rotation and path speeds), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
+- ~~INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
+- ~~INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
+- ~~INFERRED (ppppppp) (§5.35 step 80: Measurement always snaps in a 2D map; the setting that turns it off is not read), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - ~~INFERRED (mmmmmmm) (§5.35 step 78: a card's widgets one by one at 450 ms where no pace is named, each half the
   pace after the one before), (nnnnnnn) (step 79: a statistics expression in a List row shows its name, and a List's
   template widgets other than Text are not drawn in its rows) and (ooooooo) (the Esri content, products and services
