@@ -1910,7 +1910,7 @@ read in §4, and grows as each widget is built.
     Enter on it for its centre, places a point that is held, marked and named while the pointer moves, until the button
     lets it go; *Copy* puts what is shown on the clipboard. Both are always offered *(INFERRED (fffff): the format has
     no key for either)*. They speak through a status line of their own; the position that follows the pointer is
-    still in no live region. **Not done:** elevation, which ArcGIS shows on a web scene only and Studio draws none.
+    still in no live region. **Not done:** elevation, which ArcGIS shows on a web scene only and the experience runtime draws no scene yet (Studio's scene viewer does; see the withdrawal under step 79).
     **The ux review of steps 27–28 (round 21) asked for, and got:** the Query's distance fields read as the reader
     writes a number ("1,5" in Turkish is one and a half, which a number field read as 15), as Select's was; the
     results chosen where several may be are the layer's selection — outlined apart on its maps and shared with every
@@ -2340,16 +2340,17 @@ read in §4, and grows as each widget is built.
     (ooooooo):** the owner's instruction that night named the second and third parts and not this one; it is read as
     agreement that these are not done, and listed for confirmation.
     - *Living Atlas* in Add Data: it is Esri's content, and this server has no copy of it.
-    - The widgets of INFERRED (zz): Business Analyst (Esri's demographic data), Document Explorer, Document Viewer and
-      Link Explorer (Autodesk Construction Cloud), QuickCapture (Esri's field app), Floor Filter (ArcGIS Indoors'
-      floor-aware layers), Oriented Imagery Viewer, the four imagery widgets, Suitability Modeler, 3D Toolbox, Fly
-      Controller and Building Explorer (an imagery or 3D capability this server does not serve). Each stays a box
-      that names it, and becomes a decision of its own if the capability ever exists.
+    - The widgets of INFERRED (zz) that need what only Esri has: Business Analyst (Esri's demographic data), Document
+      Explorer, Document Viewer and Link Explorer (Autodesk Construction Cloud), QuickCapture (Esri's field app), Floor
+      Filter (ArcGIS Indoors' floor-aware layers) and Oriented Imagery Viewer (an oriented imagery layer, which this
+      server does not serve). Each stays a box that names it.
+      ~~the four imagery widgets, Suitability Modeler, 3D Toolbox, Fly Controller and Building Explorer (an imagery or
+      3D capability this server does not serve)~~ *(withdrawn 2026-12-24, evening: the premise was false — see below)*.
     - Print's *layout items and reports*, its *datum transformation* and its *north arrow*: they are parts of Esri's
       print service and layouts; this server's print service has its own layouts, which have no north arrow to turn
       off and take no transformation.
-    - *Elevation* in Coordinates and anything that needs a 3D web scene: ArcGIS shows them on a scene only, and Studio
-      draws none.
+    - ~~*Elevation* in Coordinates and anything that needs a 3D web scene: ArcGIS shows them on a scene only, and Studio
+      draws none.~~ *(Withdrawn 2026-12-24, evening — see below.)*
     - Directions' *saving the route*, which writes a Route Layer item that nothing here opens, and *travel modes*
       beyond time and distance, which this server's route service, with one network, does not publish.
     - Add Data's export to *shapefile* and *file geodatabase*: each needs a writer of Esri's formats, in the browser
@@ -2359,6 +2360,20 @@ read in §4, and grows as each widget is built.
       offering them would be inventing looks under Esri's names; a card's written look is drawn.
     - A *fixed* controller panel's *nine points*: no controller in the corpus carries one, so there is nothing to place
       it by.
+
+    **Withdrawn the same evening: 3D and imagery were never out of reach.** The owner asked *"bizde 3B yok mu?"* — and
+    the answer is that we do. Studio has drawn scenes since November: `scene.html` with the Maps SDK
+    ([ADR-253](ADR-253-openlayers-draws-2d-and-the-maps-sdk-draws-scenes.md)), web scenes, scene layer packages and
+    generated I3S, building scene layers, 3D Tiles, elevation surfaces and editing in the scene
+    ([ADR-269](ADR-269-scenes-web-scenes-scene-packages-and-generated-i3s.md) to
+    [ADR-282](ADR-282-3d-models-are-converted-by-assimp-in-its-own-process.md)); image services, mosaics as catalogs
+    and raster function chains likewise ([ADR-043](ADR-043-imageserver-and-the-raster-face.md),
+    [ADR-152](ADR-152-a-mosaic-is-a-catalog.md), [ADR-325](ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md)).
+    The list above was written without looking, and INFERRED (ooooooo) was confirmed on that false premise; the
+    confirmation stands for what is left in the list and not for what is withdrawn. What is true is narrower: the
+    experience runtime's Map widget draws no web scene yet. That, elevation on a scene, and the 3D and imagery
+    widgets (Fly Controller, 3D Toolbox, Building Explorer, the four imagery widgets, Suitability Modeler) are back in
+    scope, each built or decided on its own from what the server serves.
 
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons

@@ -2064,7 +2064,7 @@
    * projected by this server's GeometryServer once the pointer rests — in its display units, decimals, separators and
    * order; a point placed on the map by a click (or Enter on the map, for its centre) is held until the reader lets it
    * go; and Copy puts what is shown on the clipboard. Elevation is not shown: ArcGIS shows it on a web scene only, and
-   * Studio draws none.
+   * the experience runtime draws no scene yet.
    */
   async function drawCoordinates(w, mapId, host) {
     const ctx = await Dash.state.maps.get(mapId);
