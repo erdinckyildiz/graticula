@@ -1149,6 +1149,17 @@
   /* Round where they are 44 pixels, which is a narrow window too (ux 25, C25-3). */
   @media (pointer: coarse), (max-width: 599px) { .xbController > button { border-radius: 22px; } }
   .xbCtlMoreList svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  /* A controller's own size, shape and open dot (ADR-361 §5.35 step 67); 44 pixels on touch stays, after these. */
+  .xbController > button[data-opens] { min-width: var(--xb-ctl-size, 36px); min-height: var(--xb-ctl-size, 36px); justify-content: center; position: relative; }
+  .xbController > button[data-opens] > :is(svg, .xbNavIcon, .xbCtlPic) { width: var(--xb-ctl-icon, 20px); height: var(--xb-ctl-icon, 20px); }
+  .xbCtlPic { object-fit: contain; flex: none; }
+  .xbCtlMoreList .xbCtlPic, .xbCtlMoreList .xbNavIcon { width: 20px; height: 20px; }
+  .xbController.shape-rectangle > button[data-opens] { border-radius: 4px; }
+  .xbController.shape-square > button[data-opens] { border-radius: 0; }
+  .xbController.shape-circle > button[data-opens] { border-radius: calc(var(--xb-ctl-size, 36px) / 2); }
+  .xbController.dots > button[data-opens][aria-expanded="true"]::after { content: ""; position: absolute; inset-block-end: 2px; inset-inline-start: 50%;
+    translate: -50% 0; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  @media (pointer: coarse), (max-width: 599px) { .xbController > button[data-opens] { min-width: max(44px, var(--xb-ctl-size, 36px)); min-height: max(44px, var(--xb-ctl-size, 36px)); } }
   /* A floating panel's corner: physical, as the panel grows from its left and top edges in either reading direction. */
   .xbCtlGrip { position: absolute; inset-inline-end: 0; bottom: 0; z-index: 6; width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
     border: 0; border-radius: 4px 0 6px 0; background: var(--light); color: var(--dark-600); cursor: nwse-resize; touch-action: none; }
@@ -1156,6 +1167,16 @@
   .xbCtlGrip:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   @media (forced-colors: active) { .xbCtlMoreList { border-color: CanvasText; } .xbCtlGrip { color: ButtonText; } }
   dialog.xbCtlPanel.sheet .xbCtlGrip { display: none; }
+  /* A floating panel's move button, at the start of its head (ADR-361 §5.35 step 67); its head drags it too. */
+  .xbCtlMove { position: absolute; inset-block-start: 4px; inset-inline-start: 4px; z-index: 6; width: 32px; height: 32px; padding: 0; display: grid; place-items: center;
+    border: 0; border-radius: 4px; background: none; color: var(--dark-600); cursor: move; touch-action: none; }
+  .xbCtlMove:hover { color: var(--dark-800); background: var(--light-300); }
+  .xbCtlMove:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  dialog.xbCtlPanel.moves:not(.sheet) .xbCtlHead { padding-inline-start: 40px; cursor: move; touch-action: none; user-select: none; }
+  dialog.xbCtlPanel.sheet .xbCtlMove { display: none; }
+  .xbCtlMoves { margin-block: 4px; }
+  @media (pointer: coarse) { .xbCtlMove { width: 44px; height: 44px; inset-block-start: 0; inset-inline-start: 0; } dialog.xbCtlPanel.moves:not(.sheet) .xbCtlHead { padding-inline-start: 48px; } }
+  @media (forced-colors: active) { .xbCtlMove { color: ButtonText; } }
   .xbCtlHeld { min-height: 160px; }
   .xbCtlList { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .xbCtlList > li > .xbWidget { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px;

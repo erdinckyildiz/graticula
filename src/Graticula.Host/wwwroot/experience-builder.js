@@ -2435,7 +2435,21 @@
         + `<label class="xbCheck"><input id="xbSetCtlOne" type="checkbox"${be.onlyOpenOne !== false ? " checked" : ""}> ${h(t("One widget open at a time"))}</label>`
         + (be.onlyOpenOne === false ? field("xbSetCtlSide", "When several are open", `<select id="xbSetCtlSide">${options([["STACK", t("Over each other")], ["SIDEBYSIDE", t("Side by side")]], be.displayType === "SIDEBYSIDE" ? "SIDEBYSIDE" : "STACK")}</select>`) : "")
         + (be.arrangement !== "fixed" ? `<p class="xbHint">${h(t("A reader can make an open widget larger or smaller by its corner, or with the arrow keys."))}</p>` : "")
-        + `<label class="xbCheck"><input id="xbSetCtlLabels" type="checkbox"${c.appearance && c.appearance.card && c.appearance.card.showLabel ? " checked" : ""}> ${h(t("Names beside the icons"))}</label>`;
+        + `<label class="xbCheck"><input id="xbSetCtlLabels" type="checkbox"${c.appearance && c.appearance.card && c.appearance.card.showLabel ? " checked" : ""}> ${h(t("Names beside the icons"))}</label>`
+        + (() => {
+          // Its buttons' size, shape, space and marks (§5.35 step 67), where Portal writes them (`appearance.card`).
+          const ap = isObject(c.appearance) ? c.appearance : {};
+          const card = isObject(ap.card) ? ap.card : {};
+          const av = isObject(card.avatar) ? card.avatar : {};
+          const size = ["sm", "lg"].includes(av.size) ? av.size : av.size === "custom" ? "custom" : "default";
+          const sizes = [["sm", t("Small")], ["default", t("Medium")], ["lg", t("Large")]];
+          if (size === "custom") sizes.push(["custom", t("Its own ({0} pixels)", String(X.controllerLook(ap).size))]);
+          return field("xbSetCtlSize", "Button size", `<select id="xbSetCtlSize">${options(sizes, size)}</select>`)
+            + field("xbSetCtlShape", "Button shape", `<select id="xbSetCtlShape">${options([["circle", t("Round")], ["rectangle", t("Rounded")], ["square", t("Square")]], ["rectangle", "square"].includes(av.shape) ? av.shape : "circle")}</select>`)
+            + field("xbSetCtlSpace", "Space between buttons, in pixels", `<input id="xbSetCtlSpace" type="number" min="0" max="48" step="1" value="${h(String(Number(ap.space) || 0))}">`)
+            + `<label class="xbCheck"><input id="xbSetCtlDot" type="checkbox"${card.showIndicator === true ? " checked" : ""}> ${h(t("A dot on an open widget's button"))}</label>`
+            + (card.showLabel ? "" : `<label class="xbCheck"><input id="xbSetCtlTip" type="checkbox"${card.showTooltip !== false ? " checked" : ""}> ${h(t("Each name shown when its button is pointed at"))}</label>`);
+        })();
     } else if (kind === "common/share") {
       const items = new Set(X.shareItems(w));
       const names = { sharelink: "Copy link", email: "Email", qrcode: "QR code", embed: "Embed code", facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", pinterest: "Pinterest" };
@@ -3264,6 +3278,16 @@
       on("xbSetCtlOver", "change", el => { if (el.value) be().overflownStyle = el.value; else delete be().overflownStyle; });
       on("xbSetCtlSide", "change", el => { be().displayType = el.value; });
       wireCtlOrder(w);
+      const ctlCard = () => {
+        c.appearance = isObject(c.appearance) ? c.appearance : {};
+        return (c.appearance.card = isObject(c.appearance.card) ? c.appearance.card : {});
+      };
+      const ctlAvatar = () => (ctlCard().avatar = isObject(ctlCard().avatar) ? ctlCard().avatar : { type: "primary", size: "default", shape: "circle" });
+      on("xbSetCtlSize", "change", el => { if (el.value !== "custom") ctlAvatar().size = el.value; });
+      on("xbSetCtlShape", "change", el => { ctlAvatar().shape = el.value; });
+      on("xbSetCtlSpace", "change", el => { const n = Math.round(Number(el.value)); c.appearance = isObject(c.appearance) ? c.appearance : {}; c.appearance.space = Number.isFinite(n) ? Math.max(0, Math.min(48, n)) : 0; });
+      on("xbSetCtlDot", "change", el => { ctlCard().showIndicator = el.checked; });
+      on("xbSetCtlTip", "change", el => { ctlCard().showTooltip = el.checked; });
       on("xbSetCtlLabels", "change", el => {
         c.appearance = isObject(c.appearance) ? c.appearance : {};
         c.appearance.card = { ...(isObject(c.appearance.card) ? c.appearance.card : {}), showLabel: el.checked };

@@ -5094,6 +5094,57 @@
     return { svg, css };
   }
 
+  /**
+   * A Widget Controller's own look (§5.35 step 67): the space between its buttons (`appearance.space`), their size and
+   * shape (`card.avatar`: `sm`, `default`, `lg` or a `custom` button and icon size; `circle`, `rectangle`, `square`),
+   * whether an open widget's button carries a dot (`showIndicator`) and a name when pointed at (`showTooltip`), and,
+   * where `advanced` is on, each state's fill, text and icon colour, bold, border and shadow (`card.variant`) in the
+   * shape `navVariant` gives, so the same scoped rule draws it.
+   */
+  function controllerLook(appearance) {
+    const a = isObject(appearance) ? appearance : {};
+    const card = isObject(a.card) ? a.card : {};
+    const av = isObject(card.avatar) ? card.avatar : {};
+    const num = (v, lo, hi) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(lo, Math.min(hi, Number(v))) : null);
+    const sized = { sm: [32, 16], default: [36, 20], lg: [48, 24] };
+    let [size, icon] = sized[av.size] || sized.default;
+    if (av.size === "custom") { size = num(av.buttonSize, 24, 96) || size; icon = num(av.iconSize, 12, 64) || icon; icon = Math.min(icon, size); }
+    const out = {
+      space: num(a.space, 0, 48) || 0,
+      size, icon,
+      shape: ["circle", "rectangle", "square"].includes(av.shape) ? av.shape : "circle",
+      indicator: card.showIndicator === true,
+      tooltip: card.showTooltip !== false,
+      variant: navVariant(false),
+    };
+    if (a.advanced !== true || !isObject(card.variant)) return out;
+    const ink = c => {
+      const s = String(c === undefined || c === null ? "" : c).trim();
+      return /^var\(--[a-z0-9-]+\)$/i.test(s) || /^#[0-9a-f]{3,8}$/i.test(s) || /^(rgb|hsl)a?\([\d\s.,%/]+\)$/i.test(s) ? s : "";
+    };
+    const px = v => (/^-?\d{1,3}(\.\d+)?px$/.test(String(v || "").trim()) ? String(v).trim() : "");
+    const item = {};
+    const v = card.variant;
+    for (const k of ["default", "hover", "active", "disabled"]) {
+      const o = isObject(v[k]) ? v[k] : null;
+      if (!o) continue;
+      item[k] = { color: o.color, bg: o.bg, bold: o.bold, border: o.border, icon: undefined };
+    }
+    const nv = navVariant(true, { item });
+    for (const k of ["default", "hover", "active"]) {
+      const o = isObject(v[k]) ? v[k] : null;
+      if (!o) continue;
+      nv.icon[k] = ink(o.iconColor) ? `color:${ink(o.iconColor)}` : "";
+      const sh = isObject(o.boxShadow) ? o.boxShadow : null;
+      if (sh && ink(sh.color)) {
+        const parts = [px(sh.offsetX) || "0px", px(sh.offsetY) || "0px", px(sh.blur) || "0px", px(sh.spread) || "0px", ink(sh.color)];
+        nv.item[k] = [nv.item[k], `box-shadow:${parts.join(" ")}`].filter(Boolean).join(";");
+      }
+    }
+    out.variant = nv;
+    return out;
+  }
+
   function navVariant(advanced, variant, paper) {
     const out = { item: { default: "", hover: "", active: "", disabled: "" }, icon: { default: "", hover: "", active: "" }, list: "", root: "", paper: "" };
     if (advanced !== true) return out;
@@ -5852,7 +5903,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, cardLook, cardTransition, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareDesign, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     CONVERSION_DEFAULT_LABELS, DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,

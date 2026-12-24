@@ -2330,3 +2330,20 @@ test("a Share widget's own design (§5.35 step 66)", () => {
   assert.deepEqual([pop.tooltip, pop.popupIcon.css], ["Share Site", "inline-size:24px;block-size:24px;color:#585858"]);
   assert.equal(X.shareDesign({}).size, "default");
 });
+
+test("a Widget Controller's own look (§5.35 step 67)", () => {
+  const plain = X.controllerLook({ space: 0, advanced: false, card: { showLabel: false, avatar: { type: "primary", size: "default", shape: "circle" } } });
+  assert.deepEqual([plain.space, plain.size, plain.icon, plain.shape, plain.indicator, plain.tooltip, plain.variant.item.default], [0, 36, 20, "circle", false, true, ""]);
+  const lg = X.controllerLook({ space: 10, card: { avatar: { size: "lg", shape: "rectangle" }, showIndicator: true, showTooltip: false } });
+  assert.deepEqual([lg.space, lg.size, lg.icon, lg.shape, lg.indicator, lg.tooltip], [10, 48, 24, "rectangle", true, false]);
+  const own = X.controllerLook({ card: { avatar: { size: "custom", buttonSize: 30, iconSize: 40 } } });
+  assert.deepEqual([own.size, own.icon], [30, 30], "an icon no larger than its button");
+  assert.deepEqual([X.controllerLook({ card: { avatar: { size: "custom", buttonSize: null } } }).size, X.controllerLook({ card: { avatar: { size: "custom", buttonSize: 4 } } }).size], [36, 24]);
+  const v = X.controllerLook({ advanced: true, card: { variant: {
+    default: { bg: "#ffffff", color: "#080808", iconColor: "#000000", bold: true, border: { color: "#076fe5", width: "1px" }, boxShadow: { offsetX: "1px", offsetY: "1px", blur: "2px", spread: "0px", color: "#000000" } },
+    active: { bg: "#005eca", color: "#ffffff", iconColor: "#ffffff" }, hover: { bg: "var(--primary-600)", iconColor: "red;x" } } } }).variant;
+  assert.equal(v.item.default, "color:#080808;background:#ffffff;font-weight:700;border:1px solid #076fe5;box-shadow:1px 1px 2px 0px #000000");
+  assert.deepEqual([v.item.active, v.icon.active, v.item.hover, v.icon.hover], ["color:#ffffff;background:#005eca", "color:#ffffff", "background:var(--primary-600)", ""]);
+  assert.equal(X.controllerLook({ advanced: false, card: { variant: { default: { bg: "#000" } } } }).variant.item.default, "", "its variant only where advanced is on");
+  assert.equal(X.controllerLook(null).size, 36);
+});

@@ -2087,6 +2087,20 @@ read in §4, and grows as each widget is built.
     2.85:1, below the 3:1 a control's graphic needs, and a black one at 7.37:1; what icon colour Portal draws there was
     not watched. An author who chose white still gets white.
 
+    **Step 67, built 2026-12-24 — a Widget Controller's own look, and a panel the reader moves.** All 13,178
+    controllers in the corpus carry an `appearance`, and only `showLabel` was read. Now the buttons stand
+    `appearance.space` apart (1,159 set one) and take the size `card.avatar.size` names — `sm`, `default`, `lg`, or
+    the `custom` button and icon sizes of 544 — and its shape (`circle` 7,246, `rectangle` 5,925, `square` 7). An open
+    widget's button carries a dot where `showIndicator` (1,106), and a hidden name is the button's title unless
+    `showTooltip` is false (912). Where `advanced` is on (8,152), `card.variant` gives each state its fill, text and
+    icon colour, bold, border and shadow, through the same rule a menu's variant is drawn by (step 65). A widget's own
+    icon — an SVG, or a picture uploaded with the experience — is its button's, before the one drawn for its kind. A
+    floating panel is moved by dragging its head or its move button; a floating panel that only resized kept
+    whatever it opened over in the way. The move button's arrow keys move it twenty pixels a press and say where it is, and pressed, it offers
+    buttons that move it a step at a time and one that puts it back beside its button (WCAG 2.5.7). The panel stays on
+    the screen. A fixed panel is not moved. The builder sets the size, shape, space, dot and tooltips. Check
+    `exb_ctl67_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -2104,8 +2118,9 @@ read in §4, and grows as each widget is built.
     time — whether they open over each other or side by side. **INFERRED (mmmmm):** a `fixed` controller (3,277)
     opens its panels beside their buttons as a floating one does, but without the corner to resize them: Esri's
     documentation places a fixed panel at one of nine points of the canvas with offsets, and no controller in the
-    corpus carries such a point, so there is nothing to place it by. **Not done:** a panel the reader moves, a fixed
-    panel's nine points, the controller's *expand* and *collapse*, and `appearance.space`.
+    corpus carries such a point, so there is nothing to place it by. **Not done:** ~~a panel the reader moves~~ *(built
+    2026-12-24, step 67)*, a fixed panel's nine points, the controller's *expand* and *collapse*, ~~and
+    `appearance.space`~~ *(built 2026-12-24, step 67)*.
 
     **Step 45, built 2026-12-23 — scrolling pages, splits the reader moves, an accordion's look.** The corpus has
     7,691 `FLOW` layouts, the layout of its 4,493 `AUTO_SCROLL` pages, which were drawn as a plain stack. A FLOW page

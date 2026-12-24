@@ -10606,8 +10606,13 @@
     const c = isObj(w.config) ? w.config : {};
     const be = isObj(c.behavior) ? c.behavior : {};
     const showLabel = isObj(c.appearance) && isObj(c.appearance.card) && c.appearance.card.showLabel === true;
+    const look = X.controllerLook(c.appearance);
     const bar = document.createElement("div");
-    bar.className = `xbController ${be.vertical ? "down" : "across"}`;
+    bar.className = ["xbController", be.vertical ? "down" : "across", `shape-${look.shape}`, look.indicator ? "dots" : ""].join(" ").trim();
+    // Its own space, button size and icon size (§5.35 step 67).
+    bar.style.gap = `${Math.max(4, look.space)}px`;
+    bar.style.setProperty("--xb-ctl-size", `${look.size}px`);
+    bar.style.setProperty("--xb-ctl-icon", `${look.icon}px`);
     // Where its buttons sit when it is longer than they are (ADR-361 §5.35 step 44): `start`, `center` or `end`.
     bar.style.justifyContent = { center: "center", end: "flex-end" }[be.alignment] || "flex-start";
     bar.setAttribute("role", "group");
@@ -10645,8 +10650,13 @@
       body.className = "xbCtlBody";
       body.appendChild(drawWidget(id));
       panel.append(head, close, body);
-      // A floating panel the reader makes larger or smaller (step 44), by its corner or by the keyboard (WCAG 2.5.7).
-      if (be.arrangement !== "fixed") panel.appendChild(panelGrip(panel, name));
+      // A floating panel the reader makes larger or smaller (step 44), by its corner or by the keyboard (WCAG 2.5.7),
+      // and moves (step 67), by its head, its move button or the keyboard.
+      if (be.arrangement !== "fixed") {
+        panel.appendChild(panelGrip(panel, name));
+        panel.insertBefore(panelMover(panel, name, head, () => placePanel(panel, btn, bar, wanted, !!be.vertical)), head);
+        panel.classList.add("moves");
+      }
       panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); closeOne(id, true); } });
       // Tab from its last control goes on to what follows its button, as if the panel were beside it (third ux review).
       panel.addEventListener("keydown", e => {
@@ -10683,13 +10693,21 @@
       b.setAttribute("aria-expanded", "false");
       b.setAttribute("aria-controls", `xbCtl-${w.id}-${id}`);
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf(X.kindOf(x.uri))}</svg><span${showLabel ? "" : ' class="xbSr"'} translate="no">${h(name)}</span>`;
-      if (!showLabel) b.title = name;
+      // The widget's own icon where it has one (§5.35 step 67): an SVG as a mask in the text's colour, an uploaded
+      // picture as it is; else the one this page draws for its kind.
+      const own = isObj(x.icon) ? x.icon : null;
+      const ownSvg = X.svgIcon(own);
+      const ownPic = own && !ownSvg.svg && typeof own.svg === "string" && /^\$\{appResourceUrl\}\//.test(own.svg) ? X.resourceUrl(own.svg, state.item && state.item.id) : "";
+      if (ownSvg.svg) b.firstElementChild.replaceWith(iconMark(ownSvg.svg, ""));
+      else if (ownPic) { const img = document.createElement("img"); img.className = "xbCtlPic"; img.alt = ""; img.src = ownPic; b.firstElementChild.replaceWith(img); }
+      if (!showLabel && look.tooltip) b.title = name;
       b.addEventListener("click", () => {
         if (state.designing) return;
         if (open.has(id)) closeOne(id, true); else openOne(id, b, true);
       });
       bar.appendChild(b);
     }
+    applyVariant(bar, look.variant, { items: "button[data-opens]", active: 'button[data-opens][aria-expanded="true"]', icons: ":is(svg, .xbNavIcon)" });
     frame.appendChild(bar);
     // A button taking the focus is scrolled into the part of the bar the arrows do not cover (ux round 23, C3).
     bar.addEventListener("focusin", e => { if (e.target.dataset && e.target.dataset.opens) e.target.scrollIntoView({ block: "nearest", inline: "nearest" }); });
@@ -10794,6 +10812,94 @@
       const body = panel.querySelector(".xbCtlBody");
       const short = lr.bottom + parseFloat(getComputedStyle(bar).marginBlockEnd || "0") - pr.bottom + Math.max(0, 48 - (body ? body.clientHeight : 48));
       if (short > 0) set(pr.width, pr.height + short);
+      bar.addEventListener("keydown", e => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        bar.remove();
+        g.setAttribute("aria-expanded", "false");
+        g.focus();
+      });
+      bar.querySelector("button").focus();
+    });
+    return g;
+  }
+
+  /**
+   * A floating panel's move button (§5.35 step 67), as Esri's documentation has a floating panel moved: dragged, by it
+   * or by the panel's head, it moves the panel; with the focus on it, the arrow keys do, twenty pixels at a time, and
+   * it says where the panel is. Pressed, it opens buttons that do the same one press at a time and one that puts the
+   * panel back beside its button (WCAG 2.5.7). The panel stays on the screen. Its sides are the screen's.
+   */
+  function panelMover(panel, name, head, home) {
+    const g = document.createElement("button");
+    g.type = "button";
+    g.className = "xbCtlMove";
+    g.setAttribute("aria-label", t("Move “{0}”", name));
+    g.setAttribute("aria-describedby", `${panel.id}-move`);
+    g.setAttribute("aria-expanded", "false");
+    g.setAttribute("aria-controls", `${panel.id}-moves`);
+    g.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14M8 1 6 3M8 1l2 2M8 15l-2-2M8 15l2-2M1 8l2-2M1 8l2 2M15 8l-2-2M15 8l-2 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+      + `<span class="xbSr" id="${h(panel.id)}-move">${h(t("Arrow keys move it."))}</span>`;
+    const put = (x, y, dx, dy) => {
+      const r = panel.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, edge = 8;
+      const left = Math.round(Math.max(edge, Math.min(x, vw - r.width - edge)));
+      const top = Math.round(Math.max(edge, Math.min(y, vh - r.height - edge)));
+      // Physical sides only: in Arabic the inline end is the left, and setting it would undo the left set here.
+      Object.assign(panel.style, { insetInlineEnd: "", insetBlockEnd: "" });
+      Object.assign(panel.style, { left: `${left}px`, top: `${top}px`, right: "auto", bottom: "auto", height: `${r.height}px`, maxHeight: "none" });
+      const stuck = dx !== undefined && ((dx < 0 && left <= edge) || (dx > 0 && left >= vw - r.width - edge) || (dy < 0 && top <= edge) || (dy > 0 && top >= vh - r.height - edge));
+      return [left, top, stuck];
+    };
+    const say = ([left, top, stuck]) => heard(t(stuck ? "{0} pixels from the left and {1} from the top, as far as it goes." : "{0} pixels from the left and {1} from the top.", left, top));
+    const by = (dx, dy) => { const r = panel.getBoundingClientRect(); say(put(r.left + dx, r.top + dy, dx, dy)); };
+    g.addEventListener("keydown", e => {
+      const step = { ArrowRight: [20, 0], ArrowLeft: [-20, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      by(...step);
+    });
+    let dragged = false;
+    const drag = (el, e) => {
+      if (e.button !== 0 || (el === head && e.target !== head)) return;
+      e.preventDefault();
+      dragged = false;
+      const r0 = panel.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+      el.setPointerCapture(e.pointerId);
+      const move = ev => {
+        if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 3) dragged = true;
+        if (dragged) put(r0.left + ev.clientX - x0, r0.top + ev.clientY - y0);
+      };
+      const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+    };
+    g.addEventListener("pointerdown", e => drag(g, e));
+    head.addEventListener("pointerdown", e => drag(head, e));
+    g.addEventListener("click", () => {
+      if (dragged) { dragged = false; return; }
+      const shown = panel.querySelector(".xbCtlMoves");
+      if (shown) { shown.remove(); g.setAttribute("aria-expanded", "false"); return; }
+      const bar = document.createElement("div");
+      bar.className = "xbCtlSizes xbCtlMoves";
+      bar.id = `${panel.id}-moves`;
+      bar.setAttribute("role", "group");
+      bar.setAttribute("aria-label", t("Move “{0}”", name));
+      for (const [label, dx, dy] of [["Move left", -40, 0], ["Move right", 40, 0], ["Move up", 0, -40], ["Move down", 0, 40]]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = t(label);
+        b.addEventListener("click", () => by(dx, dy));
+        bar.appendChild(b);
+      }
+      const back = document.createElement("button");
+      back.type = "button";
+      back.textContent = t("Back beside its button");
+      back.addEventListener("click", () => { panel.style.height = ""; home(); const r = panel.getBoundingClientRect(); heard(t("{0} pixels from the left and {1} from the top.", Math.round(r.left), Math.round(r.top))); });
+      bar.appendChild(back);
+      head.after(bar);
+      g.setAttribute("aria-expanded", "true");
       bar.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
         e.preventDefault();
