@@ -2563,6 +2563,15 @@
           + field("xbSetNmUnit", "Distance unit", `<select id="xbSetNmUnit">${options(Object.keys(unitName).map(u => [u, t(unitName[u])]), o.unit)}</select>`)
           + `<label class="xbCheck"><input id="xbSetNmChange" type="checkbox"${o.changeDistance ? " checked" : ""}> ${h(t("The reader can change the distance"))}</label>`
           + `<label class="xbCheck"><input id="xbSetNmArea" type="checkbox"${o.area ? " checked" : ""}> ${h(t("Offer a search of the map's area"))}</label>`
+          // The ways to choose the location (`sketchTools`, `showInputAddress`) and the tool pressed on opening
+          // (`activeToolWhenWidgetOpens`), as Portal's builder writes them (§5.35 step 63).
+          + `<fieldset class="xbWhen" id="xbSetNmTools"><legend>${h(t("Ways to choose the location"))}</legend>`
+          + [["point", "showPoint", "A point on the map, or the reader's own location"], ["polyline", "showPolyline", "A line drawn on the map"], ["polygon", "showPolygon", "An area drawn on the map"]]
+            .map(([tool, key, label]) => `<label class="xbCheck"><input type="checkbox" data-nm-tool="${key}" value="${tool}"${o.tools.includes(tool) ? " checked" : ""}> ${h(t(label))}</label>`).join("")
+          + `<label class="xbCheck"><input id="xbSetNmAddr" type="checkbox" aria-describedby="xbSetNmAddrHint"${o.address ? " checked" : ""}> ${h(t("An address the reader types"))}</label>`
+          + `<p class="xbHint" id="xbSetNmAddrHint">${h(t("Found with the organization's geocoder; where it has none, the field is not shown."))}</p>`
+          + `<p class="xbFieldError" id="xbSetNmToolsErr" role="status"${o.tools.length || o.address || o.area ? " hidden" : ""}>${h(t("Readers have no way to choose a location."))}</p></fieldset>`
+          + field("xbSetNmOpen", "Chosen when the widget opens", `<select id="xbSetNmOpen">${options([["", t("None")], ...o.tools.map(x => [x, t({ point: "A point", polyline: "A line", polygon: "An area" }[x])])], o.opening)}</select>`)
           + field("xbSetNmNone", "When nothing is found", `<input id="xbSetNmNone" type="text" dir="auto" maxlength="200" value="${h(o.noResults)}" placeholder="${h(t("No results found."))}">`)
           + `<fieldset class="xbWhen" id="xbSetNmLayers"><legend>${h(t("Layers to search"))}</legend><p class="xbHint">${h(t(mapDs ? "Loading the layers…" : "Choose a map, and its web map, first."))}</p></fieldset>`;
       }
@@ -3037,6 +3046,28 @@
     on("xbSetNmPrompt", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), promptTextMessage: el.value.trim() }; });
     on("xbSetNmNone", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), noResultsFoundText: el.value.trim() }; });
     on("xbSetNmUnit", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.distanceUnits = el.value; });
+    // The ways to choose the location: a tool no longer offered is not the one pressed on opening, and a widget left
+    // with no way at all says so where it is set.
+    const nmToolsSaid = () => {
+      const n = nearOf();
+      const s = n ? n.ci.searchSettings : {};
+      const tools = [["point", s.sketchTools.showPoint !== false], ["polyline", s.sketchTools.showPolyline === true], ["polygon", s.sketchTools.showPolygon === true]].filter(([, x]) => x).map(([k]) => k);
+      if (s.activeToolWhenWidgetOpens && !tools.includes(s.activeToolWhenWidgetOpens)) s.activeToolWhenWidgetOpens = "";
+      const sel = $("xbSetNmOpen");
+      if (sel) sel.innerHTML = options([["", t("None")], ...tools.map(x => [x, t({ point: "A point", polyline: "A line", polygon: "An area" }[x])])], s.activeToolWhenWidgetOpens || "");
+      const err = $("xbSetNmToolsErr");
+      if (err) err.hidden = !!(tools.length || s.showInputAddress || s.searchByActiveMapArea);
+    };
+    for (const cb of document.querySelectorAll("[data-nm-tool]")) cb.addEventListener("change", () => {
+      before();
+      const n = nearOf();
+      if (n) n.ci.searchSettings.sketchTools = { ...n.ci.searchSettings.sketchTools, [cb.dataset.nmTool]: cb.checked };
+      nmToolsSaid();
+      changed("");
+    });
+    on("xbSetNmAddr", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.showInputAddress = el.checked; nmToolsSaid(); });
+    $("xbSetNmArea")?.addEventListener("change", () => nmToolsSaid());
+    on("xbSetNmOpen", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.activeToolWhenWidgetOpens = el.value; });
     if (kind === "arcgis/near-me") fillNearLayers(w, nearOf);
     const styleOf = () => (w.config.styleConfig = isObject(w.config.styleConfig) ? w.config.styleConfig : {});
     $("xbSetSwAt")?.addEventListener("change", e => {
@@ -4096,6 +4127,38 @@
       w.useDataSources = list().map(l => l.useDataSource).filter(u => !seen.has(u.dataSourceId) && seen.add(u.dataSourceId));
       changed("");
     };
+    // How a layer's results are listed (§5.35 step 63): by distance or by a field, grouped by a field and, under each
+    // group, by a second; the keys Portal's builder writes (`sortFeatures`, `groupFeatures`, `subGroupFeatures`).
+    const listRows = (l, i) => {
+      const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
+      const fields = (fieldsByUse.get(l.useDataSource.dataSourceId) || []).filter(f => f && f.name && !/Geometry|Blob|Raster|XML|OID|GlobalID/.test(String(f.type || "")));
+      const read = X.nearMeOptions({ config: { configInfo: { x: { analysisSettings: { layersInfo: [l] } } } } }, "x").layers[0] || {};
+      const fieldOpts = (none, chosen, skip) => `<option value="">${h(none)}</option>` + fields.filter(f => f.name !== skip)
+        .map(f => `<option value="${h(f.name)}"${f.name === chosen ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("");
+      const sort = read.sort, group = read.group, sub = group && group.sub;
+      const orders = [["ASC", t("Ascending")], ["DESC", t("Descending")]];
+      return `<div class="xbNmSum xbNmList" role="group" aria-labelledby="xbNmName${i} xbNmListHead${i}"><p class="xbHint" id="xbNmListHead${i}">${h(t("How the results are listed:"))}</p><div class="xbNmSumAdd">`
+        + `<label for="xbNmSort${i}">${h(t("Sorted by"))}</label><select id="xbNmSort${i}" data-nm-sort="${i}">${fieldOpts(t("Distance, nearest first"), sort ? sort.field : "")}</select>`
+        + (sort ? `<label for="xbNmSortOrder${i}">${h(t("Sort order"))}</label><select id="xbNmSortOrder${i}" data-nm-sort-order="${i}">${options(orders, sort.order)}</select>` : "")
+        + `<label for="xbNmGroup${i}">${h(t("Grouped by"))}</label><select id="xbNmGroup${i}" data-nm-group="${i}">${fieldOpts(t("Not grouped"), group ? group.field : "")}</select>`
+        + (group ? `<label for="xbNmGroupOrder${i}">${h(t("Groups listed"))}</label><select id="xbNmGroupOrder${i}" data-nm-group-order="${i}">${options([...orders, ["COUNT", t("Largest first")]], group.byCount ? "COUNT" : group.order)}</select>`
+          + `<label for="xbNmGroupNone${i}">${h(t("Records with no value are listed under"))}</label><input id="xbNmGroupNone${i}" type="text" dir="auto" maxlength="100" data-nm-group-none="${i}" value="${h(group.none)}" placeholder="${h(t("No value"))}">`
+          + `<label for="xbNmSub${i}">${h(t("Then grouped by"))}</label><select id="xbNmSub${i}" data-nm-sub="${i}">${fieldOpts(t("Not grouped further"), sub ? sub.field : "", group.field)}</select>` : "")
+        + (fields.length ? "" : `<p class="xbHint">${h(t("This layer's fields could not be read."))}</p>`)
+        + `</div></div>`;
+    };
+    // What names a result and the colour it is drawn in on the map (`displayField`, `highlightColorOnMap`; step 64).
+    const shownRows = (l, i) => {
+      const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
+      const fields = (fieldsByUse.get(l.useDataSource.dataSourceId) || []).filter(f => f && f.name && !/Geometry|Blob|Raster|XML|GlobalID/.test(String(f.type || "")));
+      const colour = typeof a.highlightColorOnMap === "string" && /^#[0-9a-f]{6}$/i.test(a.highlightColorOnMap) ? a.highlightColorOnMap : "#f507f5";
+      return `<div class="xbNmSum xbNmShown" role="group" aria-labelledby="xbNmName${i}"><div class="xbNmSumAdd">`
+        + (a.analysisType === "summary" ? "" : `<label for="xbNmDisp${i}">${h(t("Results are named by"))}</label><select id="xbNmDisp${i}" data-nm-disp="${i}"><option value="">${h(t("The layer's display field"))}</option>`
+          + fields.map(f => `<option value="${h(f.name)}"${f.name === a.displayField ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("") + `</select>`)
+        + `<label class="xbCheck"><input type="checkbox" data-nm-hl="${i}"${a.highlightResultsOnMap === false ? "" : " checked"}> ${h(t("Draw the results on the map"))}</label>`
+        + `<label for="xbNmColour${i}">${h(t("Their colour"))}</label><input id="xbNmColour${i}" type="color" data-nm-colour="${i}" value="${colour}"${a.highlightResultsOnMap === false ? " disabled" : ""}>`
+        + `</div></div>`;
+    };
     const render = focus => {
       const rows = list();
       box.innerHTML = `<legend>${h(t("Layers to search"))}</legend>`
@@ -4103,7 +4166,7 @@
           const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
           return `<li class="xbNmRow"><span class="xbNmName" id="xbNmName${i}" translate="no" dir="auto">${h(l.label || l.useDataSource.dataSourceId)}</span>
             <button type="button" class="xbNmRemove" data-nm-remove="${i}" aria-describedby="xbNmName${i}">${h(t("Remove"))}</button>
-            <select data-nm-kind="${i}" aria-labelledby="xbNmName${i} xbNmKindHint">${options(kinds, a.analysisType === "closest" || a.analysisType === "summary" ? a.analysisType : "proximity")}</select>${a.analysisType === "summary" ? summaryRows(l, i) : ""}</li>`;
+            <select data-nm-kind="${i}" aria-labelledby="xbNmName${i} xbNmKindHint">${options(kinds, a.analysisType === "closest" || a.analysisType === "summary" ? a.analysisType : "proximity")}</select>${shownRows(l, i)}${a.analysisType === "summary" ? summaryRows(l, i) : a.analysisType === "closest" ? "" : listRows(l, i)}</li>`;
         }).join("")}</ul><p class="xbHint" id="xbNmKindHint">${h(t("What each search answers."))}</p>`
           : `<p class="xbHint">${h(t("No layer is searched yet."))}</p>`)
         + (choices.length ? `<div class="xbField"><label for="xbNmAdd">${h(t("Add a layer"))}</label><select id="xbNmAdd">${options(choices.map(x => [`${x.dsId}-${x.layerId}`, x.label]), "")}</select>
@@ -4116,8 +4179,42 @@
         l.analysisInfo = { ...(isObject(l.analysisInfo) ? l.analysisInfo : {}), analysisType: sel.value };
         if (sel.value === "summary" && !Array.isArray(l.analysisInfo.summaryFields)) l.analysisInfo.summaryFields = [];
         store();
-        if (sel.value === "summary") loadFields(l).then(() => render(`[data-nm-kind="${sel.dataset.nmKind}"]`));
-        else if (box.querySelector(`[data-nm-sum-add="${sel.dataset.nmKind}"]`)) render(`[data-nm-kind="${sel.dataset.nmKind}"]`);
+        // The kind decides what follows it in the row: a summary's statistics, a list's order, or nothing.
+        loadFields(l).then(() => render(`[data-nm-kind="${sel.dataset.nmKind}"]`));
+      });
+      const infoOf = i => { const l = list()[Number(i)]; if (!l) return null; l.analysisInfo = isObject(l.analysisInfo) ? l.analysisInfo : {}; return l.analysisInfo; };
+      const listChange = (attr, fn, again) => { for (const el of box.querySelectorAll(`[data-${attr}]`)) el.addEventListener("change", () => {
+        const i = el.getAttribute(`data-${attr}`), a = infoOf(i);
+        if (!a) return;
+        snapshot(); fn(a, el.value.trim()); store();
+        if (again) render(`[data-${attr}="${i}"]`);
+      }); };
+      listChange("nm-disp", (a, v) => { a.displayField = v; });
+      listChange("nm-colour", (a, v) => { a.highlightColorOnMap = v; });
+      for (const cb of box.querySelectorAll("[data-nm-hl]")) cb.addEventListener("change", () => {
+        const a = infoOf(cb.dataset.nmHl);
+        if (!a) return;
+        snapshot(); a.highlightResultsOnMap = cb.checked; store();
+        const c = $(`xbNmColour${cb.dataset.nmHl}`);
+        if (c) c.disabled = !cb.checked;
+      });
+      listChange("nm-sort", (a, v) => {
+        a.sortFeaturesByDistance = !v;
+        a.sortFeatures = v ? { sortFeaturesByField: v, sortFeaturesOrder: (isObject(a.sortFeatures) && a.sortFeatures.sortFeaturesOrder) || "ASC" } : (isObject(a.sortFeatures) ? a.sortFeatures : {});
+      }, true);
+      listChange("nm-sort-order", (a, v) => { a.sortFeatures = { ...(isObject(a.sortFeatures) ? a.sortFeatures : {}), sortFeaturesOrder: v }; });
+      listChange("nm-group", (a, v) => {
+        a.groupFeaturesEnabled = !!v;
+        if (v) a.groupFeatures = { groupFeaturesOrder: "ASC", sortGroupsByCount: false, noValueGroupLabel: "", ...(isObject(a.groupFeatures) ? a.groupFeatures : {}), groupFeaturesByField: v };
+        if (!v || (isObject(a.subGroupFeatures) && a.subGroupFeatures.subGroupFeaturesByField === v)) a.subGroupFeaturesEnabled = false;
+      }, true);
+      listChange("nm-group-order", (a, v) => {
+        a.groupFeatures = { ...(isObject(a.groupFeatures) ? a.groupFeatures : {}), sortGroupsByCount: v === "COUNT", groupFeaturesOrder: v === "COUNT" ? ((a.groupFeatures || {}).groupFeaturesOrder || "ASC") : v };
+      });
+      listChange("nm-group-none", (a, v) => { a.groupFeatures = { ...(isObject(a.groupFeatures) ? a.groupFeatures : {}), noValueGroupLabel: v }; });
+      listChange("nm-sub", (a, v) => {
+        a.subGroupFeaturesEnabled = !!v;
+        if (v) a.subGroupFeatures = { subGroupFeaturesOrder: "ASC", sortSubGroupsByCount: false, noValueSubGroupLabel: "", ...(isObject(a.subGroupFeatures) ? a.subGroupFeatures : {}), subGroupFeaturesByField: v };
       });
       for (const b of box.querySelectorAll("[data-nm-sum-remove]")) b.addEventListener("click", () => {
         const [i, k] = b.dataset.nmSumRemove.split("-").map(Number);
@@ -4188,11 +4285,13 @@
           analysisInfo: { analysisType: "proximity", displayField: "", displayFeatureCount: true, expandOnOpen: false, includeApproxDistance: true,
             sortFeaturesByDistance: true, highlightResultsOnMap: true, highlightColorOnMap: "#f507f5" } });
         store();
-        render(`[data-nm-kind="${list().length - 1}"]`);
+        const added = list()[list().length - 1];
+        loadFields(added).then(() => render(`[data-nm-kind="${list().length - 1}"]`));
       });
       if (focus) box.querySelector(focus)?.focus();
     };
-    for (const l of list()) if (isObject(l.analysisInfo) && l.analysisInfo.analysisType === "summary") await loadFields(l);
+    // A summary's statistics and a list's order both choose among the layer's fields.
+    for (const l of list()) await loadFields(l);
     if ($("xbSetNmLayers") !== box) return;
     render();
   }

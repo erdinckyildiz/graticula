@@ -2278,3 +2278,15 @@ test("Coordinates: every system it lists, its units, decimals, separators and or
   assert.equal(X.coordinateLine({ ...geo, unit: "ddm", decimals: null }, [32.5, 39.99999999], "en"), "40° 0.000′ N, 32° 30.000′ E", "a minute that rounds to sixty carries");
   assert.deepEqual([X.utmOfWkid(32736), X.utmOfWkid(25835), X.utmOfWkid(2960), X.utmOfWkid(2193)], [{ zone: 36, south: true }, { zone: 35, south: false }, { zone: 19, south: false }, null]);
 });
+
+test("a Near Me's search-area symbol, sketch colour and text styles (§5.35 step 64)", () => {
+  assert.deepEqual(X.nearAreaStyle({ type: "esriSFS", color: { r: 220, g: 89, b: 0, a: 0.3 }, outline: { type: "esriSLS", color: { r: 220, g: 89, b: 0, a: 1 }, width: 1.5, style: "esriSLSDash" } }),
+    { fill: "rgba(220,89,0,0.3)", stroke: "rgba(220,89,0,1)", width: 2, dash: [6, 4] });
+  assert.equal(X.nearAreaStyle({ type: "esriSMS" }), null);
+  assert.equal(X.nearSketchColour("rgba(0,0,0,0)"), null, "a transparent sketch colour leaves the page's own");
+  assert.equal(X.nearSketchColour("#004ca3"), "#004ca3");
+  assert.equal(X.nearTextStyle({ fontFamily: "Avenir Next", fontSize: "12px", fontColor: "var(--black)" }), "", "the builder's defaults say nothing");
+  assert.equal(X.nearTextStyle({ fontBold: true, fontItalic: true, fontUnderline: true, fontSize: "16px", fontColor: "#c00" }), "font-weight:700;font-style:italic;text-decoration:underline;font-size:16px;color:#c00");
+  const o = X.nearMeOptions({ config: { generalSettings: { highlightColor: "#033960", promptTextMsgStyleSettings: { fontBold: true } } } });
+  assert.deepEqual([o.sketch, o.promptStyle, o.noneStyle, o.areaStyle], ["#033960", "font-weight:700", "", null]);
+});

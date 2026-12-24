@@ -377,11 +377,16 @@ read in §4, and grows as each widget is built.
     status counts each analysis by itself, since one feature can answer two. The builder sets the heading, the
     prompt, the text said when nothing is found, the distance and its unit, whether the reader may change it, whether
     the map's area can be searched, and the analyses — a row each, `proximity` or `closest`, added and removed one at
-    a time, so a layer searched twice keeps both. **Not done:** ~~an address typed in to search from~~, the reader's own
-    location, ~~a line or an area drawn as the location~~, the display field and highlight colour in the builder,
-    ~~grouping and sorting by a field~~, the feature's details or popup in the list, directions, exporting, saving the
-    features, the author's text styles, and `includeFeaturesOutsideMapArea`. *(The three struck were built on
-    2026-12-22 as §5.35 step 15.)*
+    a time, so a layer searched twice keeps both. **Not done:** ~~an address typed in to search from~~, ~~the reader's own
+    location~~, ~~a line or an area drawn as the location~~, ~~the display field and highlight colour in the builder~~,
+    ~~grouping and sorting by a field~~, ~~the feature's details or popup in the list, directions, exporting~~, ~~saving the
+    features~~, ~~the author's text styles~~, and `includeFeaturesOutsideMapArea`. *(The three struck first were built on
+    2026-12-22 as §5.35 step 15; the reader's location, the details, directions and exporting in step 33; saving the
+    features is step 50's Save to My content; the builder's display field and colour and the text styles in step 64.
+    `includeFeaturesOutsideMapArea` stays: true in 16 of the 1,411 searches of the survey of 2026-12-24, and Esri's
+    page for the widget, read the same day, names no setting it could be — its nearest, "Find results within search
+    area", is a different switch — so what it would leave out is not known, and a guess would drop results a reader
+    was owed.)*
 27. **Swipe.** *(Added 2026-12-17.)* **Swipe** (format §5.18) follows a map and draws the layers it names left of a
     divider only on the left, and those it names right of it only on the right; the others are drawn whole. Each is
     clipped as it is drawn — a canvas clip, or a scissor for a layer drawn with WebGL — so nothing is drawn twice. The
@@ -1472,8 +1477,37 @@ read in §4, and grows as each widget is built.
       of the field, with its count, in the field's order or largest first (`sortGroupsByCount`) *(INFERRED (jjjj))*;
       a record with no value is under the widget's `noValueGroupLabel`, or *No value*. A subgroup is a second heading
       level, read the same way.
-    **Not done:** ~~the `summary` analysis type (245)~~ *(step 22)*, the reader's own location, the builder's own settings for these
-    (it keeps what came), and the rest of the list above.
+    **Not done:** ~~the `summary` analysis type (245)~~ *(step 22)*, ~~the reader's own location~~ *(step 33)*, ~~the builder's own
+    settings for these (it keeps what came)~~ *(step 63)*, and the rest of the list above *(item 26, which says what is
+    left)*.
+
+    **Step 63, built 2026-12-24 — Near Me's own settings in the builder.** The ways to choose the location — a point
+    (with the map's centre and the reader's own location), a line, an area — are switches written as `sketchTools`;
+    the address as `showInputAddress`, with a note that it is shown only where the organisation has a geocoder; the
+    tool pressed on opening is chosen among those offered (`activeToolWhenWidgetOpens`), and one switched off stops
+    being it. A widget left with no way to choose a location at all says so under the switches. Each layer that
+    lists what it finds sets how: sorted by distance or by a field and its order (`sortFeaturesByDistance`,
+    `sortFeatures`), grouped by a field with the groups in its order or largest first and the heading for records
+    with no value (`groupFeatures`), and then by a second field (`subGroupFeatures`) that cannot be the first. A
+    layer's ids are not offered: a group per object id lists every record under its own heading. Check
+    `exb_nm63_check.py`, en, tr and ar.
+
+    **Step 64, built 2026-12-24 — Near Me draws and writes as its author set it.** The search area takes the widget's
+    `searchAreaSymbol` (1,060 of 1,212 widgets): its fill and border colours with their transparency, its border's
+    width and dashes. What the reader sets as the location — the point, the line or the area — is drawn in the
+    widget's `highlightColor` *(INFERRED (ccccccc))*, unless that colour is transparent, as in 73, where the page's own
+    is kept so the location can still be seen. The prompt and the no-results message take the author's bold, italic,
+    underline, strike, a size other than the builder's 12 px and a colour that is not the theme's own *(INFERRED
+    (ddddddd))*. The builder sets each layer's display field, whether its results are drawn on the map, and their
+    colour (`displayField`, `highlightResultsOnMap`, `highlightColorOnMap`).
+
+    INFERRED (ccccccc): the general `highlightColor` is Portal's *Sketch color*, which Esri's page for the widget says
+    colours "points, lines, and polygons drawn with the widget's sketch tools"; the page names no other general colour,
+    and a per-layer *highlight color* already colours the results.
+    INFERRED (ddddddd): the author's font family is not followed. Avenir Next, Esri's own face, is the face of both texts in 1,064 of
+    the 1,212 widgets — the builder's default, not a choice — and a face the reader's machine lacks would fall back to
+    one the page does not use. Sizes of 12 px, the builder's default, and the theme's colour variables are likewise
+    defaults, not choices.
     **INFERRED (jjjj):** groups sorted by count put the largest first, because a reader who asks for groups by count
     is asking where most of what was found is.
     **INFERRED (kkkk):** the address field is drawn only where the organisation has a geocoder on this server, as
@@ -2799,6 +2833,8 @@ is held at runtime on the server, and no migration.
   colour of records shown and one set per map, rows picked for an action, and records drawn over the map rather
   than added as a layer), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-23, all as written**
   (*"onayladım"*), in answer to the step 49 report, which listed each of the five by letter and what it decides.
+- INFERRED (ddddddd) (§5.35 step 64: Near Me's text styles without the font family and the builder's defaults).
+- INFERRED (ccccccc) (§5.35 step 64: Near Me's general highlightColor is the sketch colour).
 - INFERRED (bbbbbbb) (§5.35 step 61: saving the track is Save to My content and the item's own publishing).
 - INFERRED (aaaaaaa) (§5.35 step 60: Address offered among Coordinate Conversion's notations in the builder).
 - INFERRED (zzzzzz) (§5.35 step 59: the custom texts on one line under the title).

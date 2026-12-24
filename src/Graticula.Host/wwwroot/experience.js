@@ -4141,7 +4141,7 @@
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Near me"));
     wrap.innerHTML = (o.heading ? `<h3 class="xbNearHead"><bdi translate="no">${h(o.heading)}</bdi></h3>` : "")
-      + (o.prompt ? `<p class="xbHint" translate="no" dir="auto">${h(o.prompt)}</p>` : "")
+      + (o.prompt ? `<p class="xbHint" translate="no" dir="auto"${o.promptStyle ? ` style="${h(o.promptStyle)}"` : ""}>${h(o.prompt)}</p>` : "")
       + `<div class="xbNearWhere">${o.area ? `<button type="button" data-near="area">${h(t("Search this map area"))}</button>` : ""}
           ${o.tools.includes("point") ? `<button type="button" data-near="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>` : ""}
           ${o.tools.includes("polyline") ? `<button type="button" data-near="line" aria-pressed="false" aria-keyshortcuts="Enter Shift+Enter Escape">${h(t("Draw a line on the map"))}</button>` : ""}
@@ -4179,9 +4179,13 @@
       const colour = f.get("colour") || "#7a3ff2";
       if (f.get("leg")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 3, lineDash: [4, 6] }) });
       if (f.get("route")) return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 7 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 4 }) })];
-      if (f.get("area")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1565d8", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.06)" }) });
-      if (f.get("here")) return new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
-        stroke: new ol.style.Stroke({ color: "#1565d8", width: 3 }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.10)" }) });
+      // The author's search-area symbol and sketch colour where the widget has them (step 64).
+      const a = o.areaStyle;
+      if (f.get("area")) return a ? new ol.style.Style({ stroke: a.stroke && a.width ? new ol.style.Stroke({ color: a.stroke, width: a.width, lineDash: a.dash || undefined }) : undefined, fill: a.fill ? new ol.style.Fill({ color: a.fill }) : undefined })
+        : new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1565d8", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.06)" }) });
+      const sk = o.sketch || "#1565d8";
+      if (f.get("here")) return new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: sk }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
+        stroke: new ol.style.Stroke({ color: sk, width: 3 }), fill: new ol.style.Fill({ color: [...ol.color.asArray(sk).slice(0, 3), 0.1] }) });
       return new ol.style.Style({ image: new ol.style.Circle({ radius: 8, stroke: new ol.style.Stroke({ color: colour, width: 3 }) }), stroke: new ol.style.Stroke({ color: colour, width: 3 }) });
     } }));
     const distanceIn = () => {
@@ -4476,6 +4480,7 @@
           const p = document.createElement("p");
           p.className = "xbHint";
           p.textContent = t(o.noResults || "No results found.");
+          if (o.noneStyle) p.style.cssText = o.noneStyle;
           box.append(p);
         }
         results.append(box);

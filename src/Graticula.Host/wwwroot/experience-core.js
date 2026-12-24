@@ -3462,7 +3462,48 @@
       // An address typed to search from (`showInputAddress`, 1,468 of 1,827), answered by the organisation's geocoder.
       address: search.showInputAddress === true,
       noResults: typeof general.noResultsFoundText === "string" ? general.noResultsFoundText : "",
-      prompt: typeof general.promptTextMessage === "string" ? general.promptTextMessage : "" };
+      prompt: typeof general.promptTextMessage === "string" ? general.promptTextMessage : "",
+      // The search area's symbol (`searchAreaSymbol`, 1,060 of 1,212), the colour of what the reader draws as the
+      // location (`highlightColor`, Portal's *Sketch color*, all 1,212; INFERRED (ccccccc)), and the author's text
+      // styles for the prompt and the no-results message (§5.35 step 64).
+      areaStyle: nearAreaStyle(general.searchAreaSymbol), sketch: nearSketchColour(general.highlightColor),
+      promptStyle: nearTextStyle(general.promptTextMsgStyleSettings), noneStyle: nearTextStyle(general.noResultMsgStyleSettings) };
+  }
+
+  /** An esriSFS as a fill and a border: its colours with their alpha, its border's width and dashes. */
+  function nearAreaStyle(sym) {
+    if (!isObject(sym) || sym.type !== "esriSFS") return null;
+    const rgba = c => isObject(c) && [c.r, c.g, c.b].every(Number.isFinite)
+      ? `rgba(${c.r},${c.g},${c.b},${Number.isFinite(c.a) ? Math.max(0, Math.min(1, c.a)) : 1})`
+      : Array.isArray(c) && c.length >= 3 ? `rgba(${c[0]},${c[1]},${c[2]},${c.length > 3 ? Math.max(0, Math.min(1, c[3] / 255)) : 1})` : null;
+    const line = isObject(sym.outline) ? sym.outline : {};
+    const width = Number(line.width);
+    return { fill: rgba(sym.color), stroke: rgba(line.color), width: Number.isFinite(width) ? Math.max(0, Math.min(8, width * 4 / 3)) : 2,
+      dash: /Dash|Dot/.test(String(line.style || "")) ? [6, 4] : null };
+  }
+
+  /** The sketch colour, where it can be seen: a transparent one (73 widgets) leaves the page's own. */
+  function nearSketchColour(c) {
+    if (typeof c !== "string" || !/^#[0-9a-f]{3}([0-9a-f]{3})?$|^rgba?\(/i.test(c.trim())) return null;
+    const m = c.replace(/\s/g, "").match(/^rgba\([^,]+,[^,]+,[^,]+,([\d.]+)\)$/i);
+    return m && Number(m[1]) === 0 ? null : c.trim();
+  }
+
+  /**
+   * An author's text style, where it says something of its own: bold, italic, underline, strike, a size other than
+   * the builder's 12 px, a colour that is not the theme's. The face is the page's (INFERRED (ddddddd)).
+   */
+  function nearTextStyle(s) {
+    if (!isObject(s)) return "";
+    const css = [];
+    if (s.fontBold === true) css.push("font-weight:700");
+    if (s.fontItalic === true) css.push("font-style:italic");
+    const deco = [s.fontUnderline === true ? "underline" : "", s.fontStrike === true ? "line-through" : ""].filter(Boolean).join(" ");
+    if (deco) css.push(`text-decoration:${deco}`);
+    const size = /^(\d{1,2})px$/.exec(String(s.fontSize || ""));
+    if (size && size[1] !== "12" && Number(size[1]) >= 10 && Number(size[1]) <= 40) css.push(`font-size:${size[1]}px`);
+    if (typeof s.fontColor === "string" && /^#[0-9a-f]{3,8}$|^rgba?\([\d\s.,%]+\)$/i.test(s.fontColor.trim())) css.push(`color:${s.fontColor.trim()}`);
+    return css.join(";");
   }
 
   /** Two values of a field in order: numbers as numbers, the rest as text in the reader's collation; none last. */
@@ -5659,7 +5700,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
