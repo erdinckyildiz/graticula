@@ -7291,6 +7291,185 @@
    * or chosen on the map; a route solved by this organisation's route service (ADR-322), drawn on the map with its
    * length and time; and its steps, each going to its part of the route. Nothing is saved.
    */
+  /**
+   * A widget that works on a 3D scene (ADR-361 §5.35 step 84): `draw(view, wrap)` once the scene it follows is made.
+   * The map is the one it names — at the widget's level or, as some Fly Controllers write it, in its config — or the
+   * page's only scene when it names none. Over a web map it says it needs a scene.
+   */
+  function onScene(w, frame, kind, draw) {
+    const c = w.config || {};
+    const named = [w.useMapWidgetIds, c.useMapWidgetIds].find(l => Array.isArray(l) && l.length);
+    const scenesHere = Object.keys(state.model.widgets).filter(isScene);
+    const mapId = named ? named[0] : scenesHere.length === 1 ? scenesHere[0] : null;
+    if (!mapId || !state.model.widgets[mapId]) return box(frame, w, kind);
+    const wrap = document.createElement("div");
+    wrap.className = "xbPanel xbScenePart";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t(X.kindName(kind)));
+    frame.appendChild(wrap);
+    const note = text => { wrap.innerHTML = `<p class="dbToolNote">${h(text)}</p>`; };
+    if (!isScene(mapId)) { note(t("This widget works on a 3D scene, and the map it follows shows a web map.")); return frame; }
+    note(t("Waiting for the map…"));
+    whenScene(mapId).then(view => {
+      if (!view) { note(t("The map this widget follows is not drawn here.")); return; }
+      wrap.innerHTML = "";
+      return draw(view, wrap, note);
+    }).catch(e => note(t("Could not be drawn: {0}", (e && e.message) || "")));
+    return frame;
+  }
+
+  /**
+   * A 3D Toolbox (step 84): a button for each tool it enables, which opens the SDK's own widget for it under the row —
+   * Daylight, Shadow Cast, Line of Sight, Weather, Slice — with the settings the toolbox gives it. One tool is open at a
+   * time; pressing it again closes it.
+   */
+  DRAW["arcgis/3d-toolbox"] = (w, frame) => onScene(w, frame, "arcgis/3d-toolbox", (view, wrap, note) => {
+    const o = X.toolboxOptions(w);
+    if (!o.tools.length) { note(t("This toolbox has no tools turned on.")); return; }
+    const NAMES = { daylight: "Daylight", shadowcast: "Shadow cast", lineofsight: "Line of sight", weather: "Weather", slice: "Slice" };
+    const MODULES = { daylight: "esri/widgets/Daylight", shadowcast: "esri/widgets/ShadowCast", lineofsight: "esri/widgets/LineOfSight", weather: "esri/widgets/Weather", slice: "esri/widgets/Slice" };
+    wrap.innerHTML = `<div class="xbTools3d${o.vertical ? " vertical" : ""}${o.icons ? " icons" : ""}" role="toolbar" aria-label="${h(t("3D tools"))}" aria-orientation="${o.vertical ? "vertical" : "horizontal"}">${o.tools.map(tool =>
+      `<button type="button" aria-pressed="false" data-tool3d="${tool.id}">${h(t(NAMES[tool.id]))}</button>`).join("")}</div><div class="xbTool3dPane"></div>`;
+    const pane = wrap.querySelector(".xbTool3dPane");
+    let open = null;
+    const set = (target, values) => { for (const [k, v] of Object.entries(values)) { try { target[k] = v; } catch { /* a setting this SDK does not have */ } } };
+    const show = async id => {
+      if (open) { try { open.destroy(); } catch { /* already gone */ } open = null; }
+      pane.innerHTML = "";
+      for (const b of wrap.querySelectorAll("[data-tool3d]")) b.setAttribute("aria-pressed", String(b.dataset.tool3d === id));
+      if (!id) return;
+      const tool = o.tools.find(x => x.id === id);
+      const [Widget] = await sceneRequire([MODULES[id]]);
+      const el = document.createElement("div");
+      pane.append(el);
+      const widget = open = new Widget({ view, container: el });
+      if (id === "daylight") set(widget, { playSpeedMultiplier: tool.speed, dateOrSeason: tool.season ? "season" : "date",
+        visibleElements: { playButtons: tool.playButtons, datePicker: tool.datePicker, timezone: tool.timezone, shadowsToggle: tool.shadows, sunLightingToggle: true } });
+      if (id === "shadowcast") { set(widget, { visibleElements: { datePicker: tool.datePicker, timezone: tool.timezone } }); set(widget.viewModel, { visualizationType: tool.visualization }); }
+      if (id === "slice") set(widget, { tiltEnabled: tool.tilt, excludeGroundSurface: !tool.ground });
+      if (id === "weather") set(view.environment, { weather: { type: tool.weather } });
+    };
+    for (const b of wrap.querySelectorAll("[data-tool3d]")) b.addEventListener("click", () => {
+      show(b.getAttribute("aria-pressed") === "true" ? null : b.dataset.tool3d).catch(e => { pane.textContent = t("Could not be drawn: {0}", (e && e.message) || ""); });
+    });
+    const first = o.tools.find(x => x.open);
+    if (first) show(first.id);
+  });
+
+  /**
+   * A Fly Controller (step 84): *Rotate* turns the view around its centre, a full turn after another with the pause the
+   * widget sets; *Fly a path* flies along a line the reader draws — by clicking on the scene, or by adding the view's
+   * centre, so a keyboard draws one too. *Stop* ends either. Nothing is saved.
+   */
+  DRAW["arcgis/fly-controller"] = (w, frame) => onScene(w, frame, "arcgis/fly-controller", async (view, wrap, note) => {
+    const o = X.flyOptions(w);
+    if (!o.ways.length) { note(t("This fly controller has no way of flying turned on.")); return; }
+    const rotate = o.ways.find(x => x.name === "ROTATE"), path = o.ways.find(x => x.name === "PATH");
+    wrap.innerHTML = `<div class="xbFly${o.vertical ? " vertical" : ""}" role="group" aria-label="${h(t("Fly"))}">`
+      + (rotate ? `<button type="button" data-fly="rotate" aria-pressed="false">${h(t("Rotate"))}</button>` : "")
+      + (path ? `<button type="button" data-fly="draw" aria-pressed="false">${h(t("Draw a path"))}</button><button type="button" data-fly="centre" hidden>${h(t("Add the view's centre"))}</button><button type="button" data-fly="path" disabled>${h(t("Fly the path"))}</button>` : "")
+      + `<button type="button" data-fly="stop" disabled>${h(t("Stop"))}</button></div><p class="xbHint xbFlySays" role="status"></p>`;
+    const says = wrap.querySelector(".xbFlySays");
+    const btn = name => wrap.querySelector(`[data-fly="${name}"]`);
+    const [Graphic, GraphicsLayer] = path ? await sceneRequire(["esri/Graphic", "esri/layers/GraphicsLayer"]) : [];
+    const line = path ? new GraphicsLayer({ listMode: "hide", title: "" }) : null;
+    if (line) view.map.add(line);
+    let raf = 0, flying = "", drawing = false, points = [], clicks = null, run = 0;
+    const calm = () => {
+      if (btn("rotate")) btn("rotate").setAttribute("aria-pressed", String(flying === "rotate"));
+      btn("stop").disabled = !flying && !drawing;
+      if (btn("path")) btn("path").disabled = points.length < 2 || drawing;
+    };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; run++; flying = ""; if (drawing) endDraw(); calm(); };
+    const drawLine = () => {
+      line.removeAll();
+      if (points.length >= 2) line.add(new Graphic({ geometry: { type: "polyline", paths: [points.map(p => [p.x, p.y])], spatialReference: view.spatialReference },
+        symbol: { type: "simple-line", color: [0, 121, 122, 1], width: 3 } }));
+      for (const p of points) line.add(new Graphic({ geometry: { type: "point", x: p.x, y: p.y, spatialReference: view.spatialReference }, symbol: { type: "simple-marker", color: [0, 121, 122, 1], size: 8, outline: { color: [255, 255, 255, 1], width: 1 } } }));
+    };
+    const endDraw = () => {
+      drawing = false;
+      if (clicks) { clicks.remove(); clicks = null; }
+      btn("draw").setAttribute("aria-pressed", "false");
+      btn("centre").hidden = true;
+      says.textContent = points.length >= 2 ? t("The path has {0} points. Press Fly the path.", points.length) : t("A path needs two points or more.");
+      calm();
+    };
+    const add = p => { if (p) { points.push({ x: p.x, y: p.y }); drawLine(); says.textContent = t("Points: {0}.", points.length); } };
+    if (rotate) btn("rotate").addEventListener("click", () => {
+      if (flying === "rotate") { stop(); return; }
+      stop();
+      flying = "rotate";
+      const centre = view.center.clone();
+      const rate = 6 * rotate.speed * (rotate.clockwise ? 1 : -1);
+      let last = performance.now(), turned = 0, resume = 0;
+      const step = now => {
+        if (flying !== "rotate") return;
+        const dt = Math.min(0.1, (now - last) / 1000);
+        last = now;
+        if (now >= resume) {
+          turned += Math.abs(rate * dt);
+          view.goTo({ center: centre, heading: view.camera.heading + rate * dt }, { animate: false }).catch(() => {});
+          if (turned >= 360) { turned = 0; resume = now + rotate.pause * 1000; }
+        }
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+      says.textContent = t("Rotating around the view's centre.");
+      calm();
+    });
+    if (path) {
+      btn("draw").addEventListener("click", () => {
+        if (drawing) { endDraw(); return; }
+        stop();
+        drawing = true;
+        points = [];
+        drawLine();
+        btn("draw").setAttribute("aria-pressed", "true");
+        btn("centre").hidden = false;
+        clicks = view.on("click", e => { e.stopPropagation(); add(e.mapPoint); });
+        says.textContent = t("Click on the scene to add points, or add the view's centre. Press Draw a path again to finish.");
+        calm();
+      });
+      btn("centre").addEventListener("click", () => add(view.center));
+      btn("path").addEventListener("click", async () => {
+        stop();
+        flying = "path";
+        const mine = ++run;
+        calm();
+        const order = path.backward ? [...points].reverse() : points;
+        // The height the reader flies at is the one the view had when Fly the path was pressed.
+        const scale = view.scale;
+        says.textContent = t("Flying the path.");
+        for (let i = 0; i < order.length && run === mine; i++) {
+          const here = order[i], next = order[Math.min(i + 1, order.length - 1)], prev = order[Math.max(i - 1, 0)];
+          const heading = (Math.atan2(next.x - here.x || here.x - prev.x, next.y - here.y || here.y - prev.y) * 180 / Math.PI + 360) % 360;
+          const metres = i ? Math.hypot(here.x - prev.x, here.y - prev.y) : 0;
+          const ms = i ? Math.min(20000, Math.max(800, metres / (150 * path.speed) * 1000)) : 1200;
+          // A point in the view's own system: an array would be read as longitude and latitude.
+          await view.goTo({ center: { type: "point", x: here.x, y: here.y, spatialReference: view.spatialReference }, heading, tilt: 60, scale }, { duration: ms, easing: path.curved ? "in-out-cubic" : "linear" }).catch(() => {});
+        }
+        if (run === mine) { flying = ""; says.textContent = t("The flight is over."); calm(); }
+      });
+    }
+    btn("stop").addEventListener("click", () => { stop(); says.textContent = t("Stopped."); btn(rotate ? "rotate" : "draw").focus(); });
+  });
+
+  /**
+   * A Building Explorer (step 84): the SDK's own on the scene's building scene layers — levels, phases and categories —
+   * zoomed to the first when `general.zoomToLayer` is not false. A scene without one says so.
+   */
+  DRAW["arcgis/building-explorer"] = (w, frame) => onScene(w, frame, "arcgis/building-explorer", async (view, wrap, note) => {
+    const layers = view.map.allLayers.toArray().filter(l => l.type === "building-scene");
+    if (!layers.length) { note(t("This scene has no building layer.")); return; }
+    const [BuildingExplorer] = await sceneRequire(["esri/widgets/BuildingExplorer"]);
+    const el = document.createElement("div");
+    wrap.append(el);
+    new BuildingExplorer({ view, layers, container: el });
+    const g = (w.config && w.config.general) || {};
+    if (g.zoomToLayer !== false) layers[0].when(() => view.goTo(layers[0].fullExtent)).catch(() => {});
+  });
+
   DRAW["arcgis/elevation-profile"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     // On a scene (step 83): the SDK's Elevation Profile on its view, the ground's line and the scene's own, as Portal's.

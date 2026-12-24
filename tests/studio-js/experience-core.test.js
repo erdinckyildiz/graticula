@@ -2519,3 +2519,22 @@ test("a map widget's web scene is the first source it names, and then it has no 
   assert.equal(X.webMapOf(model, w(null, "m", "s")), "map1");
   assert.equal(X.webSceneOf(model, w(null)), null);
 });
+
+test("a 3D Toolbox's tools and a Fly Controller's ways (step 84)", () => {
+  const tb = X.toolboxOptions({ config: { arrangement: { style: "icon", direction: "vertical" }, tools: [
+    { id: "daylight", enable: true, config: { playSpeedMultiplier: "2.0", dateOrSeason: "season", timezone: false } },
+    { id: "weather", enable: false }, { id: "measure", enable: true }, { id: "slice", enable: true, activedOnLoad: true, config: { excludeGroundSurface: true } },
+    { id: "shadowcast", enable: true, config: { visType: "nonsense" } }] } });
+  assert.deepEqual(tb.tools.map(t => t.id), ["daylight", "slice", "shadowcast"], "disabled and unknown tools are passed over");
+  assert.equal(tb.icons, true);
+  assert.equal(tb.vertical, true);
+  assert.deepEqual([tb.tools[0].speed, tb.tools[0].season, tb.tools[0].timezone, tb.tools[0].datePicker], [2, true, false, true]);
+  assert.deepEqual([tb.tools[1].open, tb.tools[1].ground], [true, false]);
+  assert.equal(tb.tools[2].visualization, "threshold");
+  assert.deepEqual(X.toolboxOptions({}).tools.map(t => t.id), X.TOOLBOX_TOOLS, "a toolbox with no list has every tool");
+  const fly = X.flyOptions({ config: { layout: "PALETTE", itemsList: [{ name: "ROTATE", isInUse: true, direction: "CW", defaultSpeed: "slow", rotationPauseTime: "2.5" },
+    { name: "PATH", isInUse: false }, { name: "ROUTE", isInUse: true }] } });
+  assert.deepEqual(fly.ways, [{ name: "ROTATE", speed: 0.5, clockwise: true, pause: 2.5 }]);
+  assert.equal(fly.vertical, false);
+  assert.deepEqual(X.flyOptions({}).ways.map(w => w.name), ["ROTATE", "PATH"]);
+});

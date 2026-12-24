@@ -694,8 +694,9 @@ read in §4, and grows as each widget is built.
     - Floor Filter: it needs ArcGIS Indoors' floor-aware layers.
     - Oriented Imagery Viewer: it needs an oriented imagery layer, which this server does not serve.
     - The four imagery widgets (Processing Templates, Image Display Order, Image Collection Explorer, Image Change
-      Detection), Suitability Modeler, 3D Toolbox, Fly Controller and Building Explorer: each needs a server capability
-      or a 3D map that Studio's experiences do not have yet. Each is a decision of its own when that capability exists.
+      Detection), Suitability Modeler, ~~3D Toolbox, Fly Controller and Building Explorer~~ *(built in §5.35 step 84)*:
+      each needs a server capability or a 3D map that Studio's experiences do not have yet. Each is a decision of its
+      own when that capability exists.
 
     **Step 1, built 2026-12-21.** The *Layout* group offers the seven layout widgets, each written with the layouts it
     holds (a sidebar two `FIXED` panes, `FIRST` and `SECOND`; the others one). A widget added into a grid fills its first
@@ -2477,6 +2478,33 @@ read in §4, and grows as each widget is built.
     Location, Coordinate Conversion, Print, Analysis, Swipe, data actions — which say the map they follow is not drawn
     here. `exb_scene83_check.py`, en, tr and ar.
 
+    **Step 84, built 2026-12-24 — 3D Toolbox, Fly Controller and Building Explorer.** Counted first: of 2,871
+    experiences in the public survey and 6,286 in its recent half, 3D Toolbox is in 17 and 49, Fly Controller in 8 and
+    26, Building Explorer in 1 and 4. Each works on the scene its map shows (step 83); over a web map it says it needs a
+    3D scene, and a Fly Controller that names no map — 12 of the first survey's 16 write `useMapWidgetIds` inside their
+    config or not at all — follows the page's only scene.
+    - *3D Toolbox* (`tools`, `arrangement`): a button for each tool it enables, in its order — the survey's toolboxes
+      name five, `daylight`, `shadowcast`, `lineofsight`, `weather` and `slice`, and any other is passed over — which
+      opens the SDK's own widget under the row with the toolbox's settings: Daylight's play buttons, date picker, time
+      zone, shadows and `dateOrSeason`; Shadow Cast's date picker, time zone and `visType`; Slice's tilt and
+      `excludeGroundSurface`; Weather starting on `weatherType`. One is open at a time, pressing it again closes it,
+      and `activedOnLoad` opens it with the page. `direction` lays the row out across or down.
+    - *Fly Controller* (`itemsList`, `layout`): *Rotate* turns the view around its centre, clockwise or not, at
+      `defaultSpeed`, pausing `rotationPauseTime` seconds after each full turn; *Draw a path* takes points clicked on
+      the scene or the view's centre — so a keyboard draws one — and *Fly the path* flies along it, forward or back, at
+      the height the view had; *Stop* ends either and gives the focus back. `ROUTE`, in use in none of the survey's
+      sixteen, is passed over.
+    - *Building Explorer* (`general.zoomToLayer`): the SDK's own on the scene's building scene layers — levels, phases,
+      categories — zoomed to the first; a scene without one says so.
+    *INFERRED (sssssss):* an `icon` toolbox draws its tools as named buttons, as a `list` one does, and a `PALETTE` fly
+    controller as a row: Portal draws icons, whose pictures are Esri's. *INFERRED (ttttttt):* a rotation is 6° a second
+    at `default`, half at `slow` and twice at `fast`; a path is flown at 150 m a second at `default`, tilted 60°.
+    **Not done:** Daylight's `timeSliderSteps`, `dateTimeAutoPlay` and `currentSeason`; the weather's own cloud and
+    precipitation values; Slice's saved `analyses`; Shadow Cast's `defaultTimePeriodSettingMode`; Building Explorer's
+    `applyFilterOnDs`; the builder offering the three (a widget of an experience that has one is drawn and kept). The
+    Building Explorer was measured on a scene without buildings only — the fixture has no building scene layer.
+    `exb_scene84_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -3327,6 +3355,7 @@ is held at runtime on the server, and no migration.
   forty-five, each by letter and what it decides.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
+- INFERRED (sssssss) and (ttttttt) (§5.35 step 84: icon toolboxes and palette fly controllers drawn as named buttons; the rotation and path speeds), for the owner's confirmation.
 - INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.
 - INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.
 - INFERRED (ppppppp) (§5.35 step 80: Measurement always snaps in a 2D map; the setting that turns it off is not read), for the owner's confirmation.

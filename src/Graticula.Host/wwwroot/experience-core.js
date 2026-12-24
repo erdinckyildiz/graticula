@@ -1046,7 +1046,7 @@
   function kindName(kind) {
     const last = String(kind || "").split("/").pop() || "widget";
     const named = { "arcgis-map": "Map", "map-layers": "Map layers", "feature-info": "Feature info", "basemap-gallery": "Basemap gallery",
-      "fly-controller": "Fly controller", "feature-report": "Feature report", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row", fixed: "Fixed panel",
+      "fly-controller": "Fly controller", "3d-toolbox": "3D toolbox", "building-explorer": "Building explorer", "feature-report": "Feature report", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row", fixed: "Fixed panel",
       "theme-mode": "Theme mode switcher", controller: "Widget controller" };
     return named[last] || last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, " ");
   }
@@ -1119,6 +1119,48 @@
       if (ds && ds.type === "WEB_SCENE" && ds.itemId) return ds.itemId;
     }
     return null;
+  }
+
+  /**
+   * A 3D Toolbox's tools (ADR-361 §5.35 step 84): those enabled, in its order, each with the settings the SDK's widget
+   * takes. The public survey's 35 toolboxes name five tools — daylight, shadowcast, lineofsight, weather and slice — and
+   * any other is passed over. `arrangement` is `{ style: icon | list, direction: horizontal | vertical }`.
+   */
+  const TOOLBOX_TOOLS = ["daylight", "shadowcast", "lineofsight", "weather", "slice"];
+  const WEATHER_TYPES = ["sunny", "cloudy", "rainy", "snowy", "foggy"];
+  function toolboxOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const a = isObject(c.arrangement) ? c.arrangement : {};
+    const tools = (Array.isArray(c.tools) ? c.tools : TOOLBOX_TOOLS.map(id => ({ id, enable: true })))
+      .filter(t => isObject(t) && TOOLBOX_TOOLS.includes(t.id) && t.enable !== false)
+      .map(t => {
+        const o = isObject(t.config) ? t.config : {};
+        const tool = { id: t.id, open: t.activedOnLoad === true };
+        if (t.id === "daylight") Object.assign(tool, { playButtons: o.playButtons !== false, datePicker: o.datePicker !== false, timezone: o.timezone !== false,
+          shadows: o.isShowShadows !== false, season: o.dateOrSeason === "season", speed: Number(o.playSpeedMultiplier) > 0 ? Number(o.playSpeedMultiplier) : 1 });
+        if (t.id === "weather") tool.weather = WEATHER_TYPES.includes(o.weatherType) ? o.weatherType : "sunny";
+        if (t.id === "shadowcast") Object.assign(tool, { datePicker: o.datePicker !== false, timezone: o.timezone !== false,
+          visualization: ["threshold", "duration", "discrete"].includes(o.visType) ? o.visType : "threshold" });
+        if (t.id === "slice") Object.assign(tool, { tilt: o.tiltEnabled !== false, ground: o.excludeGroundSurface !== true });
+        return tool;
+      });
+    return { tools, icons: a.style === "icon", vertical: a.direction === "vertical" };
+  }
+
+  /**
+   * A Fly Controller's ways of flying (step 84): `ROTATE` around the view's centre and `PATH` along a line the reader
+   * draws, those `isInUse`, in its order; `ROUTE` (none in use in the public survey's 16) is passed over. Speeds are
+   * degrees a second for a rotation and a multiplier for a path.
+   */
+  const FLY_SPEEDS = { slow: 0.5, default: 1, fast: 2 };
+  function flyOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const items = Array.isArray(c.itemsList) ? c.itemsList : [{ name: "ROTATE", isInUse: true }, { name: "PATH", isInUse: true }];
+    const ways = items.filter(i => isObject(i) && (i.name === "ROTATE" || i.name === "PATH") && i.isInUse !== false).map(i => ({
+      name: i.name, speed: FLY_SPEEDS[i.defaultSpeed] || 1,
+      ...(i.name === "ROTATE" ? { clockwise: i.direction === "CW", pause: Math.max(0, Number(i.rotationPauseTime) || 0) } : { backward: i.direction === "BACKWARD", curved: i.style === "CURVED" }),
+    }));
+    return { ways, vertical: c.layout === "VERTICAL" };
   }
 
   /** The map widgets of an experience a widget follows (`useMapWidgetIds`), the first drawn one first. */
@@ -6376,7 +6418,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, webSceneOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, webSceneOf, toolboxOptions, flyOptions, TOOLBOX_TOOLS, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
