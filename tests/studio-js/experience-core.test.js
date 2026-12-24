@@ -1236,7 +1236,10 @@ const FORM = "0123456789abcdef0123456789abcdef";
 
 test("a Survey123's options read every observed shape, the older and the odd ones too", () => {
   const plain = X.surveyOptions({ config: { surveyItemId: FORM, portalUrl: "", embeds: ["fullScreen", "onSubmitted"], hides: ["navbar", "footer", "theme"], mode: "new" } });
-  assert.deepEqual(plain, { formId: FORM, portalUrl: "", mode: "new", hide: ["navbar", "footer", "theme"], mapping: [], linked: false, use: null, title: "" });
+  assert.deepEqual(plain, { formId: FORM, portalUrl: "", mode: "new", hide: ["navbar", "footer", "theme"], mapping: [], fullScreen: true, onSubmitted: true, linked: false, use: null, title: "" });
+  const embeds = X.surveyOptions({ config: { surveyItemId: FORM, embeds: ["onSubmitted"] } });
+  assert.deepEqual([embeds.fullScreen, embeds.onSubmitted], [false, true], "a list of embeds gets what it names (step 82)");
+  assert.deepEqual([X.surveyOptions({ config: { surveyItemId: FORM } }).fullScreen, X.surveyOptions({ config: { surveyItemId: FORM, embeds: [] } }).onSubmitted], [true, false], "none named: both; an empty list: neither");
   // No mode at all (2 of 20), an empty mapping with the link off, and the older copy of the survey.
   const older = X.surveyOptions({ config: { surveyItemId: "", hides: ["header", "Navbar", "navbar", "nonsense"], fieldQuestionMapping: [], activeLinkData: false,
     selectedSurvey: { id: FORM, value: FORM, title: "Feedback", label: "Feedback" } } });
@@ -2485,4 +2488,22 @@ test("a Search's own sources, hint and counts (§5.35 step 81)", () => {
   assert.deepEqual([o.hint, o.suggestions, o.results, o.recent, o.autoSelect, o.myLocation], ["Find a place", 4, 20, 3, true, true]);
   assert.deepEqual(X.searchOptions({ config: {} }), { sources: [], hint: "", suggestions: 6, results: 6, recent: 0, autoSelect: false, myLocation: false });
   assert.equal(X.searchOptions({ config: { datasourceConfig: [{ searchServiceType: "GeocodeService", countryCode: "x'); drop" }] } }).sources[0].countryCode, "");
+});
+
+test("Portal's address parameters, each checked against what it is for (§5.35 step 82)", () => {
+  const u = X.urlParameters("?views=View-2,v3&dlg=Window-1&disable_window_focus=true&data_filter=ds1:objectid%3D1,ds2:name%20IN%20('a','b')&zoom_to_selection=true",
+    "#page=p1&widget_2=center:-10373125.39%2C4598516.55%2C102100,level:12,rotation:45&map_9=scale:19257701,marker:120%2C40%3B%3BTitle%3BLabel&search_1=text:K%C4%B1z%C4%B1lay&bad=center:x%2Cy");
+  assert.deepEqual(u.views, ["View-2", "v3"]);
+  assert.equal(u.dialog, "Window-1");
+  assert.equal(u.dialogFocus, false);
+  assert.deepEqual(u.filters, [{ ds: "ds1", where: "objectid=1" }, { ds: "ds2", where: "name IN ('a','b')" }], "a where clause keeps its own commas");
+  assert.equal(u.zoomToSelection, true);
+  assert.deepEqual(u.widgets.widget_2, { center: { x: -10373125.39, y: 4598516.55, wkid: 102100 }, level: 12, rotation: 45 });
+  assert.deepEqual(u.widgets.map_9, { scale: 19257701, marker: { x: 120, y: 40, wkid: 4326, title: "Title", label: "Label" } });
+  assert.deepEqual(u.widgets.search_1, { text: "Kızılay" });
+  assert.equal(u.widgets.bad, undefined, "a centre that is not numbers is left out");
+  assert.equal(u.widgets.page, undefined, "Studio's own page= is not a widget");
+  assert.equal(X.urlParameters("", "#data_s=id:ds:1&zoom_to_selection=false").zoomToSelection, false);
+  assert.deepEqual(X.urlParameters("?views=<script>&dlg=a%20b", "").views, []);
+  assert.equal(X.urlParameters("?dlg=a%20b", "").dialog, "");
 });

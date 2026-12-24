@@ -602,7 +602,7 @@ read in §4, and grows as each widget is built.
     the question's answer first); and the six parts it may hide. For *Edit* and *View*, a layer that is not the form's
     own is said under the layer's select, tied to it by `aria-describedby`, with the select marked invalid. Choosing another form clears the mapping and removes
     `selectedSurvey`, which would go on naming the form before; choosing a layer clears the mapping and
-    `layerViewInfo`. **Not done:** `embeds` is kept and not read (the reader's full-screen button and what happens on
+    `layerViewInfo`. **Not done:** ~~`embeds` is kept and not read~~ *(read 2026-12-24, §5.35 step 82)* (the reader's full-screen button and what happens on
     submit are the form page's own); `selectedSurveyQuestionFields` and `dsType`, empty or null in every surveyed
     widget, are kept and not read; a mapping into a repeat's questions; a selection made by a map click in an
     experience, which the map widget makes only where the dashboard runtime gives its layers events; opening a record
@@ -2433,6 +2433,27 @@ read in §4, and grows as each widget is built.
     `enableFiltering` (24), which in ArcGIS filters the layer's other widgets by the result, and a Search with no map
     (`sourceType`, 3), which is drawn as a box as before. `exb_search81_check.py`, en, tr and ar.
 
+    **Step 82, built 2026-12-24 — the Survey123 widget's `embeds`, and Portal's other address parameters.**
+    - *`embeds`.* Every surveyed Survey123 widget writes `["fullScreen", "onSubmitted"]`, and Studio kept it unread:
+      the experience was always told of a sent answer (step 34 and ADR-362 §5.3) and there was no full screen. Now
+      `fullScreen` puts a *Full screen* button over the form, which fills the screen with the widget — the hold line
+      for unsent answers included — and gives the page back from the same button or Escape, `aria-pressed` saying
+      which; `onSubmitted` is what lets a sent answer redraw the widgets reading the form's layer. The builder offers
+      both. *INFERRED (qqqqqqq):* a widget with no `embeds` is older than the setting and gets both, and one that
+      names an empty list gets neither.
+    - *Address parameters.* Esri's page "Use URL parameters" (read 2026-12-24) lists more than `data_s` (step 76).
+      Read now: `?views=` (a section's view, by id; Studio's own `#view=` wins where both are given), `?dlg=` (the
+      window it names, by id or by its label), `?data_filter=ds:where` (several by commas; each a filter on the layer
+      it names, applied to every widget and map layer reading it, for as long as the page is open, as a Filter
+      widget's is), `zoom_to_selection` (true zooms each map to what `data_s` selected, false pans), a map's own
+      `#<map>=center:x,y,wkid`, `scale`, `level`, `rotation` and `marker:x,y;wkid;title;label` (the marker a pin with
+      its label, its title said), and a Search's `#<search>=text:` (typed and searched once the page opens). Each value
+      is checked against what it is for and one that does not fit is left out. *Not done:* `block_id`,
+      `disable_window_focus` (read, not acted on), `print_preview`, `org`, `data_version` (no versioned geodatabase
+      here), the legacy `data_id`, a map's `viewpoint`, `layer_visibility` and `active_datasource_id`, a Filter
+      widget's `filters`, a Search's `search_status`, and the two `arcgis-auth-*` parameters, which concern ArcGIS
+      Online's sign-in between frames. `exb_url82_check.py`, `exb_survey_check.py`, en, tr and ar.
+
     **Step 44, built 2026-12-23 — the Widget Controller's own behaviour.** Of the corpus's 13,124 controllers, 4,559
     name an `alignment` (`end` 1,988, `start` 1,899, `center` 672): where the controller is longer than its buttons
     they now sit at its start, its middle or its end, in the reading direction. 724 open widgets `SIDEBYSIDE`: with
@@ -3283,6 +3304,7 @@ is held at runtime on the server, and no migration.
   forty-five, each by letter and what it decides.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
+- INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.
 - INFERRED (ppppppp) (§5.35 step 80: Measurement always snaps in a 2D map; the setting that turns it off is not read), for the owner's confirmation.
 - ~~INFERRED (mmmmmmm) (§5.35 step 78: a card's widgets one by one at 450 ms where no pace is named, each half the
   pace after the one before), (nnnnnnn) (step 79: a statistics expression in a List row shows its name, and a List's

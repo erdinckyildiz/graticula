@@ -3912,6 +3912,59 @@
   }
 
   /**
+   * Portal's other address parameters (Esri's "Use URL parameters" page, read 2026-12-24; ADR-361 §5.35 step 82),
+   * from the query string `search` and the fragment `hash`: `views` (a section's view by id), `dlg` (a window to open)
+   * with `disable_window_focus`, `data_filter` (`ds:where`, several by commas; a where clause written whole),
+   * `zoom_to_selection` (true zooms to what `data_s` selects, false pans), and each widget's own after `#`
+   * (`#widget_1=center:x,y,wkid,scale:n` — a map's `center`, `scale`, `level`, `rotation` and `marker`, a Search's
+   * `text`). Each value is checked against what it is for and left out otherwise.
+   */
+  function urlParameters(search, hash) {
+    const q = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+    const num = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+    const out = { views: [], dialog: "", dialogFocus: true, filters: [], zoomToSelection: null, widgets: {} };
+    for (const v of (q.get("views") || "").split(",")) if (/^[\w-]{1,80}$/.test(v.trim())) out.views.push(v.trim());
+    const dlg = (q.get("dlg") || "").trim();
+    if (/^[\w-]{1,80}$/.test(dlg)) out.dialog = dlg;
+    out.dialogFocus = !/^(true|1)$/i.test((q.get("disable_window_focus") || "").trim());
+    // `ds:where` parts, split at a comma that starts the next `ds:` — a where clause may hold commas of its own.
+    const df = q.get("data_filter") || "";
+    for (const part of df.replace(/^\[|\]$/g, "").split(/,(?=[\w-]+:)/)) {
+      const m = /^([\w-]+):([\s\S]+)$/.exec(part.trim());
+      if (m && m[2].trim()) out.filters.push({ ds: m[1], where: m[2].trim() });
+    }
+    const hashParts = String(hash || "").replace(/^#/, "").split("&");
+    const zt = [q.get("zoom_to_selection"), ...hashParts.filter(x => /^zoom_to_selection=/.test(x)).map(x => x.split("=")[1])].find(v => v !== null && v !== undefined);
+    if (/^(true|1)$/i.test(String(zt || ""))) out.zoomToSelection = true; else if (/^(false|0)$/i.test(String(zt || ""))) out.zoomToSelection = false;
+    const own = new Set(["page", "view", "mode", "data_s", "zoom_to_selection", "draft", "locale"]);
+    for (const part of hashParts) {
+      const m = /^([\w-]+)=(.*)$/.exec(part);
+      if (!m || own.has(m[1])) continue;
+      const w = {};
+      // The widget's parameters are joined by commas; a value's own commas are written %2C, so the split comes first.
+      for (const kv of m[2].split(",")) {
+        const p = /^(\w+):(.*)$/.exec(kv);
+        if (!p) continue;
+        let v;
+        try { v = decodeURIComponent(p[2]); } catch { continue; }
+        if (p[1] === "center") {
+          const c = v.split(",").map(num);
+          if (c.length >= 2 && c[0] !== null && c[1] !== null) w.center = { x: c[0], y: c[1], wkid: c[2] ? Math.round(c[2]) : 4326 };
+        } else if (p[1] === "scale" && num(v) > 0) w.scale = num(v);
+        else if (p[1] === "level" && num(v) !== null && num(v) >= 0 && num(v) <= 24) w.level = num(v);
+        else if (p[1] === "rotation" && num(v) !== null) w.rotation = num(v);
+        else if (p[1] === "marker") {
+          const [xy, wkid, title, label] = v.split(";");
+          const c = String(xy || "").split(",").map(num);
+          if (c.length >= 2 && c[0] !== null && c[1] !== null) w.marker = { x: c[0], y: c[1], wkid: num(wkid) ? Math.round(num(wkid)) : 4326, title: title || "", label: label || "" };
+        } else if (p[1] === "text" && v.trim()) w.text = v.trim().slice(0, 200);
+      }
+      if (Object.keys(w).length) out.widgets[m[1]] = w;
+    }
+    return out;
+  }
+
+  /**
    * The output an address's selection names (`data_s` on a Query's or a Near Me's results, step 78), with or without
    * the `widget_X-` its reader puts before it; "" where it names no output.
    */
@@ -4580,7 +4633,12 @@
     const use = (Array.isArray(widget && widget.useDataSources) ? widget.useDataSources : []).find(u => isObject(u) && u.dataSourceId)
       || (lvi && typeof lvi.datasourceId === "string" && lvi.datasourceId
         ? { dataSourceId: lvi.datasourceId, mainDataSourceId: lvi.datasourceId, ...(typeof lvi.rootDatasourceId === "string" ? { rootDataSourceId: lvi.rootDatasourceId } : {}) } : null);
+    // `embeds` (all twenty surveyed: `fullScreen` and `onSubmitted`; §5.35 step 82): a full-screen button over the form,
+    // and the experience told when an answer is sent, so its widgets reading the form's layer are drawn again. A widget
+    // with no `embeds` is older than it and gets both (INFERRED (qqqqqqq)); one that names a list gets what it names.
+    const embeds = Array.isArray(c.embeds) ? c.embeds.map(x => String(x).trim().toLowerCase()) : null;
     return { formId: formId.trim(), portalUrl: typeof c.portalUrl === "string" ? c.portalUrl.trim() : "", mode, hide, mapping,
+      fullScreen: !embeds || embeds.includes("fullscreen"), onSubmitted: !embeds || embeds.includes("onsubmitted"),
       linked: mapping.length > 0 && c.activeLinkData !== false, use: use || null,
       title: typeof s.title === "string" ? s.title : typeof s.label === "string" ? s.label : "" };
   }
@@ -4863,7 +4921,7 @@
     return out;
   }
 
-  function toDashboard(model) {
+  function toDashboard(model, urlFilters = []) {
     const widgets = [];
     const drawn = new Set();
     const panels = new Map();
@@ -5084,6 +5142,16 @@
         if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
       }
+    }
+    // The page's address filters (`data_filter`, step 82): one source a layer it names, filtering what reads it.
+    for (const f of Array.isArray(urlFilters) ? urlFilters : []) {
+      const use = urlSelectionUse(model, f.ds);
+      if (!use) continue;
+      const targets = layerTargets(model, use);
+      const sid = `xbu:${f.ds}`;
+      if (filters.has(sid) || !targets.length) continue;
+      filters.set(sid, { widgetId: "", targets, where: f.where });
+      widgets.push({ type: "xbFilter", id: sid, name: "", events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
     }
     const raw = {
       version: "4.30.0", authoringApp: "graticula-experience", timeZone: "system",
@@ -6289,7 +6357,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, reportOptions, reportTemplatesOffered, reportLine, REPORT_HIDES, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, pageKind, isDrawnPage, shownPage, linkAddress, opensNewTab, menuTree, parentPage, addFolder, addLinkPage, placePage, movePage, unlistPage, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateLine, utmOfWkid, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, typedNumber, drawOptions, drawSegments, drawUnitInfos, gridStep, guidePoint, DRAW_TOOLS, DRAW_FIRST, DRAW_ARRANGE, DRAW_UNITS, DRAW_WIDTHS, DRAW_FILLS, DRAW_SHAPES, drawingFromFile, drawPointText, rgbaCss, nearMeOptions, urlSelections, urlSelectionUse, urlSelectionOutput, nearAreaStyle, nearSketchColour, nearTextStyle, mercatorStretch, TRACK_FIELDS, trackTakes, headingName, nearSorted, nearGroups, nearCompare, NEAR_UNITS, swipeOptions, scrollAt, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, toUps, fromUps, fromPolarMgrs, coordinatePattern, coordinateFormats, parseCoordinate, conversionOptions, basemapGalleryOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, zipEntries, shapefilesIn, ringClockwise, shpGeometries, dbfEncoding, dbfTable, prjSystem, mapCoordinates, looksLikeDegrees, ADD_EXPORTS, addExportFormats, addExportToItem, featuresCsv, elevationOptions, joinLines, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editTemplates, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, directionsSearch, searchSources, searchOptions, urlParameters, directionsWhere, geocoderUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, outputSources, outputReaders, outputOf, sourceKey, useReaders, selectData, selectKey, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,

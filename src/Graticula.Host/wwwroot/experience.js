@@ -3465,6 +3465,8 @@
         if (where) Dash.state.selections[s.id] = { where };
       }
     }
+    // The address's `data_filter` (step 82), each on the layer it names, as long as the page is open.
+    for (const [sid, f] of state.dash && state.dash.filters ? state.dash.filters : []) if (/^xbu:/.test(sid) && f.where) Dash.state.selections[sid] = { where: f.where };
     // A Query's or a Near Me's output holds nothing until its producer runs (step 51): what reads it is empty.
     for (const out of X.outputSources(state.model).keys()) if (X.outputReaders(state.model, out).length) Dash.state.selections[`xbo:${out}`] = { where: "1=0" };
     // A Date Filter's opening days filter from the start, on Apply or not: Apply waits for the reader's own changes.
@@ -5960,6 +5962,9 @@
       if (!o.autoSelect) says.textContent = t("{0} results. Choose one to go to it.", hits.length.toLocaleString(lang));
     }
     form.addEventListener("submit", e => { e.preventDefault(); search(input.value.trim()); });
+    // Portal's `#<search widget>=text:<words>` (step 82): typed and searched once the page opens.
+    const asked = state.url && state.url.widgets[w.id] && state.url.widgets[w.id].text;
+    if (asked && !state.designing && !host.dataset.urlSearched) { host.dataset.urlSearched = "1"; input.value = asked; search(asked); }
     const here = host.querySelector(".xbSearchHere");
     if (here) here.addEventListener("click", () => {
       if (!navigator.geolocation) { says.textContent = t("Your location could not be found."); return; }
@@ -12462,6 +12467,25 @@
         f.allow = ["camera", "geolocation", "microphone"].join("; ");
         f.referrerPolicy = "no-referrer";
         wrap.appendChild(f);
+        // Full screen (`embeds: fullScreen`, step 82): the widget with its form fills the screen, and Escape or the
+        // same button gives the page back. Where the browser offers no full screen there is no button.
+        if (o.fullScreen && !wrap.querySelector(".xbSurveyFull") && wrap.requestFullscreen && document.fullscreenEnabled !== false) {
+          const full = document.createElement("button");
+          full.type = "button";
+          full.className = "xbSurveyFull";
+          full.setAttribute("aria-pressed", "false");
+          full.textContent = t("Full screen");
+          full.addEventListener("click", () => {
+            if (document.fullscreenElement === wrap) document.exitFullscreen().catch(() => {});
+            else wrap.requestFullscreen().catch(() => heard(t("The browser did not allow full screen here.")));
+          });
+          document.addEventListener("fullscreenchange", () => {
+            const on = document.fullscreenElement === wrap;
+            full.setAttribute("aria-pressed", on ? "true" : "false");
+            full.textContent = on ? t("Leave full screen") : t("Full screen");
+          });
+          wrap.insertBefore(full, f);
+        }
       }
       f.src = url;
     };
@@ -12584,7 +12608,8 @@
       if (!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
       const d = e.data;
       if (!d || typeof d !== "object" || d.type !== "graticula-form-sent") return;
-      const refreshed = refresh().catch(() => { /* each widget says its own failure */ });
+      // Told only where the widget asks to be (`embeds: onSubmitted`, step 82).
+      const refreshed = o.onSubmitted ? refresh().catch(() => { /* each widget says its own failure */ }) : Promise.resolve();
       if (hold) {
         const held = hold;
         // Said before the form changes under the reader (UX review 48, round 2), by the name the record has now, read
@@ -12722,6 +12747,11 @@
     addressSaysPage();
     const asked = viewFromAddress();
     if (asked) state.views.set(asked.section, asked.view);
+    // Portal's `?views=`, once, where Studio's own `#view=` names none (step 82).
+    else if (state.url && state.url.views.length && !state.urlViewsDone) {
+      state.urlViewsDone = true;
+      for (const v of state.url.views) { const l = X.viewLink(state.model, [state.page, v].join(",")); if (l) state.views.set(l.section, l.view); }
+    }
     const app = $("xbApp");
     app.innerHTML = "";
     app.dataset.size = state.size;
@@ -12732,7 +12762,9 @@
     app.removeAttribute("lang");
     const m = state.model;
     // The data widgets as a dashboard, handed to the dashboard runtime before anything asks it to draw (ADR-361 §5.4).
-    state.dash = X.toDashboard(m);
+    // Portal's address parameters (step 82), read once a page load: a reader's later change is the reader's own.
+    if (!state.url) state.url = state.designing ? X.urlParameters("", "") : X.urlParameters(location.search, location.hash);
+    state.dash = X.toDashboard(m, state.url.filters);
     Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad, own) => {
       if (bad) { say(text, true); return; }
       if (!own) return;
@@ -13001,6 +13033,7 @@
     if (editing && window.GraticulaExperienceBuilder) { state.designing = true; window.GraticulaExperienceBuilder.open(page); }
     render();
     if (!editing) urlSelection().catch(() => { /* the page is shown without it */ });
+    if (!editing) urlWidgets().catch(() => { /* the page is shown without it */ });
     try {
       const back = sessionStorage.getItem("graticula-xb-refocus") || "";
       sessionStorage.removeItem("graticula-xb-refocus");
@@ -13086,6 +13119,49 @@
     } catch { /* the output's layer could not be read: nothing is selected */ }
   }
 
+  /**
+   * Portal's address parameters for a window and for each map (step 82): `?dlg=` opens the window it names (by id or
+   * by its label); a map's `center`, `scale` or `level`, `rotation` and `marker` set its view once it is drawn, the
+   * marker a pin with its title said. A widget the page does not have, or a map not drawn, is left out.
+   */
+  async function urlWidgets() {
+    const u = state.url;
+    if (!u || !state.model) return;
+    if (u.dialog) {
+      const ds = state.model.dialogs || {};
+      const id = ds[u.dialog] ? u.dialog : Object.keys(ds).find(k => D.stripTags((ds[k] && ds[k].label) || "") === u.dialog);
+      if (id) openDialog(id);
+    }
+    for (const [id, p] of Object.entries(u.widgets)) {
+      const w = state.model.widgets[id];
+      if (!w || X.kindOf(w.uri) !== "arcgis/arcgis-map") continue;
+      if (!(await whenMap(id))) continue;
+      const ctx = await Dash.state.maps.get(id);
+      if (!ctx) continue;
+      const view = ctx.map.getView(), proj = view.getProjection();
+      const at = c => {
+        try {
+          const code = c.wkid === 102100 || c.wkid === 3857 || c.wkid === 102113 ? "EPSG:3857" : `EPSG:${c.wkid}`;
+          return ol.proj.transform([c.x, c.y], code, proj);
+        } catch { return null; }
+      };
+      if (p.center) { const c = at(p.center); if (c) view.setCenter(c); }
+      if (p.scale) view.setResolution(p.scale * 0.0254 / 96 / (proj.getMetersPerUnit() || 1));
+      else if (p.level !== undefined) view.setZoom(p.level);
+      if (p.rotation !== undefined) view.setRotation(-p.rotation * Math.PI / 180);
+      if (p.marker) {
+        const c = at(p.marker);
+        if (!c) continue;
+        const pin = new ol.layer.Vector({ source: new ol.source.Vector({ features: [new ol.Feature(new ol.geom.Point(c))] }), zIndex: 74,
+          style: new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: "#c81d6d" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
+            text: p.marker.label ? new ol.style.Text({ text: p.marker.label, offsetY: -18, font: ["600", "13px", "sans-serif"].join(" "), fill: new ol.style.Fill({ color: "#1b1b1b" }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) }) : undefined }) });
+        ctx.map.addLayer(pin);
+        if (!p.center) view.setCenter(c);
+        if (p.marker.title || p.marker.label) heard(t("The map is marked: {0}.", `\u2068${p.marker.title || p.marker.label}\u2069`));
+      }
+    }
+  }
+
   async function urlSelection() {
     const wanted = X.urlSelections(location.hash);
     if (!wanted.length || !state.model || typeof Dash.select !== "function") return;
@@ -13158,6 +13234,13 @@
       : t("{0} records are selected by this page's address.", chosen.toLocaleString(document.documentElement.lang || undefined)));
     if (!shapes.length) return;
     urlShapes = shapes;
+    // `zoom_to_selection` (step 82): true zooms each map to what the address selected, false pans to it.
+    if (state.url && state.url.zoomToSelection !== null) {
+      for (const p of Dash.state.maps.values()) {
+        const ctx = await Promise.resolve(p).catch(() => null);
+        if (ctx && ctx.xbUrlChosen && ctx.xbUrlChosen.getSource().getFeatures().length) (state.url.zoomToSelection ? ctx.zoom : ctx.pan)(shapes);
+      }
+    }
     // A Near Me already drawn searches now; one drawn later (a panel opened after) when it is, at its drawing's end.
     for (const [id, w] of Object.entries(state.model.widgets || {})) {
       if (!w || !/near-me/.test(String(w.uri || "")) || urlNearDone.has(id) || !nearSetters.has(id)) continue;

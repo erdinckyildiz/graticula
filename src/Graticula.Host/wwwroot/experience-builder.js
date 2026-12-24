@@ -3668,7 +3668,10 @@
       + (fresh ? "" : `<p class="xbFieldError" id="xbSetSvLayerErr" hidden></p>`)
       + (fresh ? `<fieldset class="xbWhen" id="xbSetSvMap"><legend>${h(t("Answers filled from the selected record"))}</legend><p class="xbHint">${h(t("Loading the questions…"))}</p></fieldset>` : "")
       + `<fieldset class="xbWhen"><legend>${h(t("Hidden in the widget"))}</legend>${X.SURVEY_HIDES.map(p =>
-        `<label class="xbCheck"><input type="checkbox" data-sv-hide="${h(p)}"${o.hide.includes(p) ? " checked" : ""}> ${h(t(SURVEY_HIDE_NAMES[p]))}</label>`).join("")}</fieldset>`;
+        `<label class="xbCheck"><input type="checkbox" data-sv-hide="${h(p)}"${o.hide.includes(p) ? " checked" : ""}> ${h(t(SURVEY_HIDE_NAMES[p]))}</label>`).join("")}</fieldset>`
+      // `embeds` (§5.35 step 82), as Portal's builder offers them.
+      + `<label class="xbCheck"><input type="checkbox" id="xbSetSvFull"${o.fullScreen ? " checked" : ""}> ${h(t("A full-screen button over the form"))}</label>`
+      + `<label class="xbCheck"><input type="checkbox" id="xbSetSvSent"${o.onSubmitted ? " checked" : ""}> ${h(t("Show a sent answer in the experience's other widgets"))}</label>`;
   }
 
   const REPORT_HIDE_NAMES = { selectTemplate: "The template list", reportName: "The file name", outputFormat: "The format", fileOptions: "One document or several" };
@@ -3797,6 +3800,12 @@
   function wireSurvey(w, on, before) {
     const c = w.config;
     const again = id => { drawSettings(); refocus(id); };
+    const embed = (name, onIt) => {
+      const now = Array.isArray(c.embeds) ? c.embeds.filter(x => x !== name) : ["fullScreen", "onSubmitted"].filter(x => x !== name);
+      c.embeds = onIt ? ["fullScreen", "onSubmitted"].filter(x => x === name || now.includes(x)) : now;
+    };
+    on("xbSetSvFull", "change", el => embed("fullScreen", el.checked));
+    on("xbSetSvSent", "change", el => embed("onSubmitted", el.checked));
     const formSel = $("xbSetSvForm");
     let forms = [];
     page.api("/sharing/rest/search", { f: "json", q: 'type:"Form"', num: 100, sortField: "title", sortOrder: "asc" }).then(found => {
