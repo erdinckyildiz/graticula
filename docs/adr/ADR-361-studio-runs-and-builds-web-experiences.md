@@ -2729,9 +2729,26 @@ is held at runtime on the server, and no migration.
 
 ## 7. Conditions
 
-1. The format specification exists and covers every key the runtime reads.
+1. The format specification exists and covers every key the runtime reads. **DISCHARGED 2026-12-24.** Measured rather
+   than claimed: every key of the survey's 9,157 experiences (104,069 distinct) that the reader's, the core's or the
+   builder's code names — 1,150 — was looked for in [web-experience-format.md](../research/web-experience-format.md),
+   and 349 were not there. Less the property names of the DOM, CSS and JavaScript, which only coincide, 259 were left;
+   each was traced to the line that uses it. 119 are keys the page reads from an experience, and are now written in
+   the specification's own sections (Print's switches, Near Me's styles and URL parameter, data views, screen groups,
+   the navigator's and controller's looks, Coordinates, Edit's and Draw's defaults, among them). The other 140 are not:
+   fields of a service's answer or of a layer (`Match_addr`, `objectid`, `exceededTransferLimit`), words Studio writes
+   in a request or a default it saves (`oneByOneEffect`, `labelGrowth`, `resourcesPrefix`), and CSS or JavaScript
+   words. Three Print keys are carried into each template and read by nothing, and the specification says so. Check
+   `c1_keys.py` with the DOM filter of `c1_keep.json`; run again, 135 of the 259 remain absent and every one is of
+   the second kind.
 2. The runtime draws the nine QA items and ten of the Developer Edition's templates without an error, each widget of §5.4
    drawn and every other one shown as its box.
+   *(2026-12-24: still open, and not for want of trying. The QA portal answered 403 to every request that night,
+   `generateToken` included, so its nine items could not be read again; two of them are kept from 2026-12-16. Measured
+   instead, as a wider test of the same claim: 40 experiences drawn at random (fixed seed) from the survey's 9,422,
+   each opened in the reader and in the builder — 80 pages, none with a page error (`c2_corpus.py`). That is not the
+   condition's measurement, which names the QA items and the templates, and it is recorded so that the next night
+   with QA up starts from it.)*
 3. An experience saved and published by Studio opens in Portal's Experience Builder on the QA portal, and one made there
    opens in Studio; measured, both ways. **PARTLY DISCHARGED 2026-12-16.** An experience Studio's builder made and
    published on the fixture — text, map, legend, pie chart — was added to the QA portal (Enterprise 2025.2) as its data
@@ -2968,7 +2985,13 @@ is held at runtime on the server, and no migration.
    covering the map's attribution while drawing, a hatched band for the uncovered stretch, choosing the touch wording
    and 44 px targets by the pointer rather than the width (the rule every widget here shares), and an icon and a link
    in the builder's warning.)*
-5. Every string is in the five locales.
+5. Every string is in the five locales. **DISCHARGED 2026-12-24.** `tools/i18n.py missing` is empty for Turkish,
+   German, Spanish, Arabic and Hindi, over a catalogue of 11,595 strings of which `experience.js` holds 1,102,
+   `experience-builder.js` 1,056 and `experience-core.js` 98. Because the catalogue only knows what its extractor
+   reads, the pages were also read as they draw: five experiences of the fixture, each in the reader and in the
+   builder, in Turkish, Arabic and German, every visible text and every `aria-label`, `title` and `placeholder`
+   compared with the catalogue's English (`c5_sweep.py`). Arabic and German showed none; Turkish showed one, *Fit*,
+   which is the Turkish word for feet in a unit list and not English left over.
 
 ## 8. Open points
 

@@ -110,34 +110,34 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>5b1bcadf</code> · 2026-12-23 18:29</p>
+<p class="stamp">Generated from commit <code>64e1c2ba</code> · 2026-12-24 05:02</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">337</div><div class="kpi-l">ADRs</div><div class="kpi-n">100 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">857/945</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">76 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">859/945</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">74 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8378</div><div class="kpi-l">tests</div><div class="kpi-n">866 source files, 386,643 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8385</div><div class="kpi-l">tests</div><div class="kpi-n">866 source files, 386,979 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">117 items</span></div><p><b>76 ADR conditions</b> outstanding across 42 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">115 items</span></div><p><b>74 ADR conditions</b> outstanding across 42 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-348 · The assistant in every place: conn</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">6</div></div>
-<div class="bar"><div class="bar-l">ADR-361 · Studio runs and builds Web Experie</div><div class="bar-t"><div class="bar-f" style="width:83%"></div></div><div class="bar-n">5</div></div>
 <div class="bar"><div class="bar-l">ADR-347 · MCP changes existing items</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-356 · The dashboard builder takes ArcGIS</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-358 · The assistant builds a whole dashb</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
+<div class="bar"><div class="bar-l">ADR-361 · Studio runs and builds Web Experie</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-362 · Graticula Forms takes Survey123&#x27;s </div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-363 · Graticula Forms has a native Andro</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">2</div></div>
@@ -523,7 +523,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">358</td><td>The assistant builds a whole dashboard</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/3</td></tr>
 <tr><td class="id">359</td><td>Studio is set in IBM Plex</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">360</td><td>Studio takes Portal&#x27;s shape, in its own look</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">1/3</td></tr>
-<tr><td class="id">361</td><td>Studio runs and builds Web Experience items: its own runtime and builder, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW — the storage shape was read from nine real items on an ArcGIS Enterprise 2025.2…</td><td class="num">0/5</td></tr>
+<tr><td class="id">361</td><td>Studio runs and builds Web Experience items: its own runtime and builder, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW — the storage shape was read from nine real items on an ArcGIS Enterprise 2025.2…</td><td class="num">2/5</td></tr>
 <tr><td class="id">362</td><td>Graticula Forms takes Survey123&#x27;s shape, one visible part at a time</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — Survey123&#x27;s behaviour is read from its public documentation and one public…</td><td class="num">0/3</td></tr>
 <tr><td class="id">363</td><td>Graticula Forms has a native Android app</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the server half is measured (§4); the app is a first slice, and how far a second…</td><td class="num">2/5</td></tr>
 <tr><td class="id">364</td><td>A distance on a Web Mercator layer is metres on the ellipsoid</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
@@ -698,10 +698,10 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bars">
 <div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3316</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.8%"></div></div><div class="bar-n">1219</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.1%"></div></div><div class="bar-n">1096</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.1%"></div></div><div class="bar-n">1098</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.2%"></div></div><div class="bar-n">669</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.0%"></div></div><div class="bar-n">630</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.1%"></div></div><div class="bar-n">500</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.2%"></div></div><div class="bar-n">505</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.4%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.0%"></div></div><div class="bar-n">132</div></div>
 <div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.7%"></div></div><div class="bar-n">124</div></div>
@@ -759,20 +759,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
-<li><code>5b1bcadf</code><time>2026-12-23</time><span>ADR-365 condition 1 partly: the first two full runs, 12.4 and 14.1 minutes</span></li>
-<li><code>eb34cb3a</code><time>2026-12-23</time><span>A backup still being written is not listed, so neither offered to a restore nor pruned</span></li>
-<li><code>f8567fd6</code><time>2026-12-23</time><span>CI tests a change once, and by what it touched (ADR-365)</span></li>
-<li><code>704e2edd</code><time>2026-12-23</time><span>D-646 gets the evidence of run 51340130533; D-655 keeps only the datastore failure</span></li>
-<li><code>01cabbf7</code><time>2026-12-23</time><span>ADR-361: owner confirms INFERRED (nnn)-(qqqq) and (rrrr)-(iiiii) as written</span></li>
-<li><code>aa16a55d</code><time>2026-12-23</time><span>D-655: two CI jobs failed once on a branch with no server change, and passed when rerun</span></li>
-<li><code>bc62efba</code><time>2026-12-23</time><span>D-652 repaid: Server&#x27;s lists take the page&#x27;s width and every label with a value in it is translated</span></li>
-<li><code>23e56a46</code><time>2026-12-23</time><span>An author&#x27;s description is aligned by :dir(), not by a named side, as the style sheets&#x27; rule asks (D-652)</span></li>
-<li><code>4defeb7d</code><time>2026-12-23</time><span>D-652 ux review 2: a hint marked as an author&#x27;s words is not translated, and it aligns with the page</span></li>
-<li><code>cf41931f</code><time>2026-12-23</time><span>D-652 ux review: an author&#x27;s words are never translated, the pager is named, Server&#x27;s lists keep a reading measure</span></li>
-<li><code>71bb7231</code><time>2026-12-23</time><span>Server&#x27;s lists take the page&#x27;s width, and labels with a value in them are translated (D-652)</span></li>
-<li><code>2d336eb0</code><time>2026-12-23</time><span>A new replica&#x27;s tests start from a generation past what it already holds (D-654 repaid)</span></li>
-<li><code>8713ea77</code><time>2026-12-23</time><span>ADR-361: the owner confirms INFERRED (jjjjj)-(nnnnn), all as written; (rrrr)-(iiiii) listed for confirmation</span></li>
-<li><code>f3ae11e4</code><time>2026-12-23</time><span>D-654: a sync test fails when another test&#x27;s writer holds the replica&#x27;s first generation back; ADR-361 (jjjjj) names Okay as built</span></li>
+<li><code>64e1c2ba</code><time>2026-12-24</time><span>The page reads data_s, and Near Me runs from it (ADR-361 §5.35 step 76)</span></li>
+<li><code>77bfb141</code><time>2026-12-24</time><span>Add Data saves an added layer to My content (ADR-361 §5.35 step 75)</span></li>
+<li><code>d7b33815</code><time>2026-12-24</time><span>Dynamic content counts the filters on its source (ADR-361 §5.35 step 74)</span></li>
+<li><code>e64d270b</code><time>2026-12-24</time><span>A Text widget&#x27;s dynamic content is worked out (ADR-361 §5.35 step 74)</span></li>
+<li><code>a1ca95e5</code><time>2026-12-24</time><span>A view&#x27;s picture is chosen in the builder (ADR-361 §5.35 step 73)</span></li>
+<li><code>31a7ae53</code><time>2026-12-24</time><span>A screen&#x27;s stage and panel are edited on their own, and a screen is added (ADR-361 §5.35 step 72)</span></li>
+<li><code>c8f0cdb9</code><time>2026-12-24</time><span>A scrolling page draws its screen groups, and the builder sets them (ADR-361 §5.35 steps 70 and 71)</span></li>
+<li><code>9111ae2c</code><time>2026-12-24</time><span>An accordion header shows its own open and close icons, and the builder sets its headers (ADR-361 §5.35 step 69)</span></li>
+<li><code>686fce1e</code><time>2026-12-24</time><span>A card&#x27;s text colour and border, and its second face&#x27;s look, are set in the builder (ADR-361 §5.35 step 68)</span></li>
+<li><code>1b21b2e6</code><time>2026-12-24</time><span>A Widget Controller takes its own look, and its floating panel moves (ADR-361 §5.35 step 67)</span></li>
+<li><code>6acfe217</code><time>2026-12-24</time><span>Share draws its own design: icons, names, fill, size and a pop-up&#x27;s icon (ADR-361 §5.35 step 66)</span></li>
+<li><code>1d3f0735</code><time>2026-12-24</time><span>A Menu and a Navigator take their own look and icons (ADR-361 §5.35 step 65)</span></li>
+<li><code>00025202</code><time>2026-12-24</time><span>Near Me&#x27;s own settings in the builder, and the search area, sketch colour and text styles its author set (ADR-361 steps 63 and 64)</span></li>
+<li><code>c69d822f</code><time>2026-12-24</time><span>What ux review 22 left: Draw&#x27;s centre mark, Elevation&#x27;s readout, units and joining note, My Location&#x27;s waiting track button, Swipe across from the bottom, Conversion&#x27;s labels and pick, the panels&#x27; shade, Edit&#x27;s touch sizes (ADR-361 step 62)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

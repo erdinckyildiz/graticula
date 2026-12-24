@@ -39,6 +39,9 @@ item).
 - `mainSizeMode` is the screen size the author designed for: `LARGE`, `MEDIUM` or `SMALL`.
 - `theme` is a path such as `themes/default/` or `themes/ink/`. Colours throughout the configuration are written as
   theme variables — `var(--primary)`, `var(--light-400)`, `var(--dark-800)` — and a renderer has to resolve them.
+  The templates use forty-one names: `primary`, `secondary`, `dark` and `light`, each also with a weight from `-100` to
+  `-900`; `black` and `white`; and `ref-palette-white`, `ref-palette-neutral-200`, `sys-color-primary-main` and
+  `sys-color-primary-dark`. Studio defines each name with a colour of its own of the same weight.
 
 ## 3. Pages
 
@@ -63,6 +66,12 @@ header and one footer serve every page (ADR-361 §5.35 step 4).
 (`[{ "page_2": [] }, { "page_1": [] }]`); the page with `isDefault` is the one the experience opens on. A link to a page
 is `linkParam: { linkType: "PAGE", value: "<page id>" }`; Studio's address for one is `#page=<page id>`.
 
+A page's `type` is `NORMAL` (a page with a layout), `FOLDER` (a heading for the pages under it, with nothing of its
+own to show; 122 in the corpus) or `LINK` (657). A `LINK` page is an address in the menu: `linkUrl` holds it, and
+`openTarget` says where it opens — `_self` or `_top` in the same tab, anything else, or nothing, in a new one (`_blank`
+in 362 of the 601 that say). Studio follows only `http`, `https` and `mailto` addresses; `#`, which 57 carry as a
+placeholder, is no link. A link to a folder shows its first drawn page.
+
 ### 3.1 Windows (`dialogs`)
 
 A window is a layout of its own that a link opens over the page. Of the 40 in the templates, 32 were `FIXED` (in the
@@ -83,6 +92,12 @@ A window's layouts were all `FIXED`. A button opens one with `linkParam: { linkT
 (43 links in the templates). **No window had a name** (`label`): where Portal's builder keeps it was not seen, and
 Studio writes `label` (ADR-361 (q)).
 
+What else Studio reads of a window: `interactionStyles.text` and `interactionStyles.buttonText`, the message and the
+button's word of a window that asks before it closes (`interactionType` `BUTTON_INLINE`, `BUTTON_BLOCK` or
+`NO_BUTTON`); `dialogBackground.image.url`, or `originalUrl` where `url` is empty, the picture, laid out as `fillType`
+says (`fit`, `center`, `tile`, `stretch`, else it covers the window); and `effect.type`, how the window arrives —
+`FADE_IN`, `FLOAT_IN`, `FLY_IN`, `ZOOM_IN`, `WIPE_IN` or `SPIN_IN` — which a reader who asks for less motion does not get.
+
 ### 3.2 Sections and views (`sections`, `views`)
 
 A section is a place on a layout that shows one of several **views**, each a layout of its own. 33 of the seventy
@@ -99,7 +114,9 @@ it is kept at the top level:
 
 A section's keys: `id` and `views` always; `arrowsNav` and `dotsNav` (13 each), `transition` (12), `autoPlay` (4),
 `interval` (3). A view's: `id` and `layout` always; `backgroundColor`, `backgroundIMage` (sic) and `backgroundPosition`
-(46), `icon` (6). **No view and no section had a name**: Studio writes `label` on both and names one without it by its
+(46), `icon` (6); a view's picture is `backgroundIMage.url`, or its `originalUrl` where `url` is empty. A section with
+`autoPlay` moves to its next view every `interval` seconds (5 where it names none, or less than one), and goes back to
+the first after the last only where `loop` is true. **No view and no section had a name**: Studio writes `label` on both and names one without it by its
 place, *View 2* (ADR-361 (s)). The first view is the one shown when the page opens.
 
 A link to a view is `linkParam: { linkType: "VIEW", value: "<page id>,<view id>", openType: "_self" }` (42 in the
@@ -116,7 +133,7 @@ the builder has not been given yet. `order` is the drawing order; content keys a
 | `FIXED` | 2,328 | `bbox` gives `left`, `right`, `top`, `bottom`, `width`, `height`, each a percentage string (`"22.4%"`) or pixels. `setting.autoProps` says which of the four edges are held when the frame changes size; `hCenter` / `vCenter` centre it |
 | `ROW` | 1,047 | 12 columns. `bbox.left` is the starting column and `bbox.width` the span (`{"left":0,"width":9}`); `bbox.height` in px; `setting.heightMode: "fit"` fills the row |
 | `COLUMN` | 688 | Stacked. `bbox.width` and `bbox.height` in px or %; the layout's `setting.padding` is `{ "number": [t, r, b, l], "unit": "px" }` |
-| `FLOW` | 107 | Not yet read |
+| `FLOW` | 107 | A scrolling page — §4.4 |
 | `GRID` | 57 | A tree of splits and tabs — §4.1 |
 | `FLEX_ROW` | 12 | A wrapping row — §4.2 |
 | `ACCORDION` | 6 | Headings that open their widget — §4.3 |
@@ -164,6 +181,33 @@ expandedItems }`. `singleMode` (true in 28 of 146) lets one panel be open at a t
 button that opens or closes them all; `expandedItems` (present in 67) lists the widgets open at first. `gap` is 0 in
 67 and 4 in 48; `togglePosition` is absent in 121, `left` in 16 and `right` in 9.
 
+What Studio reads of an accordion's `header` besides: `showWidgetIcon` puts the widget's icon before its name (1,001 of
+3,204), `widgetIconSize` (10 to 48 pixels) sizes it and `widgetIconColor` colours it; `textStyle.color`, `textStyle.size`
+and `textStyle.bold` style the name.
+
+### 4.4 `FLOW`, and screen groups
+
+The layout of a scrolling page (4,493 pages in the corpus). Its elements stand one under another in `order`,
+`setting.gutter` pixels apart, with `setting.style.padding` around them. An element's `setting` may add:
+
+- `isFloating: true` (538): the element stays in one area of the screen as the page scrolls. `floatingArea`, 1 to 9,
+  names the area, read across and then down from the top left *(INFERRED (nnnnn) in ADR-361)*; `offsetX` and
+  `offsetY` move it inward from there.
+- `effect.SCROLL_IN.type` (721 elements have one): how the element arrives as it scrolls into sight — `FADE_IN`,
+  `FLOAT_IN`, `FLY_IN`, `ZOOM_IN` or `WIPE_IN`. A reader who asks for less motion does not get it.
+
+An element `{ "type": "SCREEN_GROUP", "screenGroupId": "<id>" }` places a **screen group**, kept at the top level in
+`screenGroups` with its `screens` (142 groups in 68 of the corpus's experiences). A group is a main stage that stays on
+the screen while each screen's panel scrolls past it; the stage changes to the screen whose panel reaches the trigger
+line. The group's keys:
+
+- `triggerType` places the line: `TOP` 29, `UPPER` 34, `LOWER` 24, `BOTTOM` 55 — at the top, a quarter, three quarters
+  or the bottom of the screen *(INFERRED (hhhhhhh))*; the middle where it names none.
+- `transitionType` is how the stage changes: `FADE` 91, `COVER` 45, `PUSH` 6.
+- `panelTransitionType` is how a panel arrives: `PUSH` 96 (it scrolls in as it is), `FADE` 46 (it fades in).
+- `verticalSpace` is the space between panels: a share of the screen's height where it is a percentage, else pixels.
+- `stretchPanel: true` (63 of 142) makes each panel at least a screen tall.
+
 ## 5. Widgets
 
 Every widget is `{ "id", "uri", "version", "label"?, "config", "style"?, "layouts"?, "useDataSources"?,
@@ -200,6 +244,25 @@ the rest) docks the pop-up; `selectionHighlightColor` (1,227) and `selectionHigh
 selected — `rgba(0,255,255,0)`, transparent, in 326 and 205, `#00FFFF` in 107 and 98. A map's `toolConfig` also
 carries `canSelect` and `canSelectState` (true in 340 each), the selection tool, which is §5.12's Select.
 
+**Other keys of the first set that Studio reads.**
+
+- A map's `toolConfig.canLayers` (or `canMapLayers`) adds a layer list to the map, and `canLegend` a legend.
+- An image's picture is `functionConfig.imageParam.url`, or its `originalUrl` where `url` is empty. `imageFillMode`
+  `FIT` shows the whole picture inside the frame and `FILL` fills the frame; with no `imageFillMode`, a `scale` of
+  `fit` shows the whole picture.
+- A list's `maxItems` limits the records it reads (100 where it names none).
+- A chart's `webChart.dataSource.query.outStatistics[]` is `{ statisticType, onStatisticField, outStatisticFieldName }`
+  — the statistic (`count`, `sum`, `avg` in Studio's builder) and the field it is worked out on — and `orderByFields`
+  orders the categories (`"<field> ASC"`).
+- **A Text's dynamic content.** A Text's `text` may hold `<exp>` elements (35,698 in the corpus), each naming a data
+  source in `data-dsid` and an expression in `data-expression`: URL-encoded JSON of a `name`, `parts` and a
+  `numberFormat`. A part has a `type` — `FIELD`, `FUNCTION`, `OPERATOR`, `NUMBER` or `STRING` — and its text in `exp`; a
+  `FIELD` part also names `jimuFieldName`. An `OPERATOR` is `+`, `-`, `*`, `/` or a bracket, and one that is only a space
+  means nothing. A `FUNCTION` is a statistic (`COUNT`, `SUM`, `MAX`, `MIN`, `AVERAGE`, `STANDARD_DEVIATION`,
+  `PERCENTILE_CONTINUOUS`, `PERCENTILE_DISCRETE`) followed by its field in brackets, a percentile with a `NUMBER`
+  after a comma. `numberFormat` holds `useGrouping`, `minimumFractionDigits`, `maximumFractionDigits`,
+  `maximumSignificantDigits` and `notation` (`standard`, `compact`, `scientific` or `engineering`).
+
 ### 5.2 Data sources
 
 ```json
@@ -211,6 +274,13 @@ A widget names what it reads in `useDataSources[]`: `{ dataSourceId, mainDataSou
 layer inside a web map is `<root id>-<layer id>` (`dataSource_1-1954901eadb-layer-3`). A widget that makes data — a
 chart's statistics — declares it in `outputDataSources` and at the top level as `type: FEATURE_LAYER` with
 `isOutputFromWidget: true` and `originDataSources`.
+
+A web map's layers may be kept under its data source in `childDataSourceJsons`, an object keyed by the layer's part of
+the id, each entry a data source of its own (and holding children of its own in turn). **Data views.** A data source
+or a child may carry `dataViews`, keyed by view id: a narrower view of its records, which a widget names as
+`<data source id>-<view id>`. A view holds a condition, `where.sql`, an order, `orderBy` — a list of
+`{ jimuFieldName, order: "ASC" | "DESC" }` — and a `label`. Studio reads a view's records with that condition and in that
+order. The id `<data source id>-selection` is not a view of `dataViews` but the records selected in that data source.
 
 ### 5.3 Filter (`common/filter`)
 
@@ -295,6 +365,11 @@ true in 119 (75 different). Those 75 name the layers whose selection is the shap
 `selection` view; none in 7), offer `relationships` — `Intersects` 70, `Contains` 30, `Within` 24, `Touches` 22,
 `Overlaps` 19, `EnvelopeIntersects` 18, `Crosses` 17, `IndexIntersects` 13 — and turn `buffer` on in 59, in `Feet` 41,
 `Meters` 30 and `Miles` 4.
+**Selection by attributes.** An entry of `mapInfo` with `enableAttributeSelection: true` (37) lets the reader select
+by attributes on its layers; each item of its `dataSourceItems` that does so carries `sqlExpression` (a `logicalOperator`,
+`parts`, `sql` and `displaySQL`, as a Filter's `sqlExprObj`) and `sqlHint`, the author's hint shown with it. A widget
+with `useMap: false` reads the same items from `dataAttributeInfo.dataSourceItems`. A layer with no expression cannot be
+selected by attributes.
 Studio takes an empty `mapInfo` as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds`,
 `interactiveTools` and `mapInfo` (ADR-361 §5.35 step 8) and `spatialSelection` (step 24), and keeps the rest as it came.
 
@@ -303,6 +378,12 @@ Studio takes an empty `mapInfo` as *every layer of the map* (ADR-361 (o)). Studi
 The only one in the templates was `{ "type": "drawer", "standard": { "icon": { "properties": { "size": 24 } } } }`. It
 lists the pages whose `isVisible` is not false, in `pageStructure`'s order. Studio writes `{ "type": "horizontal" }` and
 draws every type as a row of links, `vertical` as a column (ADR-361 (p)).
+
+What Studio reads of a menu besides: `menuStyle` marks the page shown — `pills` with a fill, `underline` with a line,
+anything else plainly. In a menu that runs down the page, `standard.submenuMode` `static` keeps the pages under a
+heading always shown, and anything else lets the reader fold them. A `drawer` opens from the side `standard.anchor`
+names, `left` or `right`. Where `advanced` is true, `variant` restyles the items, in the shape §5.6 gives, and `paper`
+the menu's own box: `bg`, `color`, `paddingX` and `paddingY` (pixels), and a `border` of `width` and `color`.
 
 ### 5.6 Navigator (`common/navigator`)
 
@@ -313,13 +394,27 @@ section it changes and `data.views` its views; every one observed is `type: "AUT
 `underline` or `tertiary`; `vertical` turns it down the page; `standard` carries `scrollable`, `textAlign`, `gap`,
 `showText`, `showIcon` and `iconPosition`; `variant` (35) and `advanced` restyle it.
 
+`standard` also carries icons. A `navButtonGroup` draws `previousIcon` and `nextIcon` (678 of 703 step navigators) on
+its two buttons, keeping their words for a screen reader. A `nav` that shows icons gives a view with no icon of its own
+`alternateIcon`, and the view shown `activedIcon` (71 of 6,539; *INFERRED (eeeeeee)*).
+
+Where `advanced` is true, `variant` is read as follows; a menu's (§5.5) is the same.
+
+- `item` has a style for each state — `default`, `hover`, `active` (the page or view shown) and `disabled`. Each may
+  have `color`, `bg`, `bold`, `italic`, `underline`, `strike`, `size` (the text's), `borderRadius`, a `border` of
+  `width`, `type` and `color`, `shadow: "none"`, and an `icon` of `size` and `color`.
+- `size` adds to the default state the items' `paddingY` and `paddingX`, `fontSize`, `lineHeight` and `borderRadius`.
+- `gutter` is the space between the items, and `root.borderRadius` rounds the whole.
+
 ### 5.7 Card (`common/card`)
 
 189 in 28 templates. A card holds a layout of its own in `layouts.DEFAULT`, and 124 hold a second in `layouts.HOVER`;
 every one of those layouts is `FIXED`, and between them they hold texts (476), images (234), buttons (144), dividers,
 four maps and three fixed layouts. The configuration describes the frame in two states, `DEFAULT` and `HOVER`, each
 `{ enable, backgroundStyle: { border: { type, color, width }, background: { color, fillType, image: { url } },
-boxShadow? } }`; `HOVER.enable` (95 of 189) turns the second state on. The rest is the builder's: `itemStyle` (`STYLE0`
+boxShadow? } }`; `HOVER.enable` (95 of 189) turns the second state on. `boxShadow` is `{ offsetX, offsetY, blur,
+spread, color }`, each length in pixels, and is drawn only where it has a colour; a state's `borderRadius`
+(`{ number: [..], unit }`) rounds the frame and its `textColor` colours the text. The rest is the builder's: `itemStyle` (`STYLE0`
 … `STYLE8`, the preset it started from), `direction` (`Horizontal` 181, `Vertical` 8), `isItemStyleConfirm`,
 `isOpenAdvabceSetting` (sic), `isInitialed`, `transitionInfo`, `cardLayout` (`Auto`, 65), and 40 carry `widgetWidth` /
 `widgetHeight`. A card may link (`linkParam`, 51): to a view (23), a page (16), or nowhere (`NONE`, 12).
@@ -348,6 +443,13 @@ not in its configuration: the controller has a layout of its own, `layouts.contr
 - `appearance`: `space` (between the buttons), `advanced` (custom colours), and `card.showLabel` (the widget's name
   under its icon).
 
+Studio reads more of `appearance.card`. `avatar.size` sizes the buttons — `sm`, `default`, `lg`, or `custom` with
+`buttonSize` (24 to 96 pixels) and `iconSize` — and `avatar.shape` shapes them: `circle`, `rectangle` or `square`.
+`showIndicator: true` puts a dot on an open widget's button, and `showTooltip` (on unless `false`) names a button when it
+is pointed at. Where `advanced` is true, `card.variant` holds a style for each state, `default`, `hover`, `active` and
+`disabled`: `color`, `bg`, `bold`, a `border`, an `iconColor` and a `boxShadow` (`offsetX`, `offsetY`, `blur`, `spread`,
+`color`).
+
 ### 5.10 Basemap Gallery (`arcgis/basemap-gallery`)
 
 Seven in the templates, six of them inside a Widget Controller. It follows a map by `useMapWidgetIds`. Five carry an
@@ -360,6 +462,12 @@ shape was not observed.
 Two in the templates, each following a map by `useMapWidgetIds`. The configuration is `coordinateSystem[]`, each
 `{ id, name, wkid, displayUnit, elevationUnit, crs: { name, wkid, wkt } }` — the system's well-known text carried
 whole. Both list one system, Web Mercator (`3857`), with `displayUnit` empty and `elevationUnit` `METRIC`.
+
+How the numbers are written is set for the widget and may be set again for one system: `coordinateDecimal` (0 to 10
+places), `showSeparators` (thousands separators, on unless `false`) and `displayOrder` (`XY`, longitude first, or `YX`).
+A system uses its own three where it has `overrideGeneralSettings: true`, else the widget's. A system the page cannot
+project by itself is projected by the server, with the datum transformation `datumWkid` names, run forward unless
+`transformForward` is `false`.
 
 ### 5.12 Feature Info (`arcgis/feature-info`)
 
@@ -413,7 +521,10 @@ in braces (`{Survey_Township}`), and is absent in 214.
 (42) and `ReturnAllFeatures` (1). `spatialInteractiveCreateToolTypes` names `Point`, `Polyline`, `Polygon`, `Rectangle`
 and `Circle`, and is absent in 48 of the 79. `spatialInteractiveEnableBuffer` is true in 397, with
 `spatialInteractiveBufferDistance` and `spatialInteractiveBufferUnit` (`Miles`, `Kilometers`, `Meters`, `Feet`).
-`spatialRelations` is rare: `intersects`, `Intersect` or `within`. `arrangeType` is `BLOCK` in 1,152, `POPPER` in 26 and
+`spatialRelations` is rare: `intersects`, `Intersect` or `within`. Where a query searches by the shapes of other
+layers (`spatialRelationUseDataSources`), `spatialRelationEnableBuffer: true` widens those shapes by
+`spatialRelationBufferDistance` in `spatialRelationBufferUnit` (Meters where it names none Studio knows).
+`resultSelectMode: Multiple` (116) lets the reader choose several results at once rather than one. `arrangeType` is `BLOCK` in 1,152, `POPPER` in 26 and
 `INLINE` in 25. `outputDataSourceId` is in every query, and another widget reads it in 23 items, a text, button, chart,
 table or list.
 
@@ -453,6 +564,21 @@ in `Landscape` and `Portrait`, and `MAP_ONLY`. `formatList` (one widget) listed 
 alone (3,164), `printExtentType` (`CURRENT MAP EXTENT` 25,093, `SET MAP SCALE` 389, `CURRENT MAP SCALE` 206) with
 `outScale`, and `wkid` (102100 in 13,520, missing in 11,993, then local references such as 2193 and 2177).
 
+**What Studio reads of a template**, with `commonSetting`'s keys standing in for the template's own unless
+`overrideCommonSetting` is true:
+
+- `enableTitle` offers the title unless it is `false`; `enableAuthor` and `enableCopyright` offer the author and
+  copyright texts; `enableLegend` offers the legend, on at first unless `legendEnabled` is `false`.
+- `enableNorthArrow` offers the north arrow, on at first unless the template's `layoutOptions.elementOverrides` turns a
+  `CIMMarkerNorthArrow` off.
+- `enableCustomTextElements` (on unless `false`) offers the layout's own text elements, `layoutOptions.customTextElements`
+  — a list of one-key objects, each the element's name and the text it starts with (in about 70 templates).
+- `enableScalebarUnit` offers the scale bar's unit, `enableQuality` the DPI, `enableMapSize` the map's `width` and
+  `height` when the map alone is printed, `enableOutputSpatialReference` the `wkid`, and `enableMapPrintExtents` the
+  extent type and scale.
+- `commonSetting` also carries `enableFeatureAttribution`, `forceFeatureAttributes` and `wkidLabel`. Studio passes them
+  to each template with the rest and does nothing more with them.
+
 ### 5.16 Draw (`arcgis/draw`)
 
 Twelve in the templates and samples, three distinct configurations, each following a map. The config is
@@ -473,7 +599,10 @@ point; `meters`, `kilometers`, `feet`, `yards`, `miles` and `nautical-miles` for
 `square-kilometers`, `hectares`, `acres`, `square-feet`, `square-yards` and `square-miles` for an area. 1,562
 widgets switch none on. `drawOptions` (995) holds `snappingMode` (`Flexible` 915, `Prescriptive` 80), the sketch's
 `tooltipEnabled`, `gridEnabled`, `geometryGuidesEnabled`, `featureToFeatureEnabled` and `segmentLabelEnabled` with a
-`default…` twin of each, `defaultSnappingLayers`, and `enableExport` (130 true) and `enableImport` (82 true).
+`default…` twin of each, `defaultSnappingLayers`, and `enableExport` (130 true) and `enableImport` (82 true). The
+twins are `defaultTooltipEnabled`, `defaultGridEnabled`, `defaultGeometryGuidesEnabled`,
+`defaultFeatureToFeatureEnabled` and `defaultSegmentLabelEnabled`: the first offers the reader a switch, the twin says
+whether it is on at first. `Prescriptive` snapping fixes the switches at their twins.
 `drawingElevationMode3D` is `on-the-ground` in 2,117; `layerListMode` is `hide` in 1,444 and `show` in 352.
 
 ### 5.17 Near Me (`arcgis/near-me`)
@@ -504,6 +633,19 @@ and `subGroupFeatures` of the same shape (`subGroupFeaturesByField`, `subGroupFe
 with an optional `numberFormat` (`useGrouping`, `notation`, `minimumFractionDigits`, `maximumFractionDigits`, in
 one). `displayFeatureCount` is beside them in 13. Read 2026-12-22 for ADR-361 §5.35 step 22.
 
+More that Studio reads (ADR-361 §5.35 steps 33, 64 and 76):
+
+- `subGroupFeatures.noValueSubGroupLabel` names the sub-group of records with no value, as `noValueGroupLabel` does for
+  a group.
+- `fieldsToExport` may name `esriCTApproxDistance` (1,536 times), which is not a field of the layer but the distance
+  from the location, exported as a column of its own.
+- In `generalSettings`: `searchAreaSymbol` (1,060 of 1,212), a simple fill symbol (`esriSFS`) with its `outline`,
+  draws the search area; `promptTextMsgStyleSettings` and
+  `noResultMsgStyleSettings` style the prompt and the no-results text, each with `fontBold`, `fontItalic`,
+  `fontUnderline`, `fontStrike`, `fontSize` (Studio keeps 12 px as the page's own) and `fontColor`; and
+  `urlParametersEnabled: true` (911 of 1,626; off in 337, absent in 378 and then off, *INFERRED (kkkkkkk)*) runs the
+  search from the records the page's address selects.
+
 ### 5.18 Swipe (`arcgis/swipe`)
 
 31 in the public survey, 30 distinct. It follows a map (28). `swipeMode` is `SWIPE_BETWEEN_LAYERS_OF_ONE_MAP` (28)
@@ -514,7 +656,8 @@ drawn left and right of the divider, each named by the map widget, the data sour
 by dashes. `styleConfig` holds `defaultActivation` (true in 15 of 20), `sliderPosition: { distance, unit: "%" }`
 (50 in 7 of 13, then 80, 65 and 40), `dividerColor` and `handleColor` (a colour or a theme variable),
 `toggleLayerVisibility`, `isAllowDeactivateLayers` and `detailsVisibility`. `scrollMapViewList` (6) and
-`mapUseDataSourcesOrderList` (5) belong to the two-map and scroll modes.
+`mapUseDataSourcesOrderList` (5) belong to the two-map and scroll modes. `leadingLayersAlias` and
+`trailingLayersAlias`, in the widget's `config`, are the names Studio shows for the two sides.
 
 ### 5.19 My Location (`arcgis/my-location`)
 
@@ -552,7 +695,9 @@ is added.
 70 in the public survey, 8 distinct. It follows a map (8). `routeConfig.useUtility.utilityId` names an entry of the
 experience's `utilities`, `{ id, type: "ROUTING", name: "route", label, url, source }` — Esri's world route with
 `source: "org"` in every one read, the organisation's helper as it stood when the experience was made.
-`routeConfig.presetStart` and `presetEnd` are stops it opens with (null in all three that have them). `searchConfig`
+`routeConfig.presetStart` and `presetEnd` are stops it opens with (null in all three that have them). In the wider
+survey a preset stop is `{ name, geometry: { x, y, spatialReference } }`, in Web Mercator in all 11; Studio takes the
+reference's `latestWkid`, else its `wkid`, and degrees where there is neither. `searchConfig`
 lists where a stop is looked up: `dataConfig[]` entries, each a geocoder (`searchServiceType: "GeocodeService"`,
 `useUtility`, `singleLineFieldName`, `countryCode`) or a feature layer (`"FeatureService"`, `useDataSource`,
 `searchFields`, `displayFields`, `searchExact`, `searchInCurrentMapExtent`). `unit` is `imperial` in 2;
@@ -586,6 +731,12 @@ widgets, `templateFilter` in 524 and `tooltip` in 528. Snapping: `featureSnappin
 written by fewer widgets: `batchEditing` in 184, `advancedEditingTools` in 137, `segmentLabel` in 110, `copyPaste`
 in 62, `splitButton` in 58 and `mergeButton` in 11. Studio reads `layerHonorMode` (ADR-361 §5.35 step 9).
 
+`editMode: "ATTRIBUTE"` edits the attributes of the records other widgets select, rather than features picked on the
+map. Each snapping switch, the grid and the segment labels have a twin that says whether they are on at first:
+`selfSnapping` with `defaultSelfEnabled`, `featureSnapping` with `defaultFeatureEnabled`, `gridSnapping` with
+`defaultGridEnabled`, `segmentLabel` with `defaultSegmentLabelEnabled`, and `tooltip` (the measurement while drawing)
+with `defaultTooltipEnabled`. `snapSettingMode: "PRESCRIPTIVE"` fixes all of them but the measurement at their twins.
+
 ### 5.24 Elevation Profile (`arcgis/elevation-profile`)
 
 40 in the public survey, 38 distinct. All follow a map (`useMapWidgetIds`, with `useMapWidget: true`). `config` is
@@ -598,7 +749,9 @@ the lines a reader may choose), `elevationLayersSettings` and `assetSettings`; 2
 groundLayerId, linearUnit, elevationUnit, showVolumetricObjLineInGraph, volumetricObjSettingsOptions }`: each layer
 `{ id, label, useDataSource, elevationLayerUrl, style, displayStatistics, selectedStatistics }`, its URL Esri's
 `Terrain3D` image service in 49 of 51; `selectedStatistics` lists all ten statistics, by name with an `enabled`
-flag, in every one. The units are `""` in 50 and `feet` in 1. `generalSettings` is `{ allowExport (true in 36),
+flag, in every one. The names are `maxDistance` (the length), `minElevation`, `maxElevation`, `avgElevation`,
+`elevationGain`, `elevationLoss`, `maxPositiveSlope`, `maxNegativeSlope`, `avgPositiveSlope` and `avgNegativeSlope`;
+Studio shows those not `enabled: false`, in that order. A layer's `style.lineColor` colours its profile line. The units are `""` in 50 and `feet` in 1. `generalSettings` is `{ allowExport (true in 36),
 buttonStyle, isDrawToolActive (true in 11), isSelectToolActive (true in 2), showAxisTitles, showGridAxis,
 showLegend, keepResultsWhenClosed }`.
 
@@ -663,6 +816,7 @@ names the map widget in `useMapWidgetIds`; with `FEATURE_LAYER` it names its lay
 When it honours the web map, the web map's `widgets.timeSlider.properties` give the span (`startTime`, `endTime`), the
 step (`timeStopInterval { interval, units: esriTimeUnits… }` or `numberOfStops`), one thumb or two (`thumbCount`: one is
 an instant, two a window) and the speed (`thumbMovingRate`, milliseconds) — the public web map specification's keys.
+Where the web map gives `currentTimeExtent`, the timeline opens on the step that holds its first time.
 Without them, ten equal steps over the layers' `timeInfo.timeExtent`.
 
 Studio filters each layer with a `timeInfo.startTimeField` by SQL on that field (and `endTimeField` when there is one): a
@@ -787,7 +941,8 @@ sender's and the receiver's data sources and, with `connectionType: "SET_CUSTOM_
 22,290 and `panTo` 4,800 on other maps — keeping them on the same place — and `filter data record action` 836.
 Studio reads `zoomToFeature`, `panTo`, `flash` and `filter` on a table's, list's or chart's selection (ADR-361 §5.10),
 and the same four on maps from a map's own selection (§5.35 step 6), a map extent's `zoomToFeature` and `panTo` on
-other maps and its `filter data record action` filtering by the area (§5.35 step 7), and keeps every other message and
+other maps and its `filter data record action` filtering by the area (§5.35 step 7) — unless that action's `config`
+says `enableQueryWithCurrentExtent: false` —, and keeps every other message and
 action as it came. A Query widget sends messages too (read 2026-12-22 from the 10,002 items): `DATA_RECORD_SET_CHANGE`
 589 times, with `showOnMap` 595, `zoomToFeature` 541 and `panTo` 213 on maps, and `DATA_RECORDS_SELECTION_CHANGE` 744
 times, with `zoomToFeature` 711, `flash` 442, `panTo` 288, `filter` 145 and `select data record action` 378. Studio reads
@@ -810,6 +965,12 @@ records, the loaded records or the current record.
   `polygonSymbol`, Esri JSON symbols) and `isOperationalLayer`.
 - A data source's `disableExport: true` (24 items) takes exporting away; `exportOptions.formats` narrows it to the
   formats listed.
+- `dataActions` also names the actions another widget on the page takes records with: `DirectionsFrom` (21),
+  `DirectionsTo` (19) and `PlanRoute` (17) for Directions — a start, a destination, or a route through several
+  records —, `edit` (22) for Edit, `setAsAnalysisInput` (11) for Analysis, and `view` for Elevation Profile *(INFERRED
+  (tttttt))*. Each is offered where a widget of that kind is on the page, unless its entry says `enabled: false`.
+- `showAllDataCount: true`, on the widget (330 of 730 that say), shows beside the actions how many records the whole
+  data source holds.
 
 Which widget offers which action is Portal's matrix, read from its public pages (the 12.0 *Add actions to widgets*
 page and the developer guide's pages of each widget, 2026-12-24). Each widget acts on its records at the levels it
@@ -867,7 +1028,6 @@ Studio reads a Query's and a Near Me's output as the layer searched, under the p
 
 ## 7. Not yet read
 
-`screenGroups` / `screens` (7 `SCREEN_GROUP` elements), `widgetsManifest`, a section's `transition`,
-`autoPlay` and `interval`, the `FLOW` layout, a grid's `style`, `expandable` and `paddingColor`, and an accordion's
-header colours and icons. Each is added here when the widget that needs it is
+A screen's own keys (§4.4 reads the group's), `widgetsManifest`, a section's `transition`, a grid's `style`,
+`expandable` and `paddingColor`, and an accordion's header colours and expand and collapse icons. Each is added here when the widget that needs it is
 built.
