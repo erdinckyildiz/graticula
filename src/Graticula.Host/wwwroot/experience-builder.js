@@ -1451,6 +1451,7 @@
         + windowPlaceSettings(d, at, follows)
         + `<label class="xbCheck"><input id="xbTgSplash" type="checkbox"${d.isSplash ? " checked" : ""}> ${h(t("Opens when the experience starts"))}</label>`
         + windowAskSettings(d)
+        + windowLookSettings(d)
         + `<p class="xbHint">${h(t("A button opens it: choose the button, then this window under When clicked, opens."))}</p>`
         + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger">${h(t("Remove this window"))}</button></div>`;
     }
@@ -1641,6 +1642,7 @@
     const num = v => (Number.isFinite(Number(v)) ? String(Math.round(Number(v))) : "0");
     const off = follows ? [" disabled", ' aria-describedby="xbTgWinWhy"'].join("") : "";
     const fx = isObject(d.effect) && /^(FADE_IN|FLOAT_IN|FLY_IN|ZOOM_IN|WIPE_IN|SPIN_IN)$/.test(d.effect.type) ? d.effect.type : "NONE";
+    const fxOpt = isObject(d.effect) && isObject(d.effect.option) ? d.effect.option : {};
     return field("xbTgOpens", "How it opens", `<select id="xbTgOpens">${options([["covers", t("Over the page, which waits")], ["fixed", t("In its place, the page usable")], ["anchored", t("Beside what opened it")]], how)}</select>`)
       + (how === "anchored" ? `<p class="xbHint">${h(t("It opens under what opened it, or above it where there is no room below."))}</p>`
         : `<fieldset class="xbWhen"><legend>${h(t("Where it opens"))}</legend>`
@@ -1650,7 +1652,28 @@
               + field("xbTgOffY", "Moved down, in pixels", `<input id="xbTgOffY" type="number" dir="ltr" step="1" min="-2000" max="2000" value="${h(num(m.offsetY))}"${follows ? " disabled" : ""}>`, "Negative is up."))
           + `</fieldset>`)
       + (how === "covers" ? `<label class="xbCheck"><input id="xbTgOutside" type="checkbox"${d.closeWhenClickOverlay !== false ? " checked" : ""}> ${h(t("A click outside it closes it"))}</label>` : "")
-      + field("xbTgFx", "How it appears", `<select id="xbTgFx">${options([["NONE", t("At once")], ["FADE_IN", t("Fades in")], ["FLOAT_IN", t("Floats up")], ["FLY_IN", t("Flies in from below")], ["ZOOM_IN", t("Grows")], ["WIPE_IN", t("Wipes in")]], fx === "SPIN_IN" ? "ZOOM_IN" : fx)}</select>`, "A reader who asks for less motion sees it at once.");
+      + field("xbTgFx", "How it appears", `<select id="xbTgFx">${options([["NONE", t("At once")], ["FADE_IN", t("Fades in")], ["FLOAT_IN", t("Floats up")], ["FLY_IN", t("Flies in")], ["ZOOM_IN", t("Grows")], ["WIPE_IN", t("Wipes in")]], fx === "SPIN_IN" ? "ZOOM_IN" : fx)}</select>`, "A reader who asks for less motion sees it at once."
+      // Where it comes from and how quickly (`effect.option`, ADR-361 §5.35): of 2,157 windows' effects read, a side
+      // is named in 420 (578 are one of the three that move), a pace in 1,539.
+      + (/^(FLOAT_IN|FLY_IN|WIPE_IN)$/.test(fx) ? field("xbTgFxFrom", "Comes in from", `<select id="xbTgFxFrom">${options([["", t("As it usually does")], ["BOTTOM", t("Below")], ["TOP", t("Above")], ["LEFT", t("The left")], ["RIGHT", t("The right")]], fxOpt.direction || "")}</select>`) : "")
+      + (fx !== "NONE" ? field("xbTgFxPace", "Pace", `<select id="xbTgFxPace">${options([["DEFAULT", t("Quick")], ["GENTLE", t("Gentle")], ["SLOW", t("Slow")], ["MOLASSES", t("Very slow")], ["WOBBLY", t("With a bounce")]], fxOpt.configType || "DEFAULT")}</select>`) : ""));
+  }
+
+  /**
+   * A window's background (ADR-361 §5.35): a colour of its own, and a picture on this server and how it fills the
+   * window — `dialogBackground`, which the page has drawn since step 42 and the builder did not set.
+   */
+  function windowLookSettings(d) {
+    const bg = isObject(d.dialogBackground) ? d.dialogBackground : {};
+    const own = hexColour(bg.color);
+    const im = isObject(bg.image) ? bg.image : {};
+    const pic = String(im.url || im.originalUrl || "").trim();
+    const fits = [["fill", t("Covers the window")], ["fit", t("Fits inside the window")], ["center", t("At its own size, in the middle")], ["tile", t("Repeated across the window")], ["stretch", t("Stretched to the window")]];
+    return `<fieldset class="xbWhen"><legend>${h(t("Background"))}</legend>`
+      + `<label class="xbCheck"><input id="xbTgWinBgOwn" type="checkbox"${own ? " checked" : ""}> ${h(t("A colour of its own"))}</label>`
+      + `<div id="xbTgWinBgBox"${own ? "" : " hidden"}>` + field("xbTgWinBg", "Background colour", `<input id="xbTgWinBg" type="color" value="${h(own || "#ffffff")}">`) + `</div>`
+      + picField("xbTgWinPic", "Background picture address", pic, () => field("xbTgWinFit", "How the picture fits", `<select id="xbTgWinFit">${options(fits, fits.some(([v]) => v === bg.fillType) ? bg.fillType : "fill")}</select>`))
+      + `</fieldset>`;
   }
 
   /**
@@ -2189,8 +2212,37 @@
       }
       on("xbTgOutside", el => { d.closeWhenClickOverlay = el.checked; });
       said("xbTgOutside", el => el.checked ? "A click outside the window closes it. Not saved yet." : "A click outside the window leaves it open. Not saved yet.");
-      on("xbTgFx", el => { d.effect = { type: el.value, option: { direction: null, configType: "DEFAULT" } }; });
-      said("xbTgFx", "How the window appears was set. Not saved yet.");
+      // The kind changes and the side and pace stay; the settings are drawn again, as the side is asked only of an
+      // effect that moves.
+      // Its background (ADR-361 §5.35): a colour of its own or none, and a picture typed in, as a view's is (step 73).
+      const winBg = () => (d.dialogBackground = isObject(d.dialogBackground) ? d.dialogBackground : { color: "", fillType: "fill", image: { url: "" } });
+      on("xbTgWinBgOwn", el => { $("xbTgWinBgBox").hidden = !el.checked; winBg().color = el.checked ? $("xbTgWinBg").value : ""; });
+      said("xbTgWinBgOwn", el => el.checked ? "The window has a background colour of its own. Not saved yet." : "The window takes the page's background. Not saved yet.");
+      on("xbTgWinBg", el => { winBg().color = el.value; });
+      on("xbTgWinPic", el => {
+        const url = el.value.trim(), b = winBg();
+        const was = isObject(b.image) ? b.image : {};
+        b.image = !url ? { url: "" } : was.url === url || was.originalUrl === url ? { ...was, url } : { url };
+        if (!b.fillType) b.fillType = "fill";
+        requestAnimationFrame(() => { drawSettings(); $("xbTgWinPic")?.focus(); });
+      });
+      on("xbTgWinFit", el => { winBg().fillType = el.value; });
+      $("xbTgFx")?.addEventListener("change", e => {
+        snapshot();
+        const was = isObject(d.effect) && isObject(d.effect.option) ? d.effect.option : {};
+        d.effect = { type: e.target.value, option: { direction: was.direction || null, configType: was.configType || "DEFAULT" } };
+        changed("How the window appears was set. Not saved yet.");
+        again("xbTgFx");
+      });
+      const fxOption = (k, v) => {
+        if (!isObject(d.effect)) d.effect = { type: "NONE", option: {} };
+        if (!isObject(d.effect.option)) d.effect.option = {};
+        d.effect.option[k] = v;
+      };
+      on("xbTgFxFrom", el => fxOption("direction", el.value || null));
+      said("xbTgFxFrom", "Where the window comes in from was set. Not saved yet.");
+      on("xbTgFxPace", el => fxOption("configType", el.value));
+      said("xbTgFxPace", "How quickly the window appears was set. Not saved yet.");
       $("xbTgAsk")?.addEventListener("change", e => {
         snapshot();
         const v = e.target.value;
@@ -2874,6 +2926,7 @@
           + `<label class="xbCheck"><input id="xbSetNmUrl" type="checkbox" aria-describedby="xbSetNmUrlHint"${o.fromUrl ? " checked" : ""}> ${h(t("Search from the records the page's address selects"))}</label>`
           + `<p class="xbHint" id="xbSetNmUrlHint">${h(t("When a link to this page names records (data_s), Near me searches around them as the page opens."))}</p>`
           + field("xbSetNmNone", "When nothing is found", `<input id="xbSetNmNone" type="text" dir="auto" maxlength="200" value="${h(o.noResults)}" placeholder="${h(t("No results found."))}">`)
+          + `<label class="xbCheck"><input id="xbSetNmKeep" type="checkbox"${o.keep ? " checked" : ""}> ${h(t("Keep the results when the widget is closed"))}</label>`
           + `<fieldset class="xbWhen" id="xbSetNmLayers"><legend>${h(t("Layers to search"))}</legend><p class="xbHint">${h(t(mapDs ? "Loading the layers…" : "Choose a map, and its web map, first."))}</p></fieldset>`;
       }
       if (kind === "arcgis/swipe") {
@@ -2889,6 +2942,7 @@
         if (!scales.some(([v]) => v === o.scale)) scales.push([o.scale, `1:${o.scale}`]);
         body += field("xbSetLcScale", "Zoom scale", `<select id="xbSetLcScale">${options(scales.map(([v, l]) => [v, l]), o.scale)}</select>`)
           + `<label class="xbCheck"><input id="xbSetLcFollow" type="checkbox"${o.follow ? " checked" : ""}> ${h(t("Follow the reader as they move"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetLcBar" type="checkbox"${o.toolbar ? " checked" : ""}> ${h(t("Show the buttons in one row, as a toolbar"))}</label>`
           + `<label class="xbCheck"><input id="xbSetLcAcc" type="checkbox"${o.accuracy ? " checked" : ""}> ${h(t("Show how accurate the location is"))}</label>`
           + `<label class="xbCheck"><input id="xbSetLcStart" type="checkbox" aria-describedby="xbLcStartHint"${o.start ? " checked" : ""}> ${h(t("Ask for the location when the page opens"))}</label>`
           + `<p class="xbHint" id="xbLcStartHint">${h(t("Some browsers do not ask when the request is not a click, and the reader then has to press the button."))}</p>`
@@ -2987,7 +3041,9 @@
             : `<p class="xbHint">${h(t("Choose a map, and its web map, first."))}</p>`)
           + field("xbSetElUnits", "Units", `<select id="xbSetElUnits">${options([["metric", t("Kilometers and meters")], ["imperial", t("Miles and feet")]], o.imperial ? "imperial" : "metric")}</select>`)
           + `<label class="xbCheck"><input id="xbSetElExport" type="checkbox"${o.allowExport ? " checked" : ""}> ${h(t("Readers can download the profile"))}</label>`
-          + `<label class="xbCheck"><input id="xbSetElTitles" type="checkbox"${o.axisTitles ? " checked" : ""}> ${h(t("Axis titles"))}</label>`;
+          + `<label class="xbCheck"><input id="xbSetElTitles" type="checkbox"${o.axisTitles ? " checked" : ""}> ${h(t("Axis titles"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetElLegend" type="checkbox"${o.legend ? " checked" : ""}> ${h(t("Legend"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetElKeep" type="checkbox"${o.keep ? " checked" : ""}> ${h(t("Keep the profile when the widget is closed"))}</label>`;
       }
       if (kind === "common/edit") {
         const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
@@ -2996,8 +3052,25 @@
       }
       if (kind === "arcgis/directions") {
         const o = X.directionsOptions(w, raw());
+        // A preset stop as degrees, latitude first, as a reader types one; empty where there is none.
+        const at = p => (p ? `${p.y.toFixed(6)}, ${p.x.toFixed(6)}` : "");
         body += field("xbSetDirUnits", "Units", `<select id="xbSetDirUnits">${options([["metric", t("Kilometers and meters")], ["imperial", t("Miles and feet")]], o.imperial ? "imperial" : "metric")}</select>`)
           + `<p class="xbHint" id="xbDirRoute">${h(t("Routes are found by this organization's route service."))}</p>`
+          // Where a typed stop is looked up (`searchConfig`, format §5.22; ADR-361 §5.35): as a Search's sources are chosen.
+          + `<fieldset class="xbWhen" aria-describedby="xbSetDirFrom-hint"><legend>${h(t("Stops are looked up in"))}</legend>`
+          + `<label class="xbCheck"><input type="checkbox" id="xbSetDirGeo"${o.sources.some(x => x.kind === "geocoder") ? " checked" : ""}> ${h(t("The organization's address search"))}</label>`
+          + `<div id="xbSetDirLayers"><p class="xbHint">${h(t("Loading the layers…"))}</p></div></fieldset>`
+          + `<p class="xbHint" id="xbSetDirFrom-hint">${h(t("A layer is searched in the field it is named by. With nothing chosen, a typed coordinate or the name of something on the map is read."))}</p>`
+          + field("xbSetDirHint", "Hint in the field", `<input id="xbSetDirHint" type="text" value="${h(o.hint)}">`)
+          + field("xbSetDirSug", "Suggestions while typing, at most", `<input id="xbSetDirSug" type="number" min="1" max="20" step="1" inputmode="numeric" value="${o.suggestions}">`)
+          + `<label class="xbCheck"><input type="checkbox" id="xbSetDirHere"${o.myLocation ? " checked" : ""}> ${h(t("Offer the reader's location"))}</label>`
+          // The stops it opens with (`routeConfig.presetStart`, `presetEnd`).
+          + `<fieldset class="xbWhen" aria-describedby="xbSetDirPreset-hint"><legend>${h(t("Stops it opens with"))}</legend>`
+          + field("xbSetDirStart", "Start, as latitude and longitude", `<input id="xbSetDirStart" type="text" dir="ltr" autocomplete="off" spellcheck="false" value="${h(at(o.start))}">`)
+          + field("xbSetDirStartName", "Its name", `<input id="xbSetDirStartName" type="text" value="${h(o.start ? o.start.name : "")}" translate="no">`)
+          + field("xbSetDirEnd", "End, as latitude and longitude", `<input id="xbSetDirEnd" type="text" dir="ltr" autocomplete="off" spellcheck="false" value="${h(at(o.end))}">`)
+          + field("xbSetDirEndName", "Its name", `<input id="xbSetDirEndName" type="text" value="${h(o.end ? o.end.name : "")}" translate="no">`)
+          + `<p class="xbHint" id="xbSetDirPreset-hint">${h(t("For example 41.0082, 28.9784. Left empty, the reader gives the stop."))}</p></fieldset>`
           + `<p class="xbHint">${h(t("Readers type a coordinate or the name of something on the map, or choose the place on the map. Nothing is saved."))}</p>`;
       }
       if (kind === "arcgis/draw") {
@@ -3044,12 +3117,42 @@
           + `<fieldset class="xbWhen" aria-describedby="xbPrFormatsHint"><legend>${h(t("Formats offered"))}</legend>${X.PRINT_FORMATS.map(f =>
               `<label class="xbCheck"><input type="checkbox" data-print-format="${f}"${o.formats.includes(f) ? " checked" : ""}> ${h(t(names[f] || f))}</label>`).join("")}<p class="xbHint" id="xbPrFormatsHint">${h(t("At least one format stays offered."))}</p></fieldset>`
           + field("xbSetPrFormat", "File format", `<select id="xbSetPrFormat">${options(o.formats.map(f => [f, t(names[f] || f)]), o.format)}</select>`)
+          // Classic or Compact, and Show print area (`modeType`, `enablePreview`; format §5.15).
+          + field("xbSetPrMode", "Mode", `<select id="xbSetPrMode">${options([["CLASSIC", t("Classic: the reader chooses the layout, format and options, and keeps every print")], ["COMPACT", t("Compact: one print at a time, as set here, and Reset for the next")]], o.compact ? "COMPACT" : "CLASSIC")}</select>`)
+          + `<label class="xbCheck"><input id="xbSetPrPreview" type="checkbox"${o.preview ? " checked" : ""}> ${h(t("Offer Show print area, which outlines on the map what will be printed"))}</label>`;
+        // What the reader may change, and what each starts with (format §5.15): the `enable…` switches and the values
+        // the templates start with, written on every template — and those `commonSetting` holds, there too.
+        const op = (o.templates[0] && o.templates[0].options) || {};
+        const may = [["enableAuthor", "Author", op.author], ["enableCopyright", "Copyright", op.copyright], ["enableLegend", "Legend", op.legend],
+          ["enableNorthArrow", "North arrow", op.north], ["enableScalebarUnit", "Scale bar units", op.unit], ["enableQuality", "Quality (DPI)", op.quality],
+          ["enableMapPrintExtents", "What to print", op.extent], ["enableOutputSpatialReference", "Spatial reference (WKID)", op.sr], ["enableMapSize", "Map size (map only)", op.size]];
+        body += `<fieldset class="xbWhen"><legend>${h(t("The reader may change"))}</legend>${may.map(([k, label, v]) =>
+            `<label class="xbCheck"><input type="checkbox" data-print-may="${k}"${v ? " checked" : ""}> ${h(t(label))}</label>`).join("")}</fieldset>`
+          + field("xbSetPrAuthor", "Author", `<input id="xbSetPrAuthor" type="text" dir="auto" maxlength="200" value="${h(op.authorText || "")}">`)
+          + field("xbSetPrCopy", "Copyright", `<input id="xbSetPrCopy" type="text" dir="auto" maxlength="200" value="${h(op.copyrightText || "")}">`)
+          + `<label class="xbCheck"><input id="xbSetPrLegend" type="checkbox"${op.legendOn !== false ? " checked" : ""}> ${h(t("Include the legend"))}</label>`
+          + field("xbSetPrUnit", "Scale bar units", `<select id="xbSetPrUnit">${options(["Miles", "Kilometers", "Meters", "Feet"].map(u => [u, t(u)]), op.unitValue || "Miles")}</select>`)
+          + field("xbSetPrExtent", "What to print", `<select id="xbSetPrExtent">${options([["CURRENT MAP EXTENT", t("The map's current area")], ["CURRENT MAP SCALE", t("The map's current scale")], ["SET MAP SCALE", t("A scale I set")]], op.extentType || "CURRENT MAP EXTENT")}</select>`)
+          + field("xbSetPrScale", "Scale 1:", `<input id="xbSetPrScale" type="number" min="1" step="1" inputmode="numeric" value="${op.scale || ""}">`, "Used when what to print is a scale set here.")
+          + field("xbSetPrDpi", "Quality (DPI)", `<input id="xbSetPrDpi" type="number" min="48" max="300" step="1" inputmode="numeric" value="${op.dpi || 96}">`)
           + `<p class="xbHint">${h(t("Prints are made by this server's print service, with the layouts it has."))}</p>`;
       }
     } else if (READS_LAYER.has(kind)) {
       body += field("xbSetLayer", "Layer", `<select id="xbSetLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`, "A layer of a web map one of this page's maps shows.");
       if (kind === "arcgis/feature-info") {
+        const fst = isObject(c.style) ? c.style : {};
+        const hexOf = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || "")) ? v : d);
+        const size = isObject(fst.fontSize) && Number(fst.fontSize.distance) > 1 ? Number(fst.fontSize.distance) : 14;
+        const sty = c.styleType === "custom" ? "custom" : c.styleType === "syncWithTheme" ? "syncWithTheme" : "usePopupDefined";
         body += `<label class="xbCheck"><input id="xbSetFiTitle" type="checkbox"${c.title === false ? "" : " checked"}> ${h(t("Show its title"))}</label>`
+          + `<fieldset class="xbWhen"><legend>${h(t("Parts shown"))}</legend>${[["fields", "Fields"], ["media", "Media"], ["attachments", "Attachments"], ["lastEditInfo", "Who edited it last, and when"]].map(([k, label]) =>
+            `<label class="xbCheck"><input type="checkbox" data-fi-part="${k}"${c[k] === false ? "" : " checked"}> ${h(t(label))}</label>`).join("")}</fieldset>`
+          + `<p class="xbHint">${h(t("Who edited it last is shown where the layer keeps track of edits."))}</p>`
+          + field("xbSetFiStyle", "Text style", `<select id="xbSetFiStyle">${options([["usePopupDefined", t("As the pop-up has it")], ["syncWithTheme", t("The page's theme")], ["custom", t("Custom")]], sty)}</select>`)
+          + (sty === "custom" ? field("xbSetFiColour", "Text colour", `<input id="xbSetFiColour" type="color" value="${h(hexOf(fst.textColor, "#000000"))}">`)
+            + field("xbSetFiSize", "Text size, in pixels", `<input id="xbSetFiSize" type="number" min="8" max="48" step="1" inputmode="numeric" value="${size}">`)
+            + field("xbSetFiBack", "Background", `<input id="xbSetFiBack" type="color" value="${h(hexOf(fst.backgroundColor, "#ffffff"))}">`) : "")
+          + field("xbSetFiMost", "Records it goes through", `<input id="xbSetFiMost" type="number" min="0" max="1000" step="1" inputmode="numeric" value="${c.limitGraphics === true && Number(c.maxGraphics) > 0 ? Number(c.maxGraphics) : 0}">`, "None means every record.")
           + `<p class="xbHint">${h(t("A row picked in a table or a list of the same layer shows here."))}</p>`;
       }
       if (kind === "common/chart") {
@@ -3106,7 +3209,21 @@
       const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE");
       const L = lid && raw().layouts[lid];
       if (L) body += field("xbSetGridSplit", "Its places are", `<select id="xbSetGridSplit">${options([["across", t("Side by side")], ["down", t("One above the other")], ["tabs", t("Tabs, one shown at a time")]], X.gridSplit(L))}</select>`)
-        + (X.gridSplit(L) === "tabs" ? "" : `<label class="xbCheck"><input id="xbSetGridMove" type="checkbox"${isObject(L.setting) && L.setting.resizable === true ? " checked" : ""}> ${h(t("Readers can make its parts larger or smaller"))}</label>`);
+        + (X.gridSplit(L) === "tabs" ? "" : `<label class="xbCheck"><input id="xbSetGridMove" type="checkbox"${isObject(L.setting) && L.setting.resizable === true ? " checked" : ""}> ${h(t("Readers can make its parts larger or smaller"))}</label>`)
+        // Portal's Allow expansion, padding and padding colour (format §4.1; ADR-361 §5.21).
+        + (() => {
+          const st = isObject(L.setting) ? L.setting : {};
+          const tree = X.gridTree(L);
+          const leaves = [];
+          const walk = n => { if (!n) return; if (n.kind === "leaf") { if (!n.empty) leaves.push(n); } else n.children.forEach(walk); };
+          walk(tree);
+          const grows = leaves.length ? leaves.every(n => n.expandable) : st.expandable === true;
+          const pad = isObject(st.style) && isObject(st.style.padding) && Array.isArray(st.style.padding.number) ? Number(st.style.padding.number[0]) || 0 : 0;
+          const hex = /^#[0-9a-f]{6}$/i.test(String(st.paddingColor || "")) ? st.paddingColor : "#ffffff";
+          return `<label class="xbCheck"><input id="xbSetGridGrow" type="checkbox"${grows ? " checked" : ""}> ${h(t("Readers can expand a part to fill the grid"))}</label>`
+            + field("xbSetGridPad", "Padding, in pixels", `<input id="xbSetGridPad" type="number" min="0" max="80" step="1" inputmode="numeric" value="${pad}">`)
+            + field("xbSetGridPadColour", "Padding colour", `<input id="xbSetGridPadColour" type="color" value="${h(hex)}">`, "Shown where the padding is more than none.");
+        })();
     } else if (kind === "layout/fixed") {
       body += `<p class="xbHint">${h(t("A panel whose widgets are placed freely, as on the page."))}</p>`;
     } else {
@@ -3293,6 +3410,22 @@
     on("xbSetSideFolds", "change", el => { w.config.collapseSide = el.value; });
     on("xbSetSideSize", "change", el => { w.config.size = `${bounded(el, 40, 2000, 300)}px`; });
     on("xbSetGridSplit", "change", el => { const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE"); if (lid && raw().layouts[lid]) X.setGridSplit(raw().layouts[lid], el.value); drawSettings(); $("xbSetGridSplit")?.focus(); });
+    const gridOf = () => { const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE"); const L = lid && raw().layouts[lid]; if (L) L.setting = isObject(L.setting) ? L.setting : {}; return L; };
+    on("xbSetGridGrow", "change", el => {
+      const L = gridOf();
+      if (!L) return;
+      // The grid's switch and every part's, as Portal writes them (a part's own value is what the reader gets).
+      L.setting.expandable = el.checked;
+      for (const part of Object.values(isObject(L.content) ? L.content : {})) if (isObject(part) && !Array.isArray(part.children)) part.expandable = el.checked;
+    });
+    on("xbSetGridPad", "change", el => {
+      const L = gridOf();
+      if (!L) return;
+      const n = Math.max(0, Math.min(80, Math.round(Number(el.value)) || 0));
+      el.value = String(n);
+      L.setting.style = { ...(isObject(L.setting.style) ? L.setting.style : {}), padding: { number: [n, n, n, n], unit: "px" } };
+    });
+    on("xbSetGridPadColour", "change", el => { const L = gridOf(); if (L) L.setting.paddingColor = el.value; });
     on("xbSetGridMove", "change", el => {
       const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE");
       const L = lid && raw().layouts[lid];
@@ -3302,13 +3435,32 @@
       requestAnimationFrame(() => tell(t(el.checked ? "Readers can now make the parts of “{0}” larger or smaller. Not saved yet." : "Readers can no longer make the parts of “{0}” larger or smaller. Not saved yet.", labelOf(w))));
     });
     on("xbSetFiTitle", "change", el => { w.config.title = el.checked; });
+    for (const box of $("xbSettings").querySelectorAll("[data-fi-part]")) box.addEventListener("change", () => { before(); w.config[box.dataset.fiPart] = box.checked; changed(""); });
+    on("xbSetFiStyle", "change", el => { w.config.styleType = el.value; drawSettings(); $("xbSetFiStyle")?.focus(); });
+    const fiStyle = () => (w.config.style = isObject(w.config.style) ? w.config.style : {});
+    on("xbSetFiColour", "change", el => { fiStyle().textColor = el.value; });
+    on("xbSetFiBack", "change", el => { fiStyle().backgroundColor = el.value; });
+    on("xbSetFiSize", "change", el => {
+      const n = Math.max(8, Math.min(48, Math.round(Number(el.value)) || 14));
+      el.value = String(n);
+      Object.assign(fiStyle(), { fontSize: { distance: n, unit: "px" }, fontSizeType: "custom" });
+    });
+    on("xbSetFiMost", "change", el => {
+      const n = Math.max(0, Math.min(1000, Math.round(Number(el.value)) || 0));
+      el.value = String(n);
+      w.config.limitGraphics = n > 0;
+      w.config.maxGraphics = n;
+    });
     // One of distance and area stays on: a Measurement with neither would offer nothing.
     on("xbSetMeDist", "change", el => { w.config.enableDistance = el.checked; if (!el.checked) { w.config.enableArea = true; const a = $("xbSetMeArea"); if (a) a.checked = true; } });
     on("xbSetMeArea", "change", el => { w.config.enableArea = el.checked; if (!el.checked) { w.config.enableDistance = true; const d = $("xbSetMeDist"); if (d) d.checked = true; } });
     on("xbSetMeDistUnit", "change", el => { w.config.defaultDistanceUnit = el.value; });
     // A Search's settings (step 86).
-    const srList = () => (w.config.datasourceConfig = (Array.isArray(w.config.datasourceConfig) ? w.config.datasourceConfig : []).filter(isObject));
-    const srMode = () => { w.config.sourceType = srList().length ? FORMAT.customSources : FORMAT.mapCentric; };
+    // A MapCentric Search's sources are those set for its map (X.searchConfigList): the first change makes them its own,
+    // and from then it keeps its own list, empty or not — empty is the map's own search.
+    const srList = () => (w.config.datasourceConfig = (Array.isArray(w.config.datasourceConfig) && w.config.datasourceConfig.length ? w.config.datasourceConfig
+      : X.searchConfigList(w).map(d => JSON.parse(JSON.stringify(d)))).filter(isObject));
+    const srMode = () => { w.config.sourceType = FORMAT.customSources; srList(); };
     on("xbSetSrGeo", "change", el => {
       const list = srList().filter(d => d.searchServiceType !== FORMAT.geocodeService);
       if (el.checked) list.unshift({ configId: `config_${Date.now().toString(36)}`, label: t("Addresses"), hint: "", searchServiceType: FORMAT.geocodeService, isSupportSuggest: true, singleLineFieldName: FORMAT.singleLine });
@@ -3394,14 +3546,47 @@
       cs.layoutOptions = { ...(isObject(cs.layoutOptions) ? cs.layoutOptions : {}), titleText: el.value.trim() };
     });
     on("xbSetPrFormat", "change", el => { w.config.defaultFormat = el.value; });
+    on("xbSetPrMode", "change", el => { w.config.modeType = el.value; });
+    on("xbSetPrPreview", "change", el => { w.config.enablePreview = el.checked; });
+    // The widget's templates as objects to write on: its own, or the server's layouts written out as Portal writes them.
+    const prTemplates = () => {
+      if (!Array.isArray(w.config.printCustomTemplate) || !w.config.printCustomTemplate.some(isObject)) {
+        const o = X.printOptions(w);
+        w.config.printCustomTemplate = o.templates.map(tp => ({ label: tp.label === "Map only" ? "MAP_ONLY" : tp.label, layout: tp.layout, layoutTemplate: tp.layout, format: w.config.defaultFormat || o.format }));
+      }
+      return w.config.printCustomTemplate.filter(isObject);
+    };
+    const prCommon = () => (w.config.commonSetting = isObject(w.config.commonSetting) ? w.config.commonSetting : {});
+    const prSet = (key, value) => {
+      for (const tp of prTemplates()) tp[key] = value;
+      if (X.PRINT_COMMON.includes(key)) prCommon()[key] = value;
+    };
+    const prLayout = (key, value) => {
+      for (const tp of prTemplates()) tp.layoutOptions = { ...(isObject(tp.layoutOptions) ? tp.layoutOptions : {}), [key]: value };
+      if (isObject(prCommon().layoutOptions)) prCommon().layoutOptions[key] = value;
+    };
+    for (const box of $("xbSettings").querySelectorAll("[data-print-may]")) box.addEventListener("change", () => {
+      before(); prSet(box.dataset.printMay, box.checked); changed("");
+    });
+    on("xbSetPrAuthor", "change", el => prLayout("authorText", el.value.trim()));
+    on("xbSetPrCopy", "change", el => prLayout("copyrightText", el.value.trim()));
+    on("xbSetPrLegend", "change", el => prSet("legendEnabled", el.checked));
+    on("xbSetPrUnit", "change", el => prLayout("scalebarUnit", el.value));
+    on("xbSetPrExtent", "change", el => prSet("printExtentType", el.value));
+    on("xbSetPrScale", "change", el => { const n = Math.round(Number(el.value)); if (n >= 1) prSet("outScale", n); });
+    on("xbSetPrDpi", "change", el => {
+      const n = Math.max(48, Math.min(300, Math.round(Number(el.value)) || 96));
+      el.value = String(n);
+      for (const tp of prTemplates()) tp.exportOptions = { ...(isObject(tp.exportOptions) ? tp.exportOptions : {}), dpi: n };
+      prCommon().exportOptions = { ...(isObject(prCommon().exportOptions) ? prCommon().exportOptions : {}), dpi: n };
+    });
     // The starting layout is the first of the widget's templates, as Portal lists them (format §5.15): the list is
     // written with the chosen one first, the rest in their order.
     on("xbSetPrLayout", "change", el => {
-      const o = X.printOptions(w);
-      const chosen = o.templates.find(tp => tp.layout === el.value);
-      const rest = o.templates.filter(tp => tp !== chosen);
-      w.config.printCustomTemplate = [chosen, ...rest].filter(Boolean).map(tp => ({ label: tp.label,
-        layout: tp.layout, layoutTemplate: tp.layout, format: w.config.defaultFormat || o.format }));
+      // The templates keep what is set on them; only their order changes.
+      const all = prTemplates();
+      const chosen = all.find(tp => (tp.layout || tp.layoutTemplate) === el.value);
+      w.config.printCustomTemplate = [chosen, ...all.filter(tp => tp !== chosen)].filter(Boolean);
     });
     // A group of which one must stay ticked: the last one ticked cannot be unticked, and says so by being disabled.
     const keepOne = sel => {
@@ -3457,6 +3642,7 @@
     on("xbSetNmArea", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.searchByActiveMapArea = el.checked; });
     on("xbSetNmPrompt", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), promptTextMessage: el.value.trim() }; });
     on("xbSetNmUrl", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), urlParametersEnabled: el.checked }; });
+    on("xbSetNmKeep", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), keepResultsWhenClosed: el.checked }; });
     on("xbSetNmNone", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), noResultsFoundText: el.value.trim() }; });
     on("xbSetNmUnit", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.distanceUnits = el.value; });
     // The ways to choose the location: a tool no longer offered is not the one pressed on opening, and a widget left
@@ -3494,6 +3680,34 @@
     if (kind === "arcgis/swipe") fillSwipeLayers(w);
     on("xbSetLcScale", "change", el => { w.config.zoomScale = Number(el.value); });
     on("xbSetDirUnits", "change", el => { w.config.unit = el.value; });
+    // Directions' lookup and preset stops (ADR-361 §5.35), written where the format keeps them.
+    const dirSc = () => (w.config.searchConfig = isObject(w.config.searchConfig) ? w.config.searchConfig : { dataConfig: [] });
+    const dirList = () => (dirSc().dataConfig = (Array.isArray(dirSc().dataConfig) ? dirSc().dataConfig : []).filter(isObject));
+    on("xbSetDirGeo", "change", el => {
+      const list = dirList().filter(d => d.searchServiceType !== FORMAT.geocodeService);
+      if (el.checked) list.unshift({ configId: `config_${Date.now().toString(36)}`, label: t("Addresses"), hint: "", searchServiceType: FORMAT.geocodeService, isSupportSuggest: true, singleLineFieldName: FORMAT.singleLine });
+      dirSc().dataConfig = list;
+    });
+    on("xbSetDirHint", "change", el => { const sc = dirSc(); sc.generalConfig = { ...(isObject(sc.generalConfig) ? sc.generalConfig : {}), hint: el.value.trim() }; });
+    on("xbSetDirSug", "change", el => {
+      const n = Math.round(Number(el.value)), sc = dirSc();
+      const sg = sc.suggestionConfig = isObject(sc.suggestionConfig) ? sc.suggestionConfig : {};
+      if (Number.isFinite(n) && n >= 1 && n <= 20) sg.maxSuggestions = n; else el.value = String(sg.maxSuggestions || 6);
+    });
+    on("xbSetDirHere", "change", el => { const sc = dirSc(); sc.suggestionConfig = { ...(isObject(sc.suggestionConfig) ? sc.suggestionConfig : {}), isUseCurrentLoation: el.checked }; });
+    const presetOf = (box, nameBox, key) => {
+      const rc = w.config.routeConfig = isObject(w.config.routeConfig) ? w.config.routeConfig : {};
+      const text = $(box).value.trim();
+      $(box).removeAttribute("aria-invalid");
+      if (!text) { rc[key] = null; return; }
+      const ll = X.parseCoordinate(text);
+      if (!ll) { $(box).setAttribute("aria-invalid", "true"); tell(t("{0} cannot be read as a latitude and a longitude. The stop was kept as it was.", text), true); return; }
+      rc[key] = { name: $(nameBox).value.trim(), geometry: { x: ll[1], y: ll[0], spatialReference: { wkid: 4326 } } };
+    };
+    for (const [box, nameBox, key] of [["xbSetDirStart", "xbSetDirStartName", "presetStart"], ["xbSetDirEnd", "xbSetDirEndName", "presetEnd"]]) {
+      on(box, "change", () => presetOf(box, nameBox, key));
+      on(nameBox, "change", () => presetOf(box, nameBox, key));
+    }
     on("xbSetEdDesc", "change", el => { w.config.description = el.value.trim(); });
     // An Elevation Profile's ground and units, under the map's data source as Portal writes them (format §5.24).
     const elevOf = () => {
@@ -3511,6 +3725,8 @@
     on("xbSetElUnits", "change", el => { const e = elevOf(); if (e) { e.linearUnit = el.value === "imperial" ? "miles" : ""; e.elevationUnit = el.value === "imperial" ? "feet" : ""; } });
     on("xbSetElExport", "change", el => { generalOf().allowExport = el.checked; });
     on("xbSetElTitles", "change", el => { generalOf().showAxisTitles = el.checked; });
+    on("xbSetElLegend", "change", el => { generalOf().showLegend = el.checked; });
+    on("xbSetElKeep", "change", el => { generalOf().keepResultsWhenClosed = el.checked; });
     if ($("xbSetElGround")) page.api("/sharing/rest/search", { f: "json", q: ["typekeywords", JSON.stringify(["Elevation", "3D", "Layer"].join(" "))].join(":"), num: "50", sortField: "title" }).then(found => {
       const sel = $("xbSetElGround");
       if (!sel) return;
@@ -3542,6 +3758,7 @@
     if (kind === "common/edit") fillEditLayers(w);
     if (kind === "arcgis/analysis") fillAnalysisTools(w);
     if (kind === "common/search") fillSearchLayers(w);
+    if (kind === "arcgis/directions") fillSearchLayers(w, "xbSetDirLayers");
     // Which route service the page will use, said where the author can act on it.
     if ($("xbDirRoute")) page.api("/sharing/rest/portals/self", { f: "json" }).then(self => {
       const o = X.directionsOptions(w, raw());
@@ -3586,6 +3803,7 @@
       changed("");
     });
     on("xbSetLcFollow", "change", el => { w.config.watchLocation = el.checked; });
+    on("xbSetLcBar", "change", el => { w.config.arrangement = el.checked ? "TOOLBAR" : "PANEL"; });
     // The 3D Toolbox (step 95): its tools, the one open with the page, the row's direction and three of the tools' own.
     const tbTools = () => {
       const list = Array.isArray(w.config.tools) && w.config.tools.length ? w.config.tools.filter(isObject) : X.TOOLBOX_TOOLS.map(id => ({ id, enable: true, activedOnLoad: false, config: {} }));
@@ -4788,12 +5006,21 @@
    * keeps it, with a copy of its task's description (format §5.32).
    */
   /** The layers a Search may look in: one box a layer of the experience's web maps, searched by its display field. */
-  async function fillSearchLayers(w) {
-    const box = $("xbSetSrLayers");
+  async function fillSearchLayers(w, boxId = "xbSetSrLayers") {
+    const box = $(boxId);
     if (!box) return;
     const choices = await layerChoices();
-    if ($("xbSetSrLayers") !== box) return;
-    const list = () => (w.config.datasourceConfig = (Array.isArray(w.config.datasourceConfig) ? w.config.datasourceConfig : []).filter(isObject));
+    if ($(boxId) !== box) return;
+    // A Search keeps its sources in `datasourceConfig`; a Directions in `searchConfig.dataConfig` (format §5.22).
+    const dirs = boxId === "xbSetDirLayers";
+    const keep = next => {
+      if (dirs) { w.config.searchConfig = { ...(isObject(w.config.searchConfig) ? w.config.searchConfig : {}), dataConfig: next }; return; }
+      w.config.datasourceConfig = next;
+      w.config.sourceType = FORMAT.customSources;
+    };
+    // A MapCentric Search lists the sources set for its map until it is changed (X.searchConfigList).
+    const list = () => (dirs ? (isObject(w.config.searchConfig) && Array.isArray(w.config.searchConfig.dataConfig) ? w.config.searchConfig.dataConfig : [])
+      : X.searchConfigList(w).map(d => (w.config.sourceType === FORMAT.mapCentric ? JSON.parse(JSON.stringify(d)) : d))).filter(isObject);
     const isOn = x => list().some(d => d.searchServiceType === FORMAT.featureService && d.useDataSource && d.useDataSource.dataSourceId === `${x.dsId}-${x.layerId}`);
     box.innerHTML = choices.length
       ? choices.map((x, i) => `<label class="xbCheck"><input type="checkbox" data-sr-layer="${i}"${isOn(x) ? " checked" : ""}> <bdi translate="no">${h(x.label)}</bdi></label>`).join("")
@@ -4814,8 +5041,7 @@
         next = [...next, { configId: `config_${Date.now().toString(36)}`, label: x.label.split(" › ").pop(), hint: "", searchServiceType: FORMAT.featureService,
           useDataSource: useOf(x.dsId, x.layerId), searchFields: [f], displayFields: [f], searchExact: false }];
       }
-      w.config.datasourceConfig = next;
-      w.config.sourceType = next.length ? FORMAT.customSources : FORMAT.mapCentric;
+      keep(next);
       changed("");
     });
   }
@@ -5291,6 +5517,10 @@
    * condition on one field, and whether it is on when the experience opens. A filter made in Portal's builder with a
    * condition Studio cannot show keeps it, and only its name and its first state are changed here.
    */
+  // Conditions added to a filter and not yet filled: a row each, kept until the settings are drawn from a filter again.
+  const filterRowsAdded = new Map();
+  const filterRowCount = (w, f) => Math.max((f.clauses || []).length || 1, filterRowsAdded.get(`${w.id}:${f.index}`) || 0);
+
   function filterSettings(w) {
     const c = w.config;
     const items = X.filterItems(w);
@@ -5302,15 +5532,26 @@
     const raws = Array.isArray(c.filterItems) ? c.filterItems : [];
     for (const f of items) {
       const i = f.index;
-      const made = raws[i] && raws[i].sqlExprObj && !f.part;
+      const made = raws[i] && raws[i].sqlExprObj && !f.clauses;
+      // Its conditions, one row each (ADR-361 §5.35): as many as it has, or as many as were added and not yet filled.
+      const rows = filterRowCount(w, f);
+      const clauseRow = k => {
+        const x = (f.clauses || [])[k] || null;
+        return `<div class="xbFClause" data-fc="${i}:${k}" role="group" aria-label="${h(t("Condition {0}", k + 1))}">`
+          + field(`xbFField-${i}-${k}`, "Field", `<select id="xbFField-${i}-${k}"></select>`)
+          + field(`xbFOp-${i}-${k}`, "Condition", `<select id="xbFOp-${i}-${k}"></select>`)
+          + field(`xbFVal-${i}-${k}`, "Value", `<input id="xbFVal-${i}-${k}" type="text" value="${h(x ? String(x.value ?? "") : "")}" translate="no">`)
+          + (rows > 1 ? `<button type="button" data-fcdel="${i}:${k}">${h(t("Remove condition {0}", k + 1))}</button>` : "")
+          + `</div>`;
+      };
       body += `<fieldset class="xbFilterSet" data-fi="${i}"><legend>${h(t("Filter {0}", items.indexOf(f) + 1))}</legend>`
         + field(`xbFName-${i}`, "Name", `<input id="xbFName-${i}" type="text" value="${h(f.name)}" translate="no">`)
         + field(`xbFLayer-${i}`, "Layer", `<select id="xbFLayer-${i}"><option value="">${h(t("Loading the layers…"))}</option></select>`)
         + (made
           ? `<p class="xbHint">${h(t("Its condition was made elsewhere and is kept: {0}", f.sql))}</p>`
-          : field(`xbFField-${i}`, "Field", `<select id="xbFField-${i}"></select>`)
-            + field(`xbFOp-${i}`, "Condition", `<select id="xbFOp-${i}"></select>`)
-            + field(`xbFVal-${i}`, "Value", `<input id="xbFVal-${i}" type="text" value="${h(f.part ? String(((f.part.valueOptions || {}).value || [])[0]?.value ?? "") : "")}" translate="no">`))
+          : Array.from({ length: rows }, (_, k) => clauseRow(k)).join("")
+            + (rows > 1 ? field(`xbFMatch-${i}`, "Show what matches", `<select id="xbFMatch-${i}">${options([["AND", t("All of these conditions")], ["OR", t("Any of these conditions")]], f.join)}</select>`) : "")
+            + `<button type="button" data-fcadd="${i}">${h(t("Add a condition"))}</button>`)
         + `<label class="xbCheck"><input id="xbFAuto-${i}" type="checkbox"${f.auto ? " checked" : ""}> ${h(t("On when the experience opens"))}</label>`
         + `<p class="xbHint xbFilterSays" id="xbFSays-${i}" aria-live="polite"></p>`
         + `<button type="button" data-fremove="${i}">${h(t("Remove this filter"))}</button></fieldset>`;
@@ -5336,6 +5577,7 @@
     for (const b of document.querySelectorAll("#xbSettings [data-fremove]")) b.addEventListener("click", () => {
       snapshot();
       c.filterItems.splice(Number(b.dataset.fremove), 1);
+      for (const k of [...filterRowsAdded.keys()]) if (k.startsWith(`${w.id}:`)) filterRowsAdded.delete(k);
       changed(`A filter was removed from “${label}”. Not saved yet.`);
       drawSettings();
       $("xbFAdd")?.focus();
@@ -5349,28 +5591,35 @@
   async function wireFilter(w, f, choices) {
     const i = f.index;
     const c = w.config;
-    const layer = $(`xbFLayer-${i}`), fieldEl = $(`xbFField-${i}`), op = $(`xbFOp-${i}`), val = $(`xbFVal-${i}`);
+    const layer = $(`xbFLayer-${i}`);
     const nowLayer = f.use ? f.use.dataSourceId || f.use.mainDataSourceId : "";
     layer.innerHTML = choices.length
       ? options([["", t("Choose a layer")], ...choices.map(x => [`${x.dsId}-${x.layerId}`, x.label])], nowLayer)
       : `<option value="">${h(t("Add a map and choose its web map first"))}</option>`;
+    // The rows on the screen, each its field, condition and value, and the clause it was drawn from.
+    const rowsNow = () => [...document.querySelectorAll(`#xbSettings [data-fc^="${i}:"]`)].map(el => {
+      const k = Number(el.dataset.fc.split(":")[1]);
+      return { k, field: $(`xbFField-${i}-${k}`), op: $(`xbFOp-${i}-${k}`), val: $(`xbFVal-${i}-${k}`), was: (f.clauses || [])[k] || null };
+    }).filter(r => r.field);
     let fields = [];
     const kindOfField = name => { const x = fields.find(y => y.name === name); return x && NUMERIC.has(x.type) ? "NUMBER" : "STRING"; };
-    const fillOps = (want) => {
-      if (!op) return;
-      const list = conditions(kindOfField(fieldEl.value));
-      op.innerHTML = options(list, list.some(([v]) => v === want) ? want : "IS");
+    const fillOps = (r, want) => {
+      const list = conditions(kindOfField(r.field.value));
+      r.op.innerHTML = options(list, list.some(([v]) => v === want) ? want : "IS");
     };
-    const fillFields = async () => {
-      if (!fieldEl) return;
+    const fillFields = async first => {
+      const rows = rowsNow();
+      if (!rows.length) return;
       const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layer.value);
       const info = pick ? await layerInfo(pick.url) : null;
       fields = ((info && info.fields) || []).filter(x => x && (CATEGORY.has(x.type) || NUMERIC.has(x.type)));
-      const now = f.part ? f.part.jimuFieldName : fieldEl.value;
-      fieldEl.innerHTML = options([["", t("Choose a field")], ...fields.map(x => [x.name, x.alias || x.name])], now);
-      fillOps(f.part ? String(f.part.operator || "").replace(/^(STRING|NUMBER)_OPERATOR_/, "") : op && op.value);
+      for (const r of rows) {
+        const now = first && r.was ? r.was.field : r.field.value;
+        r.field.innerHTML = options([["", t("Choose a field")], ...fields.map(x => [x.name, x.alias || x.name])], now);
+        fillOps(r, first && r.was ? String(r.was.operator || "").replace(/^(STRING|NUMBER)_OPERATOR_/, "") : r.op.value);
+      }
     };
-    await fillFields();
+    await fillFields(true);
     const says = $(`xbFSays-${i}`);
     const write = () => {
       snapshot();
@@ -5381,29 +5630,56 @@
       const use = pick ? useOf(pick.dsId, pick.layerId) : null;
       const name = $(`xbFName-${i}`).value.trim();
       const auto = $(`xbFAuto-${i}`).checked;
+      const rows = rowsNow();
       says.textContent = "";
-      if (!fieldEl) {
+      if (!rows.length) {
         // A condition made elsewhere: kept, with its name and first state as set here.
         c.filterItems[i] = { ...c.filterItems[i], name, autoApplyWhenWidgetOpen: auto };
-      } else if (!use || !fieldEl.value || val.value === "") {
-        c.filterItems[i] = { ...old, type: "SINGLE", name, useDataSources: use ? [use] : [], sqlExprObj: null, autoApplyWhenWidgetOpen: auto };
-        says.textContent = t("Choose a layer and a field and give a value; until then the reader cannot turn this filter on.");
       } else {
-        try {
-          c.filterItems[i] = { ...old, ...X.filterItem({ name, use, fieldName: fieldEl.value, operator: `${kindOfField(fieldEl.value)}_OPERATOR_${op.value}`, value: val.value, auto }) };
-        } catch (e) {
-          says.textContent = t("Not written: {0}", e.message);
-          return;
+        const done = rows.filter(r => r.field.value && r.val.value !== "");
+        if (!use || !done.length) {
+          c.filterItems[i] = { ...old, type: "SINGLE", name, useDataSources: use ? [use] : [], sqlExprObj: null, autoApplyWhenWidgetOpen: auto };
+          says.textContent = t("Choose a layer and a field and give a value; until then the reader cannot turn this filter on.");
+        } else {
+          try {
+            c.filterItems[i] = { ...old, ...X.filterItem({ name, use, auto, join: ($(`xbFMatch-${i}`) || {}).value || "AND",
+              clauses: done.map(r => ({ fieldName: r.field.value, operator: `${kindOfField(r.field.value)}_OPERATOR_${r.op.value}`, value: r.val.value })) }) };
+          } catch (e) {
+            says.textContent = t("Not written: {0}", e.message);
+            return;
+          }
+          if (done.length < rows.length) says.textContent = t("A condition with no field or no value is left out until it has both.");
         }
       }
       changed(`The filter “${name || t("Filter")}” of “${labelOf(w)}” was changed. Not saved yet.`);
     };
-    layer.addEventListener("change", async () => { if (fieldEl) fieldEl.value = ""; await fillFields(); write(); });
-    fieldEl?.addEventListener("change", () => { fillOps(op.value); write(); });
-    op?.addEventListener("change", write);
-    val?.addEventListener("change", write);
+    layer.addEventListener("change", async () => { for (const r of rowsNow()) r.field.value = ""; await fillFields(false); write(); });
+    for (const r of rowsNow()) {
+      r.field.addEventListener("change", () => { fillOps(r, r.op.value); write(); });
+      r.op.addEventListener("change", write);
+      r.val.addEventListener("change", write);
+    }
+    $(`xbFMatch-${i}`)?.addEventListener("change", write);
     $(`xbFName-${i}`).addEventListener("change", write);
     $(`xbFAuto-${i}`).addEventListener("change", write);
+    // A condition added: a new row, empty until it is filled; one removed: the rest written, and the settings drawn again.
+    document.querySelector(`#xbSettings [data-fcadd="${i}"]`)?.addEventListener("click", () => {
+      const n = rowsNow().length;
+      filterRowsAdded.set(`${w.id}:${i}`, n + 1);
+      tell(t("Condition {0} was added. Choose its field and give its value.", n + 1));
+      drawSettings();
+      $(`xbFField-${i}-${n}`)?.focus();
+    });
+    for (const b of document.querySelectorAll(`#xbSettings [data-fcdel^="${i}:"]`)) b.addEventListener("click", () => {
+      const k = Number(b.dataset.fcdel.split(":")[1]);
+      const row = document.querySelector(`#xbSettings [data-fc="${i}:${k}"]`);
+      if (row) row.remove();
+      filterRowsAdded.set(`${w.id}:${i}`, rowsNow().length);
+      write();
+      tell(t("Condition {0} was removed.", k + 1));
+      drawSettings();
+      document.querySelector(`#xbSettings [data-fcadd="${i}"]`)?.focus();
+    });
   }
 
   // ------------------------------------------------------------------------------------------- queries
@@ -5439,11 +5715,45 @@
             + `<p class="xbHint" id="xbQList-${i}-hint">${h(t("Otherwise the reader types the value. Always a list for “Is any of”; not offered for a date or a range."))}</p>`
             + field(`xbQLabel-${i}`, "What the reader sees", `<input id="xbQLabel-${i}" type="text" value="${h(ask ? ask.label : "")}" translate="no">`, "Left empty, the field's name is shown.")
             + field(`xbQHint-${i}`, "A hint under it", `<input id="xbQHint-${i}" type="text" value="${h(ask ? ask.hint : "")}" translate="no">`)
-            + field(`xbQTitle-${i}`, "Each result is titled by", `<select id="xbQTitle-${i}"></select>`))
+            + field(`xbQTitle-${i}`, "Each result is titled by", `<select id="xbQTitle-${i}"></select>`)
+            + querySortSpatial(q, i))
         + `<button type="button" class="danger" data-qremove="${i}">${h(t("Remove this query"))}</button></fieldset>`;
     });
     if (!raws.length) body += `<p class="xbHint">${h(t("No query yet. Each query asks the reader for a value and lists the features that match it."))}</p>`;
     return body + `<button type="button" id="xbQAdd">${h(t("Add a query"))}</button>`;
+  }
+
+  /**
+   * A query's order and where it looks (ADR-361 §5.35; format §5.14): the field its results are sorted by
+   * (`sortOptions`, the first; the others it came with are kept) and which way; whether the reader may limit it to the
+   * map's area or to a shape they draw, the shapes, a distance around the shape, and how a result must lie against it.
+   */
+  // The format's names for a spatial filter's kinds and a buffer's units: patterns' sources, as the catalogue reads a
+  // capitalised literal as a word to translate.
+  const Q_EXTENT = /CurrentMapExtent/.source, Q_DRAW = /InteractiveDrawMode/.source;
+  const Q_UNITS = [[/Meters/.source, "Metres"], [/Kilometers/.source, "Kilometres"], [/Feet/.source, "Feet"], [/Yards/.source, "Yards"], [/Miles/.source, "Miles"], [/NauticalMiles/.source, "Nautical miles"]];
+  function querySortSpatial(q, i) {
+    const sort = (Array.isArray(q && q.sortOptions) ? q.sortOptions : []).find(isObject) || {};
+    const types = Array.isArray(q && q.spatialFilterTypes) ? q.spatialFilterTypes : [];
+    const on = q && q.useSpatialFilter !== false;
+    const extent = on && types.includes(Q_EXTENT), draw = on && types.includes(Q_DRAW);
+    const named = Array.isArray(q && q.spatialInteractiveCreateToolTypes) && q.spatialInteractiveCreateToolTypes.length ? q.spatialInteractiveCreateToolTypes : X.QUERY_SHAPES;
+    const within = (Array.isArray(q && q.spatialRelations) ? q.spatialRelations : []).map(r => String(r).toLowerCase()).includes("within");
+    const unit = Q_UNITS.some(([v]) => v === (q && q.spatialInteractiveBufferUnit)) ? q.spatialInteractiveBufferUnit : Q_UNITS[0][0];
+    const SHAPES = { Point: "A point", Polyline: "A line", Polygon: "An area", Rectangle: "A rectangle", Circle: "A circle" };
+    return field(`xbQSort-${i}`, "Results sorted by", `<select id="xbQSort-${i}" data-now="${h(String(sort.jimuFieldName || sort.fieldName || ""))}"></select>`)
+      + field(`xbQOrder-${i}`, "Order", `<select id="xbQOrder-${i}">${options([["ASC", t("Smallest, earliest or A first")], ["DESC", t("Largest, latest or Z first")]], String(sort.order).toUpperCase() === "DESC" ? "DESC" : "ASC")}</select>`)
+      + `<fieldset class="xbWhen"><legend>${h(t("Where it looks"))}</legend>`
+      + `<label class="xbCheck"><input id="xbQExtent-${i}" type="checkbox"${extent ? " checked" : ""}> ${h(t("The reader can limit it to the map's current area"))}</label>`
+      + `<label class="xbCheck"><input id="xbQDraw-${i}" type="checkbox"${draw ? " checked" : ""}> ${h(t("The reader can limit it to a shape they draw"))}</label>`
+      + `<div id="xbQDrawBox-${i}"${draw ? "" : " hidden"}><fieldset class="xbWhen"><legend>${h(t("Shapes offered"))}</legend>`
+      + X.QUERY_SHAPES.map(x => `<label class="xbCheck"><input type="checkbox" data-qshape="${i}:${x}"${named.includes(x) ? " checked" : ""}> ${h(t(SHAPES[x]))}</label>`).join("") + `</fieldset>`
+      + `<label class="xbCheck"><input id="xbQBuf-${i}" type="checkbox"${q && q.spatialInteractiveEnableBuffer === true ? " checked" : ""}> ${h(t("Also a distance around the shape"))}</label>`
+      + field(`xbQBufD-${i}`, "Distance", `<input id="xbQBufD-${i}" type="number" min="0" step="any" dir="ltr" value="${h(String(Number(q && q.spatialInteractiveBufferDistance) || 0))}">`)
+      + field(`xbQBufU-${i}`, "Unit", `<select id="xbQBufU-${i}">${options(Q_UNITS.map(([v, n]) => [v, t(n)]), unit)}</select>`)
+      + `</div>`
+      + field(`xbQRel-${i}`, "A result is one that", `<select id="xbQRel-${i}">${options([["intersects", t("Touches or crosses the area")], ["within", t("Lies wholly inside the area")]], within ? "within" : "intersects")}</select>`)
+      + `</fieldset>`;
   }
 
   /** A query's name beside "Query n" in its legend, unless it is still the name it was given (ux review 2). */
@@ -5559,6 +5869,8 @@
       fieldEl.innerHTML = options([["", t("Choose a field")], ...fields.map(f => [f.name, f.alias || f.name])], nowField);
       const nowTitle = title.value || (/^\{(.+)\}$/.exec(String(q.resultTitleExpression || "")) || [])[1] || "";
       title.innerHTML = options([["", t("The layer's display field")], ...all.map(f => [f.name, f.alias || f.name])], nowTitle);
+      const sortEl = $(`xbQSort-${i}`);
+      if (sortEl) sortEl.innerHTML = options([["", t("The layer's own order")], ...all.map(f => [f.name, f.alias || f.name])], sortEl.value || sortEl.dataset.now || "");
       fillConds(cond.value || (ask ? ask.condition : ""));
     };
     await fillFields();
@@ -5595,6 +5907,40 @@
     fieldEl.addEventListener("change", () => { fillConds(cond.value); write(); });
     cond.addEventListener("change", () => { fillConds(cond.value); write(); });
     for (const el of [list, lbl, hint, title, name]) el.addEventListener("change", write);
+    // Its order and where it looks, written onto the query as they change; the rest of it is not touched.
+    const at = () => (c.queryItems[i] = isObject(c.queryItems[i]) ? c.queryItems[i] : {});
+    const sortEl = $(`xbQSort-${i}`), orderEl = $(`xbQOrder-${i}`);
+    const writeSort = () => {
+      snapshot();
+      const qi = at();
+      const rest = (Array.isArray(qi.sortOptions) ? qi.sortOptions : []).filter(isObject).slice(1);
+      qi.sortOptions = sortEl.value ? [{ jimuFieldName: sortEl.value, order: orderEl.value }, ...rest] : rest;
+      orderEl.disabled = !sortEl.value;
+      changed(sortEl.value ? "The results' order was set. Not saved yet." : "The results come in the layer's own order. Not saved yet.");
+    };
+    if (sortEl) { orderEl.disabled = !sortEl.value && !sortEl.dataset.now; sortEl.addEventListener("change", writeSort); orderEl.addEventListener("change", writeSort); }
+    const writeSpatial = () => {
+      snapshot();
+      const qi = at();
+      const extent = $(`xbQExtent-${i}`).checked, draw = $(`xbQDraw-${i}`).checked;
+      $(`xbQDrawBox-${i}`).hidden = !draw;
+      qi.useSpatialFilter = extent || draw;
+      qi.spatialFilterTypes = [...(extent ? [Q_EXTENT] : []), ...(draw ? [Q_DRAW] : [])];
+      const shapes = [...document.querySelectorAll(`#xbSettings [data-qshape^="${i}:"]`)].filter(b => b.checked).map(b => b.dataset.qshape.split(":")[1]);
+      qi.spatialInteractiveCreateToolTypes = shapes.length ? shapes : X.QUERY_SHAPES.slice();
+      qi.spatialInteractiveEnableBuffer = $(`xbQBuf-${i}`).checked;
+      const d = Number($(`xbQBufD-${i}`).value);
+      qi.spatialInteractiveBufferDistance = Number.isFinite(d) && d >= 0 ? d : 0;
+      qi.spatialInteractiveBufferUnit = $(`xbQBufU-${i}`).value;
+      qi.spatialRelations = [$(`xbQRel-${i}`).value];
+      changed(!qi.useSpatialFilter ? "The query looks everywhere. Not saved yet." : "Where the query looks was set. Not saved yet.");
+    };
+    for (const id of ["xbQExtent", "xbQDraw", "xbQBuf", "xbQBufD", "xbQBufU", "xbQRel"]) $(`${id}-${i}`)?.addEventListener("change", writeSpatial);
+    for (const b of document.querySelectorAll(`#xbSettings [data-qshape^="${i}:"]`)) b.addEventListener("change", () => {
+      // At least one shape stays offered: the last one ticked is not taken away.
+      if (![...document.querySelectorAll(`#xbSettings [data-qshape^="${i}:"]`)].some(x => x.checked)) { b.checked = true; tell(t("At least one shape stays offered.")); return; }
+      writeSpatial();
+    });
   }
 
   // ------------------------------------------------------------------------------------------- the timeline

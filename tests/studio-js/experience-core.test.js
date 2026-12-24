@@ -867,8 +867,8 @@ test("a Swipe across the map, a scroll through layers, the sides' names and the 
 test("a My Location follows the reader only when it says so, and zooms to its scale", () => {
   const all = [...X.TRACK_FIELDS];
   assert.deepEqual(X.myLocationOptions({ config: { watchLocation: true, zoomScale: 2500, highlightInfo: { showLocationAccuracy: false, symbolColor: "#007AC2" } } }),
-    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false });
-  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false });
+    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false, toolbar: false });
+  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2", compass: false, zoom: true, mark: true, timeout: 15, track: null, fields: all, runtime: false, toolbar: false });
   assert.equal(X.myLocationOptions({ config: { showRuntimeLayers: true } }).runtime, true, "the track listed among the map's layers (step 61)");
 });
 
@@ -1752,7 +1752,7 @@ test("an experience's map: its pop-ups as `disablePopUp` says, and a click selec
       m: { id: "m", uri: "widgets/arcgis/arcgis-map/", config: { disablePopUp: true, selectionHighlightColor: "#fbad51" }, useDataSources: [{ dataSourceId: "ds1" }] },
       m2: { id: "m2", uri: "widgets/arcgis/arcgis-map/", config: { showPopupUponSelection: true, selectionHighlightColor: "rgba(0,255,255,0)" }, useDataSources: [{ dataSourceId: "ds2" }] },
       fi: { id: "fi", uri: "widgets/arcgis/feature-info/", config: { styleType: "usePopupDefined" }, useDataSources: [{ dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }] },
-      fc: { id: "fc", uri: "widgets/arcgis/feature-info/", config: { styleType: "custom" }, useDataSources: [{ dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }] },
+      fc: { id: "fc", uri: "widgets/arcgis/feature-info/", config: { styleType: "custom", media: false, lastEditInfo: false, limitGraphics: true, maxGraphics: 1 }, useDataSources: [{ dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }] },
       tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }, tableFields: [] }] } },
     },
     messageConfigs: {
@@ -1769,7 +1769,13 @@ test("an experience's map: its pop-ups as `disablePopUp` says, and a click selec
   assert.equal(byId.m.selectLayers.colour, "rgb(251,173,81)");
   assert.equal(byId.m2.selectLayers.colour, undefined);
   assert.equal(byId.fi.usePopup, true);
-  assert.equal(byId.fc.usePopup, false);
+  // `styleType` is the text's style (INFERRED (dddddddd)): a custom one still shows the pop-up, in its own colours.
+  assert.equal(byId.fc.usePopup, true);
+  assert.equal(byId.fc.textStyle, undefined);
+  assert.deepEqual(byId.fc.parts, { fields: true, media: false, attachments: true });
+  assert.equal(byId.fc.lastEdit, false);
+  assert.equal(byId.fc.maxRecords, 1);
+  assert.equal(byId.fi.lastEdit, true);
   // showPopupUponSelection: a row picked in a table of one of the map's layers opens its pop-up.
   assert.deepEqual(byId.tb.events[0].actions.find(a => a.type === "identify"), { type: "identify", targets: [{ targetId: "m2", by: "whereClause" }] });
 });

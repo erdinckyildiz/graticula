@@ -115,6 +115,58 @@
     onAddFirst: null,     // the designer's hook: Add on an empty canvas
   };
 
+  /**
+   * Record sets the page makes itself (ADR-361 §5.35): an experience's chart statistics, Search result, route, profile
+   * statistics or track, by output id — `{ features: [{ attributes, geometry }], fields, idField, geometryType }`. A
+   * widget whose dataset names `{ type: "xbPage", itemId }` reads them as it would read a layer.
+   */
+  const pageData = new Map();
+
+  /** Holds a page output's records and redraws what reads them; the same records again redraw nothing. */
+  function putPageData(id, data) {
+    const next = { features: (data && data.features) || [], fields: (data && data.fields) || [], idField: (data && data.idField) || "OBJECTID",
+      geometryType: (data && data.geometryType) || null };
+    let key;
+    try { key = JSON.stringify(next); } catch { key = String(Math.random()); }
+    const held = pageData.get(id);
+    if (held && held.key === key) return 0;
+    pageData.set(id, { ...next, key });
+    window.dispatchEvent(new CustomEvent("graticula-page-data", { detail: { id } }));
+    if (!state.model) return 0;
+    const readers = [...state.model.widgets.values()].filter(w => w.type !== "mapWidget" && state.drawn.has(w.id)
+      && (w.datasets || []).some(d => d.source && d.source.type === "xbPage" && d.source.itemId === id));
+    for (const w of readers) drawWidget(w);
+    return readers.length;
+  }
+
+  /** A page output as a layer: its fields, and no address, since nothing is asked of a server for it. */
+  function pageLayer(id) {
+    const got = pageData.get(id) || { features: [], fields: [], idField: "OBJECTID" };
+    const fields = got.fields.some(f => f.name === got.idField) ? got.fields : [{ name: got.idField, alias: got.idField, type: "esriFieldTypeOID" }, ...got.fields];
+    return { got, layer: { url: "", page: id, info: { fields, objectIdField: got.idField, geometryType: got.geometryType }, definitionExpression: "", refreshInterval: 0, title: "" } };
+  }
+
+  /** A widget's dataset over a page output: as answerArcade answers a data expression's rows. */
+  function answerPage(widget, entry) {
+    const ds = entry.dataset;
+    const { got, layer } = pageLayer(ds.source.itemId);
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
+    if (condition.waiting) return { waiting: condition.waiting, layer };
+    const get = row => name => { const k = Object.keys(row).find(x => x.toLowerCase() === String(name).toLowerCase()); return k === undefined ? null : row[k]; };
+    const test = FS && condition.where ? r => FS.sqlTest(condition.where, get(r)) : () => true;
+    let features = got.features.filter(f => test(f.attributes || {}));
+    if (entry.kind === "stat" || (ds.statistics && ds.statistics.length)) return { rows: D.clientStatistics(features, ds), layer };
+    if (ds.orderBy && ds.orderBy.length) {
+      const keys = ds.orderBy.map(o => { const [name, way] = String(o).trim().split(/\s+/); return { name, desc: /^desc$/i.test(way || "") }; });
+      features = features.map((f, i) => ({ f, i })).sort((a, b) => {
+        for (const k of keys) { const x = get(a.f.attributes)(k.name), y = get(b.f.attributes)(k.name); const c = x === y ? 0 : x === null ? -1 : y === null ? 1 : x < y ? -1 : 1; if (c) return k.desc ? -c : c; }
+        return a.i - b.i;
+      }).map(x => x.f);
+    }
+    if (ds.maxFeatures) features = features.slice(0, ds.maxFeatures);
+    return { features, rows: features.map(f => f.attributes || {}), layer, idField: got.idField };
+  }
+
   const items = new Map();
   const webmaps = new Map();
   const layerInfos = new Map();
@@ -154,6 +206,7 @@
    * layer through the item's `url`; a map layer through the web map's operational layer.
    */
   async function layerFor(source) {
+    if (source && source.type === "xbPage") return pageLayer(source.itemId).layer;
     // A sublayer of a web map's layer (17 items of the 2026-12-14 corpus): a map image layer's sublayer, or a layer of
     // a group, `sublayerId` naming it. Before, it fell through to "the item has no service address".
     if (source.type === "sublayerDataSource") {
@@ -220,6 +273,7 @@
     const ds = entry.dataset;
     if (entry.kind === "static") return { rows: [{ value: Number(ds.data) }], static: true };
     if (entry.kind === "arcade") return answerArcade(widget, entry);
+    if (ds.source && ds.source.type === "xbPage") return answerPage(widget, entry);
     const layer = await layerFor(ds.source);
     const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
     if (condition.waiting) return { waiting: condition.waiting, layer };
@@ -1240,7 +1294,7 @@
     const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
     if (!entry) throw new Error("this widget reads no data");
     let columns, rows, capped = false;
-    if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
+    if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static" || (entry.dataset && entry.dataset.source && entry.dataset.source.type === "xbPage")) {
       const got = await answer(widget, entry);
       if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
       const info = got.layer && got.layer.info;
@@ -1604,6 +1658,15 @@
   async function chartData(widget, plan) {
     const got = await answers(widget, plan);
     const main = got.main || Object.values(got)[0];
+    // An experience's chart offers the statistics it drew as data (ADR-361 §5.35): the rows, under their own names.
+    const out = widget.raw && widget.raw.xbOutput;
+    if (out && main && main.result && !main.result.waiting && Array.isArray(main.result.rows)) {
+      const info = main.result.layer && main.result.layer.info;
+      const names = new Set(main.result.rows.flatMap(r => Object.keys(r)));
+      const fields = [...names].map(n => { const f = fieldOf(info, n); return { name: n, alias: (f && f.alias) || n, type: (f && f.type) || (main.result.rows.some(r => typeof r[n] === "number") ? "esriFieldTypeDouble" : "esriFieldTypeString") }; });
+      const idField = widget.raw.xbOutputId || "OBJECTID";
+      putPageData(out, { features: main.result.rows.map((r, i) => ({ attributes: { ...r, [idField]: i + 1 } })), fields, idField });
+    }
     return main;
   }
 
@@ -2054,7 +2117,10 @@
     // A selection shared to it — an experience's Select widget (ADR-361 §5.20) — narrows it to the rows selected.
     const chosen = selectedIds(widget);
     const only = chosen.size ? main.result.rows.filter(r => chosen.has(String(valueOf(r, main.result.idField)))) : [];
-    const result = only.length ? { ...main.result, rows: only, features: (main.result.features || []).filter(f => chosen.has(String(valueOf(f.attributes || {}, main.result.idField)))) } : main.result;
+    const narrowed = only.length ? { ...main.result, rows: only, features: (main.result.features || []).filter(f => chosen.has(String(valueOf(f.attributes || {}, main.result.idField)))) } : main.result;
+    // An experience's Feature Info that limits its records keeps that many (`limitGraphics`, `maxGraphics`; ADR-361 §5.12).
+    const most = Number(widget.raw.maxRecords) > 0 ? Number(widget.raw.maxRecords) : 0;
+    const result = most && narrowed.rows.length > most ? { ...narrowed, rows: narrowed.rows.slice(0, most), features: (narrowed.features || []).slice(0, most) } : narrowed;
     keepResult(widget, result);
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
@@ -2066,13 +2132,21 @@
     // An experience's Feature Info whose `styleType` is `usePopupDefined` shows the web map's pop-up for its layer, as a
     // map's card does (popup-card.js; ADR-361 §5.35 step 6). Without a pop-up in the map, every field, as before.
     const popupInfo = widget.raw.usePopup && PC ? result.layer.popupInfo : null;
+    // An experience's Feature Info (ADR-361 §5.12): the parts it turns off, who edited the record last, and its text style.
+    const parts = widget.raw.parts || {};
+    const hides = `${parts.fields === false ? " xbNoFields" : ""}${parts.media === false ? " xbNoMedia" : ""}${parts.attachments === false ? " xbNoAttachments" : ""}`;
+    const edited = widget.raw.lastEdit ? lastEditLine(info, row) : "";
+    const ts = widget.raw.textStyle || {};
+    const paint = [ts.color && safeColour(ts.color) !== "inherit" ? `color:${safeColour(ts.color)}` : "", ts.background && safeColour(ts.background) !== "inherit" ? `background:${safeColour(ts.background)}` : "",
+      ts.fontSize && /^\d+(\.\d+)?(px|rem|em)$/.test(ts.fontSize) ? `font-size:${ts.fontSize}` : ""].filter(Boolean).join(";");
+    const styled = (paint ? ` style="${h(paint)}"` : "") + (paint.includes("font-size") ? " data-sized" : "");
     if (popupInfo) {
       const kept = held.popupKept && held.popupKept.row === row ? held.popupKept.map : new Map();
       held.popupKept = { row, map: kept };
       const asks = [];
       const card = popupMarkup(popupInfo, { ...row }, info, null, 0, kept, asks);
       const cardTitle = widget.raw.showTitle === false ? card.replace(/^<h4 class="ptitle"[^>]*>[\s\S]*?<\/h4>/, "") : card;
-      fill(body, `<div class="dbDetails dbPopBody">${cardTitle}
+      fill(body, `<div class="dbDetails dbPopBody${hides}"${styled}>${cardTitle}${edited}
         ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
           <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
           <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
@@ -2093,7 +2167,7 @@
     const display = info && info.displayField && row[info.displayField] !== undefined ? values[info.displayField] : null;
     const title = popupInfo ? "" : widget.raw.showTitle === true && !(typeof widget.raw.text === "string" && widget.raw.text.trim())
       ? `<p class="dbDetailsTitle" translate="no">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
-    if (!popupInfo) fill(body, `<div class="dbDetails">${title}${content}
+    if (!popupInfo) fill(body, `<div class="dbDetails${hides}"${styled}>${title}${parts.fields === false ? "" : content}${edited}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
         <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
         <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
@@ -2109,6 +2183,22 @@
       say(`Record ${held.at + 1} of ${result.rows.length}.`, false, true);
     };
   };
+
+  /**
+   * Who edited a record last and when, where its layer tracks edits (`editFieldsInfo`): an experience's Feature Info
+   * shows it under the pop-up, as Portal's does where the layer has update tracking (ADR-361 §5.12).
+   */
+  function lastEditLine(info, row) {
+    const e = info && info.editFieldsInfo ? info.editFieldsInfo : null;
+    if (!e) return "";
+    const who = e.editorField ? valueOf(row, e.editorField) : null;
+    const when = e.editDateField ? valueOf(row, e.editDateField) : null;
+    const date = when !== null && when !== undefined && when !== "" && !Number.isNaN(new Date(when).getTime())
+      ? new Date(when).toLocaleString(document.documentElement.lang || undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+    const name = who !== null && who !== undefined && String(who).trim() ? String(who).trim() : "";
+    const text = name && date ? `Last edited by ${name} on ${date}.` : date ? `Last edited on ${date}.` : name ? `Last edited by ${name}.` : "";
+    return text ? `<p class="dbLastEdit">${h(text)}</p>` : "";
+  }
 
   // ---- text and content
 
@@ -3662,7 +3752,7 @@
 
   const page = {
     state, api, render, say, layerFor, refreshLayer, otherWebMap, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable, displayValue,
-    embed, drawInto, drawPanel, fitMap, select, rendererStyle, recordsOf, loadGallery,
+    embed, drawInto, drawPanel, fitMap, select, rendererStyle, recordsOf, loadGallery, putPageData, pageData,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;

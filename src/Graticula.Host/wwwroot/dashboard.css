@@ -287,7 +287,7 @@ span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: v
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M1 2.5 7 1l6 1.5L19 1v12.5L13 15l-6-1.5L1 15z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M7 1v12.5M13 2.5V15' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (forced-colors: active) { .dbToolRow[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 .dbChecks label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
-@media (pointer: coarse) { .dbChecks label { min-height: 44px; } .dbChecks input[type=checkbox] { width: 20px; height: 20px; } } /* the row is the target (ux round 86) */
+@media (pointer: coarse), (max-width: 599px) { .dbChecks label { min-height: 44px; } .dbChecks input[type=checkbox] { width: 20px; height: 20px; } } /* the row is the target (ux round 86), on a phone's width too, where a fine pointer is a phone's emulation or a narrow window's */
 .dbSearch label { display: block; font-size: 12.5px; margin-bottom: 4px; }
 .dbSearchRow { display: flex; gap: 6px; }
 .dbSearchRow input { flex: 1 1 auto; min-width: 0; min-height: 32px; }
@@ -376,6 +376,11 @@ body.designing .dbWidget.dbTooSmall { overflow: visible; }
 .dbPopNav { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
 .dbPopNav button { width: 32px; height: 28px; min-height: 28px; padding: 0; font-size: 16px; line-height: 1; }
 .dbPopBody .ptitle { font-size: 14px; font-weight: 600; margin: 0 0 6px; overflow-wrap: anywhere; }
+/* An experience's Feature Info (ADR-361 §5.12): parts turned off, a size of its own, who edited the record last. */
+.dbDetails.xbNoFields :is(section.pe-fields, table.feature, .ptext), .dbDetails.xbNoMedia :is(section.pe-media, .pimage), .dbDetails.xbNoAttachments section.pe-attachments { display: none; }
+.dbDetails[data-sized] :is(.ptitle, .ptext, table.feature, th, td, dt, dd, .pe-desc, .pe-title, .dbDetailsTitle) { font-size: inherit; }
+.dbDetails[data-sized] :is(.ptitle, .pe-title, .dbDetailsTitle) { font-size: 1.1em; }
+.dbLastEdit { margin: 8px 0 0; font-size: .8125rem; color: inherit; opacity: .8; }
 .dbPopBody .ptext { margin: 4px 0 8px; line-height: 1.45; overflow-wrap: anywhere; }
 .dbPopBody table.feature { border-collapse: collapse; width: 100%; }
 .dbPopBody table.feature th, .dbPopBody table.feature td { text-align: start; vertical-align: top; padding: 3px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }

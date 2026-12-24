@@ -1026,6 +1026,15 @@ Select. A chart's: 10 tables, 3 texts, 2 charts, 1 Feature Info. Search's: 8 que
 Studio reads a Query's and a Near Me's output as the layer searched, under the producer's last result (ADR-361
 §5.35 step 51). Query's `resultSymbol`, or any symbol or highlight key on a query item, is in none of 462 queries.
 
+The other five are records the running page makes, and Studio holds them in the page since step 103: a chart's
+statistic rows, a Search's chosen result, a route's stops, summary and steps (as points and as lines), a profile's
+statistics, and a track's points and lines. The ids follow no one pattern (`widget_7_output_stop` beside
+`dataSource_16`), so what an output holds is read from its schema: a route's stops carry `CumulativeMeters`, its
+steps as points `DisplayText`, its summary `TotalMeters`; a track's points by line carry `LineID`. A Search's output
+is named by the source whose `outputDataSourceId` it is — in `datasourceConfig`, or, for a `MapCentric` Search (4,092
+of 8,535 in the public survey's two roots), in `dataSourceConfigWithMapCentric['<map widget>-<data source>']
+.dataSourceConfig`, which holds that Search's sources as well.
+
 ## 7. Not yet read
 
 A screen's own keys (§4.4 reads the group's), `widgetsManifest`, a section's `transition`, a grid's `style`,

@@ -266,6 +266,39 @@ internal static partial class GeometryServerEndpoints
             geometry.MapMethods($"/{name}", GetOrPost, (HttpContext context) =>
                 Refuse(context, name));
         }
+
+        // <b>A reference's area of use, to whoever may project into it — ADR-361 §5.35, 2026-12-24.</b>
+        // A Coordinates widget showing a system this service projects asked it for every point and
+        // wrote what came back, so a point on another continent was given a national grid's metres,
+        // which mean nothing there; UTM, worked out in the page, was already held to its zone. The
+        // bound is the reference's own area of use (IProjector.DomainOfAsync, as the publish screen
+        // and the tiling schemes read it). Not an ArcGIS operation, so it is not under the service's
+        // address and not in its description; it is behind the same sharing filter, because a page
+        // that may not project into a reference has no use for where that reference is valid.
+        app.MapGroup("/rest/references")
+            .AddEndpointFilter(SharingFilter)
+            .Governed(SharingGovernedExtensions.BySystemService)
+            .MapGet("/{srid:int}", ReferenceDomainAsync);
+    }
+
+    /// <summary>A reference's area of use in degrees, west, south, east, north; null when this server cannot say.</summary>
+    /// <param name="context">The request.</param>
+    /// <param name="srid">The reference's code.</param>
+    /// <param name="projector">The deployment's projection authority.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <returns>A task.</returns>
+    private static async Task ReferenceDomainAsync(
+        HttpContext context, int srid, IProjector projector, CancellationToken cancellation)
+    {
+        Envelope? domain = srid > 0 && await projector.KnowsAsync(srid, cancellation).ConfigureAwait(false)
+            ? await projector.DomainOfAsync(srid, cancellation).ConfigureAwait(false)
+            : null;
+
+        await Results.Json(new
+        {
+            wkid = srid,
+            domain = domain is { } d ? new[] { d.MinX, d.MinY, d.MaxX, d.MaxY } : null,
+        }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     private static readonly string[] GetOrPost = ["GET", "POST"];

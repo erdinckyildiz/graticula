@@ -167,9 +167,9 @@ read in §4, and grows as each widget is built.
     template read had one (format §5.3), so the builder writes the public API reference's SQL expression, and Portal's
     builder reading Studio's filter is condition 3's to measure. *(The shape is no longer inferred: the survey of
     2026-12-21 has 21,723 filters, read in §5.35 step 11.)* **Not done:** ~~a filter the reader fills in (a value asked
-    when it is turned on), dates~~ *(built in §5.35 step 11, in the runtime)*, more than one clause from Studio's
-    builder, ~~the other trigger types and arrangements (drawn as switches)~~ *(buttons and side by side built in step
-    11; `POPPER` is not)*, and a filter on a layer that no widget on the page reads, which filters nothing.
+    when it is turned on), dates~~ *(built in §5.35 step 11, in the runtime)*, ~~more than one clause from Studio's
+    builder~~ *(step 102)*, ~~the other trigger types and arrangements (drawn as switches)~~ *(buttons and side by side built in step
+    11; `POPPER` since step 23)*, and a filter on a layer that no widget on the page reads, which filters nothing.
 12. **Select widget.** *(Added 2026-12-16.)* Drawn beside the map it follows, with its layers and how many features of
     each are selected: *Select by rectangle* draws on the map, *Select what is in view* selects what the map shows —
     the way without a drag (WCAG 2.5.7) — and *Clear selection* lets go. The selection is outlined on the map and shared
@@ -178,7 +178,7 @@ read in §4, and grows as each widget is built.
     set to zoom to its selection zoomed the map after every Select, so *Select what is in view* pressed twice selected 14
     and then 11 (second ux review). A row picked in the table still does. It narrows nothing
     by itself. Every layer of the map is selectable while `mapInfo` is empty *(INFERRED (o); format §5.4)*. **Not done:**
-    selecting by attributes, ~~by another layer's shapes (`spatialSelection`)~~ *(§5.35 step 24)*, ~~shapes other than the rectangle, and
+    ~~selecting by attributes~~ *(§5.35 step 26)*, ~~by another layer's shapes (`spatialSelection`)~~ *(§5.35 step 24)*, ~~shapes other than the rectangle, and
     features the map has not drawn — the selection is of what the map holds, not a query of the whole layer~~ — the
     other shapes, the layers `mapInfo` names, and a query of the whole layer were built in §5.35 step 8.
 13. **Pages, windows and the menu.** *(Added 2026-12-16.)* The builder lists the pages and the windows under Insert, and
@@ -192,7 +192,7 @@ read in §4, and grows as each widget is built.
     to what opened it; the first window that opens with the experience opens once a visit. The Menu widget lists the
     pages a menu lists, the one shown marked current. Two shapes are Studio's own: the menu's `type` *(INFERRED (p): every
     menu is drawn as a row of links; the one template menu was a drawer)* and a window's `label` *(INFERRED (q): no window
-    read had a name)*. **Not done:** views and sections, ~~a page in a folder of `pageStructure`~~ *(built 2026-12-23, §5.35 step 41)*, ~~anchoring a window from the
+    read had a name)*. **Not done:** ~~views and sections~~ *(§5.15)*, ~~a page in a folder of `pageStructure`~~ *(built 2026-12-23, §5.35 step 41)*, ~~anchoring a window from the
     builder, a window's position other than the middle~~ *(built 2026-12-23, §5.35 step 42)*, ~~its `MEDIUM` and `SMALL` sizes~~ *(built 2026-12-21, §5.35 step 18)*, ~~*confirm before closing*~~ *(built 2026-12-23, §5.35 step 42)*, ~~and an
     image~~ *(an image opens one through its link, as a button does)* or text that opens a window.
 14. **Medium screens and phones.** *(Added 2026-12-16.)* The builder's bar chooses the size edited — *Large*, *Medium*,
@@ -253,10 +253,11 @@ read in §4, and grows as each widget is built.
     nothing, 320 × 420 pixels *(INFERRED (v): 16 of the 18 controllers in the templates carry an empty `size`, and
     what Portal then uses was not measured)*. Its buttons show the widget's name in words when
     `appearance.card.showLabel` is on and otherwise carry it as the button's accessible name, with the icon alone
-    seen. **Not done:** a panel dragged ~~or resized~~ by the reader, ~~`displayType` other than `STACK` (every one
+    seen. **Not done:** ~~a panel dragged~~ ~~or resized~~ by the reader *(dragged since §5.35 step 67)*, ~~`displayType` other than `STACK` (every one
     observed is), `alignment`,~~ `arrangement`, ~~`overflownStyle`~~ *(built 2026-12-23, §5.35 step 44; `arrangement`
-    only as far as a fixed one's panel is not resized)* and `appearance.space`, and the widget icons the
-    templates carry — a widget's icon is drawn from Studio's own set by its kind.
+    only as far as a fixed one's panel is not resized)* ~~and `appearance.space`, and the widget icons the
+    templates carry — a widget's icon is drawn from Studio's own set by its kind~~ *(step 67: the space apart, and a
+    widget's own icon before the one drawn for its kind)*.
 18. **The Basemap Gallery.** *(Added 2026-12-17.)* A **Basemap Gallery** (format §5.10) follows a map as a legend
     does and lists the basemaps the reader may put under it: the organisation's basemap gallery — the group the
     portal's settings name (ADR-184), read as Map Viewer and the dashboard runtime read it — then OpenStreetMap and
@@ -343,7 +344,7 @@ read in §4, and grows as each widget is built.
     and the one it starts on. Each print's link carries the time it was made, and the list can be cleared.
     **Not done:** ~~the template's own options (author, copyright, legend, scale bar units, north arrow, output
     spatial reference, DPI and size per print), `printExtentType` other than the current extent~~ *(built in §5.35 step
-    12, apart from the north arrow)*, the preview and `modeType`, and a basemap from outside this server, which the
+    12, apart from the north arrow; that since step 32)*, ~~the preview and `modeType`~~ *(step 99)*, and a basemap from outside this server, which the
     print service leaves out with a note.
 25. **Draw.** *(Added 2026-12-17.)* **Draw** (format §5.16) follows a map and offers a button for each shape it
     lists that Studio draws — point, line, polygon, rectangle, circle, in that order, and all five when it lists
@@ -359,8 +360,8 @@ read in §4, and grows as each widget is built.
     does not carry them. The builder chooses the shapes (one is always kept), the mode and whether measurements are
     said. **Not done:** ~~`text`, symbols and colours,~~ ~~editing a drawing once made~~ *(built 2026-12-22, §5.35 step
     29; this line was left unstruck until 2026-12-24)*, ~~the measurement labels on the map
-    and their decimal places,~~ ~~snapping and the other `drawOptions`~~ *(step 29)*, ~~`arrangement` `Toolbar`, redo, freehand,~~ and
-    3D. *(Struck 2026-12-22: §5.35 step 13 draws text, a colour, freehand, Redo, the labels with their units and
+    and their decimal places,~~ ~~snapping and the other `drawOptions`~~ *(step 29)*, ~~`arrangement` `Toolbar`, redo, freehand,~~ ~~and
+    3D~~ *(Draw draws on a scene since §5.35 step 93)*. *(Struck 2026-12-22: §5.35 step 13 draws text, a colour, freehand, Redo, the labels with their units and
     decimals, and the Toolbar.)* In Arabic an area's unit stays the symbol (`km²`) where a length's is translated, as in Measurement.
 26. **Near Me.** *(Added 2026-12-17.)* **Near Me** (format §5.17) follows a map and searches the layers it names for
     the map's data source from a location — a point chosen on the map, or the map's centre — within a distance the
@@ -469,8 +470,9 @@ read in §4, and grows as each widget is built.
     step 14 the widget's sources are read, and (jj) holds only for a widget that names none.)* The
     builder sets the units and says which route service the page will use, or that the organisation has none. Where
     it has none, the reader is told so. **Not done:** ~~the widget's search sources (`searchConfig`),~~ saving a route
-    (`enableRouteSaving`), travel modes and barriers, preset stops chosen in the builder (they are read when the
-    experience has them), and printing the directions.
+    (`enableRouteSaving`), travel modes, ~~barriers~~ *(§5.35 steps 31 and 57)*, ~~preset stops chosen in the builder
+    (they are read when the experience has them)~~ *(step 102)*, ~~and printing the directions~~ *(step 31)*. Saving
+    a route and travel modes stay out, for the reasons step 31 gives.
 32. **Edit.** *(Added 2026-12-18.)* **Edit** (format §5.23) follows a map and lists the layers it edits. For each,
     the experience says whether a reader may add features, change their attributes, change their shapes and delete
     them; a flag it does not write — every surveyed layer writes all of them but one — is read as adding and changing
@@ -487,12 +489,13 @@ read in §4, and grows as each widget is built.
     typed by its kind — text, whole number, number, date, or a list for a coded domain — and a wrong value is refused
     at its field, with a range domain and a text length kept. ~~Attribute mode (`editMode: "ATTRIBUTE"`), which edits
     the records other widgets select without a map, is drawn as a box *(INFERRED (mm))* — none of the six surveyed
-    uses it.~~ *(Built in §5.35 step 52.)* The builder lists the map's layers to add, and for each one its four choices. **Not done:** snapping
+    uses it.~~ *(Built in §5.35 step 52.)* The builder lists the map's layers to add, and for each one its four choices. **Not done:** ~~snapping
     (`featureSnapping`, `selfSnapping`, `defaultSnapLayers`, `snapSettingMode`), related records, attachments,
-    templates and their filter, grouped fields shown as groups — no surveyed widget has one, and an entry with
+    templates and their filter~~ *(§5.35 step 30; the snapping layers, step 52)*, grouped fields shown as groups — no surveyed widget has one, and an entry with
     `children` is read as its fields in its place *(INFERRED (nn))* — ~~the
-    web map's form~~ *(built in §5.35 step 9)*, `liveDataEditing`, `initialReshapeMode`, and a keyboard way to move one point of a line or area —
-    a shape is moved whole to the map's centre instead.
+    web map's form~~ *(built in §5.35 step 9)*, ~~`liveDataEditing`, `initialReshapeMode`~~ *(step 52)*, ~~and a keyboard way to move one
+    point of a line or area — a shape is moved whole to the map's centre instead~~ *(step 30: Previous point, Next
+    point, and Move this point to the map's centre)*.
 33. **Elevation profile.** *(Added 2026-12-18.)* **Elevation profile** (format §5.24) follows a map. A reader draws
     a line — clicks, or Enter on the map for its centre and Shift+Enter to finish — and the line is sampled at two
     hundred evenly spaced points by `getSamples` on an elevation image service of this server
@@ -1104,9 +1107,10 @@ read in §4, and grows as each widget is built.
     switches it on. Where the template does not override them (24,443), the widget's `commonSetting` values stand. A
     number out of its range is marked and said, and nothing is sent. The print service already took all of these
     (`WebMapPrintRequest`). One unit choice gives the service's two bars: Miles and Kilometers give kilometres and
-    miles, and Meters and Feet give metres and feet. A legend left out is sent as no layers. **Not done:** the north
-    arrow (19,893 templates offer it, and this server's layouts have none to turn off), custom text elements, feature
-    attribution, the builder's own settings for these (it keeps what came), and a datum transformation.
+    miles, and Meters and Feet give metres and feet. A legend left out is sent as no layers. **Not done:** ~~the north
+    arrow (19,893 templates offer it, and this server's layouts have none to turn off)~~ *(step 32)*, ~~custom text
+    elements~~ *(step 59)*, feature attribution *(deliberate since step 99: this server's print writes no attributes)*,
+    ~~the builder's own settings for these (it keeps what came)~~ *(step 102, for step 12's options)*, and a datum transformation.
     **INFERRED (dddd):** a scale bar unit of the widget's four stands for a pair of bars, its own and the nearest of
     the other system's, because the print service always draws one metric and one non-metric bar.
     **INFERRED (hhhh):** *Map only* offers no author, copyright, legend or scale bar units, even where its template
@@ -1130,8 +1134,10 @@ read in §4, and grows as each widget is built.
     A widget with no source looks names up among what is drawn on the map, as before *(INFERRED (jj))*. Looking up
     is said while it runs, and a source that cannot be asked is said apart from one that found nothing.
     **Not done:** ~~a list of suggestions while typing (a combobox)~~ *(step 31)*, ~~the geocoder's `countryCode`~~
-    *(step 81)* and `zoomScale`, ~~a source's own `hint`~~ *(read for Search in step 81; Directions keeps the widget's)*, the builder's own settings for the sources (it keeps what came), saving a route, travel modes
-    and barriers (`barrierLayers`, 8).
+    *(step 81)* and `zoomScale` *(deliberate since step 102: none of the 274 Directions widgets carries it)*, ~~a
+    source's own `hint`~~ *(read for Search in step 81; Directions keeps the widget's)*, ~~the builder's own settings
+    for the sources (it keeps what came)~~ *(step 102)*, saving a route, travel modes ~~and barriers (`barrierLayers`,
+    8)~~ *(step 31)*.
     **INFERRED (iiii):** a geocoder utility, Esri's world geocoder in every one read, is answered by the
     organisation's own geocoder, as a route utility is by its route service (INFERRED (ii)): the utility names a role
     rather than a server, and the reader's token goes to no other server.
@@ -2221,8 +2227,8 @@ read in §4, and grows as each widget is built.
     does not have, or a part that cannot be read, is left out without a word. **INFERRED (kkkkkkk):** unnamed is off;
     a widget without the setting is probably older than it, and running a search a page's author never asked for is
     the larger surprise. **Not done:** ~~`data_s` on another
-    widget's output (a Query's or a Near Me's results), which only the running page makes~~ *(built 2026-12-24, step 78)*; and whatever other data parameters
-    Portal's URL page lists, which were not read for this step. Check `exb_urlsel76_check.py`, en, tr and ar.
+    widget's output (a Query's or a Near Me's results), which only the running page makes~~ *(built 2026-12-24, step 78)*; ~~and whatever other data parameters
+    Portal's URL page lists, which were not read for this step~~ *(read in step 87)*. Check `exb_urlsel76_check.py`, en, tr and ar.
 
     **Step 77, built 2026-12-24 — Collapse and Expand on a controller's panel.** Portal's guide for the Widget
     Controller says the reader can "use the Expand and Collapse buttons to change the amount of space that panels take
@@ -2303,8 +2309,9 @@ read in §4, and grows as each widget is built.
     this screen's content*, shown while its stage has a control; Tab past the stage's last control, or Shift+Tab
     before its first, comes back to it. A panel reached while it fades in is shown at once, one jumped past is seen,
     the builder's phone view draws panels as a phone does, and a panel keeps room for a line of words just above
-    600 pixels. *Not done (minor):* the focus kept across a redraw at the 600-pixel breakpoint; one selection colour
-    for a map's own selection (`#00a3ff`, a dashboard's) and the experience's (`#00797a`).
+    600 pixels. ~~*Not done (minor):* the focus kept across a redraw at the 600-pixel breakpoint; one selection colour
+    for a map's own selection (`#00a3ff`, a dashboard's) and the experience's (`#00797a`).~~ *(Both fixed in review
+    29's round: the focus goes back to its control, and the three selections take one colour.)*
 
     **UX review 31, 2026-12-24, over review 30's changes, two reviewers.** Accepted for the controller's Collapse;
     sent back for two major points, both fixed. The new way into a stage opened a worse order: the shown stage is
@@ -2316,8 +2323,9 @@ read in §4, and grows as each widget is built.
     Also fixed: a collapsed panel moved and expanded comes back at its height, and a move made while folded is kept;
     no empty margin under a folded panel's move list; the way into a stage stands on its panel's side; a panel
     reached by the keyboard does not fade; a stage beside a panel leaves room for the panel's 280-pixel least
-    width; Arabic writes *My content* one way. *Not done (minor):* the browser's own file picker words in Add Data;
-    a touch screen's corner grip over the body's corner. Checks: `exb_stage78_check.py` and `exb_fold77_check.py`,
+    width; Arabic writes *My content* one way. ~~*Not done (minor):* the browser's own file picker words in Add Data;
+    a touch screen's corner grip over the body's corner.~~ *(Both fixed in review 29's round: the picker is a button
+    in the page's words, and the panel keeps room for the grip.)* Checks: `exb_stage78_check.py` and `exb_fold77_check.py`,
     en, tr and ar.
 
     **UX review 32, 2026-12-24, one reviewer.** The keyboard order through screen groups is accepted, the same in
@@ -2597,7 +2605,7 @@ read in §4, and grows as each widget is built.
     change the view without a message, as on Portal (B10); the scene's credits come before its tools in the tab order
     because the SDK puts them there (B16); a no-map Search filters what reads its layer, and the map draws the web
     map's own layer, which is another data source — the sentence now says *wherever {1} is used* (A8;
-    *INFERRED (bbbbbbbb), confirmed 2026-12-25:* Portal does the same, not measured there); the coordinate system stays a native select,
+    *INFERRED (bbbbbbbb), confirmed 2026-12-24:* Portal does the same, not measured there); the coordinate system stays a native select,
     which is accessible and is what every other select on this page is (B15); *Edit this experience* is shown only to
     someone who may change the experience, since a reader is not sent to a builder (C9). The toolbox and Fly
     buttons are 44 pixels at a phone's width (C6). Because majors were found, round 90 reviews these
@@ -2735,10 +2743,11 @@ read in §4, and grows as each widget is built.
     [D-656](../architecture-debt.md)); a polygon's perimeter is in the system its area is in (B4); the controls
     are 44 pixels where the pointer is coarse (B5); a pressed measurement button is marked by more than colour
     (B6); an image's details leave out the object ID and shape fields and round their numbers (B7); one image is
-    said as one (B8, in part). **Not done:** Search's list does not reopen on the down arrow and its recent
+    said as one (B8, in part). **Not done:** ~~Search's list does not reopen on the down arrow and its recent
     searches are not said (B9); the pressed colour, `#00797a`, is written in rather than taken from the theme (B10);
     a list of names is not joined by `Intl.ListFormat`, and the Arabic plural of a count is not chosen (B8, the
-    rest); a native speaker has not read the Arabic and Hindi of these widgets (A10). The checks of steps 83, 84
+    rest)~~ *(closed with the minors of rounds 86 to 88)*; a native speaker has not read the Arabic and Hindi of these
+    widgets (A10). The checks of steps 83, 84
     and 85 and of the measurement widget gained one for each fix, en, tr and ar.
 
     **ux round 87, 2026-12-24 — the fixes of round 86 checked again.** Of the twelve critical and major findings, ten
@@ -2748,8 +2757,9 @@ read in §4, and grows as each widget is built.
     unit list, *Add a point at the map's centre* and *Finish* stayed 32 pixels on a touch screen because the rule
     raising them came before the rule it raised (B5). Also fixed: the focus a measurement button takes back from the
     SDK is taken back once, so a reader tabbing on is not returned to it; the Turkish *Yol boyunca uç'a basın* names
-    the button instead of suffixing it. **Not done (minor):** on a phone the measurement hint still speaks of keys
-    and is cut at the panel's edge; Map Layers' checkboxes and the map's zoom buttons are under 44 pixels there.
+    the button instead of suffixing it. ~~**Not done (minor):** on a phone the measurement hint still speaks of keys
+    and is cut at the panel's edge; Map Layers' checkboxes and the map's zoom buttons are under 44 pixels there.~~
+    *(Closed with the minors of rounds 86 to 88; the checkboxes themselves, not only their rows, since step 100.)*
 
     **ux round 88, 2026-12-24 — the two fixes of round 87 checked, and the rounds of steps 80 to 85 closed.** A page
     loaded at 390 pixels in en, tr and ar: *Stop* is reached at its centre and its corners, its focus ring is not
@@ -2780,6 +2790,107 @@ read in §4, and grows as each widget is built.
     measurement hint names its buttons instead of keys and its panel grows to hold it, Map Layers' rows, the zoom
     buttons and the map's credits are 44 pixels, and on a phone *Edit this experience* ends the page instead of
     floating over its rows.
+
+    **Step 99, built 2026-12-24 — the sweep of the *Not done* lists, part one: a grid's parts, Feature Info, Print's
+    preview, KML, a link that opens a window, and the profile's legend.** The owner's *"yap, sürüm çıkart"* asked for
+    every unstruck *Not done* item of this ADR to be checked against the code, the built ones struck with their step,
+    the deliberate ones said so, and the rest built before a release. The sweep found 22 items still open; this step
+    and the four after it are them.
+    - *A grid's parts.* A part the reader may expand to fill the grid for a while follows its own `expandable`, and
+      the grid's where it has none; the grid's `padding` and `paddingColor` are drawn round the parts.
+      *INFERRED (cccccccc):* of the corpus's grids whose setting says false, every part says false too, so the part's
+      value is what the builder wrote last and the grid's is the default for new parts.
+    - *Feature Info.* `lastEditInfo` adds who edited the record last and when, where the layer tracks edits; a
+      `custom` text style is drawn in `style`'s colour, size and background; `limitGraphics` with `maxGraphics` keeps
+      that many records. *INFERRED (dddddddd):* `styleType` is the text's style, not what is shown — from Portal's
+      guide: text follows the theme, *Custom* sets its size and colour.
+    - *Print.* `modeType: COMPACT` draws the widget as one button and a short form, and `enablePreview` outlines on
+      the map the area the print will take, in `previewBackgroundColor` and `previewOutLine`. The builder sets the
+      mode and the preview. *INFERRED (eeeeeeee):* a preview fill given at full strength is laid at a
+      quarter, as an opaque one would hide the map under it. Feature attribution stays out on purpose: this server's
+      print service writes no attributes to attribute.
+    - *KML* among a layer's data actions, written by the KML writer Add Data already reads with.
+    - *A text's link to a window* (`linkType: DIALOG`) is a button inside the sentence, looking as the author made the
+      link look, that opens the window.
+    - *Elevation profile.* `showLegend` draws a legend naming the ground's line, and
+      `keepResultsWhenClosed` keeps the profile when the widget's panel is closed and opened again; Near Me keeps its
+      results the same way (`keepResultsWhenClosed`).
+
+    **Step 100, built 2026-12-24 — part two: My Location's toolbar, a pin's symbol, a window's way in and its look, a
+    projected system's bound, the touch sizes, and a survey opened by its record's GlobalID.**
+    - *My Location* draws its buttons in one row where `arrangement` is `TOOLBAR` (71 of the 102 that write one; 31
+      are `PANEL`), and the builder offers the switch.
+    - *Coordinate Conversion's pin* is the widget's own `defaultPointSymbol` (459 of 459 widgets carry one: 447
+      picture markers, 12 simple markers). A symbol's `xoffset`, `yoffset` and `angle` are now drawn for every Esri
+      picture and simple marker the page draws, not only this one.
+    - *A window's way in.* Of the corpus's 2,157 window effects, 420 name a direction, 578 are a float, a fly or a
+      wipe, and 1,539 name a pace. A float and a fly come from the side named and a wipe opens from it; the pace
+      stretches the time — gentle half as long again, slow twice, very slow three times — and a bounce overshoots a
+      little and settles. *INFERRED (ffffffff):* the sides are the screen's, not the language's. *INFERRED
+      (gggggggg):* those three multiples, as no source states the times. The builder offers the direction and the
+      pace, and a window's background: a colour of its own, a picture, and how the picture fills the window.
+    - *A projected system's bound.* Coordinates in a projected system now say "none" outside the system's own area,
+      as they did for UTM, on a map and on a scene. The area is asked of this server: **`GET /rest/references/{wkid}`**
+      answers `{ wkid, domain: [minX, minY, maxX, maxY] }`, the area of use the server's own projection catalogue
+      holds, or `domain: null` where it holds none. It is behind the sharing filter and governed as a system service,
+      as the geometry service beside it is; it reads, and writes nothing. A new endpoint rather than the geometry
+      service's `project`, because the question is the system's area, which no ArcGIS operation answers.
+    - *Touch sizes.* Map Layers' checkboxes themselves are 44 pixels on a touch screen and on a narrow one (their rows
+      were already); a controller's panel opened from the list keeps its body at least 48 pixels after a resize.
+    - *A survey opened by its record.* The Survey123 widget's edit and view modes read the layer's `globalIdField` and
+      open the record by its GlobalID where the layer has one, by its object ID where it has none. Mapping a map's
+      field into a repeat stays out on purpose: 0 of the corpus's 331 mappings name a repeat's question, and `field:`
+      fills only the questions outside repeats.
+
+    **Step 101, built 2026-12-24 — part three: what a message does to data, a condition on a message, and the widget
+    messages.** Format §6.
+    - *Data actions* (`selectDataRecord`, `filterDataRecord`, `zoomToFeature`, `panTo`, `flash` on a data source
+      rather than a widget): a selection or a filter on one source is carried to another by the same records, by a
+      field's values (`returnDistinctValues`, at most 1,000) or through a relationship (`queryRelatedRecords`), and the
+      target is filtered, selected, zoomed to, panned to or flashed. A filter so made is a source of its own on the
+      page, `xbm:`, as a Filter widget's is.
+    - *A condition.* An action with `sqlExprObj` runs only where the records match it; a map's click action and a
+      selection's skip an action whose condition they cannot test.
+    - *Widget messages.* `BUTTON_CLICK`, `VIEW_CHANGE`, a selection and the reader's location open, toggle or close a
+      sidebar, a widget or a controller's widget, clear every selection or every filter (each said), change a view,
+      and send Near Me to the point found. A disabled button that sends a click message is enabled.
+
+    **Step 102, built 2026-12-24 — part four: the builder's Filter with several conditions, a Query's order and
+    spatial filter, Directions' sources and stops, and Print's options.** A filter in the builder holds one condition
+    or several, joined by *All of these* or *Any of these*; a condition with no field or no value is left out until it
+    has both, and says so. A Query's builder sets the order of the results, the area it may search in — anywhere, the
+    map's current area, or a shape drawn (at least one shape stays offered) — with a distance round the shape in
+    metres or kilometres, and a filter by another layer's selection. Directions' builder chooses the geocoder and the
+    layers stops are looked up in, the hint, the suggestions, the reader's location, and the stops it opens with, as
+    latitude and longitude with a name; a value that cannot be read is refused and the stop kept as it was. Print's
+    builder sets the mode, the preview, and the template options step 12 reads: author, copyright, legend, scale bar
+    unit, resolution, the area printed and its scale. Directions' `zoomScale`
+    stays out on purpose: none of the corpus's 274 Directions widgets carries it.
+
+    **Step 103, built 2026-12-24 — part five: what a widget makes, offered as data; and a MapCentric Search's own
+    sources.** A chart, a Search, a Directions, an Elevation profile and a My Location each list outputs
+    (`outputDataSources`), with a schema, that other widgets read as a layer — format §6.2 counts them: 5,594 chart
+    statistics, 4,529 Search results, 1,032 parts of routes (stops, steps as points and lines, the summary), 461
+    profile statistics and 278 parts of tracks (points, points by line, lines), and their readers: a chart's by 10
+    tables, 3 Text widgets, 2 charts and a Feature Info; a Search's by 8 queries, as the shapes of a spatial filter,
+    and 3 buttons; a profile's by 8 Text widgets, counted for this step; a route's and a track's by none. What each
+    holds is read from its schema rather than its id, since the ids are not one pattern; over the public survey's two
+    roots, 100 Search outputs name no source the widget keeps, and stay empty. Each producer now hands what it drew to
+    the page — a chart its statistic rows, a Search the result chosen, a route its stops, summary, and steps, a profile its
+    statistics, a track its points and lines — and a widget reading the output reads those records as it reads a
+    data expression's: filtered, ordered and summed in the page, drawn again when they change. Nothing is sent to a
+    server for them. A Query whose spatial filter names a Search's output takes the result's shape, and says when
+    there is none yet. *INFERRED (iiiiiiii):* a profile's output is in metres and degrees whatever unit the widget
+    shows, as its schema names the statistics and no unit.
+    Counting the Search outputs showed a larger fault: 4,092 of the corpus's 8,535 Searches are `MapCentric`, their
+    sources kept per map in `dataSourceConfigWithMapCentric`, and the runtime read only `datasourceConfig`, so each
+    was drawn as the map's own search and every layer its author chose was ignored. They are read now, and the builder
+    lists them; the first change makes them the widget's own list. *INFERRED (hhhhhhhh):* the first map the Search
+    names is the one whose sources are used, as the page draws one Search for one map; a key naming none of its maps
+    falls back to the first. Check `exb_out103_check.py`, en, tr and ar: a chart's rows counted, summed and listed by a
+    Text widget and a table, a MapCentric Search suggesting from its map's layer and its chosen result read by a Text
+    widget, My Location's toolbar, and `/rest/references` — whose area is null on the local PostGIS, which has no
+    `postgis_srs()`, as the admin screen's is there.
 
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override
@@ -3802,7 +3913,7 @@ is held at runtime on the server, and no migration.
   opens; the list opens with the name and date and no thumbnail), for the owner's confirmation.~~ **Confirmed by the
   owner 2026-12-24, as written** (*"onayla"*), in answer to the report that named it by letter and what it decides.
 - ~~INFERRED (bbbbbbbb) (ux round 89, A8: a Search on a page with no map does not filter the map's own layer, which
-  is another data source; Portal assumed to do the same, not measured there)~~ **Confirmed by the owner 2026-12-25, as
+  is another data source; Portal assumed to do the same, not measured there)~~ **Confirmed by the owner 2026-12-24, as
   written** (*"Onaylıyorum"*), in answer to the report that named it by letter and what it decides.
 - ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, ~~and the Feature
   Report widget, whose format is not yet read (§5.35 step 3)~~ *(read and built 2026-12-21, §5.35 step 3)*.
@@ -3810,6 +3921,10 @@ is held at runtime on the server, and no migration.
   *(Drawn and edited since 2026-12-21, §5.35 step 4.)*
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.
+- INFERRED (cccccccc) to (iiiiiiii) (§5.35 steps 99 to 103: a grid part's own `expandable` wins over the grid's; Feature
+  Info's `styleType` is the text's style; a print preview's opaque fill laid at a quarter; a window's sides are the
+  screen's; the pace's three multiples; a MapCentric Search uses its first map's sources; a profile's output in
+  metres and degrees), for the owner's confirmation.
 
 ## 9. Dependencies
 

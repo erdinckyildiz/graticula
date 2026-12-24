@@ -43,6 +43,16 @@
     });
   }
 
+  /**
+   * A marker's `xoffset` and `yoffset`, in points, as OpenLayers' displacement in pixels: both count right and up, so
+   * a pin whose picture is drawn above its point — `yoffset` 8 or 12 in most Coordinate Conversion symbols — stands on
+   * it rather than over it. Read from 2026-12-24; before then every marker was drawn centred on its point.
+   */
+  const shift = symbol => [px(Number(symbol.xoffset) || 0), px(Number(symbol.yoffset) || 0)];
+
+  /** A marker's `angle`, degrees counter-clockwise in ArcGIS, as OpenLayers' rotation, radians clockwise. */
+  const turn = symbol => -(Number(symbol.angle) || 0) * Math.PI / 180;
+
   /** One ArcGIS symbol as an OpenLayers style, or null when it names nothing drawable. */
   function symbolStyle(ol, symbol, fallback) {
     if (!symbol) return null;
@@ -67,6 +77,7 @@
             radius: Math.max(px(symbol.size ?? 6) / 2, 2),
             fill: new ol.style.Fill({ color: colour(symbol.color, fallback) }),
             stroke: new ol.style.Stroke({ color: colour(outline.color, "#fff"), width: Math.max(px(outline.width ?? 0.75), 0.5) }),
+            displacement: shift(symbol),
           }),
         });
       }
@@ -77,6 +88,8 @@
               src: `data:${symbol.contentType || "image/png"};base64,${symbol.imageData}`,
               width: px(symbol.width || 16),
               height: px(symbol.height || 16),
+              displacement: shift(symbol),
+              rotation: turn(symbol),
             }),
           })
           : null;
