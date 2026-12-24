@@ -785,6 +785,9 @@
     print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
     analysis: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="8" r="2.5"/>',
+    tools3d: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    fly: '<path d="M3 11l18-7-7 18-2.5-8z"/><path d="M11.5 14L21 4"/>',
+    building: '<path d="M5 21V4h10v17M15 9h4v12M3 21h18"/><path d="M8 7h4M8 11h4M8 15h4"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     report: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 15h7M9 18h4"/>',
     survey: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
@@ -821,6 +824,7 @@
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
       "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey",
       "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode", "common/timeline": "timeline", "common/date-filter": "datefilter", "arcgis/analysis": "analysis", "common/feature-report": "report",
+      "arcgis/3d-toolbox": "tools3d", "arcgis/fly-controller": "fly", "arcgis/building-explorer": "building",
       "layout/fixed": "fixedpanel", "layout/row": "row", "layout/column": "column", "layout/sidebar": "sidebar", "layout/grid": "grid", "layout/flowrow": "flowrow", "layout/accordion": "accordion" };
     return ICON[by[kind]] || ICON.widget;
   }

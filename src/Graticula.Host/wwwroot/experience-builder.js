@@ -91,6 +91,10 @@
       { kind: "arcgis/analysis", name: "Analysis", icon: "analysis", w: 28, h: 60 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
+      // The three that work on a 3D scene only (step 95): offered with the map's, and each says so over a web map.
+      { kind: "arcgis/3d-toolbox", name: "3D toolbox", icon: "tools3d", w: 26, h: 40 },
+      { kind: "arcgis/fly-controller", name: "Fly controller", icon: "fly", w: 30, h: 10 },
+      { kind: "arcgis/building-explorer", name: "Building explorer", icon: "building", w: 24, h: 45 },
     ] },
     { group: "Data", items: [
       { kind: "common/table", name: "Table", icon: "table", w: 60, h: 35 },
@@ -111,8 +115,16 @@
    * edged ones until the owner pointed at a Map layers with no edge at all (2026-12-21): most widgets draw none.
    */
   const OWN_EDGE = new Set(["arcgis/arcgis-map"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline", "arcgis/analysis"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline", "arcgis/analysis", "arcgis/3d-toolbox", "arcgis/fly-controller", "arcgis/building-explorer"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
+
+  /** The web scene data source of the map a widget follows (step 95), or null where it follows none or a web map. */
+  function sceneSourceOf(w) {
+    const map = raw().widgets[(Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0]];
+    const uses = map && Array.isArray(map.useDataSources) ? map.useDataSources : [];
+    const found = uses.map(u => u && (u.dataSourceId || u.mainDataSourceId)).find(id => id && raw().dataSources && raw().dataSources[id] && raw().dataSources[id].type === "WEB_SCENE");
+    return found || null;
+  }
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
   function freshConfig(kind) {
@@ -139,6 +151,12 @@
       // Its search is per map, keyed by the map's data source, and written when a layer is chosen (format §5.17).
       // No tool yet: the author adds this server's, each kept with its task's description (format §5.32).
       case "arcgis/analysis": return { toolList: [] };
+      // The five tools, as a list across, none open; both ways of flying at the default speed; the explorer zoomed to
+      // its building and not filtering the data: the corpus's common case (step 95).
+      case "arcgis/3d-toolbox": return { tools: X.TOOLBOX_TOOLS.map(id => ({ id, enable: true, activedOnLoad: false, config: {} })), arrangement: { style: "list", direction: "horizontal" } };
+      case "arcgis/fly-controller": return { itemsList: [{ uuid: "0", name: "ROTATE", isInUse: true, direction: "CCW", defaultSpeed: "default", targetMode: "MAPCENTER", rotationPauseTime: "0" },
+        { uuid: "1", name: "PATH", isInUse: true, direction: "FORWARD", style: "CURVED", defaultSpeed: "default" }, { uuid: "2", name: "ROUTE", isInUse: false, routes: [] }], layout: "HORIZONTAL" };
+      case "arcgis/building-explorer": return { mapSettings: {}, general: { applyFilterOnDs: false, zoomToLayer: true } };
       case "arcgis/near-me": return { configInfo: {}, generalSettings: { noResultsFoundText: "", promptTextMessage: "", keepResultsWhenClosed: true } };
       // One map, divided down the middle and on when the page opens: the survey's common case (format §5.18).
       case "arcgis/swipe": return { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL", swipeMapViewList: {},
@@ -2869,6 +2887,51 @@
           + `<p class="xbHint" id="xbLcStartHint">${h(t("Some browsers do not ask when the request is not a click, and the reader then has to press the button."))}</p>`
           + `<p class="xbHint">${h(t("The browser asks the reader first. The location stays in their browser; it is not sent to the server."))}</p>`;
       }
+      if (kind === "arcgis/3d-toolbox") {
+        // Which tools, which opens with the page, across or down; Daylight's play and today, the starting weather (step 95).
+        const NAMES = { daylight: "Daylight", shadowcast: "Shadow cast", lineofsight: "Line of sight", weather: "Weather", slice: "Slice" };
+        const list = Array.isArray(c.tools) ? c.tools.filter(isObject) : [];
+        const of = id => list.find(x => x.id === id) || {};
+        const on = id => !list.length || (list.some(x => x.id === id) && of(id).enable !== false);
+        const opens = (list.find(x => x.enable !== false && x.activedOnLoad === true) || {}).id || "";
+        const dl = isObject(of("daylight").config) ? of("daylight").config : {};
+        const wt = isObject(of("weather").config) ? of("weather").config : {};
+        const a = isObject(c.arrangement) ? c.arrangement : {};
+        body += `<fieldset class="xbWhen"><legend>${h(t("Tools"))}</legend>${X.TOOLBOX_TOOLS.map(id =>
+            `<label class="xbCheck"><input type="checkbox" data-tb-tool="${id}"${on(id) ? " checked" : ""}> ${h(t(NAMES[id]))}</label>`).join("")}</fieldset>`
+          + field("xbSetTbOpen", "Open when the page opens", `<select id="xbSetTbOpen">${options([["", t("None")], ...X.TOOLBOX_TOOLS.filter(on).map(id => [id, t(NAMES[id])])], opens)}</select>`)
+          + field("xbSetTbDir", "Tools laid out", `<select id="xbSetTbDir">${options([["horizontal", t("Across")], ["vertical", t("Down")]], a.direction === "vertical" ? "vertical" : "horizontal")}</select>`)
+          + `<label class="xbCheck"><input id="xbSetTbPlay" type="checkbox"${dl.dateTimeAutoPlay === true ? " checked" : ""}> ${h(t("Daylight plays the day when it opens"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetTbNow" type="checkbox"${dl.defaultTimeSettingMode === "syncWithCurrentDateAndTime" ? " checked" : ""}> ${h(t("Daylight and shadow cast start from today's date and time"))}</label>`
+          + field("xbSetTbWeather", "Weather it starts with", `<select id="xbSetTbWeather">${options([["sunny", t("Sunny")], ["cloudy", t("Cloudy")], ["rainy", t("Rainy")], ["snowy", t("Snowy")], ["foggy", t("Foggy")]],
+            ["sunny", "cloudy", "rainy", "snowy", "foggy"].includes(wt.weatherType) ? wt.weatherType : "sunny")}</select>`)
+          + `<p class="xbHint">${h(t("These tools work on a 3D scene. Over a web map, the widget says so."))}</p>`;
+      }
+      if (kind === "arcgis/fly-controller") {
+        const items = Array.isArray(c.itemsList) ? c.itemsList.filter(isObject) : [];
+        const item = name => items.find(x => x.name === name) || {};
+        const used = name => !items.length || (items.some(x => x.name === name) && item(name).isInUse !== false);
+        body += `<fieldset class="xbWhen"><legend>${h(t("Ways of flying"))}</legend>`
+          + `<label class="xbCheck"><input type="checkbox" data-fly-way="ROTATE"${used("ROTATE") ? " checked" : ""}> ${h(t("Rotate"))}</label>`
+          + `<label class="xbCheck"><input type="checkbox" data-fly-way="PATH"${used("PATH") ? " checked" : ""}> ${h(t("Fly a path"))}</label></fieldset>`
+          + `<label class="xbCheck"><input id="xbSetFlyCw" type="checkbox"${item("ROTATE").direction === "CW" ? " checked" : ""}> ${h(t("Rotate clockwise"))}</label>`
+          + field("xbSetFlySpeed", "Speed", `<select id="xbSetFlySpeed">${options([["slow", t("Slow")], ["default", t("Normal")], ["fast", t("Fast")]],
+            ["slow", "fast"].includes(item("ROTATE").defaultSpeed) ? item("ROTATE").defaultSpeed : "default")}</select>`)
+          + field("xbSetFlyDir", "Buttons laid out", `<select id="xbSetFlyDir">${options([["HORIZONTAL", t("Across")], ["VERTICAL", t("Down")]], c.layout === "VERTICAL" ? "VERTICAL" : "HORIZONTAL")}</select>`);
+      }
+      if (kind === "arcgis/building-explorer") {
+        const g = isObject(c.general) ? c.general : {};
+        const ds = sceneSourceOf(w);
+        const ms = ds && isObject(c.mapSettings) && isObject(c.mapSettings[ds]) ? c.mapSettings[ds] : {};
+        body += `<label class="xbCheck"><input id="xbSetBeZoom" type="checkbox"${g.zoomToLayer !== false ? " checked" : ""}> ${h(t("Zoom to the building when the page opens"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetBeFilter" type="checkbox" aria-describedby="xbBeFilterHint"${g.applyFilterOnDs === true ? " checked" : ""}> ${h(t("Filter the building's data by the level and phase chosen"))}</label>`
+          + `<p class="xbHint" id="xbBeFilterHint">${h(t("Tables, lists and charts that read the building's layers then show the chosen level and phase only."))}</p>`
+          + (ds ? `<fieldset class="xbWhen"><legend>${h(t("Shown in the explorer"))}</legend>`
+            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableLevel"${ms.enableLevel !== false ? " checked" : ""}> ${h(t("Levels"))}</label>`
+            + `<label class="xbCheck"><input type="checkbox" data-be-part="enablePhase"${ms.enablePhase !== false ? " checked" : ""}> ${h(t("Phases"))}</label>`
+            + `<label class="xbCheck"><input type="checkbox" data-be-part="enableCtegories"${(ms.enableCategories ?? ms.enableCtegories) !== false ? " checked" : ""}> ${h(t("Categories"))}</label></fieldset>`
+            : `<p class="xbHint">${h(t("Choose a map that shows a web scene to choose what the explorer shows."))}</p>`);
+      }
       if (kind === "arcgis/coordinate-conversion") {
         const o = X.conversionOptions(w);
         const names = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds", utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y (Web Mercator, metres)", address: "Address" };
@@ -3496,6 +3559,62 @@
       changed("");
     });
     on("xbSetLcFollow", "change", el => { w.config.watchLocation = el.checked; });
+    // The 3D Toolbox (step 95): its tools, the one open with the page, the row's direction and three of the tools' own.
+    const tbTools = () => {
+      const list = Array.isArray(w.config.tools) && w.config.tools.length ? w.config.tools.filter(isObject) : X.TOOLBOX_TOOLS.map(id => ({ id, enable: true, activedOnLoad: false, config: {} }));
+      for (const id of X.TOOLBOX_TOOLS) if (!list.some(x => x.id === id)) list.push({ id, enable: false, activedOnLoad: false, config: {} });
+      w.config.tools = list;
+      return list;
+    };
+    const tbTool = id => { const x = tbTools().find(y => y.id === id); if (!isObject(x.config)) x.config = {}; return x; };
+    for (const box of $("xbSettings").querySelectorAll("[data-tb-tool]")) box.addEventListener("change", () => {
+      before();
+      const boxes = [...$("xbSettings").querySelectorAll("[data-tb-tool]")];
+      if (!boxes.some(b => b.checked)) box.checked = true;
+      for (const b of boxes) { const x = tbTool(b.dataset.tbTool); x.enable = b.checked; if (!b.checked) x.activedOnLoad = false; }
+      changed("");
+      $("xbSettings").querySelector(`[data-tb-tool="${box.dataset.tbTool}"]`)?.focus();
+    });
+    on("xbSetTbOpen", "change", el => { for (const x of tbTools()) x.activedOnLoad = x.id === el.value; });
+    on("xbSetTbDir", "change", el => { w.config.arrangement = { ...(isObject(w.config.arrangement) ? w.config.arrangement : { style: "list" }), direction: el.value }; });
+    on("xbSetTbPlay", "change", el => { tbTool("daylight").config.dateTimeAutoPlay = el.checked; });
+    on("xbSetTbNow", "change", el => {
+      tbTool("daylight").config.defaultTimeSettingMode = el.checked ? "syncWithCurrentDateAndTime" : "syncWithScene";
+      tbTool("shadowcast").config.defaultTimePeriodSettingMode = el.checked ? "syncWithCurrentDateAndTime" : "syncWithScene";
+    });
+    on("xbSetTbWeather", "change", el => { tbTool("weather").config.weatherType = el.value; });
+    // The Fly Controller: its two ways, the rotation's direction, one speed for both, the buttons' direction.
+    const flyItems = () => {
+      const fresh = freshConfig("arcgis/fly-controller").itemsList;
+      const list = Array.isArray(w.config.itemsList) && w.config.itemsList.length ? w.config.itemsList.filter(isObject) : fresh;
+      for (const f of fresh) if (!list.some(x => x.name === f.name)) list.push({ ...f, isInUse: false });
+      w.config.itemsList = list;
+      return list;
+    };
+    for (const box of $("xbSettings").querySelectorAll("[data-fly-way]")) box.addEventListener("change", () => {
+      before();
+      const boxes = [...$("xbSettings").querySelectorAll("[data-fly-way]")];
+      if (!boxes.some(b => b.checked)) box.checked = true;
+      for (const b of boxes) flyItems().find(x => x.name === b.dataset.flyWay).isInUse = b.checked;
+      changed("");
+      $("xbSettings").querySelector(`[data-fly-way="${box.dataset.flyWay}"]`)?.focus();
+    });
+    on("xbSetFlyCw", "change", el => { flyItems().find(x => x.name === "ROTATE").direction = el.checked ? "CW" : "CCW"; });
+    on("xbSetFlySpeed", "change", el => { for (const x of flyItems()) if (x.name !== "ROUTE") x.defaultSpeed = el.value; });
+    on("xbSetFlyDir", "change", el => { w.config.layout = el.value; });
+    // The Building Explorer: zoom, filter of the data, and the parts shown, under the followed scene's data source.
+    const beGeneral = () => { w.config.general = { ...(isObject(w.config.general) ? w.config.general : {}) }; return w.config.general; };
+    on("xbSetBeZoom", "change", el => { beGeneral().zoomToLayer = el.checked; });
+    on("xbSetBeFilter", "change", el => { beGeneral().applyFilterOnDs = el.checked; });
+    for (const box of $("xbSettings").querySelectorAll("[data-be-part]")) box.addEventListener("change", () => {
+      before();
+      const ds = sceneSourceOf(w);
+      if (!ds) return;
+      w.config.mapSettings = { ...(isObject(w.config.mapSettings) ? w.config.mapSettings : {}) };
+      w.config.mapSettings[ds] = { ...(isObject(w.config.mapSettings[ds]) ? w.config.mapSettings[ds] : {}), [box.dataset.bePart]: box.checked };
+      changed("");
+      $("xbSettings").querySelector(`[data-be-part="${box.dataset.bePart}"]`)?.focus();
+    });
     on("xbSetLcStart", "change", el => { w.config.defaultActivation = el.checked; });
     on("xbSetLcAcc", "change", el => { w.config.highlightInfo = { ...(isObject(w.config.highlightInfo) ? w.config.highlightInfo : {}), showLocationAccuracy: el.checked }; });
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });

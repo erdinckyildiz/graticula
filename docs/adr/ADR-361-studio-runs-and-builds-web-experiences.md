@@ -2502,7 +2502,7 @@ read in §4, and grows as each widget is built.
     at `default`, half at `slow` and twice at `fast`; a path is flown at 150 m a second at `default`, tilted 60°.
     **Not done:** ~~Daylight's `timeSliderSteps`, `dateTimeAutoPlay` and `currentSeason`; the weather's own cloud and
     precipitation values; Slice's saved `analyses`; Shadow Cast's `defaultTimePeriodSettingMode`; Building Explorer's
-    `applyFilterOnDs`~~ *(built 2026-12-24, step 94)*; the builder offering the three (a widget of an experience that has one is drawn and kept). The
+    `applyFilterOnDs`~~ *(built 2026-12-24, step 94)*; ~~the builder offering the three (a widget of an experience that has one is drawn and kept)~~ *(built 2026-12-24, step 95)*. The
     Building Explorer was measured on a scene without buildings only — the fixture has no building scene layer.
     `exb_scene84_check.py`, en, tr and ar.
 
@@ -2527,6 +2527,17 @@ read in §4, and grows as each widget is built.
     server here writes one, and the page's policy admits no other origin. It has no geometry, so what was measured is
     the explorer, its parts and its filter, not a building drawn. `exb_toolbox94_check.py`, en, tr and ar;
     `exb_scene84_check.py` again.
+
+    **Step 95, built 2026-12-24 — the builder offers the three 3D widgets.** 3D Toolbox, Fly Controller and Building
+    Explorer are in the builder's Map group, each with an icon of its own, following the page's map as the others there
+    do, and saying in their settings that they work on a 3D scene. A new one starts as the corpus's common case: the
+    five tools listed across, none open; both ways of flying at the default speed; the explorer zoomed to its building
+    and not filtering the data. Settings: the toolbox's tools (one stays), the one open with the page, across or down,
+    Daylight playing as it opens, Daylight and Shadow Cast starting from today, the weather it starts with; the fly
+    controller's ways (one stays), the rotation's direction, one speed for both, across or down; the explorer's zoom,
+    filter of the data, and levels, phases and categories, written under the followed scene's data source — offered only
+    where the map shows a scene. `exb_builder95_check.py`, en, tr and ar: written, then read back by the reader on the
+    scene.
 
     **Step 85, built 2026-12-24 — image layers on an experience's map, Processing Templates and Image Collection
     Explorer; the other imagery widgets decided.** *Found first:* the dashboard runtime, which draws an experience's 2D
