@@ -99,7 +99,7 @@ This is a reading of Esri's text, not legal advice. The text leaves little room,
 
 **Positive.**
 - A deployment makes no request to Esri. Scenes work air-gapped.
-- What an ArcGIS renderer or popup means is written once, for 2D and for scenes.
+- What an ArcGIS renderer or popup means is written once, for 2D and for scenes. **Made true for Studio's other 2D maps on 2026-12-25:** a web map's basemap rule (`basemapLayers`), OpenStreetMap's tiles (`osmLayer`) and a renderer with its legend rows (`rendererLook`) are graticula.js's, and dashboard.js — which wrote the basemap rule out three times — and experience.js call them, with the exb session's agreement. The dashboard and experience map widgets drew pixel for pixel as before. Two look alike and are not copies, so they stay: webmap.js's own OpenStreetMap layer, which carries a linked credit and its own stacking, and view.js's ground, which mutes Natural Earth by scale where `groundLayers` does not.
 
 **Negative.**
 - Scene tools must be rebuilt (condition 3).

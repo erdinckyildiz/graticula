@@ -1720,7 +1720,7 @@
     }
     if (tools.canOverviewMap) {
       const over = new ol.control.OverviewMap({ className: ["ol-overviewmap", "xbOverview"].join(" "), collapsed: true, tipLabel: t("Overview map"),
-        layers: [new ol.layer.Tile({ source: new ol.source.XYZ({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", maxZoom: 19 }) })] });
+        layers: [window.Graticula.osmLayer(ol)] });
       map.addControl(over);
       const b = target.querySelector(".xbOverview button");
       if (b) b.setAttribute("aria-label", t("Overview map"));
@@ -1846,7 +1846,7 @@
     own.innerHTML = `<div class="xbSceneOverview" role="img" aria-label="${h(t("Overview map"))}"></div><p class="xbSceneOverviewBy" style="margin:4px 0 0;font-size:11px">${h(tw("Map data © OpenStreetMap contributors"))}</p>`;
     const box = new ol.Feature();
     const ov = new ol.Map({ target: own.firstElementChild, controls: [], interactions: [],
-      layers: [new ol.layer.Tile({ source: new ol.source.XYZ({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", maxZoom: 19 }) }),
+      layers: [window.Graticula.osmLayer(ol),
         new ol.layer.Vector({ source: new ol.source.Vector({ features: [box] }), style: new ol.style.Style({
           fill: new ol.style.Fill({ color: "rgba(0,0,0,0.1)" }), stroke: new ol.style.Stroke({ color: "rgb(200,30,30)", width: 2 }) }) })],
       view: new ol.View({ center: [0, 0], zoom: 1 }) });

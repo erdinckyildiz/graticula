@@ -393,11 +393,7 @@
       // ground.js's constants are `const`, so they are not properties of window; classic scripts share one global
       // lexical scope, and they are read by name. A page without ground.js gets the same tiles.
       /* global OSM_TILES, OSM_CREDIT */
-      const url = typeof OSM_TILES === "string" ? OSM_TILES : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-      const credit = typeof OSM_CREDIT === "string" ? OSM_CREDIT : "© OpenStreetMap contributors";
-      return [new ol.layer.Tile({
-        source: new ol.source.XYZ({ url, attributions: credit, maxZoom: 19, crossOrigin: "anonymous" }),
-      })];
+      return [osmLayer(ol, { crossOrigin: "anonymous" })];
     }
     const at = name => `${origin}/console/${name}`;
     const geojson = new ol.format.GeoJSON();
@@ -414,6 +410,65 @@
       vector("ground-graticule.geojson", new ol.style.Style({ stroke: new ol.style.Stroke({ color: "rgba(176,190,184,0.43)", width: 0.7 }) }),
         { range: scaleRange({ maxScale: 4000000 }) }),
     ];
+  }
+
+  /** OpenStreetMap's tiles, credited, from ground.js's address when the page has it. One place for every 2D map. */
+  function osmLayer(ol, o = {}) {
+    /* global OSM_TILES, OSM_CREDIT */
+    const url = typeof OSM_TILES === "string" ? OSM_TILES : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    const credit = typeof OSM_CREDIT === "string" ? OSM_CREDIT : "© OpenStreetMap contributors";
+    return new ol.layer.Tile({ source: new ol.source.XYZ({ url, attributions: credit, maxZoom: 19, ...(o.crossOrigin ? { crossOrigin: o.crossOrigin } : {}) }) });
+  }
+
+  /**
+   * A web map's basemap as Studio's maps draw it: none when it lists no layers, OpenStreetMap when it names it, its vector
+   * tile layers in their own style (vector-tiles.js), and OpenStreetMap for a basemap of only other kinds or no basemap at
+   * all. Was written out three times in dashboard.js until 2026-12-25 (ADR-366 item 7). `fetchJson` reads a style with
+   * the page's token.
+   */
+  function basemapLayers(ol, baseMap, o = {}) {
+    const listed = baseMap && Array.isArray(baseMap.baseMapLayers) ? baseMap.baseMapLayers : null;
+    const vt = VT();
+    const vector = listed && vt ? vt.basemapLayers(ol, listed, {
+      fetchJson: o.fetchJson, plainStyle: SYM().plainStyle(ol, "#b8c2cc"), origin: o.origin || root.location.origin,
+    }).map(made => made.layer) : [];
+    const osmNamed = !!listed && listed.some(l => l && l.layerType === "OpenStreetMap");
+    const osmVisible = !!listed && listed.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
+    const osm = !listed || (listed.length > 0 && !vector.length && !osmNamed) || osmVisible;
+    return [...(osm ? [osmLayer(ol)] : []), ...vector];
+  }
+
+  /**
+   * A layer's renderer as a style and the rows its legend shows — simple, unique value, class breaks — for the maps
+   * that list a legend beside the drawing (dashboards, experiences). Moved from dashboard.js (ADR-366 item 7).
+   * @returns {{ style, legend: { label: string, colour: string, symbol?: object }[] }}
+   */
+  function rendererLook(ol, drawingInfo, fallback) {
+    const sym = SYM();
+    // dashboard-core.js colourOf's rule, kept so a legend row's colour reads as it did: a CSS string as it is, an Esri
+    // array as rgba() with its alpha to three places, anything else the fallback.
+    const css = (rgba, other) => {
+      if (typeof rgba === "string") return rgba;
+      if (!Array.isArray(rgba) || rgba.length < 3 || rgba.slice(0, 3).some(c => !(Number(c) >= 0))) return other;
+      const a = rgba.length > 3 ? Math.max(0, Math.min(255, Number(rgba[3]))) / 255 : 1;
+      return `rgba(${rgba.slice(0, 3).map(Number).join(", ")}, ${Math.round(a * 1000) / 1000})`;
+    };
+    const renderer = drawingInfo && drawingInfo.renderer;
+    const plain = sym.plainStyle(ol, fallback);
+    if (!renderer) return { style: plain, legend: [{ label: "", colour: fallback }] };
+    const classes = sym.classStyle(ol, renderer, fallback);
+    if (classes && renderer.type === "uniqueValue") {
+      return { style: classes.style,
+        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback), symbol: u.symbol }))
+          .concat(renderer.defaultSymbol ? [{ label: renderer.defaultLabel || "Others", colour: css(renderer.defaultSymbol.color, fallback), symbol: renderer.defaultSymbol }] : []) };
+    }
+    if (classes && renderer.type === "classBreaks") {
+      const breaks = [...(renderer.classBreakInfos || [])].sort((a, b) => Number(a.classMaxValue) - Number(b.classMaxValue));
+      return { style: classes.style,
+        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: css(b.symbol && b.symbol.color, fallback), symbol: b.symbol })) };
+    }
+    return { style: sym.symbolStyle(ol, renderer.symbol, fallback) || plain,
+      legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback), symbol: renderer.symbol }] };
   }
 
   // ----------------------------------------------------------------------------- the map view
@@ -845,7 +900,7 @@
     version: "1.0.0",
     escape, hex, scaleRange, scaleOf, PER_SCALE, params, queryBox, jsonReader, mercatorExtent,
     rendererStyle, symbolColour, swatches, labelOf, labelStyle,
-    featureSource, vectorTileLayer, imageLayer, groundLayers,
+    featureSource, vectorTileLayer, imageLayer, groundLayers, osmLayer, basemapLayers, rendererLook,
     MapView,
   });
 
