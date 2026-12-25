@@ -148,7 +148,10 @@
       super(o);
       const b = this.button = iconButton("Find my location", '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/>');
       b.addEventListener("click", () => this.locate());
-      this.container.append(b);
+      this.told = document.createElement("p");
+      this.told.className = "gjsWSr";
+      this.told.setAttribute("role", "status");
+      this.container.append(b, this.told);
     }
     show(pos) {
       const { longitude: x, latitude: y } = pos.coords;
@@ -161,9 +164,16 @@
     locate() {
       if (!navigator.geolocation) return Promise.resolve();
       this.button.setAttribute("aria-busy", "true");
+      const say = text => { if (this.told) this.told.textContent = text; };
+      say("Finding your location…");
       return new Promise(resolve => navigator.geolocation.getCurrentPosition(
-        p => { this.button.removeAttribute("aria-busy"); resolve(this.show(p)); },
-        () => { this.button.removeAttribute("aria-busy"); resolve(); }, { enableHighAccuracy: true, timeout: 15000 }));
+        p => { this.button.removeAttribute("aria-busy"); say("Your location is shown."); resolve(this.show(p)); },
+        e => {
+          this.button.removeAttribute("aria-busy");
+          say(e && e.code === 1 ? "Your browser did not allow this page to read your location."
+            : e && e.code === 3 ? "Finding your location took too long. Try again." : "Your location could not be found. Try again.");
+          resolve();
+        }, { enableHighAccuracy: true, timeout: 15000 }));
     }
     destroy() { if (this.dot) this.view.graphics.remove(this.dot); super.destroy(); }
   }
@@ -245,6 +255,11 @@
       if (open === this._expanded) return;
       if (open && this.group) for (const other of expandGroups.get(this.group) || []) if (other !== this) other.expanded = false;
       this._expanded = open;
+      if (open) {
+        // Never wider than the view less a column of buttons and its margins on each side (ux round 93).
+        const across = (this.view && this.view.container && this.view.container.clientWidth) || window.innerWidth;
+        this.panel.style.maxInlineSize = `${Math.max(180, Math.min(340, across - 2 * (16 + 44 + 8)))}px`;
+      }
       this.panel.hidden = !open;
       this.button.setAttribute("aria-expanded", String(open));
       this._notify("expanded", open, !open);
@@ -314,11 +329,18 @@
   }
 
   /** Search over the scene's feature layers (or the `sources` given), as Scene Viewer's search. */
+  /** A layer's field that names its features: its display field, else a field called name, title or label. */
+  function nameField(layer) {
+    const fields = (layer && layer.fields) || [];
+    const own = fields.find(f => /^(name|title|label)$/i.test(f.name)) || fields.find(f => /name/i.test(f.name) && f.type === "string");
+    return own ? own.name : null;
+  }
+
   class Search extends Widget {
     constructor(o) {
       super(o);
       const sources = o.sources && o.sources.length ? o.sources
-        : this.view.map.allLayers.filter(l => l.type === "feature").map(layer => ({ layer }));
+        : this.view.map.allLayers.filter(l => l.type === "feature").map(layer => ({ layer, displayField: layer.displayField || nameField(layer) }));
       toolIn(this, "search", { sources });
     }
   }
@@ -554,7 +576,11 @@
 .gjsWExpand>.gjsWPanel{position:absolute;inset-block-start:0;inset-inline-start:calc(100% + 6px);width:max-content;z-index:5}
 [data-corner$=right] .gjsWExpand>.gjsWPanel{inset-inline-start:auto;inset-inline-end:calc(100% + 6px)}
 [data-corner^=bottom] .gjsWExpand>.gjsWPanel{inset-block-start:auto;inset-block-end:0}
-.gjsWPanel{max-width:min(340px,70vw);max-height:60vh;overflow:auto;padding:10px;background:var(--surface,#fff);color:var(--ink,#1f2933);border:1px solid var(--rule,#c9d2cc);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:13px}
+.gjsWSr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.gjsWPanel .sc-results{list-style:none;margin:6px 0 0;padding:0}
+.gjsWPanel .sc-results .linkish{display:block;width:100%;min-height:32px;text-align:start}
+@media (pointer:coarse),(max-width:599px){.gjsWBtn{width:44px;height:44px}}
+.gjsWPanel{min-width:min(300px,70vw);max-width:min(340px,70vw);max-height:60vh;overflow:auto;padding:10px;background:var(--surface,#fff);color:var(--ink,#1f2933);border:1px solid var(--rule,#c9d2cc);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:13px}
 .gjsWLayers,.gjsWLayers ul,.gjsWBasemaps{list-style:none;margin:0;padding:0}
 .gjsWLayers ul{padding-inline-start:20px}
 .gjsWCheck{display:flex;align-items:center;gap:6px;min-height:32px}

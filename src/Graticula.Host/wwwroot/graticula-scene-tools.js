@@ -778,7 +778,7 @@
         } catch (e) { console.warn("Search not answered", src.layer.title, e); }
       }
       const list = this.$("[data-results]");
-      list.innerHTML = this.hits.map((h, i) => `<li><button type="button" class="linkish" data-hit="${i}">${esc(h.f.attributes[h.src.displayField] ?? h.f.getObjectId())}</button>${this.sources.length > 1 ? ` <span class="hint">${esc(h.src.layer.title)}</span>` : ""}</li>`).join("");
+      list.innerHTML = this.hits.map((h, i) => `<li><button type="button" class="linkish" data-hit="${i}"><bdi>${esc((h.src.displayField && h.f.attributes[h.src.displayField]) ?? h.f.getObjectId())}</bdi></button>${this.sources.length > 1 ? ` <span class="hint">${esc(h.src.layer.title)}</span>` : ""}</li>`).join("");
       this.say(this.hits.length ? `${this.hits.length} found.` : `Nothing has “${term}” in it.`);
     }
     open(i) {

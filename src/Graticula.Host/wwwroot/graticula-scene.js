@@ -1480,6 +1480,9 @@
         contextOptions: { webgl: { preserveDrawingBuffer: true } },
       });
       this.engine = widget;
+      // Cesium's link to the full list of credits, named in words the page translates (ux round 93).
+      const more = widget.creditContainer && widget.creditContainer.querySelector(".cesium-credit-expand-link");
+      if (more) more.textContent = "Data attribution";
       const scene = widget.scene;
       scene.globe.baseColor = C.Color.fromCssColorString("#dce7ec");
       scene.globe.depthTestAgainstTerrain = true;
@@ -2213,9 +2216,11 @@
         b.className = "gjsSceneUi";
         b.dataset.corner = corner;
         const [v, hz] = corner === "manual" ? ["top", "left"] : corner.split("-");
-        b.style.cssText = `position:absolute;inset-block-${v === "top" ? "start" : "end"}:${v === "top" ? 8 : 28}px;inset-inline-${hz === "left" ? "start" : "end"}:8px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:${hz === "left" ? "flex-start" : "flex-end"}`;
+        b.style.cssText = `position:absolute;inset-block-${v === "top" ? "start" : "end"}:${v === "top" ? 8 : 42}px;inset-inline-${hz === "left" ? "start" : "end"}:8px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:${hz === "left" ? "flex-start" : "flex-end"}`;
         if (getComputedStyle(this.container).position === "static") this.container.style.position = "relative";
-        this.container.append(b);
+        // Before the globe, whose credits would otherwise come between two corners in the tab order (ux round 93).
+        const globe = this.container.querySelector(":scope > .cesium-widget");
+        if (globe) this.container.insertBefore(b, globe); else this.container.append(b);
         return b;
       })());
       box.append(el);
@@ -2315,7 +2320,13 @@
           <button type="button" data-gjs="prev" aria-label="Previous feature">‹</button>
           <button type="button" data-gjs="next" aria-label="Next feature">›</button>` : ""}
         <button type="button" data-gjs="close" aria-label="Close">×</button></header>
-        ${fields.length ? `<table><tbody>${fields.map(([k, v]) => `<tr><th scope="row">${escape(k)}</th><td>${escape(v ?? "")}</td></tr>`).join("")}</tbody></table>` : "<p>(no attributes)</p>"}`;
+        ${fields.length ? `<table><tbody>${fields.map(([k, v]) => `<tr><th scope="row">${escape(k)}</th><td><bdi dir="auto">${escape(v ?? "")}</bdi></td></tr>`).join("")}</tbody></table>` : "<p>(no attributes)</p>"}`;
+      // Beside the column of buttons in its corner, never over it (ux round 93).
+      const side = corner => { const c = this.view.container.querySelector(`:scope > .gjsSceneUi[data-corner="${corner}"]`); return c && c.children.length ? c.offsetWidth + 16 : 0; };
+      const end = side("top-right"), start = side("top-left");
+      this.el.style.insetInlineEnd = end ? `${end + 8}px` : "";
+      // Nor over the other corner's column, on a narrow view.
+      this.el.style.maxWidth = end || start ? `min(360px, calc(100% - ${end + start + 16}px))` : "";
       this.el.hidden = false;
       const target = (pager && this.el.querySelector(`[data-gjs="${pager}"]`)) || this.el.querySelector("[data-gjs=close]");
       requestAnimationFrame(() => (target || this.el).focus());
@@ -2345,9 +2356,11 @@
 .gjsPopup th,.gjsPopup td{text-align:start;vertical-align:top;padding:4px 10px;border-block-end:1px solid var(--line-soft,#eef1ef);overflow-wrap:anywhere}
 .gjsPopup th{font-weight:600;width:40%}
 .gjsPopup p{margin:8px 10px}
-.cesium-widget-credits{font-size:11px}
+.cesium-widget-credits{font-size:11px;background:rgba(255,255,255,.88);color:#1f2933;padding:0 6px;text-shadow:none;border-start-end-radius:4px}
+.cesium-widget .cesium-widget-credits a,.cesium-widget .cesium-widget-credits .cesium-credit-expand-link{color:#0b4aa2;display:inline-block;line-height:24px;min-height:24px;text-shadow:none;padding-block:6px}
+.cesium-widget .cesium-widget-credits a:focus-visible,.cesium-widget .cesium-widget-credits .cesium-credit-expand-link:focus-visible{outline:2px solid #1565d8;outline-offset:1px}
 .gjsLegendLayer{margin:0 0 12px}
-.gjsLegendLayer h3{font-size:13px;margin:0 0 4px}
+.gjsLegendLayer h3{font-size:13px;margin:0 0 4px;display:flex;align-items:center;gap:6px}
 .gjsLegendField{font-size:12px;margin:0 0 4px;opacity:.8}
 .gjsLegendLayer ul{list-style:none;margin:0;padding:0}
 .gjsLegendLayer li{display:flex;align-items:center;gap:8px;font-size:13px;padding:2px 0}
@@ -2492,6 +2505,8 @@
       const parts = shown.map(l => {
         const rows = this._rows(l);
         if (rows.length === 0) return "";
+        // One symbol named as its layer is: the swatch goes beside the layer's name, not under it again (ux round 93).
+        if (rows.length === 1 && (!rows[0][1] || rows[0][1] === l.title)) return `<section class="gjsLegendLayer"><h3>${rows[0][0]} ${escape(l.title || "Layer")}</h3></section>`;
         const field = l.renderer && (l.renderer.field1 || l.renderer.field);
         return `<section class="gjsLegendLayer"><h3>${escape(l.title || "Layer")}</h3>${field ? `<p class="gjsLegendField">${escape(field)}</p>` : ""}
           <ul>${rows.map(([sw, text]) => `<li>${sw}<span>${escape(text)}</span></li>`).join("")}</ul></section>`;

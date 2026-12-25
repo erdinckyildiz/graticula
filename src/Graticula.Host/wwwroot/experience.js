@@ -1746,7 +1746,8 @@
   /** Distance and area in 3D, behind its buttons (the Measurement widget's panel, as on a scene's Measurement). */
   async function sceneMeasure(view, own) {
     const [Measurement] = await sceneRequire(["widgets/Measurement"]);
-    own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="">${h(t("Clear"))}</button></div><p class="xbHint">${h(t("Click on the scene to place the points."))}</p><div></div>`;
+    // The panel it is in is named Measure already: the buttons are not named a second time (ux round 93).
+    own.innerHTML = `<div class="xbSceneMeasure"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="">${h(t("Clear"))}</button></div><p class="xbHint">${h(t("Click on the scene to place the points."))}</p><div></div>`;
     const tool = new Measurement({ view, container: own.lastElementChild });
     for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
       const on = !!b.dataset.tool && b.getAttribute("aria-pressed") !== "true";
@@ -1767,7 +1768,7 @@
     const sk = new SketchViewModel({ view, layer: shapes, defaultCreateOptions: { mode: "click" } });
     const ALL_TOOLS = { rectangle: t("Select by rectangle"), polygon: t("Select by polygon"), circle: t("Select by circle"), polyline: t("Select by line"), point: t("Select by point") };
     const TOOLS = Object.fromEntries(Object.entries(ALL_TOOLS).filter(([k]) => !opts.tools || opts.tools.includes(k)));
-    own.innerHTML = `<div class="xbSelectTools" role="group" aria-label="${h(t("Draw to select"))}">${Object.entries(TOOLS).map(([k, v]) => `<button type="button" data-tool="${k}" aria-pressed="false">${h(v)}</button>`).join("")}
+    own.innerHTML = `<div class="xbSelectTools" role="group" aria-label="${h(t("Draw to select"))}" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${Object.entries(TOOLS).map(([k, v]) => `<button type="button" data-tool="${k}" aria-pressed="false">${h(v)}</button>`).join("")}
       <button type="button" data-view>${h(t("Select what is in view"))}</button><button type="button" data-clear disabled>${h(t("Clear selection"))}</button></div><p class="xbSelectSays" role="status"></p>`;
     const says = own.querySelector(".xbSelectSays"), clear = own.querySelector("[data-clear]");
     let lit = [];
@@ -1806,6 +1807,8 @@
     });
     own.querySelector("[data-view]").addEventListener("click", () => select(view.extent));
     clear.addEventListener("click", async () => {
+      // The focus goes to "Select what is in view" before the button turns itself off, or it would drop to the page.
+      if (document.activeElement === clear) own.querySelector("[data-view]").focus();
       sk.cancel(); shapes.removeAll(); unlight(); clear.disabled = true;
       if (opts.share) for (const layer of view.map.allLayers.toArray().filter(l => l.type === "feature")) await opts.share(layer, []);
       says.textContent = t("Nothing is selected.");
@@ -1840,7 +1843,7 @@
   /** Previous and next view of a scene: each camera it settles at, as the 2D map keeps its views. */
   function sceneExtentNav(view) {
     const holder = document.createElement("div");
-    holder.className = "xbSceneNav gjsWBar";
+    holder.className = "xbSceneNav gjsWStack";
     holder.setAttribute("role", "group");
     holder.setAttribute("aria-label", t("Views"));
     holder.innerHTML = `<button type="button" class="gjsWBtn" data-step="-1" aria-label="${h(t("Previous view"))}" title="${h(t("Previous view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="gjsWBtn" data-step="1" aria-label="${h(t("Next view"))}" title="${h(t("Next view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>`;
@@ -1895,7 +1898,9 @@
       text.textContent = s.text;
     };
     view.watch("stationary", still => { if (still) show(); });
-    show();
+    // The globe answers no point until it has drawn: asked again for a while, so the bar is there from the start.
+    const first = n => { show(); if (bar.hidden && n < 40) setTimeout(() => first(n + 1), 250); };
+    first(0);
   }
 
   /** The first map a widget follows. */
