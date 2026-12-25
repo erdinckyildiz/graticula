@@ -162,10 +162,6 @@
   #toolPick { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 16px 0; flex: none; }
   #toolPick button { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; }
   #toolPick button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  #toolPanel .esri-widget { box-shadow: none; width: auto !important; max-width: none; }
-  /* The SDK's widgets in Studio's accent, not the SDK's own blue (confirming review). */
-  #toolPanel, #legendBox { --calcite-color-brand: var(--accent); --calcite-color-brand-hover: var(--accent-ink); --calcite-color-brand-press: var(--accent-ink);
-    --calcite-color-foreground-1: var(--surface); --calcite-color-background: var(--surface); --calcite-color-text-1: var(--ink); --calcite-color-text-2: var(--muted); }
   /* A short laptop screen: the toolbars' buttons are shorter, so all of them fit (confirming review). */
   @media (max-height: 860px) and (min-width: 761px) { #tabs button, #tools button { min-height: 50px; } }
   #toolPanel:empty { display: none; }
@@ -188,7 +184,6 @@
   .morelist button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: start; }
   /* Edges a control can be told by (WCAG 1.4.11; design review). */
   #toolPick button, #layerParts button, #addList button, #layersActions button { border-color: var(--rule-strong); }
-  #toolPanel .esri-button--secondary, #toolPanel .esri-button--tertiary { border-color: var(--control-edge); }
   #layerParts { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
   #layerParts button { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; }
   #layerParts button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
@@ -304,9 +299,6 @@
   #addByAddress { margin: 8px 0; }
   #addByAddress summary, #createLayer summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
   #createLayer { margin: 8px 0; }
-  /* The SDK widgets' buttons in Studio's accent rather than the SDK's own blue (design review). */
-  #toolPanel .esri-button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  #toolPanel .esri-button--secondary, #toolPanel .esri-button--tertiary { background: var(--surface); color: var(--accent-ink); }
 
   .ldetail { width: 100%; border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 4px; }
   .ldetail h3 { font-size: 12px; margin: 10px 0 2px; color: var(--ink); }
@@ -329,7 +321,6 @@
   #baseList > li > button { width: 100%; text-align: start; padding: 8px 10px; margin-bottom: 6px; }
   #baseList > li > button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   #legendBox { min-height: 40px; }
-  #legendBox .esri-legend { background: none; padding: 0; }
 
   h3.subhead { font-size: 12px; margin: 14px 0 2px; }
   #backContent { display: none; align-items: center; min-height: 36px; padding: 0 10px; color: var(--accent-ink); }
