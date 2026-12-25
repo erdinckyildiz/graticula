@@ -7430,6 +7430,7 @@
 "Tap the map to add points, and double-tap to finish. Tap Stop to cancel.": "انقر على الخريطة لإضافة نقاط، وانقر مرتين للإنهاء. انقر على إيقاف للإلغاء.",
 "Tap the map to add points, then tap Finish.": "المس الخريطة لإضافة النقاط، ثم المس إنهاء.",
 "Tap the map to mark the point.": "اضغط على الخريطة لتحديد النقطة.",
+"Tap the map where the feature is, or pan the map and use this widget's button to put it at its centre.": "انقر على الخريطة حيث يوجد المعلم، أو حرّك الخريطة واستخدم زر هذه الأداة لوضعه في مركزها.",
 "Tap two opposite corners of the rectangle on the scene. Tap Stop to cancel.": "المس زاويتين متقابلتين للمستطيل على المشهد. المس إيقاف للإلغاء.",
 "Tara": "Tara",
 "Tarama iptal edildi.": "Tarama iptal edildi.",

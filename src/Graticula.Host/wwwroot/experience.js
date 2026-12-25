@@ -139,6 +139,29 @@
     const all = type === "Polygon" ? (g.getCoordinates()[0] || []).slice(0, -1) : g.getCoordinates();
     return all.filter((c, i) => !i || c[0] !== all[i - 1][0] || c[1] !== all[i - 1][1]);
   }
+  /** The points a sketch has placed, each place once: the pointer's own point and a ring's closing one are not counted. */
+  function placedPoints(g) {
+    const type = g && g.getType && g.getType();
+    const all = type === "Polygon" ? (g.getCoordinates()[0] || []).slice(0, -2) : type === "LineString" ? g.getCoordinates().slice(0, -1) : [];
+    return all.filter((c, i) => !i || c[0] !== all[i - 1][0] || c[1] !== all[i - 1][1]).length;
+  }
+  /**
+   * A double-click that would finish an area of fewer than three places is refused by OpenLayers without a word, and
+   * adds the same point twice (ux round 96, m3): said, once the click has been handled. `sketchOf` gives the area's
+   * geometry while it is being drawn, null otherwise; one listener per map and widget, keyed by the widget's status element.
+   */
+  function shortOfArea(map, key, sketchOf, sayIt) {
+    const vp = map.getViewport();
+    vp.__shortOfArea = vp.__shortOfArea || new Map();
+    const had = vp.__shortOfArea.get(key);
+    if (had) { had.sketchOf = sketchOf; had.sayIt = sayIt; return; }
+    const entry = { sketchOf, sayIt };
+    vp.__shortOfArea.set(key, entry);
+    vp.addEventListener("dblclick", () => setTimeout(() => {
+      const g = entry.sketchOf();
+      if (g && placedPoints(g) < 3) entry.sayIt(t("An area needs at least three points. Its points are kept: pan the map and add another."));
+    }, 0));
+  }
   /**
    * A system colour as rgb: OpenLayers parses no system colour name, and refused *Highlight* and drew no marker
    * (ux round 95, C1). Read from a probe once per colour and scheme.
@@ -6081,7 +6104,8 @@
         const kept = (kind === "polyline" || kind === "polygon") && draw ? sizelessPoints(geometry) : null;
         if (kept && kept.length) {
           draw.appendCoordinates(kept); last = kept[kept.length - 1];
-          says.textContent = t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
+          says.textContent = type === "Polygon" && kept.length < 3 ? t("An area needs at least three points. Its points are kept: pan the map and add another.")
+            : t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
         } else says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
         edits();
         return;
@@ -6153,7 +6177,8 @@
           sketchKeys.push(g.on("change", show)); show();
         }
         if (name !== "polyline" && name !== "polygon") return;
-        const points = () => { const c = g.getCoordinates(); return name === "polygon" ? Math.max(0, (c[0] || []).length - 2) : Math.max(0, c.length - 1); };
+        draw.__geom = g;
+        const points = () => placedPoints(g);
         sketchKeys.push(g.on("change", () => {
           if (byKey) return;
           const n = points();
@@ -6171,6 +6196,7 @@
         add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g, name);
       });
       ctx.map.addInteraction(draw);
+      shortOfArea(ctx.map, says, () => draw && name === "polygon" && sketch && !byKey ? draw.__geom || null : null, text => { says.textContent = text; });
       refreshSnap(); refreshAids();
       ctx.claimed = true;
       keys.hidden = false;
@@ -6660,7 +6686,7 @@
         lab.setAttribute("translate", "no"); lab.setAttribute("dir", "auto");
         lab.textContent = l.label;
         sum.append(lab);
-        if (l.count) { const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${rows.length.toLocaleString(lang)})`; sum.append(n); }
+        if (l.count) { const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = `(${rows.length.toLocaleString(lang)})`; sum.append(n); }
         box.append(sum);
         // The list of a set of rows, each a button that goes to its feature; `ri` is the row's place in `rows`.
         const listOf = set => {
@@ -6714,7 +6740,7 @@
             const name = document.createElement("span");
             if (g.label === null) name.textContent = t("No value");
             else { name.setAttribute("translate", "no"); name.setAttribute("dir", "auto"); name.textContent = g.label; }
-            const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${g.rows.length.toLocaleString(lang)})`;
+            const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = `(${g.rows.length.toLocaleString(lang)})`;
             head.append(name, n);
             frag.append(head, g.groups ? grouped(g.groups, level + 1) : listOf(g.rows));
           }
@@ -6934,10 +6960,10 @@
       // Each point a click or a tap adds is said, as the keys' are (ux review 7, N1).
       draw.on("drawstart", ev => {
         const g = ev.feature.getGeometry(), mine = sketching;
+        draw.__geom = g;
         g.on("change", () => {
           if (!mine || mine !== sketching || mine.byKey) return;
-          const c = g.getCoordinates();
-          const n = kind === "polygon" ? Math.max(0, (c[0] || []).length - 2) : Math.max(0, c.length - 1);
+          const n = placedPoints(g);
           if (n > mine.points) { mine.points = n; says.textContent = t(coarse ? "Point {0} added. Tap Finish to end." : "Point {0} added. Double-click, or press Finish, to end.", n); }
           else if (n < mine.points) mine.points = n;
         });
@@ -6949,13 +6975,16 @@
         if (kept) {
           sketch(kind);
           if (kept.length && sketching) { sketching.draw.appendCoordinates(kept); sketching.points = kept.length; }
-          says.textContent = t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
+          // m2 of round 96: an area is told what it lacks, as Edit's and Elevation's are.
+          says.textContent = kind === "polygon" && kept.length < 3 ? t("An area needs at least three points. Its points are kept: pan the map and add another.")
+            : t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
           return;
         }
         b.focus();
         search({ shape: g });
       });
       ctx.map.addInteraction(draw);
+      shortOfArea(ctx.map, says, () => sketching && sketching.draw === draw && kind === "polygon" && !sketching.byKey ? draw.__geom || null : null, text => { says.textContent = text; });
       ctx.claimed = true;
       finish.hidden = false;
       showCross();
@@ -10398,7 +10427,7 @@
       }
       svg.appendChild(el("line", { x1: left, x2: W - right, y1: H - bottom, y2: H - bottom, stroke: ink }));
       svg.appendChild(el("line", { x1: left, x2: left, y1: top, y2: H - bottom, stroke: ink }));
-      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: forced ? ink : "#1f2a35", "stroke-dasharray": "3 3" }));
+      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: ink, "stroke-dasharray": "3 3" }));
       svg.appendChild(el("circle", { class: "xbElevDot", r: 5, cx: 0, cy: 0, fill: lineInk, stroke: paper, "stroke-width": 2 }));
       mark();
     };
@@ -10433,6 +10462,10 @@
       render();
     };
     if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (!out.hidden) render(); }).observe(chart);
+    // Its inks are SVG attributes, which a theme's change does not reach: drawn again when the page's class changes
+    // (ux round 96, M1).
+    const themed = document.getElementById("xbApp");
+    if (themed && typeof MutationObserver === "function") new MutationObserver(() => { if (!out.hidden) render(); }).observe(themed, { attributes: true, attributeFilter: ["class"] });
     chart.addEventListener("keydown", e => {
       if (!profile) return;
       const n = profile.length, big = Math.max(1, Math.round(n / 10));
@@ -11024,6 +11057,12 @@
       drawing = null; placed = 0; last = null; cross.hidden = true; drawBox.hidden = true;
       syncBar();
     };
+    // A touch screen is told to tap and to use this widget's buttons, as Elevation's is (ux round 96, m4).
+    const touchHow = {
+      Point: "Tap the map where the feature is, or pan the map and use this widget's button to put it at its centre.",
+      LineString: "Tap the map to add points and double-tap to finish; or pan the map and use this widget's buttons to add its centre and finish.",
+      Polygon: "Tap the map to add points and double-tap to finish; or pan the map and use this widget's buttons to add its centre and finish.",
+    };
     const how = {
       Point: "Click on the map where the feature is, or press Enter on the map to put it at its centre.",
       LineString: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
@@ -11068,6 +11107,8 @@
         tipKey = g.on("change", show); show();
       });
       draw.on("drawabort", () => { ol.Observable.unByKey(tipKey); aids.sketch(null); sketchFeature = null; tipEl.hidden = true; refreshSnap(); });
+      const mine = draw;
+      shortOfArea(ctx.map, wrap, () => draw === mine && r.type === "Polygon" && sketchFeature ? sketchFeature.getGeometry() : null, say);
       draw.on("drawend", ev => { ol.Observable.unByKey(tipKey); aids.sketch(null); sketchFeature = null; tipEl.hidden = true; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button, tpl), 0); });
       ctx.map.addInteraction(draw);
       refreshSnap();
@@ -11077,7 +11118,7 @@
       drawBox.hidden = false;
       drawBox.querySelector('[data-ed="finish"]').hidden = r.type === "Point";
       drawBox.querySelector('[data-ed="back"]').hidden = r.type === "Point";
-      drawBox.querySelector(".xbEditHow").textContent = t(how[r.type]);
+      drawBox.querySelector(".xbEditHow").textContent = t((window.matchMedia("(pointer: coarse)").matches ? touchHow : how)[r.type]);
       say(r.split ? t("Draw a line across the feature to split it.") : tpl && !tpl.plain ? t("Draw the new feature of {0}: {1}.", iso(r.title), iso(tpl.name)) : t("Draw the new feature of {0}.", iso(r.title)));
       if (!keep) drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
       showMap();
@@ -16419,6 +16460,13 @@
       nav.setAttribute("aria-label", t("Edit"));
       nav.appendChild(link);
       document.body.appendChild(nav);
+      // Whether the page is no taller than the screen, where on a phone the link floats rather than ending the page
+      // (scene ux round 93): measured, since a stacked page of one full-screen map is that too.
+      const app = $("xbApp");
+      const fits = () => document.body.classList.toggle("xbFitsScreen", !!app && app.getBoundingClientRect().height <= window.innerHeight + 1);
+      if (app && typeof ResizeObserver === "function") new ResizeObserver(fits).observe(app);
+      window.addEventListener("resize", fits);
+      fits();
       // A control the keyboard reaches under the link is not hidden by it: the link moves to the first corner where it
       // covers nothing focused — it sat over the Elevation Profile's buttons and a table's last row (ux round 89, B5,
       // WCAG 2.4.11).
