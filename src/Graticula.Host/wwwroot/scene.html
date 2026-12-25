@@ -119,6 +119,10 @@
   input[type="text"], input[type="search"], textarea, select {
     border: 1px solid var(--control-edge); border-radius: 3px; padding: 5px 7px; background: var(--surface);
     color: var(--ink); width: 100%; }
+  /* A slider's box is 24 px high wherever it is drawn, not the 16 px of its track alone (ux round 92, 14). */
+  .sc-tool input[type="range"] { width: 100%; min-height: 24px; margin: 0; }
+  .sc-place { margin: 8px 0 0; }
+  .sc-place .row input { flex: 1 1 10em; width: auto; }
   label.field { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 3px; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   /* ADR-279: Scene Viewer's and Studio's map's shape (ADR-259) — the scene's toolbar and its panel at the left, the
@@ -372,7 +376,15 @@
     /* The status on the title's line, so the scene starts higher (confirming review). */
     #maphead { flex-wrap: nowrap; }
     #status { order: 0; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: end; }
-    body.ropen #tools, body.sheet #tools { max-height: calc(45% - 24px); }
+    /* Above the sheet, whose top is 57 px higher than the old sum allowed, and with its scroll bar shown, so the tools
+       below the sheet's edge are seen to be there (ux round 92, 16). */
+    body.ropen #tools, body.sheet #tools { max-height: calc(45% - 76px); scrollbar-width: thin; }
+    body.ropen #tools::-webkit-scrollbar, body.sheet #tools::-webkit-scrollbar { display: block; width: 4px; }
+    /* The scene's credits stay in the scene: they ran over the tops of the bottom bar's icons (ux round 92, 16). */
+    #viewWrap { overflow: hidden; }
+    /* Targets of 44 px in the tools' panels too: the fields and selects were 25 to 31 px (ux round 92, 14). */
+    .sc-tool input[type="text"], .sc-tool input[type="date"], .sc-tool input[type="number"], .sc-tool input[type="search"],
+    .sc-tool select, .sc-tool button { min-height: 44px; }
     #side .tabpanel, #panel .tabpanel { flex: 0 1 auto; }
     #panel, #side { border-radius: 12px 12px 0 0; box-shadow: var(--float); }
     #panelClose, #sideClose { width: 44px; height: 44px; font-size: 22px; }

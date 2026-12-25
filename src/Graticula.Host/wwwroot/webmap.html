@@ -326,7 +326,9 @@
   #layerList > li { cursor: default; }
   #layerList > li.sel { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
   #layerList > li.sel.off { background: var(--accent-soft); }
-  .lhead input[type="checkbox"] { margin-top: 3px; flex: none; }
+  /* The box that shows a layer is 20 px, with 2 px around it that nothing else takes, so a 24 px circle on it touches
+     no other target (WCAG 2.5.8's spacing); it was a 13 px glyph (ux round 92, 2D). */
+  .lhead input[type="checkbox"] { margin: 2px; flex: none; width: 20px; height: 20px; }
   .lhead .lname { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
                   padding: 0; border: 0; background: none; text-align: start; color: var(--ink); font: inherit;
                   overflow-wrap: anywhere; }
@@ -580,7 +582,8 @@
   @media (hover: none) { #stripWhere { display: none; } }
 
   /* The map's own buttons, at least 40 px whatever the width (UX sweep M2: they were 19 by 19). */
-  .ol-zoom { top: 12px; left: 12px; right: auto; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+  /* At the start of the line in either direction: in Arabic the pop-up docks at the left and covered them (ux round 92, 2D 4). */
+  .ol-zoom { top: 12px; inset-inline-start: 12px; left: auto; right: auto; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
              border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
   .ol-zoom button { width: 40px; height: 40px; margin: 0; font-size: 22px; font-weight: 400; line-height: 1;
                     border-radius: 0; background: var(--surface); color: var(--ink); }

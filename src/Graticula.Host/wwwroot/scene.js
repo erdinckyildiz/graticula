@@ -2018,7 +2018,7 @@ const SC_TOOLS = [
   // ADR-270 §5.18: Scene Viewer's volume, viewshed and dimensions, each a small panel of this page's over an analysis of
   // the library's and its placement in the scene (ADR-273).
   { key: "volume", group: "measure", label: "Volume", analysis: true,
-    says: "Draw an area on the ground: the volume above and below a flat surface at its average height — cut, fill and net." },
+    says: "Draw an area on the ground: the volume above and below a flat surface at the average height of its corners — cut, fill and net." },
   { key: "viewshed", group: "analyze", label: "Viewshed", analysis: true,
     says: "Click where an observer stands, then where they look: what they can see is green, what is hidden is red. Add as many as you need." },
   // ADR-281 §5.4: slope, aspect and hillshade of one of this server's image services, worked out by the server's own
@@ -2330,6 +2330,7 @@ async function scToggleTool(key, options = {}) {
       scState.tool = key;
       pressed();
       scSay(tool.label);
+      scFocusTool(panel);
       return;
     }
     const Widget = SCN.tools && SCN.tools[key];
@@ -2376,9 +2377,25 @@ async function scToggleTool(key, options = {}) {
     scState.tool = key;
     pressed();
     scSay(tool.label);
+    scFocusTool(panel);
   } catch (e) {
     scSay(`${tool.label} could not be opened: ${e.message}`, true);
   }
+}
+
+/**
+ * The focus taken into a tool just opened: its first control. The panel comes before the toolbar in the page, so
+ * Tab from the button that opened it left the panel behind (ux round 92, 2). Only when the focus is on the button
+ * pressed or nowhere, so a tool opened by the page itself does not take it from where the reader is.
+ */
+function scFocusTool(panel) {
+  const at = document.activeElement;
+  if (at && at !== document.body && !at.closest("#tools")) return;
+  // Where the group offers several tools, its choice comes first, on the one open.
+  const pick = sc$("toolPick");
+  const chosen = pick && !pick.hidden ? pick.querySelector("[aria-pressed=true]") : null;
+  const first = chosen || panel.querySelector("button:not([hidden]):not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea, [tabindex='0']");
+  if (first) first.focus();
 }
 
 /** The raster functions the Terrain tool offers, as the server's ImageServer answers them (RasterFunction.cs). */
@@ -2452,6 +2469,11 @@ async function scTerrainTool(panel) {
  * the view, Start begins placing it in the scene, Done ends that, Clear empties it, and closing the tool takes it out of
  * the scene — the life a measurement has. Returns what scToggleTool destroys.
  */
+/** A volume in cubic metres, as the page writes numbers. */
+function scVolume(v) {
+  return v && Number.isFinite(v.value) ? `${Math.round(v.value).toLocaleString().replace(/^-/, "\u2212")} m³` : "—";
+}
+
 async function scAnalysisTool(tool, panel) {
   const Analysis = SCN.analyses && SCN.analyses[tool.key];
   if (!Analysis) throw new Error("this tool is not in this version of the scene viewer");
@@ -2464,9 +2486,10 @@ async function scAnalysisTool(tool, panel) {
   box.innerHTML = `
     <h3>${scEscape(tool.label)}</h3>
     <p class="hint">${scEscape(tool.says)}</p>
-    <div class="row"><button type="button" class="primary" id="anStart">Start</button>
+    <div class="row"><button type="button" class="primary" id="anStart">New analysis</button>
       <button type="button" id="anDone" hidden>Done</button>
       <button type="button" id="anClear">Clear</button></div>
+    <div id="anPlace"></div>
     <p class="said" id="anSays" role="status" aria-live="polite"></p>
     <dl id="anResult"></dl>`;
   panel.append(box);
@@ -2484,15 +2507,25 @@ async function scAnalysisTool(tool, panel) {
     box.querySelector("#anStart").hidden = true;
     box.querySelector("#anDone").hidden = false;
     box.querySelector("#anDone").focus();
-    says(tool.key === "volume" ? "Click the corners of the area; double-click to finish." : "Click in the scene to place it. Done when you have enough.");
+    says(tool.key === "volume" ? "Click the corners of the area, or type them; then press Finish." : "Click in the scene to place it, or type a point. Done when you have enough.");
     let failed = false;  // a flag, not the shown text: the reader may see that text in their own language (ADR-349)
+    let cancelled = false;
+    // The bar for typing points goes under the buttons, and what it has to say is said here (ux round 92, 4 and 6).
+    const controls = box.querySelector("#anPlace");
     try {
-      await analysis.place({ signal: placing.signal });
+      await analysis.place({ signal: placing.signal, controls, say: says });
     } catch (e) {
-      if (e && e.name !== "AbortError") { failed = true; says(`It could not be placed: ${e.message}`); }
+      if (e && e.name === "AbortError") cancelled = true;
+      else { failed = true; says(`It could not be placed: ${e.message}`); }
     }
+    const done = placing === null;
     stop();
-    if (!failed) says(`${analysis.count} placed.`);
+    // A volume says its result; Escape says it was cancelled, as every other tool does (ux round 92, 7).
+    if (failed) return;
+    if (cancelled && !done && !analysis.count) says("Cancelled.");
+    else if (tool.key === "volume" && analysis.result) says(`Cut ${scVolume(analysis.result.cutVolume)}, fill ${scVolume(analysis.result.fillVolume)}.`);
+    else if (tool.key !== "volume") says(analysis.count === 1 ? "One placed." : `Placed: ${analysis.count}.`);
+    if (!box.querySelector("#anStart").hidden && (document.activeElement === document.body || !document.activeElement)) box.querySelector("#anStart").focus();
   });
   box.querySelector("#anDone").addEventListener("click", () => { stop(); box.querySelector("#anStart").focus(); });
   box.querySelector("#anClear").addEventListener("click", () => {
@@ -2504,12 +2537,11 @@ async function scAnalysisTool(tool, panel) {
 
   // A volume's result, in cubic metres.
   if (tool.key === "volume") {
-    const show = v => (v && Number.isFinite(v.value) ? `${Math.round(v.value).toLocaleString()} ${v.unit.replace(/^cubic-/, "cubic ").replace(/-/g, " ")}` : "—");
     handles.push(analysis.watch("result", result => {
       box.querySelector("#anResult").innerHTML = result ? `
-        <dt>Cut</dt><dd>${scEscape(show(result.cutVolume))}</dd>
-        <dt>Fill</dt><dd>${scEscape(show(result.fillVolume))}</dd>
-        <dt>Net</dt><dd>${scEscape(show(result.netVolume))}</dd>` : "";
+        <dt>Cut</dt><dd>${scEscape(scVolume(result.cutVolume))}</dd>
+        <dt>Fill</dt><dd>${scEscape(scVolume(result.fillVolume))}</dd>
+        <dt>Net</dt><dd>${scEscape(scVolume(result.netVolume))}</dd>` : "";
     }));
     handles.push(analysis.watch("error", error => { if (error) says(`Not measured: ${error.message}`); }));
   }

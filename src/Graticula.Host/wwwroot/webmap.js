@@ -341,19 +341,37 @@ const wmHighlight = new ol.layer.Vector({
 });
 
 /** What has been measured. */
+const WM_MEASURE_LINE = [
+  new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffffff", width: 5 }) }),
+  new ol.style.Style({
+    fill: new ol.style.Fill({ color: "rgba(21, 101, 216, 0.15)" }),
+    stroke: new ol.style.Stroke({ color: "#1565d8", width: 3 }),
+    image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: "#1565d8" }),
+      stroke: new ol.style.Stroke({ color: "#ffffff", width: 1.5 }) }),
+  }),
+];
+const WM_MEASURE_DOT = new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: "#ffffff" }), stroke: new ol.style.Stroke({ color: "#1565d8", width: 2 }) });
+function wmMeasuredStyle(feature) {
+  const g = feature.getGeometry();
+  if (!g || g.getType() === "Point") return WM_MEASURE_LINE;
+  const ring = g.getType() === "Polygon" ? g.getCoordinates()[0] : g.getCoordinates();
+  const label = feature.get("said");
+  return [...WM_MEASURE_LINE,
+    new ol.style.Style({ image: WM_MEASURE_DOT, geometry: new ol.geom.MultiPoint(ring) }),
+    ...(label ? [new ol.style.Style({
+      geometry: g.getType() === "Polygon" ? g.getInteriorPoint() : new ol.geom.Point(ring[ring.length - 1]),
+      text: new ol.style.Text({ text: label, font: "600 12px system-ui, sans-serif", offsetY: -14, overflow: true,
+        fill: new ol.style.Fill({ color: "#10233f" }), stroke: new ol.style.Stroke({ color: "#ffffff", width: 4 }) }),
+    })] : [])];
+}
+
 const wmMeasured = new ol.layer.Vector({
   zIndex: 1001,
   source: new ol.source.Vector(),
   // A solid accent line on a white halo: the dashed teal one disappeared over a many-coloured basemap (UX sweep m2).
-  style: [
-    new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffffff", width: 5 }) }),
-    new ol.style.Style({
-      fill: new ol.style.Fill({ color: "rgba(21, 101, 216, 0.15)" }),
-      stroke: new ol.style.Stroke({ color: "#1565d8", width: 3 }),
-      image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: "#1565d8" }),
-        stroke: new ol.style.Stroke({ color: "#ffffff", width: 1.5 }) }),
-    }),
-  ],
+  // Each finished measurement carries its figure on the map and a dot at each corner, as ArcGIS's measurements do:
+  // the result was in the panel alone (ux round 92, 2D).
+  style: feature => wmMeasuredStyle(feature),
 });
 
 const wmMap = new ol.Map({
@@ -367,14 +385,17 @@ const wmMap = new ol.Map({
   // *the wheel does not zoom until I pan*. The guard is for a map inside a scrolling page, where the wheel
   // belongs to the page; this map fills the window and nothing behind it scrolls.
   interactions: ol.interaction.defaults.defaults({ onFocusOnly: false }),
-  controls: ol.control.defaults.defaults({ attribution: true }).extend([
+  // The controls' tips named here, so the page translates them: OpenLayers' own stayed English (ux round 92, 2D).
+  controls: ol.control.defaults.defaults({ attribution: true, attributionOptions: { tipLabel: "Attributions" },
+    zoomOptions: { zoomInTipLabel: "Zoom in", zoomOutTipLabel: "Zoom out" }, rotateOptions: { tipLabel: "Reset rotation" } }).extend([
     new ol.control.ScaleLine({ units: "metric", target: wm$("stripScale") }),
     new ol.control.MousePosition({
       projection: "EPSG:4326",
       className: "ol-mouse-position",
       target: wm$("stripWhere"),
       // Named and in the order people say them (UX sweep m4): "44.87372, 32.44375" was longitude first, unlabelled.
-      coordinateFormat: c => (c ? `lat ${c[1].toFixed(4)}, lon ${c[0].toFixed(4)}` : ""),
+      // A middle dot, not a comma: "Lat {0}, lon {1}" reads as a list of names to the word catalog, and was never translated.
+      coordinateFormat: c => (c ? `Lat ${c[1].toFixed(4)} · lon ${c[0].toFixed(4)}` : ""),
     }),
   ]),
 });
@@ -2835,6 +2856,7 @@ async function wmIdentify(coordinate) {
   card.dataset.one = single ? "1" : "";
   wmTitleOnce();
   card.hidden = false;
+  wmClearOfCard(coordinate);
   // D-552: a pop-up expression that reads a layer is drawn again once that layer has been read.
   if (typeof wmpaSettle === "function") wmpaSettle(card);
   // D-569: a pop-up's attachments and related records elements are drawn again once they have been read.
@@ -2845,6 +2867,28 @@ async function wmIdentify(coordinate) {
   wmSay(found
     ? `${found} here${failed ? `; ${failed} layer${failed === 1 ? "" : "s"} could not be asked` : ""}.`
     : `${failed} layer${failed === 1 ? "" : "s"} could not be asked.`);
+}
+
+/**
+ * The map moved so the point asked about is not under the card: on a phone the card covered the feature it
+ * highlighted (ux round 92, 2D). Only when it is under the card, and only as far as the space below or beside it.
+ */
+function wmClearOfCard(coordinate) {
+  requestAnimationFrame(() => {
+    const card = wm$("identify"), box = wm$("map").getBoundingClientRect(), size = wmMap.getSize();
+    if (!card || card.hidden || !size) return;
+    const pixel = wmMap.getPixelFromCoordinate(coordinate), c = card.getBoundingClientRect();
+    if (!pixel) return;
+    const left = c.left - box.left - 16, right = c.right - box.left + 16, top = c.top - box.top - 16, bottom = c.bottom - box.top + 16;
+    if (pixel[0] < left || pixel[0] > right || pixel[1] < top || pixel[1] > bottom) return;
+    const rtl = document.documentElement.dir === "rtl";
+    const room = rtl ? size[0] - right : left;
+    const goal = room > 120 ? [rtl ? right + room / 2 : room / 2, pixel[1]]
+      : size[1] - bottom > 80 ? [pixel[0], bottom + (size[1] - bottom) / 2] : [pixel[0], Math.max(24, top / 2)];
+    const view = wmMap.getView(), res = view.getResolution(), at = view.getCenter();
+    view.animate({ center: [at[0] + (pixel[0] - goal[0]) * res, at[1] - (pixel[1] - goal[1]) * res],
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250 });
+  });
 }
 
 /**
@@ -3110,6 +3154,7 @@ function wmStartMeasuring(type) {
 
   draw.on("drawend", event => {
     const said = wmMeasureOf(event.feature.getGeometry());
+    event.feature.set("said", said);
     wm$("measureLive").textContent = "";
     // Shown once, in the list, and spoken once: the status line and the list both printed it (UX sweep round 2, m2).
     const result = `${type === "Polygon" ? "Area" : "Distance"}: ${said}`;

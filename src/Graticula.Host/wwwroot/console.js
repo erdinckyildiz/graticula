@@ -4700,6 +4700,7 @@ function loadGraticula() {
       if (!(await loadOpenLayers())) throw new Error("The map library (ol.js) could not be loaded from this server.");
       if (!window.GraticulaEsriSymbols) await script("esri-symbols.js");
       if (!window.GraticulaVectorTiles) await script("vector-tiles.js");
+      if (!window.GraticulaPopupCard) await script("popup-card.js");
       if (!(window.Graticula && window.Graticula.MapView)) await script("graticula.js");
       return window.Graticula;
     })().catch(e => { graticulaLoading = null; throw e; });
@@ -4863,7 +4864,9 @@ function drawBasemapControl() {
   $("basemapState").textContent = url
     ? url
     : imported.length
-      ? `${imported.join(", ")} — ${hasOwnGround() ? "imported tiles as the ground" : "the server's ground"}`
+      // Each sentence whole, so the page can translate it: a sentence made of two halves was matched as one value and
+      // the half inside it stayed in English (ux round 92, 2D).
+      ? (hasOwnGround() ? `${imported.join(", ")} — imported tiles as the ground` : `${imported.join(", ")} — the server's ground`)
       : "OpenStreetMap — the default ground; name your own tiles to replace it";
 
   $("basemapInput").value = url;
@@ -4885,6 +4888,23 @@ function serverColour(doc) {
   if (!Array.isArray(rgba) || rgba.length < 3) return PALETTE[0];
 
   return "#" + rgba.slice(0, 3).map(c => Number(c).toString(16).padStart(2, "0")).join("");
+}
+
+/** The colour a vector tile style draws its first layer in, as `#rrggbb`; null when it names none it can read. */
+function styleColour(style) {
+  const layers = (style && Array.isArray(style.layers)) ? style.layers : [];
+  for (const l of layers) {
+    const paint = l.paint || {};
+    const c = paint["fill-color"] || paint["line-color"] || paint["circle-color"];
+    if (typeof c !== "string") continue;
+    const probe = document.createElement("i");
+    probe.style.color = c;
+    document.body.append(probe);
+    const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(probe).color);
+    probe.remove();
+    if (m) return "#" + m.slice(1, 4).map(v => Number(v).toString(16).padStart(2, "0")).join("");
+  }
+  return null;
 }
 
 function drawLegend() {
@@ -4990,6 +5010,9 @@ async function showTiles(name) {
     ? `${location.origin}/rest/services/${place.service}`
     : serviceRoot(layerNamed(name));
 
+  // The same layer in its other face keeps the view the reader had: it moved, and changed zoom, at every switch (ux
+  // round 92, 2D).
+  const same = shown.has(name) || shown.has(tileKey(name));
   clearMap();
   const layer = mapView.addVectorTileLayer({ service: `${root}/VectorTileServer`, title: `${name} (tiles)` });
   shown.set(tileKey(name), { colour: TILE_COLOUR, layer, tiles: true });
@@ -5009,7 +5032,10 @@ async function showTiles(name) {
         15000)),
     ]);
 
-    if (layer.fullExtent) await mapView.goTo(layer.fullExtent, 1.2);
+    // The swatch in the colour the tiles are drawn in, read from their style, not one of this file's (ux round 92, 2D 5).
+    const drawnIn = styleColour(await layer.ready);
+    if (drawnIn && shown.has(tileKey(name))) { shown.get(tileKey(name)).colour = drawnIn; drawLegend(); }
+    if (layer.fullExtent && !same) await mapView.goTo(layer.fullExtent, 1.2);
   } catch (e) {
     hide(tileKey(name));
     toast(`${name} tiles: ${e.message || e}`);
@@ -5102,6 +5128,7 @@ async function show(name, doc) {
 
   const tiled = await offersTiles(root);
 
+  const same = shown.has(name) || shown.has(tileKey(name));
   clearMap();
   let failed = null;
   // <b>A VectorTileServer is a service's, not a layer's.</b> Its style carries one style layer per service layer, keyed
@@ -5119,7 +5146,9 @@ async function show(name, doc) {
 
     // Zoom to the layer just shown. Its extent comes from the layer document, which this server fills from PostGIS
     // statistics — so it may be absent, and an absent extent is said out loud rather than left as a map that did not move.
-    if (extent && await mapView.goTo(extent, 1.4)) {
+    if (same) {
+      // the same layer in another face: the view stays where the reader had it
+    } else if (extent && await mapView.goTo(extent, 1.4)) {
       // moved
     } else {
       toast(`${name} is shown, but its extent is unknown so the map did not move. `

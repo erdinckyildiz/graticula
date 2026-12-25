@@ -454,6 +454,11 @@
       this.listeners = { scale: new Set(), stable: new Set() };
 
       if (o.background) this.container.style.background = o.background;
+      // The map is a stop in the tab order with a name, its arrows pan it and its + and - zoom it, and Enter or Space
+      // shows what is at its centre, as Map Viewer's does (ux round 92, 2D 1).
+      this.container.classList.add("gjsMap");
+      if (this.container.getAttribute("tabindex") !== "0") this.container.setAttribute("tabindex", "0");
+      if (!this.container.hasAttribute("aria-label")) this.container.setAttribute("aria-label", this.t("Map. The arrow keys move it; Enter shows what is at its centre."));
 
       this.ground = o.basemapUrl
         ? [new ol.layer.Tile({ source: new ol.source.XYZ({ url: o.basemapUrl, attributions: o.basemapCredit || undefined, crossOrigin: "anonymous" }) })]
@@ -464,8 +469,24 @@
         target: this.container,
         layers: [...this.ground],
         view: new ol.View({ projection: "EPSG:3857", center: [0, 0], zoom: 1 }),
-        interactions: ol.interaction.defaults.defaults({ onFocusOnly: false }),
-        controls: ol.control.defaults.defaults({ attribution: true }),
+        // The wheel zooms a map that has the focus: in a page that scrolls, a wheel passing over the map scrolls the page
+        // (ux round 92, 2D). A page whose map is the page itself says so with `wheelWithoutFocus`.
+        interactions: ol.interaction.defaults.defaults({ onFocusOnly: !o.wheelWithoutFocus }),
+        keyboardEventTarget: this.container,
+        controls: ol.control.defaults.defaults({
+          attribution: true,
+          attributionOptions: { tipLabel: this.t("Attributions") },
+          zoomOptions: { zoomInTipLabel: this.t("Zoom in"), zoomOutTipLabel: this.t("Zoom out") },
+          rotateOptions: { tipLabel: this.t("Reset rotation") },
+        }),
+      });
+      this.container.addEventListener("keydown", event => {
+        if (event.target !== this.container || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        const size = this.engine.getSize();
+        if (!size) return;
+        const centre = this.engine.getView().getCenter();
+        this.identify(this.engine.getPixelFromCoordinate(centre), centre, { fromKeyboard: true });
       });
 
       this.popup = new Popup(this);
@@ -571,7 +592,7 @@
       }
       const group = new ol.layer.Group({ layers: parts, zIndex: 10 + this.layers.size });
       const handle = this._add({
-        kind: "feature", group, title: o.title || doc.name || "", popup: o.popup !== false,
+        kind: "feature", group, title: o.title || doc.name || "", popup: o.popup !== false, doc, popupInfo: o.popupInfo || null,
         hits: layer => parts.includes(layer) && layer === drawn,
         fullExtent: doc.extent || doc.fullExtent || null,
       });
@@ -623,13 +644,18 @@
      * What a click landed on: the features of layers that offer a popup, read off what was drawn at that pixel — no
      * second request, so the values shown are the ones the map drew (for tiles, the tags this server put in each tile).
      */
-    identify(pixel, coordinate) {
+    identify(pixel, coordinate, how = {}) {
       const found = [];
       this.engine.forEachFeatureAtPixel(pixel, (feature, layer) => {
         const entry = [...this.layers].find(e => e.popup && layer && e.hits(layer));
         if (entry && found.length < 50) found.push({ entry, feature });
       }, { hitTolerance: 4 });
-      if (!found.length) { this.popup.close(); return; }
+      if (!found.length) {
+        this.popup.close();
+        // From the keyboard, nothing found is said: a click on nothing needs no words, a key pressed does.
+        if (how.fromKeyboard) this.popup.note(this.t("Nothing is at the centre of the map."));
+        return;
+      }
       this.popup.open(found, coordinate);
     }
 
@@ -646,6 +672,15 @@
    * the SDK's). Focus moves into it when it opens, Escape closes it and returns focus to the map, and Previous/Next page
    * through what one click found — the three things the console's UX reviews asked of the SDK's popup.
    */
+  /** A feature's own name: its layer's display field, else a field called name, title or label. */
+  function nameOf(attributes, info) {
+    const keys = Object.keys(attributes || {});
+    const pick = want => keys.find(k => k.toLowerCase() === String(want).toLowerCase());
+    const field = (info && info.displayField && pick(info.displayField)) || pick("name") || pick("title") || pick("label");
+    const v = field ? attributes[field] : null;
+    return v === null || v === undefined || v === "" ? "" : String(v);
+  }
+
   class Popup {
     constructor(view) {
       this.view = view;
@@ -682,29 +717,95 @@
       this.entry = entry;
       const t = this.view.t;
       const props = feature.getProperties ? feature.getProperties() : {};
-      const rows = Object.entries(props).filter(([k, v]) => k !== "geometry" && k !== "layer" && (typeof v !== "object" || v === null));
-      this.el.innerHTML = `<header><h2>${escape(entry.title || t("Feature"))}</h2>${n > 1
+      const attributes = Object.fromEntries(Object.entries(props).filter(([k, v]) => k !== "geometry" && k !== "layer" && (typeof v !== "object" || v === null)));
+      const info = entry.doc || null;
+      const card = root.GraticulaPopupCard;
+      // Named by the feature, not its layer, and without the database's own fields, as Map Viewer's card is (ux round
+      // 92, 2D 2): the pop-up's title where the map gives one, the layer's display field, then a name of its own.
+      const titled = card && entry.popupInfo ? card.titleText(entry.popupInfo, { attributes, info }) : "";
+      const shown = titled || nameOf(attributes, info) || entry.title || t("Feature");
+      const body = card
+        ? card.markup(entry.popupInfo || null, { attributes, info })
+        : `<table><tbody>${Object.entries(attributes).map(([k, v]) => `<tr><th scope="row">${escape(k)}</th><td>${escape(v === null ? "" : v)}</td></tr>`).join("")}</tbody></table>`;
+      this.el.innerHTML = `<header><h2 translate="no">${escape(shown)}</h2>${n > 1
         ? `<span class="gjsCount">${escape(t("{0} of {1}").replace("{0}", this.at + 1).replace("{1}", n))}</span>
            <button type="button" data-gjs="prev" aria-label="${escape(t("Previous feature"))}">‹</button>
            <button type="button" data-gjs="next" aria-label="${escape(t("Next feature"))}">›</button>` : ""}
         <button type="button" data-gjs="close" aria-label="${escape(t("Close"))}">×</button></header>
-        ${rows.length ? `<table><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${escape(k)}</th><td>${escape(v === null ? "" : v)}</td></tr>`).join("")}</tbody></table>`
-          : `<p>${escape(t("(no attributes)"))}</p>`}`;
+        ${entry.title && entry.title !== shown ? `<p class="gjsLayer" translate="no">${escape(entry.title)}</p>` : ""}
+        <div class="gjsBody">${Object.keys(attributes).length ? body : `<p>${escape(t("(no attributes)"))}</p>`}</div>`;
+      this.el.setAttribute("aria-label", shown);
       this.el.hidden = false;
+      this.light(feature);
+      this.clear();
       // After Previous or Next the focus stays on the button pressed, which a redraw would otherwise drop.
       const target = (pager && this.el.querySelector(`[data-gjs="${pager}"]`)) || this.el.querySelector("[data-gjs=close]");
       requestAnimationFrame(() => (target || this.el).focus());
     }
 
+    /** The feature shown, outlined on the map, as Map Viewer outlines it. */
+    light(feature) {
+      const ol = this.view.ol;
+      if (!this.lit) {
+        const ink = "#00b7ff";
+        this.lit = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 1000, style: new ol.style.Style({
+          stroke: new ol.style.Stroke({ color: ink, width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,183,255,0.15)" }),
+          image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: ink, width: 3 }) }) }) });
+        this.view.engine.addLayer(this.lit);
+      }
+      const src = this.lit.getSource();
+      src.clear();
+      if (!feature) return;
+      let whole = feature;
+      // A vector tile's feature is drawn, not kept: it is made a feature to be drawn again.
+      if (typeof feature.setGeometry !== "function" && ol.render && ol.render.Feature && ol.render.Feature.toFeature) {
+        try { whole = ol.render.Feature.toFeature(feature); } catch { whole = null; }
+      }
+      if (whole && whole.getGeometry && whole.getGeometry()) src.addFeature(new ol.Feature(whole.getGeometry().clone ? whole.getGeometry().clone() : whole.getGeometry()));
+    }
+
+    /**
+     * The map moved so the point clicked is not under the card: the card is docked in a corner and covered what it
+     * described (ux round 92, 2D 2). Only by as much as it takes.
+     */
+    clear() {
+      if (!this.coordinate) return;
+      const map = this.view.engine;
+      requestAnimationFrame(() => {
+        const size = map.getSize();
+        if (!size || this.el.hidden) return;
+        const pixel = map.getPixelFromCoordinate(this.coordinate);
+        if (!pixel) return;
+        const box = this.view.container.getBoundingClientRect(), card = this.el.getBoundingClientRect();
+        const left = card.left - box.left - 16, right = card.right - box.left + 16, bottom = card.bottom - box.top + 16;
+        if (pixel[0] < left || pixel[0] > right || pixel[1] > bottom) return;
+        const rtl = getComputedStyle(this.view.container).direction === "rtl";
+        // Into the free side's middle when the card leaves room beside it, below the card when it does not.
+        const room = rtl ? size[0] - right : left;
+        const goal = room > 120 ? [rtl ? right + room / 2 : room / 2, pixel[1]] : [pixel[0], Math.min(size[1] - 24, bottom + (size[1] - bottom) / 2)];
+        const view = map.getView(), res = view.getResolution(), c = view.getCenter();
+        view.animate({ center: [c[0] + (pixel[0] - goal[0]) * res, c[1] - (pixel[1] - goal[1]) * res], duration: root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250 });
+      });
+    }
+
+    /** A sentence said without a card: what a key pressed on the map found when it found nothing. */
+    note(text) {
+      if (!this.said) {
+        this.said = document.createElement("p");
+        this.said.className = "gjsSaid";
+        this.said.setAttribute("role", "status");
+        this.view.container.append(this.said);
+      }
+      this.said.textContent = "";
+      requestAnimationFrame(() => { this.said.textContent = text; });
+    }
+
     close(returnFocus) {
+      if (this.lit) this.lit.getSource().clear();
       if (this.el.hidden) return;
       this.el.hidden = true;
       this.entry = null;
-      if (returnFocus) {
-        const map = this.view.container;
-        if (!map.hasAttribute("tabindex")) map.setAttribute("tabindex", "0");
-        map.focus();
-      }
+      if (returnFocus) this.view.container.focus();
     }
 
     get visible() { return !this.el.hidden; }
@@ -717,7 +818,7 @@
     const css = document.createElement("style");
     css.id = "gjs-css";
     css.textContent = `
-.gjsPopup{position:absolute;inset-block-start:8px;inset-inline-end:8px;z-index:5;max-width:min(360px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;
+.gjsPopup{position:absolute;inset-block-start:8px;inset-inline-end:8px;z-index:5;min-width:min(240px,calc(100% - 16px));max-width:min(360px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;
   background:var(--surface,#fff);color:var(--text,#1f2933);border:1px solid var(--line,#c9d2cc);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:13px}
 .gjsPopup header{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 10px;border-block-end:1px solid var(--line,#c9d2cc);position:sticky;top:0;background:inherit}
 .gjsPopup h2{font-size:14px;margin:0;flex:1;overflow-wrap:anywhere}
@@ -728,7 +829,15 @@
 .gjsPopup table{border-collapse:collapse;width:100%}
 .gjsPopup th,.gjsPopup td{text-align:start;vertical-align:top;padding:4px 10px;border-block-end:1px solid var(--line-soft,#eef1ef);overflow-wrap:anywhere}
 .gjsPopup th{font-weight:600;width:40%}
-.gjsPopup p{margin:8px 10px}`;
+.gjsPopup p{margin:8px 10px}
+.gjsPopup .gjsLayer{margin:6px 10px 0;font-size:12px;opacity:.8}
+.gjsPopup .gjsBody table{border-collapse:collapse;width:100%}
+.gjsSaid{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.gjsMap:focus-visible{outline:2px solid var(--accent,#1f5fa8);outline-offset:-2px}
+.gjsMap .ol-control button{min-width:32px;min-height:32px;font-size:18px}
+.gjsMap .ol-control button:focus-visible{outline:2px solid var(--accent,#1f5fa8);outline-offset:1px}
+.gjsMap .ol-zoom{inset-inline-start:.5em;left:auto;right:auto}
+.gjsMap .ol-rotate{inset-inline-end:.5em;right:auto;left:auto}`;
     document.head.append(css);
   }
 

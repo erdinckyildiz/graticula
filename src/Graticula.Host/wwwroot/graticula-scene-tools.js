@@ -22,9 +22,12 @@
   const Cs = () => S.engine();
 
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const num = (v, digits = 1) => Number(v).toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: 0 });
-  const length = m => (!Number.isFinite(m) ? "—" : Math.abs(m) >= 1000 ? `${num(m / 1000, 2)} km` : `${num(m, 1)} m`);
-  const area = m2 => (!Number.isFinite(m2) ? "—" : m2 >= 1e6 ? `${num(m2 / 1e6, 3)} km²` : `${num(m2, 0)} m²`);
+  // A true minus sign, which a screen reader says and a hyphen it may not (ux round 92, 13).
+  const num = (v, digits = 1) => Number(v).toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).replace(/^-/, "\u2212");
+  // Drawn in the scene too, where the page's translation does not reach: the unit is translated here (ux round 92, 5).
+  const T = (key, ...values) => (root.GraticulaI18n ? root.GraticulaI18n.t(key, ...values) : key.replace(/\{(\d+)\}/g, (_, i) => values[i]));
+  const length = m => (!Number.isFinite(m) ? "—" : Math.abs(m) >= 1000 ? T("{0} km", num(m / 1000, 2)) : T("{0} m", num(m, 1)));
+  const area = m2 => (!Number.isFinite(m2) ? "—" : m2 >= 1e6 ? T("{0} km²", num(m2 / 1e6, 2)) : T("{0} m²", num(m2, 0)));
   const abortError = () => { const e = new Error("Placement was cancelled."); e.name = "AbortError"; return e; };
 
   /** A world position for a point on the screen: what is drawn there, or the ground. */
@@ -89,17 +92,23 @@
   // --------------------------------------------------------------------------------------------- placing in the scene
 
   /**
-   * Placing points in the scene by clicking: one (`max: 1`), two, or as many as the reader wants for a line or an area,
-   * finished by a double click or Enter, cancelled by Escape or the signal. Resolves with the world positions placed.
-   * While it runs, a click does not open a pop-up.
+   * Placing points in the scene: by clicking, or by typing a point into the bar shown in `controls` while placing, so a
+   * keyboard places them too (ux round 92, 6). One (`max: 1`), two, or as many as the reader wants for a line or an
+   * area, finished by the bar's Finish, a double click or Enter, cancelled by Escape or the signal. Resolves with the
+   * world positions placed. While it runs, a click does not open a pop-up. `say` hears what the reader is told when
+   * Enter finishes too early. The focus is kept on the page: a click in the scene leaves it on Finish, and once placing
+   * ends it goes back to the control that began it (ux round 92, 3).
    */
-  function sketch(view, { kind = "line", max = Infinity, signal, colour = "#ffb000", source }) {
+  let barCount = 0;
+  function sketch(view, { kind = "line", max = Infinity, signal, colour = "#ffb000", source, controls = null, say = null }) {
     const C = Cs();
     const w = view.engine;
+    const least = kind === "area" ? 3 : kind === "line" ? 2 : 1;
     return new Promise((resolve, reject) => {
       if (signal && signal.aborted) { reject(abortError()); return; }
       const points = [];
       let hover = null;
+      const back = document.activeElement;
       const handler = new C.ScreenSpaceEventHandler(w.scene.canvas);
       const keepRender = w.scene.requestRenderMode;
       w.scene.requestRenderMode = false;
@@ -113,37 +122,84 @@
         }, false), width: 2, material: col, depthFailMaterial: new C.PolylineDashMaterialProperty({ color: col }) },
       });
       const dots = [];
+      let bar = null;
+      if (controls) {
+        const id = `scPlace${++barCount}`;
+        bar = document.createElement("div");
+        bar.className = "sc-place";
+        bar.innerHTML = `<label class="field" for="${id}">Type a point</label>
+          <div class="row"><input type="text" id="${id}" dir="ltr" placeholder="39.93, 32.86" autocomplete="off" aria-describedby="${id}h">
+          <button type="button" data-place="add">Add point</button>${max > 2 ? `<button type="button" class="primary" data-place="finish">Finish</button>` : ""}</div>
+          <p class="hint" id="${id}h">Latitude then longitude, as decimals or as degrees, minutes and seconds with N, S, E or W.</p>`;
+        controls.append(bar);
+      }
+      const keep = () => {
+        // A click in the scene leaves the focus on the page's body: it is put where the reader goes on from.
+        if (bar && (document.activeElement === document.body || document.activeElement === w.scene.canvas)) {
+          (bar.querySelector("[data-place=finish]") || bar.querySelector("input")).focus();
+        }
+      };
+      const short = () => { if (say) say(kind === "area" ? "An area needs three corners." : "A line needs two points."); };
       const finish = () => {
+        if (points.length < Math.min(least, max)) { short(); return; }
         cleanup();
         resolve(points.slice());
       };
       const cancel = () => { cleanup(); reject(abortError()); };
+      const add = p => {
+        // A double click arrives as two clicks first: the second at the same place is not a new point.
+        if (points.length && Cs().Cartesian3.distance(points[points.length - 1], p) < 0.05) return;
+        points.push(p);
+        dots.push(ds.entities.add({ position: p, point: { pixelSize: 7, color: col, outlineColor: C.Color.WHITE, outlineWidth: 1, disableDepthTestDistance: Number.POSITIVE_INFINITY } }));
+        w.scene.requestRender();
+        if (points.length >= max) finish();
+      };
+      const typed = async () => {
+        const input = bar.querySelector("input");
+        const ll = parsePoint(input.value);
+        if (!ll) { if (say) say("That is not a point this can read: try 39.93, 32.86."); input.focus(); return; }
+        const [h] = await heightsAt(view, [ll]);
+        input.value = "";
+        add(C.Cartesian3.fromDegrees(ll[0], ll[1], h));
+        if (say && points.length < max) say(points.length === 1 ? "One point placed." : `Points placed: ${points.length}.`);
+        if (bar && bar.isConnected) input.focus();
+      };
       const onKey = e => {
-        if (e.key === "Escape") { e.preventDefault(); cancel(); }
-        if (e.key === "Enter" && points.length >= (kind === "area" ? 3 : 2)) { e.preventDefault(); finish(); }
+        if (e.key === "Escape") { e.preventDefault(); cancel(); return; }
+        if (e.key !== "Enter") return;
+        // Enter in the bar's field adds the point typed there; a button's Enter is the button's own.
+        if (bar && bar.contains(e.target)) { if (e.target.tagName === "INPUT") { e.preventDefault(); typed(); } return; }
+        if (e.target && /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(e.target.tagName)) return;
+        e.preventDefault();
+        finish();
       };
       function cleanup() {
         handler.destroy();
         document.removeEventListener("keydown", onKey, true);
         if (signal) signal.removeEventListener("abort", cancel);
+        const hadFocus = bar && bar.contains(document.activeElement);
+        if (bar) bar.remove();
         ds.entities.remove(preview);
         for (const d of dots) ds.entities.remove(d);
         view._picking = false;
         w.scene.requestRenderMode = keepRender;
         w.scene.requestRender();
+        const lost = hadFocus || document.activeElement === document.body || document.activeElement === w.scene.canvas;
+        if (lost && back && back.isConnected && !back.hidden && back !== document.body) setTimeout(() => { if (!back.hidden) back.focus(); }, 0);
+      }
+      if (bar) {
+        bar.querySelector("[data-place=add]").addEventListener("click", typed);
+        const done = bar.querySelector("[data-place=finish]");
+        if (done) done.addEventListener("click", finish);
       }
       handler.setInputAction(e => {
         const p = pickAt(view, e.position);
-        if (!p) return;
-        // A double click arrives as two clicks first: the second at the same place is not a new point.
-        if (points.length && Cs().Cartesian3.distance(points[points.length - 1], p) < 0.05) return;
-        points.push(p);
-        dots.push(ds.entities.add({ position: p, point: { pixelSize: 7, color: col, outlineColor: C.Color.WHITE, outlineWidth: 1, disableDepthTestDistance: Number.POSITIVE_INFINITY } }));
-        if (points.length >= max) finish();
+        if (p) add(p);
+        setTimeout(keep, 0);
       }, C.ScreenSpaceEventType.LEFT_CLICK);
       handler.setInputAction(e => { hover = pickAt(view, e.endPosition) || hover; }, C.ScreenSpaceEventType.MOUSE_MOVE);
       handler.setInputAction(() => {
-        if (points.length >= (kind === "area" ? 3 : kind === "line" ? 2 : 1)) finish();
+        if (points.length >= least) finish();
       }, C.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
       document.addEventListener("keydown", onKey, true);
       if (signal) signal.addEventListener("abort", cancel);
@@ -184,6 +240,17 @@
       return this._abort.signal;
     }
     stopPlacing() { if (this._abort) { this._abort.abort(); this._abort = null; } }
+    /** Where the bar for typing points goes while placing (under the tool's buttons), and who tells the reader. */
+    placeAt() {
+      let at = this.$("[data-place-at]");
+      if (!at) {
+        at = document.createElement("div");
+        at.dataset.placeAt = "";
+        const row = this.$(".row");
+        if (row) row.after(at); else this.box.append(at);
+      }
+      return { controls: at, say: text => this.say(text) };
+    }
     clear() { this.stopPlacing(); this.source.entities.removeAll(); this.view.engine.scene.requestRender(); }
     destroy() {
       this.clear();
@@ -211,10 +278,14 @@
       this.$("[data-result]").innerHTML = "";
       this.say("Click the first point, then the second.");
       let pts;
-      try { pts = await sketch(this.view, { kind: "line", max: 2, signal: this.placing(), source: this.source }); } catch { this.say("Cancelled."); return; }
+      try { pts = await sketch(this.view, { kind: "line", max: 2, signal: this.placing(), source: this.source, ...this.placeAt() }); } catch { this.say("Cancelled."); return; }
       const [a, b] = pts;
+      // The heights of both ends are read from the ground and what stands on it, not from where the click met a tile:
+      // on flat ground the two differ a little, and the difference was shown as a climb (ux round 92, 1).
+      const [ha, hb] = await heightsAt(this.view, [a, b].map(p => { const c = carto(p); return [deg(c.longitude), deg(c.latitude)]; }));
       const ca = carto(a), cb = carto(b);
-      const direct = C.Cartesian3.distance(a, b);
+      if (Math.abs(ca.height - ha) < 1 && Math.abs(cb.height - hb) < 1) { ca.height = ha; cb.height = hb; }
+      const direct = C.Cartesian3.distance(C.Cartesian3.fromRadians(ca.longitude, ca.latitude, ca.height), C.Cartesian3.fromRadians(cb.longitude, cb.latitude, cb.height));
       const horizontal = groundDistance(a, b);
       const vertical = cb.height - ca.height;
       const high = ca.height >= cb.height ? a : b;
@@ -224,8 +295,8 @@
       this.source.entities.add({ polyline: { positions: [high, corner, ca.height >= cb.height ? b : a], width: 1.5, material: new C.PolylineDashMaterialProperty({ color: C.Color.WHITE }) } });
       this.source.entities.add(label(C, length(direct), C.Cartesian3.midpoint(a, b, new C.Cartesian3())));
       this.$("[data-result]").innerHTML = `<dt>Direct</dt><dd>${esc(length(direct))}</dd><dt>Horizontal</dt><dd>${esc(length(horizontal))}</dd>
-        <dt>Vertical</dt><dd>${esc(length(Math.abs(vertical)))}${vertical ? (vertical > 0 ? " up" : " down") : ""}</dd>`;
-      this.say(`${length(direct)} measured.`);
+        <dt>Vertical</dt><dd>${esc(vertical > 0.05 ? T("{0} up", length(vertical)) : vertical < -0.05 ? T("{0} down", length(-vertical)) : length(0))}</dd>`;
+      this.say(`Measured: ${length(direct)}.`);
       this.view.engine.scene.requestRender();
     }
   }
@@ -235,7 +306,7 @@
     constructor(o) {
       super(o, "area");
       this.box.innerHTML = `<h3>Area</h3>
-        <p class="hint">Click the corners of an area; double-click or press Enter to finish. Its area is measured flat, as a plan shows it, and its perimeter along the ground.</p>
+        <p class="hint">Click the corners of an area, or type them, then press Finish. Its area is measured flat, as a plan shows it, and its perimeter along the ground.</p>
         <div class="row"><button type="button" class="primary" data-act="new">New measurement</button><button type="button" data-act="clear">Clear</button></div>
         <p class="said" data-says role="status" aria-live="polite"></p><dl data-result></dl>`;
       this.$("[data-act=new]").addEventListener("click", () => this.measure());
@@ -245,9 +316,9 @@
       const C = Cs();
       this.clear();
       this.$("[data-result]").innerHTML = "";
-      this.say("Click the corners; double-click to finish.");
+      this.say("Click the corners, or type them; then press Finish.");
       let pts;
-      try { pts = await sketch(this.view, { kind: "area", signal: this.placing(), source: this.source }); } catch { this.say("Cancelled."); return; }
+      try { pts = await sketch(this.view, { kind: "area", signal: this.placing(), source: this.source, ...this.placeAt() }); } catch { this.say("Cancelled."); return; }
       if (pts.length < 3) { this.say("An area needs three corners."); return; }
       const { points } = local(pts);
       const a = planarArea(points);
@@ -258,7 +329,7 @@
       this.source.entities.add({ polyline: { positions: [...pts, pts[0]], width: 2, material: blue, depthFailMaterial: new C.PolylineDashMaterialProperty({ color: blue }) } });
       this.source.entities.add(label(C, area(a), C.BoundingSphere.fromPoints(pts).center));
       this.$("[data-result]").innerHTML = `<dt>Area</dt><dd>${esc(area(a))}</dd><dt>Perimeter</dt><dd>${esc(length(perimeter))}</dd>`;
-      this.say(`${area(a)} measured.`);
+      this.say(`Measured: ${area(a)}.`);
       this.view.engine.scene.requestRender();
     }
   }
@@ -286,16 +357,18 @@
       this.$("[data-act=done]").hidden = false;
       this.say("Click where the observer stands.");
       let observer;
-      try { [observer] = await sketch(this.view, { kind: "point", max: 1, signal, source: this.source }); } catch { this.$("[data-act=done]").hidden = true; this.say("Cancelled."); return; }
-      const up = C.Ellipsoid.WGS84.geodeticSurfaceNormal(observer, new C.Cartesian3());
-      const eye = C.Cartesian3.add(observer, C.Cartesian3.multiplyByScalar(up, this.eye, new C.Cartesian3()), new C.Cartesian3());
+      try { [observer] = await sketch(this.view, { kind: "point", max: 1, signal, source: this.source, ...this.placeAt() }); } catch { this.$("[data-act=done]").hidden = true; this.say("Cancelled."); return; }
+      // Standing on the height read there, as the targets are judged against heights read (ux round 92, 1).
+      const co = carto(observer);
+      const [ho] = await heightsAt(this.view, [[deg(co.longitude), deg(co.latitude)]]);
+      const eye = C.Cartesian3.fromRadians(co.longitude, co.latitude, ho + this.eye);
       this.source.entities.add({ position: eye, point: { pixelSize: 9, color: C.Color.fromCssColorString("#0072b2"), outlineColor: C.Color.WHITE, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
       let seen = 0, hidden = 0;
       this.say("Click a target. Done when you have enough.");
       while (!signal.aborted) {
         let target;
-        try { [target] = await sketch(this.view, { kind: "point", max: 1, signal, source: this.source }); } catch { break; }
-        const blocked = this.blocker(eye, target);
+        try { [target] = await sketch(this.view, { kind: "point", max: 1, signal, source: this.source, ...this.placeAt() }); } catch { break; }
+        const blocked = await this.blocker(eye, target);
         const green = C.Color.fromCssColorString("#009e73"), red = C.Color.fromCssColorString("#d55e00");
         if (blocked) {
           this.source.entities.add({ polyline: { positions: [eye, blocked], width: 3, material: green } });
@@ -311,22 +384,40 @@
         this.view.engine.scene.requestRender();
       }
       this.$("[data-act=done]").hidden = true;
+      // Ended with Done: what was found is said, not the last instruction (ux round 92, 11).
+      this.say(T("Stopped: {0} seen, {1} hidden.", seen, hidden));
+      this.$("[data-act=new]").focus();
     }
-    /** The first thing between the eye and the target, or null when the target is seen. */
-    blocker(eye, target) {
+    /**
+     * The first thing between the eye and the target, or null when the target is seen: the line walked in 120 steps,
+     * each against the height of the ground and what stands on it there, read as volume and viewshed read heights. A
+     * ray picked against the drawn tiles met the flat ground before every target, whose tiles are drawn a little above
+     * or below the heights read (ux round 92, 1).
+     */
+    async blocker(eye, target) {
       const C = Cs();
-      const scene = this.view.engine.scene;
-      const full = C.Cartesian3.distance(eye, target);
-      const direction = C.Cartesian3.normalize(C.Cartesian3.subtract(target, eye, new C.Cartesian3()), new C.Cartesian3());
-      const ray = new C.Ray(eye, direction);
-      const hits = [];
-      try { const h = scene.pickFromRay(ray, [this.source.entities]); if (h && h.position) hits.push(h.position); } catch { /* picking from a ray is not supported here */ }
-      const ground = scene.globe.pick(ray, scene);
-      if (ground) hits.push(ground);
-      let nearest = null, best = Infinity;
-      for (const p of hits) { const d = C.Cartesian3.distance(eye, p); if (d < best) { best = d; nearest = p; } }
-      // The target itself is where the ray ends: anything within a metre of it is the target, not in front of it.
-      return nearest && best < full - 1 ? nearest : null;
+      const ce = carto(eye), ct = carto(target);
+      const [ht] = await heightsAt(this.view, [[deg(ct.longitude), deg(ct.latitude)]]);
+      const end = C.Cartesian3.fromRadians(ct.longitude, ct.latitude, ht);
+      const steps = 120, geo = new C.EllipsoidGeodesic(ce, ct), along = [];
+      for (let i = 1; i < steps; i++) {
+        const f = i / steps;
+        const c = geo.interpolateUsingFraction(f);
+        along.push({ f, lon: deg(c.longitude), lat: deg(c.latitude) });
+      }
+      const ground = await heightsAt(this.view, along.map(a => [a.lon, a.lat]));
+      const he = ce.height, full = C.Cartesian3.distance(eye, end);
+      for (let i = 0; i < along.length; i++) {
+        const { f, lon, lat } = along[i];
+        // The line's height there, over the curve of the ellipsoid, which the straight line between two heights
+        // leaves out: at 4 km it is a metre.
+        const d = full * f, drop = (d * (full - d)) / (2 * 6371008.8);
+        const line = he + (ht - he) * f - drop;
+        // Within a metre of the target is the target, not in front of it.
+        if (full - d < 1) break;
+        if (ground[i] > line + 0.25) return C.Cartesian3.fromDegrees(lon, lat, ground[i]);
+      }
+      return null;
     }
   }
 
@@ -401,7 +492,7 @@
     async place() {
       this.say("Click where the cut goes.");
       let p;
-      try { [p] = await sketch(this.view, { kind: "point", max: 1, signal: this.placing(), source: this.source }); } catch { this.say("Cancelled."); return; }
+      try { [p] = await sketch(this.view, { kind: "point", max: 1, signal: this.placing(), source: this.source, ...this.placeAt() }); } catch { this.say("Cancelled."); return; }
       const c = carto(p);
       const heading = this.view.camera ? this.view.camera.heading : 0;
       this.analysis.set({ type: "plane", position: { x: deg(c.longitude), y: deg(c.latitude), z: c.height, spatialReference: { wkid: 4326 } }, heading, tilt: 90 }, false);
@@ -437,7 +528,7 @@
         <label class="field" for="dlTime">Time of day <span data-time>${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}</span></label>
         <input type="range" id="dlTime" min="0" max="1439" step="5" value="${minutes}">
         <div class="row"><button type="button" data-act="play">Play the day</button></div>
-        <label class="check"><input type="checkbox" id="dlShadows" ${this.env.lighting.directShadowsEnabled || this.shadowsOnly ? "checked" : ""}> Shadows</label>
+        <label class="check"${this.shadowsOnly ? " hidden" : ""}><input type="checkbox" id="dlShadows" ${this.env.lighting.directShadowsEnabled || this.shadowsOnly ? "checked" : ""}> Shadows</label>
         <p class="said" data-says role="status" aria-live="polite"></p>`;
       if (this.shadowsOnly && !this.env.lighting.directShadowsEnabled) { this.env.lighting.directShadowsEnabled = true; this.env.apply(); }
       const apply = () => this.apply();
@@ -501,7 +592,9 @@
       if (typeChanged) this.draw();
       else if (key) this.env.weather[key] = Number(this.$("#wxAmount").value) / 100;
       this.env.apply();
-      this.say(`The weather is ${type}.`);
+      // Said as the choice is labelled, which the page translates, not as the value kept (ux round 92, 5).
+      const named = { sunny: "Sunny", cloudy: "Cloudy", rainy: "Rainy", snowy: "Snowy", foggy: "Foggy" }[type] || type;
+      this.say(T("Weather: {0}.", T(named)));
     }
   }
 
@@ -512,7 +605,7 @@
     constructor(o) {
       super(o, "profile");
       this.box.innerHTML = `<h3>Elevation profile</h3>
-        <p class="hint">Click points along a line; double-click or press Enter to finish. The heights along it are drawn below: the ground, and buildings and meshes where they stand on it.</p>
+        <p class="hint">Click points along a line, or type them, then press Finish. The heights along it are drawn below: the ground, and buildings and meshes where they stand on it.</p>
         <div class="row"><button type="button" class="primary" data-act="new">New profile</button><button type="button" data-act="clear">Clear</button></div>
         <p class="said" data-says role="status" aria-live="polite"></p><div data-chart></div><dl data-result></dl>`;
       this.$("[data-act=new]").addEventListener("click", () => this.run());
@@ -523,9 +616,9 @@
       this.clear();
       this.$("[data-chart]").innerHTML = "";
       this.$("[data-result]").innerHTML = "";
-      this.say("Click points along the line; double-click to finish.");
+      this.say("Click points along the line, or type them; then press Finish.");
       let pts;
-      try { pts = await sketch(this.view, { kind: "line", signal: this.placing(), source: this.source }); } catch { this.say("Cancelled."); return; }
+      try { pts = await sketch(this.view, { kind: "line", signal: this.placing(), source: this.source, ...this.placeAt() }); } catch { this.say("Cancelled."); return; }
       this.say("Reading the heights…");
       // Points along the line, evenly by distance: 200 in all.
       const legs = [];
@@ -556,19 +649,20 @@
     chart(dist, ground, drawn) {
       const w = 300, h = 140, pad = 44;
       // A flat line is drawn halfway up with an axis of ten metres around it, not on the baseline under its own labels.
-      let lo = Math.min(...ground, ...drawn), hi = Math.max(...ground, ...drawn);
+      const low = Math.min(...ground, ...drawn), high = Math.max(...ground, ...drawn);
+      let lo = low, hi = high;
       if (hi - lo < 10) { const mid = (hi + lo) / 2; lo = mid - 5; hi = mid + 5; }
       const span = hi - lo;
       const x = d => pad + ((w - pad - 6) * d) / (dist[dist.length - 1] || 1);
       const y = v => h - 18 - ((h - 30) * (v - lo)) / span;
       const line = vals => vals.map((v, i) => `${i ? "L" : "M"}${x(dist[i]).toFixed(1)},${y(v).toFixed(1)}`).join("");
       const differs = drawn.some((v, i) => v - ground[i] > 0.5);
-      this.$("[data-chart]").innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Elevation profile: from ${esc(length(lo))} to ${esc(length(hi))} over ${esc(length(dist[dist.length - 1]))}">
+      this.$("[data-chart]").innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Elevation profile: from ${esc(length(low))} to ${esc(length(high))} over ${esc(length(dist[dist.length - 1]))}">
         <path d="${line(ground)} L${x(dist[dist.length - 1])},${h - 18} L${pad},${h - 18} Z" fill="rgba(58,123,213,.18)" stroke="none"/>
         <path d="${line(ground)}" fill="none" stroke="#3a7bd5" stroke-width="2"/>
         ${differs ? `<path d="${line(drawn)}" fill="none" stroke="#d55e00" stroke-width="1.5" stroke-dasharray="4 3"/>` : ""}
-        <text x="2" y="${y(hi) + 4}" font-size="10" fill="currentColor">${esc(num(hi, 0))} m</text>
-        <text x="2" y="${y(lo)}" font-size="10" fill="currentColor">${esc(num(lo, 0))} m</text>
+        <text x="2" y="${y(hi) + 4}" font-size="10" fill="currentColor">${esc(T("{0} m", num(hi, 0)))}</text>
+        <text x="2" y="${y(lo)}" font-size="10" fill="currentColor">${esc(T("{0} m", num(lo, 0)))}</text>
         <text x="${pad}" y="${h - 4}" font-size="10" fill="currentColor">0</text>
         <text x="${w - 6}" y="${h - 4}" font-size="10" fill="currentColor" text-anchor="end">${esc(length(dist[dist.length - 1]))}</text></svg>
         ${differs ? `<p class="hint"><span style="color:#3a7bd5">━</span> Ground &nbsp; <span style="color:#d55e00">┅</span> Buildings and meshes</p>` : ""}`;
@@ -868,10 +962,10 @@
       const layer = this.layer();
       const kind = layer.geometryType === "point" ? "point" : layer.geometryType === "polyline" ? "polyline" : "polygon";
       this.closeForm();
-      this.say(kind === "point" ? "Click where the feature goes." : "Click its points; double-click to finish.");
+      this.say(kind === "point" ? "Click where the feature goes." : "Click its points, or type them; then press Finish.");
       let pts;
       try {
-        pts = await sketch(this.view, { kind: kind === "point" ? "point" : kind === "polyline" ? "line" : "area", max: kind === "point" ? 1 : Infinity, signal: this.placing(), source: this.source });
+        pts = await sketch(this.view, { kind: kind === "point" ? "point" : kind === "polyline" ? "line" : "area", max: kind === "point" ? 1 : Infinity, signal: this.placing(), source: this.source, ...this.placeAt() });
       } catch { this.say("Cancelled."); return; }
       this.editing = { layer, adding: true, geometry: geometryOf(pts, kind, !!layer.hasZ), attributes: {} };
       this.openForm();
@@ -995,15 +1089,14 @@
   class VolumeAnalysis extends Analysis {
     constructor(o) { super(o, "volume"); this.geometry = null; }
     get count() { return this.geometry ? 1 : 0; }
-    async place({ signal } = {}) {
+    async place({ signal, controls = null, say = null } = {}) {
       const C = Cs();
       const ds = this.ensure();
       ds.entities.removeAll();
-      const pts = await sketch(this.view, { kind: "area", signal, source: ds });
+      const pts = await sketch(this.view, { kind: "area", signal, source: ds, controls, say });
       if (pts.length < 3) throw new Error("an area needs three corners");
       this.geometry = pts;
       const { frame, points } = local(pts);
-      const ref = pts.reduce((s, p) => s + carto(p).height, 0) / pts.length;
       const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
       const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
       const step = Math.max(0.5, Math.sqrt(((maxX - minX) * (maxY - minY)) / 2500));
@@ -1011,7 +1104,12 @@
       for (let x = minX + step / 2; x < maxX; x += step) for (let y = minY + step / 2; y < maxY; y += step) if (inside(x, y, points)) cells.push([x, y]);
       const lonLats = cells.map(([x, y]) => { const c = carto(C.Matrix4.multiplyByPoint(frame, new C.Cartesian3(x, y, 0), new C.Cartesian3())); return [deg(c.longitude), deg(c.latitude)]; });
       try {
-        const heights = await heightsAt(this.view, lonLats);
+        // The corners are sampled with the cells, in one call: a corner's clicked height is where the click met the
+        // drawn tile, which is not the height the samples read, and on flat ground every cell was cut (ux round 92, 1).
+        const corners = pts.map(p => { const c = carto(p); return [deg(c.longitude), deg(c.latitude)]; });
+        const all = await heightsAt(this.view, [...corners, ...lonLats]);
+        const ref = all.slice(0, corners.length).reduce((a, b) => a + b, 0) / corners.length;
+        const heights = all.slice(corners.length);
         let cut = 0, fill = 0;
         const cellArea = step * step;
         for (const h of heights) { if (h > ref) cut += (h - ref) * cellArea; else fill += (ref - h) * cellArea; }
@@ -1037,11 +1135,11 @@
   class ViewshedAnalysis extends Analysis {
     constructor(o) { super(o, "viewshed"); this.viewsheds = []; }
     get count() { return this.viewsheds.length; }
-    async place({ signal } = {}) {
+    async place({ signal, controls = null, say = null } = {}) {
       const ds = this.ensure();
       while (!(signal && signal.aborted)) {
         let pts;
-        try { pts = await sketch(this.view, { kind: "line", max: 2, signal, source: ds }); } catch (e) { if (this.viewsheds.length) return; throw e; }
+        try { pts = await sketch(this.view, { kind: "line", max: 2, signal, source: ds, controls, say }); } catch (e) { if (this.viewsheds.length) return; throw e; }
         await this.compute(pts[0], pts[1]);
       }
     }
@@ -1102,12 +1200,12 @@
   class DimensionAnalysis extends Analysis {
     constructor(o) { super(o, "dimension"); this.dimensions = []; }
     get count() { return this.dimensions.length; }
-    async place({ signal } = {}) {
+    async place({ signal, controls = null, say = null } = {}) {
       const C = Cs();
       const ds = this.ensure();
       while (!(signal && signal.aborted)) {
         let pts;
-        try { pts = await sketch(this.view, { kind: "line", max: 2, signal, source: ds }); } catch (e) { if (this.dimensions.length) return; throw e; }
+        try { pts = await sketch(this.view, { kind: "line", max: 2, signal, source: ds, controls, say }); } catch (e) { if (this.dimensions.length) return; throw e; }
         this._measure(pts[0], pts[1]);
       }
     }
