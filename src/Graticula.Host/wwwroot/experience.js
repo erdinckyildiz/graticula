@@ -1303,10 +1303,10 @@
   // --------------------------------------------------------------------------------------------- web scenes
 
   /**
-   * A map widget showing a web scene (ADR-361 §5.35 step 83). Drawn by the ArcGIS Maps SDK, as the scene viewer draws one
-   * (ADR-253, ADR-269), from the scene's item on this server's portal: the dashboard runtime's maps are OpenLayers and
-   * flat. The SDK is fetched the first time a scene is on the page, from the address the server gives (`surface.js`), so
-   * an experience without one fetches nothing more. `scenes` holds each scene's view, or null when it could not be drawn.
+   * A map widget showing a web scene (ADR-361 §5.35 step 83). Drawn on CesiumJS by graticula-scene.js, as the scene
+   * viewer draws one (ADR-366, ADR-269), from the scene's item on this server's portal: the dashboard runtime's maps are
+   * OpenLayers and flat. The scene library is fetched from this server the first time a scene is on the page, so an
+   * experience without one fetches nothing more. `scenes` holds each scene's view, or null when it could not be drawn.
    */
   const scenes = new Map();
   const sceneTops = new Map(); // map widget id → the second view a Swipe draws over its scene (step 89)
@@ -1331,56 +1331,45 @@
     const rotation = ((-view.getRotation() * 180 / Math.PI) % 360 + 360) % 360;
     return { extent: { xmin, ymin, xmax, ymax, spatialReference: wkid === 102100 ? { wkid: 102100, latestWkid: 3857 } : { wkid } }, rotation, viewType: "2d" };
   }
-  let sceneSdk = null;
-  const sceneRequire = names => new Promise((resolve, reject) => require(names, (...loaded) => resolve(loaded), reject));
-  function sceneScript(src, module = false) {
+  /**
+   * The scene library (ADR-366): graticula-scene.js draws a scene on CesiumJS, from this server alone, with Scene
+   * Viewer's tools (graticula-scene-tools.js) and the widgets put beside a scene (graticula-scene-widgets.js). Until
+   * ADR-366 this was the ArcGIS Maps SDK, whose terms do not allow it in Graticula's pages; the code below still asks
+   * for its parts by the names the SDK's modules had, which `sceneRequire` answers from `Graticula.scene.modules`.
+   */
+  let sceneKit = null;
+  function sceneScript(src) {
     return new Promise((resolve, reject) => {
       const el = document.createElement("script");
-      if (module) el.type = "module";
       el.src = src;
       el.onload = () => resolve();
-      el.onerror = () => reject(new Error(t("The map SDK could not be fetched from {0}.", src)));
+      el.onerror = () => reject(new Error(t("{0} could not be loaded from this server.", src)));
       document.head.append(el);
     });
   }
-  function loadSceneSdk() {
-    if (!sceneSdk) sceneSdk = (async () => {
-      if (!window.GRATICULA_MAP_SDK) await sceneScript("surface.js");
-      const url = window.GRATICULA_MAP_SDK;
-      if (!url) throw new Error(t("The server named no map SDK for this page."));
-      const dark = document.documentElement.dataset.theme === "dark";
-      const css = document.createElement("link");
-      css.rel = "stylesheet";
-      css.href = `${url}esri/themes/${dark ? "dark" : "light"}/main.css`;
-      document.head.append(css);
-      // The SDK's widgets are Calcite components, which read their mode from an ancestor's class (scene.js).
-      document.body.classList.toggle("calcite-mode-dark", dark);
-      document.body.classList.toggle("calcite-mode-light", !dark);
-      // ADR-281: 5.x is a module (core.js) that still answers `require`; 4.x is its classic script.
-      const modular = !/\/4\.\d+\/$/.test(url);
-      await sceneScript(modular ? url + "core.js" : url, modular);
-      const [esriConfig, WebTileLayer] = await sceneRequire(["esri/config", "esri/layers/WebTileLayer"]);
-      esriConfig.request.useIdentity = false;
-      esriConfig.portalUrl = `${location.origin}/studio`;
-      // OpenStreetMap from its one address wherever the SDK made the layer itself — a scene's basemap read after the
-      // replacements below, a second scene behind a swipe — since a., b. and c.tile are not in the page's policy and
-      // every tile was refused (ux round 89, A1).
-      esriConfig.request.interceptors.push({ urls: /^https:\/\/[abc]\.tile\.openstreetmap\.org\//, before: params => {
-        params.url = params.url.replace(/^https:\/\/[abc]\.tile\.openstreetmap\.org\//, "https://tile.openstreetmap.org/");
-      } });
+  function loadSceneKit() {
+    if (!sceneKit) sceneKit = (async () => {
+      const has = () => window.Graticula && window.Graticula.scene;
+      if (!has() || !window.Graticula.scene.SceneView) await sceneScript("graticula-scene.js");
+      if (!Object.keys(window.Graticula.scene.tools || {}).length) await sceneScript("graticula-scene-tools.js");
+      if (!window.Graticula.scene.modules) await sceneScript("graticula-scene-widgets.js");
+      const S = window.Graticula.scene;
+      await S.load();
       // A read carries the session cookie; this tab's token is added for this server only, as scene.js adds it.
-      esriConfig.request.interceptors.push({ urls: location.origin, before: params => {
-        let own = false;
-        try { own = new URL(params.url, location.href).origin === location.origin; } catch { /* not an address */ }
-        if (token && own) params.requestOptions.headers = { ...(params.requestOptions.headers || {}), Authorization: "Bearer " + token };
-      } });
-      return { WebTileLayer };
-    })();
-    return sceneSdk;
+      S.setToken(() => token);
+      return { WebTileLayer: S.modules["layers/WebTileLayer"] };
+    })().catch(e => { sceneKit = null; throw e; });
+    return sceneKit;
   }
+  /** The scene library's parts, by the names the SDK's modules had (ADR-366). */
+  const sceneRequire = async names => {
+    await loadSceneKit();
+    const modules = window.Graticula.scene.modules;
+    return names.map(n => { if (!(n in modules)) throw new Error(t("{0} is not in this version of the scene library.", n)); return modules[n]; });
+  };
 
   /**
-   * A widget following a map that shows a web scene (step 83): the SDK's own Legend, Layer List, Basemap Gallery and
+   * A widget following a map that shows a web scene (step 83): the scene library's Legend, Layer List, Basemap Gallery and
    * Search on the scene's view, as Portal's widgets are on one; Bookmark lists the scene's slides, which are its
    * bookmarks; Measurement measures in 3D, a distance or an area. Coordinates is drawn by drawCoordinates.
    */
@@ -1407,7 +1396,7 @@
       }
       if (p.kind === "coordinates") { sceneCoordinates(view, own, state.model.widgets[id]); return; }
       if (p.kind === "measure") {
-        const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
+        const [Measurement] = await sceneRequire(["widgets/Measurement"]);
         own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="" >${h(t("Clear"))}</button></div><p class="xbHint xbSceneMeasureHow">${h(t("Click on the scene to place the points."))}</p><div></div>`;
         const tool = new Measurement({ view, container: own.lastElementChild });
         for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
@@ -1415,9 +1404,8 @@
           const on = !!b.dataset.tool && b.getAttribute("aria-pressed") !== "true";
           if (on) tool.activeTool = b.dataset.tool; else tool.clear();
           for (const o of own.querySelectorAll("[aria-pressed]")) o.setAttribute("aria-pressed", String(on && o === b));
-          // The SDK takes the focus into the scene; it is given back, so a keyboard reader keeps their place (A-2).
-          // It takes it late, once its own panel has drawn, so for a few seconds any focus that lands in the panel or the
-          // scene is sent back to the button.
+          // Focus that the tool's panel or the scene takes is given back, so a keyboard reader keeps their place (A-2):
+          // for a few seconds, once, any focus that lands in the panel or the scene is sent back to the button.
           // Once only: a reader who tabs on into the panel is not sent back (ux round 87).
           const back = e => { if (own.lastElementChild.contains(e.target) || view.container.contains(e.target)) { document.removeEventListener("focusin", back); b.focus(); } };
           document.addEventListener("focusin", back);
@@ -1426,7 +1414,7 @@
         });
         return;
       }
-      const module = { legend: "esri/widgets/Legend", layers: "esri/widgets/LayerList", basemap: "esri/widgets/BasemapGallery", search: "esri/widgets/Search" }[p.kind];
+      const module = { legend: "widgets/Legend", layers: "widgets/LayerList", basemap: "widgets/BasemapGallery", search: "widgets/Search" }[p.kind];
       if (!module) { note(t("This widget is not drawn beside a 3D scene yet.")); return; }
       if (p.kind === "basemap") { await sceneGallery(view, own); return; }
       const [Widget] = await sceneRequire([module]);
@@ -1435,17 +1423,17 @@
   }
 
   /**
-   * The SDK's Basemap Gallery on a scene with this portal's basemaps — its gallery group's, as the 2D gallery and
-   * scene.js read it, then OpenStreetMap, then the scene's own — not the SDK's default source, which asks for Esri's
+   * The scene library's Basemap Gallery on a scene with this portal's basemaps — its gallery group's, as the 2D gallery and
+   * scene.js read it, then OpenStreetMap, then the scene's own — not a default source, as the SDK's was, which asked for Esri's
    * group and found nothing here: "No basemaps available" (ux round 89, B7).
    */
   async function sceneGallery(view, holder) {
-    const [BasemapGallery, Basemap] = await sceneRequire(["esri/widgets/BasemapGallery", "esri/Basemap"]);
+    const [BasemapGallery, Basemap] = await sceneRequire(["widgets/BasemapGallery", "Basemap"]);
     const listed = [];
     try { for (const e of (typeof Dash.loadGallery === "function" ? await Dash.loadGallery() : [])) listed.push(Basemap.fromJSON({ ...e.baseMap, title: e.title })); }
     catch { /* the portal's gallery could not be read: OpenStreetMap and the scene's own stay */ }
     const draws = b => JSON.stringify(b.baseLayers.toArray().map(l => l.url || l.urlTemplate || l.styleUrl || l.type));
-    const { WebTileLayer } = await loadSceneSdk();
+    const { WebTileLayer } = await loadSceneKit();
     const osm = new Basemap({ title: "OpenStreetMap", baseLayers: [new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
       title: "OpenStreetMap", copyright: tw("Map data © OpenStreetMap contributors") })] });
     if (!listed.some(b => draws(b) === draws(osm))) listed.push(osm);
@@ -1593,7 +1581,7 @@
    * `rotation` are left to a web map, as Portal's are.
    */
   async function sceneStart(id, c, view) {
-    const [Viewpoint, Extent] = await sceneRequire(["esri/Viewpoint", "esri/geometry/Extent"]);
+    const [Viewpoint, Extent] = await sceneRequire(["Viewpoint", "geometry/Extent"]);
     const set = async target => { try { await view.goTo(target, { animate: false }); } catch { /* a place the scene cannot show is left */ } };
     const ims = c.isUseCustomMapState ? c.initialMapState : null;
     if (ims && ims.viewPoint && typeof ims.viewPoint === "object") await set(Viewpoint.fromJSON(ims.viewPoint));
@@ -1666,6 +1654,8 @@
         at = i; walking = true;
         view.animate({ ...seen[i], duration: calm }, () => { walking = false; });
         mark();
+        // A button the step turned off would drop the focus to the page: it is given to the other one.
+        if (document.activeElement && document.activeElement.disabled) (step < 0 ? next : prev).focus();
         says.textContent = t("View {0} of {1}.", i + 1, seen.length);
       };
       map.on("moveend", () => {
@@ -1718,14 +1708,14 @@
    * The Map widget's own tools on a web scene (step 91), as Portal's on a scene: zoom, the pan and rotate toggle
    * (Navigation) and the compass where the widget turns them on; Home, My location and Fullscreen; Search, Layers,
    * Basemap, Measure, Select and an overview map, each behind a button that opens it; Previous and Next view; and a
-   * scale bar, measured on the ground at the middle of the view, which the SDK's own does not do on a scene.
+   * scale bar, measured on the ground at the middle of the view, which ArcGIS's own does not do on a scene.
    */
   async function sceneOwnTools(id, c, view, frame) {
     const tools = c.toolConfig;
     if (!tools || typeof tools !== "object") return;
-    // Taken away one by one: SDK 5.2 fails when the list of components is set over again.
+    // The view's named controls the widget turns off are taken away.
     for (const [name, on] of [["zoom", tools.canZoom !== false], ["navigation-toggle", !!tools.canNavigation], ["compass", !!tools.canCompass]]) if (!on) view.ui.remove(name);
-    const [Home, Locate, Fullscreen, Expand] = await sceneRequire(["esri/widgets/Home", "esri/widgets/Locate", "esri/widgets/Fullscreen", "esri/widgets/Expand"]);
+    const [Home, Locate, Fullscreen, Expand] = await sceneRequire(["widgets/Home", "widgets/Locate", "widgets/Fullscreen", "widgets/Expand"]);
     if (tools.canHome) view.ui.add(new Home({ view, container: document.createElement("div") }), "top-left");
     if (tools.canLocate && navigator.geolocation) view.ui.add(new Locate({ view, container: document.createElement("div") }), "top-left");
     if (tools.canFullScreen && document.fullscreenEnabled) view.ui.add(new Fullscreen({ view, element: frame, container: document.createElement("div") }), "top-right");
@@ -1739,13 +1729,13 @@
       return ex;
     };
     const sdk = async (module, holder) => {
-      if (module === "esri/widgets/BasemapGallery") { await sceneGallery(view, holder); return; }
+      if (module === "widgets/BasemapGallery") { await sceneGallery(view, holder); return; }
       const [Widget] = await sceneRequire([module]); new Widget({ view, container: holder });
     };
-    if (tools.canSearch) await expand("search", t("Search"), "search", h2 => sdk("esri/widgets/Search", h2));
-    if (tools.canLayers || tools.canMapLayers) await expand("layers", t("Layers"), "layers", h2 => sdk("esri/widgets/LayerList", h2));
-    if (tools.canBaseMap) await expand("basemap", t("Basemap"), "basemap", h2 => sdk("esri/widgets/BasemapGallery", h2));
-    if (tools.canLegend) await expand("legend", t("Legend"), "legend", h2 => sdk("esri/widgets/Legend", h2));
+    if (tools.canSearch) await expand("search", t("Search"), "search", h2 => sdk("widgets/Search", h2));
+    if (tools.canLayers || tools.canMapLayers) await expand("layers", t("Layers"), "layers", h2 => sdk("widgets/LayerList", h2));
+    if (tools.canBaseMap) await expand("basemap", t("Basemap"), "basemap", h2 => sdk("widgets/BasemapGallery", h2));
+    if (tools.canLegend) await expand("legend", t("Legend"), "legend", h2 => sdk("widgets/Legend", h2));
     if (tools.canMeasure) await expand("measure", t("Measure"), "measure", h2 => sceneMeasure(view, h2));
     if (tools.canSelect) await expand("select", t("Select"), "cursor-marquee", h2 => sceneSelect(view, h2));
     if (tools.canOverviewMap) await expand("overview", t("Overview map"), "zoom-to-object", h2 => sceneOverview(view, h2));
@@ -1755,7 +1745,7 @@
 
   /** Distance and area in 3D, behind its buttons (the Measurement widget's panel, as on a scene's Measurement). */
   async function sceneMeasure(view, own) {
-    const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
+    const [Measurement] = await sceneRequire(["widgets/Measurement"]);
     own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="">${h(t("Clear"))}</button></div><p class="xbHint">${h(t("Click on the scene to place the points."))}</p><div></div>`;
     const tool = new Measurement({ view, container: own.lastElementChild });
     for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
@@ -1771,7 +1761,7 @@
    * service; they are highlighted, and how many is said.
    */
   async function sceneSelect(view, own, opts = {}) {
-    const [SketchViewModel, GraphicsLayer] = await sceneRequire(["esri/widgets/Sketch/SketchViewModel", "esri/layers/GraphicsLayer"]);
+    const [SketchViewModel, GraphicsLayer] = await sceneRequire(["widgets/Sketch/SketchViewModel", "layers/GraphicsLayer"]);
     const shapes = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
     view.map.add(shapes);
     const sk = new SketchViewModel({ view, layer: shapes, defaultCreateOptions: { mode: "click" } });
@@ -1822,31 +1812,46 @@
     });
   }
 
-  /** An overview of a scene: a small 2D map of its basemap with the ground the scene shows drawn on it. */
+  /**
+   * An overview of a scene: a small 2D map with the ground the scene shows outlined on it, drawn by OpenLayers as the
+   * page's 2D maps are, on OpenStreetMap as the 2D Map widget's overview is (ADR-366).
+   */
   async function sceneOverview(view, own) {
-    const [Map, MapView, Graphic] = await sceneRequire(["esri/Map", "esri/views/MapView", "esri/Graphic"]);
-    own.innerHTML = `<div class="xbSceneOverview" role="img" aria-label="${h(t("Overview map"))}"></div>`;
-    const ov = new MapView({ container: own.firstElementChild, map: new Map({ basemap: view.map.basemap ? view.map.basemap.clone() : undefined }), constraints: { rotationEnabled: false }, ui: { components: [] } });
-    ov.when(() => {
-      const box = new Graphic({ symbol: { type: "simple-fill", color: [0, 0, 0, 0.1], outline: { color: [200, 30, 30, 1], width: 2 } } });
-      ov.graphics.add(box);
-      const follow = () => { if (!view.extent) return; box.geometry = view.extent; ov.goTo({ center: view.extent.center, scale: view.scale * 8 }, { animate: false }).catch(() => {}); };
-      view.watch("stationary", still => { if (still) follow(); });
-      follow();
-    });
+    own.innerHTML = `<div class="xbSceneOverview" role="img" aria-label="${h(t("Overview map"))}"></div><p class="xbSceneOverviewBy" style="margin:4px 0 0;font-size:11px">${h(tw("Map data © OpenStreetMap contributors"))}</p>`;
+    const box = new ol.Feature();
+    const ov = new ol.Map({ target: own.firstElementChild, controls: [], interactions: [],
+      layers: [new ol.layer.Tile({ source: new ol.source.XYZ({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", maxZoom: 19 }) }),
+        new ol.layer.Vector({ source: new ol.source.Vector({ features: [box] }), style: new ol.style.Style({
+          fill: new ol.style.Fill({ color: "rgba(0,0,0,0.1)" }), stroke: new ol.style.Stroke({ color: "rgb(200,30,30)", width: 2 }) }) })],
+      view: new ol.View({ center: [0, 0], zoom: 1 }) });
+    const follow = () => {
+      const e = view.extent;
+      if (!e) return;
+      const area = ol.proj.transformExtent([e.xmin, e.ymin, e.xmax, e.ymax], "EPSG:4326", "EPSG:3857");
+      box.setGeometry(ol.geom.Polygon.fromExtent(area));
+      ov.updateSize();
+      // Eight times the ground the scene shows, as ArcGIS's overview keeps it.
+      ov.getView().fit(ol.extent.buffer(area, Math.max(ol.extent.getWidth(area), ol.extent.getHeight(area)) * 3.5), { size: ov.getSize() || [200, 150] });
+    };
+    view.watch("stationary", still => { if (still) follow(); });
+    requestAnimationFrame(follow);
   }
 
   /** Previous and next view of a scene: each camera it settles at, as the 2D map keeps its views. */
   function sceneExtentNav(view) {
     const holder = document.createElement("div");
-    holder.className = "xbSceneNav esri-widget";
+    holder.className = "xbSceneNav gjsWBar";
     holder.setAttribute("role", "group");
     holder.setAttribute("aria-label", t("Views"));
-    holder.innerHTML = `<button type="button" class="esri-widget--button" data-step="-1" aria-label="${h(t("Previous view"))}" title="${h(t("Previous view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="esri-widget--button" data-step="1" aria-label="${h(t("Next view"))}" title="${h(t("Next view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>`;
+    holder.innerHTML = `<button type="button" class="gjsWBtn" data-step="-1" aria-label="${h(t("Previous view"))}" title="${h(t("Previous view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="gjsWBtn" data-step="1" aria-label="${h(t("Next view"))}" title="${h(t("Next view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>`;
     view.ui.add(holder, "top-left");
     const seen = [view.camera.clone()];
     let at = 0, walking = false;
     const [prev, next] = holder.querySelectorAll("button");
+    const told = document.createElement("p");
+    told.className = "xbSr";
+    told.setAttribute("role", "status");
+    holder.append(told);
     const mark = () => { prev.disabled = at <= 0; next.disabled = at >= seen.length - 1; };
     view.watch("stationary", still => {
       if (!still || walking) return;
@@ -1860,6 +1865,9 @@
       const i = at + Number(b.dataset.step);
       if (i < 0 || i >= seen.length) return;
       at = i; walking = true; mark();
+      // A button the step turned off would drop the focus to the page: it is given to the other one.
+      if (b.disabled) (b === prev ? next : prev).focus();
+      told.textContent = t("View {0} of {1}.", i + 1, seen.length);
       view.goTo(seen[i], { animate: !calmReader() }).catch(() => {}).finally(() => { walking = false; });
     });
     mark();
@@ -1868,7 +1876,7 @@
   /** A scale bar on a scene: the ground's metres across a hundred pixels at the middle of the view, once it settles. */
   function sceneScaleBar(view) {
     const bar = document.createElement("div");
-    bar.className = "xbSceneScale esri-widget";
+    bar.className = "xbSceneScale gjsWBar";
     bar.innerHTML = `<span class="xbSceneScaleLine"></span><span class="xbSceneScaleText"></span>`;
     view.ui.add(bar, "bottom-left");
     const line = bar.firstElementChild, text = bar.lastElementChild;
@@ -1894,8 +1902,8 @@
   const firstMapOf = w => (Array.isArray(w && w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
 
   /**
-   * A widget that works on the map's features, drawn on a scene (step 93): Portal's widgets on a scene are the SDK's,
-   * and these are too — Select, Draw, My Location, Coordinate Conversion and Edit. Print is said not to print a
+   * A widget that works on the map's features, drawn on a scene (step 93): Portal's widgets work on a scene,
+   * and these do too — Select, Draw, My Location, Coordinate Conversion and Edit. Print is said not to print a
    * scene, as Portal's Print needs a map widget with 2D data.
    */
   function sceneWidget(kind, w, frame) {
@@ -1922,7 +1930,7 @@
         return;
       }
       if (kind === "draw") {
-        const [Sketch, GraphicsLayer] = await sceneRequire(["esri/widgets/Sketch", "esri/layers/GraphicsLayer"]);
+        const [Sketch, GraphicsLayer] = await sceneRequire(["widgets/Sketch", "layers/GraphicsLayer"]);
         let layer = view.map.layers.find(l => l.id === `xbDraw-${w.id}`);
         if (!layer) {
           layer = new GraphicsLayer({ id: `xbDraw-${w.id}`, title: D.stripTags(w.label || "") || t("Drawings"), elevationInfo: { mode: "on-the-ground" } });
@@ -1934,18 +1942,18 @@
       if (kind === "my-location") {
         const o = X.myLocationOptions ? X.myLocationOptions(w) : {};
         if (!navigator.geolocation) { note(t("This browser cannot tell where you are.")); return; }
-        const [Widget] = await sceneRequire([o && o.follow ? "esri/widgets/Track" : "esri/widgets/Locate"]);
+        const [Widget] = await sceneRequire([o && o.follow ? "widgets/Track" : "widgets/Locate"]);
         new Widget({ view, container: own });
         own.insertAdjacentHTML("beforeend", `<p class="xbHint">${h(o && o.follow ? t("Press the button to follow where you are; press it again to stop.") : t("Press the button to go to where you are."))}</p>`);
         return;
       }
       if (kind === "coordinate-conversion") {
-        const [CoordinateConversion] = await sceneRequire(["esri/widgets/CoordinateConversion"]);
+        const [CoordinateConversion] = await sceneRequire(["widgets/CoordinateConversion"]);
         new CoordinateConversion({ view, container: own });
         return;
       }
       if (kind === "edit") {
-        const [Editor] = await sceneRequire(["esri/widgets/Editor"]);
+        const [Editor] = await sceneRequire(["widgets/Editor"]);
         new Editor({ view, container: own });
         return;
       }
@@ -1956,7 +1964,7 @@
         const hs = await helpersOf().catch(() => ({}));
         const url = X.routeServiceUrl(o.utility, (hs.route && hs.route.url) || "", location.origin);
         if (!url) { note(t("This organization has no route service. An administrator can choose one under Network services.")); return; }
-        // Not the SDK's Directions: it reads a route service's description this server does not write (measured).
+        // Not ArcGIS's Directions widget: it reads a route service's description this server does not write (measured).
         await sceneDirections(w, view, own, url, hs);
         return;
       }
@@ -2039,7 +2047,7 @@
       <p><label for="${uid}-f">${h(t("A file from the reader's computer"))}</label> <input id="${uid}-f" type="file" accept=".geojson,.json,.csv"></p>
       <p class="xbSelectSays" role="status"></p><h3>${h(t("Added"))}</h3><ul class="xbAddList"></ul></div>`;
     const says = own.querySelector(".xbSelectSays"), list = own.querySelector(".xbAddList"), found = own.querySelector(".xbAddFound");
-    const [Layer, GeoJSONLayer, CSVLayer] = await sceneRequire(["esri/layers/Layer", "esri/layers/GeoJSONLayer", "esri/layers/CSVLayer"]);
+    const [Layer, GeoJSONLayer, CSVLayer] = await sceneRequire(["layers/Layer", "layers/GeoJSONLayer", "layers/CSVLayer"]);
     const added = async (make, name) => {
       says.textContent = t("Adding…");
       try {
@@ -2085,7 +2093,7 @@
    * drawn on the ground, its length, time and steps listed, a step chosen gone to.
    */
   async function sceneDirections(w, view, own, url, hs) {
-    const [GraphicsLayer, Graphic] = await sceneRequire(["esri/layers/GraphicsLayer", "esri/Graphic"]);
+    const [GraphicsLayer, Graphic] = await sceneRequire(["layers/GraphicsLayer", "Graphic"]);
     const geocoder = X.geocoderUrl(hs.geocode, location.origin);
     const lang = document.documentElement.lang || undefined;
     const uid = `xbDs-${String(w.id).replace(/[^\w-]/g, "_")}`;
@@ -2181,25 +2189,25 @@
     says.textContent = t("Loading the scene…");
     frame.append(host, says);
     const made = (async () => {
-      const { WebTileLayer } = await loadSceneSdk();
-      const [WebScene, SceneView] = await sceneRequire(["esri/WebScene", "esri/views/SceneView"]);
+      const { WebTileLayer } = await loadSceneKit();
+      const [WebScene, SceneView] = await sceneRequire(["WebScene", "views/SceneView"]);
       const scene = new WebScene({ portalItem: { id: itemId, portal: { url: `${location.origin}/studio` } } });
       await scene.load();
-      // OpenStreetMap from its one address, as scene.js draws it: the SDK's own layer asks a., b. and c.tile, which the
-      // page's policy does not name.
+      // OpenStreetMap from its one address, as scene.js draws it: an OpenStreetMap layer that asks a., b. and c.tile
+      // would be refused by the page's policy, which does not name them.
       const bases = scene.basemap ? scene.basemap.baseLayers : null;
       for (const layer of bases ? bases.toArray() : []) {
         if (layer.type === "open-street-map") bases.splice(bases.indexOf(layer), 1, new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
           title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: tw("Map data © OpenStreetMap contributors") }));
       }
       // The view's own zoom, pan/rotate toggle and compass, as Portal's Map widget gives a scene; only the attribution
-      // when the widget turns zooming off. Set once the view is made: SDK 5.2 failed on a `ui` given to its constructor.
+      // when the widget turns zooming off.
       const view = new SceneView({ container: host, map: scene, popupEnabled: c.disablePopUp !== true });
       if (tools.canZoom === false) for (const name of ["zoom", "navigation-toggle", "compass"]) view.ui.remove(name);
       await view.when();
-      // The surface the keyboard moves the scene on is named, as a map's is: the SDK leaves it an application with no
-      // name, which a screen reader announces as nothing (ux round 89, A2).
-      const surface = host.querySelector(".esri-view-surface");
+      // The surface the keyboard moves the scene on is named, as a map's is: unnamed, a screen reader announces it as
+      // nothing (ux round 89, A2).
+      const surface = host.querySelector("canvas");
       if (surface) surface.setAttribute("aria-label", t("3D scene; the arrow keys move it, the zoom buttons zoom"));
       await sceneStart(id, c, view);
       await sceneOwnTools(id, c, view, frame);
@@ -2227,7 +2235,7 @@
   /** A colour `#rrggbb` as its three numbers. */
   const hexRgb = x => [1, 3, 5].map(i => parseInt(String(x).slice(i, i + 2), 16) || 0);
 
-  /** The address of a feature layer the SDK holds, with its layer's number, as the dashboard runtime names layers. */
+  /** The address of a feature layer the scene holds, with its layer's number, as the dashboard runtime names layers. */
   const sdkLayerUrl = l => (!l || !l.url ? "" : /\/\d+\/?$/.test(l.url) ? l.url : `${l.url}/${l.layerId ?? 0}`);
   const sameLayerUrl = (a, b) => !!a && !!b && bareUrl(new URL(a, location.href).href) === bareUrl(new URL(b, location.href).href);
 
@@ -2257,9 +2265,9 @@
   }
   window.addEventListener("graticula-selection", () => { for (const id of scenes.keys()) sceneFilters(id); });
 
-  /** Esri JSON shapes, in WGS 84 unless they say otherwise, as the SDK's geometries: null where one cannot be read. */
+  /** Esri JSON shapes, in WGS 84 unless they say otherwise, as the scene library's geometries: null where one cannot be read. */
   async function sceneGeometries(list) {
-    const [jsonUtils] = await sceneRequire(["esri/geometry/support/jsonUtils"]);
+    const [jsonUtils] = await sceneRequire(["geometry/support/jsonUtils"]);
     return list.map(g => {
       if (!g) return null;
       try { return jsonUtils.fromJSON({ ...g, spatialReference: g.spatialReference || { wkid: 4326 } }); } catch { return null; }
@@ -2271,7 +2279,7 @@
    * list leaves the layer empty. Answers the geometries drawn. `symbol` is an Esri JSON symbol the author chose.
    */
   async function sceneShapes(view, key, list, rgb, opts = {}) {
-    const [GraphicsLayer, Graphic, symbolJson] = await sceneRequire(["esri/layers/GraphicsLayer", "esri/Graphic", "esri/symbols/support/jsonUtils"]);
+    const [GraphicsLayer, Graphic, symbolJson] = await sceneRequire(["layers/GraphicsLayer", "Graphic", "symbols/support/jsonUtils"]);
     view.xbShapes = view.xbShapes || new Map();
     let layer = view.xbShapes.get(key);
     if (!layer) {
@@ -2305,13 +2313,13 @@
 
   /**
    * A scene as the Query widget's drawing asks a map for one (step 93 part three): the shape layer is an OpenLayers
-   * source in Web Mercator whose shapes are drawn on the scene's ground, and a shape is drawn with the SDK's sketch, a
+   * source in Web Mercator whose shapes are drawn on the scene's ground, and a shape is drawn with the scene library's sketch, a
    * click at a time. Only what the drawing and "Within the map's view" read is here.
    */
   async function sceneDrawCtx(view) {
     if (view.xbDrawCtx) return view.xbDrawCtx;
-    const [SketchViewModel, GraphicsLayer, Graphic, jsonUtils, wmu] = await sceneRequire(["esri/widgets/Sketch/SketchViewModel", "esri/layers/GraphicsLayer",
-      "esri/Graphic", "esri/geometry/support/jsonUtils", "esri/geometry/support/webMercatorUtils"]);
+    const [SketchViewModel, GraphicsLayer, Graphic, jsonUtils, wmu] = await sceneRequire(["widgets/Sketch/SketchViewModel", "layers/GraphicsLayer",
+      "Graphic", "geometry/support/jsonUtils", "geometry/support/webMercatorUtils"]);
     const merc = ol.proj.get("EPSG:3857");
     const drawnLayer = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
     const sketchLayer = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
@@ -2802,7 +2810,7 @@
       const view = await sceneOf(m.id);
       if (view) {
         // The layer's own pop-up where the scene holds the layer, every field where it does not, as on a web map.
-        const [Graphic] = await sceneRequire(["esri/Graphic"]);
+        const [Graphic] = await sceneRequire(["Graphic"]);
         const held = g.layer ? view.map.allLayers.toArray().find(l => l.type === "feature" && sameLayerUrl(sdkLayerUrl(l), g.layer.url)) : null;
         const template = held ? (held.popupTemplate || (typeof held.createPopupTemplate === "function" ? held.createPopupTemplate() : null)) : null;
         const some = features.slice(0, 50);
@@ -4446,7 +4454,7 @@
           showBuffer();
         };
         if (c.scene) {
-          // On a scene the SDK's sketch draws the shape, a click at a time (step 93 part three).
+          // On a scene the scene library's sketch draws the shape, a click at a time (step 93 part three).
           c.onDrawn = drawn;
           c.sketch.cancel();
           c.sketch.create({ Point: "point", Polyline: "polyline", Polygon: "polygon", Circle: "circle", Rectangle: "rectangle" }[kind] || "polygon");
@@ -7359,8 +7367,8 @@
       says.textContent = other.type === "WEB_SCENE" ? t("Drawing the second scene…") : t("Drawing the second web map…");
       let top = null;
       try {
-        const { WebTileLayer } = await loadSceneSdk();
-        const [WebScene, WebMap, SceneView] = await sceneRequire(["esri/WebScene", "esri/WebMap", "esri/views/SceneView"]);
+        const { WebTileLayer } = await loadSceneKit();
+        const [WebScene, WebMap, SceneView] = await sceneRequire(["WebScene", "WebMap", "views/SceneView"]);
         const Kind = other.type === "WEB_SCENE" ? WebScene : WebMap;
         const map = new Kind({ portalItem: { id: other.itemId, portal: { url: `${location.origin}/studio` } } });
         await map.load();
@@ -7379,7 +7387,7 @@
         await top.when();
         // Named, though hidden from a screen reader with its host: an application role with no name is a fault in
         // itself wherever it is read (ux round 91, A3).
-        const topSurface = host.querySelector(".esri-view-surface");
+        const topSurface = host.querySelector("canvas");
         if (topSurface) topSurface.setAttribute("aria-label", t("The second view of the swipe"));
         sceneTops.set(mapId, top);
         for (const el of host.querySelectorAll("[tabindex], canvas, button, a, input")) el.setAttribute("tabindex", "-1");
@@ -8704,11 +8712,11 @@
         };
       };
       /**
-       * The result on a scene (step 93 part three): the service's own layer where the tool made one, drawn by the SDK
-       * with the service's symbols; its features in a layer of their own where it gave them back. `{ n, fit, drop }`, or null.
+       * The result on a scene (step 93 part three): the service's own layer where the tool made one, drawn by the scene
+       * library with the service's symbols; its features in a layer of their own where it gave them back. `{ n, fit, drop }`, or null.
        */
       const placeOnScene = async view => {
-        const [FeatureLayer, GraphicsLayer, Graphic] = await sceneRequire(["esri/layers/FeatureLayer", "esri/layers/GraphicsLayer", "esri/Graphic"]);
+        const [FeatureLayer, GraphicsLayer, Graphic] = await sceneRequire(["layers/FeatureLayer", "layers/GraphicsLayer", "Graphic"]);
         let layer, n = 0;
         try {
           if (url) {
@@ -9367,7 +9375,7 @@
   }
 
   /**
-   * A 3D Toolbox (step 84): a button for each tool it enables, which opens the SDK's own widget for it under the row —
+   * A 3D Toolbox (step 84): a button for each tool it enables, which opens the scene library's widget for it under the row —
    * Daylight, Shadow Cast, Line of Sight, Weather, Slice — with the settings the toolbox gives it. One tool is open at a
    * time; pressing it again closes it.
    */
@@ -9375,12 +9383,12 @@
     const o = X.toolboxOptions(w);
     if (!o.tools.length) { note(t("This toolbox has no tools turned on.")); return; }
     const NAMES = { daylight: "Daylight", shadowcast: "Shadow cast", lineofsight: "Line of sight", weather: "Weather", slice: "Slice" };
-    const MODULES = { daylight: "esri/widgets/Daylight", shadowcast: "esri/widgets/ShadowCast", lineofsight: "esri/widgets/LineOfSight", weather: "esri/widgets/Weather", slice: "esri/widgets/Slice" };
+    const MODULES = { daylight: "widgets/Daylight", shadowcast: "widgets/ShadowCast", lineofsight: "widgets/LineOfSight", weather: "widgets/Weather", slice: "widgets/Slice" };
     wrap.innerHTML = `<div class="xbTools3d${o.vertical ? " vertical" : ""}${o.icons ? " icons" : ""}" role="group" aria-label="${h(t("3D tools"))}">${o.tools.map(tool =>
       `<button type="button" aria-pressed="false" data-tool3d="${tool.id}">${h(t(NAMES[tool.id]))}</button>`).join("")}</div><div class="xbTool3dPane"></div>`;
     const pane = wrap.querySelector(".xbTool3dPane");
     let open = null, turn = 0, watching = null;
-    const set = (target, values) => { for (const [k, v] of Object.entries(values)) { try { target[k] = v; } catch { /* a setting this SDK does not have */ } } };
+    const set = (target, values) => { for (const [k, v] of Object.entries(values)) { try { target[k] = v; } catch { /* a setting this scene library does not have */ } } };
     const show = async id => {
       // Only the last press counts: a tool whose module arrives after another was pressed is not drawn (ux round 86, A-4).
       const mine = ++turn;
@@ -9413,14 +9421,14 @@
       }
       if (id === "slice") {
         set(widget, { tiltEnabled: tool.tilt, excludeGroundSurface: !tool.ground });
-        // The slice the author placed, as the SDK writes one (INFERRED (zzzzzzz)); one that cannot be read is left out.
+        // The slice the author placed, as ArcGIS writes one (INFERRED (zzzzzzz)); one that cannot be read is left out.
         if (tool.analyses.length) {
           try {
-            const [SliceAnalysis] = await sceneRequire(["esri/analysis/SliceAnalysis"]);
+            const [SliceAnalysis] = await sceneRequire(["analysis/SliceAnalysis"]);
             const { type: _kind, ...given } = tool.analyses[0];
             const placed = new SliceAnalysis(given);
             if (placed.shape) set(widget, { analysis: placed });
-          } catch { /* a slice of a form this SDK does not read */ }
+          } catch { /* a slice of a form the scene library does not read */ }
         }
       }
       if (id === "weather") {
@@ -9428,7 +9436,7 @@
         // turns to it (`<type>Config`, step 94).
         const at = type => ({ type, ...(tool.values[type] || {}) });
         set(view.environment, { weather: at(tool.weather) });
-        const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+        const [reactiveUtils] = await sceneRequire(["core/reactiveUtils"]);
         if (mine !== turn) return;
         let last = tool.weather;
         watching = reactiveUtils.watch(() => view.environment.weather && view.environment.weather.type, type => {
@@ -9463,7 +9471,7 @@
     wrap.insertAdjacentHTML("afterbegin", `<p class="xbHint xbFlySays" role="status"></p>`);
     const says = wrap.querySelector(".xbFlySays");
     const btn = name => wrap.querySelector(`[data-fly="${name}"]`);
-    const [Graphic, GraphicsLayer] = path ? await sceneRequire(["esri/Graphic", "esri/layers/GraphicsLayer"]) : [];
+    const [Graphic, GraphicsLayer] = path ? await sceneRequire(["Graphic", "layers/GraphicsLayer"]) : [];
     const line = path ? new GraphicsLayer({ listMode: "hide", title: "" }) : null;
     if (line) view.map.add(line);
     let raf = 0, flying = "", drawing = false, points = [], clicks = null, run = 0;
@@ -9582,7 +9590,7 @@
         if (!view) return null;
         const imgs = view.map.allLayers.toArray().filter(l => l.type === "imagery");
         await Promise.all(imgs.map(l => l.load().catch(() => {})));
-        const [MosaicRule] = await sceneRequire(["esri/layers/support/MosaicRule"]);
+        const [MosaicRule] = await sceneRequire(["layers/support/MosaicRule"]);
         return { ctx: await sceneImageryCtx(view), images: imgs.filter(l => l.loaded).map(l => l.xbShim || (l.xbShim = sceneImageLayer(l, MosaicRule))) };
       })
       : whenMap(mapId).then(async ok => {
@@ -9638,7 +9646,7 @@
    */
   async function sceneImageryCtx(view) {
     const d = await sceneDrawCtx(view);
-    const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+    const [reactiveUtils] = await sceneRequire(["core/reactiveUtils"]);
     return {
       scene: view,
       map: { ...d.map, on: (name, fn) => { if (name === "moveend") reactiveUtils.when(() => view.stationary, () => fn()); } },
@@ -9810,9 +9818,9 @@
         if (added.has(id)) { says.textContent = t("{0} is already on the map.", name); return; }
         added.add(id);
         if (ctx.scene) {
-          // On a scene, an image layer of the SDK's showing this image alone, with the layer's raster function (step 96).
+          // On a scene, an image layer of the scene library's showing this image alone, with the layer's raster function (step 96).
           const btn = e.currentTarget;
-          sceneRequire(["esri/layers/ImageryLayer", "esri/layers/support/MosaicRule"]).then(([ImageryLayer, MosaicRule]) => {
+          sceneRequire(["layers/ImageryLayer", "layers/support/MosaicRule"]).then(([ImageryLayer, MosaicRule]) => {
             ctx.scene.map.add(new ImageryLayer({ url: layer.url, title: name, mosaicRule: MosaicRule.fromJSON({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }),
               ...(layer.sdk.rasterFunction ? { rasterFunction: layer.sdk.rasterFunction.clone() } : {}) }));
             btn.setAttribute("aria-disabled", "true");
@@ -9892,7 +9900,7 @@
   });
 
   /**
-   * A Building Explorer (steps 84 and 94): the SDK's own on the scene's building scene layers — levels, phases and
+   * A Building Explorer (steps 84 and 94): the scene library's on the scene's building scene layers — levels, phases and
    * categories — zoomed to the first when `general.zoomToLayer` is not false. A scene without one says so. The layers it
    * names for its scene (`mapSettings.<data source>.layersOnLoad`, written `<map>-<data source>-<layer>`) are the ones
    * explored, every building layer where it names none; `layerMode: SINGLE` explores one; `enableLevel`, `enablePhase`
@@ -9916,7 +9924,7 @@
     layers = layers.filter((l, i) => loaded[i].status === "fulfilled");
     if (!layers.length) { note(t("The building layer could not be loaded, so there is nothing to explore.")); return; }
     if (failed.length) note(t("{0} could not be loaded and is not in the explorer.", failed.map(l => l.title || String(l.id)).join(", ")));
-    const [BuildingExplorer] = await sceneRequire(["esri/widgets/BuildingExplorer"]);
+    const [BuildingExplorer] = await sceneRequire(["widgets/BuildingExplorer"]);
     const el = document.createElement("div");
     wrap.append(el);
     const explorer = new BuildingExplorer({ view, layers, container: el,
@@ -9941,7 +9949,7 @@
       || Object.keys(state.model.widgets).find(id => isScene(id));
     const sceneItem = mapId ? X.webSceneOf(state.model, state.model.widgets[mapId]) : null;
     const roots = Object.entries(state.model.dataSources || {}).filter(([, d]) => d && d.type === "WEB_SCENE" && d.itemId === sceneItem).map(([id]) => id);
-    const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+    const [reactiveUtils] = await sceneRequire(["core/reactiveUtils"]);
     for (const layer of layers) {
       const prefixes = roots.map(r => `${r}-${layer.id}`);
       const readers = Object.entries(state.model.widgets).filter(([wid, x]) => state.dash && state.dash.drawn.has(wid) && x && Array.isArray(x.useDataSources)
@@ -9974,7 +9982,7 @@
 
   DRAW["arcgis/elevation-profile"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
-    // On a scene (step 83): the SDK's Elevation Profile on its view, the ground's line and the scene's own, as Portal's.
+    // On a scene (step 83): the scene library's Elevation Profile on its view, the ground's line and the scene's own, as Portal's.
     if (isScene(mapId)) {
       const host = document.createElement("div");
       host.className = "xbPanel";
@@ -9982,7 +9990,7 @@
       frame.appendChild(host);
       whenScene(mapId).then(async view => {
         if (!view) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
-        const [ElevationProfile] = await sceneRequire(["esri/widgets/ElevationProfile"]);
+        const [ElevationProfile] = await sceneRequire(["widgets/ElevationProfile"]);
         host.innerHTML = "<div></div>";
         new ElevationProfile({ view, container: host.firstElementChild, profiles: [{ type: "ground" }, { type: "view" }] });
       }).catch(e => { host.innerHTML = `<p class="dbToolNote">${h(t("Could not be drawn: {0}", (e && e.message) || ""))}</p>`; });

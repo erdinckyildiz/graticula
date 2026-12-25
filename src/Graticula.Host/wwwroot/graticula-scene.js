@@ -114,7 +114,8 @@
       return { remove: () => names.forEach(n => this._watchers.get(n)?.delete(fn)) };
     }
     _notify(name, value, old) {
-      for (const fn of this._watchers.get(name) || []) { try { fn(value, old, name, this); } catch (e) { console.error(e); } }
+      // Over a copy: a listener that removes itself and listens again would otherwise be called again without end.
+      for (const fn of [...(this._watchers.get(name) || [])]) { try { fn(value, old, name, this); } catch (e) { console.error(e); } }
     }
     /** An event, as the SDK's objects have them (`layer.on("edits", …)`): kept apart from the watched properties. */
     on(name, fn) { return this.watch("event:" + name, fn); }
@@ -163,6 +164,12 @@
       return item;
     }
     removeAll() { const gone = this.items.splice(0); if (gone.length) this._emit({ added: [], removed: gone, moved: [] }); }
+    /** As an array's: takes `count` items away at `start` and puts `adding` there. Answers what was taken. */
+    splice(start, count, ...adding) {
+      const gone = this.items.splice(start, count, ...adding.filter(x => !this.items.includes(x)));
+      if (gone.length || adding.length) this._emit({ added: adding, removed: gone, moved: [] });
+      return gone;
+    }
     reorder(item, index) {
       const i = this.items.indexOf(item);
       if (i < 0) return;
@@ -171,7 +178,7 @@
       this._emit({ added: [], removed: [], moved: [item] });
     }
     on(name, fn) { if (name !== "change") throw new Error(`No "${name}" event on a Collection.`); this._on.add(fn); return { remove: () => this._on.delete(fn) }; }
-    _emit(change) { for (const fn of this._on) { try { fn(change); } catch (e) { console.error(e); } } }
+    _emit(change) { for (const fn of [...this._on]) { try { fn(change); } catch (e) { console.error(e); } } }
   }
 
   // ----------------------------------------------------------------------------- layers
@@ -348,7 +355,8 @@
   }
 
   const LAYER_PROPS = ["title", "visible", "opacity", "renderer", "popupTemplate", "popupEnabled", "elevationInfo",
-    "definitionExpression", "labelingInfo", "labelsVisible", "listMode", "minScale", "maxScale", "screenSizePerspectiveEnabled", "timeExtent"];
+    "definitionExpression", "labelingInfo", "labelsVisible", "listMode", "minScale", "maxScale", "screenSizePerspectiveEnabled", "timeExtent",
+    "rasterFunction", "mosaicRule"];
 
   /**
    * One operational layer. Constructed from Web Scene JSON (`Layer.fromJSON`) or from a service (`Layer.fromUrl`); the
@@ -369,6 +377,8 @@
       }
       this.visibilityMode = props.visibilityMode || (props.json && props.json.visibilityMode) || "independent";
       this.rasterFunction = props.rasterFunction || null;
+      // An image service's mosaic rule — which of its rasters are drawn, and how — as its REST API writes one.
+      this.mosaicRule = props.mosaicRule || null;
       this.customParameters = props.customParameters || null;
       this.loaded = false;
       this.loadStatus = "not-loaded";
@@ -503,7 +513,9 @@
      * `addFeatureResults`, `updateFeatureResults` and `deleteFeatureResults`. A refused edit rejects with the layer's reason.
      */
     async applyEdits({ addFeatures = [], updateFeatures = [], deleteFeatures = [] } = {}) {
-      const plain = f => ({ geometry: f.geometry || undefined, attributes: f.attributes || {} });
+      // A shape in the layer's own reference, as `_spatial` sends one: the server moves no geometry it is given.
+      const placed = g => { const own = g && inReference(geometry(g), this.spatialReference); return own ? own.toJSON() : g || undefined; };
+      const plain = f => ({ geometry: placed(f.geometry), attributes: f.attributes || {} });
       const body = { f: "json" };
       if (addFeatures.length) body.adds = JSON.stringify(addFeatures.map(plain));
       if (updateFeatures.length) body.updates = JSON.stringify(updateFeatures.map(plain));
@@ -548,7 +560,9 @@
      * (`intersects`, `contains`, `within`, …), and `distance` in `units` around it.
      */
     _spatial(q) {
-      const g = geometry(q.geometry);
+      // In the layer's own reference where the two are degrees and Web Mercator, as the SDK projected a query's shape:
+      // this server does not reproject a shape it is given (it answers 400), and any other pair is sent as it is.
+      const g = inReference(geometry(q.geometry), this.spatialReference);
       if (!g) return {};
       const REL = { intersects: "esriSpatialRelIntersects", contains: "esriSpatialRelContains", within: "esriSpatialRelWithin", crosses: "esriSpatialRelCrosses",
         touches: "esriSpatialRelTouches", overlaps: "esriSpatialRelOverlaps", "envelope-intersects": "esriSpatialRelEnvelopeIntersects" };
@@ -1239,6 +1253,32 @@
     return out;
   }
 
+  /**
+   * A geometry in another reference, where one is WGS 84 degrees and the other Web Mercator; any other pair, or none
+   * asked for, answers the geometry as it is.
+   */
+  function inReference(g, to) {
+    if (!g || !to) return g;
+    const from = g.spatialReference;
+    const R = 6378137, D = Math.PI / 180;
+    let f = null, wkid = null;
+    if (from.isWGS84 && to.isWebMercator) {
+      f = c => [R * c[0] * D, R * Math.log(Math.tan(Math.PI / 4 + Math.max(-85.0511, Math.min(85.0511, c[1])) * D / 2)), ...c.slice(2)];
+      wkid = to.wkid;
+    } else if (from.isWebMercator && to.isWGS84) {
+      f = c => [c[0] / R / D, (2 * Math.atan(Math.exp(c[1] / R)) - Math.PI / 2) / D, ...c.slice(2)];
+      wkid = 4326;
+    }
+    if (!f) return g;
+    const json = g.toJSON();
+    json.spatialReference = { wkid };
+    if (g.type === "point") { const [x, y] = f([json.x, json.y]); json.x = x; json.y = y; }
+    else if (g.type === "extent") { const [x1, y1] = f([json.xmin, json.ymin]); const [x2, y2] = f([json.xmax, json.ymax]); Object.assign(json, { xmin: x1, ymin: y1, xmax: x2, ymax: y2 }); }
+    else if (json.points) json.points = json.points.map(f);
+    else { const key = json.rings ? "rings" : "paths"; json[key] = json[key].map(part => part.map(f)); }
+    return geometry(json);
+  }
+
   /** A shape on the scene with its look and its values, as the SDK's Graphic: `geometry`, `symbol`, `attributes`. */
   class Graphic extends Watchable {
     constructor(o = {}) {
@@ -1448,9 +1488,14 @@
       this._applyQuality();
 
       // "stationary": the camera has stopped moving.
-      widget.camera.moveStart.addEventListener(() => { this.stationary = false; this._notify("stationary", false, true); });
-      widget.camera.moveEnd.addEventListener(() => { this.stationary = true; this._notify("stationary", true, false); this._notify("camera", this.camera); });
-      widget.camera.changed.addEventListener(() => this._notify("camera", this.camera));
+      // "interacting" while the camera moves, and "viewpoint" with "camera" as it does, which a second view kept in step
+      // with this one watches (Experience Builder's swipe on a scene).
+      widget.camera.moveStart.addEventListener(() => { this.stationary = false; this.interacting = true; this._notify("stationary", false, true); this._notify("interacting", true, false); });
+      widget.camera.moveEnd.addEventListener(() => {
+        this.stationary = true; this.interacting = false;
+        this._notify("stationary", true, false); this._notify("interacting", false, true); this._notify("camera", this.camera); this._notify("viewpoint", this.viewpoint);
+      });
+      widget.camera.changed.addEventListener(() => { this._notify("camera", this.camera); this._notify("viewpoint", this.viewpoint); });
       widget.camera.percentageChanged = 0.05;
 
       this._handler = new C.ScreenSpaceEventHandler(scene.canvas);
@@ -1529,7 +1574,9 @@
         const ruleJson = layer.rasterFunction
           ? { rasterFunction: layer.rasterFunction.functionName, rasterFunctionArguments: layer.rasterFunction.functionArguments || {} }
           : layer._json && layer._json.renderingRule;
-        const rule = ruleJson ? `&renderingRule=${encodeURIComponent(JSON.stringify(ruleJson))}` : "";
+        const mosaic = layer.mosaicRule ? (typeof layer.mosaicRule.toJSON === "function" ? layer.mosaicRule.toJSON() : layer.mosaicRule) : null;
+        const rule = (ruleJson ? `&renderingRule=${encodeURIComponent(JSON.stringify(ruleJson))}` : "")
+          + (mosaic && op === "exportImage" ? `&mosaicRule=${encodeURIComponent(JSON.stringify(mosaic))}` : "");
         const url = `${layer.url}/${op}?bbox={westProjected},{southProjected},{eastProjected},{northProjected}&bboxSR=3857&imageSR=3857&size={width},{height}&format=png&transparent=true${rule}&f=image`;
         return new C.UrlTemplateImageryProvider({ url: resource(url), tilingScheme: new C.WebMercatorTilingScheme(), maximumLevel: 22, hasAlphaChannel: true });
       }
@@ -1610,7 +1657,7 @@
         view.highlight = ids => this._highlight(view, ids);
         view.watch = layer.watch(["visible", "opacity"], () => this._applyShow(layer));
         if (layer.type === "graphics") view.graphicsWatch = layer.on("graphics", () => this._regraphic(view));
-        view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible", "timeExtent", "event:edits"], () => this._redraw(layer));
+        view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible", "timeExtent", "rasterFunction", "mosaicRule", "event:edits"], () => this._redraw(layer));
         this._applyShow(layer);
         this.engine.scene.requestRender();
         return view;

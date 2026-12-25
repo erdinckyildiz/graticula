@@ -494,11 +494,11 @@
       // "stable": the map has stopped moving — what the SDK called `stationary`.
       this.engine.on("moveend", () => {
         const scale = this.scale;
-        for (const fn of this.listeners.stable) fn(scale);
+        for (const fn of [...this.listeners.stable]) fn(scale);
       });
       this.engine.getView().on("change:resolution", () => {
         const scale = this.scale;
-        for (const fn of this.listeners.scale) fn(scale);
+        for (const fn of [...this.listeners.scale]) fn(scale);
       });
     }
 
