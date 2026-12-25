@@ -140,11 +140,30 @@
     return all.filter((c, i) => !i || c[0] !== all[i - 1][0] || c[1] !== all[i - 1][1]);
   }
   /**
+   * A system colour as rgb: OpenLayers parses no system colour name, and refused *Highlight* and drew no marker
+   * (ux round 95, C1). Read from a probe once per colour and scheme.
+   */
+  const systemColours = new Map();
+  if (window.matchMedia) window.matchMedia("(forced-colors: active)").addEventListener?.("change", () => systemColours.clear());
+  function systemColour(name) {
+    if (!systemColours.has(name)) {
+      const probe = document.createElement("span");
+      probe.style.color = name;
+      probe.hidden = true;
+      document.body.appendChild(probe);
+      systemColours.set(name, getComputedStyle(probe).color || "#000");
+      probe.remove();
+    }
+    return systemColours.get(name);
+  }
+  /**
    * The colours a route is drawn in on a map's canvas, which the CSS does not reach: the page's theme, read from the
    * widget, and the system's colours in forced colours (twentieth ux review, left). Read as each feature is drawn.
    */
   function canvasInk(el) {
-    if (window.matchMedia("(forced-colors: active)").matches) return { line: "Highlight", halo: "Canvas", step: "Mark", text: "HighlightText" };
+    if (window.matchMedia("(forced-colors: active)").matches) {
+      return { line: systemColour("Highlight"), halo: systemColour("Canvas"), step: systemColour("Mark"), text: systemColour("HighlightText") };
+    }
     const line = getComputedStyle(el).getPropertyValue("--primary").trim() || "#0b62a4";
     return { line, halo: "#fff", step: "#ffb000", text: D.cardInk(line) || "#fff" };
   }
@@ -6916,7 +6935,7 @@
         const kept = sizelessPoints(g);
         if (kept) {
           sketch(kind);
-          if (kept.length && sketching) { sketching.draw.appendCoordinates(kept); sketching.points = Math.max(0, kept.length - 1); }
+          if (kept.length && sketching) { sketching.draw.appendCoordinates(kept); sketching.points = kept.length; }
           says.textContent = t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
           return;
         }
@@ -10101,7 +10120,8 @@
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw && !picking) ctx.claimed = false; }, 400); }
       sketchFeature = null; last = null; counted = 0; cross.hidden = true; drawBox.hidden = true; bar.hidden = true;
     };
-    const startDraw = () => {
+    // `keep`: started again after a refusal, the focus stays where it was, the map most often (ux round 95, M7).
+    const startDraw = (keep = false) => {
       stopDraw();
       stopPick();
       draw = new ol.interaction.Draw({ type: "LineString", style: [
@@ -10115,11 +10135,13 @@
       ctx.claimed = true;
       cross.hidden = false;
       home.hidden = true; out.hidden = true; drawBox.hidden = false;
+      // The bar over the map is there at a phone's width only: a wide touch screen is pointed to the widget's own buttons (ux round 95, M8).
       drawBox.querySelector(".xbElevHow").textContent = touch()
-        ? t("Tap the map to add points and double-tap to finish; or pan the map and use the buttons on it to add its centre and finish.")
+        ? (narrow() ? t("Tap the map to add points and double-tap to finish; or pan the map and use the buttons on it to add its centre and finish.")
+          : t("Tap the map to add points and double-tap to finish; or pan the map and use this widget's buttons to add its centre and finish."))
         : t("Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.");
       say(t("Draw the line to profile."));
-      drawBox.querySelector('[data-el="place"]').focus({ preventScroll: narrow() });
+      if (!keep) drawBox.querySelector('[data-el="place"]').focus({ preventScroll: narrow() });
       if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" });
       syncBar();
     };
@@ -10224,7 +10246,7 @@
     const sample = async (g, bridges = []) => {
       if (!ol.sphere.getLength(g)) {
         const kept = sizelessPoints(g) || [];
-        startDraw();
+        startDraw(true);
         if (kept.length && draw) { draw.appendCoordinates(kept); last = kept[kept.length - 1]; }
         say(t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another."));
         return;
@@ -10299,17 +10321,25 @@
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       svg.setAttribute("width", String(W)); svg.setAttribute("height", String(H));
       svg.replaceChildren();
-      const ink = "#4a5560";
+      // The inks follow the page's theme, and the system's colours in forced colours, which do not reach an SVG's
+      // attributes (ux round 95).
+      const forced = matchMedia("(forced-colors: active)").matches;
+      const css = getComputedStyle(wrap);
+      const cssInk = (v, d) => css.getPropertyValue(v).trim() || d;
+      const ink = forced ? systemColour("CanvasText") : cssInk("--xb-chart-ink", "#4a5560");
+      const gridInk = forced ? systemColour("GrayText") : cssInk("--xb-chart-grid", "#dde3ea");
+      const paper = forced ? systemColour("Canvas") : cssInk("--xb-chart-paper", "#fff");
+      const lineInk = forced ? systemColour("Highlight") : o.colour;
       // Without axis titles the units are said on the last tick of each axis (ux review 22, E3).
       const tick = (v, i, all, unit) => o.axisTitles || i !== all.length - 1 ? v.toLocaleString(lang) : `${v.toLocaleString(lang)} ${unit}`;
       yt.forEach((v, i) => {
         const y = top + (1 - (v - y0) / ((y1 - y0) || 1)) * (H - top - bottom);
-        if (o.grid) svg.appendChild(el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: "#dde3ea" }));
+        if (o.grid) svg.appendChild(el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: gridInk }));
         svg.appendChild(el("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 12, fill: ink }, tick(v, i, yt, zSymbol)));
       });
       xt.forEach((v, i) => {
         const x = left + v / (dMax || 1) * (W - left - right);
-        if (o.grid) svg.appendChild(el("line", { x1: x, x2: x, y1: top, y2: H - bottom, stroke: "#dde3ea" }));
+        if (o.grid) svg.appendChild(el("line", { x1: x, x2: x, y1: top, y2: H - bottom, stroke: gridInk }));
         // The last one, with its unit, ends at the chart's edge rather than running past it.
         const last = !o.axisTitles && i === xt.length - 1 && x > W - right - 30;
         svg.appendChild(el("text", { x: last ? W - right : x, y: H - bottom + 15, "text-anchor": last ? "end" : "middle", "font-size": 12, fill: ink }, tick(v, i, xt, dSymbol)));
@@ -10335,25 +10365,28 @@
         const pid = `${uid}-hatch`;
         const defs = el("defs", {});
         const pat = el("pattern", { id: pid, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
-        pat.appendChild(el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: ink, "stroke-width": 1.5, "stroke-opacity": 0.45 }));
+        pat.appendChild(el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: ink, "stroke-width": 1.5, "stroke-opacity": 0.8 }));
         defs.appendChild(pat);
         svg.appendChild(defs);
         for (const hole of holes) {
           const x1 = sx(hole.from), x2 = Math.max(sx(hole.to), x1 + 2);
           svg.appendChild(el("rect", { class: "xbElevHole", x: x1, y: top, width: x2 - x1, height: H - bottom - top, fill: `url(#${pid})` }));
+          // Named where it is wide enough to hold the words, so the band is not read as a pattern of the data.
+          if (x2 - x1 >= 96) svg.appendChild(el("text", { class: "xbElevHoleText", x: (x1 + x2) / 2, y: (top + H - bottom) / 2 + 4, "text-anchor": "middle", "font-size": 12,
+            fill: ink, stroke: paper, "stroke-width": 4, "paint-order": "stroke", "stroke-linejoin": "round" }, t("No elevation data")));
         }
       }
       const runs = [];
       profile.forEach((p, i) => { if (p.z === null) return; if (i && profile[i - 1].z !== null && runs.length) runs[runs.length - 1].push(p); else runs.push([p]); });
       for (const run of runs) {
         const line = run.map((p, i) => `${i ? "L" : "M"}${sx(p.d).toFixed(1)} ${sy(p.z).toFixed(1)}`).join(" ");
-        svg.appendChild(el("path", { d: `${line} L${sx(run[run.length - 1].d).toFixed(1)} ${H - bottom} L${sx(run[0].d).toFixed(1)} ${H - bottom} Z`, fill: o.colour, "fill-opacity": 0.18 }));
-        svg.appendChild(el("path", { d: line, fill: "none", stroke: o.colour, "stroke-width": 2 }));
+        svg.appendChild(el("path", { d: `${line} L${sx(run[run.length - 1].d).toFixed(1)} ${H - bottom} L${sx(run[0].d).toFixed(1)} ${H - bottom} Z`, fill: lineInk, "fill-opacity": 0.18 }));
+        svg.appendChild(el("path", { d: line, fill: "none", stroke: lineInk, "stroke-width": 2 }));
       }
       svg.appendChild(el("line", { x1: left, x2: W - right, y1: H - bottom, y2: H - bottom, stroke: ink }));
       svg.appendChild(el("line", { x1: left, x2: left, y1: top, y2: H - bottom, stroke: ink }));
-      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: "#1f2a35", "stroke-dasharray": "3 3" }));
-      svg.appendChild(el("circle", { class: "xbElevDot", r: 5, cx: 0, cy: 0, fill: o.colour, stroke: "#fff", "stroke-width": 2 }));
+      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: forced ? ink : "#1f2a35", "stroke-dasharray": "3 3" }));
+      svg.appendChild(el("circle", { class: "xbElevDot", r: 5, cx: 0, cy: 0, fill: lineInk, stroke: paper, "stroke-width": 2 }));
       mark();
     };
     const mark = () => {
@@ -10987,9 +11020,11 @@
       if (r.split && g.getType() === "LineString" && ol.sphere.getLength(g)) { stopDraw(); splitWith(r.split, g); return; }
       const kept = sizelessPoints(g);
       if (kept) {
-        startDraw(r, button, tpl);
+        startDraw(r, button, tpl, true);
         if (kept.length && draw) { draw.appendCoordinates(kept); last = kept[kept.length - 1]; }
-        say(t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another."));
+        // An area of one or two points is told what it lacks (ux round 95, m22).
+        say(g.getType() === "Polygon" && kept.length < 3 ? t("An area needs at least three points. Its points are kept: pan the map and add another.")
+          : t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another."));
         return;
       }
       stopDraw();
@@ -10999,7 +11034,7 @@
       for (const [k, v] of Object.entries((tpl && tpl.attributes) || {})) if (v !== null && v !== undefined) attrs[k] = v;
       open(r, attrs, g, true, null, button, tpl);
     };
-    const startDraw = (r, button, tpl = r.templates[0]) => {
+    const startDraw = (r, button, tpl = r.templates[0], keep = false) => {
       stopPick();
       if (draw) { ctx.map.removeInteraction(draw); draw = null; }
       drawing = { r, button, tpl }; placed = 0; last = null;
@@ -11031,7 +11066,7 @@
       drawBox.querySelector('[data-ed="back"]').hidden = r.type === "Point";
       drawBox.querySelector(".xbEditHow").textContent = t(how[r.type]);
       say(r.split ? t("Draw a line across the feature to split it.") : tpl && !tpl.plain ? t("Draw the new feature of {0}: {1}.", iso(r.title), iso(tpl.name)) : t("Draw the new feature of {0}.", iso(r.title)));
-      drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
+      if (!keep) drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
       showMap();
     };
     const place = () => {
@@ -13798,7 +13833,13 @@
       if (count) return;
       const others = !Dash.state.model ? {} : D.mapLayerConditions(Dash.state.model, ctx.widget.id, Dash.state.selections, { wiring: Dash.state.wiring });
       const joined = timed.some(x => others[x.layer.op.id]);
-      now.textContent = joined ? t("Time: {0}. Nothing here has this time with the page's other filters.", text) : t("Time: {0}. Nothing here has this time.", text);
+      // The timed layers are named: an untimed one may well be drawn, and "nothing here" was false beside it (ux round 95, M3).
+      const one = timed.length === 1 ? `\u2068${D.stripTags(timed[0].layer.op.title || (timed[0].layer.info && timed[0].layer.info.name) || "") || t("The layer")}\u2069` : "";
+      now.textContent = one
+        ? (joined ? t("Time: {0}. {1} has nothing at this time with the page's other filters.", text, one) : t("Time: {0}. {1} has nothing at this time.", text, one))
+        : (joined ? t("Time: {0}. None of the timed layers has anything at this time with the page's other filters.", text) : t("Time: {0}. None of the timed layers has anything at this time.", text));
+      // On the slider the sentence above is not spoken: the slider's own value says it (M4).
+      range.setAttribute("aria-valuetext", now.textContent);
     };
     if (ctx) {
       // The map asks each of its layers for its time when it filters them; another map's layers are not this one's.

@@ -614,7 +614,7 @@
   /* More of the panel below its edge (ux review 22, D9): a shade that stays on the bottom edge as it scrolls. */
   :is(.xbDir, .xbNear).xbMoreBelow::after { content: ""; position: sticky; inset-block-end: -12px; flex: 0 0 28px; margin-block-start: -28px;
     margin-inline: -12px; pointer-events: none; background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .16)); }
-  @media (forced-colors: active) { :is(.xbDir, .xbNear).xbMoreBelow::after { background: none; border-block-end: 2px solid CanvasText; } }
+  @media (forced-colors: active) { :is(.xbDir, .xbNear).xbMoreBelow::after { display: none; } }
   .xbDirForm { display: flex; flex-direction: column; gap: 6px; }
   .xbDirStops { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .xbDirStops li { display: flex; flex-direction: column; gap: 2px; }

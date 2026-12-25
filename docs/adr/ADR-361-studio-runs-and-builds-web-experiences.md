@@ -3072,6 +3072,29 @@ read in §4, and grows as each widget is built.
       arguments, every function still runs. On the fixture's two single-band services the list is six, and each draws
       by its name; `BandFunctionTests` holds the one, three and four band lists.
 
+    **ux round 95, 2026-12-25 — step 105 and the old rounds' minors: rework.** Two Critical. In forced colours the
+    Directions and Near Me markers were not drawn: the canvas was given the name *Highlight*, which OpenLayers cannot
+    read — a system colour is now resolved to its value by a probe, again when forced colours change. In Arabic the
+    handles resized the wrong way: they were placed by logical sides while the box is stored by physical ones — they are
+    placed by left and right, and the edge classes too. Majors fixed: the Timeline's empty sentence said *nothing here*
+    beside layers it does not filter — it names the timed layer, or says *none of the timed layers*, and the slider's
+    spoken value says it too; the start and end lists were cut off — each stands over its date; *Today* was never
+    compared with the other end — it is; after a shape with no size was refused the focus jumped to the place
+    button — Edit and Elevation keep it on the map; the wide touch wording named a bar not drawn at that width — it
+    names this widget's buttons; an empty place's hint said Enter opens its settings — it has its own, which says
+    where they are. Minors, all fixed in this round: Escape on a chosen place lets it go and stays on it; a move the
+    page's edge stops says *It is already at the page's edge* rather than repeating the last place, for places and
+    widgets; removing the last place lands on Insert's *Empty place*, not the title; the empty-page note is not shown
+    beside a place; the Timeline warning has its mark; a count of 0 is 1, only an empty box is 10; an empty date box
+    says which time is used; *Begins at* pairs with *Ends at* in Turkish; with no surface the Elevation ground list
+    says *No elevation surface yet* and does not open, and a search that fails says the surfaces could not be listed,
+    not that there are none; the hatched band is darker and named *No elevation data* where it is wide enough, and the
+    chart's inks are the theme's, or the system's in forced colours; the *more below* shade is not drawn in forced
+    colours, where it read as a line; Near Me counted one point short; an area of fewer than three points says so.
+    A side handle's hit area reached into a 32-pixel widget and took the drag meant for its middle — side handles
+    reach outward only. Measured: `c4_builder_all.py` 57 of 57 in English, Turkish and Arabic; `minors_check.py`
+    and `p95_check.py` pass in all three.
+
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override
     it) and `layer_visibility` (data source → layer → shown, a layer named `<data source>-<layer>`) are applied once
@@ -3975,6 +3998,12 @@ is held at runtime on the server, and no migration.
    covering the map's attribution while drawing, a hatched band for the uncovered stretch, choosing the touch wording
    and 44 px targets by the pointer rather than the width (the rule every widget here shares), and an icon and a link
    in the builder's warning.)*
+   **DISCHARGED 2026-12-25.** Every tile Insert offers — 57, the empty place among them — is added, moved, resized
+   and removed by pointer (a click, a drag of its face, a drag of its corner handle, *Remove*) and by keyboard
+   (Enter on the tile, the arrows, Ctrl and the arrows, Delete), each measured on the widget's own cell by
+   `c4_builder_all.py`: 57 of 57 in English, Turkish and Arabic. The empty place was the one that failed, and step
+   105 built it; Arabic's handles, which resized backwards, and a side handle that took a narrow widget's drag were
+   fixed in ux round 95.
 5. Every string is in the five locales. **DISCHARGED 2026-12-24.** `tools/i18n.py missing` is empty for Turkish,
    German, Spanish, Arabic and Hindi, over a catalogue of 11,595 strings of which `experience.js` holds 1,102,
    `experience-builder.js` 1,056 and `experience-core.js` 98. Because the catalogue only knows what its extractor

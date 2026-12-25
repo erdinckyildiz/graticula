@@ -272,19 +272,22 @@ body.xbDesigning .xbWidget > .xbTools { pointer-events: auto; }
 .xbHandle { position: absolute; z-index: 21; width: 10px; height: 10px; background: var(--surface); border: 2px solid var(--accent); border-radius: 2px; box-sizing: border-box; touch-action: none; }
 /* The square is drawn 10 px; the place it can be taken by is 24 px (WCAG 2.5.8). */
 .xbHandle::before { content: ""; position: absolute; inset: -9px; }
-.xbHandle.n, .xbHandle.s { inset-inline-start: calc(50% - 5px); cursor: ns-resize; }
-.xbHandle.e, .xbHandle.w { inset-block-start: calc(50% - 5px); cursor: ew-resize; }
-.xbHandle.n, .xbHandle.ne, .xbHandle.nw { inset-block-start: -5px; }
-.xbHandle.s, .xbHandle.se, .xbHandle.sw { inset-block-end: -5px; }
-.xbHandle.e, .xbHandle.ne, .xbHandle.se { inset-inline-end: -5px; }
-.xbHandle.w, .xbHandle.nw, .xbHandle.sw { inset-inline-start: -5px; }
+/* A side's handle reaches outward only, so a thin widget's middle still moves it rather than resizing it (c4, a divider). */
+/* Placed by the physical sides, as the box is stored (`bbox.left`, `width`) and dragged: e is the right edge in either direction (ux round 95, C2). */
+.xbHandle.n::before { bottom: 0; } .xbHandle.s::before { top: 0; } .xbHandle.e::before { left: 0; } .xbHandle.w::before { right: 0; }
+.xbHandle.n, .xbHandle.s { left: calc(50% - 5px); cursor: ns-resize; }
+.xbHandle.e, .xbHandle.w { top: calc(50% - 5px); cursor: ew-resize; }
+.xbHandle.n, .xbHandle.ne, .xbHandle.nw { top: -5px; }
+.xbHandle.s, .xbHandle.se, .xbHandle.sw { bottom: -5px; }
+.xbHandle.e, .xbHandle.ne, .xbHandle.se { right: -5px; }
+.xbHandle.w, .xbHandle.nw, .xbHandle.sw { left: -5px; }
 /* At the page's edge the handles sit inside the widget, so they do not make the canvas scroll (date filter's ux review, left). */
-.xbEdgeEnd > .xbHandle:is(.e, .ne, .se) { inset-inline-end: 0; }
-.xbEdgeEnd > .xbHandle:is(.e, .ne, .se)::before { inset-inline-end: 0; }
-.xbEdgeStart > .xbHandle:is(.w, .nw, .sw) { inset-inline-start: 0; }
-.xbEdgeStart > .xbHandle:is(.w, .nw, .sw)::before { inset-inline-start: 0; }
-.xbEdgeBottom > .xbHandle:is(.s, .se, .sw) { inset-block-end: 0; }
-.xbEdgeBottom > .xbHandle:is(.s, .se, .sw)::before { inset-block-end: 0; }
+.xbEdgeRight > .xbHandle:is(.e, .ne, .se) { right: 0; }
+.xbEdgeRight > .xbHandle:is(.e, .ne, .se)::before { right: 0; } .xbEdgeRight > .xbHandle.e::before { left: -18px; }
+.xbEdgeLeft > .xbHandle:is(.w, .nw, .sw) { left: 0; }
+.xbEdgeLeft > .xbHandle:is(.w, .nw, .sw)::before { left: 0; } .xbEdgeLeft > .xbHandle.w::before { right: -18px; }
+.xbEdgeBottom > .xbHandle:is(.s, .se, .sw) { bottom: 0; }
+.xbEdgeBottom > .xbHandle:is(.s, .se, .sw)::before { bottom: 0; } .xbEdgeBottom > .xbHandle.s::before { top: -18px; }
 .xbHandle.ne, .xbHandle.sw { cursor: nesw-resize; }
 .xbHandle.nw, .xbHandle.se { cursor: nwse-resize; }
 body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: none; }
