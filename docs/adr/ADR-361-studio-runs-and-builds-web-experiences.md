@@ -4036,7 +4036,15 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (jjjjjjjj), (kkkkkkkk), (llllllll) and (mmmmmmmm) (§5.35 step 104: a List card sized in percent is read as 360 by 120 pixels; a row's symbol is the layer's own renderer's), for the owner's confirmation.
+- ~~INFERRED (jjjjjjjj), (kkkkkkkk), (llllllll) and (mmmmmmmm) (§5.35 step 104: a List card sized in percent is read as 360 by 120 pixels; a row's symbol is the layer's own renderer's), for the owner's confirmation.~~ All four confirmed by the owner 2026-12-25 (also (llllllll), a band function asked for by name alone takes the map viewer's first arguments, and (mmmmmmmm), Directions keeps its own scroll box in a scrolling column).
+- **Deliberate exclusions reopened by the owner, 2026-12-25** — to be built, each a step of its own: the builder's
+  *lock* and *duplicate* buttons, which the canvas round had marked *Not taken from ArcGIS*; export as a shapefile, a
+  file geodatabase and KML; and saving a route, travel modes and a datum transformation. The rest stay excluded until
+  the owner says otherwise: Living Atlas (Esri's content, with no copy on this server), Esri's layout items and
+  reports, several grounds and volumetric objects, and a native speaker's read.
+- **Condition 2's open part, permission given 2026-12-25:** the owner allows the production layers behind the copied
+  experiences to be read, read only, and copied into the local fixture, so that the 76 widgets waiting for data are
+  drawn with data. Nothing is written to production.
 - ~~INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation.~~ All confirmed 2026-12-18 (below). (rr)–(yy) are §5.34's: a mapping fills a new
   response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
   server or not shared with you" (tt); a new widget's defaults — since UX review 48 with `offline` hidden too — and
