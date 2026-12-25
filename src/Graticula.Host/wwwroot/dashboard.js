@@ -2005,7 +2005,8 @@
     const r = info && info.drawingInfo && info.drawingInfo.renderer;
     if (!r) return null;
     const other = r.defaultSymbol ? { symbol: r.defaultSymbol, label: String(r.defaultLabel || "") } : null;
-    if (r.type === "simple") return r.symbol ? { symbol: r.symbol, label: String(r.label || "") } : null;
+    // A simple renderer has no classes: its label is the layer's name, which names no category (ux round 93).
+    if (r.type === "simple") return r.symbol ? { symbol: r.symbol, label: "" } : null;
     if (r.type === "uniqueValue" && r.field1) {
       const v = valueOf(row, r.field1);
       const key = v === null || v === undefined ? null : String(v);
@@ -2031,7 +2032,7 @@
    * attached picture, or its symbol; a button is a link, a page's address or a window it opens. Answers the row's HTML
    * and its name — its texts' words — which the row's choosing button carries where the List can be chosen in.
    */
-  function cardRowHtml(lay, values, row, info, atts, oid) {
+  function cardRowHtml(lay, values, row, info, atts, oid, quiet = false) {
     const fill = tpl => String(tpl ?? "").replace(/\{([^{}\s][^{}]*)\}/g, (all, k) => { const v = values[k.trim()]; return v === null || v === undefined ? "" : String(v); });
     const texts = new Map();
     for (const band of lay.bands) for (const x of band) if (x.kind === "text") texts.set(x, D.fillTemplate(x.html, values, undefined, itemContext()));
@@ -2069,8 +2070,10 @@
           let host = "";
           try { host = new URL(url).host; } catch { /* not an address */ }
           // The host on a line of its own, broken only at its dots: it is the part that says where the link goes (finding 3).
-          const hostHtml = host ? ` <span class="xbRowHost" translate="no">(${host.split(".").map(part => h(part)).join(".<wbr>")})</span>` : "";
-          inner = `<a class="xbRowOff" href="${h(url)}" target="_blank" rel="noopener noreferrer">${h(sayIn("Picture on another site"))}${hostHtml}${newTab}</a>`;
+          // Left to right in an Arabic page too, so its brackets stay round it; named whole, as the breaks would be read as pauses (ux round 93).
+          const hostHtml = host ? ` <span class="xbRowHost" dir="ltr" translate="no">(${host.split(".").map(part => h(part)).join(".<wbr>")})</span>` : "";
+          const label = `${sayIn("Picture on another site")}${host ? ` (${host})` : ""} ${sayIn("(opens in a new tab)")}`;
+          inner = `<a class="xbRowOff" href="${h(url)}" target="_blank" rel="noopener noreferrer" aria-label="${h(label)}">${h(sayIn("Picture on another site"))}${hostHtml}</a>`;
         }
       }
       if (!inner) return "";
@@ -2097,7 +2100,8 @@
     };
     const band = items => items.map(x => {
       const box = `flex:0 1 ${x.width}%;margin-inline-start:${x.gap}%;`;
-      if (x.kind === "text") return `<div class="xbRowText" style="${box}">${texts.get(x)}</div>`;
+      // Its words are the row's choosing button's name, so a text holding nothing to press is not read a second time (ux round 93).
+      if (x.kind === "text") return `<div class="xbRowText" style="${box}"${quiet && !/<(a|button|input)\b/i.test(texts.get(x)) ? ' aria-hidden="true"' : ""}>${texts.get(x)}</div>`;
       // A row with no picture keeps the picture's room, so its other widgets stand where the card puts them.
       if (x.kind === "image") {
         const p = picture(x);
@@ -2167,14 +2171,16 @@
           catch { values[`expression/${k}`] = ""; }
         }
       }
-      const card = lay ? cardRowHtml(lay, values, row, info, atts, valueOf(row, oidField)) : null;
+      const card = lay ? cardRowHtml(lay, values, row, info, atts, valueOf(row, oidField), pickable) : null;
       const html = card ? card.html : D.fillTemplate(template, values, undefined, itemContext());
       const id = String(valueOf(row, result.idField));
       // A card holding links and buttons is not an option of a listbox, which may hold nothing a reader presses: the row
       // is chosen by a button of its own, named by its words, under the whole card, as a table's row is (ux round 92, 1).
       if (card && pickable) {
-        const pick = `<button type="button" class="pickrow xbRowPick" tabindex="${i === stop ? 0 : -1}" data-i="${i}" aria-pressed="${chosen.has(id)}"><span class="dbSr">${h(card.name || "(blank)")}</span></button>`;
-        return `<li class="row xbCardRow" data-i="${i}" data-key="row-${h(id)}"${style ? ` style="${style}"` : ""}>${html.replace('<div class="xbRowCard">', `<div class="xbRowCard">${pick}`)}</li>`;
+        // The key is the button's, which takes the focus back after the row is chosen and the list drawn again (ux round 93, M1).
+        const named = card.name || String(values[(info && info.displayField) || result.idField] ?? "").trim() || sayIn("(no name)");
+        const pick = `<button type="button" class="pickrow xbRowPick" tabindex="${i === stop ? 0 : -1}" data-i="${i}" data-key="row-${h(id)}" aria-pressed="${chosen.has(id)}"><span class="dbSr">${h(named)}</span></button>`;
+        return `<li class="row xbCardRow" data-i="${i}"${style ? ` style="${style}"` : ""}>${html.replace('<div class="xbRowCard">', `<div class="xbRowCard">${pick}`)}</li>`;
       }
       return pickable
         ? `<li class="row" role="option" tabindex="${i === stop ? 0 : -1}" data-i="${i}" data-key="row-${h(id)}" aria-selected="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</li>`
@@ -2802,6 +2808,14 @@
           }, 260);
         },
       };
+      // A Timeline that filters this map hands its time over before the map's first query, so the map does not ask
+      // for every time first and then again (ADR-361 step 3, left); it is waited for a few seconds at most.
+      const holds = state.timeWaits instanceof Map ? state.timeWaits.get(widget.id) : null;
+      if (holds && holds.size) {
+        for (const hold of holds) hold.ctx(ctx);
+        await Promise.race([Promise.all([...holds].map(hold => hold.done)), new Promise(r => setTimeout(r, 8000))]);
+        state.timeWaits.delete(widget.id);
+      }
       const refused = await ctx.refilter();
 
       // Where to look: the web map's own viewpoint, else every feature drawn.

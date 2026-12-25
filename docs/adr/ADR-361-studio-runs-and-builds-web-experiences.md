@@ -2991,6 +2991,87 @@ read in §4, and grows as each widget is built.
       class; a filled button no longer shows the default blue rim; the author's text colour is checked; the chosen
       row's mark is on the start side in Arabic.
 
+    **ux round 93, 2026-12-25 — step 104 again, one reviewer: rework, two major, seven minor; all fixed the same
+    night.**
+    - *Major, fixed:* choosing a row by Enter dropped the focus to the page, because the row's key was on the card
+      rather than on the button that chooses it — the key is the button's now; the symbol was drawn two pixels wide —
+      it is a square of its own size.
+    - *Minor, fixed:* a layer drawn by one symbol named it by the layer's name, which says nothing — such a symbol has
+      no name; another site's host broke the wrong way round in Arabic — it is set left to right inside the sentence;
+      the line breaks offered inside the host changed the link's spoken name — the link has its name written out; the
+      card's words were said twice, by the button that chooses the row and by the text — text that holds no control
+      is hidden from a screen reader where the row has its button; a row with no words was named *(blank)* in English
+      — it is named by the layer's display field, and failing that by the translated *(no name)*; the off-site link's
+      ring sat on its underline — it stands two pixels off. The seventh needed no change.
+
+    **ux round 94, 2026-12-25 — step 104, third look: accept.** Every fix of round 93 measured in English, Turkish and
+    Arabic, in forced colours and at 390 and 360 pixels; axe-core reports nothing on the List. Its one minor, the
+    fallback name *(blank)* in no locale, is fixed: it is the existing *(no name)*.
+
+    **Step 105, built 2026-12-25 — an empty place is moved, resized and removed as a widget is (condition 4).** A
+    placeholder on a fixed page had only its settings' fields, so the builder's condition — every widget of §5.4
+    added, moved, resized and removed by pointer and by keyboard — failed on it alone of the 57 tiles. Chosen, it now
+    has the eight handles, drags by its face and its handles, and takes the widgets' keys on its shield: the arrows
+    move it, Shift five times as far, Ctrl and the arrows resize it, Delete removes it through *Remove this place*;
+    each says what it did, and the focus stays on the place or, after Delete, goes where a removed widget's goes. Its
+    shield is described by the same sentence on moving as a widget's. A widget or place touching the page's left,
+    right or bottom edge draws the handles on that side inside itself, where outside they made the canvas scroll
+    sideways by a few pixels (the Date Filter round's minor, below). `c4_builder_all.py` adds, moves, resizes and
+    removes each Insert tile by pointer and by keyboard, measured on the widget's own cell: 57 of 57 in English and
+    Turkish. In Arabic the first run failed the pointer move of 43 tiles, and the fault was the script's: it grabbed
+    a widget 30 pixels in from its top-left corner, which in a right-to-left page is where the toolbar sits when the
+    widget is at the page's top; it now grabs the middle.
+
+    **The old rounds' minors, measured again on 2026-12-25 and closed.** Each review above that ended with *Left:*
+    was read again against the code of this night; what had been fixed since is said, and the rest was built.
+    - *Timeline (step 3's second round):* a time the page's other filters leave nothing in said nothing, and the map
+      drew empty — the Timeline counts what its map drew at that time and says *Nothing here has this time*, adding
+      *with the page's other filters* where other conditions are on its layers. The map asked for every time first and
+      then again with the Timeline's: a Timeline drawn with its map now holds the map's first query, eight seconds at
+      most, and hands over its time before it, so the map asks once. The Timeline's own settings had no start, end or
+      number of steps: *Starts at* and *Ends at* (the layers' first or last time, today, or a date), a sentence and
+      `aria-invalid` when the end is not after the start, and *Steps*: a step length, or a number of equal steps
+      (`dividedCount`). `minors_check.py`, en, tr and ar.
+    - *Date Filter's round:* the builder's toolbar over a widget at the page's top edge was fixed on 2026-12-21, when
+      the toolbar went inside such a widget's top corner; the handles at the page's edge are step 105's.
+    - *Measurement (§5.25) and Elevation profile:* area units were Latin in Arabic — square metres and kilometres take
+      the language's own narrow symbol squared (`2.50 كم²`, `250 م²`); Intl names no square unit, so the length's
+      narrow symbol is used inside the short form's own order where it is four letters or fewer, and the symbol
+      otherwise. The Latin *m* was fixed by B11 (round 91).
+    - *Add Data:* the 34 px targets were raised to 44 px on a coarse pointer and at a phone's width in a later round;
+      measured again, nothing left.
+    - *Directions:* the route's colours were fixed in the code, out of the theme's reach on the map's canvas — the
+      route, its halo, the step and the stop markers are read from the page's `--primary` as each is drawn, the stop's
+      number in the readable ink on it, and are the system's Highlight, Canvas, Mark and HighlightText in forced
+      colours; Near Me's route and legs take the same. **INFERRED (mmmmmmmm), not changed:** the widget's own scroll
+      box inside a scrolling column is kept. The column scrolls because its widgets are taller than it is; a widget
+      the author gave a fixed height scrolls inside that height, as in ArcGIS, and one sized *auto* has no box of its
+      own. Taking the box away would let a fixed-height widget run over the next one.
+    - *Edit:* the builder's canvas showed the widget empty until its map was drawn — it says *Waiting for the map…*
+      until then. A point placed in a shape with no size was dropped with the shape — the shape is refused and its
+      points kept, the drawing carrying on from them, and the same in Draw, Near Me and the Elevation profile.
+    - *Elevation profile:* the bar over a phone's map covered the attribution while drawing — the attribution and the
+      scale are lifted above it; a stretch off the surface was a gap that read as a cliff — it is a hatched band from
+      the last sample on the surface to the next; the touch wording was chosen by the window's width — by the pointer
+      now (44 px targets were already given to both); the builder's warning of no surface was colour alone — it has a
+      mark and a link to the server's services, where a surface is marked.
+    - *Controller (round 26):* the panel's body at 47 pixels was fixed in round 26 itself, measured after the change.
+    - *Not taken from ArcGIS, unchanged:* its lock and duplicate buttons. They were a decision of the canvas round
+      (*Not taken*), not a minor left over, and are put to the owner with the other deliberate exclusions. The survey has `setting.lockLayout` true on 8,738 layout items and
+      `forBuilderAttributes.lockLayout` true in 229 of 3,127 experiences, so the lock is read by Portal's builder and
+      is kept untouched by this one.
+    - *Found on the way:* step 103's outputs named the widget by a variable the Elevation profile, Directions and My
+      Location tools do not have, so a finished profile, a found route and a recorded track each stopped with an error
+      — on dev only, as step 103 is in no release. They are named by the widget's id passed in.
+    - *Image services (D-656):* an image service listed every raster function the server has, and Hillshade, Slope,
+      Aspect, Statistics and Arithmetic were the only ones that drew by name alone. It now lists, for its own band
+      count, the functions that run as listed, as ArcGIS Server lists the templates saved with a service: a band
+      function asked for by its name alone is given the arguments the map viewer first chooses (**INFERRED
+      (llllllll)**: NDVI of bands 3 and 4 and a false-colour 4-3-2 on four bands or more, the first two and three on
+      fewer, ADR-151 and ADR-158), and Clip, Remap and Mask, which have none to give, are not listed. Asked for with
+      arguments, every function still runs. On the fixture's two single-band services the list is six, and each draws
+      by its name; `BandFunctionTests` holds the one, three and four band lists.
+
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override
     it) and `layer_visibility` (data source → layer → shown, a layer named `<data source>-<layer>`) are applied once
@@ -3904,7 +3985,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (jjjjjjjj) and (kkkkkkkk) (§5.35 step 104: a List card sized in percent is read as 360 by 120 pixels; a row's symbol is the layer's own renderer's), for the owner's confirmation.
+- INFERRED (jjjjjjjj), (kkkkkkkk), (llllllll) and (mmmmmmmm) (§5.35 step 104: a List card sized in percent is read as 360 by 120 pixels; a row's symbol is the layer's own renderer's), for the owner's confirmation.
 - ~~INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation.~~ All confirmed 2026-12-18 (below). (rr)–(yy) are §5.34's: a mapping fills a new
   response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
   server or not shared with you" (tt); a new widget's defaults — since UX review 48 with `offline` hidden too — and

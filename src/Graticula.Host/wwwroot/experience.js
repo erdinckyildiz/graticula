@@ -129,6 +129,39 @@
 
   /** A panel that scrolls says that more of it is below, with a shade along its bottom edge while it does: on a phone
    * the panel scrolls inside the page, and its Print and Clear sat under the fold unseen (ux review 22, D9). */
+  /**
+   * The points of a line or an area that has no size, without repeats, for a drawing to carry on from; null when the
+   * shape has a size or is neither. A shape refused for having no size keeps what was placed (ux review 22, left).
+   */
+  function sizelessPoints(g) {
+    const type = g && g.getType && g.getType();
+    if (type === "LineString" ? ol.sphere.getLength(g) : type === "Polygon" ? ol.sphere.getArea(g) : true) return null;
+    const all = type === "Polygon" ? (g.getCoordinates()[0] || []).slice(0, -1) : g.getCoordinates();
+    return all.filter((c, i) => !i || c[0] !== all[i - 1][0] || c[1] !== all[i - 1][1]);
+  }
+  /**
+   * The colours a route is drawn in on a map's canvas, which the CSS does not reach: the page's theme, read from the
+   * widget, and the system's colours in forced colours (twentieth ux review, left). Read as each feature is drawn.
+   */
+  function canvasInk(el) {
+    if (window.matchMedia("(forced-colors: active)").matches) return { line: "Highlight", halo: "Canvas", step: "Mark", text: "HighlightText" };
+    const line = getComputedStyle(el).getPropertyValue("--primary").trim() || "#0b62a4";
+    return { line, halo: "#fff", step: "#ffb000", text: D.cardInk(line) || "#fff" };
+  }
+  /**
+   * A bar laid over a map's foot while drawing on a phone lifts the map's attribution and scale above it, rather than
+   * covering them (twenty-fourth review, left).
+   */
+  function liftAttribution(target, bar) {
+    const set = () => {
+      const tall = bar.hidden || !bar.isConnected ? 0 : bar.offsetHeight;
+      target.style.setProperty("--xb-bar", `${tall ? tall + 8 : 0}px`);
+      target.classList.toggle("xbHasBar", !!tall);
+    };
+    if (window.ResizeObserver) new ResizeObserver(set).observe(bar);
+    new MutationObserver(set).observe(bar, { attributes: true, attributeFilter: ["hidden"] });
+    set();
+  }
   function moreBelow(el) {
     const check = () => el.classList.toggle("xbMoreBelow", el.scrollHeight - el.clientHeight - el.scrollTop > 4);
     let queued = false;
@@ -6013,7 +6046,11 @@
       const type = geometry.getType();
       // A line or an area with no size is not a drawing: said, and not kept (twelfth ux review).
       if ((type === "LineString" && !ol.sphere.getLength(geometry)) || (type === "Polygon" && !ol.sphere.getArea(geometry))) {
-        says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
+        const kept = (kind === "polyline" || kind === "polygon") && draw ? sizelessPoints(geometry) : null;
+        if (kept && kept.length) {
+          draw.appendCoordinates(kept); last = kept[kept.length - 1];
+          says.textContent = t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
+        } else says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
         edits();
         return;
       }
@@ -6380,8 +6417,8 @@
     nearKept.set(w.id, held);
     ctx.map.addLayer(held.layer = new ol.layer.Vector({ source: src, zIndex: 58, style: f => {
       const colour = f.get("colour") || "#7a3ff2";
-      if (f.get("leg")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 3, lineDash: [4, 6] }) });
-      if (f.get("route")) return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 7 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 4 }) })];
+      if (f.get("leg")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: canvasInk(wrap).line, width: 3, lineDash: [4, 6] }) });
+      if (f.get("route")) { const ink = canvasInk(wrap); return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.halo, width: 7 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.line, width: 4 }) })]; }
       // The author's search-area symbol and sketch colour where the widget has them (step 64).
       const a = o.areaStyle;
       if (f.get("area")) return a ? new ol.style.Style({ stroke: a.stroke && a.width ? new ol.style.Stroke({ color: a.stroke, width: a.width, lineDash: a.dash || undefined }) : undefined, fill: a.fill ? new ol.style.Fill({ color: a.fill }) : undefined })
@@ -6876,9 +6913,11 @@
       draw.on("drawend", ev => {
         const g = ev.feature.getGeometry();
         stopPick();
-        if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
-          says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
-          b.focus();
+        const kept = sizelessPoints(g);
+        if (kept) {
+          sketch(kind);
+          if (kept.length && sketching) { sketching.draw.appendCoordinates(kept); sketching.points = Math.max(0, kept.length - 1); }
+          says.textContent = t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
           return;
         }
         b.focus();
@@ -7600,10 +7639,10 @@
       // The track as the widget's outputs: its points, its points by line, and its lines (ADR-361 §5.35).
       const fixOf = p => ({ location_timestamp: p.at, Latitude: p.lat, Longitude: p.lon, altitude: p.alt, speed: p.speed, Orientation: p.heading, Accuracy: p.accuracy });
       const at4326 = p => ({ x: p.lon, y: p.lat, spatialReference: { wkid: 4326 } });
-      offerOutput(w.id, "track", points.map(p => ({ attributes: fixOf(p), geometry: at4326(p) })));
-      offerOutput(w.id, "trackline_point", points.map(p => ({ attributes: { ...fixOf(p), LineID: p.line }, geometry: at4326(p) })));
+      offerOutput(o.widget.id, "track", points.map(p => ({ attributes: fixOf(p), geometry: at4326(p) })));
+      offerOutput(o.widget.id, "trackline_point", points.map(p => ({ attributes: { ...fixOf(p), LineID: p.line }, geometry: at4326(p) })));
       const mean = (list, k) => { const v = list.map(p => p[k]).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-      offerOutput(w.id, "trackline", [...new Set(points.map(p => p.line))].map(n => {
+      offerOutput(o.widget.id, "trackline", [...new Set(points.map(p => p.line))].map(n => {
         const on = points.filter(p => p.line === n);
         return { attributes: { StartTime: on[0].at, EndTime: on[on.length - 1].at, AverageAltitude: mean(on, "alt"), AverageSpeed: mean(on, "speed"), AverageAccuracy: mean(on, "accuracy") },
           geometry: { paths: [on.map(p => [p.lon, p.lat])], spatialReference: { wkid: 4326 } } };
@@ -10022,11 +10061,12 @@
     let draw = null, sketchFeature = null, last = null, profile = null, at = 0, counted = 0;
     const points = () => { const g = sketchFeature && sketchFeature.getGeometry(); return g ? Math.max(0, g.getCoordinates().length - 1) : 0; };
     const narrow = () => window.innerWidth < 600;
-    const touch = () => navigator.maxTouchPoints > 0;
+    // Touch wording follows the pointer, not the width: a tablet is tapped, a narrow desktop window is clicked (ux review 24, left).
+    const touch = () => window.matchMedia("(pointer: coarse)").matches;
     // A point clicked or tapped is said as one added from the keyboard is (twenty-third review).
     const count = () => {
       const n = points();
-      if (n > counted) say(touch() && narrow() ? t("Point {0} added. Tap Finish, or double-tap the last point, to end.", n)
+      if (n > counted) say(touch() ? t("Point {0} added. Tap Finish, or double-tap the last point, to end.", n)
         : t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", n));
       counted = n;
     };
@@ -10035,6 +10075,7 @@
     const bar = document.createElement("div");
     bar.className = "xbEditBar";
     bar.hidden = true;
+    liftAttribution(target, bar);
     bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"></p>`;
     target.appendChild(bar);
     const proxies = { place: "Add the map's centre", back: "Remove the last point", finish: "Finish", stop: "Cancel" };
@@ -10074,7 +10115,7 @@
       ctx.claimed = true;
       cross.hidden = false;
       home.hidden = true; out.hidden = true; drawBox.hidden = false;
-      drawBox.querySelector(".xbElevHow").textContent = touch() && narrow()
+      drawBox.querySelector(".xbElevHow").textContent = touch()
         ? t("Tap the map to add points and double-tap to finish; or pan the map and use the buttons on it to add its centre and finish.")
         : t("Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.");
       say(t("Draw the line to profile."));
@@ -10181,7 +10222,13 @@
 
     // ---- sampling the surface along the line
     const sample = async (g, bridges = []) => {
-      if (!ol.sphere.getLength(g)) { startDraw(); say(t("The shape has no size, so it was not drawn. Pan the map between its points.")); return; }
+      if (!ol.sphere.getLength(g)) {
+        const kept = sizelessPoints(g) || [];
+        startDraw();
+        if (kept.length && draw) { draw.appendCoordinates(kept); last = kept[kept.length - 1]; }
+        say(t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another."));
+        return;
+      }
       stopDraw();
       const coords = g.getCoordinates().map(c => ol.proj.toLonLat(c));
       lineSource.clear(); markSource.clear();
@@ -10205,7 +10252,7 @@
       profile = p;
       // Its statistics as the widget's output (ADR-361 §5.35 step 103), in metres and degrees whatever unit the widget
       // shows (INFERRED (iiiiiiii): the schema names the statistics and no unit, and a reader's expression is the author's).
-      offerOutput(w.id, "statistics", [{ attributes: { name: D.stripTags(w.label || "") || t("Elevation profile"), ...st } }]);
+      offerOutput(wid, "statistics", [{ attributes: { name: D.stripTags((state.model.widgets[wid] || {}).label || "") || t("Elevation profile"), ...st } }]);
       held.line = { geom: g.clone(), bridges };
       at = Math.max(0, p.findIndex(x => x.z !== null));
       // A line partly off the surface keeps its whole length, and says how much of it the profile covers.
@@ -10272,6 +10319,30 @@
         const yTitle = el("text", { x: 0, y: 0, "text-anchor": "middle", "font-size": 12, fill: ink, transform: `translate(12 ${(top + H - bottom) / 2}) rotate(-90)` }, t("Elevation ({0})", zSymbol));
         svg.appendChild(yTitle);
       }
+      // A stretch off the surface is a hatched band from the last sample on it to the next, so the eye sees where the
+      // profile is missing rather than a gap that reads as a cliff (twenty-fourth review, left).
+      const holes = [];
+      profile.forEach((p, i) => {
+        if (p.z !== null) return;
+        const from = i && profile[i - 1].z !== null ? profile[i - 1].d : p.d;
+        if (holes.length && holes[holes.length - 1].open) holes[holes.length - 1].to = p.d;
+        else holes.push({ from, to: p.d, open: true });
+        const next = profile[i + 1];
+        if (next && next.z !== null) { holes[holes.length - 1].to = next.d; holes[holes.length - 1].open = false; }
+        else if (!next) holes[holes.length - 1].open = false;
+      });
+      if (holes.length) {
+        const pid = `${uid}-hatch`;
+        const defs = el("defs", {});
+        const pat = el("pattern", { id: pid, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+        pat.appendChild(el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: ink, "stroke-width": 1.5, "stroke-opacity": 0.45 }));
+        defs.appendChild(pat);
+        svg.appendChild(defs);
+        for (const hole of holes) {
+          const x1 = sx(hole.from), x2 = Math.max(sx(hole.to), x1 + 2);
+          svg.appendChild(el("rect", { class: "xbElevHole", x: x1, y: top, width: x2 - x1, height: H - bottom - top, fill: `url(#${pid})` }));
+        }
+      }
       const runs = [];
       profile.forEach((p, i) => { if (p.z === null) return; if (i && profile[i - 1].z !== null && runs.length) runs[runs.length - 1].push(p); else runs.push([p]); });
       for (const run of runs) {
@@ -10311,7 +10382,7 @@
       stats.hidden = !o.showStats || !o.stats.length;
       stats.innerHTML = o.stats.map(n => `<div><dt>${h(t(names[n]))}</dt><dd>${h(value(n))}</dd></div>`).join("");
       wrap.querySelector('[data-el="csv"]').hidden = !o.allowExport;
-      wrap.querySelector(`#${uid}-k`).textContent = touch() && narrow() ? t("Tap or drag along the chart to move along the line; the place is marked on the map.")
+      wrap.querySelector(`#${uid}-k`).textContent = touch() ? t("Tap or drag along the chart to move along the line; the place is marked on the map.")
         : t("Use the arrow keys on the chart to move along the line; the place is marked on the map.");
       render();
     };
@@ -10449,9 +10520,12 @@
       editTool(o, wanted, { map, layers: new Map(), widget: { id: `xbed:${w.id}`, raw: {} }, claimed: false, refilter: async () => {} }, wrap, uid, true, w.id);
       return;
     }
+    // Until its map is drawn the widget says what it waits for, rather than standing empty (twenty-first review, left).
+    wrap.querySelector(".xbEditSays").textContent = t("Waiting for the map…");
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx) { wrap.querySelector(".xbEditSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      wrap.querySelector(".xbEditSays").textContent = "";
       editTool(o, wanted, ctx, wrap, uid, false, w.id);
     });
   };
@@ -10826,6 +10900,7 @@
     const bar = document.createElement("div");
     bar.className = "xbEditBar";
     bar.hidden = true;
+    liftAttribution(target, bar);
     bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"></p>`;
     target.appendChild(bar);
     const proxies = { place: "Add the map's centre", back: "Remove the last point", finish: "Finish", stop: "Cancel", under: "Use the map's centre", pick: "Cancel" };
@@ -10910,9 +10985,11 @@
     };
     const drawn = (r, g, button, tpl) => {
       if (r.split && g.getType() === "LineString" && ol.sphere.getLength(g)) { stopDraw(); splitWith(r.split, g); return; }
-      if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
+      const kept = sizelessPoints(g);
+      if (kept) {
         startDraw(r, button, tpl);
-        say(t("The shape has no size, so it was not drawn. Pan the map between its points."));
+        if (kept.length && draw) { draw.appendCoordinates(kept); last = kept[kept.length - 1]; }
+        say(t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another."));
         return;
       }
       stopDraw();
@@ -11717,12 +11794,13 @@
     };
 
     const stopsLayer = new ol.source.Vector(), routeLayer = new ol.source.Vector();
-    ctx.map.addLayer(new ol.layer.Vector({ source: routeLayer, zIndex: 70, style: f => f.get("step")
-      ? new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffb000", width: 9 }) })
-      : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 8 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 5 }) })] }));
-    ctx.map.addLayer(new ol.layer.Vector({ source: stopsLayer, zIndex: 73, style: f => new ol.style.Style({
-      image: new ol.style.Circle({ radius: 10, fill: new ol.style.Fill({ color: "#0b62a4" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
-      text: new ol.style.Text({ text: String(f.get("n")), fill: new ol.style.Fill({ color: "#fff" }), font: ["bold", "11px", "sans-serif"].join(" ") }) }) }));
+    const routeInk = () => canvasInk(wrap);
+    ctx.map.addLayer(new ol.layer.Vector({ source: routeLayer, zIndex: 70, style: f => { const ink = routeInk(); return f.get("step")
+      ? [new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.halo, width: 11 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.step, width: 9 }) })]
+      : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.halo, width: 8 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.line, width: 5 }) })]; } }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: stopsLayer, zIndex: 73, style: f => { const ink = routeInk(); return new ol.style.Style({
+      image: new ol.style.Circle({ radius: 10, fill: new ol.style.Fill({ color: ink.line }), stroke: new ol.style.Stroke({ color: ink.halo, width: 2 }) }),
+      text: new ol.style.Text({ text: String(f.get("n")), fill: new ol.style.Fill({ color: ink.text }), font: ["bold", "11px", "sans-serif"].join(" ") }) }); } }));
     // The route and its stops listed among the map's layers, to be hidden and shown there (`showRuntimeLayers`, step 57).
     if (o.runtime) {
       const held = ctx.map.getLayers().getArray().filter(l => l instanceof ol.layer.Vector && (l.getSource() === routeLayer || l.getSource() === stopsLayer));
@@ -12157,13 +12235,13 @@
       {
         const sr = { wkid: 4326 };
         const placed = stops.filter(s => s && s.point);
-        offerOutput(w.id, "stop", placed.map((s, i) => ({ attributes: { Name: s.point.name || s.text.trim() || "", Sequence: i + 1, RouteName: "Route" }, geometry: { x: s.point.x, y: s.point.y, spatialReference: sr } })));
-        offerOutput(w.id, "route", [{ attributes: { RouteName: "Route", TotalMeters: r.km * 1000, TotalMinutes: r.minutes, TotalCosts: r.minutes }, geometry: { paths: r.paths, spatialReference: sr } }]);
-        offerOutput(w.id, "direction_point", r.steps.map((step, i) => {
+        offerOutput(wid, "stop", placed.map((s, i) => ({ attributes: { Name: s.point.name || s.text.trim() || "", Sequence: i + 1, RouteName: "Route" }, geometry: { x: s.point.x, y: s.point.y, spatialReference: sr } })));
+        offerOutput(wid, "route", [{ attributes: { RouteName: "Route", TotalMeters: r.km * 1000, TotalMinutes: r.minutes, TotalCosts: r.minutes }, geometry: { paths: r.paths, spatialReference: sr } }]);
+        offerOutput(wid, "direction_point", r.steps.map((step, i) => {
           const first = step.paths[0] && step.paths[0][0];
           return { attributes: { DisplayText: X.routeSentence(step.text), Sequence: i + 1 }, geometry: first ? { x: first[0], y: first[1], spatialReference: sr } : null };
         }));
-        offerOutput(w.id, "direction_line", r.steps.map((step, i) => {
+        offerOutput(wid, "direction_line", r.steps.map((step, i) => {
           return { attributes: { DirectionPointID: i + 1, Meters: step.km * 1000, Minutes: step.minutes }, geometry: { paths: step.paths, spatialReference: sr } };
         }));
       }
@@ -13611,14 +13689,33 @@
     const uid = `xbTl-${String(w.id).replace(/[^\w-]/g, "_")}`;
     wrap.innerHTML = `<p class="xbTlNow" id="${uid}-now" aria-live="polite">${h(t("Reading the layers' time…"))}</p>`;
     frame.appendChild(wrap);
-    timelineStart(w, wrap, uid, label).catch(e => { wrap.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; });
+    // Drawn with its map, a filtering Timeline holds the map's first query until its time is known (step 3, left).
+    let hold = null;
+    if (!state.designing && X.timelineOptions(w).source !== "FEATURE_LAYER" && X.timelineOptions(w).filter) {
+      const mapId = timelineMapId(w);
+      if (mapId) {
+        hold = {};
+        hold.early = new Promise(r => { hold.ctx = r; });
+        hold.done = new Promise(r => { hold.release = r; });
+        const waits = Dash.state.timeWaits instanceof Map ? Dash.state.timeWaits : (Dash.state.timeWaits = new Map());
+        if (!waits.has(mapId)) waits.set(mapId, new Set());
+        waits.get(mapId).add(hold);
+      }
+    }
+    timelineStart(w, wrap, uid, label, hold).finally(() => { if (hold) hold.release(); }).catch(e => { wrap.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; });
   };
 
+  /** The map a Timeline follows: the one it names, else the page's first. */
+  function timelineMapId(w) {
+    const m = state.model;
+    return (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0]
+      || Object.keys(m.widgets).find(id => X.kindOf(m.widgets[id].uri) === "arcgis/arcgis-map");
+  }
   /** The layers a Timeline filters and how, read once its map or layers are ready. */
-  async function timelineStart(w, wrap, uid, label) {
+  async function timelineStart(w, wrap, uid, label, hold = null) {
     const m = state.model;
     const own = X.timelineOptions(w).source === "FEATURE_LAYER";
-    let ctx = null, timed = [];
+    let ctx = null, timed = [], held = false;
     if (own) {
       for (const use of Array.isArray(w.useDataSources) ? w.useDataSources : []) {
         const ds = use && (use.mainDataSourceId || use.dataSourceId);
@@ -13629,11 +13726,14 @@
         if (ti && ti.startTimeField) timed.push({ sid: `xbt:${w.id}:${ds}`, ti });
       }
     } else {
-      const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0]
-        || Object.keys(m.widgets).find(id => X.kindOf(m.widgets[id].uri) === "arcgis/arcgis-map");
-      // The map may be drawn after this widget: it is waited for, a few seconds at most.
+      const mapId = timelineMapId(w);
+      // The map may be drawn after this widget: it is waited for, a few seconds at most. A map holding its first
+      // query for this Timeline hands its layers over before that query.
       for (let i = 0; mapId && !Dash.state.maps.has(mapId) && i < 50 && wrap.isConnected; i++) await new Promise(r => setTimeout(r, 200));
-      ctx = mapId && Dash.state.maps.has(mapId) ? await Dash.state.maps.get(mapId) : null;
+      const drawn = mapId && Dash.state.maps.has(mapId) ? Dash.state.maps.get(mapId).then(c => ({ c, early: false })) : Promise.resolve({ c: null, early: false });
+      const got = hold ? await Promise.race([hold.early.then(c => ({ c, early: true })), drawn]) : await drawn;
+      ctx = got.c;
+      held = got.early;
       if (!ctx) { wrap.innerHTML = `<p class="xbBox">${h(t("{0} follows a map, and there is none drawn here.", label))}</p>`; return; }
       timed = [...ctx.layers.values()].filter(l => l.info && l.info.timeInfo && l.info.timeInfo.startTimeField).map(l => ({ layer: l, ti: l.info.timeInfo }));
     }
@@ -13678,8 +13778,27 @@
         try { sql = on ? X.timeWhere(x.ti, lo, hi, at === last || o.strategy === "INSTANT") : ""; } catch { sql = ""; }
         where.set(x.sid || x.layer.op.id, sql);
       }
-      if (ctx) await ctx.refilter();
+      if (ctx && held) {
+        // The map's own first query carries this time; it is let go, and its answer counted once it is drawn.
+        held = false;
+        if (hold) hold.release();
+        const mapId = ctx.widget.id;
+        Promise.resolve(Dash.state.maps.get(mapId)).then(() => { if (wrap.isConnected) tellEmpty(lo, hi, text); });
+        return;
+      }
+      if (ctx) { await ctx.refilter(); tellEmpty(lo, hi, text); }
       else for (const x of timed) await Dash.select(x.sid, where.get(x.sid) ? { where: where.get(x.sid) } : null, [], { quiet: true });
+    };
+    // A time the page's other filters leave nothing in is said so, rather than an empty map (step 3, left).
+    const tellEmpty = (lo, hi, text) => {
+      if (!on || !ctx) return;
+      const [nlo, nhi] = X.timeWindow(stops, at, o.strategy);
+      if (nlo !== lo || nhi !== hi) return;
+      const count = timed.reduce((n, x) => n + (x.layer && x.layer.source ? x.layer.source.getFeatures().length : 0), 0);
+      if (count) return;
+      const others = !Dash.state.model ? {} : D.mapLayerConditions(Dash.state.model, ctx.widget.id, Dash.state.selections, { wiring: Dash.state.wiring });
+      const joined = timed.some(x => others[x.layer.op.id]);
+      now.textContent = joined ? t("Time: {0}. Nothing here has this time with the page's other filters.", text) : t("Time: {0}. Nothing here has this time.", text);
     };
     if (ctx) {
       // The map asks each of its layers for its time when it filters them; another map's layers are not this one's.

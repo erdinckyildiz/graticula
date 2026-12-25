@@ -178,6 +178,7 @@ body.xbDesigning #xbApp[data-size="SMALL"] > :not(.xbAsWindow) { min-inline-size
 .xbNmAddGo { justify-self: start; }
 .xbFieldError { margin: -6px 0 10px; font-size: 12px; color: var(--alert); }
 .xbFieldError[hidden] { display: none; }
+.xbWarnLine { display: flex; gap: 6px; align-items: flex-start; } .xbWarnLine > svg { flex: none; margin-block-start: 1px; } .xbWarnLine a { color: inherit; text-decoration: underline; }
 .xbNmSum { flex-basis: 100%; margin: 4px 0 6px; padding: 6px 8px; border-inline-start: 2px solid var(--control-edge, #8a94a6); }
 .xbNmSum ul { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .xbNmSum li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -277,6 +278,13 @@ body.xbDesigning .xbWidget > .xbTools { pointer-events: auto; }
 .xbHandle.s, .xbHandle.se, .xbHandle.sw { inset-block-end: -5px; }
 .xbHandle.e, .xbHandle.ne, .xbHandle.se { inset-inline-end: -5px; }
 .xbHandle.w, .xbHandle.nw, .xbHandle.sw { inset-inline-start: -5px; }
+/* At the page's edge the handles sit inside the widget, so they do not make the canvas scroll (date filter's ux review, left). */
+.xbEdgeEnd > .xbHandle:is(.e, .ne, .se) { inset-inline-end: 0; }
+.xbEdgeEnd > .xbHandle:is(.e, .ne, .se)::before { inset-inline-end: 0; }
+.xbEdgeStart > .xbHandle:is(.w, .nw, .sw) { inset-inline-start: 0; }
+.xbEdgeStart > .xbHandle:is(.w, .nw, .sw)::before { inset-inline-start: 0; }
+.xbEdgeBottom > .xbHandle:is(.s, .se, .sw) { inset-block-end: 0; }
+.xbEdgeBottom > .xbHandle:is(.s, .se, .sw)::before { inset-block-end: 0; }
 .xbHandle.ne, .xbHandle.sw { cursor: nesw-resize; }
 .xbHandle.nw, .xbHandle.se { cursor: nwse-resize; }
 body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: none; }

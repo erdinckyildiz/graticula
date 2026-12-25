@@ -202,7 +202,7 @@ internal sealed class ImageServerExportParameters
 
         if (DisplayRule.UnderOf(parameter("renderingRule")) is { } underneath)
         {
-            if (!RasterFunction.TryParseRule(underneath, out under, out error)
+            if (!RasterFunction.TryParseRule(RasterFunction.WithDefaults(underneath, info.Bands.Count), out under, out error)
                 || (under is not null && !under.FitsBands(info.Bands.Count, out error)))
             {
                 return false;
@@ -404,7 +404,8 @@ internal sealed class ImageServerExportParameters
     internal static bool TryUnoffered(
         Func<string, string?> parameter, CoverageInfo info, out RasterFunction? function, out string? error)
     {
-        if (!RasterFunction.TryParseRule(parameter("renderingRule"), out function, out error))
+        // D-656: a band function listed by its name alone runs as it is listed.
+        if (!RasterFunction.TryParseRule(RasterFunction.WithDefaults(parameter("renderingRule"), info.Bands.Count), out function, out error))
         {
             return false;
         }

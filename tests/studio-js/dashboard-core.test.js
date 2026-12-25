@@ -663,4 +663,8 @@ test("a measurement said in a unit: metric and imperial pick the size, a named u
   assert.equal(D.measureText("area", 20000, "hectares", "en-US"), "2.00 ha");
   assert.equal(D.measureText("area", 300, "nonsense", "en-US"), "300 m²");
   assert.equal(D.measureText("area", 1234567.8, "square-kilometers", "en-US"), "1.23 km²");
+  // A square unit in the language's own letters where Intl has a narrow symbol for its length (ADR-361, old minors).
+  assert.equal(D.measureText("area", 2.5e6, "square-kilometers", "ar"), "2.50 كم²");
+  assert.equal(D.measureText("area", 250, "metric", "ar"), "250 م²");
+  assert.equal(D.measureText("area", 250, "metric", "tr"), "250 m²");
 });

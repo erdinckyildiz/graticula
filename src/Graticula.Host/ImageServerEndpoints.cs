@@ -431,7 +431,7 @@ internal static partial class ImageServerEndpoints
             // Studio's Map Viewer to name what "the service's own drawing" is; absent when it draws its values.
             defaultRasterFunction = RasterFunction.FromStyleText(coverage.Style) is { Kind: not RasterFunctionKind.None } shown
                 ? shown.Name : null,
-            rasterFunctionInfos = FunctionInfos,
+            rasterFunctionInfos = FunctionInfos(info.Bands.Count),
             // ADR-125: `statistics` answers, from a sample of the image's coarsest resolution.
             supportsStatistics = true,
             supportsAdvancedQueries = false,
@@ -1274,7 +1274,7 @@ internal static partial class ImageServerEndpoints
 
         // ADR-361 step 98: a print draws an image layer as the page showed it — its raster function and the images its
         // mosaic rule chose — where it used to draw the service as published whatever the page had chosen.
-        if (!RasterFunction.TryParseRule(renderingRule, out RasterFunction? chosen, out string? ruleError))
+        if (!RasterFunction.TryParseRule(RasterFunction.WithDefaults(renderingRule, coverage.Info.Bands.Count), out RasterFunction? chosen, out string? ruleError))
         {
             return ruleError;
         }
@@ -2517,9 +2517,11 @@ internal static partial class ImageServerEndpoints
     }
 
     /// <summary>The raster functions a service names, None first as ArcGIS lists them — ADR-136.</summary>
-    private static readonly string[] FunctionNames = ["None", .. RasterFunction.Names];
-
-    private static readonly object[] FunctionInfos = [.. FunctionNames
+    /// <summary>
+    /// The functions listed for an image of this many bands — D-656: those that run as they are listed, not every one
+    /// this server has; ArcGIS Server lists the templates saved with a service, each ready to run.
+    /// </summary>
+    private static object[] FunctionInfos(int bands) => [.. RasterFunction.ReadyFor(bands)
         .Select(name => new { name, description = string.Empty, help = string.Empty })];
 
     /// <summary>The range a pixel type's full stretch runs over.</summary>
@@ -2619,12 +2621,12 @@ internal static partial class ImageServerEndpoints
     private static async Task RasterFunctionInfosAsync(
         HttpContext context, string serviceName, ICoverageCatalog coverages, CancellationToken cancellation)
     {
-        if (await FindAsync(context, serviceName, coverages, cancellation).ConfigureAwait(false) is null)
+        if (await FindAsync(context, serviceName, coverages, cancellation).ConfigureAwait(false) is not { } found)
         {
             return;
         }
 
-        await Results.Ok(new { rasterFunctionInfos = FunctionInfos }).ExecuteAsync(context).ConfigureAwait(false);
+        await Results.Ok(new { rasterFunctionInfos = FunctionInfos(found.Info.Bands.Count) }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     /// <summary>
