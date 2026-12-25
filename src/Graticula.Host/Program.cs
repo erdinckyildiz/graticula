@@ -2063,7 +2063,7 @@ public static class Program
                 context.Response.ContentLength));
         }
 
-        app.UseSecurityHeaders(settings.RequireHttps, settings.MapSdkOrigin, settings.EmbedOrigins);
+        app.UseSecurityHeaders(settings.RequireHttps, settings.EmbedOrigins);
 
         // <b>Before authentication, so that a request cannot outlive its deadline by
         // hanging in a place the deadline has not started yet.</b> Signing in reads the

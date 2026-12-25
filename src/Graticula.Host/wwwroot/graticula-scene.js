@@ -1,0 +1,1596 @@
+/*
+  graticula-scene.js — scenes for graticula.js, on CesiumJS. ADR-366 (2026-12-25).
+
+  Until ADR-366 Scene Viewer and Experience Builder's scene widget were the ArcGIS Maps SDK, which Esri's terms do not
+  allow in this product. This file is what replaced it: a web scene is read as the document it is (the Web Scene
+  specification's JSON), its layers are objects of ours that carry their JSON, and `SceneView` draws them with CesiumJS,
+  vendored under vendor/cesium/ (Apache-2.0).
+
+  <b>Cesium ion is never used.</b> No access token is set, no default imagery, terrain or geocoder is asked for: what is
+  drawn is what the scene names, and a scene that names nothing draws a plain globe. ADR-366 condition 4.
+
+  <b>Our API, the engine behind it.</b> No Cesium type is in what callers are given. A page that needs Cesium for
+  something not offered here reads `view.engine` (the CesiumWidget) and says so where it does; that is a gap here.
+
+  Parts, all under `Graticula.scene`:
+  - `load()` — Cesium, once, from this origin.
+  - `Collection` — an ordered list that says when it changes.
+  - `Layer` — one operational layer: `type`, `title`, `url`, `visible`, `opacity`, `renderer`, `popupTemplate`,
+    `elevationInfo`, … watched; `load()` reads its service; `toJSON()` writes it back. `Layer.fromUrl`, `Layer.fromItem`.
+  - `WebScene` — a scene document: layers, basemap, ground, slides, initial view; `load()` from a portal item.
+  - `SceneView` — draws a WebScene in a container; camera, `goTo`, `hitTest`, popup, environment, screenshots.
+  - `Slide` — a slide: `createFrom(view)`, `applyTo(view)`.
+*/
+(function (root) {
+  "use strict";
+
+  const G = root.Graticula = root.Graticula || {};
+  const S = G.scene = G.scene || {};
+  let C = null; // Cesium, once loaded
+
+  // ----------------------------------------------------------------------------- loading
+
+  let loading = null;
+
+  /** Loads CesiumJS from vendor/cesium/ on this origin, once. Resolves with nothing a caller needs to hold. */
+  function load() {
+    if (C) return Promise.resolve();
+    if (!loading) {
+      loading = new Promise((resolve, reject) => {
+        const base = new URL("vendor/cesium/", document.baseURI).href;
+        root.CESIUM_BASE_URL = base;
+        const css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = base + "Widgets/widgets.css";
+        document.head.append(css);
+        const script = document.createElement("script");
+        script.src = base + "Cesium.js";
+        script.onload = () => {
+          C = root.Cesium;
+          // ADR-366 condition 4: no ion. An empty token makes any ion request fail rather than use Cesium's demo key.
+          C.Ion.defaultAccessToken = "";
+          resolve();
+        };
+        script.onerror = () => { loading = null; reject(new Error("the 3D library could not be loaded from this server")); };
+        document.head.append(script);
+      });
+    }
+    return loading;
+  }
+
+  // ----------------------------------------------------------------------------- small parts
+
+  const escape = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  let ids = 0;
+  const newId = () => `gjs${Date.now().toString(36)}${(ids++).toString(36)}`;
+
+  /** Credentials for this origin only: a token in the Authorization header, never in a URL (ADR-015 §4). */
+  let tokenOf = () => null;
+  function setToken(fn) { tokenOf = typeof fn === "function" ? fn : () => fn; }
+  const ownOrigin = url => { try { return new URL(url, location.href).origin === location.origin; } catch { return false; } };
+  function headersFor(url) {
+    const token = tokenOf();
+    return token && ownOrigin(url) ? { Authorization: "Bearer " + token } : {};
+  }
+  async function fetchFor(url, init = {}) {
+    const own = ownOrigin(url);
+    return fetch(url, own ? { credentials: "same-origin", ...init, headers: { ...(init.headers || {}), ...headersFor(url) } }
+      : { ...init, credentials: "omit" });
+  }
+  async function readJson(url) {
+    const response = await fetchFor(url, { headers: { Accept: "application/json" } });
+    const text = await response.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+    const envelope = body && typeof body === "object" && body.error;
+    if (!response.ok || envelope) {
+      const e = new Error((envelope && envelope.message) || `${response.status} ${response.statusText || ""}`.trim());
+      e.status = (envelope && Number(envelope.code)) || response.status;
+      throw e;
+    }
+    return body;
+  }
+  const withF = (url, f = "json") => url + (url.includes("?") ? "&" : "?") + "f=" + f;
+  /** A Cesium Resource carrying this origin's credentials. */
+  const resource = url => new C.Resource({ url, headers: headersFor(url) });
+
+  /** An object whose named properties call `watch` callbacks when they change. */
+  class Watchable {
+    constructor() { Object.defineProperty(this, "_watchers", { value: new Map() }); }
+    watch(name, fn) {
+      const names = Array.isArray(name) ? name : String(name).split(",").map(s => s.trim());
+      for (const n of names) {
+        if (!this._watchers.has(n)) this._watchers.set(n, new Set());
+        this._watchers.get(n).add(fn);
+      }
+      return { remove: () => names.forEach(n => this._watchers.get(n)?.delete(fn)) };
+    }
+    _notify(name, value, old) {
+      for (const fn of this._watchers.get(name) || []) { try { fn(value, old, name, this); } catch (e) { console.error(e); } }
+    }
+  }
+  function watched(cls, names) {
+    for (const name of names) {
+      Object.defineProperty(cls.prototype, name, {
+        get() { return this["_" + name]; },
+        set(v) { const old = this["_" + name]; this["_" + name] = v; if (old !== v) this._notify(name, v, old); },
+        enumerable: true, configurable: true,
+      });
+    }
+  }
+
+  /** An ordered list that says when it changes: `on("change", ({ added, removed, moved }) => …)`. */
+  class Collection {
+    constructor(items = []) { this.items = [...items]; this._on = new Set(); }
+    get length() { return this.items.length; }
+    getItemAt(i) { return this.items[i]; }
+    toArray() { return [...this.items]; }
+    indexOf(item) { return this.items.indexOf(item); }
+    includes(item) { return this.items.includes(item); }
+    find(fn) { return this.items.find(fn); }
+    filter(fn) { return this.items.filter(fn); }
+    map(fn) { return this.items.map(fn); }
+    some(fn) { return this.items.some(fn); }
+    forEach(fn) { this.items.forEach(fn); }
+    [Symbol.iterator]() { return this.items[Symbol.iterator](); }
+    add(item, index) {
+      if (this.items.includes(item)) return item;
+      if (index === undefined || index < 0 || index > this.items.length) this.items.push(item); else this.items.splice(index, 0, item);
+      this._emit({ added: [item], removed: [], moved: [] });
+      return item;
+    }
+    addMany(list, index) { for (const [k, item] of [...list].entries()) this.add(item, index === undefined ? undefined : index + k); }
+    remove(item) {
+      const i = this.items.indexOf(item);
+      if (i < 0) return null;
+      this.items.splice(i, 1);
+      this._emit({ added: [], removed: [item], moved: [] });
+      return item;
+    }
+    removeAll() { const gone = this.items.splice(0); if (gone.length) this._emit({ added: [], removed: gone, moved: [] }); }
+    reorder(item, index) {
+      const i = this.items.indexOf(item);
+      if (i < 0) return;
+      this.items.splice(i, 1);
+      this.items.splice(Math.max(0, Math.min(index, this.items.length)), 0, item);
+      this._emit({ added: [], removed: [], moved: [item] });
+    }
+    on(name, fn) { if (name !== "change") throw new Error(`No "${name}" event on a Collection.`); this._on.add(fn); return { remove: () => this._on.delete(fn) }; }
+    _emit(change) { for (const fn of this._on) { try { fn(change); } catch (e) { console.error(e); } } }
+  }
+
+  // ----------------------------------------------------------------------------- layers
+
+  /** Web Scene `layerType` → the kind this file and Scene Viewer call a layer by, and back. */
+  const TYPE_OF = {
+    ArcGISFeatureLayer: "feature", ArcGISSceneServiceLayer: "scene", BuildingSceneLayer: "building-scene",
+    PointCloudLayer: "point-cloud", IntegratedMeshLayer: "integrated-mesh", IntegratedMesh3DTilesLayer: "integrated-mesh-3dtiles",
+    GaussianSplatLayer: "gaussian-splat", GroupLayer: "group", ArcGISImageServiceLayer: "imagery",
+    ArcGISTiledImageServiceLayer: "imagery-tile", ArcGISMapServiceLayer: "map-image", ArcGISTiledMapServiceLayer: "tile",
+    VectorTileLayer: "vector-tile", WebTiledLayer: "web-tile", OpenStreetMap: "open-street-map", CSV: "csv",
+    GeoJSON: "geojson", ArcGISTiledElevationServiceLayer: "elevation", Voxel: "voxel",
+  };
+  const LAYER_TYPE = Object.fromEntries(Object.entries(TYPE_OF).map(([k, v]) => [v, k]));
+  /** The kinds drawn as 3D objects from a tileset (I3S or 3D Tiles). */
+  const TILED_3D = new Set(["scene", "building-scene", "point-cloud", "integrated-mesh", "integrated-mesh-3dtiles", "gaussian-splat", "voxel"]);
+
+  /** A spatial reference with the two questions callers ask of one. */
+  function reference(sr) {
+    const wkid = sr ? (sr.latestWkid || sr.wkid) : 4326;
+    return { wkid, latestWkid: wkid, isGeographic: wkid === 4326 || wkid === 4490 || wkid === 4258 || (wkid >= 4000 && wkid < 5000),
+      isWebMercator: wkid === 3857 || wkid === 102100 || wkid === 102113, wkt: sr && sr.wkt };
+  }
+
+  /** An extent with `clone()` and `expand()`, as callers of the SDK's had. */
+  function extent(e) {
+    if (!e || !Number.isFinite(Number(e.xmin))) return null;
+    const box = { xmin: Number(e.xmin), ymin: Number(e.ymin), xmax: Number(e.xmax), ymax: Number(e.ymax),
+      zmin: e.zmin, zmax: e.zmax, spatialReference: reference(e.spatialReference) };
+    Object.defineProperties(box, {
+      clone: { value: () => extent(copy(box)) },
+      expand: { value: f => { const cx = (box.xmin + box.xmax) / 2; const cy = (box.ymin + box.ymax) / 2;
+        const w = (box.xmax - box.xmin) * f / 2; const h = (box.ymax - box.ymin) * f / 2;
+        return extent({ ...box, xmin: cx - w, xmax: cx + w, ymin: cy - h, ymax: cy + h }); } },
+      toJSON: { value: () => ({ xmin: box.xmin, ymin: box.ymin, xmax: box.xmax, ymax: box.ymax, spatialReference: { wkid: box.spatialReference.wkid } }) },
+    });
+    return box;
+  }
+
+  /** Degrees from Web Mercator metres. */
+  function lonLat(x, y) {
+    return [x / 6378137 * 180 / Math.PI, (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * 180 / Math.PI];
+  }
+  function mercator(lon, lat) {
+    const x = lon * Math.PI / 180 * 6378137;
+    const y = Math.log(Math.tan(Math.PI / 4 + Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 360)) * 6378137;
+    return [x, y];
+  }
+  /** An extent in degrees [west, south, east, north], or null when its system is not one this can convert. */
+  function degreesOf(e) {
+    if (!e) return null;
+    const sr = reference(e.spatialReference);
+    if (sr.isWebMercator) { const [w, s] = lonLat(e.xmin, e.ymin); const [ea, n] = lonLat(e.xmax, e.ymax); return [w, s, ea, n]; }
+    if (sr.isGeographic) return [e.xmin, e.ymin, e.xmax, e.ymax];
+    return null;
+  }
+
+  const LAYER_PROPS = ["title", "visible", "opacity", "renderer", "popupTemplate", "popupEnabled", "elevationInfo",
+    "definitionExpression", "labelingInfo", "labelsVisible", "listMode", "minScale", "maxScale", "screenSizePerspectiveEnabled"];
+
+  /**
+   * One operational layer. Constructed from Web Scene JSON (`Layer.fromJSON`) or from a service (`Layer.fromUrl`); the
+   * JSON it was read from is kept, so what this viewer does not understand is written back as it came (`toJSON`).
+   */
+  class Layer extends Watchable {
+    constructor(props = {}) {
+      super();
+      this.id = props.id || newId();
+      this.type = props.type || "feature";
+      this.url = props.url || null;
+      this.itemId = props.itemId || null;
+      this._json = props.json || {};
+      this.layers = this.type === "group" ? new Collection(props.layers || []) : null;
+      this.loaded = false;
+      this.fields = [];
+      this.title = props.title || "";
+      this.visible = props.visible !== false;
+      this.opacity = props.opacity === undefined ? 1 : Number(props.opacity);
+      this.renderer = props.renderer || null;
+      this.popupTemplate = props.popupTemplate || null;
+      this.popupEnabled = props.popupEnabled !== false;
+      this.elevationInfo = props.elevationInfo || null;
+      this.definitionExpression = props.definitionExpression || "";
+      this.labelingInfo = props.labelingInfo || null;
+      this.labelsVisible = props.labelsVisible !== false;
+      this.listMode = props.listMode || "show";
+      this.templateUrl = props.templateUrl || null;
+      this.parent = null;
+    }
+
+    /** Reads the service document: extent, system, geometry, fields, capabilities, time, and the default look. */
+    async load() {
+      if (this.loaded || !this.url || this.type === "group" || this.type === "web-tile" || this.type === "open-street-map") { this.loaded = true; return this; }
+      if (this._loading) return this._loading;
+      this._loading = (async () => {
+        let doc;
+        if (this.type === "integrated-mesh-3dtiles" || this.type === "gaussian-splat") {
+          doc = await readJson(this.url);
+          const box = doc.root && doc.root.boundingVolume && doc.root.boundingVolume.region;
+          if (box) this.fullExtent = extent({ xmin: box[0] * 180 / Math.PI, ymin: box[1] * 180 / Math.PI, xmax: box[2] * 180 / Math.PI, ymax: box[3] * 180 / Math.PI, spatialReference: { wkid: 4326 } });
+          this.spatialReference = reference({ wkid: 4326 });
+        } else {
+          doc = await readJson(withF(this.url));
+          const store = doc.store || {};
+          this.fullExtent = extent(doc.extent || doc.fullExtent || store.extent || doc.initialExtent);
+          if (this.fullExtent && !doc.extent && !doc.fullExtent && store.extent && !store.extent.spatialReference) {
+            this.fullExtent.spatialReference = reference(doc.spatialReference);
+          }
+          this.spatialReference = reference(doc.spatialReference || (doc.extent || doc.fullExtent || {}).spatialReference);
+        }
+        this.serviceDocument = doc;
+        this.fields = doc.fields || [];
+        this.objectIdField = doc.objectIdField || (this.fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "objectid";
+        this.displayField = doc.displayField || null;
+        this.geometryType = ({ esriGeometryPoint: "point", esriGeometryMultipoint: "multipoint", esriGeometryPolyline: "polyline",
+          esriGeometryPolygon: "polygon", esriGeometryMultiPatch: "mesh" })[doc.geometryType] || (doc.layerType === "Point" ? "point" : doc.geometryType || null);
+        this.hasZ = !!doc.hasZ;
+        const ops = String(doc.capabilities || "");
+        this.capabilities = { operations: { supportsEditing: /Editing|Create|Update|Delete/i.test(ops), supportsQuery: /Query/i.test(ops) || !ops } };
+        if (doc.timeInfo && Array.isArray(doc.timeInfo.timeExtent)) {
+          const [a, b] = doc.timeInfo.timeExtent;
+          this.timeInfo = { ...doc.timeInfo, fullTimeExtent: { start: new Date(a), end: new Date(b) } };
+        }
+        if (!this.renderer && doc.drawingInfo && doc.drawingInfo.renderer) this.renderer = copy(doc.drawingInfo.renderer);
+        if (!this.labelingInfo && doc.drawingInfo && doc.drawingInfo.labelingInfo) this.labelingInfo = copy(doc.drawingInfo.labelingInfo);
+        if (!this.minScale && doc.minScale) this.minScale = doc.minScale;
+        if (!this.maxScale && doc.maxScale) this.maxScale = doc.maxScale;
+        if (!this.title) this.title = doc.name || doc.serviceName || (doc.asset && doc.asset.extras && doc.asset.extras.name) || "Layer";
+        // An I3S service's layer: scene layer kinds from its own layerType.
+        if (this.type === "scene" && doc.layerType) {
+          this.type = ({ "3DObject": "scene", Point: "scene", IntegratedMesh: "integrated-mesh", PointCloud: "point-cloud", Building: "building-scene" })[doc.layerType] || "scene";
+          if (doc.layerType === "Point") this.geometryType = "point";
+        }
+        this.loaded = true;
+        return this;
+      })();
+      try { return await this._loading; } catch (e) { this._loading = null; throw e; }
+    }
+
+    clone() {
+      const l = Layer.fromJSON(this.toJSON());
+      l.loaded = false;
+      return l;
+    }
+
+    /** The layer as a Web Scene operational layer: what was read, with what this viewer changes written over it. */
+    toJSON() {
+      const out = copy(this._json) || {};
+      out.id = this.id;
+      out.layerType = LAYER_TYPE[this.type] || out.layerType;
+      out.title = this.title;
+      if (this.url) out.url = this.url; else delete out.url;
+      if (this.itemId) out.itemId = this.itemId;
+      out.visibility = this.visible;
+      out.opacity = this.opacity;
+      if (this.templateUrl) out.templateUrl = this.templateUrl;
+      if (this.listMode && this.listMode !== "show") out.listMode = this.listMode;
+      if (this.type === "group") { out.layers = this.layers.map(l => l.toJSON()); return out; }
+      const def = out.layerDefinition || {};
+      const drawing = { ...(def.drawingInfo || {}) };
+      if (this.renderer) drawing.renderer = copy(this.renderer);
+      if (this.labelingInfo) drawing.labelingInfo = copy(this.labelingInfo);
+      if (Object.keys(drawing).length) def.drawingInfo = drawing;
+      if (this.definitionExpression) def.definitionExpression = this.definitionExpression; else delete def.definitionExpression;
+      if (this.minScale) def.minScale = this.minScale;
+      if (this.maxScale) def.maxScale = this.maxScale;
+      if (Object.keys(def).length) out.layerDefinition = def;
+      if (this.elevationInfo) out.elevationInfo = copy(this.elevationInfo); else delete out.elevationInfo;
+      if (this.popupTemplate) out.popupInfo = copy(this.popupTemplate);
+      out.disablePopup = !this.popupEnabled || undefined;
+      if (this.type === "feature" || this.type === "csv" || this.type === "geojson") out.showLabels = this.labelsVisible;
+      return out;
+    }
+
+    /** A layer from a Web Scene operational layer. */
+    static fromJSON(json) {
+      const type = TYPE_OF[json.layerType] || (json.layerType ? String(json.layerType).toLowerCase() : "feature");
+      const def = json.layerDefinition || {};
+      const drawing = def.drawingInfo || {};
+      const layer = new Layer({
+        id: json.id, type, url: json.url || null, itemId: json.itemId || null, json: copy(json), title: json.title,
+        visible: json.visibility !== false, opacity: json.opacity, renderer: copy(drawing.renderer),
+        popupTemplate: copy(json.popupInfo), popupEnabled: !json.disablePopup, elevationInfo: copy(json.elevationInfo),
+        definitionExpression: def.definitionExpression, labelingInfo: copy(drawing.labelingInfo),
+        labelsVisible: json.showLabels !== false, listMode: json.listMode, templateUrl: json.templateUrl,
+        layers: type === "group" ? (json.layers || []).map(Layer.fromJSON) : undefined,
+      });
+      if (layer.layers) for (const child of layer.layers) child.parent = layer;
+      if (def.minScale) layer.minScale = def.minScale;
+      if (def.maxScale) layer.maxScale = def.maxScale;
+      return layer;
+    }
+
+    /**
+     * A layer from a service address: SceneServer, FeatureServer (layer or service), ImageServer, MapServer,
+     * VectorTileServer, a 3D Tiles tileset, or a 3DTilesServer.
+     */
+    static async fromUrl(url, title = "") {
+      const clean = String(url).replace(/\/+$/, "");
+      let type = null;
+      let at = clean;
+      if (/\/3DTilesServer(\/tileset\.json)?$|\/tileset\.json$/i.test(clean)) {
+        type = "integrated-mesh-3dtiles";
+        if (!/tileset\.json$/i.test(clean)) at = clean + "/tileset.json";
+      } else if (/\/SceneServer$/i.test(clean)) {
+        const doc = await readJson(withF(clean));
+        const first = (doc.layers || [])[0];
+        if (!first) throw new Error("the scene service has no layer");
+        at = `${clean}/layers/${first.id ?? 0}`;
+        type = "scene";
+      } else if (/\/SceneServer\/layers\/\d+$/i.test(clean)) {
+        type = "scene";
+      } else if (/\/FeatureServer$/i.test(clean)) {
+        const doc = await readJson(withF(clean));
+        const first = (doc.layers || [])[0];
+        if (!first) throw new Error("the feature service has no layer");
+        at = `${clean}/${first.id ?? 0}`;
+        type = "feature";
+      } else if (/\/FeatureServer\/\d+$/i.test(clean) || /\/MapServer\/\d+$/i.test(clean)) {
+        type = "feature";
+      } else if (/\/ImageServer$/i.test(clean)) {
+        type = "imagery";
+      } else if (/\/MapServer$/i.test(clean)) {
+        type = "map-image";
+      } else if (/\/VectorTileServer$/i.test(clean)) {
+        type = "vector-tile";
+      } else {
+        throw new Error("this address is not a service this viewer reads");
+      }
+      const layer = new Layer({ type, url: at, title });
+      await layer.load();
+      if (title) layer.title = title;
+      return layer;
+    }
+
+    /** A layer from a portal item: its service, and the item's title and own look where the item keeps one. */
+    static async fromItem(itemId, portalUrl) {
+      const item = await readJson(withF(`${portalUrl}/sharing/rest/content/items/${encodeURIComponent(itemId)}`));
+      if (!item.url) throw new Error("the item has no service address");
+      const layer = await Layer.fromUrl(item.url, item.title || "");
+      layer.itemId = itemId;
+      return layer;
+    }
+  }
+  watched(Layer, LAYER_PROPS);
+
+  // ----------------------------------------------------------------------------- the scene document
+
+  /**
+   * A web scene. Its layers, basemap and ground are objects of this file; everything else it was read with is kept and
+   * written back (`toJSON`).
+   */
+  class WebScene extends Watchable {
+    constructor(props = {}) {
+      super();
+      this._json = props.json || { version: "1.33" };
+      this.portalItem = props.portalItem || null;
+      this.layers = new Collection(props.layers || []);
+      this.basemap = props.basemap || null;
+      this.ground = props.ground || { layers: new Collection(), opacity: 1, navigationConstraint: { type: "stay-above" }, surfaceColor: null };
+      if (!(this.ground.layers instanceof Collection)) this.ground.layers = new Collection(this.ground.layers || []);
+      this.presentation = { slides: new Collection(props.slides || []) };
+      this.initialViewProperties = props.initialViewProperties || { viewingMode: "global", spatialReference: { wkid: 3857 }, viewpoint: null, environment: {} };
+      this.clippingEnabled = !!props.clippingEnabled;
+      this.clippingArea = props.clippingArea || null;
+    }
+
+    get allLayers() {
+      const out = [];
+      const walk = list => { for (const l of list) { out.push(l); if (l.layers) walk(l.layers); } };
+      walk(this.layers);
+      return new Collection(out);
+    }
+
+    add(layer, index) { return this.layers.add(layer, index); }
+    addMany(list) { this.layers.addMany(list); }
+    remove(layer) { return this.layers.remove(layer); }
+
+    /** Reads the document of the portal item this scene was made for. */
+    async load(portalUrl) {
+      if (!this.portalItem || this._loaded) return this;
+      const id = this.portalItem.id;
+      const base = (portalUrl || this.portalItem.portalUrl || location.origin).replace(/\/+$/, "");
+      const item = await readJson(withF(`${base}/sharing/rest/content/items/${encodeURIComponent(id)}`));
+      const data = await readJson(withF(`${base}/sharing/rest/content/items/${encodeURIComponent(id)}/data`));
+      this.portalItem = { ...item, id, portalUrl: base };
+      this._read(data || {});
+      this._loaded = true;
+      return this;
+    }
+
+    _read(data) {
+      this._json = copy(data);
+      this.layers.removeAll();
+      this.layers.addMany((data.operationalLayers || []).map(Layer.fromJSON));
+      this.basemap = data.baseMap ? Basemap.fromJSON(data.baseMap) : null;
+      const ground = data.ground || {};
+      this.ground = {
+        layers: new Collection((ground.layers || []).map(Layer.fromJSON)),
+        opacity: ground.transparency !== undefined ? 1 - ground.transparency / 100 : 1,
+        navigationConstraint: ground.navigationConstraint || { type: "stay-above" },
+        surfaceColor: ground.surfaceColor || null,
+      };
+      const init = data.initialState || {};
+      this.initialViewProperties = {
+        viewingMode: data.viewingMode || "global",
+        spatialReference: data.spatialReference || { wkid: 3857 },
+        viewpoint: init.viewpoint ? copy(init.viewpoint) : null,
+        environment: copy(init.environment) || {},
+      };
+      this.presentation.slides.removeAll();
+      this.presentation.slides.addMany(((data.presentation || {}).slides || []).map(s => Slide.fromJSON(s)));
+      this.clippingEnabled = !!(data.clippingArea && data.clippingArea.clip);
+      this.clippingArea = data.clippingArea && data.clippingArea.geometry ? extent(data.clippingArea.geometry) : null;
+    }
+
+    /** The scene as a Web Scene document. `view`, when given, writes its current camera as the initial view. */
+    toJSON(view) {
+      const out = copy(this._json) || {};
+      out.version = out.version || "1.33";
+      out.operationalLayers = this.layers.map(l => l.toJSON());
+      if (this.basemap) out.baseMap = this.basemap.toJSON(); else delete out.baseMap;
+      out.ground = {
+        ...(out.ground || {}),
+        layers: this.ground.layers.map(l => l.toJSON()),
+        transparency: Math.round((1 - (this.ground.opacity ?? 1)) * 100),
+        navigationConstraint: this.ground.navigationConstraint,
+      };
+      if (this.ground.surfaceColor) out.ground.surfaceColor = this.ground.surfaceColor;
+      out.viewingMode = this.initialViewProperties.viewingMode;
+      out.spatialReference = this.initialViewProperties.spatialReference || { wkid: 3857 };
+      out.initialState = { ...(out.initialState || {}) };
+      const viewpoint = view ? view.viewpoint.toJSON() : this.initialViewProperties.viewpoint;
+      if (viewpoint) out.initialState.viewpoint = viewpoint;
+      if (view) out.initialState.environment = view.environment.toJSON();
+      out.presentation = { ...(out.presentation || {}), slides: this.presentation.slides.map(s => s.toJSON()) };
+      if (this.clippingArea) out.clippingArea = { clip: this.clippingEnabled, geometry: this.clippingArea.toJSON ? this.clippingArea.toJSON() : this.clippingArea };
+      return out;
+    }
+
+    static fromJSON(data, portalItem) {
+      const scene = new WebScene({ portalItem });
+      scene._read(data || {});
+      scene._loaded = true;
+      return scene;
+    }
+  }
+
+  /** A basemap: a title and its layers, which are layers of this file. */
+  class Basemap {
+    constructor({ title = "", baseLayers = [], json = {} } = {}) {
+      this.title = title;
+      this.baseLayers = new Collection(baseLayers);
+      this._json = json;
+    }
+    static fromJSON(json) {
+      return new Basemap({ title: json.title || "", json: copy(json), baseLayers: (json.baseMapLayers || []).map(Layer.fromJSON) });
+    }
+    clone() { return Basemap.fromJSON(this.toJSON()); }
+    toJSON() { return { ...(copy(this._json) || {}), title: this.title, baseMapLayers: this.baseLayers.map(l => l.toJSON()) }; }
+  }
+
+  // ----------------------------------------------------------------------------- slides
+
+  /** A slide: where the camera is, which layers show, and the light. `thumbnail.url` is a data address once captured. */
+  class Slide {
+    constructor(props = {}) {
+      this.id = props.id || newId();
+      this.title = { text: (props.title && props.title.text) || props.title || "" };
+      this.description = { text: (props.description && props.description.text) || "" };
+      this.thumbnail = { url: (props.thumbnail && props.thumbnail.url) || "" };
+      this.viewpoint = props.viewpoint ? viewpoint(props.viewpoint) : null;
+      this.visibleLayers = props.visibleLayers || [];
+      this.environment = props.environment || null;
+      this.ground = props.ground || null;
+      this.baseMap = props.baseMap || null;
+      this._json = props.json || {};
+    }
+    static fromJSON(json) { return new Slide({ ...json, json: copy(json) }); }
+    toJSON() {
+      return { ...(copy(this._json) || {}), id: this.id, title: { text: this.title.text }, description: { text: this.description.text },
+        thumbnail: { url: this.thumbnail.url }, viewpoint: this.viewpoint ? this.viewpoint.toJSON() : undefined,
+        visibleLayers: this.visibleLayers.map(v => ({ id: v.id })), environment: this.environment || undefined,
+        ground: this.ground || undefined, baseMap: this.baseMap || undefined };
+    }
+    clone() { return Slide.fromJSON({ ...this.toJSON(), id: newId() }); }
+    /** A slide of what `view` shows now, with a picture of it. */
+    static async createFrom(view, props = {}) {
+      const shot = await view.takeScreenshot({ width: 240, height: 135 });
+      return new Slide({
+        title: props.title, viewpoint: view.viewpoint.toJSON(), thumbnail: { url: shot.dataUrl },
+        visibleLayers: view.map.allLayers.filter(l => l.visible).map(l => ({ id: l.id })),
+        environment: view.environment.toJSON(),
+      });
+    }
+    /** Takes `view` to this slide: its camera, its layers, its light. */
+    async applyTo(view, options = {}) {
+      if (this.visibleLayers && this.visibleLayers.length) {
+        const shown = new Set(this.visibleLayers.map(v => v.id));
+        for (const layer of view.map.allLayers) if (layer.type !== "group") layer.visible = shown.has(layer.id);
+      }
+      if (this.environment) view.environment.read(this.environment);
+      if (this.viewpoint) await view.goTo(this.viewpoint, options);
+    }
+  }
+
+  // ----------------------------------------------------------------------------- cameras
+
+  /**
+   * A Web Scene camera ({ position: { x, y, z, spatialReference }, heading, tilt }) — tilt 0 looks straight down, as
+   * ArcGIS measures it; Cesium's pitch is tilt − 90°.
+   */
+  function cameraToCesium(camera) {
+    const p = camera.position || {};
+    const sr = reference(p.spatialReference);
+    const [lon, lat] = sr.isWebMercator ? lonLat(Number(p.x), Number(p.y)) : [Number(p.x), Number(p.y)];
+    return {
+      destination: C.Cartesian3.fromDegrees(lon, lat, Number(p.z) || 0),
+      orientation: { heading: C.Math.toRadians(Number(camera.heading) || 0), pitch: C.Math.toRadians((Number(camera.tilt) || 0) - 90), roll: 0 },
+    };
+  }
+  function cameraFromCesium(camera) {
+    const c = C.Cartographic.fromCartesian(camera.positionWC);
+    return {
+      position: { x: C.Math.toDegrees(c.longitude), y: C.Math.toDegrees(c.latitude), z: c.height, spatialReference: { wkid: 4326 } },
+      heading: (C.Math.toDegrees(camera.heading) + 360) % 360,
+      tilt: Math.max(0, Math.min(180, C.Math.toDegrees(camera.pitch) + 90)),
+    };
+  }
+  /** A viewpoint with `clone()` and `toJSON()`, as Scene Viewer's code holds one. */
+  function viewpoint(v) {
+    const vp = { camera: v && v.camera ? copy(v.camera) : null, targetGeometry: v && v.targetGeometry ? copy(v.targetGeometry) : null };
+    Object.defineProperties(vp, {
+      clone: { value: () => viewpoint(vp.toJSON()) },
+      toJSON: { value: () => ({ ...(vp.camera ? { camera: copy(vp.camera) } : {}), ...(vp.targetGeometry ? { targetGeometry: copy(vp.targetGeometry) } : {}) }) },
+    });
+    return vp;
+  }
+
+  // ----------------------------------------------------------------------------- symbols for 3D
+
+  const rgba = (c, fallback = [128, 128, 128, 255]) => (Array.isArray(c) && c.length >= 3 ? [c[0], c[1], c[2], c.length > 3 ? c[3] : 255] : fallback);
+  const colour = c => { const [r, g, b, a] = rgba(c); return new C.Color(r / 255, g / 255, b / 255, a / 255); };
+
+  /** The symbol a renderer gives a feature with these attributes (simple, unique value, class breaks), or null. */
+  function symbolFor(renderer, attributes) {
+    if (!renderer) return null;
+    if (renderer.type === "simple") return renderer.symbol || null;
+    if (renderer.type === "uniqueValue") {
+      const fields = [renderer.field1, renderer.field2, renderer.field3].filter(Boolean);
+      const value = fields.map(f => attributes[f] ?? "<Null>").join(renderer.fieldDelimiter || ",");
+      const hit = (renderer.uniqueValueInfos || []).find(i => String(i.value) === String(value))
+        || (value === "<Null>" ? (renderer.uniqueValueInfos || []).find(i => i.value === "") : null);
+      return hit ? hit.symbol : renderer.defaultSymbol || null;
+    }
+    if (renderer.type === "classBreaks") {
+      const value = Number(attributes[renderer.field]);
+      if (!Number.isFinite(value) || value < Number(renderer.minValue ?? -Infinity)) return renderer.defaultSymbol || null;
+      const hit = (renderer.classBreakInfos || []).find(i => value <= Number(i.classMaxValue));
+      return hit ? hit.symbol : renderer.defaultSymbol || null;
+    }
+    return renderer.symbol || renderer.defaultSymbol || null;
+  }
+
+  /**
+   * What a symbol paints, read from either family of ArcGIS symbol: 2D (esriSMS, esriSLS, esriSFS, esriPMS) and 3D
+   * (PointSymbol3D, LineSymbol3D, PolygonSymbol3D with their symbol layers). Size is in pixels for points and lines,
+   * metres for an extrusion or an object.
+   */
+  function paintOf(symbol) {
+    if (!symbol) return { fill: [0, 121, 193, 200], outline: [255, 255, 255, 255], size: 8, width: 2 };
+    if (/^esri(SMS|SFS|SLS|PMS)$/.test(symbol.type)) {
+      const o = symbol.outline || {};
+      return { fill: rgba(symbol.color, [0, 121, 193, 200]), outline: o.color === null ? null : rgba(o.color, [255, 255, 255, 255]),
+        size: (Number(symbol.size) || 8) * 1.333, width: (Number(symbol.width || o.width) || 1) * 1.333, picture: symbol.url || symbol.imageData && `data:${symbol.contentType};base64,${symbol.imageData}` };
+    }
+    const layers = symbol.symbolLayers || [];
+    const first = layers[0] || {};
+    const material = first.material || {};
+    const out = { fill: rgba(material.color, [0, 121, 193, 230]), outline: null, size: Number(first.size) || 8, width: Number(first.size) || 2 };
+    if (first.outline && first.outline.color) out.outline = rgba(first.outline.color);
+    if (first.type === "Extrude") out.extrude = Number(first.size) || 10;
+    if (first.type === "Object") { out.object = first.resource && first.resource.primitive || "sphere"; out.height = Number(first.height) || Number(first.size) || 10; out.size = Number(first.width) || out.height; }
+    if (first.type === "Icon") out.size = (Number(first.size) || 8) * 1.333;
+    if (first.type === "Path") out.width = Number(first.size) || 1;
+    return out;
+  }
+
+  /** The visual variables of a renderer that change a feature's size or colour, applied to its paint. */
+  function applyVariables(renderer, attributes, paint) {
+    for (const v of (renderer && renderer.visualVariables) || []) {
+      const value = Number(attributes[v.field]);
+      if (!Number.isFinite(value)) continue;
+      if (v.type === "sizeInfo") {
+        if (Array.isArray(v.stops) && v.stops.length) {
+          const s = v.stops; let size = s[0].size;
+          for (let i = 0; i < s.length; i++) { if (value >= s[i].value) size = s[i].size; }
+          if (paint.extrude !== undefined) paint.extrude = size; else paint.size = size;
+        } else if (v.minDataValue !== undefined) {
+          const t = Math.max(0, Math.min(1, (value - v.minDataValue) / ((v.maxDataValue - v.minDataValue) || 1)));
+          const size = Number(v.minSize) + t * (Number(v.maxSize) - Number(v.minSize));
+          if (paint.extrude !== undefined) paint.extrude = size; else paint.size = size;
+        } else if (v.valueUnit && v.valueUnit !== "unknown") {
+          // A size in real units read straight from the field: an extrusion's height in metres (Scene Viewer's "height").
+          if (paint.extrude !== undefined) paint.extrude = value; else paint.height = value;
+        }
+      }
+      if (v.type === "colorInfo" && Array.isArray(v.stops) && v.stops.length) {
+        const s = v.stops;
+        let lo = s[0]; let hi = s[s.length - 1];
+        for (let i = 0; i < s.length - 1; i++) if (value >= s[i].value && value <= s[i + 1].value) { lo = s[i]; hi = s[i + 1]; }
+        const t = hi.value === lo.value ? 0 : Math.max(0, Math.min(1, (value - lo.value) / (hi.value - lo.value)));
+        paint.fill = [0, 1, 2, 3].map(k => Math.round(rgba(lo.color)[k] + t * (rgba(hi.color)[k] - rgba(lo.color)[k])));
+      }
+    }
+    return paint;
+  }
+
+  // ----------------------------------------------------------------------------- vector tiles as imagery
+
+  /**
+   * A VectorTileServer drawn as imagery: each tile read with OpenLayers' MVT reader and painted by the service's own style
+   * (vector-tiles.js) onto a canvas. Cesium has no vector tile layer, and this server's grounds are vector tiles (ADR-086).
+   * OpenLayers and the style reader are loaded from this origin the first time one is drawn.
+   */
+  async function vectorTileImagery(service, styleUrl) {
+    await loadScripts(["ol.js", "esri-symbols.js", "vector-tiles.js"], () => root.ol && root.GraticulaVectorTiles && root.GraticulaEsriSymbols);
+    const ol = root.ol;
+    const style = await readJson(styleUrl || `${service}/resources/styles/root.json`).catch(() => null);
+    const styleFn = style && Array.isArray(style.layers) ? root.GraticulaVectorTiles.glStyle(ol, style) : root.GraticulaEsriSymbols.plainStyle(ol, "#b9c4bd");
+    const format = new ol.format.MVT();
+    const tilingScheme = new C.WebMercatorTilingScheme();
+    const size = 256;
+    const errorEvent = new C.Event();
+    const world = 20037508.342789244;
+    return {
+      tileWidth: size, tileHeight: size, minimumLevel: 0, maximumLevel: 22, tilingScheme, rectangle: tilingScheme.rectangle,
+      tileDiscardPolicy: undefined, errorEvent, credit: undefined, proxy: undefined, hasAlphaChannel: true, ready: true, readyPromise: Promise.resolve(true),
+      getTileCredits: () => [],
+      pickFeatures: () => undefined,
+      requestImage: async (x, y, level) => {
+        const span = (2 * world) / Math.pow(2, level);
+        const box = [-world + x * span, world - (y + 1) * span, -world + (x + 1) * span, world - y * span];
+        const canvas = document.createElement("canvas");
+        canvas.width = size; canvas.height = size;
+        const response = await fetchFor(`${service}/tile/${level}/${y}/${x}.pbf`);
+        if (!response.ok) return canvas;
+        const data = await response.arrayBuffer();
+        const features = format.readFeatures(data, { extent: box, featureProjection: "EPSG:3857" });
+        const ctx = canvas.getContext("2d");
+        const vector = ol.render.toContext(ctx, { size: [size, size], pixelRatio: 1 });
+        const resolution = span / size;
+        const toPixel = (input, output, dim) => {
+          for (let i = 0; i < input.length; i += dim) {
+            output[i] = (input[i] - box[0]) / span * size;
+            output[i + 1] = (box[3] - input[i + 1]) / span * size;
+          }
+          return output;
+        };
+        for (const feature of features) {
+          let styles = typeof styleFn === "function" ? styleFn(feature, resolution) : styleFn;
+          if (!styles) continue;
+          if (!Array.isArray(styles)) styles = [styles];
+          const geometry = feature.getGeometry();
+          if (!geometry) continue;
+          const flat = geometry.clone ? geometry.clone() : null;
+          if (!flat) continue;
+          flat.applyTransform(toPixel);
+          const drawn = new ol.Feature(flat);
+          for (const k of Object.keys(feature.getProperties())) if (k !== "geometry") drawn.set(k, feature.get(k));
+          for (const s of styles) { try { vector.drawFeature(drawn, s); } catch { /* a style this context cannot draw */ } }
+        }
+        return canvas;
+      },
+    };
+  }
+
+  const scriptsLoading = new Map();
+  function loadScripts(list, ready) {
+    if (ready()) return Promise.resolve();
+    const key = list.join("|");
+    if (!scriptsLoading.has(key)) {
+      scriptsLoading.set(key, list.reduce((p, src) => p.then(() => new Promise((resolve, reject) => {
+        if (src === "ol.js" && root.ol) { resolve(); return; }
+        const tag = document.createElement("script");
+        tag.src = src;
+        tag.onload = () => resolve();
+        tag.onerror = () => reject(new Error(`${src} could not be loaded from this server`));
+        document.head.append(tag);
+      })), Promise.resolve()));
+    }
+    return scriptsLoading.get(key);
+  }
+
+  // ----------------------------------------------------------------------------- environment
+
+  /** The light and the weather, as the Web Scene keeps them (`initialState.environment`). */
+  class Environment extends Watchable {
+    constructor(view) {
+      super();
+      this.view = view;
+      this.lighting = { date: new Date(), directShadowsEnabled: false, displayUTCOffset: null, cameraTrackingEnabled: false };
+      this.weather = { type: "sunny", cloudCover: 0.5, precipitation: 0.5, fogStrength: 0.5 };
+      this.atmosphereEnabled = true;
+      this.starsEnabled = true;
+    }
+    read(json) {
+      if (!json) return;
+      const l = json.lighting || {};
+      if (l.datetime || l.date) this.lighting.date = new Date(l.datetime || l.date);
+      if (l.directShadows !== undefined) this.lighting.directShadowsEnabled = !!l.directShadows;
+      if (l.directShadowsEnabled !== undefined) this.lighting.directShadowsEnabled = !!l.directShadowsEnabled;
+      if (l.displayUTCOffset !== undefined) this.lighting.displayUTCOffset = l.displayUTCOffset;
+      if (json.weather) this.weather = { ...this.weather, ...json.weather };
+      if (json.atmosphereEnabled !== undefined) this.atmosphereEnabled = !!json.atmosphereEnabled;
+      if (json.starsEnabled !== undefined) this.starsEnabled = !!json.starsEnabled;
+      this.apply();
+    }
+    toJSON() {
+      return { lighting: { datetime: this.lighting.date.getTime(), directShadows: !!this.lighting.directShadowsEnabled,
+        ...(this.lighting.displayUTCOffset !== null ? { displayUTCOffset: this.lighting.displayUTCOffset } : {}) },
+      weather: copy(this.weather), atmosphereEnabled: this.atmosphereEnabled, starsEnabled: this.starsEnabled };
+    }
+    /** Puts the light and the weather on the scene. */
+    apply() {
+      const w = this.view.engine;
+      if (!w) return;
+      const scene = w.scene;
+      w.clock.shouldAnimate = false;
+      w.clock.currentTime = C.JulianDate.fromDate(this.lighting.date);
+      scene.globe.enableLighting = true;
+      w.shadows = !!this.lighting.directShadowsEnabled;
+      if (scene.shadowMap) { scene.shadowMap.softShadows = true; scene.shadowMap.darkness = 0.4; }
+      if (scene.skyAtmosphere) scene.skyAtmosphere.show = this.atmosphereEnabled;
+      if (scene.skyBox) scene.skyBox.show = this.starsEnabled;
+      const t = this.weather.type;
+      scene.fog.enabled = true;
+      scene.fog.density = t === "foggy" ? 0.0006 * (0.3 + Number(this.weather.fogStrength || 0.5)) : t === "rainy" || t === "snowy" ? 0.00025 : t === "cloudy" ? 0.00015 : 0.0001;
+      if (scene.skyAtmosphere) {
+        scene.skyAtmosphere.brightnessShift = t === "sunny" ? 0 : t === "cloudy" ? -0.2 : -0.35;
+        scene.skyAtmosphere.saturationShift = t === "sunny" ? 0 : -0.4;
+      }
+      this.view._weatherEffect(t, this.weather);
+      scene.requestRender();
+      this._notify("change", this);
+    }
+  }
+
+  // ----------------------------------------------------------------------------- the view
+
+  const QUALITY = { low: { globe: 4, tiles: 32, scale: 0.75 }, medium: { globe: 2, tiles: 16, scale: 1 }, high: { globe: 1.33, tiles: 8, scale: 1 } };
+
+  /**
+   * Draws a WebScene in a container with CesiumJS.
+   *
+   * @param {object} o
+   * @param {HTMLElement|string} o.container @param {WebScene} o.map
+   * @param {"global"|"local"} [o.viewingMode] A local scene is flat (Cesium's Columbus view), in Web Mercator.
+   * @param {"low"|"medium"|"high"} [o.qualityProfile]
+   */
+  class SceneView extends Watchable {
+    constructor(o) {
+      super();
+      this.container = typeof o.container === "string" ? document.getElementById(o.container) : o.container;
+      this.map = o.map;
+      this.viewingMode = o.viewingMode || (o.map && o.map.initialViewProperties.viewingMode) || "global";
+      this._quality = o.qualityProfile || "medium";
+      this.spatialReference = reference({ wkid: this.viewingMode === "local" ? 3857 : 4326 });
+      this.navigation = { mouseWheelZoomEnabled: true, browserTouchPanEnabled: true };
+      this.analyses = new Collection();
+      this.environment = new Environment(this);
+      this.ui = { add: (el, position) => this._uiAdd(el, position), remove: el => el && el.remove && el.remove() };
+      this.stationary = true;
+      this._views = new Map();
+      this._ready = this._build(o).catch(e => { this._failed = e; throw e; });
+    }
+
+    when(ok, fail) { return ok || fail ? this._ready.then(ok, fail) : this._ready; }
+
+    get qualityProfile() { return this._quality; }
+    set qualityProfile(q) { this._quality = QUALITY[q] ? q : "medium"; this._applyQuality(); }
+
+    async _build(o) {
+      await load();
+      // WebGL at all: a browser without it cannot draw a scene, and says so through when()'s rejection.
+      const probe = document.createElement("canvas");
+      if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) throw new Error("WebGL is not available");
+      const local = this.viewingMode === "local";
+      const widget = new C.CesiumWidget(this.container, {
+        baseLayer: false,
+        terrainProvider: new C.EllipsoidTerrainProvider(),
+        sceneMode: local ? C.SceneMode.COLUMBUS_VIEW : C.SceneMode.SCENE3D,
+        mapProjection: local ? new C.WebMercatorProjection() : undefined,
+        requestRenderMode: true,
+        maximumRenderTimeChange: Infinity,
+        shadows: false,
+        msaaSamples: 4,
+        contextOptions: { webgl: { preserveDrawingBuffer: true } },
+      });
+      this.engine = widget;
+      const scene = widget.scene;
+      scene.globe.baseColor = C.Color.fromCssColorString("#dce7ec");
+      scene.globe.depthTestAgainstTerrain = true;
+      scene.highDynamicRange = false;
+      if (scene.sun) scene.sun.show = true;
+      this._applyQuality();
+
+      // "stationary": the camera has stopped moving.
+      widget.camera.moveStart.addEventListener(() => { this.stationary = false; this._notify("stationary", false, true); });
+      widget.camera.moveEnd.addEventListener(() => { this.stationary = true; this._notify("stationary", true, false); this._notify("camera", this.camera); });
+      widget.camera.changed.addEventListener(() => this._notify("camera", this.camera));
+      widget.camera.percentageChanged = 0.05;
+
+      this._handler = new C.ScreenSpaceEventHandler(scene.canvas);
+      this._clicks = new Set();
+      this._handler.setInputAction(e => this._click(e.position), C.ScreenSpaceEventType.LEFT_CLICK);
+      this.popup = new ScenePopup(this);
+
+      // The document.
+      await this._applyBasemap();
+      await this._applyGround();
+      this.environment.read(this.map.initialViewProperties.environment || {});
+      for (const layer of this.map.layers) this._draw(layer);
+      this._listenLayers(this.map.layers);
+      this.map.watch("basemap", () => this._applyBasemap());
+
+      const vp = this.map.initialViewProperties.viewpoint;
+      if (vp && (vp.camera || vp.targetGeometry)) await this.goTo(vp, { animate: false }).catch(() => {});
+      else widget.camera.setView({ destination: C.Cartesian3.fromDegrees(15, 30, 2.2e7) });
+      scene.requestRender();
+      return this;
+    }
+
+    _applyQuality() {
+      const w = this.engine;
+      if (!w) return;
+      const q = QUALITY[this._quality] || QUALITY.medium;
+      w.scene.globe.maximumScreenSpaceError = q.globe;
+      w.resolutionScale = q.scale;
+      for (const v of this._views.values()) if (v.tileset) v.tileset.maximumScreenSpaceError = q.tiles;
+      w.scene.requestRender();
+    }
+
+    // ------------------------------------------------------------- basemap and ground
+
+    async _applyBasemap() {
+      const w = this.engine;
+      if (!w) return;
+      for (const l of this._basemapLayers || []) w.imageryLayers.remove(l, true);
+      this._basemapLayers = [];
+      const basemap = this.map.basemap;
+      if (!basemap) { w.scene.requestRender(); return; }
+      let index = 0;
+      for (const layer of basemap.baseLayers) {
+        if (layer.visible === false) continue;
+        const provider = await this._imageryFor(layer).catch(e => { console.warn("Basemap layer not drawn", layer.title, e); return null; });
+        if (!provider) continue;
+        const drawn = new C.ImageryLayer(provider, { alpha: layer.opacity ?? 1 });
+        w.imageryLayers.add(drawn, index++);
+        this._basemapLayers.push(drawn);
+      }
+      w.scene.requestRender();
+    }
+
+    /** An imagery provider for a tiled, image or vector tile layer, or null for a kind not drawn as imagery. */
+    async _imageryFor(layer) {
+      const t = layer.type;
+      if (t === "open-street-map") {
+        return new C.UrlTemplateImageryProvider({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", maximumLevel: 19, credit: "© OpenStreetMap contributors" });
+      }
+      if (t === "web-tile") {
+        const template = String(layer.templateUrl || layer.url || "").replace("{level}", "{z}").replace("{col}", "{x}").replace("{row}", "{y}").replace("{subDomain}", "a");
+        return new C.UrlTemplateImageryProvider({ url: template, maximumLevel: 22, credit: (layer._json && layer._json.copyright) || undefined });
+      }
+      if (t === "vector-tile") {
+        const service = String(layer.url || (layer._json && layer._json.styleUrl) || "").replace(/\/resources\/styles\/.*$/i, "");
+        return vectorTileImagery(service.replace(/\/+$/, ""), layer._json && layer._json.styleUrl);
+      }
+      if (t === "imagery" || t === "map-image" || t === "tile" || t === "imagery-tile") {
+        const op = t === "imagery" || t === "imagery-tile" ? "exportImage" : "export";
+        const rule = layer._json && layer._json.renderingRule ? `&renderingRule=${encodeURIComponent(JSON.stringify(layer._json.renderingRule))}` : "";
+        const url = `${layer.url}/${op}?bbox={westProjected},{southProjected},{eastProjected},{northProjected}&bboxSR=3857&imageSR=3857&size={width},{height}&format=png&transparent=true${rule}&f=image`;
+        return new C.UrlTemplateImageryProvider({ url: resource(url), tilingScheme: new C.WebMercatorTilingScheme(), maximumLevel: 22, hasAlphaChannel: true });
+      }
+      return null;
+    }
+
+    async _applyGround() {
+      const w = this.engine;
+      const ground = this.map.ground;
+      const elevation = ground.layers.find(l => l.visible !== false && l.url);
+      let terrain = null;
+      if (elevation) {
+        try {
+          terrain = await C.ArcGISTiledElevationTerrainProvider.fromUrl(resource(elevation.url));
+        } catch (e) {
+          console.warn("Elevation not drawn", elevation.title, e);
+          this._groundError = e;
+        }
+      }
+      w.terrainProvider = terrain || new C.EllipsoidTerrainProvider();
+      const g = w.scene.globe;
+      if (ground.surfaceColor) g.baseColor = colour(ground.surfaceColor);
+      const opacity = ground.opacity ?? 1;
+      g.translucency.enabled = opacity < 1;
+      g.translucency.frontFaceAlpha = opacity;
+      g.translucency.backFaceAlpha = opacity;
+      const under = ground.navigationConstraint && ground.navigationConstraint.type === "none";
+      w.scene.screenSpaceCameraController.enableCollisionDetection = !under;
+      w.scene.requestRender();
+      if (!ground._watched) {
+        ground._watched = true;
+        ground.layers.on("change", () => this._applyGround());
+      }
+    }
+
+    /** Applies a change made to `map.ground` (opacity, colour, navigation, its layers). */
+    refreshGround() { return this._applyGround(); }
+
+    // ------------------------------------------------------------- operational layers
+
+    _listenLayers(collection) {
+      collection.on("change", ({ added, removed, moved }) => {
+        for (const l of removed) this._undraw(l);
+        for (const l of added) this._draw(l);
+        if (moved.length || added.length) this._reorderImagery();
+      });
+    }
+
+    _reorderImagery() {
+      const w = this.engine;
+      if (!w) return;
+      const order = this.map.allLayers.toArray();
+      const drawn = order.map(l => this._views.get(l)).filter(v => v && v.imagery);
+      for (const v of drawn) w.imageryLayers.raiseToTop(v.imagery);
+      w.scene.requestRender();
+    }
+
+    /** Resolves when `layer` is drawn; rejects with the reason it cannot be. */
+    whenLayerView(layer) {
+      const v = this._views.get(layer);
+      return v ? v.ready : Promise.reject(new Error("the layer is not in this scene"));
+    }
+
+    _draw(layer) {
+      if (this._views.has(layer)) return this._views.get(layer).ready;
+      const view = { layer, ready: null, parts: [], watch: null };
+      this._views.set(layer, view);
+      view.ready = (async () => {
+        if (layer.type === "group") {
+          for (const child of layer.layers) this._draw(child);
+          this._listenLayers(layer.layers);
+          view.watch = layer.watch(["visible", "opacity"], () => { for (const c of layer.layers) this._applyShow(c); });
+          return view;
+        }
+        await layer.load();
+        if (!this._views.has(layer)) return view;
+        await this._drawParts(view);
+        view.watch = layer.watch(["visible", "opacity"], () => this._applyShow(layer));
+        view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible"], () => this._redraw(layer));
+        this._applyShow(layer);
+        this.engine.scene.requestRender();
+        return view;
+      })();
+      view.ready.catch(() => {});
+      return view.ready;
+    }
+
+    async _drawParts(view) {
+      const layer = view.layer;
+      const w = this.engine;
+      const t = layer.type;
+      const q = QUALITY[this._quality] || QUALITY.medium;
+      if (t === "scene" || t === "building-scene" || t === "point-cloud" || t === "integrated-mesh") {
+        const provider = await C.I3SDataProvider.fromUrl(resource(layer.url), {
+          name: layer.title, cesium3dTilesetOptions: { maximumScreenSpaceError: q.tiles, shadows: C.ShadowMode.ENABLED },
+        });
+        provider._gjsLayer = layer;
+        w.scene.primitives.add(provider);
+        view.i3s = provider;
+        view.tilesets = collectTilesets(provider);
+        view.tileset = view.tilesets[0] || null;
+        for (const ts of view.tilesets) { ts._gjsLayer = layer; this._styleTileset(ts, layer); }
+        return;
+      }
+      if (t === "integrated-mesh-3dtiles" || t === "gaussian-splat") {
+        const tileset = await C.Cesium3DTileset.fromUrl(resource(layer.url), { maximumScreenSpaceError: q.tiles, shadows: C.ShadowMode.ENABLED });
+        tileset._gjsLayer = layer;
+        w.scene.primitives.add(tileset);
+        view.tileset = tileset;
+        view.tilesets = [tileset];
+        return;
+      }
+      if (t === "voxel") throw new Error("voxel layers are not drawn by this viewer");
+      if (t === "imagery" || t === "map-image" || t === "tile" || t === "imagery-tile" || t === "vector-tile" || t === "web-tile" || t === "open-street-map") {
+        const provider = await this._imageryFor(layer);
+        if (!provider) throw new Error("this layer cannot be drawn as an image");
+        view.imagery = w.imageryLayers.addImageryProvider(provider);
+        this._reorderImagery();
+        return;
+      }
+      if (t === "elevation") {
+        // An elevation layer among the operational layers is the scene's ground's: Scene Viewer puts it there.
+        if (!this.map.ground.layers.includes(layer)) {
+          this.map.layers.remove(layer);
+          this.map.ground.layers.add(layer);
+        }
+        return;
+      }
+      if (t === "feature" || t === "csv" || t === "geojson") {
+        await this._drawFeatures(view);
+        return;
+      }
+      throw new Error(`a ${t} layer is not drawn by this viewer`);
+    }
+
+    /** Colours a scene layer's tiles by its renderer, where the renderer is one this can read per feature. */
+    _styleTileset(tileset, layer) {
+      const r = layer.renderer;
+      if (!r || !tileset) return;
+      if (r.type === "simple") {
+        const p = paintOf(r.symbol);
+        if (p.fill) tileset.style = new C.Cesium3DTileStyle({ color: `rgba(${p.fill[0]}, ${p.fill[1]}, ${p.fill[2]}, ${(p.fill[3] / 255).toFixed(3)})` });
+        return;
+      }
+      if (r.type === "uniqueValue" && r.field1) {
+        const conditions = (r.uniqueValueInfos || []).map(i => {
+          const p = paintOf(i.symbol);
+          const v = JSON.stringify(String(i.value));
+          return [`String(\${${r.field1}}) === ${v}`, `rgba(${p.fill[0]}, ${p.fill[1]}, ${p.fill[2]}, ${(p.fill[3] / 255).toFixed(3)})`];
+        });
+        const d = paintOf(r.defaultSymbol);
+        conditions.push(["true", r.defaultSymbol ? `rgba(${d.fill[0]}, ${d.fill[1]}, ${d.fill[2]}, ${(d.fill[3] / 255).toFixed(3)})` : "color('white')"]);
+        try { tileset.style = new C.Cesium3DTileStyle({ color: { conditions } }); } catch (e) { console.warn("Renderer not applied to tiles", e); }
+        return;
+      }
+      if (r.type === "classBreaks" && r.field) {
+        const conditions = (r.classBreakInfos || []).map(i => {
+          const p = paintOf(i.symbol);
+          return [`Number(\${${r.field}}) <= ${Number(i.classMaxValue)}`, `rgba(${p.fill[0]}, ${p.fill[1]}, ${p.fill[2]}, ${(p.fill[3] / 255).toFixed(3)})`];
+        });
+        conditions.push(["true", "color('white')"]);
+        try { tileset.style = new C.Cesium3DTileStyle({ color: { conditions } }); } catch (e) { console.warn("Renderer not applied to tiles", e); }
+      }
+    }
+
+    /**
+     * A feature layer's features, read once (up to 4,000) in degrees as GeoJSON and drawn by its renderer: points as
+     * points or upright objects, lines as lines, polygons draped or extruded. Placed by `elevationInfo`: on the ground,
+     * at their own heights, or above the ground by an offset.
+     */
+    async _drawFeatures(view) {
+      const layer = view.layer;
+      const w = this.engine;
+      let geojson;
+      if (layer.type === "geojson") geojson = await readJson(layer.url);
+      else if (layer.type === "csv") geojson = await csvToGeoJson(layer);
+      else {
+        const where = layer.definitionExpression || "1=1";
+        const url = `${layer.url}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326&resultRecordCount=4000&f=geojson`;
+        geojson = await readJson(url);
+      }
+      const source = new C.CustomDataSource(layer.title || layer.id);
+      const mode = (layer.elevationInfo && layer.elevationInfo.mode) || (layer.hasZ ? "absolute-height" : "on-the-ground");
+      const offset = Number(layer.elevationInfo && layer.elevationInfo.offset) || 0;
+      const onGround = mode === "on-the-ground";
+      const relative = mode === "relative-to-ground" || mode === "relative-to-scene";
+      const heightReference = onGround ? C.HeightReference.CLAMP_TO_GROUND : relative ? C.HeightReference.RELATIVE_TO_GROUND : C.HeightReference.NONE;
+      const renderer = layer.renderer;
+      const label = labelOf(layer);
+      for (const f of (geojson && geojson.features) || []) {
+        const attributes = f.properties || {};
+        const paint = applyVariables(renderer, attributes, paintOf(symbolFor(renderer, attributes)));
+        if (!f.geometry) continue;
+        const add = props => {
+          const e = source.entities.add({ ...props, properties: attributes });
+          e._gjsLayer = layer;
+          return e;
+        };
+        const g = f.geometry;
+        const fill = colour(paint.fill);
+        const edge = paint.outline ? colour(paint.outline) : undefined;
+        const text = label ? attributes[label.field] : null;
+        const labelGraphics = text !== null && text !== undefined && text !== "" ? {
+          text: String(text), font: `${Math.round(label.size * 1.33)}px sans-serif`, fillColor: colour(label.colour),
+          outlineColor: C.Color.WHITE, outlineWidth: label.halo ? 3 : 0, style: label.halo ? C.LabelStyle.FILL_AND_OUTLINE : C.LabelStyle.FILL,
+          pixelOffset: new C.Cartesian2(0, -14), heightReference, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        } : undefined;
+        const at = c => C.Cartesian3.fromDegrees(c[0], c[1], (onGround ? 0 : (Number(c[2]) || 0)) + offset);
+        if (g.type === "Point" || g.type === "MultiPoint") {
+          const points = g.type === "Point" ? [g.coordinates] : g.coordinates;
+          for (const c of points) {
+            if (paint.object) {
+              const h = paint.height || 10;
+              // An upright object stands on its point: its centre is half its height above it.
+              add({ position: C.Cartesian3.fromDegrees(c[0], c[1], (onGround ? 0 : (Number(c[2]) || 0)) + offset + h / 2),
+                cylinder: paint.object === "cylinder" || paint.object === "cone" || paint.object === "tetrahedron" ? { length: h, topRadius: paint.object === "cylinder" ? paint.size / 2 : 0, bottomRadius: paint.size / 2, material: fill, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
+                box: paint.object === "cube" ? { dimensions: new C.Cartesian3(paint.size, paint.size, h), material: fill, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
+                ellipsoid: paint.object === "sphere" || paint.object === "diamond" ? { radii: new C.Cartesian3(paint.size / 2, paint.size / 2, h / 2), material: fill, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
+                label: labelGraphics });
+            } else if (paint.picture) {
+              add({ position: at(c), billboard: { image: paint.picture, width: paint.size, height: paint.size, heightReference, disableDepthTestDistance: onGround ? Number.POSITIVE_INFINITY : undefined }, label: labelGraphics });
+            } else {
+              add({ position: at(c), point: { pixelSize: Math.max(2, paint.size), color: fill, outlineColor: edge || C.Color.WHITE, outlineWidth: edge ? 1 : 0, heightReference, disableDepthTestDistance: onGround ? Number.POSITIVE_INFINITY : undefined }, label: labelGraphics });
+            }
+          }
+        } else if (g.type === "LineString" || g.type === "MultiLineString") {
+          const lines = g.type === "LineString" ? [g.coordinates] : g.coordinates;
+          for (const line of lines) {
+            add({ polyline: { positions: line.map(at), width: Math.max(1, paint.width), material: fill, clampToGround: onGround } });
+          }
+        } else if (g.type === "Polygon" || g.type === "MultiPolygon") {
+          const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+          for (const rings of polys) {
+            const hierarchy = new C.PolygonHierarchy(rings[0].map(at), rings.slice(1).map(r => new C.PolygonHierarchy(r.map(at))));
+            const extruded = paint.extrude !== undefined;
+            const base = onGround ? undefined : (Number(rings[0][0][2]) || 0) + offset;
+            add({
+              polygon: {
+                hierarchy, material: fill, outline: !!edge && !onGround, outlineColor: edge,
+                perPositionHeight: !onGround && !extruded && mode === "absolute-height",
+                height: extruded ? (onGround ? 0 : base) : (onGround ? undefined : base),
+                heightReference: extruded && onGround ? C.HeightReference.CLAMP_TO_GROUND : undefined,
+                extrudedHeight: extruded ? paint.extrude + (onGround ? 0 : base || 0) : undefined,
+                extrudedHeightReference: extruded && onGround ? C.HeightReference.RELATIVE_TO_GROUND : undefined,
+                classificationType: onGround && !extruded ? C.ClassificationType.TERRAIN : undefined,
+                shadows: C.ShadowMode.ENABLED,
+              },
+            });
+            if (labelGraphics) {
+              const ring = rings[0];
+              const cx = ring.reduce((s, c) => s + c[0], 0) / ring.length;
+              const cy = ring.reduce((s, c) => s + c[1], 0) / ring.length;
+              add({ position: C.Cartesian3.fromDegrees(cx, cy, extruded ? paint.extrude + 2 : 0), label: labelGraphics });
+            }
+          }
+        }
+      }
+      await w.dataSources.add(source);
+      view.source = source;
+      view.count = ((geojson && geojson.features) || []).length;
+      view.truncated = !!(geojson && (geojson.exceededTransferLimit || (geojson.properties && geojson.properties.exceededTransferLimit)));
+    }
+
+    _applyShow(layer) {
+      const v = this._views.get(layer);
+      if (!v) return;
+      let shown = layer.visible !== false;
+      let opacity = layer.opacity ?? 1;
+      for (let p = layer.parent; p; p = p.parent) { shown = shown && p.visible !== false; opacity *= p.opacity ?? 1; }
+      if (v.i3s) v.i3s.show = shown;
+      for (const ts of v.tilesets || []) ts.show = shown;
+      if (v.tileset && opacity < 1 && !v.i3s) v.tileset.style = new C.Cesium3DTileStyle({ color: `color('white', ${opacity})` });
+      if (v.imagery) { v.imagery.show = shown; v.imagery.alpha = opacity; }
+      if (v.source) {
+        v.source.show = shown;
+        if (v._opacity !== opacity) {
+          v._opacity = opacity;
+          for (const e of v.source.entities.values) {
+            for (const kind of ["polygon", "polyline", "point", "box", "cylinder", "ellipsoid"]) {
+              const g = e[kind];
+              if (!g) continue;
+              const key = kind === "point" ? "color" : "material";
+              const now = g[key] && g[key].getValue ? g[key].getValue(C.JulianDate.now()) : null;
+              const base = now && (now.color || now);
+              if (base && base.withAlpha) {
+                if (e._gjsAlpha === undefined) e._gjsAlpha = base.alpha;
+                g[key] = base.withAlpha(e._gjsAlpha * opacity);
+              }
+            }
+          }
+        }
+      }
+      this.engine.scene.requestRender();
+    }
+
+    async _redraw(layer) {
+      const v = this._views.get(layer);
+      if (!v) return;
+      if (v.tilesets && v.tilesets.length && !v.source) { for (const ts of v.tilesets) this._styleTileset(ts, layer); this.engine.scene.requestRender(); return; }
+      this._undraw(layer);
+      await this._draw(layer);
+    }
+
+    _undraw(layer) {
+      const v = this._views.get(layer);
+      if (!v) return;
+      this._views.delete(layer);
+      v.watch && v.watch.remove();
+      v.restyle && v.restyle.remove();
+      const w = this.engine;
+      if (!w) return;
+      if (v.i3s) w.scene.primitives.remove(v.i3s);
+      else if (v.tileset) w.scene.primitives.remove(v.tileset);
+      if (v.imagery) w.imageryLayers.remove(v.imagery, true);
+      if (v.source) w.dataSources.remove(v.source, true);
+      if (layer.layers) for (const c of layer.layers) this._undraw(c);
+      if (this.popup.layer === layer) this.popup.close();
+      w.scene.requestRender();
+    }
+
+    /** What is drawn for a layer: how many features, whether the answer was cut. */
+    layerViewOf(layer) {
+      const v = this._views.get(layer);
+      return v ? { count: v.count, truncated: v.truncated, tileset: !!v.tileset } : null;
+    }
+
+    // ------------------------------------------------------------- camera
+
+    get camera() { return this.engine ? cameraFromCesium(this.engine.camera) : null; }
+    set camera(c) { if (this.engine && c) this.engine.camera.setView(cameraToCesium(c)); this.engine?.scene.requestRender(); }
+
+    get viewpoint() { return viewpoint({ camera: this.camera }); }
+    set viewpoint(v) { this.goTo(v, { animate: false }); }
+
+    /** The ground the view shows, in degrees, or null when the camera looks at the sky. */
+    get extent() {
+      const r = this.engine && this.engine.camera.computeViewRectangle();
+      if (!r) return null;
+      return extent({ xmin: C.Math.toDegrees(r.west), ymin: C.Math.toDegrees(r.south), xmax: C.Math.toDegrees(r.east), ymax: C.Math.toDegrees(r.north), spatialReference: { wkid: 4326 } });
+    }
+
+    /** The scale at the centre of the view, roughly: the camera's height as ArcGIS's scale would read it. */
+    get scale() {
+      const c = this.engine && C.Cartographic.fromCartesian(this.engine.camera.positionWC);
+      return c ? Math.max(1, c.height * 3.5) : 0;
+    }
+
+    /**
+     * Moves the camera to a viewpoint ({ camera } or { targetGeometry }), a camera, an extent, a layer's extent, or
+     * `{ target, tilt, heading }`. `options.animate: false` jumps; otherwise it flies for `duration` ms (default 1.2 s).
+     */
+    goTo(target, options = {}) {
+      const w = this.engine;
+      if (!w || !target) return Promise.resolve();
+      const duration = options.animate === false ? 0 : (options.duration ?? 1200) / 1000;
+      let tilt = target.tilt;
+      let heading = target.heading;
+      let t = target.target || target;
+      if (t.camera) t = t.camera;
+      if (t.position && (t.heading !== undefined || t.tilt !== undefined || t.position.z !== undefined)) {
+        const view = cameraToCesium(t);
+        return new Promise(resolve => w.camera.flyTo({ ...view, duration, complete: resolve, cancel: resolve }));
+      }
+      const geometry = t.targetGeometry || t;
+      const box = degreesOf(geometry.xmin !== undefined ? geometry : null);
+      if (box) {
+        const rect = C.Rectangle.fromDegrees(box[0], box[1], box[2], box[3]);
+        if (!tilt) return new Promise(resolve => w.camera.flyTo({ destination: rect, duration, complete: resolve, cancel: resolve }));
+        const sphere = C.BoundingSphere.fromRectangle3D(rect, C.Ellipsoid.WGS84, 0);
+        const range = Math.max(sphere.radius * 2.6, 200);
+        return new Promise(resolve => w.camera.flyToBoundingSphere(sphere, {
+          offset: new C.HeadingPitchRange(C.Math.toRadians(heading || 0), C.Math.toRadians(tilt - 90), range), duration, complete: resolve, cancel: resolve,
+        }));
+      }
+      if (geometry.x !== undefined && geometry.y !== undefined) {
+        const sr = reference(geometry.spatialReference);
+        const [lon, lat] = sr.isWebMercator ? lonLat(geometry.x, geometry.y) : [geometry.x, geometry.y];
+        const height = options.height || 1500;
+        return new Promise(resolve => w.camera.flyTo({ destination: C.Cartesian3.fromDegrees(lon, lat, height), duration, complete: resolve, cancel: resolve }));
+      }
+      return Promise.resolve();
+    }
+
+    // ------------------------------------------------------------- screen and picking
+
+    /** A point on the screen as { longitude, latitude, z } on the ground or on what is drawn there, or null. */
+    toMap(screen) {
+      const w = this.engine;
+      const at = new C.Cartesian2(screen.x, screen.y);
+      let cartesian = w.scene.pickPositionSupported ? w.scene.pickPosition(at) : undefined;
+      if (!cartesian) {
+        const ray = w.camera.getPickRay(at);
+        cartesian = ray ? w.scene.globe.pick(ray, w.scene) : undefined;
+      }
+      if (!cartesian) return null;
+      const c = C.Cartographic.fromCartesian(cartesian);
+      return { longitude: C.Math.toDegrees(c.longitude), latitude: C.Math.toDegrees(c.latitude), z: c.height,
+        x: C.Math.toDegrees(c.longitude), y: C.Math.toDegrees(c.latitude), spatialReference: { wkid: 4326 }, cartesian };
+    }
+
+    /** A map point (degrees, metres) on the screen, or null when it is behind the globe. */
+    toScreen(point) {
+      const p = C.Cartesian3.fromDegrees(point.longitude ?? point.x, point.latitude ?? point.y, point.z || 0);
+      const s = C.SceneTransforms.worldToWindowCoordinates(this.engine.scene, p);
+      return s ? { x: s.x, y: s.y } : null;
+    }
+
+    /** The ground's height at a point (degrees), from the terrain this scene draws; 0 where there is none. */
+    async groundHeight(lon, lat) {
+      const w = this.engine;
+      const c = C.Cartographic.fromDegrees(lon, lat);
+      try {
+        const [s] = await C.sampleTerrainMostDetailed(w.terrainProvider, [c]);
+        return Number.isFinite(s.height) ? s.height : 0;
+      } catch { return 0; }
+    }
+
+    /**
+     * What is drawn at a point on the screen: `{ results: [{ layer, attributes, mapPoint }] }`, nearest first. A scene
+     * layer's attributes are read from its node the first time they are asked for.
+     */
+    async hitTest(screen) {
+      const w = this.engine;
+      const at = new C.Cartesian2(screen.x, screen.y);
+      const picks = w.scene.drillPick(at, 5);
+      const mapPoint = this.toMap(screen);
+      const results = [];
+      for (const p of picks) {
+        if (p && p.id && p.id._gjsLayer) {
+          const props = p.id.properties ? p.id.properties.getValue(C.JulianDate.now()) : {};
+          results.push({ layer: p.id._gjsLayer, attributes: props || {}, mapPoint });
+        } else if (p instanceof C.Cesium3DTileFeature) {
+          const tileset = p.tileset || (p.content && p.content.tileset);
+          let layer = tileset && tileset._gjsLayer;
+          if (!layer) for (const [l, v] of this._views) if ((v.tilesets || []).includes(tileset)) layer = l;
+          const attributes = {};
+          const node = p.content && p.content.tile && p.content.tile.i3sNode;
+          if (node && typeof node.loadFields === "function") {
+            try {
+              await node.loadFields();
+              const all = node.getFieldsForFeature ? node.getFieldsForFeature(p.featureId) : {};
+              Object.assign(attributes, all);
+            } catch { /* attributes this node does not have */ }
+          }
+          for (const id of p.getPropertyIds ? p.getPropertyIds() : []) if (!(id in attributes)) attributes[id] = p.getProperty(id);
+          results.push({ layer: layer || null, attributes, mapPoint });
+        }
+      }
+      return { results, mapPoint };
+    }
+
+    on(name, fn) {
+      if (name === "click") { this._clicks.add(fn); return { remove: () => this._clicks.delete(fn) }; }
+      return this.watch(name, fn);
+    }
+
+    async _click(position) {
+      const event = { x: position.x, y: position.y, mapPoint: this.toMap(position), stopPropagation() { this.stopped = true; } };
+      for (const fn of [...this._clicks]) { try { await fn(event); } catch (e) { console.error(e); } if (event.stopped) return; }
+      if (this.popupEnabled === false || this._picking) return;
+      const hit = await this.hitTest(position);
+      const shown = hit.results.filter(r => r.layer && r.layer.popupEnabled !== false);
+      if (shown.length) this.popup.open(shown, position); else this.popup.close();
+    }
+
+    openPopup(options) { if (options && options.features) this.popup.open(options.features.map(f => ({ layer: f.layer, attributes: f.attributes || {} })), null); }
+    closePopup() { this.popup.close(); }
+
+    /** A picture of the view: `{ dataUrl, width, height }`, scaled to fit `width`×`height` when given. */
+    async takeScreenshot(o = {}) {
+      const w = this.engine;
+      w.scene.requestRender();
+      await new Promise(resolve => { const done = w.scene.postRender.addEventListener(() => { done(); resolve(); }); });
+      const source = w.scene.canvas;
+      const width = o.width || source.width;
+      const height = o.height || Math.round(width * source.height / source.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      const scale = Math.max(width / source.width, height / source.height);
+      const sw = width / scale; const sh = height / scale;
+      ctx.drawImage(source, (source.width - sw) / 2, (source.height - sh) / 2, sw, sh, 0, 0, width, height);
+      return { dataUrl: canvas.toDataURL("image/png"), width, height };
+    }
+
+    // ------------------------------------------------------------- weather
+
+    _weatherEffect(type, weather) {
+      const w = this.engine;
+      if (!w) return;
+      if (this._precipitation) { w.scene.primitives.remove(this._precipitation); this._precipitation = null; }
+      if (this._weatherTick) { this._weatherTick(); this._weatherTick = null; }
+      if (type !== "rainy" && type !== "snowy") return;
+      // Rain or snow as a particle system that follows the camera, its density read from `precipitation` (0–1).
+      const snowy = type === "snowy";
+      const image = document.createElement("canvas");
+      image.width = snowy ? 16 : 4; image.height = snowy ? 16 : 32;
+      const ctx = image.getContext("2d");
+      ctx.fillStyle = snowy ? "rgba(255,255,255,0.95)" : "rgba(190,205,225,0.7)";
+      if (snowy) { ctx.beginPath(); ctx.arc(8, 8, 6, 0, Math.PI * 2); ctx.fill(); } else ctx.fillRect(1, 0, 2, 32);
+      const amount = Math.max(0.1, Math.min(1, Number(weather.precipitation) || 0.5));
+      const system = new C.ParticleSystem({
+        modelMatrix: C.Matrix4.IDENTITY, minimumSpeed: snowy ? 1 : 12, maximumSpeed: snowy ? 3 : 20,
+        lifetime: snowy ? 12 : 4, emissionRate: (snowy ? 2500 : 6000) * amount, startScale: 1, endScale: 1,
+        image, imageSize: new C.Cartesian2(snowy ? 6 : 2, snowy ? 6 : 18),
+        emitter: new C.SphereEmitter(snowy ? 600 : 400), sizeInMeters: false,
+        updateCallback: (particle) => {
+          const down = C.Cartesian3.normalize(particle.position, new C.Cartesian3());
+          C.Cartesian3.multiplyByScalar(down, snowy ? -0.08 : -1.2, down);
+          C.Cartesian3.add(particle.position, down, particle.position);
+        },
+      });
+      w.scene.primitives.add(system);
+      this._precipitation = system;
+      const follow = () => { system.modelMatrix = C.Transforms.eastNorthUpToFixedFrame(w.camera.positionWC); };
+      follow();
+      this._weatherTick = w.scene.preUpdate.addEventListener(follow);
+      w.scene.requestRenderMode = false;
+      const restore = this._weatherTick;
+      this._weatherTick = () => { restore(); w.scene.requestRenderMode = true; };
+    }
+
+    _uiAdd(el, position) {
+      if (!el) return;
+      const box = this._uiBox || (this._uiBox = (() => {
+        const b = document.createElement("div");
+        b.className = "gjsSceneUi";
+        b.style.cssText = "position:absolute;inset-block-start:8px;inset-inline-start:8px;z-index:4;display:flex;flex-direction:column;gap:6px";
+        this.container.style.position = this.container.style.position || "relative";
+        this.container.append(b);
+        return b;
+      })());
+      if (position && /right/.test(position)) { box.style.insetInlineStart = "auto"; box.style.insetInlineEnd = "8px"; }
+      box.append(el);
+    }
+
+    destroy() {
+      this.popup && this.popup.close();
+      this._handler && this._handler.destroy();
+      if (this.engine && !this.engine.isDestroyed()) this.engine.destroy();
+      this.engine = null;
+    }
+  }
+
+  /** Every tileset an I3S provider draws, including a building scene layer's sublayers. */
+  function collectTilesets(provider) {
+    const out = [];
+    const walk = list => { for (const l of list || []) { if (l.tileset) out.push(l.tileset); walk(l.sublayers); } };
+    walk(provider.layers);
+    walk(provider.sublayers);
+    return [...new Set(out)];
+  }
+
+  /** The label a layer shows: one field's value (graticula.js's reading), or null. */
+  function labelOf(layer) {
+    if (!layer.labelsVisible || !layer.labelingInfo) return null;
+    return G.labelOf ? G.labelOf(layer.labelingInfo) : null;
+  }
+
+  /** A CSV layer's rows as GeoJSON points, from its latitude and longitude columns. */
+  async function csvToGeoJson(layer) {
+    const response = await fetchFor(layer.url);
+    const text = await response.text();
+    const rows = text.split(/\r?\n/).filter(r => r.trim());
+    const split = row => { const out = []; let cur = ""; let q = false; for (const ch of row) { if (ch === '"') q = !q; else if (ch === "," && !q) { out.push(cur); cur = ""; } else cur += ch; } out.push(cur); return out; };
+    const head = split(rows.shift() || "").map(h => h.trim());
+    const find = names => head.findIndex(h => names.includes(h.toLowerCase()));
+    const json = layer._json || {};
+    const lat = json.locationInfo && json.locationInfo.latitudeFieldName ? head.indexOf(json.locationInfo.latitudeFieldName) : find(["lat", "latitude", "y", "enlem"]);
+    const lon = json.locationInfo && json.locationInfo.longitudeFieldName ? head.indexOf(json.locationInfo.longitudeFieldName) : find(["lon", "lng", "long", "longitude", "x", "boylam"]);
+    if (lat < 0 || lon < 0) throw new Error("the CSV has no latitude and longitude columns");
+    return { type: "FeatureCollection", features: rows.map(r => split(r)).map(cells => ({
+      type: "Feature", geometry: { type: "Point", coordinates: [Number(cells[lon]), Number(cells[lat])] },
+      properties: Object.fromEntries(head.map((h, i) => [h, cells[i]])),
+    })).filter(f => Number.isFinite(f.geometry.coordinates[0]) && Number.isFinite(f.geometry.coordinates[1])) };
+  }
+
+  /** The scene's popup: docked top right, keyboard-reachable, Previous and Next — graticula.js's 2D popup's rules. */
+  class ScenePopup {
+    constructor(view) {
+      this.view = view;
+      this.el = document.createElement("section");
+      this.el.className = "gjsPopup gjsScenePopup";
+      this.el.hidden = true;
+      this.el.setAttribute("role", "dialog");
+      this.el.setAttribute("aria-label", "Feature details");
+      this.el.tabIndex = -1;
+      view.container.style.position = view.container.style.position || "relative";
+      view.container.append(this.el);
+      this.el.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this.close(true); } });
+      this.el.addEventListener("click", e => {
+        const act = e.target.closest("[data-gjs]");
+        if (!act) return;
+        if (act.dataset.gjs === "close") this.close(true);
+        if (act.dataset.gjs === "prev") this.show(this.at - 1, "prev");
+        if (act.dataset.gjs === "next") this.show(this.at + 1, "next");
+      });
+      ensureCss();
+    }
+    get visible() { return !this.el.hidden; }
+    open(found) { this.found = found; this.show(0, null); }
+    show(index, pager) {
+      const n = this.found.length;
+      this.at = (index + n) % n;
+      const { layer, attributes } = this.found[this.at];
+      this.layer = layer;
+      const info = layer && layer.popupTemplate;
+      const fields = info && Array.isArray(info.fieldInfos) && info.fieldInfos.some(f => f.visible !== false)
+        ? info.fieldInfos.filter(f => f.visible !== false).map(f => [f.label || f.fieldName, attributes[f.fieldName]])
+        : Object.entries(attributes).filter(([, v]) => typeof v !== "object" || v === null);
+      const title = info && info.title ? String(info.title).replace(/\{([^}]+)\}/g, (m, k) => attributes[k] ?? "") : (layer && layer.title) || "Feature";
+      this.el.innerHTML = `<header><h2>${escape(title)}</h2>${n > 1 ? `<span class="gjsCount">${this.at + 1} / ${n}</span>
+          <button type="button" data-gjs="prev" aria-label="Previous feature">‹</button>
+          <button type="button" data-gjs="next" aria-label="Next feature">›</button>` : ""}
+        <button type="button" data-gjs="close" aria-label="Close">×</button></header>
+        ${fields.length ? `<table><tbody>${fields.map(([k, v]) => `<tr><th scope="row">${escape(k)}</th><td>${escape(v ?? "")}</td></tr>`).join("")}</tbody></table>` : "<p>(no attributes)</p>"}`;
+      this.el.hidden = false;
+      const target = (pager && this.el.querySelector(`[data-gjs="${pager}"]`)) || this.el.querySelector("[data-gjs=close]");
+      requestAnimationFrame(() => (target || this.el).focus());
+    }
+    close(returnFocus) {
+      if (this.el.hidden) return;
+      this.el.hidden = true;
+      this.layer = null;
+      if (returnFocus) { const c = this.view.container; if (!c.hasAttribute("tabindex")) c.setAttribute("tabindex", "0"); c.focus(); }
+    }
+  }
+
+  function ensureCss() {
+    if (document.getElementById("gjs-scene-css")) return;
+    const css = document.createElement("style");
+    css.id = "gjs-scene-css";
+    css.textContent = `
+.gjsPopup{position:absolute;inset-block-start:8px;inset-inline-end:8px;z-index:5;max-width:min(360px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;
+  background:var(--surface,#fff);color:var(--text,#1f2933);border:1px solid var(--line,#c9d2cc);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:13px}
+.gjsPopup header{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 10px;border-block-end:1px solid var(--line,#c9d2cc);position:sticky;top:0;background:inherit}
+.gjsPopup h2{font-size:14px;margin:0;flex:1;overflow-wrap:anywhere}
+.gjsPopup button{min-width:32px;min-height:32px;border:1px solid transparent;background:transparent;color:inherit;font-size:18px;line-height:1;border-radius:4px;cursor:pointer}
+.gjsPopup button:hover{background:var(--hover,rgba(0,0,0,.06))}
+.gjsPopup button:focus-visible{outline:2px solid var(--focus,#1f5fa8);outline-offset:1px}
+.gjsPopup .gjsCount{font-size:12px;opacity:.8}
+.gjsPopup table{border-collapse:collapse;width:100%}
+.gjsPopup th,.gjsPopup td{text-align:start;vertical-align:top;padding:4px 10px;border-block-end:1px solid var(--line-soft,#eef1ef);overflow-wrap:anywhere}
+.gjsPopup th{font-weight:600;width:40%}
+.gjsPopup p{margin:8px 10px}
+.cesium-widget-credits{font-size:11px}`;
+    document.head.append(css);
+  }
+
+  Object.assign(S, {
+    load, setToken, readJson, fetchFor, Collection, Layer, WebScene, Basemap, Slide, SceneView, Watchable,
+    extent, reference, degreesOf, lonLat, mercator, symbolFor, paintOf, applyVariables, TYPE_OF, LAYER_TYPE, TILED_3D,
+    engine: () => C,
+  });
+})(typeof window !== "undefined" ? window : globalThis);
