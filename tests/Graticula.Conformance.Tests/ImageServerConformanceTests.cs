@@ -470,7 +470,7 @@ public sealed class ImageServerConformanceTests : ArcGisClient
 
         string message = error.GetProperty("message").GetString() ?? string.Empty;
 
-        Assert.Contains("4096", message, StringComparison.Ordinal);
+        Assert.Contains("16384", message, StringComparison.Ordinal);
         Assert.Contains("40000", message, StringComparison.Ordinal);
     }
 

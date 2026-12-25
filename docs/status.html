@@ -110,29 +110,28 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>54639726</code> · 2026-12-25 15:29</p>
+<p class="stamp">Generated from commit <code>fedb1458</code> · 2026-12-25 16:43</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">338</div><div class="kpi-l">ADRs</div><div class="kpi-n">100 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">861/951</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">78 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">867/951</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">72 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8384</div><div class="kpi-l">tests</div><div class="kpi-n">866 source files, 387,064 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8381</div><div class="kpi-l">tests</div><div class="kpi-n">866 source files, 387,066 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">119 items</span></div><p><b>78 ADR conditions</b> outstanding across 43 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">113 items</span></div><p><b>72 ADR conditions</b> outstanding across 42 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-348 · The assistant in every place: conn</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">6</div></div>
-<div class="bar"><div class="bar-l">ADR-366 · graticula.js replaces the ArcGIS M</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">6</div></div>
 <div class="bar"><div class="bar-l">ADR-347 · MCP changes existing items</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
@@ -529,7 +528,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">363</td><td>Graticula Forms has a native Android app</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the server half is measured (§4); the app is a first slice, and how far a second…</td><td class="num">2/5</td></tr>
 <tr><td class="id">364</td><td>A distance on a Web Mercator layer is metres on the ellipsoid</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">365</td><td>CI tests a change once, and by what it touched</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a release commit whose tree a full run passed needs no second run · MEDIUM that…</td><td class="num">0/2</td></tr>
-<tr><td class="id">366</td><td>graticula.js replaces the ArcGIS Maps SDK in every product page: OpenLayers draws 2D, CesiumJS draws scenes</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that Esri&#x27;s terms do not allow the SDK in Graticula&#x27;s pages · MEDIUM that CesiumJS…</td><td class="num">0/6</td></tr>
+<tr><td class="id">366</td><td>graticula.js replaces the ArcGIS Maps SDK in every product page: OpenLayers draws 2D, CesiumJS draws scenes</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that Esri&#x27;s terms do not allow the SDK in Graticula&#x27;s pages · MEDIUM that CesiumJS…</td><td class="num">6/6</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -701,7 +700,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3316</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.8%"></div></div><div class="bar-n">1220</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.1%"></div></div><div class="bar-n">1098</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.1%"></div></div><div class="bar-n">666</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.0%"></div></div><div class="bar-n">663</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.0%"></div></div><div class="bar-n">630</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.3%"></div></div><div class="bar-n">506</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.4%"></div></div><div class="bar-n">245</div></div>
@@ -761,6 +760,10 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>fedb1458</code><time>2026-12-25</time><span>The ArcGIS Maps SDK leaves tools/ and the tests too; scene layers keep their token (ADR-366)</span></li>
+<li><code>c0616b80</code><time>2026-12-25</time><span>ux round 93 on the experience scene: every finding but the page&#x27;s own layout (ADR-366)</span></li>
+<li><code>3eed01d5</code><time>2026-12-25</time><span>Experience Builder scenes draw on Graticula.scene, not the ArcGIS Maps SDK (ADR-366)</span></li>
+<li><code>eb758046</code><time>2026-12-25</time><span>Take exb-gaps 149e6b74..9aa0edd0 (ux round 95) into graticula-js, three ways; no conflict</span></li>
 <li><code>54639726</code><time>2026-12-25</time><span>ADR-366: graticula.js is used inside Graticula, by owner decision; INFERRED (a) confirmed</span></li>
 <li><code>b68be032</code><time>2026-12-25</time><span>Take exb-gaps at 149e6b74 into graticula-js, merged against main&#x27;s tree (ADR-361, ADR-366)</span></li>
 <li><code>867b1efa</code><time>2026-12-25</time><span>ux round 92: Scene Viewer&#x27;s 3D tools and the 2D maps (ADR-366)</span></li>
@@ -771,10 +774,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>fb6b3f16</code><time>2026-12-25</time><span>Scene Viewer&#x27;s 3D tools drawn on CesiumJS (ADR-366)</span></li>
 <li><code>d9ded2a1</code><time>2026-12-25</time><span>Scene Viewer drawn by graticula-scene.js over CesiumJS, not the ArcGIS SDK (ADR-366)</span></li>
 <li><code>d59738fa</code><time>2026-12-25</time><span>Scenes draw under the console policy: Cesium&#x27;s one eval patched out, its workers from this origin, its credit without ion (ADR-366)</span></li>
-<li><code>206706d1</code><time>2026-12-25</time><span>CesiumJS vendored, the console policy without the SDK&#x27;s origin, and graticula-scene.js (ADR-366)</span></li>
-<li><code>f4123b8b</code><time>2026-12-25</time><span>graticula.js: Server&#x27;s preview map and Map Viewer&#x27;s layers drawn by our own API, and the ArcGIS SDK page removed (ADR-366)</span></li>
-<li><code>1a77894d</code><time>2026-12-25</time><span>v2.0.21: Experience Builder&#x27;s query limited by other layers&#x27; selection, and ux round 91&#x27;s findings fixed</span></li>
-<li><code>8a836788</code><time>2026-12-24</time><span>v2.0.20: Experience Builder&#x27;s data actions, Draw and Edit with snapping, web scenes and image layers in the Map widget, and widget outputs read as data</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

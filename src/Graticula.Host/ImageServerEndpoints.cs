@@ -68,11 +68,12 @@ internal static partial class ImageServerEndpoints
 
     /// <summary>The most tiles one <c>tilemap</c> call answers about.</summary>
     /// <remarks>
-    /// 4096, which is a 64 by 64 block and far more than any client asks for in one call —
-    /// a screenful at 256 pixels a tile is nearer 40. It exists so that a request naming
-    /// its own array size cannot name an unbounded one.
+    /// 16384, a 128 by 128 block, because that is what CesiumJS asks for from the seventh level
+    /// down when an elevation service is a scene's ground — the 4096 this was until 2026-12-25
+    /// refused it, and the scene stopped refining past the sixth level (ADR-366). It exists so
+    /// that a request naming its own array size cannot name an unbounded one.
     /// </remarks>
-    private const int MaximumTilemapBlock = 4096;
+    private const int MaximumTilemapBlock = 16384;
 
     /// <summary>Registers the routes.</summary>
     /// <param name="app">The application.</param>
