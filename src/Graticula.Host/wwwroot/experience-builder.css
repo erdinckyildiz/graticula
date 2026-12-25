@@ -101,6 +101,8 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 /* A filter's conditions, one block each, ruled off from the one before (ADR-361 §5.35). */
 .xbFClause { margin: 6px 0; padding: 6px 0 0; border-top: 1px solid var(--rule); }
 .xbFClause:first-of-type { border-top: 0; padding-top: 0; }
+fieldset.xbFClause { min-width: 0; border-inline: 0; border-bottom: 0; margin-inline: 0; padding-inline: 0; padding-bottom: 0; }
+.xbFClause > legend { padding: 0; font-weight: 600; }
 .xbFilterSet legend { padding-inline: 4px; font-weight: 600; }
 .xbFilterSays:empty { display: none; }
 body.xbDesigning #xbApp[data-size="MEDIUM"] { justify-self: center; inline-size: min(820px, calc(100% - 32px)); }

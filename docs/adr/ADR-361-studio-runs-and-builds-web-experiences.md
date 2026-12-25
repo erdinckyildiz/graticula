@@ -2906,9 +2906,19 @@ read in §4, and grows as each widget is built.
     map it and the map's Actions button keep to the physical right, since the map's zoom is on the left in both
     directions. *On a phone the grid is stacked, and expanding a part drew it at no height* (B6): a stacked grid
     offers no expand button. Reviewer B judged the window's screen-side entrances right in Arabic: a wipe with no side
-    mirrors, one that names a side does not. Its minors B7 to B12 are not done; among them, the table's own buttons
-    under 44 pixels on a phone (B10), and a profile's output in metres beside a widget set to another unit (B11), which
-    is INFERRED (iiiiiiii)'s choice seen from the page.
+    mirrors, one that names a side does not. Its six minors are fixed too, by owner decision of 2026-12-25 (*"Her turda
+    küçük bulgular bulup çözmüyorsun"*: a minor is fixed in its own round, not listed as not done). *A Text that
+    changes is not announced* (B7): left silent, as the reviewer advised — a live Text would speak at every filter,
+    and the Filter's and the Search's own sentences already say what changed. *The expand button came last in the Tab
+    order though it is first on the screen* (B8): it is now its part's first element. *A Button that opens or turns
+    over a sidebar did not say so* (B9): it now names the sidebar's panel (`aria-controls`) and says whether it is open,
+    and follows the panel when the sidebar's own toggle or a message turns it over. *A Button and a sidebar's toggle
+    were under 44 pixels on a phone* (B10): 44 now. *An Arabic page wrote a length with a Latin "m"* (B11): the
+    measurement text the dashboards and experiences share (`measureText`) now has the browser write metres,
+    kilometres, feet, yards, miles, hectares and acres in the page's language (`25 مترًا`, `1.25 كم`); the other units
+    keep their symbol.
+    *A Filter's sentence named the service, not the layer* (B12): it uses the title the map gives the layer. Measured
+    in en, tr and ar (`r91_reader_check.py`), with the Arabic units read in Chrome.
     Reviewer A read the builder and found one critical, four majors and nine minors. *A window's "Comes in from" and
     "Pace" were text inside another control's label* (A1, critical): a parenthesis was misplaced; they are controls
     now. *A filter's condition rows overflowed the settings panel* (A2): the set and its selects may now shrink.
@@ -2923,8 +2933,19 @@ read in §4, and grows as each widget is built.
     the query's layer changes, so a query is never limited by its own layer. Measuring it found a fault of the same
     kind: writing the query's condition replaced the selection with the new item's empty list, so a layer ticked
     before the field was chosen was lost; it is kept now. Check `exb_query_build_check.py`, en, tr and ar, 24 passes.
-    Its minors A6 to A14 are not done; among them, two fields labelled *Its name* (A7) and a zero that means every
-    record without saying so (A11). Print's builder offers no map size.
+    Its nine minors are fixed. *A filter's conditions had no heading the author could see, and "Condition" was said
+    twice* (A6): each condition is a group headed *Condition n*, and its operator is called *Comparison*. *Directions'
+    two stops had fields both called "Its name"* (A7): *The start's name* and *The end's name*. *A query's distance,
+    unit and relation were offered with nothing asking for them* (A8): they wait for their box and for an area. *Print's
+    modes were sentences cut off in their select* (A9): *Classic* and *Compact*, with what each does under the select.
+    *Print's values had the names of the switches above them, and the scale was asked for when no scale is set*
+    (A10): each value says it is what the print starts with, and the scale waits for *A scale I set*; and the map's
+    width and height a *Map only* print starts with are now set here (`exportOptions`), which the review also found
+    missing. *"None means every record" under a number* (A11): *0 means every record.* *A window's picture was not
+    said, and its colour started white with nothing said* (A12): both are said. *A layer was offered under a raw item
+    id* (A13): where the experience's data source names no title, the web map's own is read. *A widget added to a
+    full page was put over the last one placed* (A14): it goes where it covers least, and the author is told the page
+    had no free place. Measured in en, tr and ar (`r91_builder_check.py`).
 
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override

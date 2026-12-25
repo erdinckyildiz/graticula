@@ -6603,8 +6603,13 @@
     }).filter(Boolean);
     const free = (l, tp) => taken.every(r => l + w <= r.l || r.l + r.w <= l || tp + hg <= r.t || r.t + r.h <= tp);
     for (let tp = 2; tp + hg <= 100; tp += 5) for (let l = 2; l + w <= 100; l += 5) if (free(l, tp)) return { l, t: tp };
-    const last = taken[taken.length - 1];
-    return last ? { l: last.l + 3, t: last.t + 3 } : { l: 5, t: 5 };
+    if (!taken.length) return { l: 5, t: 5 };
+    // No place is free: the one it covers least of, and said so, rather than over the last one placed (ux round 91, A14).
+    const cover = (l, tp) => taken.reduce((sum, r) => sum + Math.max(0, Math.min(l + w, r.l + r.w) - Math.max(l, r.l)) * Math.max(0, Math.min(tp + hg, r.t + r.h) - Math.max(tp, r.t)), 0);
+    let best = { l: 2, t: 2, covers: Infinity };
+    for (let tp = 2; tp + hg <= 100; tp += 5) for (let l = 2; l + w <= 100; l += 5) { const c = cover(l, tp); if (c < best.covers) best = { l, t: tp, covers: c }; }
+    if (best.covers === Infinity) { const last = taken[taken.length - 1]; return { l: last.l + 3, t: last.t + 3, overlaps: true }; }
+    return { l: best.l, t: best.t, overlaps: true };
   }
 
   const CATEGORY_TYPES = new Set(["esriFieldTypeString", "esriFieldTypeSmallInteger", "esriFieldTypeInteger", "esriFieldTypeDate"]);

@@ -179,12 +179,15 @@ test("a widget placed by the builder is written as the format writes a placed el
   assert.equal(off.bbox.height, "1%", "never smaller than 1%");
 });
 
-test("a widget added by a click goes to the first free place, and below the last one when none is free", () => {
+test("a widget added by a click goes to the first free place, and where it covers least when none is free, said so", () => {
   assert.deepEqual(X.freeSpot({ content: {} }, 30, 10), { l: 2, t: 2 });
   const one = { content: { 0: X.placeAt({}, { l: 2, t: 2, w: 30, h: 10 }) } };
   assert.deepEqual(X.freeSpot(one, 30, 10), { l: 32, t: 2 });
   const full = { content: { 0: X.placeAt({}, { l: 0, t: 0, w: 100, h: 100 }) } };
-  assert.deepEqual(X.freeSpot(full, 30, 10), { l: 3, t: 3 });
+  assert.deepEqual(X.freeSpot(full, 30, 10), { l: 2, t: 2, overlaps: true });
+  // A widget filling all but a narrow strip at the end: the new one goes where it covers least of it.
+  const crowd = { content: { 0: X.placeAt({}, { l: 0, t: 0, w: 75, h: 100 }) } };
+  assert.deepEqual(X.freeSpot(crowd, 30, 10), { l: 67, t: 2, overlaps: true });
   // An element placed in pixels is not known in percent and does not hold its place.
   assert.deepEqual(X.freeSpot({ content: { 0: { bbox: { left: "10px", top: "10px", width: "100px", height: "100px" } } } }, 30, 10), { l: 2, t: 2 });
 });
