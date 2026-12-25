@@ -997,21 +997,27 @@
    * (PointSymbol3D, LineSymbol3D, PolygonSymbol3D with their symbol layers). Size is in pixels for points and lines,
    * metres for an extrusion or an object.
    */
+  // The most pixels a line is drawn wide, and a point or an icon across. A symbol is data, and a saved scene on dev had
+  // a 3D line of size 20000: drawn as asked, a thousand lines each ~26,000 px wide on the ground took the GPU seconds a
+  // frame, and every drag waited on it until the tab froze. Sizes in metres (Path, Extrude, Object) are not capped.
+  const MAX_LINE_PX = 64, MAX_POINT_PX = 256;
+  const px = (v, max) => Math.min(max, v);
   function paintOf(symbol) {
     if (!symbol) return { fill: [0, 121, 193, 200], outline: [255, 255, 255, 255], size: 8, width: 2 };
     if (/^esri(SMS|SFS|SLS|PMS)$/.test(symbol.type)) {
       const o = symbol.outline || {};
       return { fill: rgba(symbol.color, [0, 121, 193, 200]), outline: o.color === null ? null : rgba(o.color, [255, 255, 255, 255]),
-        size: (Number(symbol.size) || 8) * 1.333, width: (Number(symbol.width || o.width) || 1) * 1.333, picture: symbol.url || symbol.imageData && `data:${symbol.contentType};base64,${symbol.imageData}` };
+        size: px((Number(symbol.size) || 8) * 1.333, MAX_POINT_PX), width: px((Number(symbol.width || o.width) || 1) * 1.333, MAX_LINE_PX),
+        picture: symbol.url || symbol.imageData && `data:${symbol.contentType};base64,${symbol.imageData}` };
     }
     const layers = symbol.symbolLayers || [];
     const first = layers[0] || {};
     const material = first.material || {};
-    const out = { fill: rgba(material.color, [0, 121, 193, 230]), outline: null, size: Number(first.size) || 8, width: Number(first.size) || 2 };
+    const out = { fill: rgba(material.color, [0, 121, 193, 230]), outline: null, size: px(Number(first.size) || 8, MAX_POINT_PX), width: px(Number(first.size) || 2, MAX_LINE_PX) };
     if (first.outline && first.outline.color) out.outline = rgba(first.outline.color);
     if (first.type === "Extrude") out.extrude = Number(first.size) || 10;
     if (first.type === "Object") { out.object = first.resource && first.resource.primitive || "sphere"; out.height = Number(first.height) || Number(first.size) || 10; out.size = Number(first.width) || out.height; }
-    if (first.type === "Icon") out.size = (Number(first.size) || 8) * 1.333;
+    if (first.type === "Icon") out.size = px((Number(first.size) || 8) * 1.333, MAX_POINT_PX);
     if (first.type === "Path") out.width = Number(first.size) || 1;
     return out;
   }
@@ -1027,11 +1033,11 @@
         if (Array.isArray(v.stops) && v.stops.length) {
           const s = v.stops; let size = s[0].size;
           for (let i = 0; i < s.length; i++) { if (value >= s[i].value) size = s[i].size; }
-          if (paint.extrude !== undefined) paint.extrude = size; else paint.size = size;
+          if (paint.extrude !== undefined) paint.extrude = size; else paint.size = px(size, MAX_POINT_PX);
         } else if (v.minDataValue !== undefined) {
           const t = Math.max(0, Math.min(1, (value - v.minDataValue) / ((v.maxDataValue - v.minDataValue) || 1)));
           const size = Number(v.minSize) + t * (Number(v.maxSize) - Number(v.minSize));
-          if (paint.extrude !== undefined) paint.extrude = size; else paint.size = size;
+          if (paint.extrude !== undefined) paint.extrude = size; else paint.size = px(size, MAX_POINT_PX);
         } else if (v.valueUnit && v.valueUnit !== "unknown") {
           // A size in real units read straight from the field: an extrusion's height in metres (Scene Viewer's "height").
           if (paint.extrude !== undefined) paint.extrude = value; else paint.height = value;
@@ -2130,8 +2136,12 @@
         if (p && p.id && p.id._gjsLayer) {
           const props = p.id.properties ? p.id.properties.getValue(C.JulianDate.now()) : {};
           results.push(hitOf(p.id._gjsLayer, props || {}, mapPoint));
-        } else if (p instanceof C.Cesium3DTileFeature) {
-          const tileset = p.tileset || (p.content && p.content.tileset);
+        } else if (p instanceof C.Cesium3DTileFeature || (p && p.content && p.content.tile && p.content.tile.i3sNode)) {
+          // Cesium hands back an I3S building as its tile's content, not as a feature: the geometry it builds carries
+          // feature ids but no property table. The node answers for the place that was clicked instead, which is how
+          // Cesium's own I3S picking reads attributes.
+          const feature = p instanceof C.Cesium3DTileFeature;
+          const tileset = p.tileset || (p.content && p.content.tileset) || p.primitive;
           let layer = tileset && tileset._gjsLayer;
           if (!layer) for (const [l, v] of this._views) if ((v.tilesets || []).includes(tileset)) layer = l;
           const attributes = {};
@@ -2139,12 +2149,14 @@
           if (node && typeof node.loadFields === "function") {
             try {
               await node.loadFields();
-              const all = node.getFieldsForFeature ? node.getFieldsForFeature(p.featureId) : {};
+              const where = mapPoint && mapPoint.cartesian;
+              const all = feature && node.getFieldsForFeature ? node.getFieldsForFeature(p.featureId)
+                : where && node.getFieldsForPickedPosition ? node.getFieldsForPickedPosition(where) : {};
               Object.assign(attributes, all);
             } catch { /* attributes this node does not have */ }
           }
-          for (const id of p.getPropertyIds ? p.getPropertyIds() : []) if (!(id in attributes)) attributes[id] = p.getProperty(id);
-          results.push(hitOf(layer || null, attributes, mapPoint));
+          if (feature) for (const id of p.getPropertyIds ? p.getPropertyIds() : []) if (!(id in attributes)) attributes[id] = p.getProperty(id);
+          if (feature || Object.keys(attributes).length) results.push(hitOf(layer || null, attributes, mapPoint));
         }
       }
       return { results, mapPoint };
