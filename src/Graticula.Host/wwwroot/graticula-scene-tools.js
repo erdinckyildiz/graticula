@@ -620,7 +620,7 @@
         <dl data-result></dl>
         <div class="row"><button type="button" data-act="follow" hidden>Follow the pointer</button></div>
         <label class="field" for="locGo">Go to a point</label>
-        <div class="row"><input type="text" id="locGo" placeholder="39.93, 32.86" autocomplete="off" style="flex:1"><button type="button" data-act="go">Go</button></div>
+        <div class="row"><input type="text" id="locGo" dir="ltr" placeholder="39.93, 32.86" autocomplete="off" style="flex:1"><button type="button" data-act="go">Go</button></div>
         <p class="hint">Latitude then longitude, as decimals or as degrees, minutes and seconds with N, S, E or W.</p>
         <p class="said" data-says role="status" aria-live="polite"></p>`;
       const C = Cs();
@@ -638,11 +638,11 @@
       if (clicked) { this.held = true; this.$("[data-act=follow]").hidden = false; }
       const u = utm(at.longitude, at.latitude);
       const [mx, my] = S.mercator(at.longitude, at.latitude);
-      this.$("[data-result]").innerHTML = `<dt>Degrees</dt><dd>${at.latitude.toFixed(6)}, ${at.longitude.toFixed(6)}</dd>
-        <dt>DMS</dt><dd>${esc(dms(at.latitude, "N", "S"))}<br>${esc(dms(at.longitude, "E", "W"))}</dd>
-        <dt>Web Mercator</dt><dd>${num(mx, 1)}, ${num(my, 1)}</dd>
-        <dt>UTM</dt><dd>${u.zone}${u.hemisphere} ${num(u.easting, 0)} E ${num(u.northing, 0)} N</dd>
-        <dt>Height</dt><dd>${esc(length(at.z))}</dd>`;
+      this.$("[data-result]").innerHTML = `<dt>Degrees</dt><dd><span dir="ltr">${at.latitude.toFixed(6)}, ${at.longitude.toFixed(6)}</span></dd>
+        <dt>DMS</dt><dd><span dir="ltr">${esc(dms(at.latitude, "N", "S"))}<br>${esc(dms(at.longitude, "E", "W"))}</span></dd>
+        <dt>Web Mercator</dt><dd><span dir="ltr">${num(mx, 1)}, ${num(my, 1)}</span></dd>
+        <dt>UTM</dt><dd><span dir="ltr">${u.zone}${u.hemisphere} ${num(u.easting, 0)} E ${num(u.northing, 0)} N</span></dd>
+        <dt>Height</dt><dd><span dir="ltr">${esc(length(at.z))}</span></dd>`;
       if (clicked) this.say("The clicked point is held.");
     }
     go() {
@@ -730,8 +730,21 @@
       return v && v.i3s;
     }
     async read() {
-      const p = this.provider();
-      if (!p) { this.say("The building is still loading."); return; }
+      const layer = this.layers[Number((this.$("#bxLayer") || {}).value || 0)];
+      if (!layer) {
+        for (const el of this.box.querySelectorAll("select")) el.disabled = true;
+        this.say("This scene has no building scene layer. Add one to explore its levels, phases and disciplines.");
+        return;
+      }
+      let p = this.provider();
+      if (!p) {
+        // Drawn a moment after the tool opens when the scene has just been opened: wait for it rather than give up.
+        this.say("The building is still loading.");
+        try { await this.view.whenLayerView(layer); } catch { this.say("The building could not be drawn."); return; }
+        p = this.provider();
+        if (!p) { this.say("The building could not be drawn."); return; }
+        this.say("");
+      }
       const values = async name => { try { return (await p.getAttributeValues(name)) || []; } catch { return []; } };
       const [levels, phases] = await Promise.all([values("BldgLevel"), values("CreatedPhase")]);
       this.$("#bxLevel").innerHTML = `<option value="">All levels</option>${[...levels].sort((a, b) => Number(a) - Number(b)).map(v => `<option value="${esc(v)}">Level ${esc(v)}</option>`).join("")}`;
