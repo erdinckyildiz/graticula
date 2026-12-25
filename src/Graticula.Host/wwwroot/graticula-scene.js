@@ -925,10 +925,15 @@
    * A Web Scene camera ({ position: { x, y, z, spatialReference }, heading, tilt }) — tilt 0 looks straight down, as
    * ArcGIS measures it; Cesium's pitch is tilt − 90°.
    */
+  // A camera's position as Esri JSON ({ x, y, spatialReference }) or as the SDK's short form ({ longitude, latitude }).
+  // Null when it does not name a place: a NaN camera stops Cesium's render loop for good, so it is never handed on.
   function cameraToCesium(camera) {
     const p = camera.position || {};
     const sr = reference(p.spatialReference);
-    const [lon, lat] = sr.isWebMercator ? lonLat(Number(p.x), Number(p.y)) : [Number(p.x), Number(p.y)];
+    const short = p.x === undefined && p.longitude !== undefined;
+    const x = Number(short ? p.longitude : p.x), y = Number(short ? p.latitude : p.y);
+    const [lon, lat] = !short && sr.isWebMercator ? lonLat(x, y) : [x, y];
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
     return {
       destination: C.Cartesian3.fromDegrees(lon, lat, Number(p.z) || 0),
       orientation: { heading: C.Math.toRadians(Number(camera.heading) || 0), pitch: C.Math.toRadians((Number(camera.tilt) || 0) - 90), roll: 0 },
@@ -1977,10 +1982,10 @@
     // ------------------------------------------------------------- camera
 
     get camera() { return this.engine ? cameraFromCesium(this.engine.camera) : null; }
-    set camera(c) { if (this.engine && c) this.engine.camera.setView(cameraToCesium(c)); this.engine?.scene.requestRender(); }
+    set camera(c) { const to = this.engine && c ? cameraToCesium(c) : null; if (to) this.engine.camera.setView(to); this.engine?.scene.requestRender(); }
 
     get viewpoint() { return viewpoint({ camera: this.camera }); }
-    set viewpoint(v) { this.goTo(v, { animate: false }); }
+    set viewpoint(v) { this.goTo(v, { animate: false }).catch(() => {}); }
 
     /** The ground the view shows, in degrees, or null when the camera looks at the sky. */
     get extent() {
@@ -2038,7 +2043,10 @@
       }
       if (t && t.geometry !== undefined && t.xmin === undefined && !t.rings && !t.paths && t.x === undefined) t = t.geometry;
       if (t.camera) t = t.camera;
-      if (t.position && (t.heading !== undefined || t.tilt !== undefined || t.position.z !== undefined)) return fly(cameraToCesium(t));
+      if (t.position && (t.heading !== undefined || t.tilt !== undefined || t.position.z !== undefined)) {
+        const to = cameraToCesium(t);
+        return to ? fly(to) : Promise.reject(new Error("goTo: the camera's position names no place"));
+      }
       const g = t.targetGeometry ? geometry(t.targetGeometry) : geometry(t);
       const shape = g && g.type !== "point" ? g : null;
       const box = degreesOf(shape ? (shape.type === "extent" ? shape : shape.extent) : (t.xmin !== undefined ? t : null));
