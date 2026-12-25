@@ -911,6 +911,7 @@
           hd.setAttribute("aria-hidden", "true");
           frame.appendChild(hd);
         }
+        if (fixed) keepHandlesIn(frame);
       }
     }
     // A screen group is chosen by a button over it (step 71): its screens' widgets have shields of their own.
@@ -974,8 +975,19 @@
       const on = !!spot && spot.layoutId === layoutId && spot.key === cell.dataset.key;
       b.setAttribute("aria-pressed", String(on));
       b.setAttribute("aria-label", authored("Empty place"));
+      if (cell.parentElement.dataset.layoutType === "FIXED") b.setAttribute("aria-describedby", "xbMoveHow");
       b.innerHTML = `<span aria-hidden="true">+</span><span aria-hidden="true">${h(authored("Empty place"))}</span>`;
       cell.classList.toggle("xbChosenPlace", on);
+      // A chosen empty place has handles, as a chosen widget has (condition 4: it is resized by pointer as a widget is).
+      if (on && cell.parentElement.dataset.layoutType === "FIXED") for (const dir of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
+        const hd = document.createElement("span");
+        hd.className = "xbHandle";
+        hd.classList.add("xbPHandle", dir);
+        hd.dataset.dir = dir;
+        hd.setAttribute("aria-hidden", "true");
+        cell.appendChild(hd);
+      }
+      if (on && cell.parentElement.dataset.layoutType === "FIXED") keepHandlesIn(cell);
       const r = cell.getBoundingClientRect();
       const over = [...cell.parentElement.children].some(o => o !== cell && !o.classList.contains("xbPlaceCell") && o.querySelector(".xbWidget") && (() => {
         const q = o.getBoundingClientRect();
@@ -1061,6 +1073,19 @@
    * place in the stack where it is placed freely, its settings, and Remove. Each presses the settings' own button, so
    * the two cannot do different things. Above the widget, or inside its top corner when there is no room above.
    */
+  /**
+   * Handles on a side touching the page's edge are drawn inside it: outside, they and their reach made the canvas
+   * scroll sideways by a few pixels (date filter's ux review, left).
+   */
+  function keepHandlesIn(host) {
+    const page = host.closest(".xbPage") || $("xbApp");
+    const p = page.getBoundingClientRect(), r = host.getBoundingClientRect();
+    const rtl = getComputedStyle(host).direction === "rtl";
+    const nearLeft = r.left - p.left < 14, nearRight = p.right - r.right < 14;
+    host.classList.toggle("xbEdgeEnd", rtl ? nearLeft : nearRight);
+    host.classList.toggle("xbEdgeStart", rtl ? nearRight : nearLeft);
+    host.classList.toggle("xbEdgeBottom", p.bottom - r.bottom < 14);
+  }
   function drawTools() {
     const place = spotAt();
     const cell = place && $("xbApp").querySelector(`[data-layout="${CSS.escape(place.layoutId)}"] > .xbPlaceCell[data-key="${CSS.escape(place.key)}"]`);
@@ -2361,7 +2386,7 @@
   document.addEventListener("pointerdown", e => {
     if (!S || !S.designing || e.button !== 0) return;
     if (e.target.closest(".xbTools")) return;
-    const handle = e.target.closest(".xbHandle");
+    const handle = e.target.closest(".xbHandle:not(.xbPHandle)");
     const shield = handle ? null : e.target.closest(".xbShield");
     if (!handle && !shield) {
       if (S.band && chosen && e.target.closest("#xbApp")) {
@@ -2482,6 +2507,102 @@
     chosen = id;
     changed(movedSay(id, e.ctrlKey || e.metaKey));
     focusShield(id);
+  });
+
+  /**
+   * An empty place moves, resizes and goes as a widget does (ADR-361 condition 4, measured 2026-12-25: it was the one
+   * thing Insert adds that only its position fields could move): dragged by itself or by its handles, moved by the
+   * arrows, Shift by more, resized with Ctrl, removed with Delete.
+   */
+  function placeElement(layoutId, key) {
+    const layout = raw().layouts[layoutId];
+    const el = layout && isObject(layout.content) ? layout.content[key] : null;
+    return isObject(el) ? { layoutId, layout, key: String(key), el } : null;
+  }
+  const placeSay = (p, resized) => (resized ? `The empty place resized: ${p.w}% wide, ${p.h}% high. Not saved yet.` : `The empty place moved: ${p.l}% across, ${p.t}% down. Not saved yet.`);
+
+  document.addEventListener("keydown", e => {
+    const b = e.target.closest && e.target.closest(".xbPlaceShield");
+    if (!b || !S || !S.designing) return;
+    const at = placeElement(b.dataset.placeLayout, b.dataset.placeKey);
+    if (!at) return;
+    if (/^(Delete|Backspace)$/.test(e.key)) {
+      e.preventDefault();
+      chosen = null;
+      spot = { layoutId: at.layoutId, key: at.key };
+      drawSettings();
+      $("xbPlaceRemove")?.click();
+      return;
+    }
+    const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
+    if (!dx && !dy) return;
+    const cell = b.parentElement;
+    if (!cell || !cell.parentElement || cell.parentElement.dataset.layoutType !== "FIXED") return;
+    e.preventDefault();
+    const step = e.shiftKey ? 5 : 1;
+    const r = rectOf(cell);
+    const resize = e.ctrlKey || e.metaKey;
+    snapshot();
+    if (resize) X.placeAt(at.el, { ...r, w: clamp(r.w + dx * step, 2, 100 - r.l), h: clamp(r.h + dy * step, 2, 100 - r.t) });
+    else X.placeAt(at.el, { ...r, l: clamp(r.l + dx * step, 0, 100 - r.w), t: clamp(r.t + dy * step, 0, 100 - r.h) });
+    chosen = null;
+    spot = { layoutId: at.layoutId, key: at.key };
+    changed(placeSay(placed(at.el), resize));
+    drawSettings();
+    focusPlace();
+  });
+
+  document.addEventListener("pointerdown", e => {
+    if (!S || !S.designing || e.button !== 0) return;
+    const handle = e.target.closest(".xbPHandle");
+    const b = handle ? null : e.target.closest(".xbPlaceShield");
+    if (!handle && !b) return;
+    const cell = (handle || b).closest(".xbPlaceCell");
+    const sh = cell && cell.querySelector(":scope > .xbPlaceShield");
+    if (!sh || !cell.parentElement || cell.parentElement.dataset.layoutType !== "FIXED") return;
+    const at = placeElement(sh.dataset.placeLayout, sh.dataset.placeKey);
+    if (!at) return;
+    e.preventDefault();
+    const host = cell.parentElement.getBoundingClientRect();
+    const start = rectOf(cell);
+    const x0 = e.clientX, y0 = e.clientY;
+    const dir = handle ? handle.dataset.dir : null;
+    let now = start, moved = false;
+    const shape = (dx, dy) => {
+      const px = (dx / host.width) * 100, py = (dy / host.height) * 100;
+      if (!dir) return { l: clamp(start.l + px, 0, 100 - start.w), t: clamp(start.t + py, 0, 100 - start.h), w: start.w, h: start.h };
+      let { l, t: tp, w, h: hg } = start;
+      if (dir.includes("e")) w = clamp(start.w + px, 2, 100 - start.l);
+      if (dir.includes("s")) hg = clamp(start.h + py, 2, 100 - start.t);
+      if (dir.includes("w")) { const nl = clamp(start.l + px, 0, start.l + start.w - 2); w = start.w + (start.l - nl); l = nl; }
+      if (dir.includes("n")) { const nt = clamp(start.t + py, 0, start.t + start.h - 2); hg = start.h + (start.t - nt); tp = nt; }
+      return { l, t: tp, w, h: hg };
+    };
+    const onMove = ev => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      moved = true;
+      document.body.classList.add("xbDragging");
+      now = shape(ev.clientX - x0, ev.clientY - y0);
+      Object.assign(cell.style, { left: `${now.l}%`, top: `${now.t}%`, width: `${now.w}%`, height: `${now.h}%`, right: "", bottom: "", transform: "" });
+    };
+    const onUp = () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
+      document.body.classList.remove("xbDragging");
+      chosen = null;
+      spot = { layoutId: at.layoutId, key: at.key };
+      if (moved) {
+        snapshot();
+        X.placeAt(at.el, now);
+        changed(placeSay(placed(at.el), !!dir));
+      } else page.render();
+      drawSettings();
+      focusPlace();
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onUp);
   });
 
   // ------------------------------------------------------------------------------------------- inserting by dragging
@@ -3766,8 +3887,12 @@
       sel.title = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "";
       if (!list.length) {
         const hint = $("xbSetElGround-hint");
-        if (hint) { hint.className = "xbFieldError"; hint.setAttribute("role", "status");
-          hint.textContent = t("This organization has no elevation surface yet, so readers cannot draw a profile. An administrator marks an image service as one on its page."); }
+        // A mark beside the words, not their colour alone, and the way to the page where a surface is marked
+        // (twenty-fourth review, left).
+        if (hint) { hint.className = "xbFieldError xbWarnLine"; hint.setAttribute("role", "status");
+          hint.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`
+            + `<span>${h(t("This organization has no elevation surface yet, so readers cannot draw a profile. An administrator marks an image service as one on its page."))} `
+            + `<a href="/server/services" target="_blank" rel="noopener">${h(t("Services"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a></span>`; }
       }
     }).catch(() => {});
     on("xbSetElGround", "change", el => {
@@ -6067,11 +6192,25 @@
     const ts = isObject(c.timeSettings) ? c.timeSettings : {};
     const step = isObject(ts.stepLength) ? ts.stepLength : { val: 1, unit: "day" };
     const units = TL_UNITS.map(([v, l]) => [v, t(l)]);
+    // The span's ends and how it is divided (ux review of step 3, left): the layers' own ends, today or a date; a
+    // step length, or a number of equal steps.
+    const bound = (spec, edge) => { const v = isObject(spec) ? spec.value : null; return v === "TODAY" ? "TODAY" : Number.isFinite(Number(v)) && v !== null && v !== "" ? "DATE" : edge; };
+    const dateOf = spec => { const v = isObject(spec) ? Number(spec.value) : NaN; return Number.isFinite(v) && isObject(spec) && spec.value !== null && spec.value !== "" ? new Date(v).toISOString().slice(0, 10) : ""; };
+    const from = bound(ts.startTime, "MIN"), to = bound(ts.endTime, "MAX");
+    const byCount = !(isObject(ts.stepLength) && Number(ts.stepLength.val) > 0) && Number(ts.dividedCount) > 0;
+    const ends = (id, which, edge, value, date, first) => `<div class="xbTlStepRow">`
+      + field(id, which, `<select id="${id}">${options([[edge, first], ["TODAY", t("Today")], ["DATE", t("A date")]], value)}</select>`)
+      + `<div id="${id}-box"${value === "DATE" ? "" : " hidden"}>` + field(`${id}-d`, which === "Starts at" ? "Start date" : "End date", `<input id="${id}-d" type="date" value="${h(date)}" aria-describedby="xbTlSpanSay">`) + `</div></div>`;
     return `<fieldset class="xbWhen"><legend>${h(t("Time settings"))}</legend>`
       + `<label class="xbCheck"><input id="xbSetTlHonor" type="checkbox"${own ? "" : " checked"} aria-describedby="xbSetTlHonor-hint"> ${h(t("Use the web map's time settings"))}</label>`
       + `<p class="xbHint" id="xbSetTlHonor-hint">${h(t("Uses the steps and speed set on the web map's time slider. If it has none: ten equal steps across the layers' time."))}</p>`
       + `<div id="xbTlOwn"${own ? "" : " hidden"}>`
-      + `<div class="xbTlStepRow">` + field("xbSetTlStep", "Step length", `<input id="xbSetTlStep" type="number" min="1" max="1000" step="1" value="${h(Number(step.val) || 1)}">`)
+      + ends("xbSetTlFrom", "Starts at", "MIN", from, dateOf(ts.startTime), t("The layers' first time"))
+      + ends("xbSetTlTo", "Ends at", "MAX", to, dateOf(ts.endTime), t("The layers' last time"))
+      + `<p class="xbHint" id="xbTlSpanSay" aria-live="polite"></p>`
+      + field("xbSetTlBy", "Steps", `<select id="xbSetTlBy">${options([["LENGTH", t("A step length")], ["COUNT", t("A number of equal steps")]], byCount ? "COUNT" : "LENGTH")}</select>`)
+      + `<div id="xbTlCountBox"${byCount ? "" : " hidden"}>` + field("xbSetTlCount", "Number of steps", `<input id="xbSetTlCount" type="number" min="1" max="1000" step="1" value="${h(Number(ts.dividedCount) > 0 ? Math.round(Number(ts.dividedCount)) : 10)}">`) + `</div>`
+      + `<div class="xbTlStepRow" id="xbTlLengthBox"${byCount ? " hidden" : ""}>` + field("xbSetTlStep", "Step length", `<input id="xbSetTlStep" type="number" min="1" max="1000" step="1" value="${h(Number(step.val) || 1)}">`)
       + field("xbSetTlUnit", "Step unit", `<select id="xbSetTlUnit">${options(units, TL_UNITS.some(([v]) => v === step.unit) ? step.unit : "day")}</select>`) + `</div>`
       + field("xbSetTlShow", "Each step shows", `<select id="xbSetTlShow">${options([["CURRENT", t("Only that step")], ["CUMULATIVE", t("Everything up to that step")]], ts.timeDisplayStrategy === "CUMULATIVE" ? "CUMULATIVE" : "CURRENT")}</select>`)
       + field("xbSetTlSpeed", "Speed", `<select id="xbSetTlSpeed">${options(TL_SPEEDS.map(([v, l]) => [v, t(l)]), TL_SPEEDS.some(([v]) => v === ts.speed) ? ts.speed : "MEDIUM")}</select>`)
@@ -6099,6 +6238,39 @@
       el.value = n;
       ts().stepLength = { val: n, unit: $("xbSetTlUnit").value };
     });
+    // A dated end is read as that day at midnight UTC, as the layers' times are; one not after the start is said.
+    const spanSay = () => {
+      const a = $("xbSetTlFrom"), b = $("xbSetTlTo"), say = $("xbTlSpanSay");
+      if (!a || !b || !say) return;
+      const lo = timeEnd(a.value, $("xbSetTlFrom-d").value), hi = timeEnd(b.value, $("xbSetTlTo-d").value);
+      const today = Date.parse(new Date().toISOString().slice(0, 10));
+      const n = v => (v === "TODAY" ? today : v);
+      const wrong = typeof lo !== "string" && typeof hi !== "string" && lo !== null && hi !== null && n(hi) <= n(lo);
+      say.textContent = wrong ? t("The end is not after the start, so the Timeline would have nothing to step through.") : "";
+      for (const el of [$("xbSetTlFrom-d"), $("xbSetTlTo-d")]) if (el) el.setAttribute("aria-invalid", String(wrong));
+    };
+    const timeEnd = (kind, date) => (kind === "DATE" ? (Number.isFinite(Date.parse(date)) ? Date.parse(date) : null) : kind === "TODAY" ? "TODAY" : kind);
+    for (const [id, key, edge] of [["xbSetTlFrom", "startTime", "MIN"], ["xbSetTlTo", "endTime", "MAX"]]) {
+      const store = () => {
+        const kind = $(id).value, ms = Date.parse($(`${id}-d`).value);
+        ts()[key] = kind === "DATE" ? (Number.isFinite(ms) ? { value: ms } : { value: edge }) : { value: kind };
+        spanSay();
+      };
+      on(id, "change", el => { $(`${id}-box`).hidden = el.value !== "DATE"; store(); });
+      on(`${id}-d`, "change", store);
+    }
+    on("xbSetTlBy", "change", el => {
+      const count = el.value === "COUNT";
+      $("xbTlCountBox").hidden = !count; $("xbTlLengthBox").hidden = count;
+      if (count) { ts().stepLength = null; ts().dividedCount = Math.min(1000, Math.max(1, Math.round(Number($("xbSetTlCount").value) || 10))); }
+      else { ts().dividedCount = null; ts().stepLength = { val: Math.max(1, Number($("xbSetTlStep").value) || 1), unit: $("xbSetTlUnit").value }; }
+    });
+    on("xbSetTlCount", "change", el => {
+      const n = Math.min(1000, Math.max(1, Math.round(Number(el.value) || 10)));
+      el.value = n;
+      ts().dividedCount = n; ts().stepLength = null;
+    });
+    spanSay();
     on("xbSetTlUnit", "change", el => { ts().stepLength = { val: Math.max(1, Number($("xbSetTlStep").value) || 1), unit: el.value }; ts().accuracy = el.value; });
     on("xbSetTlShow", "change", el => { ts().timeDisplayStrategy = el.value; });
     on("xbSetTlSpeed", "change", el => { ts().speed = el.value; });

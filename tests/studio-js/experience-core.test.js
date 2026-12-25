@@ -2483,6 +2483,63 @@ test("a List's row as its Text widgets write it (§5.35 step 79)", () => {
   assert.equal(X.listRowTemplate({ layouts: { e: { content: {} } }, widgets: {} }, { layouts: { DEFAULT: { LARGE: "e" } } }), null);
 });
 
+test("a List's card with its pictures and buttons, in bands (§5.35 step 104)", () => {
+  const fld = f => ({ type: "FIELD", exp: `{${f}}`, dataSourceId: "ds-1", jimuFieldName: f, isFromRepeatedDataSourceContext: true });
+  const exp = (parts, name) => `<exp data-dsid="ds-1" data-expression="${encodeURIComponent(JSON.stringify({ name, parts }))}">x</exp>`;
+  const model = {
+    pages: { p1: { id: "p1" }, p2: { id: "p2", type: "LINK", linkUrl: "https://example.org/x", openTarget: "_blank" } }, pageTree: [{ id: "p1", under: [] }], home: "p1",
+    dialogs: { d1: {} }, views: {}, sections: {},
+    layouts: { card: { type: "FIXED", content: {
+      img: { type: "WIDGET", widgetId: "img", bbox: { left: "0%", top: "0%", width: "30%", height: "100px" } },
+      txt: { type: "WIDGET", widgetId: "txt", bbox: { left: "34%", top: "9%", width: "200px", height: "16%" } },
+      b1: { type: "WIDGET", widgetId: "b1", bbox: { left: "34%", top: "80%", width: "60px", height: "24px" } },
+      b2: { type: "WIDGET", widgetId: "b2", bbox: { left: "60%", top: "80%", width: "60px", height: "24px" } },
+      sym: { type: "WIDGET", widgetId: "sym", bbox: { left: "90%", top: "80%", width: "20px", height: "20px" } } } } },
+    widgets: {
+      img: { uri: "widgets/common/image/", config: { functionConfig: { imgSourceType: "BYDYNAMICURL", dynamicUrlType: null, srcExpression: { name: "{URL}", parts: [fld("URL")] },
+        altTextExpression: { name: "{Name}", parts: [fld("Name")] }, imageParam: { cropParam: { cropShape: "circle" } }, linkParam: { linkType: "DIALOG", value: "d1" } } } },
+      txt: { uri: "widgets/common/text/", config: { text: `<p>${exp([fld("Name")], "{Name}")}</p>` } },
+      b1: { uri: "widgets/common/button/", config: { functionConfig: { textExpression: { name: "Go", parts: [{ type: "STRING", exp: "\"Go\"" }] },
+        linkParam: { linkType: "WEB_ADDRESS", openType: "_blank", expression: { name: "{Site}", parts: [fld("Site")] } } },
+        styleConfig: { customStyle: { regular: { background: { color: "#012a84" }, text: { color: "#ffffff", bold: true, size: "18px" }, border: { type: "solid", color: "#000000", width: "2px" }, borderRadius: { number: [5, 5, 5, 5] } } } } } },
+      b2: { uri: "widgets/common/button/", label: "More", config: { functionConfig: { text: "", linkParam: { linkType: "PAGE", value: "p2" } } } },
+      sym: { uri: "widgets/common/image/", config: { functionConfig: { imgSourceType: "BYDYNAMICURL", dynamicUrlType: "SYMBOL", symbolScale: 0.6 } } } } };
+  const list = { layouts: { DEFAULT: { LARGE: "card" } }, config: { cardConfigs: { DEFAULT: { cardSize: { LARGE: { width: 400, height: 200 } } } } } };
+  const got = X.listRowTemplate(model, list);
+  assert.equal(got.text, "<div><p>{Name}</p></div>", "the text-only template is still written");
+  const L = got.layout;
+  assert.deepEqual(L.card, { width: 400, height: 200 });
+  assert.equal(L.bands.length, 2, "the picture and the text share a band; the buttons below them make a second");
+  assert.deepEqual(L.bands[0].map(x => x.kind), ["image", "text"]);
+  assert.deepEqual(L.bands[1].map(x => x.kind), ["button", "button", "image"]);
+  const [pic, txt] = L.bands[0];
+  assert.deepEqual(pic.src, { type: "url", template: "{URL}" });
+  assert.equal(pic.alt, "{Name}");
+  assert.equal(pic.round, true);
+  assert.deepEqual(pic.link, { dialog: "d1" });
+  assert.equal(pic.width, 30);
+  assert.equal(pic.height, 100);
+  assert.equal(txt.width, 50, "200 px of a 400 px card");
+  assert.equal(txt.gap, 4, "from the picture's right edge at 30% to the text at 34%");
+  const [b1, b2, sym] = L.bands[1];
+  assert.equal(b1.text, "Go");
+  assert.deepEqual(b1.link, { href: "{Site}", target: "_blank" });
+  assert.deepEqual(b1.look, { background: "#012a84", color: "#ffffff", bold: true, size: 18, border: { color: "#000000", width: 2, type: "solid" }, radius: 5 });
+  assert.equal(b2.text, "More", "a button with no text is named by its label");
+  assert.deepEqual(b2.link, { href: "https://example.org/x", target: "_blank" });
+  assert.deepEqual(sym.src, { type: "symbol", scale: 0.6 });
+  assert.deepEqual(X.rowImageSource({ imgSourceType: "BYDYNAMICURL", dynamicUrlType: "ATTACHMENT" }, () => ""), { type: "attachment" });
+  assert.deepEqual(X.rowImageSource({ imgSourceType: "", imageParam: { url: "${appResourceUrl}/images/a.png" } }, () => ""), { type: "static", url: "${appResourceUrl}/images/a.png" });
+  assert.equal(X.rowImageSource({ imgSourceType: "BYDYNAMICURL", srcExpression: null }, () => ""), null);
+  assert.equal(X.rowLink(model, { linkType: "PAGE", value: "p1" }, () => "").href, "#page=p1");
+  assert.equal(X.rowLink(model, { linkType: "DIALOG", value: "nope" }, () => ""), null);
+  assert.equal(X.rowLink(model, { linkType: "BLOCK", value: "x" }, () => ""), null);
+  const pct = X.listRowTemplate(model, { ...list, config: { cardConfigs: { DEFAULT: { cardSize: { LARGE: { width: "25%", height: "300px" } } } } } });
+  assert.deepEqual(pct.layout.card, { width: 360, height: 300 }, "a card sized in percent is read as 360 wide (INFERRED (jjjjjjjj))");
+  assert.equal(X.listRowTemplate({ layouts: { e: { content: { a: { type: "WIDGET", widgetId: "t", bbox: {} } } } }, widgets: { t: { uri: "widgets/common/text/", config: { text: "<p>x</p>" } } } },
+    { layouts: { DEFAULT: { LARGE: "e" } } }).layout, undefined, "a card of texts alone keeps the text template");
+});
+
 test("an Arcade part is its script's answer where the page runs one, in a Text and in a List's row (step 79)", () => {
   const parts = [{ type: "ARCADE", exp: "return $feature.a + 1;" }];
   assert.equal(X.expressionValue(parts, { a: 1 }, {}), null);

@@ -2831,8 +2831,21 @@
     if (intl) {
       try { return v.toLocaleString(locale, { ...options, style: "unit", unit: intl, unitDisplay: "short" }); } catch (e) { /* an old engine: the symbol */ }
     }
+    // A metric square unit in the language's own letters, as 2 كم² in Arabic: Intl names no square unit, so the
+    // length's narrow symbol is squared inside the short form's own order (ux round 91, left).
+    const squared = SQUARE_UNITS[u];
+    if (squared) {
+      try {
+        const own = new Intl.NumberFormat(locale, { style: "unit", unit: squared, unitDisplay: "narrow" }).formatToParts(1).find((p) => p.type === "unit");
+        if (own && own.value && own.value.length <= 4) {
+          return new Intl.NumberFormat(locale, { ...options, style: "unit", unit: squared, unitDisplay: "short" }).formatToParts(v)
+            .map((p) => (p.type === "unit" ? `${own.value}²` : p.value)).join("");
+        }
+      } catch (e) { /* an old engine: the symbol */ }
+    }
     return `${v.toLocaleString(locale, options)} ${symbol}`;
   }
+  const SQUARE_UNITS = { "square-meters": "meter", "square-kilometers": "kilometer" };
   const INTL_UNITS = { meters: "meter", kilometers: "kilometer", feet: "foot", yards: "yard", miles: "mile", hectares: "hectare", acres: "acre" };
 
   /** A file name from a widget's name: letters, digits, spaces, dashes and underscores, never empty. */
