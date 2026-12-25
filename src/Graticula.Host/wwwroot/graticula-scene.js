@@ -459,6 +459,14 @@
           this.type = ({ "3DObject": "scene", Point: "scene", IntegratedMesh: "integrated-mesh", PointCloud: "point-cloud", Building: "building-scene" })[doc.layerType] || "scene";
           if (doc.layerType === "Point") this.geometryType = "point";
         }
+        // A scene layer's item, and the feature layer it was made from, as the SDK finds them: the item from the service's
+        // serviceItemId, the feature layer from the item's Service2Service relationship, asked in reverse. Not awaited:
+        // a scene layer draws whether or not its origin is known, and an editor that needs it watches for it.
+        if (this.type === "scene" && !this.associatedLayer) {
+          const itemId = doc.serviceItemId || (this.portalItem && this.portalItem.id);
+          if (itemId && !this.portalItem) this.portalItem = { id: itemId };
+          if (itemId) this._findAssociated(itemId).catch(() => {});
+        }
         // An elevation service's surface is its name; an image service says it is one.
         if (this.type === "elevation" && !doc.name && doc.serviceDescription) this.title = this.title || doc.serviceDescription;
         this.loaded = true;
@@ -471,9 +479,43 @@
     // ---- queries, for a feature layer (a service's, or a CSV or GeoJSON file's) -----------------------------------
 
     /** The address queries go to: the layer's own, with its id. */
+    async _findAssociated(itemId) {
+      const origin = new URL(String(this.url), location.href).origin;
+      const response = await fetchFor(`${origin}/sharing/rest/content/items/${encodeURIComponent(itemId)}/relatedItems?relationshipType=Service2Service&direction=reverse&f=json`);
+      const answer = await response.json();
+      const item = (answer.relatedItems || []).find(i => i.type === "Feature Service" && i.url);
+      if (!item) return;
+      const url = String(item.url).replace(/\/+$/, "");
+      const layer = new Layer({ type: "feature", url: /\/FeatureServer$/i.test(url) ? `${url}/0` : url });
+      await layer.load();
+      this.associatedLayer = layer;
+    }
+
     get queryUrl() {
       const url = String(this.url || "").replace(/\/+$/, "");
       return /\/FeatureServer$/i.test(url) ? `${url}/0` : url;
+    }
+
+    /**
+     * Edits the layer's features, as the SDK's FeatureLayer.applyEdits does: `addFeatures`, `updateFeatures` and
+     * `deleteFeatures` of `{ geometry, attributes }` in ArcGIS JSON (deletes may be object ids), answered with
+     * `addFeatureResults`, `updateFeatureResults` and `deleteFeatureResults`. A refused edit rejects with the layer's reason.
+     */
+    async applyEdits({ addFeatures = [], updateFeatures = [], deleteFeatures = [] } = {}) {
+      const plain = f => ({ geometry: f.geometry || undefined, attributes: f.attributes || {} });
+      const body = { f: "json" };
+      if (addFeatures.length) body.adds = JSON.stringify(addFeatures.map(plain));
+      if (updateFeatures.length) body.updates = JSON.stringify(updateFeatures.map(plain));
+      if (deleteFeatures.length) body.deletes = JSON.stringify(deleteFeatures.map(d => (typeof d === "object" ? d.attributes[this.objectIdField] : d)));
+      const response = await fetchFor(`${this.queryUrl}/applyEdits`, { method: "POST", body: new URLSearchParams(body), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      const answer = await response.json().catch(() => ({}));
+      if (!response.ok || answer.error) throw new Error((answer.error && answer.error.message) || `the layer answered ${response.status}`);
+      const out = { addFeatureResults: answer.addResults || [], updateFeatureResults: answer.updateResults || [], deleteFeatureResults: answer.deleteResults || [] };
+      const refused = [...out.addFeatureResults, ...out.updateFeatureResults, ...out.deleteFeatureResults].find(r => r && r.success === false);
+      if (refused) throw new Error((refused.error && refused.error.description) || "the layer refused the edit");
+      // As the SDK's layer does: whoever draws or lists the layer hears that its features changed.
+      this.emit("edits", { layer: this, addedFeatures: out.addFeatureResults, updatedFeatures: out.updateFeatureResults, deletedFeatures: out.deleteFeatureResults });
+      return out;
     }
 
     _where(where) {
@@ -1330,7 +1372,7 @@
         if (!this._views.has(layer)) return view;
         await this._drawParts(view);
         view.watch = layer.watch(["visible", "opacity"], () => this._applyShow(layer));
-        view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible", "timeExtent"], () => this._redraw(layer));
+        view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible", "timeExtent", "event:edits"], () => this._redraw(layer));
         this._applyShow(layer);
         this.engine.scene.requestRender();
         return view;
@@ -1592,6 +1634,21 @@
       const r = this.engine && this.engine.camera.computeViewRectangle();
       if (!r) return null;
       return extent({ xmin: C.Math.toDegrees(r.west), ymin: C.Math.toDegrees(r.south), xmax: C.Math.toDegrees(r.east), ymax: C.Math.toDegrees(r.north), spatialReference: { wkid: 4326 } });
+    }
+
+    /**
+     * The point the view looks at, in degrees: what is drawn at the centre of the canvas, or the ground there, or — when
+     * the centre shows sky — the ground under the camera. As the SDK's `view.center`, `{ longitude, latitude, z, x, y }`.
+     */
+    get center() {
+      const w = this.engine;
+      if (!w) return null;
+      const canvas = w.scene.canvas;
+      const at = this.toMap({ x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 });
+      if (at) { delete at.cartesian; return at; }
+      const c = C.Cartographic.fromCartesian(w.camera.positionWC);
+      const lon = C.Math.toDegrees(c.longitude), lat = C.Math.toDegrees(c.latitude);
+      return { longitude: lon, latitude: lat, z: 0, x: lon, y: lat, spatialReference: { wkid: 4326 } };
     }
 
     /** The scale at the centre of the view, roughly: the camera's height as ArcGIS's scale would read it. */

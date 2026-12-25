@@ -86,21 +86,6 @@ internal sealed record HostSettings(
     bool RequestLog,
     int JpegQuality,
 
-    // <b>Where the map SDK is fetched from, and the security policy follows it —
-    // [ADR-034](../../docs/adr/ADR-034-server-and-studio.md) §5e, condition 3.</b> The console
-    // draws maps with Esri's Maps SDK, which is a third-party origin in this server's
-    // Content-Security-Policy. Until this setting existed the address was a literal in three
-    // places — the policy, `console.js` and `map.html` — so an operator pointing the SDK at
-    // their own host would have been refused by a policy still naming Esri's, and the page
-    // would render with a dead map and no error the server can see. That is
-    // [D-44](../../docs/architecture-debt.md) exactly, and §5e's word for it is *trap*.
-    //
-    // <b>The pages read it from the server rather than carrying a copy.</b> `surface.js` is
-    // generated from this value under both mounts, so there is one place the address lives and
-    // the policy is derived from the same one. A page with a literal fallback would be a fourth
-    // copy that the policy does not know about.
-    string MapSdkUrl,
-
     // <b>Which peers may speak for somebody else, [D-12](../../docs/architecture-debt.md).</b>
     // Empty by default, and with it empty this server behaves exactly as it did: the socket
     // address is the caller, for every request. A deployment behind a reverse proxy names the
@@ -346,29 +331,6 @@ internal sealed record HostSettings(
     /// <summary>How long the reader may take to write one layer of a feature export.</summary>
     public TimeSpan FeatureExportTimeout => TimeSpan.FromMinutes(FeatureExportTimeoutMinutes);
 
-    /// <summary>
-    /// Where the map SDK comes from unless a deployment says otherwise.
-    /// </summary>
-    /// <remarks>
-    /// <b>Pinned, and the version is part of the value.</b> ADR-020 §4 chose Esri's CDN; a floating
-    /// `latest` would change the console's behaviour without a commit. An air-gapped deployment (Q-15)
-    /// points this at its own copy, which is the case the setting exists for.
-    /// <b>4.34 since 2026-11-07</b> (ADR-273, by owner decision ADR-272 §5.2), raised from 4.29 with the
-    /// 85 console tests that load the SDK run against it. <b>5.2 since 2026-11-07</b> (ADR-281, by owner
-    /// decision): 5.x has no <c>init.js</c>, and the pages load its <c>core.js</c> as a module, which still
-    /// answers <c>require</c>. An address ending in a 4.x version is loaded the classic way, so a
-    /// deployment that pins 4.34 keeps working.
-    /// </remarks>
-    public const string DefaultMapSdkUrl = "https://js.arcgis.com/5.2/";
-
-    /// <summary>
-    /// The origin of <see cref="MapSdkUrl"/>, which is what a policy names.
-    /// </summary>
-    /// <remarks>
-    /// A Content-Security-Policy source is an origin — scheme, host and port — not a path. The
-    /// value validated at startup is an absolute URL, so this cannot throw here.
-    /// </remarks>
-    public string MapSdkOrigin => new Uri(MapSdkUrl).GetLeftPart(UriPartial.Authority);
 
     /// <summary>Reads and validates settings.</summary>
     /// <exception cref="InvalidOperationException">A setting is missing or unusable.</exception>
@@ -437,29 +399,9 @@ internal sealed record HostSettings(
         string? passwordFile = keys.Text("CommonPasswordFile");
         IReadOnlySet<string> common = Graticula.Host.CommonPasswords.Load(passwordFile);
 
-        // <b>Validated here so a bad value is a sentence rather than a broken map.</b> The
-        // Content-Security-Policy is built from this, and a policy naming something that is not
-        // an origin is a policy the browser discards — which fails open in the direction that
-        // matters. Refusing at startup is [D-171](../../docs/architecture-debt.md)'s rule: a
-        // misconfigured server says which key and stops, rather than starting and misbehaving.
-        string mapSdk = keys.Text("MapSdkUrl") ?? DefaultMapSdkUrl;
-
-        if (!Uri.TryCreate(mapSdk, UriKind.Absolute, out Uri? sdkUri)
-            || (sdkUri.Scheme != Uri.UriSchemeHttps && sdkUri.Scheme != Uri.UriSchemeHttp))
-        {
-            throw new InvalidOperationException(
-                $"Graticula:MapSdkUrl is '{mapSdk}', which is not an absolute http or https URL. "
-                + "It is where the console fetches the ArcGIS Maps SDK from, and its origin goes "
-                + $"into this server's Content-Security-Policy. The default is {DefaultMapSdkUrl}.");
-        }
-
-        if (!mapSdk.EndsWith('/'))
-        {
-            throw new InvalidOperationException(
-                $"Graticula:MapSdkUrl is '{mapSdk}' and must end with '/'. The console appends "
-                + "paths to it — `esri/themes/light/main.css` — so a value without the slash "
-                + "resolves one directory too high and the map loads nothing.");
-        }
+        // <b>`Graticula:MapSdkUrl` is no longer read — ADR-366 §5.5.</b> No page loads the ArcGIS Maps SDK, so the
+        // address has nothing to point at and no policy names its origin. A deployment that still sets it starts as
+        // before: a key nobody reads is ignored, which is ADR-032 §5's promise kept without keeping a dead setting.
 
         // ADR-012 phase 1: one path every node of a site mounts. Unset, every directory below stays where it was.
         string? serverDirectories = keys.Text("ServerDirectories");
@@ -701,7 +643,6 @@ internal sealed record HostSettings(
             // over a flat fill is exactly what block transforms smear.
             Math.Clamp(keys.Value("JpegQuality", 85), 1, 100),
 
-            mapSdk,
 
             proxies,
             keys.Value("AcceptTokenInQueryString", true),

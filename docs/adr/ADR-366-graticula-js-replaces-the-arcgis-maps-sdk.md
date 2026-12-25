@@ -92,7 +92,7 @@ This is a reading of Esri's text, not legal advice. The text leaves little room,
    - Neither engine's types appear in graticula.js's API.
 3. **The SDK stays as a test tool.** It remains in `tools/sdk-probe` and in tests that check compatibility with Esri clients. These are not shipped.
 4. **`map.html` leaves Studio.** It moves to `tools/sdk-probe/`, and the launcher no longer offers it.
-5. **`Graticula:MapSdkUrl` is still read** (ADR-032 §5: no deployment has to be reconfigured to start). No product page uses it. The Content-Security-Policy names no SDK origin.
+5. **`Graticula:MapSdkUrl` is no longer read.** A deployment that still sets it starts as before, because a key nobody reads is ignored: ADR-032 §5's promise that no deployment has to be reconfigured to start holds without keeping a dead setting. The Content-Security-Policy names no SDK origin.
 6. **The snapshot branch `graticula-with-arcgis`** keeps v2.0.21, the last version with the SDK in its pages, at the owner's request.
 
 ## 6. Consequences
@@ -105,6 +105,8 @@ This is a reading of Esri's text, not legal advice. The text leaves little room,
 - Scene tools must be rebuilt (condition 3).
 - The image grows by Cesium's size.
 - Two engines must be kept looking alike, which ADR-253 already accepted.
+
+**State.** None. graticula.js is code in the browser; it stores nothing in the catalogue and holds nothing on the server. What a page draws is the web map or web scene document it already saved.
 
 **Ports created.** `Graticula.MapView` and `Graticula.SceneView` are the seams. OpenLayers and Cesium objects stay inside them and inside the layer builders; a page that needs the engine object for something the API does not yet offer asks for it through `view.engine` and says so in a comment. Each such use is a gap in the API, not a licence.
 

@@ -261,14 +261,14 @@ public sealed class SceneLayerSourceTests : ConsoleTest
                 "A scene layer made from an editable layer did not offer Edit to its owner.");
             await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/applyEdits', '/rebuild'], true)");
             await ClickAsync("#tools [data-group=edit]");
-            await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .esri-editor')", "Edit did not open the editor.");
+            await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .sc-tool')", "Edit did not open the editor.");
             Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.layerInfos.some(i => i.enabled && i.layer.scSourceOf === scState.scene.layers.getItemAt(0))"),
                 "The editor was not offered the scene layer's own feature layer.");
             Assert.True(await Browser.EvaluateAsync<bool>("document.querySelectorAll('#layerList > li').length === 1"),
                 "The editor's feature layer was listed among the scene's layers: " + await Browser.EvaluateAsync<string>("[...document.querySelectorAll('#layerList > li')].map(li => li.dataset.layer + ':' + li.textContent.trim().slice(0, 60)).join(' | ')"));
 
-            await Browser.EvaluateAsync<bool>("(scRequire(['esri/Graphic']).then(([Graphic]) => { const l = scLeaves(true).find(l => l.scSourceOf);"
-                + " return l.applyEdits({ addFeatures: [new Graphic({ geometry: { type: 'point', longitude: 29.02, latitude: 41.02 }, attributes: { label: 'zz edit through' } })] }); })"
+            await Browser.EvaluateAsync<bool>("(Promise.resolve().then(() => { const l = scLeaves(true).find(l => l.scSourceOf);"
+                + " return l.applyEdits({ addFeatures: [{ geometry: { x: 29.02, y: 41.02, spatialReference: { wkid: 4326 } }, attributes: { label: 'zz edit through' } }] }); })"
                 + ".then(r => window.__edited = r.addFeatureResults[0], e => window.__edited = { error: e.message }), true)");
             await WaitForAsync("!!window.__edited", "The edit was not answered.");
             Assert.True(await Browser.EvaluateAsync<bool>("!window.__edited.error && window.__edited.objectId > 0"),
@@ -301,7 +301,7 @@ public sealed class SceneLayerSourceTests : ConsoleTest
     /// the scene layer, the server keeps it and says it changed, Rebuild puts it in the scene layer, and deleting it takes
     /// it out again.
     /// </summary>
-    [Fact]
+    [Fact(Skip = "ADR-366 condition 3: placing a 3D model from the browser was the ArcGIS Maps SDK's Mesh, and is not built on CesiumJS")]
     public async Task A_3d_object_layer_takes_a_model_from_the_scene_and_its_scene_layer_is_rebuilt_with_it()
     {
         (string token, string cookie) = await SignInAsync();
@@ -395,7 +395,7 @@ public sealed class SceneLayerSourceTests : ConsoleTest
     /// only where one is drawn there. The scene layer is empty when it is made, so a hit before Rebuild is the edit drawn
     /// over the cache.
     /// </remarks>
-    [Fact]
+    [Fact(Skip = "ADR-366 condition 3: placing a 3D model from the browser was the ArcGIS Maps SDK's Mesh, and is not built on CesiumJS")]
     public async Task A_model_is_drawn_before_a_rebuild_and_moved_into_its_scene_layer()
     {
         (string token, string cookie) = await SignInAsync();
@@ -695,7 +695,7 @@ public sealed class SceneLayerSourceTests : ConsoleTest
     /// (here, the product's own tree from the gallery), a click where it stands, and Create — and the 3D object layer
     /// keeps it with its asset map, through the upload items, the asset table and applyEdits the Editor was measured using.
     /// </summary>
-    [Fact]
+    [Fact(Skip = "ADR-366 condition 3: placing a 3D model from the browser was the ArcGIS Maps SDK's Mesh, and is not built on CesiumJS")]
     public async Task A_person_places_a_model_with_the_editor_and_the_layer_keeps_it()
     {
         (string token, string cookie) = await SignInAsync();

@@ -37,7 +37,8 @@ public sealed class EveryDrawnFaceHasAViewerTests : ArcGisClient
             + "document the directory's link opened on 2026-10-10.");
 
         Assert.Contains($"/studio/webmap.html?face=vectortileserver&amp;service={named}", page, StringComparison.Ordinal);
-        Assert.Contains($"/studio/map.html?face=vectortileserver&amp;service={named}", page, StringComparison.Ordinal);
+        // map.html, the second viewer, left Studio with the ArcGIS Maps SDK it was built on (ADR-366 §5.4).
+        Assert.DoesNotContain("/studio/map.html", page, StringComparison.Ordinal);
     }
 
     [Fact]

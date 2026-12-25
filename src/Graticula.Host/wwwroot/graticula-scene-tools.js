@@ -923,14 +923,8 @@
       }
       return out;
     }
-    async applyEdits(layer, body) {
-      const form = new URLSearchParams({ f: "json", ...Object.fromEntries(Object.entries(body).map(([k, v]) => [k, JSON.stringify(v)])) });
-      const response = await S.fetchFor(`${layer.queryUrl}/applyEdits`, { method: "POST", body: form, headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-      const answer = await response.json().catch(() => ({}));
-      if (!response.ok || answer.error) throw new Error((answer.error && answer.error.message) || `the layer answered ${response.status}`);
-      const result = [...(answer.addResults || []), ...(answer.updateResults || []), ...(answer.deleteResults || [])][0];
-      if (result && result.success === false) throw new Error((result.error && result.error.description) || "the layer refused the edit");
-      return answer;
+    applyEdits(layer, body) {
+      return layer.applyEdits({ addFeatures: body.adds, updateFeatures: body.updates, deleteFeatures: body.deletes });
     }
     async save() {
       const { layer, adding, geometry, attributes } = this.editing;
@@ -938,7 +932,6 @@
       try {
         if (adding) await this.applyEdits(layer, { adds: [{ geometry, attributes: values }] });
         else await this.applyEdits(layer, { updates: [{ attributes: { ...values, [layer.objectIdField]: attributes[layer.objectIdField] } }] });
-        layer.emit("edits", { layer, kind: adding ? "add" : "update" });
         await this.view._redraw(layer);
         this.closeForm();
         this.say(adding ? "The feature was added." : "The feature was saved.");
@@ -948,7 +941,6 @@
       const { layer, attributes } = this.editing;
       try {
         await this.applyEdits(layer, { deletes: [attributes[layer.objectIdField]] });
-        layer.emit("edits", { layer, kind: "delete" });
         await this.view._redraw(layer);
         this.view.closePopup();
         this.closeForm();
@@ -1103,18 +1095,34 @@
       while (!(signal && signal.aborted)) {
         let pts;
         try { pts = await sketch(this.view, { kind: "line", max: 2, signal, source: ds }); } catch (e) { if (this.dimensions.length) return; throw e; }
-        const [a, b] = pts;
-        const d = C.Cartesian3.distance(a, b);
-        const white = C.Color.WHITE;
-        const made = [
-          ds.entities.add({ polyline: { positions: [a, b], width: 2, material: white, depthFailMaterial: new C.PolylineDashMaterialProperty({ color: white }) } }),
-          ds.entities.add({ position: a, point: { pixelSize: 6, color: white, disableDepthTestDistance: Number.POSITIVE_INFINITY } }),
-          ds.entities.add({ position: b, point: { pixelSize: 6, color: white, disableDepthTestDistance: Number.POSITIVE_INFINITY } }),
-          ds.entities.add(label(C, length(d), C.Cartesian3.midpoint(a, b, new C.Cartesian3()))),
-        ];
-        this.dimensions.push({ length: d, entities: made });
-        this.view.engine.scene.requestRender();
+        this._measure(pts[0], pts[1]);
       }
+    }
+    /**
+     * A dimension between two points given rather than clicked, as the SDK's `dimensions.add(new LengthDimension(…))`:
+     * `{ startPoint, endPoint }`, each `{ longitude, latitude, z }` or `{ x, y, z }` in degrees and metres.
+     */
+    add({ startPoint, endPoint }) {
+      const C = Cs();
+      const at = p => C.Cartesian3.fromDegrees(p.longitude ?? p.x, p.latitude ?? p.y, p.z || 0);
+      this.ensure();
+      return this._measure(at(startPoint), at(endPoint));
+    }
+    _measure(a, b) {
+      const C = Cs();
+      const ds = this.ensure();
+      const d = C.Cartesian3.distance(a, b);
+      const white = C.Color.WHITE;
+      const made = [
+        ds.entities.add({ polyline: { positions: [a, b], width: 2, material: white, depthFailMaterial: new C.PolylineDashMaterialProperty({ color: white }) } }),
+        ds.entities.add({ position: a, point: { pixelSize: 6, color: white, disableDepthTestDistance: Number.POSITIVE_INFINITY } }),
+        ds.entities.add({ position: b, point: { pixelSize: 6, color: white, disableDepthTestDistance: Number.POSITIVE_INFINITY } }),
+        ds.entities.add(label(C, length(d), C.Cartesian3.midpoint(a, b, new C.Cartesian3()))),
+      ];
+      const dimension = { length: d, entities: made };
+      this.dimensions.push(dimension);
+      this.view.engine.scene.requestRender();
+      return dimension;
     }
     clear() { this.dimensions = []; if (this.source) this.source.entities.removeAll(); this.view && this.view.engine.scene.requestRender(); }
   }
