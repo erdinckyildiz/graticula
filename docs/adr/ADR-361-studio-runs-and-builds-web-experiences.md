@@ -2773,7 +2773,7 @@ read in §4, and grows as each widget is built.
     reads that layer — tables, lists, charts and the map's own drawing of it — to the record found, until the field is
     emptied, and the Search says so. A Search with no map, which was a box naming it, now searches its layers alone and
     always filters, as it has nowhere else to show a result; an address search and the reader's location, which need
-    a map, are not offered there. *INFERRED (wwwwwww):* left unwritten, `enableFiltering` is off — a filter the author
+    a map, are not offered there. *INFERRED (wwwwwww), confirmed 2026-12-25:* left unwritten, `enableFiltering` is off — a filter the author
     did not ask for would hide records. The builder had no settings for a Search at all; it now offers the layers of
     the experience's web maps to search (each by its display field, or its first text field), the organization's
     address search, the hint, the counts of suggestions and results, recent searches, going to the first result, the
@@ -2798,15 +2798,15 @@ read in §4, and grows as each widget is built.
     and the four after it are them.
     - *A grid's parts.* A part the reader may expand to fill the grid for a while follows its own `expandable`, and
       the grid's where it has none; the grid's `padding` and `paddingColor` are drawn round the parts.
-      *INFERRED (cccccccc):* of the corpus's grids whose setting says false, every part says false too, so the part's
+      *INFERRED (cccccccc), confirmed 2026-12-25:* of the corpus's grids whose setting says false, every part says false too, so the part's
       value is what the builder wrote last and the grid's is the default for new parts.
     - *Feature Info.* `lastEditInfo` adds who edited the record last and when, where the layer tracks edits; a
       `custom` text style is drawn in `style`'s colour, size and background; `limitGraphics` with `maxGraphics` keeps
-      that many records. *INFERRED (dddddddd):* `styleType` is the text's style, not what is shown — from Portal's
+      that many records. *INFERRED (dddddddd), confirmed 2026-12-25:* `styleType` is the text's style, not what is shown — from Portal's
       guide: text follows the theme, *Custom* sets its size and colour.
     - *Print.* `modeType: COMPACT` draws the widget as one button and a short form, and `enablePreview` outlines on
       the map the area the print will take, in `previewBackgroundColor` and `previewOutLine`. The builder sets the
-      mode and the preview. *INFERRED (eeeeeeee):* a preview fill given at full strength is laid at a
+      mode and the preview. *INFERRED (eeeeeeee), confirmed 2026-12-25:* a preview fill given at full strength is laid at a
       quarter, as an opaque one would hide the map under it. Feature attribution stays out on purpose: this server's
       print service writes no attributes to attribute.
     - *KML* among a layer's data actions, written by the KML writer Add Data already reads with.
@@ -2826,8 +2826,8 @@ read in §4, and grows as each widget is built.
     - *A window's way in.* Of the corpus's 2,157 window effects, 420 name a direction, 578 are a float, a fly or a
       wipe, and 1,539 name a pace. A float and a fly come from the side named and a wipe opens from it; the pace
       stretches the time — gentle half as long again, slow twice, very slow three times — and a bounce overshoots a
-      little and settles. *INFERRED (ffffffff):* the sides are the screen's, not the language's. *INFERRED
-      (gggggggg):* those three multiples, as no source states the times. The builder offers the direction and the
+      little and settles. *INFERRED (ffffffff), confirmed 2026-12-25:* the sides are the screen's, not the language's. *INFERRED
+      (gggggggg), confirmed 2026-12-25:* those three multiples, as no source states the times. The builder offers the direction and the
       pace, and a window's background: a colour of its own, a picture, and how the picture fills the window.
     - *A projected system's bound.* Coordinates in a projected system now say "none" outside the system's own area,
       as they did for UTM, on a map and on a scene. The area is asked of this server: **`GET /rest/references/{wkid}`**
@@ -2881,12 +2881,12 @@ read in §4, and grows as each widget is built.
     statistics, a track its points and lines — and a widget reading the output reads those records as it reads a
     data expression's: filtered, ordered and summed in the page, drawn again when they change. Nothing is sent to a
     server for them. A Query whose spatial filter names a Search's output takes the result's shape, and says when
-    there is none yet. *INFERRED (iiiiiiii):* a profile's output is in metres and degrees whatever unit the widget
+    there is none yet. *INFERRED (iiiiiiii), confirmed 2026-12-25:* a profile's output is in metres and degrees whatever unit the widget
     shows, as its schema names the statistics and no unit.
     Counting the Search outputs showed a larger fault: 4,092 of the corpus's 8,535 Searches are `MapCentric`, their
     sources kept per map in `dataSourceConfigWithMapCentric`, and the runtime read only `datasourceConfig`, so each
     was drawn as the map's own search and every layer its author chose was ignored. They are read now, and the builder
-    lists them; the first change makes them the widget's own list. *INFERRED (hhhhhhhh):* the first map the Search
+    lists them; the first change makes them the widget's own list. *INFERRED (hhhhhhhh), confirmed 2026-12-25:* the first map the Search
     names is the one whose sources are used, as the page draws one Search for one map; a key naming none of its maps
     falls back to the first. Check `exb_out103_check.py`, en, tr and ar: a chart's rows counted, summed and listed by a
     Text widget and a table, a MapCentric Search suggesting from its map's layer and its chosen result read by a Text
@@ -2935,7 +2935,7 @@ read in §4, and grows as each widget is built.
     the page opens of itself — the splash, or `?dlg=` — opens without taking the focus, inert for the moment it opens,
     so a page embedded in another does not pull its host to it. `block_id` scrolls to the block named,
     `<layout>_<item>`, split where the page has both. `print_preview` shows the page as it prints, with a bar that
-    prints it or leaves the preview; *INFERRED (xxxxxxx):* Esri's page says only that it turns print preview mode on.
+    prints it or leaves the preview; *INFERRED (xxxxxxx), confirmed 2026-12-25:* Esri's page says only that it turns print preview mode on.
     **Decided, not built:** `data_id`, which Esri's page names as older, about to be deprecated, and gives no syntax
     for — `data_s` does its work; `org`, which sends a private app's reader to an organization's own sign-in, where
     this server has one organization and its sign-in is already that; `data_version`, as there is no versioned
@@ -3886,8 +3886,8 @@ is held at runtime on the server, and no migration.
 - ~~INFERRED (lllllll) (§5.35 step 77: a controller panel's Collapse and Expand are one button)~~ **Confirmed by the owner 2026-12-24, as written** (*"onayla"*), in answer to a list of all
   forty-five, each by letter and what it decides.
 - ~~INFERRED (uuuuuuu) and (vvvvvvv) (§5.35 step 85: the explorer's filter is a part of the name; Image Change Detection, Suitability Modeler and Image Display Order decided not built), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
-- INFERRED (wwwwwww) (§5.35 step 86: a Search's `enableFiltering`, left unwritten, is off), for the owner's confirmation.
-- INFERRED (xxxxxxx) (§5.35 step 87: `print_preview` shows the page as it prints, with a bar that prints it or leaves the preview), for the owner's confirmation.
+- ~~INFERRED (wwwwwww) (§5.35 step 86: a Search's `enableFiltering`, left unwritten, is off)~~ **Confirmed by the owner 2026-12-25, as written** (*"Onay"*), in answer to the v2.0.20 report that named them by letter and what they decide.
+- ~~INFERRED (xxxxxxx) (§5.35 step 87: `print_preview` shows the page as it prints, with a bar that prints it or leaves the preview)~~ **Confirmed by the owner 2026-12-25, as written** (*"Onay"*), in answer to the v2.0.20 report that named them by letter and what they decide.
 - ~~INFERRED (sssssss) and (ttttttt) (§5.35 step 84: icon toolboxes and palette fly controllers drawn as named buttons; the rotation and path speeds), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - ~~INFERRED (rrrrrrr) (§5.35 step 83: a map widget naming a web map and a web scene draws the first it names), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
 - ~~INFERRED (qqqqqqq) (§5.35 step 82: a Survey123 widget with no `embeds` gets both, an empty list neither), for the owner's confirmation.~~ **Confirmed by the owner 2026-12-24, all as written** (*"Evet onayla"*), in answer to the morning report listing each by letter.
@@ -3955,10 +3955,10 @@ is held at runtime on the server, and no migration.
   *(Drawn and edited since 2026-12-21, §5.35 step 4.)*
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.
-- INFERRED (cccccccc) to (iiiiiiii) (§5.35 steps 99 to 103: a grid part's own `expandable` wins over the grid's; Feature
+- ~~INFERRED (cccccccc) to (iiiiiiii) (§5.35 steps 99 to 103: a grid part's own `expandable` wins over the grid's; Feature
   Info's `styleType` is the text's style; a print preview's opaque fill laid at a quarter; a window's sides are the
   screen's; the pace's three multiples; a MapCentric Search uses its first map's sources; a profile's output in
-  metres and degrees), for the owner's confirmation.
+  metres and degrees)~~ **Confirmed by the owner 2026-12-25, as written** (*"Onay"*), in answer to the v2.0.20 report that named them by letter and what they decide.
 
 ## 9. Dependencies
 
