@@ -3095,6 +3095,28 @@ read in §4, and grows as each widget is built.
     reach outward only. Measured: `c4_builder_all.py` 57 of 57 in English, Turkish and Arabic; `minors_check.py`
     and `p95_check.py` pass in all three.
 
+    **ux round 96, 2026-12-25 — round 95's fixes, second look: rework.** Twenty-one of the twenty-two verified in
+    English, Turkish and Arabic, with forced colours and 390 pixels. The Major: the Elevation chart read its inks from
+    custom properties no stylesheet defined, so in the dark theme its ticks stood at 2.34:1 and the hole's label in a
+    white halo — the properties are now set for both themes (7.31:1 in the dark one), the position line takes the
+    same ink, and the chart is drawn again when the page's theme class changes, since an SVG attribute does not follow
+    a stylesheet. Minors, all fixed in this round: Near Me told an area of two points it had no size — it says what an
+    area lacks, as Edit and Elevation do; a double-click on an area of two places was refused by OpenLayers without a
+    word and counted a point twice — the count is of distinct places, and the refusal is said, in Near Me, Edit and,
+    because it carries the same counter, Draw; Edit on a touch screen still said click and the arrow keys — it says
+    tap and names this widget's buttons; two Turkish wordings for kept points became one; in Arabic the Near Me count
+    lost its space to the line's direction — it stands apart by a margin.
+
+    **ux round 97, 2026-12-25 — round 96's fixes: accept.** The dark chart measured 7.31:1 for its ticks, label and
+    position line after the theme class alone changed; the three-points sentence the same in Near Me, Edit and Draw in
+    the three languages; no regression of round 96's items. Its one minor, fixed: in forced colours the profile's key
+    stayed in the author's colour beside a line drawn in Highlight — the key is Highlight too. With it, two findings
+    of the 3D scene's review on the branch that replaces the map library, in this page's own stylesheet: on a phone a
+    page no taller than the screen, one map or scene, ended with the Edit link below the fold, where a drag panned the
+    map instead of scrolling — the page measures whether it fits the screen, and there the link floats and its
+    landmark takes no room, while a page that scrolls still ends with it (round 88); in Arabic the link covered the
+    end of the map's credit line — it stands 42 pixels up, and the status line above it.
+
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override
     it) and `layer_visibility` (data source → layer → shown, a layer named `<data source>-<layer>`) are applied once
