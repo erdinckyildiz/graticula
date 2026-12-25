@@ -461,7 +461,8 @@ public sealed class ImageryDisplayTests : ArcGisClient
             Assert.Equal((0, 1, 0), (cells[0].GetInt32(), cells[1].GetInt32(), cells[2].GetInt32()));
             Assert.Equal(0, block.GetProperty("data")[33].GetInt32());    // row 1, column 1: the south-east quarter, no model
 
-            Assert.Contains("scene=1", Encoding.UTF8.GetString((await SendAsync(root, token!, HttpMethod.Get, $"{service}?f=html")).Body),
+            // ADR-366: Scene Viewer, where the SDK page and its `scene=1` were.
+            Assert.Contains("/studio/scene.html?layer=", Encoding.UTF8.GetString((await SendAsync(root, token!, HttpMethod.Get, $"{service}?f=html")).Body),
                 StringComparison.Ordinal);
 
             // And back to imagery.
