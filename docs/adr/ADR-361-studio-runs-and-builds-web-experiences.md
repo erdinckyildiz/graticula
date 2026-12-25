@@ -2362,7 +2362,7 @@ read in §4, and grows as each widget is built.
     Text widgets is run too outside a List, for the first record of its view, as step 74's fields are. Each row's text
     takes its direction from its own words, so an English row stays in order on an Arabic page. **INFERRED
     (nnnnnnn):** an expression asking for statistics inside a List row shows its name, as a Text widget shows one
-    with no value; a List's template widgets that are not Text (images, buttons) are not drawn in its rows. Check
+    with no value; ~~a List's template widgets that are not Text (images, buttons) are not drawn in its rows~~ *(undone by step 104, by the owner's instruction of 2026-12-25)*. Check
     `exb_list79_check.py`, en, tr and ar.
 
     **Will not be done, and why (2026-12-24).** What is left of Experience Builder after step 79 falls in three parts:
@@ -2946,6 +2946,50 @@ read in §4, and grows as each widget is built.
     id* (A13): where the experience's data source names no title, the web map's own is read. *A widget added to a
     full page was put over the last one placed* (A14): it goes where it covers least, and the author is told the page
     had no free place. Measured in en, tr and ar (`r91_builder_check.py`).
+
+    **Step 104, built 2026-12-25 — a List's pictures and buttons.** By the owner's instruction that night (*"Hepsini
+    sırayla yap, eksik konu kalmasın"*), given in answer to a list of what was left that named this first, the half of
+    INFERRED (nnnnnnn) that left a List's template widgets other than Text undrawn is undone; its other half, a
+    statistics expression in a row showing its name, stands. Counted in the survey's 2,672 Lists
+    (`list_survey.py`): their templates hold 5,537 Text, 2,412 Image and 1,298 Button widgets and nothing else, and
+    1,236 of the Images and 390 of the Buttons read the row's record. A template that holds an Image or a Button is now
+    drawn as its card places it: the card's widgets in bands top to bottom, those whose boxes overlap in height side
+    by side, each with its share of the card's width (`cardConfigs.DEFAULT.cardSize.LARGE`) and the gap before it;
+    a picture keeps its height and keeps its room when a record has none, so the row's other widgets stand where the
+    card puts them. **INFERRED (jjjjjjjj):** a card sized in percent of the List (some 300 of the survey's) is read
+    as 360 by 120 pixels, the List's own default card, since its pixel width is the page's and not the item's.
+    - *Image:* `BYDYNAMICURL` reads the record. An address from an expression (`srcExpression`, with
+      `dynamicUrlType` null, 1,166, or `EXPRESSION`, 45) is drawn where it is this server's; another site's is a link
+      to it, *Picture on another site* with its host on a line of its own, because the page's policy loads no other
+      site's picture (§5.4's Image, the same rule). `ATTACHMENT` (358) is the record's first attached picture, the
+      rows' attachments asked for in one `queryAttachments` and each read with the page's token. `SYMBOL` (514) is
+      the symbol the record is drawn with, at `symbolScale`, named by its class's label where it has one.
+      **INFERRED (kkkkkkkk):** the symbol is the layer's own renderer's, not a web map's override of it, as the
+      dashboard runtime's other symbols are. Any other is the picture chosen in the builder, the item's resource.
+      Its alt text and tooltip are its expressions.
+    - *Button:* its text and tooltip from their expressions; a web address from the record where an expression gives
+      it (360 web addresses, 357 with an expression), a page or a view of the experience, or a window it opens
+      (`DIALOG`, 286), which opens from the row as from a page's own button and gives the focus back to it. A link
+      the record leaves empty draws nothing; a button its author gave no link is drawn dimmed. Its colours, edge,
+      corners and text are the author's (`styleConfig.customStyle.regular`), the text colour held to 4.5:1. `BLOCK`
+      (3) is drawn without a link.
+    - A press on a row's link or button does not choose the row. Check `exb_list104_check.py`, en, tr and ar, 26
+      checks.
+
+    **ux round 92, 2026-12-25 — step 104, one reviewer: rework, six major, seven minor; all fixed the same night.**
+    - *Major, fixed:* a card with links and buttons was still a listbox of options, which may hold nothing a reader
+      presses (axe *nested-interactive* on every row, and each row named by all its words twice) — such a List is
+      now a plain list, each row chosen by a button of its own named by the card's words, lying under the whole card
+      so that a press anywhere chooses it, its links and buttons above it, the arrow keys moving between rows as a
+      table's do; the focus ring of another site's link was cut off by the picture's box; that link's words were cut
+      off too, its host first — the box now grows with them and the host breaks only at its dots; a button whose
+      record gave it no address looked live and chose the row — it is not drawn; nothing marked where one record ends
+      — a line between rows and more room inside a card; a chosen row could not be seen in forced colours — an
+      outline now.
+    - *Minor, fixed:* a picture named by the row's own word is not named again, and an attachment's file name is no
+      name; a link that opens a new tab says so; the symbol is no longer cut at a phone's width, and is named by its
+      class; a filled button no longer shows the default blue rim; the author's text colour is checked; the chosen
+      row's mark is on the start side in Arabic.
 
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override
@@ -3860,6 +3904,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
+- INFERRED (jjjjjjjj) and (kkkkkkkk) (§5.35 step 104: a List card sized in percent is read as 360 by 120 pixels; a row's symbol is the layer's own renderer's), for the owner's confirmation.
 - ~~INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation.~~ All confirmed 2026-12-18 (below). (rr)–(yy) are §5.34's: a mapping fills a new
   response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
   server or not shared with you" (tt); a new widget's defaults — since UX review 48 with `offline` hidden too — and

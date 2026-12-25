@@ -319,6 +319,40 @@ span.dbBaseThumb::before { content: ""; width: 20px; height: 16px; background: v
 .dbList li.row[role="option"] { cursor: pointer; }
 .dbList .row p { margin: 2px 0; }
 .dbList .row[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+/* Each record's edge: a chosen row's own border rule would otherwise remove the divider (ux round 92, finding 5). */
+.dbList li.row + li.row { border-top: 1px solid var(--rule); }
+[dir="rtl"] .dbList .row[aria-selected="true"], [dir="rtl"] .dbCards li.row:has(.xbRowPick[aria-pressed="true"]) { box-shadow: inset -3px 0 0 var(--accent); }
+@media (forced-colors: active) { .dbList .row[aria-selected="true"], .dbCards li.row:has(.xbRowPick[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; } }
+/* An experience List's card (ADR-361 §5.35 step 104): bands of its widgets, side by side within a band. */
+.xbRowCard { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.xbRowBand { display: flex; align-items: flex-start; gap: 0; min-width: 0; }
+.xbRowText, .xbRowPic, .xbRowAct { min-width: 0; }
+.xbRowText { overflow-wrap: anywhere; }
+.xbRowPic { display: flex; align-items: center; justify-content: center; }
+.xbRowPic:has(> img, > .xbRowLink > img) { overflow: hidden; }
+.xbRowPic img { display: block; width: 100%; height: 100%; }
+.xbRowPic .xbRowLink { display: block; width: 100%; height: 100%; }
+/* Another site's picture is a link whose words must all show: from the top, as tall as it needs (ux round 92, 3). */
+.xbRowPicOff { align-items: flex-start; justify-content: flex-start; overflow: visible; }
+.xbRowOff { font-size: 12px; }
+.xbRowOff .xbRowHost { display: block; overflow-wrap: normal; }
+.xbRowSym { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; max-height: 100%; }
+.xbRowSym .esw { width: min(var(--xb-sym, 20px), 100%); height: auto; aspect-ratio: 1; }
+.xbRowBtn { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 2px 10px; border: 1px solid var(--accent);
+            border-radius: 4px; background: var(--surface); color: var(--accent); text-decoration: none; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.xbRowBtn.off { opacity: .5; cursor: default; pointer-events: none; }
+.xbRowBtn:focus-visible, .xbRowOff:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.xbRowLink:focus-visible, .xbRowPicOff .xbRowOff:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse), (max-width: 599px) { .xbRowBtn:not(.off) { min-height: 44px !important; min-width: 44px; } }
+@media (forced-colors: active) { .xbRowBtn { border: 1px solid ButtonText; } .xbRowBtn.off { border-color: GrayText; color: GrayText; } }
+/* A card that is chosen by a button of its own (ux round 92, 1): the button lies under the whole card, so a press
+   anywhere chooses the row; its links and buttons lie above it. */
+.dbCards .xbRowPick { position: static; border: 0; background: none; padding: 0; margin: 0; min-height: 0; }
+.dbCards .xbRowPick::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.dbCards .xbRowPick:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.dbCards .xbRowCard a, .dbCards .xbRowCard button:not(.xbRowPick), .dbCards .xbRowCard .xbRowOff { position: relative; z-index: 1; }
+.dbCards li.row:has(.xbRowPick[aria-pressed="true"]) { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.dbList .row:has(> .xbRowCard) { padding-block: 10px; }
 
 .dbTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .dbTable th, .dbTable td { text-align: start; padding: 5px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }

@@ -5615,6 +5615,7 @@
 "Picture not available:": "चित्र उपलब्ध नहीं:",
 "Picture of the first layer of {0}; the map's own is taken when it is saved in the Map Viewer": "{0} की पहली लेयर का चित्र; मानचित्र का अपना चित्र Map Viewer में सहेजने पर लिया जाता है",
 "Picture of {0}, taken when it was last saved": "{0} का चित्र, जो पिछली बार सहेजते समय लिया गया",
+"Picture on another site": "किसी अन्य साइट पर चित्र",
 "Pie": "पाई",
 "Pie chart": "पाई चार्ट",
 "Pinterest": "Pinterest",

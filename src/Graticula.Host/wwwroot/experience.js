@@ -14938,6 +14938,12 @@
    * when it says so; one anchored to what opened it is drawn beside it and is not modal. Escape and × close it, and the
    * focus goes back to what opened it.
    */
+  // A List row's button that opens a window (step 104): the row is drawn by the dashboard runtime, which asks for it.
+  window.addEventListener("graticula-open-dialog", e => {
+    const d = e.detail || {};
+    if (state.model && state.model.dialogs && state.model.dialogs[d.id]) openDialog(d.id, d.opener || null);
+  });
+
   function openDialog(id, opener = null, quiet = false) {
     const d = state.model.dialogs[id];
     if (!d) return;
@@ -15670,6 +15676,11 @@
       }
     }
     state.dash = X.toDashboard(m, state.url.filters);
+    // A List card's pictures chosen in the builder are the item's resources (step 104).
+    for (const dw of (state.dash.raw && state.dash.raw.desktopView && state.dash.raw.desktopView.widgets) || []) {
+      if (dw.type !== "listWidget" || !dw.rowLayout) continue;
+      for (const band of dw.rowLayout.bands) for (const x of band) if (x.kind === "image" && x.src && x.src.type === "static") x.src.url = X.resourceUrl(x.src.url, state.item && state.item.id);
+    }
     Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad, own) => {
       if (bad) { say(text, true); return; }
       if (!own) return;

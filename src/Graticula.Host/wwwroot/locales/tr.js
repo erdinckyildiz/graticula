@@ -5615,6 +5615,7 @@
 "Picture not available:": "Resim kullanılamıyor:",
 "Picture of the first layer of {0}; the map's own is taken when it is saved in the Map Viewer": "{0} haritasının ilk katmanının resmi; haritanın kendi resmi Map Viewer'da kaydedilince çekilir",
 "Picture of {0}, taken when it was last saved": "{0} haritasının son kaydedildiğinde çekilen resmi",
+"Picture on another site": "Başka bir sitedeki resim",
 "Pie": "Pasta",
 "Pie chart": "Pasta grafik",
 "Pinterest": "Pinterest",
