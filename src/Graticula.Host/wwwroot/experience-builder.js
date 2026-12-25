@@ -478,6 +478,7 @@
     }
     // A grid, a flow row, an accordion, a row and a column place it as Experience Builder does (X.placeIn); a FIXED
     // layout where it was dropped, or in the first free spot.
+    let crowded = false;
     if (layout.type && layout.type !== "FIXED") X.placeIn(layout, { type: "WIDGET", widgetId: id });
     else {
       layout.content = isObject(layout.content) ? layout.content : {};
@@ -485,12 +486,13 @@
       const key = X.nextKey(layout);
       const el = { type: "WIDGET", widgetId: id };
       const spot = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
+      crowded = !!spot.overlaps;
       X.placeAt(el, { l: clamp(spot.l, 0, 100 - offer.w), t: clamp(spot.t, 0, 100 - offer.h), w: offer.w, h: offer.h });
       layout.content[key] = el;
       layout.order.push(key);
     }
     chosen = id;
-    changed(`“${w.label}” added. Not saved yet.`);
+    changed(crowded ? `“${w.label}” added over other widgets, as the page has no free place. Move it or make room. Not saved yet.` : `“${w.label}” added. Not saved yet.`);
     drawSettings();
     focusShield(id);
   }
@@ -1670,7 +1672,8 @@
     const pic = String(im.url || im.originalUrl || "").trim();
     const fits = [["fill", t("Covers the window")], ["fit", t("Fits inside the window")], ["center", t("At its own size, in the middle")], ["tile", t("Repeated across the window")], ["stretch", t("Stretched to the window")]];
     return `<fieldset class="xbWhen"><legend>${h(t("Background"))}</legend>`
-      + `<label class="xbCheck"><input id="xbTgWinBgOwn" type="checkbox"${own ? " checked" : ""}> ${h(t("A colour of its own"))}</label>`
+      + `<label class="xbCheck"><input id="xbTgWinBgOwn" type="checkbox"${own ? " checked" : ""} aria-describedby="xbTgWinBgOwn-hint"> ${h(t("A colour of its own"))}</label>`
+      + `<p class="xbHint" id="xbTgWinBgOwn-hint">${h(t("It starts white; choose the colour under it."))}</p>`
       + `<div id="xbTgWinBgBox"${own ? "" : " hidden"}>` + field("xbTgWinBg", "Background colour", `<input id="xbTgWinBg" type="color" value="${h(own || "#ffffff")}">`) + `</div>`
       + picField("xbTgWinPic", "Background picture address", pic, () => field("xbTgWinFit", "How the picture fits", `<select id="xbTgWinFit">${options(fits, fits.some(([v]) => v === bg.fillType) ? bg.fillType : "fill")}</select>`))
       + `</fieldset>`;
@@ -2226,6 +2229,8 @@
         if (!b.fillType) b.fillType = "fill";
         requestAnimationFrame(() => { drawSettings(); $("xbTgWinPic")?.focus(); });
       });
+      // Setting the picture is said, as the colour is (ux round 91, A12).
+      said("xbTgWinPic", el => el.value.trim() ? "The window's picture was set. Not saved yet." : "The window's picture was taken away. Not saved yet.");
       on("xbTgWinFit", el => { winBg().fillType = el.value; });
       $("xbTgFx")?.addEventListener("change", e => {
         snapshot();
@@ -3067,9 +3072,9 @@
           // The stops it opens with (`routeConfig.presetStart`, `presetEnd`).
           + `<fieldset class="xbWhen" aria-describedby="xbSetDirPreset-hint"><legend>${h(t("Stops it opens with"))}</legend>`
           + field("xbSetDirStart", "Start, as latitude and longitude", `<input id="xbSetDirStart" type="text" dir="ltr" autocomplete="off" spellcheck="false" value="${h(at(o.start))}">`)
-          + field("xbSetDirStartName", "Its name", `<input id="xbSetDirStartName" type="text" value="${h(o.start ? o.start.name : "")}" translate="no">`)
+          + field("xbSetDirStartName", "The start's name", `<input id="xbSetDirStartName" type="text" value="${h(o.start ? o.start.name : "")}" translate="no">`)
           + field("xbSetDirEnd", "End, as latitude and longitude", `<input id="xbSetDirEnd" type="text" dir="ltr" autocomplete="off" spellcheck="false" value="${h(at(o.end))}">`)
-          + field("xbSetDirEndName", "Its name", `<input id="xbSetDirEndName" type="text" value="${h(o.end ? o.end.name : "")}" translate="no">`)
+          + field("xbSetDirEndName", "The end's name", `<input id="xbSetDirEndName" type="text" value="${h(o.end ? o.end.name : "")}" translate="no">`)
           + `<p class="xbHint" id="xbSetDirPreset-hint">${h(t("For example 41.0082, 28.9784. Left empty, the reader gives the stop."))}</p></fieldset>`
           + `<p class="xbHint">${h(t("Readers type a coordinate or the name of something on the map, or choose the place on the map. Nothing is saved."))}</p>`;
       }
@@ -3118,7 +3123,8 @@
               `<label class="xbCheck"><input type="checkbox" data-print-format="${f}"${o.formats.includes(f) ? " checked" : ""}> ${h(t(names[f] || f))}</label>`).join("")}<p class="xbHint" id="xbPrFormatsHint">${h(t("At least one format stays offered."))}</p></fieldset>`
           + field("xbSetPrFormat", "File format", `<select id="xbSetPrFormat">${options(o.formats.map(f => [f, t(names[f] || f)]), o.format)}</select>`)
           // Classic or Compact, and Show print area (`modeType`, `enablePreview`; format §5.15).
-          + field("xbSetPrMode", "Mode", `<select id="xbSetPrMode">${options([["CLASSIC", t("Classic: the reader chooses the layout, format and options, and keeps every print")], ["COMPACT", t("Compact: one print at a time, as set here, and Reset for the next")]], o.compact ? "COMPACT" : "CLASSIC")}</select>`)
+          + field("xbSetPrMode", "Mode", `<select id="xbSetPrMode" aria-describedby="xbSetPrMode-hint">${options([["CLASSIC", t("Classic")], ["COMPACT", t("Compact")]], o.compact ? "COMPACT" : "CLASSIC")}</select>`)
+          + `<p class="xbHint" id="xbSetPrMode-hint">${h(printModeSays(o.compact))}</p>`
           + `<label class="xbCheck"><input id="xbSetPrPreview" type="checkbox"${o.preview ? " checked" : ""}> ${h(t("Offer Show print area, which outlines on the map what will be printed"))}</label>`;
         // What the reader may change, and what each starts with (format §5.15): the `enable…` switches and the values
         // the templates start with, written on every template — and those `commonSetting` holds, there too.
@@ -3128,13 +3134,15 @@
           ["enableMapPrintExtents", "What to print", op.extent], ["enableOutputSpatialReference", "Spatial reference (WKID)", op.sr], ["enableMapSize", "Map size (map only)", op.size]];
         body += `<fieldset class="xbWhen"><legend>${h(t("The reader may change"))}</legend>${may.map(([k, label, v]) =>
             `<label class="xbCheck"><input type="checkbox" data-print-may="${k}"${v ? " checked" : ""}> ${h(t(label))}</label>`).join("")}</fieldset>`
-          + field("xbSetPrAuthor", "Author", `<input id="xbSetPrAuthor" type="text" dir="auto" maxlength="200" value="${h(op.authorText || "")}">`)
-          + field("xbSetPrCopy", "Copyright", `<input id="xbSetPrCopy" type="text" dir="auto" maxlength="200" value="${h(op.copyrightText || "")}">`)
+          + field("xbSetPrAuthor", "The author it starts with", `<input id="xbSetPrAuthor" type="text" dir="auto" maxlength="200" value="${h(op.authorText || "")}">`)
+          + field("xbSetPrCopy", "The copyright it starts with", `<input id="xbSetPrCopy" type="text" dir="auto" maxlength="200" value="${h(op.copyrightText || "")}">`)
           + `<label class="xbCheck"><input id="xbSetPrLegend" type="checkbox"${op.legendOn !== false ? " checked" : ""}> ${h(t("Include the legend"))}</label>`
-          + field("xbSetPrUnit", "Scale bar units", `<select id="xbSetPrUnit">${options(["Miles", "Kilometers", "Meters", "Feet"].map(u => [u, t(u)]), op.unitValue || "Miles")}</select>`)
-          + field("xbSetPrExtent", "What to print", `<select id="xbSetPrExtent">${options([["CURRENT MAP EXTENT", t("The map's current area")], ["CURRENT MAP SCALE", t("The map's current scale")], ["SET MAP SCALE", t("A scale I set")]], op.extentType || "CURRENT MAP EXTENT")}</select>`)
-          + field("xbSetPrScale", "Scale 1:", `<input id="xbSetPrScale" type="number" min="1" step="1" inputmode="numeric" value="${op.scale || ""}">`, "Used when what to print is a scale set here.")
-          + field("xbSetPrDpi", "Quality (DPI)", `<input id="xbSetPrDpi" type="number" min="48" max="300" step="1" inputmode="numeric" value="${op.dpi || 96}">`)
+          + field("xbSetPrUnit", "The scale bar units it starts with", `<select id="xbSetPrUnit">${options(["Miles", "Kilometers", "Meters", "Feet"].map(u => [u, t(u)]), op.unitValue || "Miles")}</select>`)
+          + field("xbSetPrExtent", "What it prints at first", `<select id="xbSetPrExtent">${options([["CURRENT MAP EXTENT", t("The map's current area")], ["CURRENT MAP SCALE", t("The map's current scale")], ["SET MAP SCALE", t("A scale I set")]], op.extentType || "CURRENT MAP EXTENT")}</select>`)
+          + field("xbSetPrScale", "Scale 1:", `<input id="xbSetPrScale" type="number" min="1" step="1" inputmode="numeric" value="${op.scale || ""}"${(op.extentType || "CURRENT MAP EXTENT") === "SET MAP SCALE" ? "" : " disabled"}>`, "Used when what to print is a scale set here.")
+          + field("xbSetPrDpi", "The quality it starts with (DPI)", `<input id="xbSetPrDpi" type="number" min="48" max="300" step="1" inputmode="numeric" value="${op.dpi || 96}">`)
+          + field("xbSetPrWidth", "The map's width it starts with, in pixels", `<input id="xbSetPrWidth" type="number" min="50" max="4000" step="1" inputmode="numeric" value="${op.width || 800}">`)
+          + field("xbSetPrHeight", "The map's height it starts with, in pixels", `<input id="xbSetPrHeight" type="number" min="50" max="4000" step="1" inputmode="numeric" value="${op.height || 1100}">`, "Used by a Map only print.")
           + `<p class="xbHint">${h(t("Prints are made by this server's print service, with the layouts it has."))}</p>`;
       }
     } else if (READS_LAYER.has(kind)) {
@@ -3152,7 +3160,7 @@
           + (sty === "custom" ? field("xbSetFiColour", "Text colour", `<input id="xbSetFiColour" type="color" value="${h(hexOf(fst.textColor, "#000000"))}">`)
             + field("xbSetFiSize", "Text size, in pixels", `<input id="xbSetFiSize" type="number" min="8" max="48" step="1" inputmode="numeric" value="${size}">`)
             + field("xbSetFiBack", "Background", `<input id="xbSetFiBack" type="color" value="${h(hexOf(fst.backgroundColor, "#ffffff"))}">`) : "")
-          + field("xbSetFiMost", "Records it goes through", `<input id="xbSetFiMost" type="number" min="0" max="1000" step="1" inputmode="numeric" value="${c.limitGraphics === true && Number(c.maxGraphics) > 0 ? Number(c.maxGraphics) : 0}">`, "None means every record.")
+          + field("xbSetFiMost", "Records it goes through", `<input id="xbSetFiMost" type="number" min="0" max="1000" step="1" inputmode="numeric" value="${c.limitGraphics === true && Number(c.maxGraphics) > 0 ? Number(c.maxGraphics) : 0}">`, "0 means every record.")
           + `<p class="xbHint">${h(t("A row picked in a table or a list of the same layer shows here."))}</p>`;
       }
       if (kind === "common/chart") {
@@ -3546,7 +3554,7 @@
       cs.layoutOptions = { ...(isObject(cs.layoutOptions) ? cs.layoutOptions : {}), titleText: el.value.trim() };
     });
     on("xbSetPrFormat", "change", el => { w.config.defaultFormat = el.value; });
-    on("xbSetPrMode", "change", el => { w.config.modeType = el.value; });
+    on("xbSetPrMode", "change", el => { w.config.modeType = el.value; const hint = $("xbSetPrMode-hint"); if (hint) hint.textContent = printModeSays(el.value === "COMPACT"); });
     on("xbSetPrPreview", "change", el => { w.config.enablePreview = el.checked; });
     // The widget's templates as objects to write on: its own, or the server's layouts written out as Portal writes them.
     const prTemplates = () => {
@@ -3572,13 +3580,19 @@
     on("xbSetPrCopy", "change", el => prLayout("copyrightText", el.value.trim()));
     on("xbSetPrLegend", "change", el => prSet("legendEnabled", el.checked));
     on("xbSetPrUnit", "change", el => prLayout("scalebarUnit", el.value));
-    on("xbSetPrExtent", "change", el => prSet("printExtentType", el.value));
+    on("xbSetPrExtent", "change", el => { prSet("printExtentType", el.value); const sc = $("xbSetPrScale"); if (sc) sc.disabled = el.value !== "SET MAP SCALE"; });
     on("xbSetPrScale", "change", el => { const n = Math.round(Number(el.value)); if (n >= 1) prSet("outScale", n); });
     on("xbSetPrDpi", "change", el => {
       const n = Math.max(48, Math.min(300, Math.round(Number(el.value)) || 96));
       el.value = String(n);
       for (const tp of prTemplates()) tp.exportOptions = { ...(isObject(tp.exportOptions) ? tp.exportOptions : {}), dpi: n };
       prCommon().exportOptions = { ...(isObject(prCommon().exportOptions) ? prCommon().exportOptions : {}), dpi: n };
+    });
+    for (const [id, key, fallback] of [["xbSetPrWidth", "width", 800], ["xbSetPrHeight", "height", 1100]]) on(id, "change", el => {
+      const n = Math.max(50, Math.min(4000, Math.round(Number(el.value)) || fallback));
+      el.value = String(n);
+      for (const tp of prTemplates()) tp.exportOptions = { ...(isObject(tp.exportOptions) ? tp.exportOptions : {}), [key]: n };
+      prCommon().exportOptions = { ...(isObject(prCommon().exportOptions) ? prCommon().exportOptions : {}), [key]: n };
     });
     // The starting layout is the first of the widget's templates, as Portal lists them (format §5.15): the list is
     // written with the chosen one first, the rest in their order.
@@ -4977,6 +4991,12 @@
     if (!webmapCache.has(itemId)) webmapCache.set(itemId, page.api(`/sharing/rest/content/items/${encodeURIComponent(itemId)}/data`, { f: "json" }).catch(() => null));
     return webmapCache.get(itemId);
   };
+  // A web map's title, where its data source was written without one (ux round 91, A13: a raw id was the label).
+  const webmapTitles = new Map();
+  const webmapTitle = itemId => {
+    if (!webmapTitles.has(itemId)) webmapTitles.set(itemId, page.api(`/sharing/rest/content/items/${encodeURIComponent(itemId)}`, { f: "json" }).then(r => (r && r.title) || "").catch(() => ""));
+    return webmapTitles.get(itemId);
+  };
   const layerInfoCache = new Map();
   const layerInfo = url => {
     if (!layerInfoCache.has(url)) layerInfoCache.set(url, page.api(url, { f: "json" }).catch(() => null));
@@ -4992,11 +5012,12 @@
     for (const ds of Object.values(raw().dataSources || {})) {
       if (!ds || ds.type !== "WEB_MAP" || !ds.itemId) continue;
       const wm = await webmapData(ds.itemId);
+      const mapName = ds.sourceLabel || (await webmapTitle(ds.itemId)) || ds.itemId;
       const walk = (layers, prefix) => {
         for (const l of layers || []) {
           if (!l || typeof l !== "object") continue;
           if (Array.isArray(l.layers) && !l.url) { walk(l.layers, `${prefix}${l.title || l.id} › `); continue; }
-          if (l.url && l.id) out.push({ dsId: ds.id, layerId: String(l.id), label: `${ds.sourceLabel || ds.itemId} › ${prefix}${l.title || l.id}`, url: /\/\d+\/?$/.test(l.url) ? l.url.replace(/\/$/, "") : `${l.url.replace(/\/$/, "")}/${l.layerId ?? 0}` });
+          if (l.url && l.id) out.push({ dsId: ds.id, layerId: String(l.id), label: `${mapName} › ${prefix}${l.title || l.id}`, url: /\/\d+\/?$/.test(l.url) ? l.url.replace(/\/$/, "") : `${l.url.replace(/\/$/, "")}/${l.layerId ?? 0}` });
         }
       };
       walk(wm && wm.operationalLayers, "");
@@ -5552,12 +5573,14 @@
       const rows = filterRowCount(w, f);
       const clauseRow = k => {
         const x = (f.clauses || [])[k] || null;
-        return `<div class="xbFClause" data-fc="${i}:${k}" role="group" aria-label="${h(t("Condition {0}", k + 1))}">`
+        // Each condition headed where the author sees it, and its operator called a comparison, so "Condition" is not
+        // said twice (ux round 91, A6).
+        return `<fieldset class="xbFClause" data-fc="${i}:${k}"><legend>${h(t("Condition {0}", k + 1))}</legend>`
           + field(`xbFField-${i}-${k}`, "Field", `<select id="xbFField-${i}-${k}"></select>`)
-          + field(`xbFOp-${i}-${k}`, "Condition", `<select id="xbFOp-${i}-${k}"></select>`)
+          + field(`xbFOp-${i}-${k}`, "Comparison", `<select id="xbFOp-${i}-${k}"></select>`)
           + field(`xbFVal-${i}-${k}`, "Value", `<input id="xbFVal-${i}-${k}" type="text" value="${h(x ? String(x.value ?? "") : "")}" translate="no">`)
           + (rows > 1 ? `<button type="button" data-fcdel="${i}:${k}">${h(t("Remove condition {0}", k + 1))}</button>` : "")
-          + `</div>`;
+          + `</fieldset>`;
       };
       body += `<fieldset class="xbFilterSet" data-fi="${i}"><legend>${h(t("Filter {0}", items.indexOf(f) + 1))}</legend>`
         + field(`xbFName-${i}`, "Name", `<input id="xbFName-${i}" type="text" value="${h(f.name)}" translate="no">`)
@@ -5775,10 +5798,10 @@
       + `<div id="xbQDrawBox-${i}"${draw ? "" : " hidden"}><fieldset class="xbWhen"><legend>${h(t("Shapes offered"))}</legend>`
       + X.QUERY_SHAPES.map(x => `<label class="xbCheck"><input type="checkbox" data-qshape="${i}:${x}"${named.includes(x) ? " checked" : ""}> ${h(t(SHAPES[x]))}</label>`).join("") + `</fieldset>`
       + `<label class="xbCheck"><input id="xbQBuf-${i}" type="checkbox"${q && q.spatialInteractiveEnableBuffer === true ? " checked" : ""}> ${h(t("Also a distance around the shape"))}</label>`
-      + field(`xbQBufD-${i}`, "Distance", `<input id="xbQBufD-${i}" type="number" min="0" step="any" dir="ltr" value="${h(String(Number(q && q.spatialInteractiveBufferDistance) || 0))}">`)
-      + field(`xbQBufU-${i}`, "Unit", `<select id="xbQBufU-${i}">${options(Q_UNITS.map(([v, n]) => [v, t(n)]), unit)}</select>`)
+      + field(`xbQBufD-${i}`, "Distance", `<input id="xbQBufD-${i}" type="number" min="0" step="any" dir="ltr" value="${h(String(Number(q && q.spatialInteractiveBufferDistance) || 0))}"${q && q.spatialInteractiveEnableBuffer === true ? "" : " disabled"}>`)
+      + field(`xbQBufU-${i}`, "Unit", `<select id="xbQBufU-${i}"${q && q.spatialInteractiveEnableBuffer === true ? "" : " disabled"}>${options(Q_UNITS.map(([v, n]) => [v, t(n)]), unit)}</select>`)
       + `</div>`
-      + field(`xbQRel-${i}`, "A result is one that", `<select id="xbQRel-${i}">${options([["intersects", t("Touches or crosses the area")], ["within", t("Lies wholly inside the area")]], within ? "within" : "intersects")}</select>`)
+      + field(`xbQRel-${i}`, "A result is one that", `<select id="xbQRel-${i}"${extent || draw ? "" : " disabled"}>${options([["intersects", t("Touches or crosses the area")], ["within", t("Lies wholly inside the area")]], within ? "within" : "intersects")}</select>`)
       + `</fieldset>`
       // By what is selected in other layers (`spatialRelationUseDataSources`, format §5.14): its layers are filled in
       // when the map's layers are known (ux round 91's question: ADR-361 step 102 said it and the builder lacked it).
@@ -5829,6 +5852,11 @@
     box.onchange = write;
     for (const el of [buf, d, u]) el.onchange = write;
     if (own && named.has(own)) write();
+  }
+
+  /** What a print mode does, under its select (ux round 91, A9). */
+  function printModeSays(compact) {
+    return compact ? t("One print at a time, as set here, and Reset for the next.") : t("The reader chooses the layout, format and options, and keeps every print.");
   }
 
   /** A query's name beside "Query n" in its legend, unless it is still the name it was given (ux review 2). */
@@ -6011,6 +6039,9 @@
       qi.spatialInteractiveBufferDistance = Number.isFinite(d) && d >= 0 ? d : 0;
       qi.spatialInteractiveBufferUnit = $(`xbQBufU-${i}`).value;
       qi.spatialRelations = [$(`xbQRel-${i}`).value];
+      // A distance only with its box, and how a result lies only where there is an area (ux round 91, A8).
+      $(`xbQBufD-${i}`).disabled = $(`xbQBufU-${i}`).disabled = !qi.spatialInteractiveEnableBuffer;
+      $(`xbQRel-${i}`).disabled = !qi.useSpatialFilter;
       changed(!qi.useSpatialFilter ? "The query looks everywhere. Not saved yet." : "Where the query looks was set. Not saved yet.");
     };
     for (const id of ["xbQExtent", "xbQDraw", "xbQBuf", "xbQBufD", "xbQBufU", "xbQRel"]) $(`${id}-${i}`)?.addEventListener("change", writeSpatial);

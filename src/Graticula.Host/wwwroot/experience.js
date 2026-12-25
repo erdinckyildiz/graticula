@@ -616,7 +616,18 @@
       if (e.key === "Escape" && b.getAttribute("aria-pressed") === "true") { e.preventDefault(); e.stopPropagation(); set(false); }
     });
     cell.classList.add("xbGridGrows");
-    cell.appendChild(b);
+    cell.prepend(b);   // first in the Tab order, as it is first on the screen (ux round 91, B8)
+  }
+
+  /** A data source's layer as a drawn map titles it, or "" where no map draws it. */
+  async function mapTitleOf(use) {
+    const id = String((use && (use.mainDataSourceId || use.dataSourceId)) || "");
+    if (!id) return "";
+    for (const pending of Dash.state.maps.values()) {
+      const ctx = await Promise.resolve(pending).catch(() => null);
+      for (const l of (ctx && ctx.layers ? ctx.layers.values() : [])) if (l && l.op && l.op.id && id.endsWith(`-${l.op.id}`)) return String(l.op.title || "");
+    }
+    return "";
   }
 
   /** What a tab is called: its widget's or section's label. */
@@ -3603,6 +3614,7 @@
         pane.hidden = !open;
         btn.setAttribute("aria-expanded", String(open));
         btn.setAttribute("aria-label", t(open ? "Hide the side panel" : "Show the side panel"));
+        sidebarButtons(w.id);
       });
       wrap.appendChild(btn);
     }
@@ -3921,6 +3933,8 @@
     if (!state.designing && X.messageWidgetActions(state.model).some(a => a.on === "click" && a.trigger === w.id)) {
       if (el.tagName === "BUTTON") el.disabled = false;
       el.addEventListener("click", () => { widgetMessages("click", w.id); });
+      const side = X.messageWidgetActions(state.model).find(a => a.on === "click" && a.trigger === w.id && /^sidebar-/.test(a.action));
+      if (side && el.tagName === "BUTTON") { el.dataset.xbSidebar = side.target; requestAnimationFrame(() => sidebarButtons(side.target)); }
     }
     frame.appendChild(el);
   };
@@ -4993,7 +5007,18 @@
       const btn = wrap.querySelector(":scope > .xbToggle");
       if (btn) { btn.setAttribute("aria-expanded", String(open)); btn.setAttribute("aria-label", t(open ? "Hide the side panel" : "Show the side panel")); }
     }
+    sidebarButtons(id);
     window.dispatchEvent(new Event("resize"));
+  }
+
+  /** The Buttons that open or turn over a sidebar say whether its panel is open, as its own toggle does (ux round 91, B9). */
+  function sidebarButtons(id) {
+    const pane = document.getElementById(`xbPane-${id}`);
+    for (const b of document.querySelectorAll(`button[data-xb-sidebar="${CSS.escape(id)}"]`)) {
+      if (!pane) { b.removeAttribute("aria-controls"); b.removeAttribute("aria-expanded"); continue; }
+      b.setAttribute("aria-controls", pane.id);
+      b.setAttribute("aria-expanded", String(!pane.hidden));
+    }
   }
 
   /** Every selection made in the experience let go of: the widgets', the maps' and the queries' (a button's *Clear selection*). */
@@ -5160,7 +5185,8 @@
       if (!where || !layer) continue;
       const n = Number(shown && shown.count), of = Number(all && all.count);
       if (!Number.isFinite(n) || !Number.isFinite(of)) continue;
-      const name = (layer.info && layer.info.name) || "";
+      // The layer as the web map titles it, not the service's own name (ux round 91, B12).
+      const name = (await mapTitleOf(s.use)) || (layer.info && layer.info.name) || "";
       parts.push(n === 0 ? tn("No record of {0} matches.", name) : tn("{0} of {1} records of {2} shown.", n.toLocaleString(document.documentElement.lang || undefined), of.toLocaleString(document.documentElement.lang || undefined), name));
     }
     return parts.length ? " " + parts.join(" ") : "";

@@ -1036,6 +1036,11 @@
     min-height: 32px; padding: 4px 12px; border: 1px solid var(--primary); border-radius: 4px; background: var(--primary); color: var(--on-primary);
     font: inherit; text-decoration: none; cursor: pointer; }
   .xbButton:hover { background: var(--primary-600); }
+  /* A Button and a sidebar's own toggle are 44 pixels to a finger (ux round 91, B10). */
+  @media (pointer: coarse), (max-width: 599px) {
+    .xbButton { min-height: 44px; } .xbWidget:has(> .xbButton) { min-height: 44px; }
+    .xbSidebar.across > .xbToggle { width: 44px; } .xbSidebar.down > .xbToggle { height: 44px; }
+  }
   .xbButton:focus-visible { outline: 2px solid var(--dark-800); outline-offset: 2px; }
   button.xbButton:disabled { cursor: default; opacity: .85; }
   .xbIcon { width: 16px; height: 16px; }

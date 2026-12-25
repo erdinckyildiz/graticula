@@ -2825,8 +2825,15 @@
     const n = Number(value) / size;
     const chosen = Number.isInteger(decimals) && decimals >= 0 && decimals <= 10;
     const options = chosen ? { maximumFractionDigits: decimals } : { maximumFractionDigits: digits, minimumFractionDigits: digits && n < 100 ? digits : 0 };
-    return `${(Number.isFinite(n) ? n : 0).toLocaleString(locale, options)} ${symbol}`;
+    const v = Number.isFinite(n) ? n : 0;
+    // The language's own unit where Intl names it (25 م in Arabic, not 25 m: ux round 91, B11); the symbol otherwise.
+    const intl = INTL_UNITS[u];
+    if (intl) {
+      try { return v.toLocaleString(locale, { ...options, style: "unit", unit: intl, unitDisplay: "short" }); } catch (e) { /* an old engine: the symbol */ }
+    }
+    return `${v.toLocaleString(locale, options)} ${symbol}`;
   }
+  const INTL_UNITS = { meters: "meter", kilometers: "kilometer", feet: "foot", yards: "yard", miles: "mile", hectares: "hectare", acres: "acre" };
 
   /** A file name from a widget's name: letters, digits, spaces, dashes and underscores, never empty. */
   function fileName(text, extension) {
