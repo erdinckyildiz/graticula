@@ -1235,6 +1235,7 @@ function scSaySummary() {
   const count = scState.scene.layers.length;
   // A new, empty scene says what to do first (design review: Save was off with no reason given).
   // The Add panel says where to start; the header does not say it again (confirming review).
+  if (scState.groundWarning) { scSay(scState.groundWarning, "warn"); return; }
   scSay(!scState.id && count === 0 ? "" : `${count === 0 ? "No layers" : count === 1 ? "1 layer" : `${count} layers`}${scState.id ? "" : ", not saved yet"}.`);
 }
 
@@ -2773,6 +2774,15 @@ async function scStart() {
     viewingMode: scState.mode,
     clippingArea: scState.mode === "local" && scState.scene.clippingEnabled ? scState.scene.clippingArea : null });
   scNavigation();
+  // An elevation layer that cannot be the ground is said, and the scene goes on on the plain globe (ADR-366 condition 2).
+  // Kept, so the layer count said after it does not hide it.
+  scState.view.on("ground-error", e => {
+    scState.groundWarning = e.notHeights
+      ? `${e.layer.title || "The elevation layer"} is not drawn as the ground: only an image service published as an elevation surface can be one.`
+      : `${e.layer.title || "The elevation layer"} is not drawn as the ground: ${(e.error && e.error.message) || "it could not be read"}.`;
+    scSay(scState.groundWarning, "warn");
+  });
+  scState.view.on("ground-ok", () => { scState.groundWarning = null; });
   // A camera the reader moved is a change worth saving; one the view settled on its own — a resize, a phone's first
   // layout — is not (design review: a reopened scene read "Not saved" on a phone with nothing done).
   for (const kind of ["pointerdown", "wheel", "keydown"]) {

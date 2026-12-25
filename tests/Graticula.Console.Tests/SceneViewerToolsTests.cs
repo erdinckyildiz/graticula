@@ -15,7 +15,7 @@ namespace Graticula.Console.Tests;
 /// </summary>
 public sealed class SceneViewerToolsTests : ConsoleTest
 {
-    /// <summary>As <see cref="SceneViewerTests"/>: the SDK refuses software WebGL unless the caveat flag is dropped.</summary>
+    /// <summary>As <see cref="SceneViewerTests"/>: a scene refuses software WebGL unless the caveat flag is dropped.</summary>
     private async Task DrawInSoftwareAsync() =>
         await Browser.CallAsync("Page.addScriptToEvaluateOnNewDocument", new
         {
@@ -1006,7 +1006,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
     }
 
     /// <summary>
-    /// ADR-276: Scene Viewer's Edit — the SDK's editor over the scene's layers the reader may edit, and an edit the SDK
+    /// ADR-276: Scene Viewer's Edit — the editor over the scene's layers the reader may edit, and an edit it
     /// sends reaches the layer with the reader's token (the server takes writes on a token only).
     /// </summary>
     [Fact]
@@ -1025,7 +1025,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.layerInfos.some(i => i.enabled && i.layer === scState.scene.layers.getItemAt(0))"),
             "The editor did not offer the scene's editable layer.");
 
-        // What the editor sends when a feature is placed: the layer's applyEdits, through the SDK, with this tab's token.
+        // What the editor sends when a feature is placed: the layer's applyEdits, through the scene library, with this tab's token.
         await Browser.EvaluateAsync<bool>("(Promise.resolve().then(() => { const l = scState.scene.layers.getItemAt(0); const c = scState.view.center;"
             + " return l.applyEdits({ addFeatures: [{ geometry: { x: c.longitude, y: c.latitude, spatialReference: { wkid: 4326 } }, attributes: { label: 'zz scene edit' } }] }); })"
             + ".then(r => window.__edited = r.addFeatureResults[0], e => window.__edited = { error: e.message }), true)");

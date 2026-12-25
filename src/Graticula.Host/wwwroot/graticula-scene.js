@@ -1593,13 +1593,25 @@
       let terrain = null;
       if (elevation) {
         try {
+          // Only a service whose tiles are heights: Cesium decodes any tile as LERC, and a picture's PNG read as heights
+          // gives NaN bounds that stop the scene drawing at all (measured 2026-12-25, ADR-366 condition 2). ArcGIS asks
+          // the same of an elevation layer: LERC tiles, and no cache type other than Elevation (ADR-182 §4).
+          const doc = await readJson(withF(elevation.url));
+          const info = doc && doc.tileInfo;
+          const lerc = info && /^lerc/i.test(String(info.format || ""));
+          if (!lerc || (doc.cacheType && !/^elevation$/i.test(doc.cacheType))) {
+            throw new Error("the service's tiles are not heights: it is not published as an elevation surface");
+          }
           terrain = await C.ArcGISTiledElevationTerrainProvider.fromUrl(resource(elevation.url));
         } catch (e) {
           console.warn("Elevation not drawn", elevation.title, e);
           this._groundError = e;
+          // Said to the page, which tells the reader: the scene draws on, on the plain globe.
+          this.emit("ground-error", { layer: elevation, error: e, notHeights: /not heights/.test(e && e.message) });
         }
       }
       w.terrainProvider = terrain || new C.EllipsoidTerrainProvider();
+      if (terrain || !elevation) { this._groundError = null; this.emit("ground-ok", {}); }
       const g = w.scene.globe;
       if (ground.surfaceColor) g.baseColor = colour(ground.surfaceColor);
       const opacity = ground.opacity ?? 1;

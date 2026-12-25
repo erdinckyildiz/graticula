@@ -4998,8 +4998,8 @@ const tileKey = name => `${name} · tiles`;
 // Tiles, through a client that reads the service document and the style the way ArcGIS clients do.
 //
 // This is the check A-057 names: that the ST_AsMVT output is acceptable to a real client. Until ADR-366 the client was
-// Esri's VectorTileLayer; it is now OpenLayers' MVT reader behind graticula.js, and the Esri client stays as a test in
-// tools/sdk-probe, which is where a claim about Esri's client belongs.
+// Esri's VectorTileLayer; it is now OpenLayers' MVT reader behind graticula.js. The Esri probes that measured it left
+// the repository with the SDK (ADR-366) and are kept on branch graticula-with-arcgis.
 async function showTiles(name) {
   const mapView = await ensureMap();
 
