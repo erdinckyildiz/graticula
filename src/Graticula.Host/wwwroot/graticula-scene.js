@@ -49,6 +49,13 @@
           C = root.Cesium;
           // ADR-366 condition 4: no ion. An empty token makes any ion request fail rather than use Cesium's demo key.
           C.Ion.defaultAccessToken = "";
+          // The bundle carries its workers as one inline string and starts them from blob: addresses, which script-src
+          // 'self' refuses. Without that string Cesium starts the same workers from vendor/cesium/Workers/ on this
+          // origin, as module workers, which the policy allows.
+          try { delete root.CESIUM_WORKERS; } catch { root.CESIUM_WORKERS = undefined; }
+          // Cesium's own credit is the ion logo, which would say this scene uses a service it never calls. The library
+          // is still credited, by name.
+          C.CreditDisplay.cesiumCredit = new C.Credit('<a href="https://cesium.com/platform/cesiumjs/" target="_blank" rel="noopener">CesiumJS</a>', true);
           resolve();
         };
         script.onerror = () => { loading = null; reject(new Error("the 3D library could not be loaded from this server")); };
@@ -688,7 +695,8 @@
     const ol = root.ol;
     const style = await readJson(styleUrl || `${service}/resources/styles/root.json`).catch(() => null);
     const styleFn = style && Array.isArray(style.layers) ? root.GraticulaVectorTiles.glStyle(ol, style) : root.GraticulaEsriSymbols.plainStyle(ol, "#b9c4bd");
-    const format = new ol.format.MVT();
+    // Full features, not render features: each geometry is moved into the tile's pixels before it is drawn.
+    const format = new ol.format.MVT({ featureClass: ol.Feature });
     const tilingScheme = new C.WebMercatorTilingScheme();
     const size = 256;
     const errorEvent = new C.Event();
@@ -1369,7 +1377,7 @@
       for (const p of picks) {
         if (p && p.id && p.id._gjsLayer) {
           const props = p.id.properties ? p.id.properties.getValue(C.JulianDate.now()) : {};
-          results.push({ layer: p.id._gjsLayer, attributes: props || {}, mapPoint });
+          results.push(hitOf(p.id._gjsLayer, props || {}, mapPoint));
         } else if (p instanceof C.Cesium3DTileFeature) {
           const tileset = p.tileset || (p.content && p.content.tileset);
           let layer = tileset && tileset._gjsLayer;
@@ -1384,7 +1392,7 @@
             } catch { /* attributes this node does not have */ }
           }
           for (const id of p.getPropertyIds ? p.getPropertyIds() : []) if (!(id in attributes)) attributes[id] = p.getProperty(id);
-          results.push({ layer: layer || null, attributes, mapPoint });
+          results.push(hitOf(layer || null, attributes, mapPoint));
         }
       }
       return { results, mapPoint };
@@ -1484,6 +1492,11 @@
   }
 
   /** Every tileset an I3S provider draws, including a building scene layer's sublayers. */
+  /** One hit, in both shapes callers read: `{ layer, attributes }` and the SDK's `{ graphic: { layer, attributes } }`. */
+  function hitOf(layer, attributes, mapPoint) {
+    return { type: "graphic", layer, attributes, mapPoint, graphic: { layer, attributes, getAttribute: k => attributes[k] } };
+  }
+
   function collectTilesets(provider) {
     const out = [];
     const walk = list => { for (const l of list || []) { if (l.tileset) out.push(l.tileset); walk(l.sublayers); } };
