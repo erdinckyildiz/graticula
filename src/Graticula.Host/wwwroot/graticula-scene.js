@@ -99,8 +99,8 @@
     return body;
   }
   const withF = (url, f = "json") => url + (url.includes("?") ? "&" : "?") + "f=" + f;
-  /** A Cesium Resource carrying this origin's credentials. */
-  const resource = url => new C.Resource({ url, headers: headersFor(url) });
+  /** A Cesium Resource carrying this origin's credentials, and a layer's own query parameters when it has any. */
+  const resource = (url, params) => new C.Resource({ url, headers: headersFor(url), queryParameters: params || undefined });
 
   /** An object whose named properties call `watch` callbacks when they change. */
   class Watchable {
@@ -116,12 +116,19 @@
     _notify(name, value, old) {
       for (const fn of this._watchers.get(name) || []) { try { fn(value, old, name, this); } catch (e) { console.error(e); } }
     }
+    /** An event, as the SDK's objects have them (`layer.on("edits", …)`): kept apart from the watched properties. */
+    on(name, fn) { return this.watch("event:" + name, fn); }
+    emit(name, event) { this._notify("event:" + name, event); }
   }
   function watched(cls, names) {
     for (const name of names) {
       Object.defineProperty(cls.prototype, name, {
         get() { return this["_" + name]; },
-        set(v) { const old = this["_" + name]; this["_" + name] = v; if (old !== v) this._notify(name, v, old); },
+        set(v) {
+          const norm = cls.normalise && cls.normalise[name];
+          if (norm) v = norm(v, this);
+          const old = this["_" + name]; this["_" + name] = v; if (old !== v) this._notify(name, v, old);
+        },
         enumerable: true, configurable: true,
       });
     }
@@ -186,7 +193,7 @@
   function reference(sr) {
     const wkid = sr ? (sr.latestWkid || sr.wkid) : 4326;
     return { wkid, latestWkid: wkid, isGeographic: wkid === 4326 || wkid === 4490 || wkid === 4258 || (wkid >= 4000 && wkid < 5000),
-      isWebMercator: wkid === 3857 || wkid === 102100 || wkid === 102113, wkt: sr && sr.wkt };
+      isWebMercator: wkid === 3857 || wkid === 102100 || wkid === 102113, isWGS84: wkid === 4326, wkt: sr && sr.wkt };
   }
 
   /** An extent with `clone()` and `expand()`, as callers of the SDK's had. */
@@ -222,6 +229,123 @@
     return null;
   }
 
+  /** REST field types → the short names Scene Viewer's code tests (`"oid"`, `"small-integer"`, …). */
+  const FIELD_TYPE = {
+    esriFieldTypeOID: "oid", esriFieldTypeGlobalID: "global-id", esriFieldTypeGUID: "guid", esriFieldTypeString: "string",
+    esriFieldTypeSmallInteger: "small-integer", esriFieldTypeInteger: "integer", esriFieldTypeBigInteger: "big-integer",
+    esriFieldTypeSingle: "single", esriFieldTypeDouble: "double", esriFieldTypeDate: "date", esriFieldTypeDateOnly: "date-only",
+    esriFieldTypeTimeOnly: "time-only", esriFieldTypeTimestampOffset: "timestamp-offset", esriFieldTypeGeometry: "geometry",
+    esriFieldTypeBlob: "blob", esriFieldTypeRaster: "raster", esriFieldTypeXML: "xml", esriFieldTypeLong: "long",
+  };
+  const REST_FIELD_TYPE = Object.fromEntries(Object.entries(FIELD_TYPE).map(([k, v]) => [v, k]));
+  function fieldOf(f) {
+    return { ...f, type: FIELD_TYPE[f.type] || f.type || "string", restType: f.type, alias: f.alias || f.name };
+  }
+
+  /** A colour as `#rrggbb`, from an array, a CSS colour or an object with r, g, b. */
+  function hex(c) {
+    if (!c) return null;
+    if (typeof c === "string") {
+      if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
+      if (/^#[0-9a-f]{3}$/i.test(c)) return "#" + c.slice(1).split("").map(x => x + x).join("").toLowerCase();
+      const named = { white: "#ffffff", black: "#000000", red: "#ff0000", green: "#008000", blue: "#0000ff", gray: "#808080", grey: "#808080" };
+      return named[c.toLowerCase()] || null;
+    }
+    const arr = Array.isArray(c) ? c : [c.r, c.g, c.b];
+    return "#" + arr.slice(0, 3).map(v => Math.max(0, Math.min(255, Math.round(Number(v) || 0))).toString(16).padStart(2, "0")).join("");
+  }
+  /** A colour as Web Scene JSON keeps one: [r, g, b, a] with a in 0–255. A CSS colour or an [r, g, b, 0–1] array is read too. */
+  function rgbaJson(c, alpha) {
+    if (c === null || c === undefined) return c;
+    if (Array.isArray(c)) {
+      // An alpha of 1 or less is the SDK's 0–1; above it, the document's 0–255.
+      const a = c.length > 3 ? (c[3] <= 1 ? Math.round(c[3] * 255) : c[3]) : 255;
+      return [c[0], c[1], c[2], alpha !== undefined ? alpha : a];
+    }
+    const h = hex(c);
+    if (!h) return [128, 128, 128, 255];
+    return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), alpha !== undefined ? alpha : 255];
+  }
+
+  const SYMBOL_TYPE = { "point-3d": "PointSymbol3D", "line-3d": "LineSymbol3D", "polygon-3d": "PolygonSymbol3D", "mesh-3d": "MeshSymbol3D",
+    "simple-marker": "esriSMS", "simple-line": "esriSLS", "simple-fill": "esriSFS", "picture-marker": "esriPMS" };
+  const SYMBOL_LAYER_TYPE = { icon: "Icon", object: "Object", extrude: "Extrude", fill: "Fill", line: "Line", path: "Path", text: "Text", water: "Water" };
+  const RENDERER_TYPE = { simple: "simple", "unique-value": "uniqueValue", "class-breaks": "classBreaks",
+    "point-cloud-rgb": "pointCloudRGBRenderer", "point-cloud-unique-value": "pointCloudUniqueValueRenderer",
+    "point-cloud-stretch": "pointCloudStretchRenderer", "point-cloud-class-breaks": "pointCloudClassBreaksRenderer" };
+
+  /** A symbol as Web Scene JSON keeps it, from either that JSON or the SDK's own short form. */
+  function symbolJson(sym) {
+    if (!sym || typeof sym !== "object") return sym;
+    const out = copy(sym);
+    out.type = SYMBOL_TYPE[out.type] || out.type;
+    if (Array.isArray(out.symbolLayers)) {
+      out.symbolLayers = out.symbolLayers.map(l => {
+        const o = { ...l, type: SYMBOL_LAYER_TYPE[l.type] || l.type };
+        if (o.material) o.material = { ...o.material, color: o.material.color === undefined ? undefined : rgbaJson(o.material.color) };
+        if (o.outline) o.outline = { ...o.outline, color: o.outline.color === undefined ? undefined : rgbaJson(o.outline.color) };
+        if (o.edges) o.edges = { ...o.edges, color: o.edges.color === undefined ? undefined : rgbaJson(o.edges.color) };
+        return o;
+      });
+    } else if (out.color !== undefined && /^esri/.test(out.type)) {
+      out.color = rgbaJson(out.color);
+    }
+    return out;
+  }
+
+  /**
+   * A renderer as Web Scene JSON keeps it. Scene Viewer's code writes the SDK's short form (`unique-value`, `point-3d`,
+   * colours as CSS strings, `visualVariables` of type `size` and `color`); the document wants the long one, which ArcGIS
+   * Pro and the SDK read, so the short form is turned into it here, once, as it is set.
+   */
+  function rendererJson(r) {
+    if (!r || typeof r !== "object") return r || null;
+    if (r.toJSON && typeof r.toJSON === "function" && !r.__plain) r = r.toJSON();
+    const out = copy(r);
+    out.type = RENDERER_TYPE[out.type] || out.type;
+    if (out.symbol) out.symbol = symbolJson(out.symbol);
+    if (out.defaultSymbol) out.defaultSymbol = symbolJson(out.defaultSymbol);
+    if (out.type === "uniqueValue") {
+      if (out.field && !out.field1) { out.field1 = out.field; delete out.field; }
+      out.uniqueValueInfos = (out.uniqueValueInfos || []).map(i => ({ ...i, value: i.value === undefined ? i.value : String(i.value), symbol: symbolJson(i.symbol) }));
+    }
+    if (out.type === "classBreaks") {
+      const infos = out.classBreakInfos || [];
+      if (infos.length && out.minValue === undefined) out.minValue = infos[0].minValue ?? infos[0].classMinValue;
+      out.classBreakInfos = infos.map(i => {
+        const o = { ...i, symbol: symbolJson(i.symbol) };
+        if (o.maxValue !== undefined && o.classMaxValue === undefined) { o.classMaxValue = o.maxValue; }
+        if (o.minValue !== undefined && o.classMinValue === undefined) { o.classMinValue = o.minValue; }
+        delete o.maxValue; delete o.minValue;
+        return o;
+      });
+    }
+    if (Array.isArray(out.visualVariables)) {
+      out.visualVariables = out.visualVariables.map(v => {
+        const o = { ...v, type: v.type === "size" ? "sizeInfo" : v.type === "color" ? "colorInfo" : v.type === "opacity" ? "transparencyInfo" : v.type === "rotation" ? "rotationInfo" : v.type };
+        if (Array.isArray(o.stops)) o.stops = o.stops.map(st => ({ ...st, color: st.color === undefined ? undefined : rgbaJson(st.color) }));
+        if (o.valueUnit === undefined) delete o.valueUnit;
+        if (o.valueExpression === undefined) delete o.valueExpression;
+        return o;
+      });
+    }
+    if (Array.isArray(out.colorUniqueValueInfos)) out.colorUniqueValueInfos = out.colorUniqueValueInfos.map(i => ({ ...i, color: rgbaJson(i.color) }));
+    if (Array.isArray(out.stops)) out.stops = out.stops.map(st => ({ ...st, color: rgbaJson(st.color) }));
+    return out;
+  }
+
+  /** A pop-up as Web Scene JSON's `popupInfo`, from it or from the SDK's PopupTemplate options. */
+  function popupJson(t) {
+    if (!t || typeof t !== "object") return t || null;
+    const out = copy(t);
+    if (Array.isArray(out.content) && !out.popupElements) {
+      out.popupElements = out.content.map(c => (c.type === "fields" ? { type: "fields", fieldInfos: c.fieldInfos } : c));
+    }
+    delete out.content;
+    delete out.outFields;
+    return out;
+  }
+
   const LAYER_PROPS = ["title", "visible", "opacity", "renderer", "popupTemplate", "popupEnabled", "elevationInfo",
     "definitionExpression", "labelingInfo", "labelsVisible", "listMode", "minScale", "maxScale", "screenSizePerspectiveEnabled"];
 
@@ -238,7 +362,16 @@
       this.itemId = props.itemId || null;
       this._json = props.json || {};
       this.layers = this.type === "group" ? new Collection(props.layers || []) : null;
+      if (this.layers) {
+        for (const child of this.layers) child.parent = this;
+        this.layers.on("change", ({ added }) => { for (const child of added) child.parent = this; });
+      }
+      this.visibilityMode = props.visibilityMode || (props.json && props.json.visibilityMode) || "independent";
+      this.rasterFunction = props.rasterFunction || null;
+      this.customParameters = props.customParameters || null;
       this.loaded = false;
+      this.loadStatus = "not-loaded";
+      this.loadError = null;
       this.fields = [];
       this.title = props.title || "";
       this.visible = props.visible !== false;
@@ -256,11 +389,39 @@
     }
 
     /** Reads the service document: extent, system, geometry, fields, capabilities, time, and the default look. */
+    /** The style document a vector tile layer was read with. */
+    get styleUrl() { return (this._json && this._json.styleUrl) || null; }
+    get layerId() { const m = /\/(\d+)\/?$/.exec(this.url || ""); return m ? Number(m[1]) : undefined; }
+    get parsedUrl() { return this.url ? { path: this.url.replace(/[?#].*$/, "") } : null; }
+
     async load() {
-      if (this.loaded || !this.url || this.type === "group" || this.type === "web-tile" || this.type === "open-street-map") { this.loaded = true; return this; }
+      if (this.loaded || !this.url || this.type === "group" || this.type === "web-tile" || this.type === "open-street-map") { this.loaded = true; this.loadStatus = "loaded"; return this; }
       if (this._loading) return this._loading;
+      this.loadStatus = "loading";
       this._loading = (async () => {
         let doc;
+        if (this.type === "csv" || this.type === "geojson") {
+          // A file, not a service: its fields and its extent are read from the data itself.
+          const data = this.type === "geojson" ? await readJson(this.url) : await csvToGeoJson(this);
+          this._data = data;
+          const first = (data.features || [])[0] || {};
+          const props = first.properties || {};
+          this.fields = [{ name: "__OBJECTID", alias: "OBJECTID", type: "oid" }, ...Object.keys(props).map(k => ({ name: k, alias: k,
+            type: (data.features || []).every(f => f.properties && (f.properties[k] === null || f.properties[k] === "" || Number.isFinite(Number(f.properties[k])))) ? "double" : "string" }))];
+          this.objectIdField = "__OBJECTID";
+          const g = first.geometry && first.geometry.type;
+          this.geometryType = /Point/.test(g || "Point") ? "point" : /LineString/.test(g) ? "polyline" : "polygon";
+          let box = [Infinity, Infinity, -Infinity, -Infinity];
+          const walk = c => { if (typeof c[0] === "number") { box = [Math.min(box[0], c[0]), Math.min(box[1], c[1]), Math.max(box[2], c[0]), Math.max(box[3], c[1])]; } else c.forEach(walk); };
+          for (const f of data.features || []) if (f.geometry && f.geometry.coordinates) walk(f.geometry.coordinates);
+          if (Number.isFinite(box[0])) this.fullExtent = extent({ xmin: box[0], ymin: box[1], xmax: box[2], ymax: box[3], spatialReference: { wkid: 4326 } });
+          this.spatialReference = reference({ wkid: 4326 });
+          this.capabilities = { operations: { supportsEditing: false, supportsQuery: true } };
+          if (!this.title) this.title = this.type === "csv" ? "CSV" : "GeoJSON";
+          this.loaded = true;
+          this.loadStatus = "loaded";
+          return this;
+        }
         if (this.type === "integrated-mesh-3dtiles" || this.type === "gaussian-splat") {
           doc = await readJson(this.url);
           const box = doc.root && doc.root.boundingVolume && doc.root.boundingVolume.region;
@@ -276,8 +437,8 @@
           this.spatialReference = reference(doc.spatialReference || (doc.extent || doc.fullExtent || {}).spatialReference);
         }
         this.serviceDocument = doc;
-        this.fields = doc.fields || [];
-        this.objectIdField = doc.objectIdField || (this.fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "objectid";
+        this.fields = (doc.fields || []).map(fieldOf);
+        this.objectIdField = doc.objectIdField || (this.fields.find(f => f.type === "oid") || {}).name || "objectid";
         this.displayField = doc.displayField || null;
         this.geometryType = ({ esriGeometryPoint: "point", esriGeometryMultipoint: "multipoint", esriGeometryPolyline: "polyline",
           esriGeometryPolygon: "polygon", esriGeometryMultiPatch: "mesh" })[doc.geometryType] || (doc.layerType === "Point" ? "point" : doc.geometryType || null);
@@ -298,10 +459,86 @@
           this.type = ({ "3DObject": "scene", Point: "scene", IntegratedMesh: "integrated-mesh", PointCloud: "point-cloud", Building: "building-scene" })[doc.layerType] || "scene";
           if (doc.layerType === "Point") this.geometryType = "point";
         }
+        // An elevation service's surface is its name; an image service says it is one.
+        if (this.type === "elevation" && !doc.name && doc.serviceDescription) this.title = this.title || doc.serviceDescription;
         this.loaded = true;
+        this.loadStatus = "loaded";
         return this;
       })();
-      try { return await this._loading; } catch (e) { this._loading = null; throw e; }
+      try { return await this._loading; } catch (e) { this._loading = null; this.loadStatus = "failed"; this.loadError = e; throw e; }
+    }
+
+    // ---- queries, for a feature layer (a service's, or a CSV or GeoJSON file's) -----------------------------------
+
+    /** The address queries go to: the layer's own, with its id. */
+    get queryUrl() {
+      const url = String(this.url || "").replace(/\/+$/, "");
+      return /\/FeatureServer$/i.test(url) ? `${url}/0` : url;
+    }
+
+    _where(where) {
+      const own = this.definitionExpression;
+      if (where && own) return `(${where}) AND (${own})`;
+      return where || own || "1=1";
+    }
+
+    /** Asks the layer's query operation; a CSV or GeoJSON file is filtered here, by its object ids only. */
+    async _query(params) {
+      if (this.type === "csv" || this.type === "geojson") {
+        await this.load();
+        const all = (this._data.features || []).map((f, i) => ({ attributes: { __OBJECTID: i + 1, ...(f.properties || {}) }, geometry: f.geometry }));
+        return { features: params.objectIds ? all.filter(f => String(params.objectIds).split(",").map(Number).includes(f.attributes.__OBJECTID)) : all };
+      }
+      const form = new URLSearchParams({ f: "json", ...params });
+      const response = await fetchFor(`${this.queryUrl}/query`, { method: "POST", body: form, headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.error) {
+        const e = new Error((body.error && body.error.message) || `the layer answered ${response.status}`);
+        e.details = { messages: (body.error && body.error.details) || [] };
+        throw e;
+      }
+      return body;
+    }
+
+    async queryFeatureCount(q = {}) {
+      if (this.type === "csv" || this.type === "geojson") return (await this._query({})).features.length;
+      const body = await this._query({ where: this._where(q.where), returnCountOnly: "true" });
+      return Number(body.count) || 0;
+    }
+
+    /** Features with `attributes`, `geometry`, `layer` and `getObjectId()`, as Scene Viewer's code reads them. */
+    async queryFeatures(q = {}) {
+      const params = { where: this._where(q.where), outFields: (q.outFields || ["*"]).join(","), returnGeometry: String(!!q.returnGeometry), outSR: "4326" };
+      if (q.objectIds) params.objectIds = q.objectIds.join(",");
+      if (q.num) params.resultRecordCount = String(q.num);
+      if (q.orderByFields) params.orderByFields = q.orderByFields.join(",");
+      const body = await this._query(params);
+      const oid = this.objectIdField;
+      const features = (body.features || []).map(f => ({ attributes: f.attributes || {}, geometry: f.geometry || null, layer: this,
+        getObjectId: () => (f.attributes || {})[oid], getAttribute: k => (f.attributes || {})[k] }));
+      return { features, exceededTransferLimit: !!body.exceededTransferLimit };
+    }
+
+    /** Statistics of a field, from the layer's query (outStatistics) or, for a scene layer, from its cached statistics. */
+    async queryStatistics(field, kinds = ["min", "max", "avg", "count"]) {
+      if (this.type === "csv" || this.type === "geojson") {
+        const values = (await this._query({})).features.map(f => Number(f.attributes[field])).filter(Number.isFinite);
+        return { min: Math.min(...values), max: Math.max(...values), avg: values.reduce((a, b) => a + b, 0) / (values.length || 1), count: values.length };
+      }
+      const outStatistics = kinds.map(k => ({ statisticType: k, onStatisticField: field, outStatisticFieldName: `s_${k}` }));
+      const body = await this._query({ where: this._where(), outStatistics: JSON.stringify(outStatistics) });
+      const a = ((body.features || [])[0] || {}).attributes || {};
+      const pick = k => { const key = Object.keys(a).find(n => n.toLowerCase() === `s_${k}`); return key ? Number(a[key]) : NaN; };
+      return { min: pick("min"), max: pick("max"), avg: pick("avg"), count: pick("count") };
+    }
+
+    /** A scene layer's statistics for a field (I3S `statisticsInfo`), as `{ stats: { min, max, … } }`, or null. */
+    async queryCachedStatistics(field) {
+      const doc = this.serviceDocument || {};
+      const info = (doc.statisticsInfo || []).find(s => s.name === field || s.key === field);
+      if (!info) return null;
+      const body = await readJson(new URL(info.href, this.url.replace(/\/?$/, "/")).href);
+      return body && body.stats ? body : null;
     }
 
     clone() {
@@ -322,7 +559,8 @@
       out.opacity = this.opacity;
       if (this.templateUrl) out.templateUrl = this.templateUrl;
       if (this.listMode && this.listMode !== "show") out.listMode = this.listMode;
-      if (this.type === "group") { out.layers = this.layers.map(l => l.toJSON()); return out; }
+      if (this.type === "group") { out.layers = this.layers.map(l => l.toJSON()); out.visibilityMode = this.visibilityMode; return out; }
+      if (this.rasterFunction) out.renderingRule = { rasterFunction: this.rasterFunction.functionName, rasterFunctionArguments: this.rasterFunction.functionArguments || {} };
       const def = out.layerDefinition || {};
       const drawing = { ...(def.drawingInfo || {}) };
       if (this.renderer) drawing.renderer = copy(this.renderer);
@@ -351,6 +589,9 @@
         definitionExpression: def.definitionExpression, labelingInfo: copy(drawing.labelingInfo),
         labelsVisible: json.showLabels !== false, listMode: json.listMode, templateUrl: json.templateUrl,
         layers: type === "group" ? (json.layers || []).map(Layer.fromJSON) : undefined,
+        visibilityMode: json.visibilityMode,
+        rasterFunction: json.renderingRule && json.renderingRule.rasterFunction
+          ? { functionName: json.renderingRule.rasterFunction, functionArguments: json.renderingRule.rasterFunctionArguments || {} } : null,
       });
       if (layer.layers) for (const child of layer.layers) child.parent = layer;
       if (def.minScale) layer.minScale = def.minScale;
@@ -409,6 +650,7 @@
       return layer;
     }
   }
+  Layer.normalise = { renderer: v => rendererJson(v), popupTemplate: v => popupJson(v) };
   watched(Layer, LAYER_PROPS);
 
   // ----------------------------------------------------------------------------- the scene document
@@ -424,10 +666,10 @@
       this.portalItem = props.portalItem || null;
       this.layers = new Collection(props.layers || []);
       this.basemap = props.basemap || null;
-      this.ground = props.ground || { layers: new Collection(), opacity: 1, navigationConstraint: { type: "stay-above" }, surfaceColor: null };
+      this.ground = { opacity: 1, navigationConstraint: { type: "stay-above" }, surfaceColor: null, ...(props.ground || {}) };
       if (!(this.ground.layers instanceof Collection)) this.ground.layers = new Collection(this.ground.layers || []);
       this.presentation = { slides: new Collection(props.slides || []) };
-      this.initialViewProperties = props.initialViewProperties || { viewingMode: "global", spatialReference: { wkid: 3857 }, viewpoint: null, environment: {} };
+      this.initialViewProperties = { viewingMode: "global", spatialReference: { wkid: 3857 }, viewpoint: null, environment: {}, ...(props.initialViewProperties || {}) };
       this.clippingEnabled = !!props.clippingEnabled;
       this.clippingArea = props.clippingArea || null;
     }
@@ -447,7 +689,7 @@
     async load(portalUrl) {
       if (!this.portalItem || this._loaded) return this;
       const id = this.portalItem.id;
-      const base = (portalUrl || this.portalItem.portalUrl || location.origin).replace(/\/+$/, "");
+      const base = (portalUrl || this.portalItem.portalUrl || (this.portalItem.portal && this.portalItem.portal.url) || location.origin).replace(/\/+$/, "");
       const item = await readJson(withF(`${base}/sharing/rest/content/items/${encodeURIComponent(id)}`));
       const data = await readJson(withF(`${base}/sharing/rest/content/items/${encodeURIComponent(id)}/data`));
       this.portalItem = { ...item, id, portalUrl: base };
@@ -513,6 +755,8 @@
     }
   }
 
+  watched(WebScene, ["basemap"]);
+
   /** A basemap: a title and its layers, which are layers of this file. */
   class Basemap {
     constructor({ title = "", baseLayers = [], json = {} } = {}) {
@@ -541,6 +785,9 @@
       this.environment = props.environment || null;
       this.ground = props.ground || null;
       this.baseMap = props.baseMap || null;
+      this.hidden = !!props.hidden;
+      this.layout = props.layout || undefined;
+      this.elements = props.elements || null;
       this._json = props.json || {};
     }
     static fromJSON(json) { return new Slide({ ...json, json: copy(json) }); }
@@ -548,14 +795,24 @@
       return { ...(copy(this._json) || {}), id: this.id, title: { text: this.title.text }, description: { text: this.description.text },
         thumbnail: { url: this.thumbnail.url }, viewpoint: this.viewpoint ? this.viewpoint.toJSON() : undefined,
         visibleLayers: this.visibleLayers.map(v => ({ id: v.id })), environment: this.environment || undefined,
-        ground: this.ground || undefined, baseMap: this.baseMap || undefined };
+        ground: this.ground || undefined, baseMap: this.baseMap || undefined,
+        hidden: this.hidden || undefined, layout: this.layout || undefined, elements: elementsJson(this.elements) };
+    }
+    /** Keeps what `view` shows now in this slide: its camera, its layers, its light and a new picture. */
+    async updateFrom(view) {
+      const made = await Slide.createFrom(view);
+      this.viewpoint = made.viewpoint;
+      this.thumbnail = made.thumbnail;
+      this.visibleLayers = made.visibleLayers;
+      this.environment = made.environment;
+      return this;
     }
     clone() { return Slide.fromJSON({ ...this.toJSON(), id: newId() }); }
     /** A slide of what `view` shows now, with a picture of it. */
     static async createFrom(view, props = {}) {
       const shot = await view.takeScreenshot({ width: 240, height: 135 });
       return new Slide({
-        title: props.title, viewpoint: view.viewpoint.toJSON(), thumbnail: { url: shot.dataUrl },
+        title: props.title, viewpoint: viewpoint(view.viewpoint.toJSON()), thumbnail: { url: shot.dataUrl },
         visibleLayers: view.map.allLayers.filter(l => l.visible).map(l => ({ id: l.id })),
         environment: view.environment.toJSON(),
       });
@@ -569,6 +826,12 @@
       if (this.environment) view.environment.read(this.environment);
       if (this.viewpoint) await view.goTo(this.viewpoint, options);
     }
+  }
+
+  /** A slide's elements as JSON: its analyses through their own `toJSON`, the rest as they are. */
+  function elementsJson(e) {
+    if (!e) return undefined;
+    return { ...copy({ ...e, analyses: undefined }), analyses: (e.analyses || []).map(a => (a && typeof a.toJSON === "function" ? a.toJSON() : copy(a))) };
   }
 
   // ----------------------------------------------------------------------------- cameras
@@ -656,7 +919,9 @@
   /** The visual variables of a renderer that change a feature's size or colour, applied to its paint. */
   function applyVariables(renderer, attributes, paint) {
     for (const v of (renderer && renderer.visualVariables) || []) {
-      const value = Number(attributes[v.field]);
+      // `$feature.floors * 3`, the one expression form Scene Viewer writes: a field times metres per unit.
+      const expr = /^\$feature\.(\w+)(?:\s*\*\s*([\d.]+))?$/.exec(v.valueExpression || "");
+      const value = expr ? Number(attributes[expr[1]]) * (expr[2] ? Number(expr[2]) : 1) : Number(attributes[v.field]);
       if (!Number.isFinite(value)) continue;
       if (v.type === "sizeInfo") {
         if (Array.isArray(v.stops) && v.stops.length) {
@@ -834,7 +1099,15 @@
       this.viewingMode = o.viewingMode || (o.map && o.map.initialViewProperties.viewingMode) || "global";
       this._quality = o.qualityProfile || "medium";
       this.spatialReference = reference({ wkid: this.viewingMode === "local" ? 3857 : 4326 });
-      this.navigation = { mouseWheelZoomEnabled: true, browserTouchPanEnabled: true };
+      const nav = { wheel: true, touch: true };
+      const self = this;
+      this.navigation = {
+        get mouseWheelZoomEnabled() { return nav.wheel; },
+        set mouseWheelZoomEnabled(v) { nav.wheel = !!v; self._applyNavigation(nav); },
+        get browserTouchPanEnabled() { return nav.touch; },
+        set browserTouchPanEnabled(v) { nav.touch = !!v; self._applyNavigation(nav); },
+      };
+      this._clip = o.clippingArea || null;
       this.analyses = new Collection();
       this.environment = new Environment(this);
       this.ui = { add: (el, position) => this._uiAdd(el, position), remove: el => el && el.remove && el.remove() };
@@ -844,6 +1117,28 @@
     }
 
     when(ok, fail) { return ok || fail ? this._ready.then(ok, fail) : this._ready; }
+
+    /** The mouse wheel's zoom and one finger's pan, which a page that scrolls may want off. */
+    _applyNavigation(nav) {
+      const c = this.engine && this.engine.scene.screenSpaceCameraController;
+      if (!c) return;
+      c.zoomEventTypes = nav.wheel ? [C.CameraEventType.WHEEL, C.CameraEventType.PINCH, C.CameraEventType.RIGHT_DRAG]
+        : [C.CameraEventType.PINCH, C.CameraEventType.RIGHT_DRAG];
+      // One finger off: the browser keeps a vertical swipe for the page, which then scrolls past the scene.
+      this.container.style.touchAction = nav.touch ? "none" : "pan-y";
+    }
+
+    /** A local scene's clip: the ground and the layers outside an extent are not drawn. */
+    get clippingArea() { return this._clip; }
+    set clippingArea(area) {
+      this._clip = area || null;
+      const w = this.engine;
+      if (!w) return;
+      const box = area ? degreesOf(area) : null;
+      w.scene.globe.cartographicLimitRectangle = box ? C.Rectangle.fromDegrees(box[0], box[1], box[2], box[3]) : C.Rectangle.MAX_VALUE;
+      w.scene.globe.showSkirts = !box;
+      w.scene.requestRender();
+    }
 
     get qualityProfile() { return this._quality; }
     set qualityProfile(q) { this._quality = QUALITY[q] ? q : "medium"; this._applyQuality(); }
@@ -883,6 +1178,8 @@
       this._clicks = new Set();
       this._handler.setInputAction(e => this._click(e.position), C.ScreenSpaceEventType.LEFT_CLICK);
       this.popup = new ScenePopup(this);
+      if (this._clip) this.clippingArea = this._clip;
+      this._applyNavigation({ wheel: this.navigation.mouseWheelZoomEnabled, touch: this.navigation.browserTouchPanEnabled });
 
       // The document.
       await this._applyBasemap();
@@ -946,7 +1243,10 @@
       }
       if (t === "imagery" || t === "map-image" || t === "tile" || t === "imagery-tile") {
         const op = t === "imagery" || t === "imagery-tile" ? "exportImage" : "export";
-        const rule = layer._json && layer._json.renderingRule ? `&renderingRule=${encodeURIComponent(JSON.stringify(layer._json.renderingRule))}` : "";
+        const ruleJson = layer.rasterFunction
+          ? { rasterFunction: layer.rasterFunction.functionName, rasterFunctionArguments: layer.rasterFunction.functionArguments || {} }
+          : layer._json && layer._json.renderingRule;
+        const rule = ruleJson ? `&renderingRule=${encodeURIComponent(JSON.stringify(ruleJson))}` : "";
         const url = `${layer.url}/${op}?bbox={westProjected},{southProjected},{eastProjected},{northProjected}&bboxSR=3857&imageSR=3857&size={width},{height}&format=png&transparent=true${rule}&f=image`;
         return new C.UrlTemplateImageryProvider({ url: resource(url), tilingScheme: new C.WebMercatorTilingScheme(), maximumLevel: 22, hasAlphaChannel: true });
       }
@@ -1040,7 +1340,7 @@
       const t = layer.type;
       const q = QUALITY[this._quality] || QUALITY.medium;
       if (t === "scene" || t === "building-scene" || t === "point-cloud" || t === "integrated-mesh") {
-        const provider = await C.I3SDataProvider.fromUrl(resource(layer.url), {
+        const provider = await C.I3SDataProvider.fromUrl(resource(layer.url, layer.customParameters), {
           name: layer.title, cesium3dTilesetOptions: { maximumScreenSpaceError: q.tiles, shadows: C.ShadowMode.ENABLED },
         });
         provider._gjsLayer = layer;
@@ -1052,7 +1352,7 @@
         return;
       }
       if (t === "integrated-mesh-3dtiles" || t === "gaussian-splat") {
-        const tileset = await C.Cesium3DTileset.fromUrl(resource(layer.url), { maximumScreenSpaceError: q.tiles, shadows: C.ShadowMode.ENABLED });
+        const tileset = await C.Cesium3DTileset.fromUrl(resource(layer.url, layer.customParameters), { maximumScreenSpaceError: q.tiles, shadows: C.ShadowMode.ENABLED });
         tileset._gjsLayer = layer;
         w.scene.primitives.add(tileset);
         view.tileset = tileset;
@@ -1121,11 +1421,10 @@
       const layer = view.layer;
       const w = this.engine;
       let geojson;
-      if (layer.type === "geojson") geojson = await readJson(layer.url);
-      else if (layer.type === "csv") geojson = await csvToGeoJson(layer);
+      if (layer.type === "geojson" || layer.type === "csv") geojson = layer._data || (layer.type === "geojson" ? await readJson(layer.url) : await csvToGeoJson(layer));
       else {
         const where = layer.definitionExpression || "1=1";
-        const url = `${layer.url}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326&resultRecordCount=4000&f=geojson`;
+        const url = `${layer.queryUrl}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326&resultRecordCount=4000&f=geojson`;
         geojson = await readJson(url);
       }
       const source = new C.CustomDataSource(layer.title || layer.id);
@@ -1305,6 +1604,12 @@
       let tilt = target.tilt;
       let heading = target.heading;
       let t = target.target || target;
+      // A list of extents (Zoom to all): the box around them.
+      if (Array.isArray(t)) {
+        const boxes = t.map(e => degreesOf(e)).filter(Boolean);
+        if (boxes.length === 0) return Promise.resolve();
+        t = { xmin: Math.min(...boxes.map(b => b[0])), ymin: Math.min(...boxes.map(b => b[1])), xmax: Math.max(...boxes.map(b => b[2])), ymax: Math.max(...boxes.map(b => b[3])), spatialReference: { wkid: 4326 } };
+      }
       if (t.camera) t = t.camera;
       if (t.position && (t.heading !== undefined || t.tilt !== undefined || t.position.z !== undefined)) {
         const view = cameraToCesium(t);
@@ -1412,7 +1717,11 @@
       if (shown.length) this.popup.open(shown, position); else this.popup.close();
     }
 
-    openPopup(options) { if (options && options.features) this.popup.open(options.features.map(f => ({ layer: f.layer, attributes: f.attributes || {} })), null); }
+    openPopup(options) {
+      if (!options || !options.features || !options.features.length) return;
+      this.popup.location = options.location || null;
+      this.popup.open(options.features.map(f => hitOf(f.layer, f.attributes || {}, options.location || null)));
+    }
     closePopup() { this.popup.close(); }
 
     /** A picture of the view: `{ dataUrl, width, height }`, scaled to fit `width`×`height` when given. */
@@ -1552,7 +1861,17 @@
       ensureCss();
     }
     get visible() { return !this.el.hidden; }
-    open(found) { this.found = found; this.show(0, null); }
+    /** The features shown, each with `layer`, `attributes` and `getObjectId()`. */
+    get features() {
+      return (this.found || []).map(h => ({ layer: h.layer, attributes: h.attributes,
+        getObjectId: () => (h.layer && h.layer.objectIdField ? h.attributes[h.layer.objectIdField] : undefined) }));
+    }
+    get selectedFeatureIndex() { return this.at || 0; }
+    open(found, position) {
+      this.found = found;
+      if (found[0] && found[0].mapPoint) this.location = found[0].mapPoint;
+      this.show(0, null);
+    }
     show(index, pager) {
       const n = this.found.length;
       this.at = (index + n) % n;
@@ -1597,11 +1916,169 @@
 .gjsPopup th,.gjsPopup td{text-align:start;vertical-align:top;padding:4px 10px;border-block-end:1px solid var(--line-soft,#eef1ef);overflow-wrap:anywhere}
 .gjsPopup th{font-weight:600;width:40%}
 .gjsPopup p{margin:8px 10px}
-.cesium-widget-credits{font-size:11px}`;
+.cesium-widget-credits{font-size:11px}
+.gjsLegendLayer{margin:0 0 12px}
+.gjsLegendLayer h3{font-size:13px;margin:0 0 4px}
+.gjsLegendField{font-size:12px;margin:0 0 4px;opacity:.8}
+.gjsLegendLayer ul{list-style:none;margin:0;padding:0}
+.gjsLegendLayer li{display:flex;align-items:center;gap:8px;font-size:13px;padding:2px 0}
+.gjsSwatch{display:inline-block;width:14px;height:14px;flex:none;border:1px solid rgba(0,0,0,.25)}`;
     document.head.append(css);
   }
 
+  // ----------------------------------------------------------------------------- statistics for styles
+
+  /** The values of a field with how many features have each, most first: `{ uniqueValueInfos: [{ value, count }] }`. */
+  async function uniqueValues({ layer, field }) {
+    if (layer.type === "csv" || layer.type === "geojson") {
+      const counts = new Map();
+      for (const f of (await layer._query({})).features) { const v = f.attributes[field]; counts.set(v, (counts.get(v) || 0) + 1); }
+      return { uniqueValueInfos: [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count) };
+    }
+    if (TILED_3D.has(layer.type)) {
+      const cached = await layer.queryCachedStatistics(field).catch(() => null);
+      const values = cached && cached.stats && cached.stats.mostFrequentValues;
+      return { uniqueValueInfos: (values || []).map(v => ({ value: v.value, count: v.count })) };
+    }
+    const body = await layer._query({ where: layer._where(), groupByFieldsForStatistics: field,
+      outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: field, outStatisticFieldName: "n" }]) });
+    const infos = (body.features || []).map(f => {
+      const a = f.attributes || {};
+      const key = Object.keys(a).find(k => k.toLowerCase() === field.toLowerCase());
+      const n = Object.keys(a).find(k => k.toLowerCase() === "n");
+      return { value: key ? a[key] : null, count: Number(n ? a[n] : 0) };
+    });
+    return { uniqueValueInfos: infos.sort((a, b) => b.count - a.count) };
+  }
+
+  /** The smallest, largest and mean of a number field: `{ min, max, avg, count }`. */
+  async function summaryStatistics({ layer, field }) {
+    if (TILED_3D.has(layer.type)) {
+      const cached = await layer.queryCachedStatistics(field);
+      const st = (cached && cached.stats) || {};
+      return { min: Number(st.min), max: Number(st.max), avg: Number(st.avg), count: Number(st.count) };
+    }
+    return layer.queryStatistics(field);
+  }
+
+  /** Jenks natural breaks of a sorted list into `k` classes: the upper bound of each. */
+  function jenks(values, k) {
+    const n = values.length;
+    if (n === 0) return [];
+    k = Math.max(1, Math.min(k, n));
+    const lower = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(0));
+    const variance = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(Infinity));
+    for (let j = 1; j <= k; j++) { lower[1][j] = 1; variance[1][j] = 0; }
+    for (let l = 2; l <= n; l++) {
+      let s1 = 0, s2 = 0, w = 0;
+      for (let m = 1; m <= l; m++) {
+        const i = l - m + 1;
+        const v = values[i - 1];
+        s2 += v * v; s1 += v; w++;
+        const ssd = s2 - (s1 * s1) / w;
+        if (i > 1) for (let j = 2; j <= k; j++) {
+          if (variance[l][j] >= ssd + variance[i - 1][j - 1]) { lower[l][j] = i; variance[l][j] = ssd + variance[i - 1][j - 1]; }
+        }
+      }
+      lower[l][1] = 1; variance[l][1] = s2 - (s1 * s1) / w;
+    }
+    const breaks = new Array(k);
+    breaks[k - 1] = values[n - 1];
+    for (let j = k, at = n; j >= 2; j--) { const id = lower[at][j] - 2; breaks[j - 2] = values[Math.max(0, id)]; at = lower[at][j] - 1; }
+    return breaks;
+  }
+
+  /**
+   * Classes of a number field: `{ classBreakInfos: [{ minValue, maxValue, label }] }`, by natural breaks (Jenks) over
+   * up to 2,000 of its values, or equal intervals over its range for a scene layer, whose values are not read one by one.
+   */
+  async function classBreaks({ layer, field, numClasses = 5, classificationMethod = "natural-breaks" }) {
+    const label = (a, b) => `${Number(a).toLocaleString(undefined, { maximumFractionDigits: 2 })} – ${Number(b).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+    let values = null;
+    if (!TILED_3D.has(layer.type) && classificationMethod === "natural-breaks") {
+      const found = await layer.queryFeatures({ where: `${field} IS NOT NULL`, outFields: [field], num: 2000 }).catch(() => null);
+      values = found ? found.features.map(f => Number(f.attributes[field])).filter(Number.isFinite).sort((a, b) => a - b) : null;
+    }
+    if (values && values.length) {
+      const uppers = [...new Set(jenks(values, numClasses))];
+      let low = values[0];
+      return { classBreakInfos: uppers.map(high => { const info = { minValue: low, maxValue: high, label: label(low, high) }; low = high; return info; }) };
+    }
+    const st = await summaryStatistics({ layer, field });
+    if (!Number.isFinite(st.min) || !Number.isFinite(st.max)) return { classBreakInfos: [] };
+    const step = (st.max - st.min) / numClasses || 1;
+    return { classBreakInfos: Array.from({ length: numClasses }, (_, i) => ({ minValue: st.min + i * step, maxValue: i === numClasses - 1 ? st.max : st.min + (i + 1) * step,
+      label: label(st.min + i * step, i === numClasses - 1 ? st.max : st.min + (i + 1) * step) })) };
+  }
+
+  // ----------------------------------------------------------------------------- the legend
+
+  /**
+   * The scene's legend: each shown layer's renderer as swatches and labels, redrawn when a layer, its look or its
+   * visibility changes. Plain HTML in the container given; it draws nothing into the scene.
+   */
+  class Legend {
+    constructor({ view, container }) {
+      this.view = view;
+      this.container = typeof container === "string" ? document.getElementById(container) : container;
+      this._handles = [];
+      this._draw = this._draw.bind(this);
+      this._listen();
+      this._draw();
+    }
+    _listen() {
+      for (const h of this._handles) h.remove();
+      this._handles = [this.view.map.layers.on("change", () => { this._listen(); this._draw(); })];
+      for (const l of this.view.map.allLayers) this._handles.push(l.watch(["renderer", "visible", "title", "opacity"], this._draw));
+    }
+    _swatch(symbol, fallback) {
+      const p = paintOf(symbol);
+      const c = p.fill || fallback || [128, 128, 128, 255];
+      const css = `rgba(${c[0]},${c[1]},${c[2]},${((c[3] ?? 255) / 255).toFixed(2)})`;
+      const round = symbol && (symbol.type === "PointSymbol3D" || symbol.type === "esriSMS");
+      return `<span class="gjsSwatch" style="background:${css};border-radius:${round ? "50%" : "2px"}" aria-hidden="true"></span>`;
+    }
+    _rows(layer) {
+      const r = layer.renderer;
+      if (!r) return [];
+      if (r.type === "simple") {
+        const rows = [[this._swatch(r.symbol), r.label || ""]];
+        const ramp = (r.visualVariables || []).find(v => v.type === "colorInfo" && Array.isArray(v.stops));
+        if (ramp) return ramp.stops.map(st => [this._swatch({ type: "esriSFS", color: st.color }), st.label ?? String(st.value)]);
+        return rows;
+      }
+      if (r.type === "uniqueValue") {
+        const rows = (r.uniqueValueInfos || []).map(i => [this._swatch(i.symbol), i.label ?? String(i.value)]);
+        if (r.defaultSymbol) rows.push([this._swatch(r.defaultSymbol), r.defaultLabel || "Other"]);
+        return rows;
+      }
+      if (r.type === "classBreaks") return (r.classBreakInfos || []).map(i => [this._swatch(i.symbol), i.label ?? `${i.classMinValue ?? ""} – ${i.classMaxValue}`]);
+      if (Array.isArray(r.colorUniqueValueInfos)) return r.colorUniqueValueInfos.map(i => [this._swatch({ type: "esriSFS", color: i.color }), i.label || (i.values || []).join(", ")]);
+      if (Array.isArray(r.stops)) return r.stops.map(st => [this._swatch({ type: "esriSFS", color: st.color }), st.label ?? String(st.value)]);
+      return [];
+    }
+    _draw() {
+      if (!this.container) return;
+      const shown = this.view.map.allLayers.filter(l => l.type !== "group" && l.visible && l.listMode !== "hide").reverse();
+      const parts = shown.map(l => {
+        const rows = this._rows(l);
+        if (rows.length === 0) return "";
+        const field = l.renderer && (l.renderer.field1 || l.renderer.field);
+        return `<section class="gjsLegendLayer"><h3>${escape(l.title || "Layer")}</h3>${field ? `<p class="gjsLegendField">${escape(field)}</p>` : ""}
+          <ul>${rows.map(([sw, text]) => `<li>${sw}<span>${escape(text)}</span></li>`).join("")}</ul></section>`;
+      }).filter(Boolean);
+      this.container.innerHTML = parts.length ? parts.join("") : `<p class="gjsLegendNone">No layer in this scene has a legend to show.</p>`;
+    }
+    destroy() { for (const h of this._handles) h.remove(); this._handles = []; if (this.container) this.container.innerHTML = ""; }
+  }
+
+  /** The 3D tools (graticula-scene-tools.js fills these): `new tools[key]({ view, container })`, and analyses by key. */
+  const tools = S.tools || {};
+  const analyses = S.analyses || {};
+
   Object.assign(S, {
+    tools, analyses,
+    uniqueValues, summaryStatistics, classBreaks, Legend, hex, rendererJson, popupJson, fieldOf, REST_FIELD_TYPE, hitOf,
     load, setToken, readJson, fetchFor, Collection, Layer, WebScene, Basemap, Slide, SceneView, Watchable,
     extent, reference, degreesOf, lonLat, mercator, symbolFor, paintOf, applyVariables, TYPE_OF, LAYER_TYPE, TILED_3D,
     engine: () => C,

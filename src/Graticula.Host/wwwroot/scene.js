@@ -1,15 +1,15 @@
-// The scene viewer — ADR-269, and Scene Viewer's tools since ADR-270. A web scene kept as a portal item, drawn by the
-// ArcGIS Maps SDK for JavaScript (ADR-253).
+// The scene viewer — ADR-269, and Scene Viewer's tools since ADR-270. A web scene kept as a portal item, drawn by
+// graticula-scene.js over CesiumJS (ADR-366). It was drawn by the ArcGIS Maps SDK for JavaScript (ADR-253) until Esri's
+// terms were read and found not to allow the SDK in a product that competes with Esri's; `Graticula.scene` keeps the
+// shape of the SDK's objects this page used, so the page changed little.
 //
-// The portal is this server under /studio: the SDK reads the item and its layers from there, and the server asked
-// through /studio names /studio as its owner (ADR-191's 2026-11-05 note), so a private layer opens with the reader's
-// session rather than a sign-in dialog. Requests carry the browser's session cookie; the SDK's own sign-in dialog is
-// turned off, as map.js turns it off, and a refusal is said on this page.
+// The portal is this server under /studio: the item and its layers are read from there, and the server asked through
+// /studio names /studio as its owner (ADR-191's 2026-11-05 note), so a private layer opens with the reader's session.
+// Requests to this origin carry the tab's token; nothing is sent anywhere else with it.
 //
-// <b>What is Studio's and what is the SDK's — ADR-270.</b> The panel (layers, adding, basemap, ground, slides) is this
-// page's own HTML in Studio's style, because it edits the web scene and its state is what the tests read; the legend and
-// the analysis tools are the SDK's widgets, which draw into the scene itself, and are loaded the first time they are
-// asked for.
+// <b>What is Studio's and what is the library's — ADR-270.</b> The panel (layers, adding, basemap, ground, slides) is
+// this page's own HTML in Studio's style, because it edits the web scene and its state is what the tests read; the
+// legend and the 3D tools are graticula-scene.js's, loaded with it.
 "use strict";
 
 const scQuery = new URLSearchParams(location.search);
@@ -84,42 +84,12 @@ async function scPortal(path, form) {
   return body;
 }
 
-function scLoadSdk() {
-  return new Promise((resolve, reject) => {
-    if (typeof require === "function") { resolve(); return; }
-    const url = window.GRATICULA_MAP_SDK;
-    if (!url) { reject(new Error("this page did not receive the map SDK's address from the server (surface.js)")); return; }
-    const css = document.createElement("link");
-    css.rel = "stylesheet";
-    css.href = url + `esri/themes/${document.documentElement.dataset.theme === "dark" ? "dark" : "light"}/main.css`;
-    document.head.append(css);
-    // The SDK's widgets are Calcite components, which take their mode from an ancestor's class, not from the theme's
-    // stylesheet: without it they drew white cards on the dark page (ADR-279's third look).
-    const dark = document.documentElement.dataset.theme === "dark";
-    document.body.classList.toggle("calcite-mode-dark", dark);
-    document.body.classList.toggle("calcite-mode-light", !dark);
-    // ADR-281: 5.x is loaded as a module (core.js), which still answers `require`; 4.x by its classic init.
-    const script = document.createElement("script");
-    const modular = !/\/4\.\d+\/$/.test(url);
-    if (modular) script.type = "module";
-    script.src = modular ? url + "core.js" : url;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("it could not be fetched from " + url));
-    document.head.append(script);
-  });
-}
-
-/**
- * Loads SDK modules by name. <b>A plain callback, not an async one</b>: the SDK's module loader does not call an async
- * callback at all — it reads `[object AsyncFunction]` as not a function (2026-11-05).
- */
-function scRequire(names) {
-  return new Promise((resolve, reject) => require(names, (...loaded) => resolve(loaded), reject));
-}
+/** The scene library (graticula-scene.js), which this page is loaded with; CesiumJS is fetched from this origin by it. */
+const SCN = window.Graticula && window.Graticula.scene;
 
 /** What a layer is, said as Studio says it. */
 function scKind(layer) {
-  // A scene layer is 3D objects or points (D-386); the SDK gives both the type "scene".
+  // A scene layer is 3D objects or points (D-386); the web scene gives both the layer type of a scene layer.
   if (layer.type === "scene" && layer.geometryType === "point") return "Points";
   return ({ "feature": "Features", "scene": "3D objects", "point-cloud": "Point cloud", "building-scene": "Buildings",
     "integrated-mesh": "Mesh", "imagery": "Imagery", "imagery-tile": "Imagery", "map-image": "Map image",
@@ -178,9 +148,8 @@ function scShowTab(name) {
 sc$("layersAdd").addEventListener("click", () => { scShowTab("add"); sc$("addFilter").focus(); });
 // Scene Viewer's group layers (ADR-270 §5.24): a group to put layers in, from the Layers panel.
 sc$("layersGroup").addEventListener("click", async () => {
-  const [GroupLayer] = await scRequire(["esri/layers/GroupLayer"]);
   const n = scState.scene.layers.filter(l => l.type === "group").length + 1;
-  const group = new GroupLayer({ title: `Group ${n}`, visibilityMode: "independent" });
+  const group = new SCN.Layer({ type: "group", title: `Group ${n}`, visibilityMode: "independent" });
   scState.scene.layers.add(group);
   scMarkDirty();
   scDrawLayers();
@@ -233,7 +202,7 @@ sc$("tabs").addEventListener("keydown", event => {
 // Layers: visibility, order, opacity, removal, and each layer's settings — its look, its height and its pop-ups.
 
 /** The geometry a layer draws, as the style choices need it: "polygon", "point", "polyline", "mesh" or null. */
-/** A layer of features the SDK holds or queries: a feature service's, or a CSV or GeoJSON file's. */
+/** A layer of features the viewer queries and draws itself: a feature service's, or a CSV or GeoJSON file's. */
 function scFeatureLike(layer) {
   return layer.type === "feature" || layer.type === "csv" || layer.type === "geojson";
 }
@@ -474,9 +443,11 @@ function scPointCloudLooks(layer) {
 
 function scPointCloudForm(layer) {
   const id = scEscape(layer.id);
-  const current = ({ "point-cloud-rgb": "rgb", "point-cloud-unique-value": "class" })[layer.renderer && layer.renderer.type]
-    || (layer.renderer && layer.renderer.type === "point-cloud-stretch" && /INTENSITY/i.test(layer.renderer.field || "") ? "intensity"
-      : layer.renderer && layer.renderer.type === "point-cloud-stretch" ? "elevation" : "");
+  // The renderer as the web scene keeps it (graticula-scene.js writes the document's names, as ArcGIS does).
+  const type = layer.renderer && layer.renderer.type;
+  const current = ({ pointCloudRGBRenderer: "rgb", pointCloudUniqueValueRenderer: "class" })[type]
+    || (type === "pointCloudStretchRenderer" && /INTENSITY/i.test(layer.renderer.field || "") ? "intensity"
+      : type === "pointCloudStretchRenderer" ? "elevation" : "");
   return `<h3>Look</h3>
     <label class="field" for="pc-${id}">Coloured</label>
     <select id="pc-${id}" data-pc="look">${current ? "" : `<option value="">As published</option>`}${scPointCloudLooks(layer).map(([v, t]) =>
@@ -602,34 +573,38 @@ function scReadStyle(layer) {
     sizeField: "", sizeScale: 1, colorBy: "single", colorField: "", groups: 0, own: false };
   const renderer = layer.renderer;
   if (!renderer) return style;
+  // Read from the renderer as the web scene keeps it: `uniqueValue` and `classBreaks`, symbol layers in an array, colours
+  // as [r, g, b, a] (graticula-scene.js turns what this page writes into that form as it is set).
   // A colour for each value, or classes of a number field (ADR-270 §5.15): the symbol of the first value or class carries
   // the shape and size, and the last class's colour is the ramp's end.
-  const grouped = renderer.type === "unique-value" ? renderer.uniqueValueInfos
-    : renderer.type === "class-breaks" ? renderer.classBreakInfos : null;
+  const field = renderer.field1 || renderer.field;
+  const grouped = renderer.type === "uniqueValue" ? renderer.uniqueValueInfos
+    : renderer.type === "classBreaks" ? renderer.classBreakInfos : null;
   const symbol = grouped ? grouped.length && grouped[grouped.length - 1].symbol : renderer.symbol;
-  if (grouped && renderer.field && symbol && symbol.symbolLayers) {
-    style.colorBy = renderer.type === "unique-value" ? "unique" : "classes";
-    style.colorField = renderer.field;
+  if (grouped && field && symbol && symbol.symbolLayers) {
+    style.colorBy = renderer.type === "uniqueValue" ? "unique" : "classes";
+    style.colorField = field;
     style.groups = grouped.length;
   } else if (renderer.type !== "simple" || !symbol || !symbol.symbolLayers) { style.own = renderer.type !== "simple"; return style; }
-  const symbolLayer = symbol.symbolLayers.getItemAt(0);
+  const symbolLayer = symbol.symbolLayers[0];
   if (!symbolLayer) return style;
+  const kind = String(symbolLayer.type || "").toLowerCase();
   const color = symbolLayer.material && symbolLayer.material.color;
-  if (color) style.color = color.toHex();
-  style.shape = ({ extrude: "extrude", fill: geometry === "mesh" ? "mesh" : "flat", icon: "icon", line: "line", path: "tube" })[symbolLayer.type]
-    || (symbolLayer.type === "object" && symbolLayer.resource && symbolLayer.resource.href && scGalleryModel(symbolLayer.resource.href)
+  if (color) style.color = SCN.hex(color) || style.color;
+  style.shape = ({ extrude: "extrude", fill: geometry === "mesh" ? "mesh" : "flat", icon: "icon", line: "line", path: "tube" })[kind]
+    || (kind === "object" && symbolLayer.resource && symbolLayer.resource.href && scGalleryModel(symbolLayer.resource.href)
       ? `model:${scGalleryModel(symbolLayer.resource.href).name}`
-      : symbolLayer.type === "object" ? (symbolLayer.resource && symbolLayer.resource.primitive) || "sphere" : style.shape);
+      : kind === "object" ? (symbolLayer.resource && symbolLayer.resource.primitive) || "sphere" : style.shape);
   if (symbolLayer.size) style.size = symbolLayer.size;
   if (symbolLayer.width) style.size = symbolLayer.width;
-  if (symbolLayer.height && symbolLayer.type === "object") style.size = symbolLayer.height;
+  if (symbolLayer.height && kind === "object") style.size = symbolLayer.height;
   for (const variable of renderer.visualVariables || []) {
-    if (variable.type === "size") {
+    if (variable.type === "sizeInfo" || variable.type === "size") {
       const match = /^\$feature\.(\w+)\s*\*\s*([\d.]+)$/.exec(variable.valueExpression || "");
       style.sizeField = match ? match[1] : variable.field || "";
       style.sizeScale = match ? Number(match[2]) : 1;
     }
-    if (variable.type === "color" && variable.field) { style.colorBy = "ramp"; style.colorField = variable.field; }
+    if ((variable.type === "colorInfo" || variable.type === "color") && variable.field) { style.colorBy = "ramp"; style.colorField = variable.field; }
   }
   return style;
 }
@@ -771,7 +746,7 @@ function scFormStyle(detail) {
     groups: Math.min(10, Math.max(2, Math.round(Number(read("groups")) || (colorBy === "unique" ? 10 : 5)))) };
 }
 
-/** The renderer a style asks for, as the JSON the SDK autocasts — the same JSON a web scene keeps. */
+/** The renderer a style asks for, in the short form the library turns into the web scene's (graticula-scene.js). */
 async function scRendererFor(layer, style) {
   const geometry = scGeometry(layer);
   const symbolOf = color => scSymbolFor(geometry, style, { color });
@@ -779,8 +754,7 @@ async function scRendererFor(layer, style) {
   const visualVariables = await scSizeVariables(layer, style, geometry);
 
   if (style.colorBy === "unique" && style.colorField) {
-    const [uniqueValues] = await scRequire(["esri/smartMapping/statistics/uniqueValues"]);
-    const found = await uniqueValues({ layer, field: style.colorField, view: scState.view });
+    const found = await SCN.uniqueValues({ layer, field: style.colorField });
     const common = (found.uniqueValueInfos || []).filter(info => info.value !== null && info.value !== undefined)
       .sort((a, b) => b.count - a.count).slice(0, Math.min(style.groups || SC_CATEGORIES.length, SC_CATEGORIES.length));
     if (common.length === 0) throw new Error(`${style.colorField} has no values to colour by`);
@@ -790,8 +764,7 @@ async function scRendererFor(layer, style) {
   }
 
   if (style.colorBy === "classes" && style.colorField) {
-    const [classBreaks] = await scRequire(["esri/smartMapping/statistics/classBreaks"]);
-    const found = await classBreaks({ layer, field: style.colorField, classificationMethod: "natural-breaks", numClasses: style.groups || 5, view: scState.view });
+    const found = await SCN.classBreaks({ layer, field: style.colorField, classificationMethod: "natural-breaks", numClasses: style.groups || 5 });
     const classes = found.classBreakInfos || [];
     if (classes.length === 0) throw new Error(`${style.colorField} has no values to class`);
     return { type: "class-breaks", field: style.colorField, visualVariables,
@@ -853,11 +826,10 @@ async function scSizeVariables(layer, style, geometry) {
   return visualVariables;
 }
 
-/** A number field's smallest and largest value, by the SDK's own statistics (a query, or a scene layer's statistics). */
+/** A number field's smallest and largest value, by the layer's own statistics (a query, or a scene layer's statistics). */
 async function scFieldRange(layer, field) {
   try {
-    const [summaryStatistics] = await scRequire(["esri/smartMapping/statistics/summaryStatistics"]);
-    const stats = await summaryStatistics({ layer, field, view: scState.view });
+    const stats = await SCN.summaryStatistics({ layer, field });
     if (Number.isFinite(stats.min) && Number.isFinite(stats.max)) return { min: stats.min, max: stats.max === stats.min ? stats.min + 1 : stats.max };
   } catch { /* a layer without statistics: a range that still draws */ }
   return { min: 0, max: 100 };
@@ -893,19 +865,18 @@ function scQuietField(field) {
 }
 
 async function scApplyPopup(layer, detail) {
-  const [PopupTemplate] = await scRequire(["esri/PopupTemplate"]);
   layer.popupEnabled = detail.querySelector("[data-popup=enabled]").checked;
   const titleField = detail.querySelector("[data-popup=title]").value;
   const fieldInfos = [...detail.querySelectorAll("[data-popup-field]")].map(box => {
     const field = (layer.fields || []).find(f => f.name === box.dataset.popupField);
     return { fieldName: box.dataset.popupField, label: (field && field.alias) || box.dataset.popupField, visible: box.checked };
   });
-  layer.popupTemplate = new PopupTemplate({
+  // Kept as the web scene's popupInfo (graticula-scene.js reads `content` as its popupElements).
+  layer.popupTemplate = {
     title: titleField ? `{${titleField}}` : (layer.title || "Feature"),
-    outFields: ["*"],
     fieldInfos,
     content: [{ type: "fields", fieldInfos: fieldInfos.filter(f => f.visible) }],
-  });
+  };
   scMarkDirty();
   scSay(`The pop-up of ${layer.title || "the layer"} was set.`);
 }
@@ -928,7 +899,7 @@ function scLeaves(withSources = false) {
   if (!scState.scene) return [];
   const out = [];
   // A scene layer's feature layer, added while Edit is open (ADR-276 §5.4), is the editor's and not the scene's; so is
-  // a layer a widget adds for itself, as the SDK's Editor adds its sketch layer.
+  // a layer a widget adds for itself, as an editor adds its sketch layer.
   const walk = collection => collection.forEach(l => (l.type === "group" ? walk(l.layers)
     : (l.scSourceOf ? withSources : !scWidgetsOwn(l)) && out.push(l)));
   walk(scState.scene.layers);
@@ -1125,7 +1096,7 @@ scOnLayers("change", event => {
 /**
  * Adds a layer from a service address, or from its portal item when it was picked from the list — as Scene Viewer adds
  * one, so the web scene names the item, and a scene layer's associated feature layer is found through the item's
- * `Service2Service` relationship (ADR-270 §5.4). The SDK works out what kind it is.
+ * `Service2Service` relationship (ADR-270 §5.4). The library works out what kind it is from the address.
  */
 /** Whether a tileset's content is Gaussian splats: its glTF content declares KHR_gaussian_splatting. */
 async function scIsSplatTileset(tileset) {
@@ -1140,7 +1111,7 @@ async function scIsSplatTileset(tileset) {
 }
 
 /**
- * D-546: what the server found in a hosted 3D Tiles archive the SDK will load and not draw — tiles holding glTF 1.0 —
+ * D-546: what the server found in a hosted 3D Tiles archive the viewer will load and not draw — tiles holding glTF 1.0 —
  * read from its document; null for a tileset elsewhere, which this viewer cannot look inside, or one that is drawn.
  */
 async function scTilesWarning(url) {
@@ -1159,20 +1130,20 @@ async function scAddUrl(url, title, itemId, kind) {
   said.className = "said";
   said.textContent = `Adding ${title || "the layer"}…`;
   try {
-    // ADR-278: a 3D Tiles tileset is drawn by the SDK's 3D tiles layer, from its tileset.json — by its kind from the list,
-    // or by an address that names a tileset or a 3DTilesServer.
+    // ADR-278: a 3D Tiles tileset is drawn as one, from its tileset.json — by its kind from the list, or by an address that
+    // names a tileset or a 3DTilesServer.
     const tiles = kind === "3DTiles Service" || /\/3DTilesServer(\/tileset\.json)?\/?$|\/tileset\.json$/i.test(url);
     const tileset = tiles && !/tileset\.json$/i.test(url) ? `${url.replace(/\/+$/, "")}/tileset.json` : url;
-    // ADR-281 §5.2: a tileset of Gaussian splats (glTF content with KHR_gaussian_splatting, as ArcGIS hosts them) is
-    // drawn by the SDK's splat layer, from SDK 5; any other by its 3D tiles layer.
+    // ADR-281 §5.2: a tileset of Gaussian splats (glTF content with KHR_gaussian_splatting, as ArcGIS hosts them) is kept
+    // as a splat layer in the web scene; CesiumJS draws both kinds from the tileset.
     const splats = tiles && await scIsSplatTileset(tileset);
     const layer = tiles
-      ? new (await scRequire([splats ? "esri/layers/GaussianSplatLayer" : "esri/layers/IntegratedMesh3DTilesLayer"]))[0]({ url: tileset, title })
+      ? new SCN.Layer({ type: splats ? "gaussian-splat" : "integrated-mesh-3dtiles", url: tileset, title })
       : SC_FILES[kind]
-      ? new (await scRequire([SC_FILES[kind]]))[0]({ url, title })
+      ? new SCN.Layer({ type: SC_FILES[kind], url, title })
       : itemId
-      ? await scState.sdk.Layer.fromPortalItem({ portalItem: { id: itemId, portal: { url: SC_PORTAL } } })
-      : await scState.sdk.Layer.fromArcGISServerUrl({ url });
+      ? await SCN.Layer.fromItem(itemId, SC_PORTAL)
+      : await SCN.Layer.fromUrl(url);
     await layer.load();
     // D-546: a hosted archive whose tiles are glTF 1.0 loads and draws nothing; the server's reading says so.
     if (tiles) layer.__contentWarning = await scTilesWarning(tileset);
@@ -1181,8 +1152,8 @@ async function scAddUrl(url, title, itemId, kind) {
     const hosted = /\/rest\/services\/hosted\/([0-9a-f]{32})\/SceneServer/i.exec(url);
     if (title) layer.title = title;
     else if (hosted) layer.title = (await scPortal(`/content/items/${hosted[1]}`).catch(() => ({}))).title || layer.title;
-    // I3S: a scene layer in a geographic system is for a global scene only, and the SDK would leave it undrawn in a local
-    // one without a word (ADR-270 §5.7) — so the reason is said instead.
+    // I3S: a scene layer in a geographic system is for a global scene only, and would be left undrawn in a local one
+    // without a word (ADR-270 §5.7) — so the reason is said instead.
     if (scState.mode === "local" && ["scene", "building-scene", "point-cloud", "integrated-mesh", "voxel"].includes(layer.type)
         && layer.spatialReference && layer.spatialReference.isGeographic) {
       throw new Error(`${layer.title || "this scene layer"} is in a geographic system (WGS 84), which I3S shows in a global scene only. Make a global scene for it`);
@@ -1206,20 +1177,19 @@ async function scAddUrl(url, title, itemId, kind) {
     // A layer that carries its own heights is placed at them; a flat one is draped on the ground.
     if (layer.type === "feature" && layer.hasZ) layer.elevationInfo = { mode: "absolute-height" };
     scState.scene.add(layer);
-    // A layer the scene loads but cannot draw — a voxel layer the pinned SDK cannot place in this scene (ADR-270 §5.17)
+    // A layer the scene loads but cannot draw — a voxel layer, which this viewer does not draw (ADR-270 §5.17, ADR-366)
     // — would otherwise sit in the list drawing nothing; its reason is said instead.
     layer.__drawable = scState.view.whenLayerView(layer).then(() => true, e => {
-      // The SDK's own words are for a developer: kept in the console, not shown (design review).
+      // The library's own words are for a developer: kept in the console, not shown (design review).
       console.warn("Layer view not created", layer.title, e);
       if (!scFindLayer(layer.id)) return false;
-      // Measured 2026-11-07 (ADR-270 §5.17, ADR-278): a voxel layer is drawn in a local scene in its own coordinate
-      // system — this viewer's local scenes are Web Mercator. SDK 5.2 draws 3D Tiles 1.0 (b3dm) as well (ADR-281 §4).
+      // ADR-366: voxel layers are not drawn by this viewer; CesiumJS draws 3D Tiles 1.0 and 1.1 and glTF splats.
       const why = layer.type === "voxel"
-        ? `${layer.title || "The layer"} was added but can't be drawn here: a voxel layer is drawn in a local scene in its own coordinate system, and this viewer's local scenes are Web Mercator (EPSG:3857). Remove it from Layers.`
+        ? `${layer.title || "The layer"} was added but can't be drawn here: this viewer does not draw voxel layers. It stays in the scene for ArcGIS clients that do. Remove it from Layers.`
         : layer.type === "gaussian-splat"
-        ? `${layer.title || "The layer"} was added but can't be drawn: the map SDK did not accept its tileset. Splats it draws are glTF with Gaussian splatting, as ArcGIS hosts them. Remove it from Layers.`
+        ? `${layer.title || "The layer"} was added but can't be drawn: its tileset was not accepted. Splats drawn here are glTF with Gaussian splatting, as ArcGIS hosts them. Remove it from Layers.`
         : layer.type === "integrated-mesh-3dtiles"
-        ? `${layer.title || "The layer"} was added but can't be drawn: the map SDK could not read its tiles. Remove it from Layers.`
+        ? `${layer.title || "The layer"} was added but can't be drawn: its tiles could not be read. Remove it from Layers.`
         : `${layer.title || "The layer"} was added but can't be drawn in this scene. Remove it from Layers, or try it in a ${scState.mode === "local" ? "global" : "local"} scene.`;
       said.className = "said bad";
       said.textContent = why;
@@ -1232,7 +1202,7 @@ async function scAddUrl(url, title, itemId, kind) {
     said.textContent = `${layer.title || "The layer"} was added.`;
     if (layer.__contentWarning) {
       // Said where the person is, in one clause, and kept on the layer's row and in its Properties, where the fix is:
-      // the scene shows nothing for it and the SDK raises nothing (UX review 2026-12-10).
+      // the scene shows nothing for it and nothing is raised (UX review 2026-12-10).
       said.className = "said warn";
       said.textContent = sctzStatus(layer.title);
       scSay(said.textContent, "warn");
@@ -1281,7 +1251,7 @@ const SC_ADDABLE = ["Feature Service", "Scene Service", "3DTiles Service", "Imag
  * A CSV or GeoJSON file in the portal is a document, with no service address: it is drawn from the document's own data,
  * which is this server's, so the console's policy admits it (ADR-270 §5.11, Scene Viewer's "add a file" from content).
  */
-const SC_FILES = { "CSV": "esri/layers/CSVLayer", "GeoJson": "esri/layers/GeoJSONLayer" };
+const SC_FILES = { "CSV": "csv", "GeoJson": "geojson" };
 
 function scAddressOf(item) {
   return SC_FILES[item.type] ? `${location.origin}/content/documents/${encodeURIComponent(item.id)}/data` : item.url;
@@ -1328,8 +1298,9 @@ async function scViewBox() {
   if (!extent) return null;
   let geographic = extent;
   if (extent.spatialReference.isWebMercator) {
-    const [webMercatorUtils] = await scRequire(["esri/geometry/support/webMercatorUtils"]);
-    geographic = webMercatorUtils.webMercatorToGeographic(extent);
+    const [xmin, ymin] = SCN.lonLat(extent.xmin, extent.ymin);
+    const [xmax, ymax] = SCN.lonLat(extent.xmax, extent.ymax);
+    geographic = { xmin, ymin, xmax, ymax };
   } else if (!extent.spatialReference.isWGS84) {
     return null;
   }
@@ -1408,7 +1379,7 @@ async function scFetch(url, options = {}) {
   return body;
 }
 
-/** A feature layer's own address, with its layer id: the SDK keeps a portal item's as the service and the id apart. */
+/** A feature layer's own address, with its layer id: a service's address alone means its first layer. */
 function scFeatureAddress(layer) {
   if (!layer || !layer.url) return null;
   const url = String(layer.url).replace(/\/+$/, "");
@@ -1429,7 +1400,7 @@ function scAnalysable() {
   };
   const found = [];
   for (const layer of scLeaves()) {
-    const source = layer.type === "feature" ? layer : layer.type === "scene" ? layer.associatedLayer : null;
+    const source = layer.type === "feature" ? layer : layer.type === "scene" ? (layer.associatedLayer || layer.scSource || null) : null;
     const url = scFeatureAddress(source);
     if (url && hosted(url) && !found.some(f => f.url === url)) {
       found.push({ url: new URL(url, location.href).href, title: layer.title || "Untitled layer",
@@ -1510,7 +1481,7 @@ sc$("createGo").addEventListener("click", async () => {
   }
   said.textContent = `Creating ${name}…`;
   try {
-    // ADR-280: a 3D object layer and its scene layer, made together; the scene layer is added by its item, so the SDK
+    // ADR-280: a 3D object layer and its scene layer, made together; the scene layer is added by its item, so the editor
     // finds the 3D object layer it edits through.
     if (sc$("createKind").value === "mesh") {
       const response = await fetch("/content/meshes", { method: "POST", headers: { Authorization: "Bearer " + scToken, "Content-Type": "application/json" },
@@ -1587,23 +1558,6 @@ async function scFillGroundChoices() {
 // ---------------------------------------------------------------------------------------------------------------------
 // The basemap: the portal's gallery, the operator's map ground, OpenStreetMap, or none — webmap.js's list (ADR-184).
 
-/** OpenStreetMap from its one address, which the console's policy names (see scStart). */
-function scOsmLayer(layer) {
-  return new scState.sdk.WebTileLayer({
-    urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
-    title: (layer && layer.title) || "OpenStreetMap", visible: layer ? layer.visible : true, opacity: layer ? layer.opacity : 1,
-    copyright: "Map data © OpenStreetMap contributors",
-  });
-}
-
-function scFixOsm(basemap) {
-  const bases = basemap ? basemap.baseLayers : null;
-  for (const layer of (bases ? bases.toArray() : [])) {
-    if (layer.type === "open-street-map") bases.splice(bases.indexOf(layer), 1, scOsmLayer(layer));
-  }
-  return basemap;
-}
-
 async function scLoadGallery(self) {
   const entries = [];
   try {
@@ -1636,18 +1590,19 @@ async function scLoadGallery(self) {
   scState.gallery = entries;
 }
 
+/** What a basemap's layer draws, the same for the gallery's JSON and the scene's: its style, its address or its kind. */
+function scBaseKey(json) {
+  const osm = json.layerType === "OpenStreetMap" || /tile\.openstreetmap\.org/.test(json.templateUrl || json.urlTemplate || "");
+  return osm ? "OpenStreetMap" : json.styleUrl || json.url || json.templateUrl || json.layerType;
+}
+
 /** Which gallery entry the scene's basemap is, by what its layers draw. */
 function scBasemapKey() {
   const basemap = scState.scene.basemap;
   if (!basemap || basemap.baseLayers.length === 0) return "none";
-  const drawn = JSON.stringify(basemap.baseLayers.toArray().map(l => l.styleUrl || l.url || l.urlTemplate || l.type));
+  const drawn = JSON.stringify((basemap.toJSON().baseMapLayers || []).map(scBaseKey));
   for (const entry of scState.gallery) {
-    const listed = JSON.stringify((entry.json.baseMapLayers || []).map(l => l.styleUrl || l.url || l.layerType));
-    if (listed === drawn) return entry.key;
-  }
-  if (basemap.baseLayers.length === 1 && /tile\.openstreetmap\.org/.test(basemap.baseLayers.getItemAt(0).urlTemplate || "")) {
-    const osm = scState.gallery.find(e => (e.json.baseMapLayers || []).some(l => l.layerType === "OpenStreetMap"));
-    return osm ? osm.key : "osm";
+    if (JSON.stringify((entry.json.baseMapLayers || []).map(scBaseKey)) === drawn) return entry.key;
   }
   return "own";
 }
@@ -1673,7 +1628,7 @@ sc$("baseList").addEventListener("click", event => {
   if (!button || !scCanEdit()) return;
   const entry = scState.gallery.find(e => e.key === button.dataset.base);
   if (!entry) return;
-  scState.scene.basemap = scFixOsm(scState.sdk.Basemap.fromJSON(entry.json));
+  scState.scene.basemap = SCN.Basemap.fromJSON(entry.json);
   scMarkDirty();
   scDrawBasemaps();
   sc$("baseList").querySelector(`[data-base="${CSS.escape(entry.key)}"]`).focus();
@@ -1690,7 +1645,7 @@ sc$("groundSelect").addEventListener("change", async event => {
   scMarkDirty();
   if (!url) { scSay("The ground is flat."); return; }
   try {
-    const elevation = new scState.sdk.ElevationLayer({ url });
+    const elevation = new SCN.Layer({ type: "elevation", url });
     await elevation.load();
     ground.layers.add(elevation);
     scSay(`The ground is ${elevation.title || "the chosen surface"}.`);
@@ -1702,6 +1657,7 @@ sc$("groundSelect").addEventListener("change", async event => {
 
 sc$("groundOpacity").addEventListener("input", event => {
   scState.scene.ground.opacity = Number(event.target.value) / 100;
+  scState.view.refreshGround();
   sc$("groundOpacitySays").textContent = `${event.target.value}%`;
   scMarkDirty();
 });
@@ -1714,7 +1670,7 @@ sc$("sceneQuality").addEventListener("change", event => {
 });
 
 // Scene Viewer's navigation settings, this reader's too: zooming with the mouse wheel, and one finger panning on a touch
-// screen — off where the scene sits in a page that scrolls (ADR-270 §5.21, the SDK's view.navigation).
+// screen — off where the scene sits in a page that scrolls (ADR-270 §5.21, the view's navigation).
 function scNavigation() {
   const read = (key, fallback) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "true"; } catch { return fallback; } };
   const wheel = read("graticula-scene-wheel", true), touch = read("graticula-scene-touch", true);
@@ -1736,6 +1692,7 @@ for (const [id, key, said] of [["navWheel", "graticula-scene-wheel", "Zooming wi
 sc$("groundUnder").addEventListener("change", event => {
   // Below the ground only when asked: Scene Viewer's own default keeps the camera above it.
   scState.scene.ground.navigationConstraint = { type: event.target.checked ? "none" : "stay-above" };
+  scState.view.refreshGround();
   scMarkDirty();
   scSay(event.target.checked ? "The camera may go below the ground." : "The camera stays above the ground.");
 });
@@ -1841,7 +1798,7 @@ sc$("slideAdd").addEventListener("click", async () => {
   const button = sc$("slideAdd");
   button.disabled = true;
   try {
-    const slide = await scState.sdk.Slide.createFrom(scState.view);
+    const slide = await SCN.Slide.createFrom(scState.view);
     await scCaptureElements(slide);
     slide.title.text = `Slide ${scSlides().length + 1}`;
     scSlides().add(slide);
@@ -1858,7 +1815,7 @@ sc$("slideAdd").addEventListener("click", async () => {
 });
 
 /**
- * What a slide keeps beside its camera, as Scene Viewer's slide does (ADR-270 §5.19, SDK 4.34's `Slide.elements`): the
+ * What a slide keeps beside its camera, as Scene Viewer's slide does (ADR-270 §5.19, the web scene's `Slide.elements`): the
  * slice that is open, whether the legend is shown, and the pop-up that is open — its location and features by layer
  * and object id.
  */
@@ -1881,7 +1838,9 @@ async function scApplyElements(slide) {
   const elements = slide.elements;
   if (!elements) return;
   for (const analysis of elements.analyses || []) {
-    const shown = analysis.clone();
+    // A slide read from the document keeps its analyses as JSON; the library makes them again.
+    const shown = typeof analysis.clone === "function" ? analysis.clone() : SCN.analysisFromJSON && SCN.analysisFromJSON(analysis);
+    if (!shown) continue;
     scState.view.analyses.add(shown);
     scState.slideAnalyses.push(shown);
   }
@@ -1961,7 +1920,7 @@ sc$("slideList").addEventListener("change", event => {
   scMarkDirty();
 });
 
-// How a slide is shown when played: under a caption, as a cover over the scene, or the scene alone (SDK 4.34's
+// How a slide is shown when played: under a caption, as a cover over the scene, or the scene alone (the web scene's
 // Slide.layout, ADR-270 §5.19).
 sc$("slideList").addEventListener("change", event => {
   if (event.target.dataset.act !== "layout") return;
@@ -2033,47 +1992,47 @@ function scStopPlaying(said = "The slides stopped.") {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The legend: the SDK's own, which follows every renderer in the scene.
+// The legend: the library's, which follows every renderer in the scene.
 
 async function scEnsureLegend() {
   if (scState.legend || !scState.view) return;
-  const [Legend] = await scRequire(["esri/widgets/Legend"]);
-  scState.legend = new Legend({ view: scState.view, container: sc$("legendBox") });
+  scState.legend = new SCN.Legend({ view: scState.view, container: sc$("legendBox") });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Analysis: the SDK's 3D tools, one open at a time, in a panel on the scene (ADR-270).
+// The 3D tools, one open at a time, in a panel beside the scene (ADR-270): graticula-scene-tools.js's, each made with
+// `new SCN.tools[key]({ view, container, … })` and taken down with `destroy()`, as the SDK's widgets were (ADR-366).
 
 const SC_TOOLS = [
-  { key: "distance", group: "measure", label: "Distance", module: "esri/widgets/DirectLineMeasurement3D" },
-  { key: "area", group: "measure", label: "Area", module: "esri/widgets/AreaMeasurement3D" },
-  { key: "sight", group: "analyze", label: "Line of sight", module: "esri/widgets/LineOfSight" },
-  { key: "slice", group: "analyze", label: "Slice", module: "esri/widgets/Slice" },
-  { key: "shadow", group: "analyze", label: "Shadows", module: "esri/widgets/ShadowCast" },
-  { key: "daylight", group: "environment", label: "Daylight", module: "esri/widgets/Daylight" },
-  { key: "weather", group: "environment", label: "Weather", module: "esri/widgets/Weather" },
-  { key: "profile", group: "analyze", label: "Elevation profile", module: "esri/widgets/ElevationProfile" },
-  // Scene Viewer's Location and feature search (ADR-270 §5.10): the SDK's coordinate widget, and its search widget over the
-  // scene's own feature layers — no geocoder, which this server does not have.
-  { key: "location", group: "location", label: "Location", module: "esri/widgets/CoordinateConversion" },
-  // ADR-270 §5.18: Scene Viewer's volume, viewshed and dimensions, which SDK 4.34 has as analyses with no widget
-  // (ADR-273): each is a small panel of this page's over the SDK's own analysis and its interactive placement.
-  { key: "volume", group: "measure", label: "Volume", analysis: "esri/analysis/VolumeMeasurementAnalysis",
+  { key: "distance", group: "measure", label: "Distance" },
+  { key: "area", group: "measure", label: "Area" },
+  { key: "sight", group: "analyze", label: "Line of sight" },
+  { key: "slice", group: "analyze", label: "Slice" },
+  { key: "shadow", group: "analyze", label: "Shadows" },
+  { key: "daylight", group: "environment", label: "Daylight" },
+  { key: "weather", group: "environment", label: "Weather" },
+  { key: "profile", group: "analyze", label: "Elevation profile" },
+  // Scene Viewer's Location and feature search (ADR-270 §5.10): coordinates of a point, and a search over the scene's own
+  // feature layers — no geocoder, which this server does not have.
+  { key: "location", group: "location", label: "Location" },
+  // ADR-270 §5.18: Scene Viewer's volume, viewshed and dimensions, each a small panel of this page's over an analysis of
+  // the library's and its placement in the scene (ADR-273).
+  { key: "volume", group: "measure", label: "Volume", analysis: true,
     says: "Draw an area on the ground: the volume above and below a flat surface at its average height — cut, fill and net." },
-  { key: "viewshed", group: "analyze", label: "Viewshed", analysis: "esri/analysis/ViewshedAnalysis",
+  { key: "viewshed", group: "analyze", label: "Viewshed", analysis: true,
     says: "Click where an observer stands, then where they look: what they can see is green, what is hidden is red. Add as many as you need." },
   // ADR-281 §5.4: slope, aspect and hillshade of one of this server's image services, worked out by the server's own
   // raster functions and draped on the scene as a layer.
   { key: "terrain", group: "analyze", label: "Terrain", custom: true },
-  { key: "dimension", group: "measure", label: "Dimensions", analysis: "esri/analysis/DimensionAnalysis",
+  { key: "dimension", group: "measure", label: "Dimensions", analysis: true,
     says: "Click two points to put a length on the scene: between buildings, along a wall, up a height. Add as many as you need." },
-  { key: "search", group: "search", label: "Search", module: "esri/widgets/Search", when: l => l.type === "feature" },
+  { key: "search", group: "search", label: "Search", when: l => l.type === "feature" },
   // Offered only when the scene has a layer they work on (scDrawConditionalTools).
-  { key: "building", group: "building", label: "Building explorer", module: "esri/widgets/BuildingExplorer", when: l => l.type === "building-scene" },
-  { key: "time", group: "time", label: "Time", module: "esri/widgets/TimeSlider", when: l => !!(l.timeInfo && l.timeInfo.fullTimeExtent) },
-  // ADR-276: Scene Viewer's Edit — the SDK's editor over the scene's layers the reader may edit, features placed in 3D
-  // (with their height where the layer keeps one). The server decides who may edit; the layer's capabilities say it.
-  { key: "edit", group: "edit", label: "Edit", module: "esri/widgets/Editor", when: l => scEditable(l) || !!l.scSource },
+  { key: "building", group: "building", label: "Building explorer", when: l => l.type === "building-scene" },
+  { key: "time", group: "time", label: "Time", when: l => !!(l.timeInfo && l.timeInfo.fullTimeExtent) },
+  // ADR-276: Scene Viewer's Edit — an editor over the scene's layers the reader may edit, features placed in 3D (with
+  // their height where the layer keeps one). The server decides who may edit; the layer's capabilities say it.
+  { key: "edit", group: "edit", label: "Edit", when: l => scEditable(l) || !!l.scSource },
 ];
 
 /**
@@ -2123,15 +2082,14 @@ function scLearnSources() {
 
 /** Adds, for the editor, each scene layer's own feature layer this reader may edit, and offers a rebuild after an edit. */
 async function scAttachSources(panel) {
-  const [FeatureLayer] = await scRequire(["esri/layers/FeatureLayer"]);
   // A 3D object layer's scene layer is edited itself, through its associated layer (ADR-280); it needs no stand-in.
   for (const scene of scLeaves().filter(l => l.scSource && l.scSource.mesh && !l.scEditsWatched)) {
     scene.scEditsWatched = true;
-    try { scene.on("edits", () => scOfferRebuild(scene, panel)); } catch { /* an SDK without the event: Rebuild stays in Studio */ }
+    scene.on("edits", () => scOfferRebuild(scene, panel));
   }
   const made = scLeaves().filter(l => l.scSource && !l.scSource.mesh && !scLeaves(true).some(f => f.scSourceOf === l));
   for (const scene of made) {
-    const layer = new FeatureLayer({ url: scene.scSource.url, title: `${scene.title || "Scene layer"} — features`,
+    const layer = new SCN.Layer({ type: "feature", url: scene.scSource.url, title: `${scene.title || "Scene layer"} — features`,
       listMode: "hide", elevationInfo: { mode: "on-the-ground" }, opacity: 0.6 });
     layer.scSourceOf = scene;
     try { await layer.load(); } catch { continue; }
@@ -2150,7 +2108,7 @@ function scOfferRebuild(scene, panel) {
   let box = panel.querySelector(`[data-rebuild="${scene.scSource.id}"]`);
   if (!box) {
     box = document.createElement("div");
-    box.className = "esri-widget sc-rebuild";
+    box.className = "sc-tool sc-rebuild";
     box.dataset.rebuild = scene.scSource.id;
     box.innerHTML = `<p class="said" role="status"></p><button type="button" class="primary">Rebuild</button>`;
     panel.prepend(box);
@@ -2361,7 +2319,7 @@ async function scToggleTool(key, options = {}) {
   scState.lastTool = { ...(scState.lastTool || {}), [tool.group]: key };
   const pressed = () => sc$("toolPick").querySelector(`[data-tool=${key}]`)?.setAttribute("aria-pressed", "true");
   pressed();
-  // Said while the SDK's widget loads, so the panel is never blank (design review).
+  // Said while the tool opens, so the panel is never blank (design review).
   panel.innerHTML = `<p class="hint" role="status">Opening ${scEscape(tool.label)}…</p>`;
   try {
     if (tool.analysis || tool.custom) {
@@ -2374,7 +2332,8 @@ async function scToggleTool(key, options = {}) {
       scSay(tool.label);
       return;
     }
-    const [Widget] = await scRequire([tool.module]);
+    const Widget = SCN.tools && SCN.tools[key];
+    if (!Widget) throw new Error("this tool is not in this version of the scene viewer");
     if (ticket !== scState.toolTicket) return;
     const container = document.createElement("div");
     panel.innerHTML = "";
@@ -2441,7 +2400,7 @@ async function scTerrainTool(panel) {
   own.sort((a, b) => Number((b.typeKeywords || []).includes("Elevation 3D Layer")) - Number((a.typeKeywords || []).includes("Elevation 3D Layer")));
   const ground = scState.scene.ground.layers.getItemAt(0);
   const box = document.createElement("div");
-  box.className = "esri-widget sc-analysis";
+  box.className = "sc-tool sc-analysis";
   box.innerHTML = own.length === 0
     ? `<h3>Terrain</h3><p class="hint">No image service of this server is readable here. Publish an elevation model as an image service, and its slope, aspect and hillshade can be added to the scene.</p>`
     : `<h3>Terrain</h3>
@@ -2474,8 +2433,7 @@ async function scTerrainTool(panel) {
       const source = own.find(i => i.url === url);
       says.textContent = `Adding ${fn.label.toLowerCase()} of ${source.title}…`;
       try {
-        const [ImageryLayer] = await scRequire(["esri/layers/ImageryLayer"]);
-        const layer = new ImageryLayer({ url, title: `${source.title} — ${fn.label}`, opacity: key === "hillshade" ? 0.6 : 0.75,
+        const layer = new SCN.Layer({ type: "imagery", url, title: `${source.title} — ${fn.label}`, opacity: key === "hillshade" ? 0.6 : 0.75,
           rasterFunction: { functionName: fn.name, functionArguments: args } });
         await layer.load();
         scState.scene.layers.add(layer);
@@ -2490,19 +2448,19 @@ async function scTerrainTool(panel) {
 }
 
 /**
- * One of the analyses SDK 4.34 has without a widget (ADR-270 §5.18), as a tool: the analysis is added to the view, Start
- * begins its interactive placement, Done ends it, Clear empties it, and closing the tool takes it out of the scene — the
- * same life a widget's measurement has. Returns what scToggleTool destroys.
+ * Volume, viewshed and dimensions (ADR-270 §5.18) as a tool: the library's analysis (`SCN.analyses[key]`) is added to
+ * the view, Start begins placing it in the scene, Done ends that, Clear empties it, and closing the tool takes it out of
+ * the scene — the life a measurement has. Returns what scToggleTool destroys.
  */
 async function scAnalysisTool(tool, panel) {
-  const [Analysis, reactiveUtils] = await scRequire([tool.analysis, "esri/core/reactiveUtils"]);
-  const analysis = new Analysis();
+  const Analysis = SCN.analyses && SCN.analyses[tool.key];
+  if (!Analysis) throw new Error("this tool is not in this version of the scene viewer");
+  const analysis = new Analysis({ view: scState.view });
   scState.view.analyses.add(analysis);
-  const analysisView = await scState.view.whenAnalysisView(analysis);
   let placing = null;
   const handles = [];
   const box = document.createElement("div");
-  box.className = "esri-widget sc-analysis";
+  box.className = "sc-tool sc-analysis";
   box.innerHTML = `
     <h3>${scEscape(tool.label)}</h3>
     <p class="hint">${scEscape(tool.says)}</p>
@@ -2519,7 +2477,6 @@ async function scAnalysisTool(tool, panel) {
     box.querySelector("#anStart").hidden = false;
     box.querySelector("#anDone").hidden = true;
   };
-  const count = () => tool.key === "viewshed" ? analysis.viewsheds.length : tool.key === "dimension" ? analysis.dimensions.length : (analysis.geometry ? 1 : 0);
 
   box.querySelector("#anStart").addEventListener("click", async () => {
     stop();
@@ -2530,50 +2487,47 @@ async function scAnalysisTool(tool, panel) {
     says(tool.key === "volume" ? "Click the corners of the area; double-click to finish." : "Click in the scene to place it. Done when you have enough.");
     let failed = false;  // a flag, not the shown text: the reader may see that text in their own language (ADR-349)
     try {
-      if (tool.key === "viewshed") await analysisView.createViewsheds({ signal: placing.signal });
-      else if (tool.key === "dimension") await analysisView.createLengthDimensions({ signal: placing.signal });
-      else await analysisView.place({ signal: placing.signal });
+      await analysis.place({ signal: placing.signal });
     } catch (e) {
       if (e && e.name !== "AbortError") { failed = true; says(`It could not be placed: ${e.message}`); }
     }
     stop();
-    if (!failed) says(`${count()} placed.`);
+    if (!failed) says(`${analysis.count} placed.`);
   });
   box.querySelector("#anDone").addEventListener("click", () => { stop(); box.querySelector("#anStart").focus(); });
   box.querySelector("#anClear").addEventListener("click", () => {
     stop();
-    if (tool.key === "viewshed") analysis.viewsheds.removeAll();
-    else if (tool.key === "dimension") analysis.dimensions.removeAll();
-    else analysis.geometry = null;
+    analysis.clear();
     box.querySelector("#anResult").innerHTML = "";
     says("Cleared.");
   });
 
-  // A volume's result, in the units the SDK chose for the scene.
+  // A volume's result, in cubic metres.
   if (tool.key === "volume") {
-    const show = v => v ? `${Math.round(v.value).toLocaleString()} ${v.unit.replace(/^cubic-/, "cubic ").replace(/-/g, " ")}` : "—";
-    handles.push(reactiveUtils.watch(() => analysisView.result, result => {
+    const show = v => (v && Number.isFinite(v.value) ? `${Math.round(v.value).toLocaleString()} ${v.unit.replace(/^cubic-/, "cubic ").replace(/-/g, " ")}` : "—");
+    handles.push(analysis.watch("result", result => {
       box.querySelector("#anResult").innerHTML = result ? `
         <dt>Cut</dt><dd>${scEscape(show(result.cutVolume))}</dd>
         <dt>Fill</dt><dd>${scEscape(show(result.fillVolume))}</dd>
         <dt>Net</dt><dd>${scEscape(show(result.netVolume))}</dd>` : "";
     }));
-    handles.push(reactiveUtils.watch(() => analysisView.error, error => { if (error) says(`Not measured: ${error.message}`); }));
+    handles.push(analysis.watch("error", error => { if (error) says(`Not measured: ${error.message}`); }));
   }
 
   return {
-    analysis, analysisView,
+    analysis,
     destroy() {
       stop();
       handles.forEach(h => h.remove());
       scState.view.analyses.remove(analysis);
+      analysis.destroy();
       box.remove();
     },
   };
 }
 
 // Escape closes the right panel and gives focus back to the button that opened it — but not from inside a tool, where
-// the SDK's tools use it to cancel a placement, and it never clears a measurement (design review: one key wiped it).
+// the tools use it to cancel a placement, and it never clears a measurement (design review: one key wiped it).
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if (event.target instanceof Element && event.target.closest("#toolPanel, #layerTool input, #layerTool select, #layerTool textarea, #pane-analysis")) return;
@@ -2670,7 +2624,7 @@ async function scSave() {
   try {
     // Where the camera is now is where the scene opens next time.
     scState.scene.initialViewProperties.viewpoint = scState.view.viewpoint.clone();
-    const json = scState.scene.toJSON();
+    const json = scState.scene.toJSON(scState.view);
     // The editor's feature layers (ADR-276 §5.4) are never part of the scene.
     const editorOnly = new Set(scState.scene.allLayers.toArray().filter(l => l.scSourceOf || scWidgetsOwn(l)).map(l => l.id));
     if (json.operationalLayers) json.operationalLayers = json.operationalLayers.filter(l => !editorOnly.has(l.id));
@@ -2706,11 +2660,14 @@ window.addEventListener("beforeunload", event => {
 
 async function scStart() {
   try {
-    await scLoadSdk();
+    if (!SCN) throw new Error("graticula-scene.js was not loaded");
+    // This origin's requests carry the tab's token, read when sent, so a token exchanged later counts (ADR-023 §4c).
+    SCN.setToken(() => scToken);
+    await SCN.load();
     // The gallery's models are among the shapes the first style form offers (ADR-281 §5.3).
     await scGalleryReady;
   } catch (e) {
-    scSay(`The scene cannot be drawn: the map SDK ${e.message}.`, true);
+    scSay(`The scene cannot be drawn: ${e.message}.`, true);
     return;
   }
 
@@ -2730,23 +2687,7 @@ async function scStart() {
   if (!scState.user) sc$("studio").hidden = false;
   if (me && (me.role === "org_admin" || (me.privileges || []).includes("portal:admin:viewUsers"))) sc$("navOrganization").hidden = false;
 
-  const [WebScene, SceneView, Layer, ElevationLayer, Basemap, esriConfig, WebTileLayer, Slide] = await scRequire([
-    "esri/WebScene", "esri/views/SceneView", "esri/layers/Layer", "esri/layers/ElevationLayer", "esri/Basemap",
-    "esri/config", "esri/layers/WebTileLayer", "esri/webscene/Slide"]);
-  esriConfig.request.useIdentity = false;
-  esriConfig.portalUrl = SC_PORTAL;
-  // ADR-276: the SDK's own writes to this server — an edit's applyEdits — carry this tab's token, as console.js's map
-  // does; the server honours the cookie for reads only (ADR-023 §4c). Read when sent, so a token exchanged later counts.
-  esriConfig.request.interceptors.push({
-    urls: location.origin,
-    before: params => {
-      // `urls` matches by prefix, so https://host.example.net passes for https://host: the token stays on this server.
-      let own = false;
-      try { own = new URL(params.url, location.href).origin === location.origin; } catch { /* not an address */ }
-      if (scToken && own) params.requestOptions.headers = { ...(params.requestOptions.headers || {}), Authorization: "Bearer " + scToken };
-    },
-  });
-  scState.sdk = { Layer, ElevationLayer, Basemap, WebTileLayer, Slide };
+  const { WebScene, SceneView, Basemap } = SCN;
 
   if (scState.id) {
     scState.scene = new WebScene({ portalItem: { id: scState.id, portal: { url: SC_PORTAL } } });
@@ -2755,7 +2696,7 @@ async function scStart() {
     const basemap = Basemap.fromJSON(self.defaultBasemap && (self.defaultBasemap.baseMapLayers || []).length ? self.defaultBasemap
       : { title: "OpenStreetMap", baseMapLayers: [{ id: "OpenStreetMap", layerType: "OpenStreetMap", title: "OpenStreetMap", visibility: true, opacity: 1 }] });
     // ADR-270 §5.7: a local scene is flat, in Web Mercator — the projection of every basemap this server offers, so the
-    // ground draws; feature layers are projected to it by the SDK. A global scene is the whole earth, as it was.
+    // ground draws. A global scene is the whole earth, as it was.
     const local = scQuery.get("mode") === "local";
     // ADR-270 §5.20: a local scene in a layer's own projected system (`&wkid=`), for a layer drawn only in its own — a
     // voxel layer, a scene layer in a national grid. Web Mercator basemaps are not drawn in it, so it starts with none.
@@ -2769,15 +2710,10 @@ async function scStart() {
     await scState.scene.load();
   } catch (e) {
     sc$("title").textContent = "Scene not found";
-    scSay(e.details && e.details.httpStatus === 404 || /not found|does not exist|inaccessible/i.test(e.message || "")
+    scSay(e.status === 404 || e.status === 403 || /not found|does not exist|inaccessible/i.test(e.message || "")
       ? "This scene does not exist, or it is not shared with you." : `The scene could not be read: ${e.message}`, true);
     return;
   }
-
-  // <b>OpenStreetMap from its one address</b>: the SDK's own layer asks a., b. and c.tile.openstreetmap.org, which
-  // the console's policy does not name and OpenStreetMap no longer recommends, and its address cannot be changed (it
-  // is read-only). It is drawn as a tile layer of tile.openstreetmap.org, the address the Map Viewer asks.
-  scFixOsm(scState.scene.basemap);
 
   const item = scState.scene.portalItem;
   if (item) {
@@ -2857,7 +2793,23 @@ async function scStart() {
       sc$("title").textContent = sc$("sceneTitle").value || "New scene";
     }
     const own = /\/rest\/services\/hosted\/([0-9a-f]{32})\/SceneServer/i.exec(start);
-    await scAddUrl(start, scQuery.get("title") || "", own ? own[1] : undefined);
+    if (/\/ImageServer\/?$/i.test(start)) {
+      // An image service's page links here for an elevation surface (ADR-366, where the ArcGIS SDK page did it): the
+      // surface becomes the new scene's ground, and the camera looks at it from an angle.
+      const surface = new SCN.Layer({ type: "elevation", url: new URL(start, location.href).href, title: scQuery.get("title") || "" });
+      try {
+        await surface.load();
+        scState.scene.ground.layers.add(surface);
+        scDrawGround();
+        if (scCanEdit()) scFillGroundChoices();
+        if (surface.fullExtent) await scState.view.goTo({ target: surface.fullExtent, tilt: 60 }).catch(() => {});
+        scSay(`The ground is ${surface.title || "the surface"}.`);
+      } catch (e) {
+        scSay(`That surface could not be read: ${e.message}`, true);
+      }
+    } else {
+      await scAddUrl(start, scQuery.get("title") || "", own ? own[1] : undefined);
+    }
   }
   // Scene Viewer's address of a slide: `#3` opens the scene at its third slide (ADR-270 §5.9).
   const asked = /^#(\d+)$/.exec(location.hash);

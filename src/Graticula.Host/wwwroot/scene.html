@@ -13,13 +13,13 @@
   The scene viewer — ADR-269.
 
   <b>A web scene a user keeps</b>: the 3D twin of webmap.html. It opens a saved ArcGIS Web Scene item (`?id=`) or starts
-  a new one, draws it with the ArcGIS Maps SDK for JavaScript (ADR-253: OpenLayers draws 2D, the SDK draws scenes), and
-  saves it back through the portal. The SDK is loaded from `Graticula:MapSdkUrl`, which surface.js carries.
+  a new one, draws it with graticula-scene.js over CesiumJS, both served from this origin (ADR-366, which replaced the
+  ArcGIS Maps SDK of ADR-253), and saves it back through the portal. embed-origins.js names the sites that may frame it.
 
   <b>No inline script</b>: the console's policy has no `'unsafe-inline'`. The style block is allowed.
 -->
 
-<script src="surface.js"></script>
+<script src="embed-origins.js"></script>
 <!-- The remembered theme, set before the first paint exactly as the console sets it (ADR-187 step 4). -->
 <script src="session.js"></script>
 
@@ -653,6 +653,7 @@
 </div>
 <script src="analysis.js"></script>
 <script src="scene-tiles.js"></script>
+<script src="graticula-scene.js"></script>
 <script src="scene.js"></script>
 <script src="studio-menu.js" defer></script>
 <script src="app-launcher.js" defer></script>
