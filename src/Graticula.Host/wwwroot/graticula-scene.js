@@ -287,8 +287,9 @@
         if (o.edges) o.edges = { ...o.edges, color: o.edges.color === undefined ? undefined : rgbaJson(o.edges.color) };
         return o;
       });
-    } else if (out.color !== undefined && /^esri/.test(out.type)) {
-      out.color = rgbaJson(out.color);
+    } else if (/^esri/.test(out.type)) {
+      if (out.color !== undefined) out.color = rgbaJson(out.color);
+      if (out.outline && out.outline.color !== undefined) out.outline = { ...out.outline, color: rgbaJson(out.outline.color) };
     }
     return out;
   }
@@ -542,24 +543,52 @@
       return body;
     }
 
+    /**
+     * A query's place, as the layer's query takes it: `geometry` (any shape `geometry()` reads), `spatialRelationship`
+     * (`intersects`, `contains`, `within`, …), and `distance` in `units` around it.
+     */
+    _spatial(q) {
+      const g = geometry(q.geometry);
+      if (!g) return {};
+      const REL = { intersects: "esriSpatialRelIntersects", contains: "esriSpatialRelContains", within: "esriSpatialRelWithin", crosses: "esriSpatialRelCrosses",
+        touches: "esriSpatialRelTouches", overlaps: "esriSpatialRelOverlaps", "envelope-intersects": "esriSpatialRelEnvelopeIntersects" };
+      const UNIT = { meters: "esriSRUnit_Meter", kilometers: "esriSRUnit_Kilometer", feet: "esriSRUnit_Foot", miles: "esriSRUnit_StatuteMile", "us-nautical-miles": "esriSRUnit_NauticalMile" };
+      const TYPE = { point: "esriGeometryPoint", multipoint: "esriGeometryMultipoint", polyline: "esriGeometryPolyline", polygon: "esriGeometryPolygon", extent: "esriGeometryEnvelope" };
+      const out = { geometry: JSON.stringify(g.toJSON()), geometryType: TYPE[g.type], inSR: String(g.spatialReference.wkid), spatialRel: REL[q.spatialRelationship] || "esriSpatialRelIntersects" };
+      if (Number(q.distance) > 0) { out.distance = String(q.distance); out.units = UNIT[q.units] || "esriSRUnit_Meter"; }
+      return out;
+    }
+
     async queryFeatureCount(q = {}) {
       if (this.type === "csv" || this.type === "geojson") return (await this._query({})).features.length;
-      const body = await this._query({ where: this._where(q.where), returnCountOnly: "true" });
+      const body = await this._query({ where: this._where(q.where), returnCountOnly: "true", ...this._spatial(q) });
       return Number(body.count) || 0;
+    }
+
+    /** The object ids a query matches, as the SDK's `queryObjectIds`. */
+    async queryObjectIds(q = {}) {
+      if (this.type === "csv" || this.type === "geojson") return (await this._query({})).features.map(f => f.attributes.__OBJECTID);
+      const body = await this._query({ where: this._where(q.where), returnIdsOnly: "true", ...this._spatial(q) });
+      return body.objectIds || [];
     }
 
     /** Features with `attributes`, `geometry`, `layer` and `getObjectId()`, as Scene Viewer's code reads them. */
     async queryFeatures(q = {}) {
-      const params = { where: this._where(q.where), outFields: (q.outFields || ["*"]).join(","), returnGeometry: String(!!q.returnGeometry), outSR: "4326" };
+      const outSR = String((q.outSpatialReference && (q.outSpatialReference.latestWkid || q.outSpatialReference.wkid)) || 4326);
+      const params = { where: this._where(q.where), outFields: (q.outFields || ["*"]).join(","), returnGeometry: String(!!q.returnGeometry), outSR, ...this._spatial(q) };
       if (q.objectIds) params.objectIds = q.objectIds.join(",");
       if (q.num) params.resultRecordCount = String(q.num);
       if (q.orderByFields) params.orderByFields = q.orderByFields.join(",");
       const body = await this._query(params);
       const oid = this.objectIdField;
-      const features = (body.features || []).map(f => ({ attributes: f.attributes || {}, geometry: f.geometry || null, layer: this,
+      const sr = body.spatialReference || { wkid: Number(outSR) };
+      const features = (body.features || []).map(f => ({ attributes: f.attributes || {}, geometry: f.geometry ? geometry({ ...f.geometry, spatialReference: f.geometry.spatialReference || sr }) : null, layer: this,
         getObjectId: () => (f.attributes || {})[oid], getAttribute: k => (f.attributes || {})[k] }));
       return { features, exceededTransferLimit: !!body.exceededTransferLimit };
     }
+
+    /** Waits for the layer to load, as the SDK's `when()`. */
+    when(ok, fail) { const p = this.load(); return ok || fail ? p.then(() => (ok ? ok(this) : this), fail) : p; }
 
     /** Statistics of a field, from the layer's query (outStatistics) or, for a scene layer, from its cached statistics. */
     async queryStatistics(field, kinds = ["min", "max", "avg", "count"]) {
@@ -893,11 +922,21 @@
   }
   function cameraFromCesium(camera) {
     const c = C.Cartographic.fromCartesian(camera.positionWC);
-    return {
+    return cameraObject({
       position: { x: C.Math.toDegrees(c.longitude), y: C.Math.toDegrees(c.latitude), z: c.height, spatialReference: { wkid: 4326 } },
       heading: (C.Math.toDegrees(camera.heading) + 360) % 360,
       tilt: Math.max(0, Math.min(180, C.Math.toDegrees(camera.pitch) + 90)),
-    };
+    });
+  }
+  /** A camera with `clone()`, `equals()` and `toJSON()`, as the SDK's Camera. */
+  function cameraObject(cam) {
+    Object.defineProperties(cam, {
+      clone: { value: () => cameraObject(copy({ position: cam.position, heading: cam.heading, tilt: cam.tilt })) },
+      toJSON: { value: () => copy({ position: cam.position, heading: cam.heading, tilt: cam.tilt }) },
+      equals: { value: o => !!o && !!o.position && Math.abs(o.position.x - cam.position.x) < 1e-7 && Math.abs(o.position.y - cam.position.y) < 1e-7
+        && Math.abs((o.position.z || 0) - (cam.position.z || 0)) < 0.01 && Math.abs((o.heading || 0) - (cam.heading || 0)) < 1e-4 && Math.abs((o.tilt || 0) - (cam.tilt || 0)) < 1e-4 },
+    });
+    return cam;
   }
   /** A viewpoint with `clone()` and `toJSON()`, as Scene Viewer's code holds one. */
   function viewpoint(v) {
@@ -1121,6 +1160,182 @@
     }
   }
 
+  // ----------------------------------------------------------------------------- geometries and graphics
+
+  /** A point in its system as degrees [lon, lat], or null where the system is not one this converts. */
+  function toDegrees(x, y, sr) {
+    const r = reference(sr);
+    if (r.isWebMercator) return lonLat(x, y);
+    if (r.isGeographic) return [x, y];
+    return null;
+  }
+
+  const GEOMETRY_TYPE = { esriGeometryPoint: "point", esriGeometryMultipoint: "multipoint", esriGeometryPolyline: "polyline",
+    esriGeometryPolygon: "polygon", esriGeometryEnvelope: "extent" };
+
+  /**
+   * A geometry — Esri JSON, or the SDK's short form (`{ type: "point", longitude, latitude }`) — as the scene's code reads
+   * one: `type`, `spatialReference`, the coordinates as given, `extent`, a point's `longitude` and `latitude`, `toJSON()`.
+   * Null for nothing, or for a shape with no coordinates.
+   */
+  function geometry(g) {
+    if (!g || typeof g !== "object") return null;
+    if (g._gjsGeometry) return g;
+    if (typeof g.toJSON === "function" && g.xmin === undefined && !g.rings && !g.paths && !g.points && g.x === undefined) g = g.toJSON();
+    const degrees = g.longitude !== undefined || g.latitude !== undefined;
+    const sr = reference(g.spatialReference || (degrees ? { wkid: 4326 } : null));
+    let type = GEOMETRY_TYPE[g.type] || g.type;
+    if (g.xmin !== undefined) type = "extent";
+    else if (g.rings) type = "polygon";
+    else if (g.paths) type = "polyline";
+    else if (g.points) type = "multipoint";
+    else if (g.x !== undefined || degrees) type = "point";
+    if (!["point", "multipoint", "polyline", "polygon", "extent"].includes(type)) return null;
+    const out = { type, spatialReference: sr };
+    if (type === "point") {
+      out.x = Number(degrees && g.x === undefined ? g.longitude : g.x);
+      out.y = Number(degrees && g.y === undefined ? g.latitude : g.y);
+      if (Number.isFinite(Number(g.z))) out.z = Number(g.z);
+      if (!Number.isFinite(out.x) || !Number.isFinite(out.y)) return null;
+    } else if (type === "extent") {
+      for (const k of ["xmin", "ymin", "xmax", "ymax"]) out[k] = Number(g[k]);
+    } else {
+      const key = type === "polygon" ? "rings" : type === "polyline" ? "paths" : "points";
+      out[key] = copy(g[key]) || [];
+    }
+    const deg = c => toDegrees(Number(c[0]), Number(c[1]), sr);
+    Object.defineProperties(out, {
+      _gjsGeometry: { value: true },
+      /** The coordinates in degrees, as parts of [lon, lat, z]: one part for a point or an extent's ring. */
+      parts: { get() {
+        const z = c => (c.length > 2 && Number.isFinite(Number(c[2])) ? Number(c[2]) : 0);
+        const conv = list => list.map(c => { const d = deg(c); return d ? [d[0], d[1], z(c)] : null; }).filter(Boolean);
+        if (type === "point") { const d = deg([out.x, out.y]); return d ? [[[d[0], d[1], out.z || 0]]] : []; }
+        if (type === "extent") return [conv([[out.xmin, out.ymin], [out.xmax, out.ymin], [out.xmax, out.ymax], [out.xmin, out.ymax], [out.xmin, out.ymin]])];
+        if (type === "multipoint") return out.points.map(c => conv([c]));
+        return (out.rings || out.paths).map(conv);
+      } },
+      longitude: { get() { return type === "point" ? (deg([out.x, out.y]) || [])[0] : undefined; } },
+      latitude: { get() { return type === "point" ? (deg([out.x, out.y]) || [])[1] : undefined; } },
+      extent: { get() {
+        if (type === "extent") return extent(out);
+        const all = out.type === "point" ? [[out.x, out.y]] : (out.rings || out.paths || out.points.map(p => [p])).flat();
+        if (!all.length) return null;
+        const xs = all.map(c => Number(c[0])), ys = all.map(c => Number(c[1]));
+        const box = extent({ xmin: Math.min(...xs), ymin: Math.min(...ys), xmax: Math.max(...xs), ymax: Math.max(...ys), spatialReference: sr });
+        Object.defineProperty(box, "center", { value: geometry({ x: (box.xmin + box.xmax) / 2, y: (box.ymin + box.ymax) / 2, spatialReference: sr }) });
+        return box;
+      } },
+      centroid: { get() { const e = this.extent; return e && e.center; } },
+      clone: { value: () => geometry(out.toJSON()) },
+      toJSON: { value: () => {
+        const json = { spatialReference: { wkid: sr.wkid } };
+        if (type === "point") Object.assign(json, { x: out.x, y: out.y }, out.z !== undefined ? { z: out.z } : {});
+        else if (type === "extent") Object.assign(json, { xmin: out.xmin, ymin: out.ymin, xmax: out.xmax, ymax: out.ymax });
+        else json[type === "polygon" ? "rings" : type === "polyline" ? "paths" : "points"] = copy(out.rings || out.paths || out.points);
+        return json;
+      } },
+    });
+    return out;
+  }
+
+  /** A shape on the scene with its look and its values, as the SDK's Graphic: `geometry`, `symbol`, `attributes`. */
+  class Graphic extends Watchable {
+    constructor(o = {}) {
+      super();
+      this.attributes = o.attributes || {};
+      this.popupTemplate = o.popupTemplate || null;
+      this.layer = o.layer || null;
+      this.geometry = o.geometry || null;
+      this.symbol = o.symbol || null;
+      this.visible = o.visible !== false;
+    }
+    clone() { return new Graphic({ geometry: this.geometry && this.geometry.toJSON(), symbol: copy(this.symbol), attributes: { ...this.attributes }, popupTemplate: this.popupTemplate }); }
+    toJSON() { return { geometry: this.geometry ? this.geometry.toJSON() : null, symbol: this.symbol ? symbolJson(this.symbol) : null, attributes: { ...this.attributes } }; }
+  }
+  Graphic.normalise = { geometry: g => geometry(g) };
+  watched(Graphic, ["geometry", "symbol", "visible"]);
+
+  /**
+   * Shapes drawn on the scene and kept nowhere, as the SDK's GraphicsLayer: `graphics`, `add`, `addMany`, `remove`,
+   * `removeAll`. Drawn on the ground unless its `elevationInfo` says otherwise.
+   */
+  class GraphicsLayer extends Layer {
+    constructor(props = {}) {
+      super({ ...props, type: "graphics" });
+      this.listMode = props.listMode || "show";
+      this.elevationInfo = props.elevationInfo || { mode: "on-the-ground" };
+      this.graphics = new Collection();
+      this._watching = new Map();
+      this.graphics.on("change", ({ added, removed }) => {
+        for (const g of removed) { this._watching.get(g)?.remove(); this._watching.delete(g); }
+        for (const g of added) {
+          if (!g.layer) g.layer = this;
+          this._watching.set(g, g.watch(["geometry", "symbol", "visible"], () => this._changed()));
+        }
+        this._changed();
+      });
+      if (props.graphics) this.addMany(props.graphics);
+      this.loaded = true;
+      this.loadStatus = "loaded";
+    }
+    _changed() {
+      if (this._pending) return;
+      this._pending = true;
+      queueMicrotask(() => { this._pending = false; this.emit("graphics", this); });
+    }
+    add(g) { this.graphics.add(g instanceof Graphic ? g : new Graphic(g)); }
+    addMany(list) { this.graphics.addMany([...list].map(g => (g instanceof Graphic ? g : new Graphic(g)))); }
+    remove(g) { this.graphics.remove(g); }
+    removeMany(list) { for (const g of [...list]) this.graphics.remove(g); }
+    removeAll() { this.graphics.removeAll(); }
+    get fullExtent() {
+      const boxes = this.graphics.toArray().map(g => g.geometry && degreesOf(g.geometry.extent)).filter(Boolean);
+      if (!boxes.length) return null;
+      return extent({ xmin: Math.min(...boxes.map(b => b[0])), ymin: Math.min(...boxes.map(b => b[1])), xmax: Math.max(...boxes.map(b => b[2])), ymax: Math.max(...boxes.map(b => b[3])), spatialReference: { wkid: 4326 } });
+    }
+    set fullExtent(_) { /* computed from the graphics */ }
+  }
+
+  /** The look a graphic is drawn with when it has none of its own. */
+  const DEFAULT_SYMBOL = {
+    point: { type: "esriSMS", style: "esriSMSCircle", size: 9, color: [255, 176, 0, 255], outline: { color: [255, 255, 255, 255], width: 1.5 } },
+    polyline: { type: "esriSLS", color: [255, 176, 0, 255], width: 2.5 },
+    polygon: { type: "esriSFS", color: [255, 176, 0, 64], outline: { color: [255, 176, 0, 255], width: 2 } },
+  };
+
+  /** Entities drawing one graphic in a data source; the shapes follow the layer's elevation mode. */
+  function graphicEntities(source, graphic, layer) {
+    const g = graphic.geometry;
+    if (!g || graphic.visible === false) return;
+    const kind = g.type === "multipoint" ? "point" : g.type === "extent" ? "polygon" : g.type;
+    const paint = paintOf(symbolJson(graphic.symbol || DEFAULT_SYMBOL[kind]));
+    const mode = (layer && layer.elevationInfo && layer.elevationInfo.mode) || "on-the-ground";
+    const onGround = mode === "on-the-ground";
+    const offset = Number(layer && layer.elevationInfo && layer.elevationInfo.offset) || 0;
+    const at = c => C.Cartesian3.fromDegrees(c[0], c[1], (onGround ? 0 : c[2] || 0) + offset);
+    const fill = colour(paint.fill);
+    const edge = paint.outline ? colour(paint.outline) : null;
+    const add = props => { const e = source.entities.add({ ...props, properties: graphic.attributes || {} }); e._gjsGraphic = graphic; e._gjsLayer = layer; return e; };
+    const parts = g.parts;
+    if (kind === "point") {
+      for (const part of parts) for (const c of part) {
+        if (paint.picture) add({ position: at(c), billboard: { image: paint.picture, width: paint.size, height: paint.size, heightReference: onGround ? C.HeightReference.CLAMP_TO_GROUND : C.HeightReference.NONE, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+        else add({ position: at(c), point: { pixelSize: Math.max(3, paint.size), color: fill, outlineColor: edge || C.Color.WHITE, outlineWidth: edge ? Math.max(1, paint.width) : 0,
+          heightReference: onGround ? C.HeightReference.CLAMP_TO_GROUND : C.HeightReference.NONE, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+      }
+    } else if (kind === "polyline") {
+      for (const part of parts) if (part.length > 1) add({ polyline: { positions: part.map(at), width: Math.max(1, paint.width), material: fill, clampToGround: onGround } });
+    } else if (parts.length && parts[0].length > 2) {
+      add({ polygon: { hierarchy: new C.PolygonHierarchy(parts[0].map(at), parts.slice(1).map(r => new C.PolygonHierarchy(r.map(at)))), material: fill,
+        perPositionHeight: !onGround, classificationType: onGround ? C.ClassificationType.BOTH : undefined } });
+      if (edge) for (const ring of parts) add({ polyline: { positions: ring.map(at), width: Math.max(1, paint.width), material: edge, clampToGround: onGround } });
+    }
+  }
+
+  /** The colour a highlighted feature is drawn in, as the SDK's default highlight. */
+  const HIGHLIGHT = "#00ffff";
+
   // ----------------------------------------------------------------------------- the view
 
   const QUALITY = { low: { globe: 4, tiles: 32, scale: 0.75 }, medium: { globe: 2, tiles: 16, scale: 1 }, high: { globe: 1.33, tiles: 8, scale: 1 } };
@@ -1157,7 +1372,24 @@
         for (const a of added) if (a && typeof a.attach === "function") this.when(() => a.attach(this)).catch(() => {});
       });
       this.environment = new Environment(this);
-      this.ui = { add: (el, position) => this._uiAdd(el, position), remove: el => el && el.remove && el.remove() };
+      // The view's corner controls: an element, or a widget with a `container`, added at a corner; one added under a name
+      // (`add(el, { position, name })`, as the zoom buttons are) is taken away by that name, as the SDK's are.
+      const named = new Map();
+      const elementOf = x => (x && x.nodeType ? x : x && x.container && x.container.nodeType ? x.container : null);
+      this.ui = {
+        add: (x, where) => {
+          const el = elementOf(x);
+          const position = typeof where === "string" ? where : where && where.position;
+          if (where && where.name) named.set(where.name, el);
+          this._uiAdd(el, position);
+        },
+        remove: x => { const el = typeof x === "string" ? named.get(x) : elementOf(x); if (typeof x === "string") named.delete(x); if (el) el.remove(); },
+        get components() { return [...named.keys()]; },
+        set components(list) { for (const [name, el] of [...named]) if (!(list || []).includes(name)) { el.remove(); named.delete(name); } },
+      };
+      this.graphics = new GraphicsLayer({ listMode: "hide", title: "" });
+      this._clicks = new Set();
+      this._startCamera = o.camera || null;
       this.stationary = true;
       this._views = new Map();
       this._ready = this._build(o).catch(e => { this._failed = e; throw e; });
@@ -1222,8 +1454,11 @@
       widget.camera.percentageChanged = 0.05;
 
       this._handler = new C.ScreenSpaceEventHandler(scene.canvas);
-      this._clicks = new Set();
+      this._clicks = this._clicks || new Set();
       this._handler.setInputAction(e => this._click(e.position), C.ScreenSpaceEventType.LEFT_CLICK);
+      // The pointer over the scene and its leaving it, as the SDK's view says them (`view.on("pointer-move", …)`).
+      this._handler.setInputAction(e => this.emit("pointer-move", { x: e.endPosition.x, y: e.endPosition.y }), C.ScreenSpaceEventType.MOUSE_MOVE);
+      scene.canvas.addEventListener("pointerleave", e => this.emit("pointer-leave", { x: e.offsetX, y: e.offsetY }));
       this.popup = new ScenePopup(this);
       if (this._clip) this.clippingArea = this._clip;
       this._applyNavigation({ wheel: this.navigation.mouseWheelZoomEnabled, touch: this.navigation.browserTouchPanEnabled });
@@ -1236,7 +1471,8 @@
       this._listenLayers(this.map.layers);
       this.map.watch("basemap", () => this._applyBasemap());
 
-      const vp = this.map.initialViewProperties.viewpoint;
+      this._draw(this.graphics);
+      const vp = this._startCamera ? { camera: this._startCamera } : this.map.initialViewProperties.viewpoint;
       if (vp && (vp.camera || vp.targetGeometry)) await this.goTo(vp, { animate: false }).catch(() => {});
       else widget.camera.setView({ destination: C.Cartesian3.fromDegrees(15, 30, 2.2e7) });
       scene.requestRender();
@@ -1371,7 +1607,9 @@
         await layer.load();
         if (!this._views.has(layer)) return view;
         await this._drawParts(view);
+        view.highlight = ids => this._highlight(view, ids);
         view.watch = layer.watch(["visible", "opacity"], () => this._applyShow(layer));
+        if (layer.type === "graphics") view.graphicsWatch = layer.on("graphics", () => this._regraphic(view));
         view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible", "timeExtent", "event:edits"], () => this._redraw(layer));
         this._applyShow(layer);
         this.engine.scene.requestRender();
@@ -1385,6 +1623,13 @@
       const layer = view.layer;
       const w = this.engine;
       const t = layer.type;
+      if (t === "graphics") {
+        const source = new C.CustomDataSource(layer.title || layer.id);
+        for (const g of layer.graphics) graphicEntities(source, g, layer);
+        await w.dataSources.add(source);
+        view.source = source;
+        return;
+      }
       const q = QUALITY[this._quality] || QUALITY.medium;
       if (t === "scene" || t === "building-scene" || t === "point-cloud" || t === "integrated-mesh") {
         const provider = await C.I3SDataProvider.fromUrl(resource(layer.url, layer.customParameters), {
@@ -1590,6 +1835,51 @@
       this.engine.scene.requestRender();
     }
 
+    /** A graphics layer drawn again in place, its shapes as they are now. */
+    _regraphic(v) {
+      if (!v.source || !this.engine) return;
+      v.source.entities.suspendEvents();
+      v.source.entities.removeAll();
+      for (const g of v.layer.graphics) graphicEntities(v.source, g, v.layer);
+      v.source.entities.resumeEvents();
+      v._opacity = undefined;
+      this._applyShow(v.layer);
+    }
+
+    /**
+     * Features drawn in the highlight colour, by object id (or graphics, for a graphics layer), as the SDK's
+     * `layerView.highlight(ids)`: answers `{ remove }`, which draws them as they were. A tiled layer is not highlighted.
+     */
+    _highlight(v, which) {
+      const list = Array.isArray(which) ? which : [which];
+      const oid = v.layer.objectIdField || "objectid";
+      const wanted = new Set(list.map(x => (x && typeof x === "object" ? x : String(x))));
+      const lit = [];
+      const cyan = C.Color.fromCssColorString(HIGHLIGHT);
+      const now = C.JulianDate.now();
+      for (const e of v.source ? v.source.entities.values : []) {
+        const id = e.properties && e.properties[oid] ? e.properties[oid].getValue(now) : undefined;
+        if (!(wanted.has(e._gjsGraphic) || (id !== undefined && wanted.has(String(id))))) continue;
+        const kept = {};
+        if (e.polygon) { kept.polygon = e.polygon.material; e.polygon.material = cyan.withAlpha(0.55); }
+        if (e.polyline) { kept.polyline = e.polyline.material; e.polyline.material = cyan; }
+        if (e.point) { kept.point = [e.point.outlineColor, e.point.outlineWidth]; e.point.outlineColor = cyan; e.point.outlineWidth = 3; }
+        if (e.billboard) { kept.billboard = e.billboard.color; e.billboard.color = cyan; }
+        lit.push([e, kept]);
+      }
+      this.engine && this.engine.scene.requestRender();
+      return { remove: () => {
+        for (const [e, kept] of lit) {
+          if (kept.polygon && e.polygon) e.polygon.material = kept.polygon;
+          if (kept.polyline && e.polyline) e.polyline.material = kept.polyline;
+          if (kept.point && e.point) { e.point.outlineColor = kept.point[0]; e.point.outlineWidth = kept.point[1]; }
+          if (kept.billboard && e.billboard) e.billboard.color = kept.billboard;
+        }
+        lit.length = 0;
+        this.engine && this.engine.scene.requestRender();
+      } };
+    }
+
     async _redraw(layer) {
       const v = this._views.get(layer);
       if (!v) return;
@@ -1602,6 +1892,7 @@
       const v = this._views.get(layer);
       if (!v) return;
       this._views.delete(layer);
+      v.graphicsWatch && v.graphicsWatch.remove();
       v.watch && v.watch.remove();
       v.restyle && v.restyle.remove();
       const w = this.engine;
@@ -1665,39 +1956,61 @@
       const w = this.engine;
       if (!w || !target) return Promise.resolve();
       const duration = options.animate === false ? 0 : (options.duration ?? 1200) / 1000;
+      const fly = o => new Promise(resolve => w.camera.flyTo({ ...o, duration, complete: resolve, cancel: resolve }));
       let tilt = target.tilt;
       let heading = target.heading;
-      let t = target.target || target;
-      // A list of extents (Zoom to all): the box around them.
-      if (Array.isArray(t)) {
-        const boxes = t.map(e => degreesOf(e)).filter(Boolean);
+      const scale = target.scale ?? (Number.isFinite(target.zoom) ? 591657527.591555 / Math.pow(2, target.zoom) : undefined);
+      let t = target.target || (target.center && !target.position ? target.center : null) || target;
+      // A list — extents, geometries, graphics (Zoom to all, a route and its stops): the box around them.
+      if (Array.isArray(t) && !(t.length === 2 && t.every(Number.isFinite))) {
+        const boxes = t.map(x => (x && x.geometry !== undefined && !x.xmin ? x.geometry : x)).map(x => {
+          const g = geometry(x) || x;
+          return g && (g.type === "point" ? (() => { const d = toDegrees(g.x, g.y, g.spatialReference); return d && [d[0], d[1], d[0], d[1]]; })() : degreesOf(g.extent || g));
+        }).filter(Boolean);
         if (boxes.length === 0) return Promise.resolve();
         t = { xmin: Math.min(...boxes.map(b => b[0])), ymin: Math.min(...boxes.map(b => b[1])), xmax: Math.max(...boxes.map(b => b[2])), ymax: Math.max(...boxes.map(b => b[3])), spatialReference: { wkid: 4326 } };
+        // One place, or several at one place: a box of a few hundred metres around it.
+        if (t.xmax - t.xmin < 0.002 && t.ymax - t.ymin < 0.002) { const cx = (t.xmin + t.xmax) / 2, cy = (t.ymin + t.ymax) / 2; t = { ...t, xmin: cx - 0.002, xmax: cx + 0.002, ymin: cy - 0.0015, ymax: cy + 0.0015 }; }
+      } else if (Array.isArray(t)) {
+        t = { x: t[0], y: t[1], spatialReference: { wkid: 4326 } };
       }
+      if (t && t.geometry !== undefined && t.xmin === undefined && !t.rings && !t.paths && t.x === undefined) t = t.geometry;
       if (t.camera) t = t.camera;
-      if (t.position && (t.heading !== undefined || t.tilt !== undefined || t.position.z !== undefined)) {
-        const view = cameraToCesium(t);
-        return new Promise(resolve => w.camera.flyTo({ ...view, duration, complete: resolve, cancel: resolve }));
-      }
-      const geometry = t.targetGeometry || t;
-      const box = degreesOf(geometry.xmin !== undefined ? geometry : null);
-      if (box) {
+      if (t.position && (t.heading !== undefined || t.tilt !== undefined || t.position.z !== undefined)) return fly(cameraToCesium(t));
+      const g = t.targetGeometry ? geometry(t.targetGeometry) : geometry(t);
+      const shape = g && g.type !== "point" ? g : null;
+      const box = degreesOf(shape ? (shape.type === "extent" ? shape : shape.extent) : (t.xmin !== undefined ? t : null));
+      if (box && scale === undefined) {
         const rect = C.Rectangle.fromDegrees(box[0], box[1], box[2], box[3]);
-        if (!tilt) return new Promise(resolve => w.camera.flyTo({ destination: rect, duration, complete: resolve, cancel: resolve }));
+        if (!tilt) return fly({ destination: rect });
         const sphere = C.BoundingSphere.fromRectangle3D(rect, C.Ellipsoid.WGS84, 0);
         const range = Math.max(sphere.radius * 2.6, 200);
         return new Promise(resolve => w.camera.flyToBoundingSphere(sphere, {
           offset: new C.HeadingPitchRange(C.Math.toRadians(heading || 0), C.Math.toRadians(tilt - 90), range), duration, complete: resolve, cancel: resolve,
         }));
       }
-      if (geometry.x !== undefined && geometry.y !== undefined) {
-        const sr = reference(geometry.spatialReference);
-        const [lon, lat] = sr.isWebMercator ? lonLat(geometry.x, geometry.y) : [geometry.x, geometry.y];
-        const height = options.height || 1500;
-        return new Promise(resolve => w.camera.flyTo({ destination: C.Cartesian3.fromDegrees(lon, lat, height), duration, complete: resolve, cancel: resolve }));
-      }
-      return Promise.resolve();
+      // A point, or a box's middle at a scale: looked at from where the camera is, unless a heading, a tilt or a scale
+      // says otherwise. The rotation and the fly controller turn the camera this way, a step at a time.
+      let lon, lat, z = 0;
+      if (box) { lon = (box[0] + box[2]) / 2; lat = (box[1] + box[3]) / 2; }
+      else if (g && g.type === "point") { const d = toDegrees(g.x, g.y, g.spatialReference); if (!d) return Promise.resolve(); [lon, lat] = d; z = g.z || 0; }
+      else return Promise.resolve();
+      const centre = C.Cartesian3.fromDegrees(lon, lat, z);
+      const cam = w.camera;
+      const range = scale !== undefined ? Math.max(50, scale / 3.5)
+        : target.center || target.target ? Math.max(50, C.Cartesian3.distance(cam.positionWC, centre)) : options.height || 1500;
+      const pitch = tilt !== undefined ? C.Math.toRadians(tilt - 90) : (target.center || target.target ? cam.pitch : C.Math.toRadians(-90));
+      const head = heading !== undefined ? C.Math.toRadians(heading) : cam.heading;
+      const offset = new C.HeadingPitchRange(head, Math.min(-0.01, pitch), range);
+      if (!duration) { cam.lookAt(centre, offset); cam.lookAtTransform(C.Matrix4.IDENTITY); w.scene.requestRender(); return Promise.resolve(); }
+      return new Promise(resolve => cam.flyToBoundingSphere(new C.BoundingSphere(centre, 0), { offset, duration, complete: resolve, cancel: resolve,
+        easingFunction: options.easing === "linear" ? C.EasingFunction.LINEAR_NONE : undefined }));
     }
+
+    /** The view's size in pixels, and the zoom level its scale is nearest to, as the SDK's. */
+    get width() { return this.container.clientWidth; }
+    get height() { return this.container.clientHeight; }
+    get zoom() { const s = this.scale; return s > 0 ? Math.log2(591657527.591555 / s) : 0; }
 
     // ------------------------------------------------------------- screen and picking
 
@@ -1769,6 +2082,7 @@
 
     on(name, fn) {
       if (name === "click") { this._clicks.add(fn); return { remove: () => this._clicks.delete(fn) }; }
+      if (/^pointer-/.test(name)) return this.watch("event:" + name, fn);
       return this.watch(name, fn);
     }
 
@@ -1842,17 +2156,21 @@
       this._weatherTick = () => { restore(); w.scene.requestRenderMode = true; };
     }
 
+    /** An element in one of the view's four corners — `top-left` by default — stacked in the order added. */
     _uiAdd(el, position) {
       if (!el) return;
-      const box = this._uiBox || (this._uiBox = (() => {
+      const corner = /^(top|bottom)-(left|right)$/.test(position || "") ? position : position === "manual" ? "manual" : "top-left";
+      this._uiBoxes = this._uiBoxes || {};
+      const box = this._uiBoxes[corner] || (this._uiBoxes[corner] = (() => {
         const b = document.createElement("div");
         b.className = "gjsSceneUi";
-        b.style.cssText = "position:absolute;inset-block-start:8px;inset-inline-start:8px;z-index:4;display:flex;flex-direction:column;gap:6px";
-        this.container.style.position = this.container.style.position || "relative";
+        b.dataset.corner = corner;
+        const [v, hz] = corner === "manual" ? ["top", "left"] : corner.split("-");
+        b.style.cssText = `position:absolute;inset-block-${v === "top" ? "start" : "end"}:${v === "top" ? 8 : 28}px;inset-inline-${hz === "left" ? "start" : "end"}:8px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:${hz === "left" ? "flex-start" : "flex-end"}`;
+        if (getComputedStyle(this.container).position === "static") this.container.style.position = "relative";
         this.container.append(b);
         return b;
       })());
-      if (position && /right/.test(position)) { box.style.insetInlineStart = "auto"; box.style.insetInlineEnd = "8px"; }
       box.append(el);
     }
 
@@ -2144,6 +2462,7 @@
     tools, analyses,
     uniqueValues, summaryStatistics, classBreaks, Legend, hex, rendererJson, popupJson, fieldOf, REST_FIELD_TYPE, hitOf,
     load, setToken, readJson, fetchFor, Collection, Layer, WebScene, Basemap, Slide, SceneView, Watchable,
+    Graphic, GraphicsLayer, geometry, toDegrees, viewpoint, cameraObject,
     extent, reference, degreesOf, lonLat, mercator, symbolFor, paintOf, applyVariables, TYPE_OF, LAYER_TYPE, TILED_3D,
     engine: () => C,
   });
