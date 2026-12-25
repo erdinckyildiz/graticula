@@ -6,7 +6,9 @@
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2026-10-31, by owner decision: *"2B OpenLayers, sahne SDK"*, chosen over *"Her yerde SDK"* and *"Sahne için açık motor"* when the coordinator asked which engine [ADR-101](ADR-101-studio-is-walked-the-way-a-portal-user-walks-it.md) condition 4 should settle on. |
 | **Supersedes** | — |
-| **Superseded by** | — |
+| **Superseded by** | [ADR-366](ADR-366-graticula-js-replaces-the-arcgis-maps-sdk.md), its scene half, 2026-12-25 |
+
+> **Scene half superseded 2026-12-25 by [ADR-366](ADR-366-graticula-js-replaces-the-arcgis-maps-sdk.md).** Esri's terms (E300 footnotes 63 and 64, Master Agreement B.1(i)) do not allow the SDK in a product that competes with Esri's and is not used with an Esri product. Scenes move to CesiumJS behind graticula.js; the 2D half of this decision stands.
 
 ---
 

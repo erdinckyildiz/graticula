@@ -1,0 +1,132 @@
+# ADR-366 — graticula.js replaces the ArcGIS Maps SDK in every product page: OpenLayers draws 2D, CesiumJS draws scenes
+
+| | |
+|---|---|
+| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Confidence** | `HIGH` that Esri's terms do not allow the SDK in Graticula's pages · `MEDIUM` that CesiumJS covers the scene tools the SDK gave, without building some of them ourselves (condition 3) |
+| **Decided** | 2026-12-25, **by owner decision.** The owner asked whether using the SDK could cause a licence problem. The answer was §4. The owner then asked whether we could write our own library (*"arcgis.js gibi graticula.js?"*), was offered A (an API of ours over OpenLayers for 2D) and B (the same API over CesiumJS for scenes), and answered *"A'yı ve B'yi al … Tamamını çevir. Ama şu anki repoyu da bir branchte tutalım. Graticula with arcgis diye"*. |
+| **Supersedes** | [ADR-253](ADR-253-openlayers-draws-2d-and-the-maps-sdk-draws-scenes.md) (its scene half); reopens and closes [ADR-020](ADR-020-admin-console-and-service-status.md) §4's `VERIFY` |
+| **Superseded by** | — |
+
+---
+
+## 1. Context
+
+Graticula's pages loaded the ArcGIS Maps SDK for JavaScript from `js.arcgis.com` in four places on 2026-12-25 (v2.0.21):
+
+| Page | What the SDK drew |
+|---|---|
+| `index.html` / `console.js` | Server's service preview map (`MapView`, `FeatureLayer`, `VectorTileLayer`) |
+| `map.html` / `map.js` | The "ArcGIS SDK" page in Studio's app launcher |
+| `scene.html` / `scene.js` | Scene Viewer: 37 SDK modules, the scene tools included |
+| `experience.js` | Experience Builder's scene widget and every tool that runs on a scene |
+
+Every other map was already OpenLayers ([ADR-253](ADR-253-openlayers-draws-2d-and-the-maps-sdk-draws-scenes.md)).
+
+Two earlier decisions left the SDK's terms unread on purpose:
+
+- [ADR-020](ADR-020-admin-console-and-service-status.md) §4 reasoned that *"loading the SDK from Esri's CDN is not redistribution"* and marked the SDK's terms `VERIFY`.
+- ADR-253 §7 listed *"Esri keeps serving the SDK from `js.arcgis.com` on terms that allow this use"* as unverified.
+
+The first argument is true about copyright and says nothing about **use**. Esri's terms restrict what the SDK may be used for, wherever its files come from. §4 is what those terms say.
+
+## 2. Alternatives considered
+
+### Alternative A — keep the SDK and read the terms generously
+
+**Argument for.** Nothing to build. The SDK is the most capable ArcGIS client there is, and pointing it at this server is the strongest compatibility test available (ADR-020 §4).
+
+**Argument against.** The terms in §4 are not ambiguous enough to read generously. A product whose users are people *"who cannot or will not enter into Esri licensing"* ([product-context.md](../product-context.md)) cannot make every deployment depend on Esri's licence.
+
+### Alternative B — the SDK as an operator's option, off by default
+
+**Argument for.** An operator who holds an Esri licence could switch it on.
+
+**Argument against.** It does not cure B.1(i): the SDK would still be incorporated into a product that competes with Esri's. Footnote 63 also requires the application to be used with another Esri product, which the deployments this product is for do not have.
+
+### Alternative C — ask Esri for written permission
+
+**Argument against.** Graticula exists to replace ArcGIS Enterprise. Asking a competitor to permit that is not a plan.
+
+### Alternative D — our own rendering engines, 2D and 3D
+
+**Argument against.** OpenLayers is BSD-2-Clause and carries no licence problem, so replacing it gains nothing. A 3D globe engine is years of work, and CesiumJS (Apache-2.0) already reads I3S, 3D Tiles and ArcGIS tiled elevation.
+
+### Alternative E — graticula.js: our API, OpenLayers and CesiumJS behind it (chosen)
+
+**Argument for.** No Esri code in any product page. One place for what ArcGIS documents mean: a renderer, a popup, a web map, a web scene. The engines stay behind our API, which is [build-vs-adopt-policy.md](../build-vs-adopt-policy.md)'s tier-2 rule: no OpenLayers or Cesium type in graticula.js's signatures.
+
+## 3. Counterarguments to the preferred option
+
+- **The SDK found real defects.** It found four refused parameters the first time it was pointed here (ADR-020 §4), and it has kept finding them. Losing it from the product does not lose it as a test: it stays in `tools/sdk-probe`, which is not shipped (condition 5).
+- **Scene Viewer loses tools until they are rebuilt.** The SDK gave widgets for measurement, slice, shadow, line of sight, viewshed, elevation profile, volume, dimension, building explorer and weather. Cesium gives the primitives (clipping planes, shadow maps, `sampleHeight`, I3S filters); the widgets are ours to write. That is condition 3, and it is the largest cost of this decision.
+- **CesiumJS is large.** The built library is tens of megabytes with its workers and assets. It is vendored rather than loaded from a CDN, for the reason ADR-020 §4b gave for OpenLayers: an air-gapped deployment works, and nobody outside learns that the server exists.
+- **Cesium has its own service, Cesium ion.** Its default token, imagery and terrain come from Cesium's servers and their terms. graticula.js sets no ion token and asks Cesium for no default imagery, terrain or geocoder (condition 4).
+- **ADR-253 offered *"Sahne için açık motor"* on 2026-10-31, and the owner chose the SDK.** That choice was made without §4. This ADR records the reversal; it does not pretend the earlier choice was not made.
+
+## 4. Evidence
+
+Read 2026-12-25 from Esri's own documents. The quotes are exact.
+
+| Claim | Evidence | Source |
+|---|---|---|
+| The SDK is governed by Esri's product-specific terms | *"is subject to the terms outlined in the product-specific terms of use"* | [developers.arcgis.com/javascript/latest/licensing](https://developers.arcgis.com/javascript/latest/licensing/) |
+| The SDK's E300 entry | *"ArcGIS Maps SDK for JavaScript (16; 63; 64)"* | [E300](https://www.esri.com/content/dam/esrisites/en-us/media/legal/product-specific-terms-of-use/e300.pdf), dated November 10, 2026 |
+| A web application built with it must be used with an Esri product | 63: *"Value-Added Application for web deployment must be used in conjunction with other Esri Products."* 64: *"Third-party technologies may be used in conjunction with Value-Added Applications as long as the Value-Added Applications are always used in conjunction with other Esri Product(s)."* | E300, footnotes 63 and 64 |
+| What a Value-Added Application is | *"an application developed by Customer for use in conjunction with the authorized use of any Software, Data, or Online Services."* | [E204CW](https://www.esri.com/content/dam/esrisites/en-us/media/legal/ma-translations/english.pdf), Attachment A, revised August 14, 2026 |
+| No Esri code in a competing product | B.1(i): Customer will not *"Incorporate any portion of Esri Offerings into a product or service for third-party use that competes with the Esri Offerings"* | E204CW, Article B.1 |
+| No revenue through an application that gives access to Esri software | B.1(l): *"Generate revenue by providing access to Software or Online Services through a Value-Added Application."* | E204CW, Article B.1 |
+| Attribution is owed even without a map | *"Attribution is required for applications that either contain a map or do not contain a map."* | [developers.arcgis.com/javascript/latest/attribution](https://developers.arcgis.com/javascript/latest/attribution/) |
+| No Esri basemap, key or hosted service was in use | `git grep` over `src/` for `arcgisonline.com`, `basemaps-api.arcgis`, `basemapstyles`, `services.arcgis.com`: no match | v2.0.21 |
+| OpenLayers carries no such term | BSD-2-Clause, vendored since 2026-08-16 | [DEPENDENCY-LICENSES.md](../../DEPENDENCY-LICENSES.md) |
+| CesiumJS carries no such term | npm `cesium` 1.148.1: `"license": "Apache-2.0"` | registry.npmjs.org/cesium/latest, 2026-12-25 |
+
+This is a reading of Esri's text, not legal advice. The text leaves little room, and the decision does not depend on a finer reading of it.
+
+## 5. Decision
+
+1. **No product page loads the ArcGIS Maps SDK.** Product pages are everything served from `wwwroot` that a user of a deployment reaches.
+2. **graticula.js** is a set of Studio's classic scripts under one global, `Graticula`. It reads ArcGIS documents (layer, renderer, label, popup, web map, web scene) and draws them:
+   - **2D on OpenLayers.** It builds on what Studio already shares: `esri-symbols.js` (D-502), `vector-tiles.js` (D-605), and the ground rule in `ground.js`.
+   - **Scenes on CesiumJS**, vendored under `wwwroot/cesium/`, with no ion token and no default imagery, terrain or geocoder.
+   - Neither engine's types appear in graticula.js's API.
+3. **The SDK stays as a test tool.** It remains in `tools/sdk-probe` and in tests that check compatibility with Esri clients. These are not shipped.
+4. **`map.html` leaves Studio.** It moves to `tools/sdk-probe/`, and the launcher no longer offers it.
+5. **`Graticula:MapSdkUrl` is still read** (ADR-032 §5: no deployment has to be reconfigured to start). No product page uses it. The Content-Security-Policy names no SDK origin.
+6. **The snapshot branch `graticula-with-arcgis`** keeps v2.0.21, the last version with the SDK in its pages, at the owner's request.
+
+## 6. Consequences
+
+**Positive.**
+- A deployment makes no request to Esri. Scenes work air-gapped.
+- What an ArcGIS renderer or popup means is written once, for 2D and for scenes.
+
+**Negative.**
+- Scene tools must be rebuilt (condition 3).
+- The image grows by Cesium's size.
+- Two engines must be kept looking alike, which ADR-253 already accepted.
+
+**Ports created.** `Graticula.MapView` and `Graticula.SceneView` are the seams. OpenLayers and Cesium objects stay inside them and inside the layer builders; a page that needs the engine object for something the API does not yet offer asks for it through `view.engine` and says so in a comment. Each such use is a gap in the API, not a licence.
+
+## 7. Assumptions this decision rests on
+
+| ID | Assumption | Status |
+|---|---|---|
+| — | **INFERRED (a):** graticula.js is for Graticula's own pages for now. Whether third parties may build apps on it, and under what licence (the Graticula Community License forbids building on the product without permission, [ADR-180](ADR-180-the-outbound-licence-is-the-community-licence.md)), was asked and not yet answered. | To confirm |
+| — | **INFERRED (b):** the SDK in `tools/` and in tests is outside §4's terms because nothing there is deployed or given to third parties. | To confirm |
+| — | CesiumJS reads this server's I3S, 3D Tiles and tiled elevation (LERC, [ADR-137](ADR-137-an-image-service-answers-lerc.md), [ADR-182](ADR-182-an-image-service-can-be-an-elevation-surface.md)) closely enough to draw them | Measured per layer type while building (condition 2) |
+
+## 8. Dependencies
+
+**Depends on:** [ADR-020](ADR-020-admin-console-and-service-status.md), [ADR-180](ADR-180-the-outbound-licence-is-the-community-licence.md), [ADR-253](ADR-253-openlayers-draws-2d-and-the-maps-sdk-draws-scenes.md), [ADR-269](ADR-269-scenes-web-scenes-scene-packages-and-generated-i3s.md), [ADR-270](ADR-270-scene-viewer-to-arcgis-enterprise-parity.md), [ADR-361](ADR-361-studio-runs-and-builds-web-experiences.md).
+
+**Depended on by:** —
+
+## 9. Conditions
+
+1. **No product page loads the SDK.** A test fails the build if `js.arcgis.com`, `esri/` module names or `surface.js` reappear under `wwwroot`. The only exception is a comment that explains why the SDK is gone.
+2. **Every layer type Scene Viewer opened with the SDK opens on Cesium**: scene layer (I3S), integrated mesh (3D Tiles), feature, imagery, elevation, GeoJSON, CSV, group, web tile. Each type is measured against this server. A type that cannot be drawn is named here with the reason.
+3. **Every scene tool the SDK gave is rebuilt on Cesium or recorded here as not built, with the reason**: distance and area measurement, elevation profile, line of sight, slice, daylight and shadow cast, weather, viewshed, dimension, volume, building explorer, editor, time slider, Gaussian splat. This applies to Scene Viewer and to Experience Builder's scene widget.
+4. **No request leaves the deployment for Cesium's sake.** No ion token, no default base layer, terrain or geocoder. The CSP gains only what Cesium's workers need from the same origin.
+5. **The SDK appears only in `tools/` and `tests/`.** [DEPENDENCY-LICENSES.md](../../DEPENDENCY-LICENSES.md) says so, and the stale sentence that said the SDK was used only on a probe page is corrected.
+6. **The owner answers INFERRED (a) and (b).**

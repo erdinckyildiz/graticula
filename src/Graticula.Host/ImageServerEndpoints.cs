@@ -604,12 +604,15 @@ internal static partial class ImageServerEndpoints
                     // paid — Esri's own client asking for the pixels.
                     links:
                     [
-                        ("ArcGIS SDK", "/studio/map.html?face=imageserver"
+                        // ADR-366: Map Viewer and Scene Viewer, where the ArcGIS SDK page was — Esri's terms do not allow
+                        // the SDK in this product.
+                        ("Map Viewer", "/studio/webmap.html?face=imageserver"
                             + $"&service={Uri.EscapeDataString(coverage.QualifiedName)}"),
                         // ADR-182: an elevation surface is also a 3D scene's ground, which is what it is for.
                         .. (coverage.Elevation
-                            ? new[] { ("ArcGIS SDK scene", "/studio/map.html?face=imageserver&scene=1"
-                                + $"&service={Uri.EscapeDataString(coverage.QualifiedName)}") }
+                            ? new[] { ("Scene Viewer", "/studio/scene.html?layer="
+                                + Uri.EscapeDataString($"{path}") + "&title="
+                                + Uri.EscapeDataString(coverage.QualifiedName)) }
                             : []),
                         ("Export", $"{path}/exportImage?bbox={Extent(info.Extent)}"
                             + $"&bboxSR={info.Srid.ToString(CultureInfo.InvariantCulture)}"

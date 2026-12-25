@@ -5173,8 +5173,7 @@ public static class Program
                         // user keeps, where `Map` is the operator's look at one service.
                         ("Map Viewer", "/studio/webmap.html"
                             + $"?service={Uri.EscapeDataString(service.QualifiedName)}"),
-                        ("ArcGIS SDK", "/studio/map.html"
-                            + $"?service={Uri.EscapeDataString(service.QualifiedName)}"),
+                        // ADR-366: the ArcGIS SDK link is gone — Esri's terms do not allow the SDK in this product.
                     ],
                     linksLabel: "View in",
                     tree: LayerTree(service, context.Request.Path),
@@ -5656,9 +5655,7 @@ public static class Program
                         ("Map Viewer", "/studio/webmap.html"
                             + $"?service={Uri.EscapeDataString(ServicePathOf(context.Request.Path))}"
                             + $"&layer={layer.LayerIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
-                        ("ArcGIS SDK", "/studio/map.html"
-                            + $"?service={Uri.EscapeDataString(ServicePathOf(context.Request.Path))}"
-                            + $"&layer={layer.LayerIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
+                        // ADR-366: the ArcGIS SDK link is gone — Esri's terms do not allow the SDK in this product.
                         ("Query", context.Request.Path + "/query"),
                     ],
 

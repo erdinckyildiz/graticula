@@ -210,8 +210,7 @@ internal static class MapServerEndpoints
                         // this service as features — the map face's link showing the other face.
                         ("Map Viewer", "/studio/webmap.html?face=mapserver"
                             + $"&service={Uri.EscapeDataString(service.QualifiedName)}"),
-                        ("ArcGIS SDK", "/studio/map.html?face=mapserver"
-                            + $"&service={Uri.EscapeDataString(service.QualifiedName)}"),
+                        // ADR-366: the ArcGIS SDK link is gone — Esri's terms do not allow the SDK in this product.
                         ("Export", $"{path}/export?{ExtentText(layers)}"
                             + $"&size=800,600&format=png&transparent=true&f=image"),
                         ("Legend", $"{path}/legend?f=json"),

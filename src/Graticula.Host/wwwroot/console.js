@@ -38,7 +38,6 @@ const TILE_COLOUR = "#8fb8cc";
 // each is cheaper than tracking when the last <img> using one went away.
 const pictures = new Map();
 const shown = new Map();     // layer name -> { colour, layer, tiled }
-let esri = null;             // the SDK modules, loaded once
 let view = null;
 
 let known = [];              // last /admin/layers listing — Server only
@@ -4662,96 +4661,50 @@ function openScreen(surface, screen, folder) {
 // ---------------------------------------------------------------------- map
 
 /**
- * Loads the SDK once and teaches it to authenticate.
+ * Fetches with this console's credential on this server only.
  *
- * The map's requests go straight from the browser to /rest/services/… and would
- * otherwise carry no credential — so a private or organization layer would 404
- * for the map while the console can see it perfectly. ADR-015 §4's answer to
- * this in the ArcGIS world is a `token=` query parameter, which we deliberately
- * do not implement because a credential in a URL leaks into every proxy log.
- *
- * An interceptor puts it in the Authorization header instead, which is the form
- * ADR-015 §4 says clients should prefer. That it works with the real SDK is the
- * argument for not rushing `token=`.
+ * The map's requests go straight from the browser to /rest/services/… and would otherwise carry no credential, so a
+ * private or organization layer would 404 for the map while the console can see it perfectly. ADR-015 §4's answer in
+ * the ArcGIS world is a `token=` query parameter, which we deliberately do not implement because a credential in a URL
+ * leaks into every proxy log; the Authorization header is the form it says clients should prefer. graticula.js loads
+ * the map's documents, features, tiles and pictures through this, so all of them carry it (ADR-366).
  */
-const SDK = window.GRATICULA_MAP_SDK;
-
-/**
- * Fetches the map SDK the first time a map is wanted, and not before.
- *
- * <b>It used to be a blocking script tag in the head, which made the whole
- * console hostage to a third-party CDN</b> — D-44. Loaded here, a blocked or
- * unreachable CDN costs the map and nothing else, and says so in words instead of
- * leaving buttons that do nothing.
- */
-function loadSdk() {
-  if (window.require) return Promise.resolve();
-  if (loadSdk._started) return loadSdk._started;
-
-  loadSdk._started = new Promise((resolve, reject) => {
-    // <b>No literal fallback, deliberately — ADR-034 condition 3.</b> A hard-coded address
-    // here would be a copy the Content-Security-Policy does not know about, which is the
-    // trap §5e names: the script would be fetched and the browser would refuse it, leaving a
-    // dead map and nothing in the server's log. Saying so is the honest failure.
-    if (!SDK) {
-      reject(new Error(
-        "This page did not receive the map SDK's address from the server, so it cannot load "
-        + "the map library. surface.js is generated from Graticula:MapSdkUrl and should be "
-        + "loaded before this script."));
-      return;
-    }
-
-    const css = document.createElement("link");
-    css.rel = "stylesheet";
-    css.href = SDK + "esri/themes/light/main.css";
-    document.head.append(css);
-
-    // ADR-281: 5.x is loaded as a module (core.js), which still answers `require`; 4.x by its classic init.
-    const script = document.createElement("script");
-    const modular = !/\/4\.\d+\/$/.test(SDK);
-    if (modular) script.type = "module";
-    script.src = modular ? SDK + "core.js" : SDK;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error(
-      "The map library could not be loaded from " + SDK + ". Everything else in this "
-      + "console works without it; only the map needs it. A script blocker, an offline "
-      + "machine or an air-gapped deployment will all look like this."));
-    document.head.append(script);
-  });
-
-  return loadSdk._started;
+function consoleMapFetch(url, init = {}) {
+  // `startsWith` alone would pass https://host.example.net for https://host: the token stays on this server.
+  return consoleOwnOrigin(url)
+    ? fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: "Bearer " + token } })
+    : fetch(url, { ...init, credentials: "omit" });
 }
 
-async function loadEsri() {
-  if (esri) return esri;
-  await loadSdk();
+/**
+ * Loads the map library the first time a map is wanted, and not before: OpenLayers, the shared symbol and tile style
+ * readers, and graticula.js — all from this server.
+ *
+ * <b>ADR-366: this map was the ArcGIS Maps SDK, fetched from Esri's CDN, and it is not any more.</b> Esri's terms do not
+ * allow the SDK in a product that competes with Esri's and is not used with an Esri product. A second gain: the map
+ * no longer depends on a third party being reachable, so an air-gapped deployment draws it too.
+ */
+let graticulaLoading = null;
 
-  return new Promise((resolve, reject) => {
-    require([
-      "esri/Map", "esri/views/MapView", "esri/layers/FeatureLayer",
-      "esri/layers/VectorTileLayer", "esri/layers/GeoJSONLayer",
-      "esri/layers/WebTileLayer", "esri/Basemap", "esri/config", "esri/core/reactiveUtils",
-    ], (Map, MapView, FeatureLayer, VectorTileLayer, GeoJSONLayer, WebTileLayer, Basemap,
-        config, reactiveUtils) => {
-      config.request.interceptors.push({
-        urls: location.origin,
-        before: params => {
-          // `urls` matches by prefix, so https://host.example.net passes for https://host: the token stays on this server.
-          if (!consoleOwnOrigin(params.url)) return;
-          params.requestOptions.headers = {
-            ...(params.requestOptions.headers || {}),
-            Authorization: "Bearer " + token,
-          };
-        },
-      });
-
-      esri = {
-        Map, MapView, FeatureLayer, VectorTileLayer, GeoJSONLayer, WebTileLayer, Basemap,
-        reactiveUtils,
-      };
-      resolve(esri);
-    }, reject);
-  });
+function loadGraticula() {
+  if (window.Graticula && window.Graticula.MapView) return Promise.resolve(window.Graticula);
+  if (!graticulaLoading) {
+    const script = src => new Promise((resolve, reject) => {
+      const tag = document.createElement("script");
+      tag.src = src;
+      tag.onload = () => resolve();
+      tag.onerror = () => reject(new Error(`${src} could not be loaded from this server.`));
+      document.head.append(tag);
+    });
+    graticulaLoading = (async () => {
+      if (!(await loadOpenLayers())) throw new Error("The map library (ol.js) could not be loaded from this server.");
+      if (!window.GraticulaEsriSymbols) await script("esri-symbols.js");
+      if (!window.GraticulaVectorTiles) await script("vector-tiles.js");
+      if (!(window.Graticula && window.Graticula.MapView)) await script("graticula.js");
+      return window.Graticula;
+    })().catch(e => { graticulaLoading = null; throw e; });
+  }
+  return graticulaLoading;
 }
 
 /**
@@ -4796,7 +4749,7 @@ const basemapUrl = () => localStorage.getItem(BASEMAP_KEY) || "";
  * Holding the view in a variable made it worse in a second way: the
  * `if (view) return view` guard returned the half-built view to a second click,
  * so two clicks in the initialising window both raced. Memoising the *promise*
- * means the second caller waits for the first. `loadSdk` in this file already
+ * means the second caller waits for the first. `loadGraticula` in this file already
  * does exactly this, which is the argument for it.
  */
 let viewReady = null;
@@ -4830,96 +4783,30 @@ async function ensureMap() {
 }
 
 async function buildMap() {
-  const { Map, MapView, GeoJSONLayer, VectorTileLayer, WebTileLayer, Basemap } =
-    await loadEsri();
+  const G = await loadGraticula();
 
   const url = basemapUrl();
 
-  // <b>Our own ground when no tiles are configured</b> — countries, lakes and a
-  // graticule from ground.js, so this page and the standalone viewer draw the same
-  // map. Removing the OpenStreetMap default left geometry floating in white, where
-  // being in the wrong place and having no data look identical.
-  // VectorTileLayer passed as well, so an imported ground can replace the vendored
-  // world here exactly as it does in the viewer — one rule, ground.js decides.
-  // WebTileLayer passed, so ground.js can draw OpenStreetMap here exactly as the
-  // viewer does. Without it this page fell through to the vendored Natural Earth
-  // files and the owner asked a fourth time why they were still showing.
-  // The server's ground first, or groundLayers draws OpenStreetMap in its place — ADR-086.
+  // <b>Our own ground when no tiles are configured</b> — ground.js decides it for every page: an imported ground,
+  // else OpenStreetMap. The server's ground first, or OpenStreetMap is drawn in its place — ADR-086.
   if (!url) await SERVER_GROUND_READY;
 
-  const ground = url
-    ? []
-    : groundLayers({ GeoJSONLayer, VectorTileLayer, WebTileLayer });
-
-  const map = new Map(url
-    ? {
-      basemap: new Basemap({
-        baseLayers: [new WebTileLayer({
-          urlTemplate: url,
-          copyright: localStorage.getItem(BASEMAP_KEY + "-credit") || "",
-        })],
-      }),
-    }
-    : { layers: ground });
-
-  // <b>Web Mercator, named rather than inherited.</b> With no basemap the view
-  // takes its reference from whatever loads first, so the same layer could be
-  // drawn in 4326 one day and 3857 the next — and hosted data is *stored* in 3857
-  // (ADR-021), so asking for anything else makes the server reproject on every
-  // request to answer a question nobody asked. Naming it means what is on screen
-  // is the geometry as stored.
-  // The starting view is an extent carrying its own reference, not a centre — a
-  // centre written in degrees is read as metres here, which is how the viewer
-  // ended up three and a half million metres from its data and looking blank.
-  view = new MapView({
+  // <b>Web Mercator, named rather than inherited</b>: hosted data is stored in 3857 (ADR-021), so what is on screen is
+  // the geometry as stored. graticula.js's MapView is always 3857 and opens on the whole world.
+  // <b>The popup is docked top right</b>, so its header and close button stay inside this short panel — the reason the
+  // SDK's was docked (UX review). Focus moves into it when it opens and Escape closes it; graticula.js does both.
+  view = new G.MapView({
     container: "view",
-    map,
-    spatialReference: { wkid: 3857 },
-    extent: {
-      xmin: -20037508, ymin: -20037508, xmax: 20037508, ymax: 20037508,
-      spatialReference: { wkid: 3857 },
-    },
-
-    // The ocean. Without it the sea is white and the graticule appears to float,
-    // which reads as a drawing rather than a map.
-    background: url ? undefined : { color: GROUND_WATER },
-
-    // <b>Docked, so the popup's header stays inside the map.</b> Anchored to the click, a popup
-    // near the top of this short panel put its title row — and its close button — above the
-    // view, under the basemap bar: the UX review found `elementFromPoint` at the close button's
-    // own rectangle returned `#basemapInput`, for FeatureLayer popups as much as tiled ones.
-    popup: {
-      dockEnabled: true,
-      dockOptions: { buttonEnabled: false, breakpoint: false, position: "top-right" },
-    },
+    fetch: consoleMapFetch,
+    basemapUrl: url || undefined,
+    basemapCredit: localStorage.getItem(BASEMAP_KEY + "-credit") || "",
+    // The ocean. Without it the sea is white and the graticule appears to float.
+    background: url ? undefined : GROUND_WATER,
   });
 
-  // The line the failure was about. Everything a caller does with the view —
-  // goTo, add, hitTest — needs it initialised, so it is waited for here once
-  // rather than remembered as a rule each caller has to follow.
-  //
-  // <b>And it is raced against a clock, because a hang is not a rejection.</b>
-  // A view that never becomes ready leaves this awaiting forever: no error, no
-  // status, nothing logged, and a button that does nothing — which is the exact
-  // failure this console has now produced twice for two different reasons. A
-  // timeout cannot fix whatever is wrong, but it turns silence into a sentence,
-  // and a sentence is what makes the next one diagnosable.
-  await Promise.race([
-    view.when(),
-    new Promise((_, reject) => setTimeout(
-      () => reject(new Error(
-        "The map did not become ready within 15 seconds. The view is built inside "
-        + "the map panel, so this is usually the panel being hidden or having no "
-        + "height, or WebGL being unavailable in this browser.")),
-      15000)),
-  ]);
-
-  // <b>After `when()`, not beside `new MapView`.</b> The first version of this line sat before the
-  // wait and called `popup.watch`; the UX review found every Map click then failed with
-  // *mapView.popup.watch is not a function* — on FeatureLayer previews too, because it broke the
-  // view rather than a layer. `watch` is gone from this SDK's widgets, and the popup is not built
-  // until the view is.
-  wirePopupKeyboard(view, (await loadEsri()).reactiveUtils);
+  // Raced against a clock, because a hang is not a rejection: a view that never gets a size would leave every caller
+  // waiting with no error, which is the failure this console has produced twice (see ensureMap).
+  await view.when(15000);
 
   return view;
 }
@@ -5088,45 +4975,32 @@ function layerUrl(name) {
 
 const tileKey = name => `${name} · tiles`;
 
-// Tiles, through Esri's own VectorTileLayer rather than anything of ours.
+// Tiles, through a client that reads the service document and the style the way ArcGIS clients do.
 //
-// This is the only check that A-057 actually names: that the ST_AsMVT output
-// is acceptable to a real client. Rendering a tile ourselves proved the
-// geometry is right, which is a different and smaller claim — our decoder and
-// our encoder could agree about a mistake, and a client that refuses the
-// service is a service nobody can use no matter how correct the bytes are.
+// This is the check A-057 names: that the ST_AsMVT output is acceptable to a real client. Until ADR-366 the client was
+// Esri's VectorTileLayer; it is now OpenLayers' MVT reader behind graticula.js, and the Esri client stays as a test in
+// tools/sdk-probe, which is where a claim about Esri's client belongs.
 async function showTiles(name) {
-  const { VectorTileLayer } = await loadEsri();
   const mapView = await ensureMap();
 
-  // The tile service belongs to the service, not to the layer, so a member of a
-  // multi-layer service draws all of its siblings' tiles too. That is what the
-  // server offers and the legend says which layer asked for it.
+  // The tile service belongs to the service, not to the layer, so a member of a multi-layer service draws all of its
+  // siblings' tiles too. That is what the server offers and the legend says which layer asked for it.
   const place = placeOf(name);
   const root = place
     ? `${location.origin}/rest/services/${place.service}`
     : serviceRoot(layerNamed(name));
 
-  const layer = new VectorTileLayer({
-    url: `${root}/VectorTileServer`,
-    title: `${name} (tiles)`,
-  });
-
   clearMap();
-  mapView.map.add(layer);
+  const layer = mapView.addVectorTileLayer({ service: `${root}/VectorTileServer`, title: `${name} (tiles)` });
   shown.set(tileKey(name), { colour: TILE_COLOUR, layer, tiles: true });
   drawLegend();
   $("mapPanel").classList.add("on");
 
   try {
-    // <b>The same clock as the view's, for the same reason.</b> A tile layer that
-    // reads the service document and then gives up leaves this awaiting forever:
-    // that is exactly what happened when the document's fullExtent and tileInfo
-    // declared different references — the SDK fetched the metadata, the style and
-    // the sprites, requested no tile, and settled nothing. Only the server log
-    // showed it. D-49.
+    // <b>The same clock as the view's, for the same reason</b> (D-49): a tile service whose document cannot be read
+    // must say so rather than leave a map that never moves.
     await Promise.race([
-      layer.when(),
+      layer.ready,
       new Promise((_, reject) => setTimeout(
         () => reject(new Error(
           "The tile layer did not become ready within 15 seconds. It fetched the service "
@@ -5135,7 +5009,7 @@ async function showTiles(name) {
         15000)),
     ]);
 
-    if (layer.fullExtent) await mapView.goTo(layer.fullExtent.expand(1.2));
+    if (layer.fullExtent) await mapView.goTo(layer.fullExtent, 1.2);
   } catch (e) {
     hide(tileKey(name));
     toast(`${name} tiles: ${e.message || e}`);
@@ -5181,7 +5055,7 @@ async function offersTiles(root) {
     if (body.error) return false;
 
     // <b>ADR-096: tiles on another grid are tiles this map cannot draw.</b> The preview is a Web Mercator
-    // map, and the SDK does not move a vector tile from one grid to another; a TUREF service's tiles would
+    // map, and it does not move a vector tile from one grid to another; a TUREF service's tiles would
     // add a layer that draws nothing. Its features draw, reprojected, so the answer here is *no tiles*.
     const reference = body.tileInfo?.spatialReference || {};
     const wkid = reference.latestWkid ?? reference.wkid;
@@ -5191,100 +5065,10 @@ async function offersTiles(root) {
   }
 }
 
-/**
- * Puts keyboard focus into a popup when it opens, and lets Escape close it.
- *
- * <b>For both popups, because the UX review found neither had it.</b> A popup opened by a click
- * kept focus on the map, so the next Tab reached the zoom buttons and a keyboard user had no route
- * into the attributes at all; and Escape did nothing. Wired on the view once, when it is built,
- * so it covers the FeatureLayer popup the SDK opens by itself as well as the tiled one opened here.
- */
-function wirePopupKeyboard(mapView, reactiveUtils) {
-  reactiveUtils.watch(() => mapView.popup?.visible, visible => {
-    if (!visible) return;
-
-    // After the SDK has rendered the panel, not synchronously with the flag.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const panel = mapView.popup.container;
-      if (!panel) return;
-
-      // <b>Not the `calcite-action` element itself.</b> The first version focused it and nothing
-      // happened: the host has tabIndex -1 and the real button is inside its shadow root, so
-      // `focus()` was a no-op and focus stayed on the map (UX review, verified). The button
-      // inside is the target; failing that, the panel, which is at least inside the popup.
-      const action = panel.querySelector("calcite-action");
-      const inner = action?.shadowRoot?.querySelector("button");
-
-      if (inner) {
-        inner.focus();
-      } else {
-        if (!panel.hasAttribute("tabindex")) panel.setAttribute("tabindex", "-1");
-        panel.focus();
-      }
-    }));
-  });
-
-  mapView.container.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || !mapView.popup?.visible) return;
-    mapView.popup.close();
-    mapView.container.focus?.();
-  });
-}
-
-/**
- * Shows the attributes of whatever a click landed on, for a layer drawn as tiles.
- *
- * <b>Why this exists at all: a `VectorTileLayer` carries no `popupTemplate`.</b> It is
- * rendered vectors, not queryable features — unlike `FeatureLayer`, there is no
- * `PopupTemplate` support to pass it. What it *does* carry is the tags this server
- * already put in every tile (`VectorTileEndpoints.AttributesOf`), and `hitTest` reads
- * them back off whatever was drawn at the clicked pixel — no second request, and the
- * values shown are exactly the ones the tile carried rather than a fresh query that
- * could answer differently a moment later.
- *
- * <b>Wired once per view, not once per `show()`.</b> `clearMap()` replaces what is on the
- * map but not the view itself, so a listener added on every call would stack — every past
- * layer's popup logic still firing on every future click. This reads `shown` at click
- * time instead, which is always the current state.
- *
- * <b>Per view, not once for the page.</b> The first version kept a module-level flag, and
- * changing the basemap destroys the view and builds another: the flag said *wired*, the new
- * view had no click handler, and identify on tiled layers was dead for the rest of the session
- * with no error anywhere (UX review, verified).
- */
-const identifyWired = new WeakSet();
-
-function wireTileIdentify(mapView) {
-  if (identifyWired.has(mapView)) return;
-  identifyWired.add(mapView);
-
-  mapView.on("click", async event => {
-    const entry = [...shown.entries()].find(([, s]) => s.tiled);
-    if (!entry) return;
-
-    const [name, { layer }] = entry;
-    const hit = await mapView.hitTest(event, { include: layer });
-    const graphic = hit.results.find(r => r.graphic && r.graphic.attributes)?.graphic;
-
-    if (!graphic) return;
-
-    // <b>Opened as a feature, not as content.</b> The first version passed `title` and an HTML
-    // table, and the SDK drew that popup with no close button — the UX review found a mouse user
-    // on a tiled layer had no visible way to dismiss it, while the same popup for a FeatureLayer
-    // has one. Handing the SDK the graphic with a template is the path the FeatureLayer popup
-    // takes, so the two now look and close alike.
-    const fields = Object.keys(graphic.attributes);
-
-    graphic.popupTemplate = {
-      title: name,
-      content: fields.length
-        ? [{ type: "fields", fieldInfos: fields.map(fieldName => ({ fieldName, label: fieldName })) }]
-        : "(no attributes on this tile)",
-    };
-
-    mapView.popup.open({ location: event.mapPoint, features: [graphic] });
-  });
-}
+// The popup's keyboard (focus in on open, Escape out) and the attributes of a clicked tile were wired here against the
+// SDK's popup until ADR-366. graticula.js's MapView does both for every layer it draws: a click reads the features drawn
+// at that pixel — for tiles, the tags this server put in each tile (`VectorTileEndpoints.AttributesOf`), with no
+// second request — and opens one popup with Previous and Next, a close button and Escape.
 
 /**
  * Draws a layer, from its vector tiles when it offers them and as a `FeatureLayer`
@@ -5308,7 +5092,6 @@ function wireTileIdentify(mapView) {
  * type; asking for it again to read a colour would be a second request for a fact in hand.
  */
 async function show(name, doc) {
-  const { FeatureLayer, VectorTileLayer } = await loadEsri();
   const mapView = await ensureMap();
   const colour = serverColour(doc);
 
@@ -5319,57 +5102,37 @@ async function show(name, doc) {
 
   const tiled = await offersTiles(root);
 
-  const layer = tiled
-    ? new VectorTileLayer({ url: `${root}/VectorTileServer`, title: name })
-    : new FeatureLayer({
-      url: layerUrl(name),
-      title: name,
-      outFields: ["*"],
-      popupTemplate: { title: name, content: "{*}" },
-    });
-
   clearMap();
-  mapView.map.add(layer);
+  let failed = null;
+  // <b>A VectorTileServer is a service's, not a layer's.</b> Its style carries one style layer per service layer, keyed
+  // by `source-layer`, so previewing one layer would draw its siblings too; `sourceLayer` draws only this one.
+  const layer = tiled
+    ? mapView.addVectorTileLayer({ service: `${root}/VectorTileServer`, title: name, sourceLayer: name })
+    : mapView.addFeatureLayer({ url: layerUrl(name), doc, title: name, colour, onError: e => { failed = failed || e; } });
   shown.set(name, { colour, layer, tiled });
   drawLegend();
   $("mapPanel").classList.add("on");
 
-  if (tiled) wireTileIdentify(mapView);
-
   try {
-    await layer.when();
+    if (tiled) await layer.ready;
+    const extent = tiled ? layer.fullExtent : (doc?.extent || null);
 
-    // <b>A VectorTileServer is a service's, not a layer's.</b> Its style carries one style layer
-    // per service layer, keyed by `source-layer` — look_EarlyAlert's has three — so previewing
-    // one layer would draw its siblings too. The others are hidden; and if no style layer names
-    // this one, nothing is, because a preview that shows everything is wrong in a way a blank
-    // map would hide.
-    if (tiled) {
-      const styleLayers = layer.currentStyleInfo?.style?.layers || [];
-      if (styleLayers.some(l => l["source-layer"] === name)) {
-        for (const l of styleLayers) {
-          if (l["source-layer"] && l["source-layer"] !== name) {
-            layer.setStyleLayerVisibility(l.id, "none");
-          }
-        }
-      }
-    }
-
-    // Zoom to the layer just shown. fullExtent comes from the layer document,
-    // which this server fills from PostGIS statistics — so it may be absent,
-    // and an absent extent is said out loud rather than left as a map that
-    // quietly did not move.
-    if (layer.fullExtent) {
-      await mapView.goTo(layer.fullExtent.expand(1.4));
+    // Zoom to the layer just shown. Its extent comes from the layer document, which this server fills from PostGIS
+    // statistics — so it may be absent, and an absent extent is said out loud rather than left as a map that did not move.
+    if (extent && await mapView.goTo(extent, 1.4)) {
+      // moved
     } else {
       toast(`${name} is shown, but its extent is unknown so the map did not move. `
         + "Run ANALYZE on the source table and reload.");
     }
 
     followDrawnRange(mapView, name, doc).catch(() => {});
+
+    // The server's refusal is the useful part — a stopped service, a layer not shared, a parameter refused. A feature
+    // layer's first answer arrives after the move, so it is waited for briefly before the preview is called good.
+    await new Promise(resolve => setTimeout(resolve, 600));
+    if (failed) throw failed;
   } catch (e) {
-    // The SDK reports a refused request here, and the server's message is the
-    // useful part — a stopped service, a layer not shared, a parameter refused.
     hide(name);
     toast(`${name}: ${e.message || e}`);
   }
@@ -5399,8 +5162,6 @@ async function followDrawnRange(mapView, name, doc) {
   const min = Number(doc?.minScale) || 0;
   const max = Number(doc?.maxScale) || 0;
   if (!min && !max) return;
-
-  const { reactiveUtils } = await loadEsri();
 
   const say = () => {
     const entry = shown.get(name);
@@ -5442,13 +5203,15 @@ async function followDrawnRange(mapView, name, doc) {
     else $("view")?.focus();
   };
 
-  drawnRangeWatch = reactiveUtils.watch(() => mapView.stationary && mapView.scale, say, { initial: true });
+  // When the map stops moving, as the SDK's `stationary` was watched: a note rewritten during a drag would flicker.
+  drawnRangeWatch = mapView.on("stable", say);
+  say();
 }
 
 function hide(name) {
   const entry = shown.get(name);
   if (!entry) return;
-  if (view) view.map.remove(entry.layer);
+  if (entry.layer && typeof entry.layer.remove === "function") entry.layer.remove();
   shown.delete(name);
   drawLegend();
   if (shown.size === 0) $("mapPanel").classList.remove("on");
@@ -22135,7 +21898,8 @@ async function loadServiceCapabilities(name, folderGiven) {
     const view = $("coverageView");
 
     if (view) {
-      view.href = `/studio/map.html?face=imageserver&service=${encodeURIComponent(qualified)}`;
+      // Map Viewer since ADR-366; this opened the ArcGIS SDK page, which Esri's terms do not allow in this product.
+      view.href = `/studio/webmap.html?face=imageserver&service=${encodeURIComponent(qualified)}`;
     }
 
     const doc = await api(`/rest/services/${qualified}/ImageServer?f=json`) || {};
@@ -42465,7 +42229,9 @@ async function drawImageElevationSetting(name, folder) {
   try { style = await api(`/admin/coverages/${encodeURIComponent(name)}/style?folder=${encodeURIComponent(folder || "")}`); }
   catch { box.innerHTML = ""; return; }
   if (serviceOpen !== at || !$("generalElevation")) return;
-  const scene = `/studio/map.html?face=imageserver&scene=1&service=${encodeURIComponent(folder ? `${folder}/${name}` : name)}`;
+  // Scene Viewer since ADR-366, with this surface as the scene's ground (scene.js reads an elevation ImageServer so).
+  const qualifiedName = folder ? `${folder}/${name}` : name;
+  const scene = `/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/${qualifiedName}/ImageServer`)}&title=${encodeURIComponent(qualifiedName)}`;
   if (style?.bands !== 1) {
     box.innerHTML = `<h4>Elevation surface</h4>
       <p class="hint">Only a single-band image can be an elevation layer; this one has ${num(style?.bands ?? 0)} bands.</p>`;

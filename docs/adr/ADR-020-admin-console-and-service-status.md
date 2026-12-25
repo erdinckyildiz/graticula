@@ -189,8 +189,8 @@ The original comparison, retained:
 | Made by | Esri | Esri |
 | Reads our FeatureServer | yes | yes |
 
-**`VERIFY` — the precise terms of the ArcGIS Maps SDK for JavaScript are not
-confirmed here**, and D-06 already records that dependency licensing is
+~~**`VERIFY` — the precise terms of the ArcGIS Maps SDK for JavaScript are not
+confirmed here**~~ **Verified 2026-12-25, and they do not allow this use: [ADR-366](ADR-366-graticula-js-replaces-the-arcgis-maps-sdk.md) §4 quotes them. No product page loads the SDK any more; it stays in `tools/sdk-probe` as a test.** The original sentence:, and D-06 already records that dependency licensing is
 deliberately unexamined. What is certain is that it is not open source, and that
 matters twice over: ~~this product is Apache-2.0 and~~ ~~**this product is Elastic
 License 2.0 — corrected 2026-08-25,

@@ -38,10 +38,10 @@
   No build step, no framework, no npm — A-055. The trade is a large file for a
   small supply chain, and it reverses at some size.
 
-  The map is the ArcGIS Maps SDK, loaded from Esri's CDN. That is not
-  redistribution — the browser fetches it and nothing proprietary ships inside
-  this product — and it is the real client rather than a light one, which makes
-  it the closest test of whether the server is genuinely ArcGIS-compatible.
+  The map is graticula.js over OpenLayers, both served from this origin (ADR-366).
+  Until 2026-12-25 it was the ArcGIS Maps SDK from Esri's CDN; Esri's terms do not
+  allow the SDK in a product that competes with Esri's, so it stays only as a
+  compatibility test in tools/sdk-probe.
 
   REBUILT 2026-08-16, and the reason was not taste. ADR-020 §5b: three sections
   against an admin API with twenty routes. What the API already returned and this
@@ -65,7 +65,7 @@
 -->
 
 <!--
-  The map SDK is NOT loaded here, and that is the second half of D-44's lesson.
+  The map library is NOT loaded here, and that is the second half of D-44's lesson.
 
   It used to be a blocking <script src> in the head. A blocking third-party
   script means the console's own code does not run until that request resolves —
@@ -4462,7 +4462,6 @@
   move together, and a copy of the address on this page would be a third thing to keep in
   step. Not deferred: `console.js` reads it at module scope.
 -->
-<script src="surface.js"></script>
 <script src="ground.js" defer></script>
 <script src="analysis.js" defer></script>
 <script src="app-launcher.js" defer></script>
