@@ -120,7 +120,7 @@ test("our style sheets say start and end, not left and right", () => {
   const walk = dir => {
     for (const name of fs.readdirSync(dir)) {
       const full = path.join(dir, name);
-      if (fs.statSync(full).isDirectory()) { if (!["locales", "symbols"].includes(name)) walk(full); continue; }
+      if (fs.statSync(full).isDirectory()) { if (!["locales", "symbols", "vendor"].includes(name)) walk(full); continue; } // vendor: third-party sheets, as packaged (ADR-366)
       if (name === "ol.css") continue;
       if (name.endsWith(".css")) sheets.push([full, fs.readFileSync(full, "utf8")]);
       else if (name.endsWith(".html")) {

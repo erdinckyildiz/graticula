@@ -617,8 +617,12 @@
    * strings, numbers and operators becomes an Arcade formatting expression whose attribute the template names; one asking
    * for statistics, or a part not understood, shows its name, as a Text widget shows it where there is no value
    * (INFERRED (nnnnnnn)). An `ARCADE` part alone is its script, run for each row with the record as `$feature`.
-   * Answers `{ text, script, rows }` (`rows`: those scripts by the name the template gives them), or null where the List
-   * holds no Text widget.
+   * Answers `{ text, script, rows, layout }` (`rows`: those scripts by the name the template gives them), or null where
+   * the List holds no widget it can draw.
+   *
+   * Step 104: a List's Image and Button widgets too (2,412 and 1,298 in the survey's 2,672 Lists; 1,236 and 390 read
+   * the row's record). Where the template holds one, `layout` is the row as the card places it: its widgets in bands
+   * top to bottom, those whose boxes overlap in height side by side, each with its share of the card's width.
    */
   function listRowTemplate(model, widget) {
     const m = isObject(model) ? model : {};
@@ -627,12 +631,14 @@
     const layout = isObject(m.layouts) ? m.layouts[lays.LARGE || Object.values(lays)[0]] : null;
     if (!isObject(layout) || !isObject(layout.content)) return null;
     const pos = v => { const n = parseFloat(String(v ?? "")); return Number.isFinite(n) ? n : 0; };
-    const texts = (Array.isArray(layout.order) ? layout.order : Object.keys(layout.content))
+    const DRAWN = ["common/text", "common/image", "common/button"];
+    const all = (Array.isArray(layout.order) ? layout.order : Object.keys(layout.content))
       .map(k => layout.content[k]).filter(e => isObject(e) && e.type === "WIDGET" && !e.isPending)
       .map(e => ({ e, w: isObject(m.widgets) ? m.widgets[e.widgetId] : null }))
-      .filter(x => isObject(x.w) && kindOf(x.w.uri) === "common/text" && isObject(x.w.config) && typeof x.w.config.text === "string")
+      .filter(x => isObject(x.w) && isObject(x.w.config) && DRAWN.includes(kindOf(x.w.uri)))
+      .filter(x => kindOf(x.w.uri) !== "common/text" || typeof x.w.config.text === "string")
       .sort((a, b) => pos((a.e.bbox || {}).top) - pos((b.e.bbox || {}).top) || pos((a.e.bbox || {}).left) - pos((b.e.bbox || {}).left));
-    if (!texts.length) return null;
+    if (!all.length) return null;
     const lits = [];
     const rows = {};
     const arcadeOf = parts => {
@@ -646,29 +652,171 @@
       }
       return out.length ? out.join(" ") : null;
     };
-    const blocks = texts.map(({ w: tw }) => {
+    // An expression of the row's record as the template's placeholder, or null where it reads no record, asks for
+    // statistics, or holds a part not understood.
+    const pieceOf = parts => {
+      const seq = expSeq(parts);
+      const repeated = seq.some(p => (p.type === "FIELD" || p.type === "ARCADE") && p.isFromRepeatedDataSourceContext === true)
+        || (seq.length === 1 && seq[0].type === "ARCADE");
+      if (!repeated || expressionNeeds(parts).stats.length) return null;
+      if (seq.length === 1 && seq[0].type === "ARCADE") {
+        if (!String(seq[0].exp || "").trim()) return null;
+        rows[`xba${Object.keys(rows).length}`] = String(seq[0].exp);
+        return `{expression/xba${Object.keys(rows).length - 1}}`;
+      }
+      if (seq.length === 1 && seq[0].type === "FIELD") return `{${expField(seq[0])}}`;
+      const a = arcadeOf(parts);
+      if (!a) return null;
+      lits.push([`xb${lits.length}`, a].join(": "));
+      return `{expression/xb${lits.length - 1}}`;
+    };
+    // An expression of strings alone, as its text; else the record's placeholder; else `fallback`.
+    const plainOf = (expr, fallback = "") => {
+      const seq = isObject(expr) ? expSeq(expr.parts) : [];
+      if (!seq.length) return fallback;
+      if (seq.every(p => p.type === "STRING")) return seq.map(p => String(p.exp ?? "").replace(/^"([\s\S]*)"$/, "$1")).join("");
+      return pieceOf(expr.parts) ?? fallback;
+    };
+    const textBlock = tw => {
       const { html, items } = textExpressions(tw.config.text);
-      return html.replace(new RegExp(`${EXP_MARK}xbexp(\\d+)${EXP_MARK}`, "g"), (all, i) => {
+      return html.replace(new RegExp(`${EXP_MARK}xbexp(\\d+)${EXP_MARK}`, "g"), (whole, i) => {
         const it = items[Number(i)];
-        const seq = expSeq(it.parts);
-        const named = (it.name || "").replace(/[{}]/g, "");
-        const repeated = seq.some(p => (p.type === "FIELD" || p.type === "ARCADE") && p.isFromRepeatedDataSourceContext === true)
-          || (seq.length === 1 && seq[0].type === "ARCADE");
-        if (!repeated || expressionNeeds(it.parts).stats.length) return named;
-        if (seq.length === 1 && seq[0].type === "ARCADE") {
-          if (!String(seq[0].exp || "").trim()) return named;
-          rows[`xba${Object.keys(rows).length}`] = String(seq[0].exp);
-          return `{expression/xba${Object.keys(rows).length - 1}}`;
-        }
-        if (seq.length === 1 && seq[0].type === "FIELD") return `{${expField(seq[0])}}`;
-        const a = arcadeOf(it.parts);
-        if (!a) return named;
-        lits.push([`xb${lits.length}`, a].join(": "));
-        return `{expression/xb${lits.length - 1}}`;
+        return pieceOf(it.parts) ?? (it.name || "").replace(/[{}]/g, "");
       });
+    };
+    const texts = all.filter(x => kindOf(x.w.uri) === "common/text");
+    // Each text is worked out once: its expressions are numbered as they are met.
+    const blockOf = new Map(texts.map(x => [x.w, textBlock(x.w)]));
+    const out = { text: texts.map(x => `<div>${blockOf.get(x.w)}</div>`).join("") };
+    if (all.length > texts.length) out.layout = listRowLayout(m, w, all, { textBlock: tw => blockOf.get(tw), plainOf });
+    out.script = lits.length ? `return { attributes: { ${lits.join(", ")} } };` : null;
+    out.rows = Object.keys(rows).length ? rows : null;
+    return out;
+  }
+
+  /**
+   * A List's card as bands of widgets (step 104), for `listRowTemplate`. The card's size is the List's `cardConfigs`
+   * (`DEFAULT.cardSize.LARGE`); a size given in percent, which the card takes from the List's width, is read as 360 by
+   * 120 pixels, the List's own default card (INFERRED (jjjjjjjj)). Each widget's box is turned into pixels on that card;
+   * boxes whose heights overlap share a band, side by side in the order of their left edges, each with its width as a
+   * share of the card's and the gap before it; a band follows the one above it. An Image or a Button keeps its height,
+   * kept between 16 and 400 pixels; a text takes the height its words need.
+   */
+  function listRowLayout(model, widget, all, { textBlock, plainOf }) {
+    const c = isObject(widget.config) ? widget.config : {};
+    const size = isObject(c.cardConfigs) && isObject(c.cardConfigs.DEFAULT) && isObject(c.cardConfigs.DEFAULT.cardSize)
+      ? c.cardConfigs.DEFAULT.cardSize.LARGE : null;
+    const px = (v, whole) => {
+      const s = String(v ?? "").trim();
+      const n = parseFloat(s);
+      if (!Number.isFinite(n)) return null;
+      return /%$/.test(s) ? n * whole / 100 : n;
+    };
+    const dim = (v, dflt) => (/%$/.test(String(v ?? "").trim()) ? dflt : px(v, dflt)) || dflt;
+    const W = Math.max(40, dim(isObject(size) ? size.width : null, 360));
+    const H = Math.max(16, dim(isObject(size) ? size.height : null, 120));
+    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+    const boxes = all.map(x => {
+      const b = isObject(x.e.bbox) ? x.e.bbox : {};
+      const left = clamp(px(b.left, W) ?? 0, 0, W);
+      const top = clamp(px(b.top, H) ?? 0, 0, H);
+      let width = px(b.width, W);
+      if (width === null) width = W - left - (px(b.right, W) ?? 0);
+      let height = px(b.height, H);
+      if (height === null) height = H - top - (px(b.bottom, H) ?? 0);
+      return { x, left, top, width: clamp(width, 8, W), height: clamp(height, 8, H) };
     });
-    return { text: blocks.map(b => `<div>${b}</div>`).join(""), script: lits.length ? `return { attributes: { ${lits.join(", ")} } };` : null,
-      rows: Object.keys(rows).length ? rows : null };
+    const bands = [];
+    for (const b of boxes) {
+      const band = bands.find(g => b.top < g.bottom - 2 && b.top + b.height > g.top + 2);
+      if (band) { band.items.push(b); band.bottom = Math.max(band.bottom, b.top + b.height); }
+      else bands.push({ top: b.top, bottom: b.top + b.height, items: [b] });
+    }
+    const pct = n => Math.round(clamp(n / W * 100, 0, 100) * 10) / 10;
+    const stamp = (b, prevRight) => ({ width: pct(b.width), gap: pct(Math.max(0, b.left - prevRight)) });
+    return {
+      card: { width: Math.round(W), height: Math.round(H) },
+      bands: bands.map(g => {
+        let right = 0;
+        return g.items.sort((a, b) => a.left - b.left).map(b => {
+          const k = kindOf(b.x.w.uri);
+          const place = stamp(b, right);
+          right = b.left + b.width;
+          const tall = Math.round(clamp(b.height, 16, 400));
+          if (k === "common/text") return { kind: "text", html: `<div>${textBlock(b.x.w)}</div>`, ...place };
+          const f = isObject(b.x.w.config.functionConfig) ? b.x.w.config.functionConfig : {};
+          if (k === "common/image") return { kind: "image", src: rowImageSource(f, plainOf), alt: plainOf(f.altTextExpression, String(f.altText || "")),
+            tip: plainOf(f.toolTipExpression, String(f.toolTip || "")), round: isObject(f.imageParam) && isObject(f.imageParam.cropParam) && f.imageParam.cropParam.cropShape === "circle",
+            fit: /^fill$/i.test(String(f.imageFillMode || "")) ? "cover" : "contain", link: rowLink(model, f.linkParam, plainOf), height: tall, ...place };
+          const st = isObject(b.x.w.config.styleConfig) && isObject(b.x.w.config.styleConfig.customStyle) && isObject(b.x.w.config.styleConfig.customStyle.regular)
+            ? b.x.w.config.styleConfig.customStyle.regular : {};
+          const text = plainOf(f.textExpression, String(f.text || "")) || String(f.text || "") || stripLabel(b.x.w.label);
+          return { kind: "button", text, tip: plainOf(f.toolTipExpression, String(f.toolTip || "")), link: rowLink(model, f.linkParam, plainOf),
+            look: buttonLook(st), height: tall, ...place };
+        });
+      }),
+    };
+  }
+
+  const stripLabel = s => String(s ?? "").replace(/<[^>]*>/g, "").trim();
+
+  /**
+   * Where a List's Image takes its picture, for each row (step 104; format §5.1): `BYDYNAMICURL` reads the record — an
+   * address from an expression (`srcExpression`, with `dynamicUrlType` null or `EXPRESSION`), the record's first
+   * attachment (`ATTACHMENT`, 358), or its symbol in the layer (`SYMBOL`, 514, at `symbolScale`); any other is the
+   * picture chosen in the builder (`imageParam.url`), the same in every row. Null where there is none.
+   */
+  function rowImageSource(f, plainOf) {
+    if (f.imgSourceType === "BYDYNAMICURL") {
+      if (f.dynamicUrlType === "ATTACHMENT") return { type: "attachment" };
+      if (f.dynamicUrlType === "SYMBOL") return { type: "symbol", scale: Number(f.symbolScale) > 0 ? Number(f.symbolScale) : 1 };
+      const t = plainOf(f.srcExpression, "");
+      return t ? { type: "url", template: t } : null;
+    }
+    const p = isObject(f.imageParam) ? f.imageParam : {};
+    const url = String(p.url || p.originalUrl || "").trim();
+    return url ? { type: "static", url } : null;
+  }
+
+  /**
+   * A link in a List's row (step 104), as the page's own widgets follow one: a web address, from the record where an
+   * expression gives it; a page or a view of this experience as the page's address; a window by its id. Null for any
+   * other, which the row draws without a link.
+   */
+  function rowLink(model, link, plainOf) {
+    const l = isObject(link) ? link : {};
+    if (l.linkType === "WEB_ADDRESS") {
+      const href = l.expression ? plainOf(l.expression, "") : String(l.value || "").trim();
+      return href ? { href, target: l.openType === "_self" || l.openType === "_top" ? null : "_blank" } : null;
+    }
+    if (l.linkType === "PAGE" && isObject(model.pages) && isObject(model.pages[l.value])) {
+      const p = model.pages[l.value];
+      if (pageKind(p) === "LINK") { const href = linkAddress(p); return href ? { href, target: opensNewTab(p) && !/^mailto:/i.test(href) ? "_blank" : null } : null; }
+      return { href: `#page=${encodeURIComponent(shownPage(model, l.value))}`, target: null };
+    }
+    if (l.linkType === "VIEW" && isObject(model.pages) && isObject(model.views) && isObject(model.sections)) {
+      const v = viewLink(model, l.value);
+      return v ? { href: `#page=${encodeURIComponent(v.page)}&view=${encodeURIComponent(v.view)}`, target: null } : null;
+    }
+    if (l.linkType === "DIALOG" && isObject(model.dialogs) && isObject(model.dialogs[l.value])) return { dialog: String(l.value) };
+    return null;
+  }
+
+  /** A row's Button as the author styled it (`styleConfig.customStyle.regular`): its colours, edge, corners and text. */
+  function buttonLook(st) {
+    const colourOk = v => (typeof v === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\)|var\(--[\w-]+\)|[a-z]+)$/i.test(v.trim()) ? v.trim() : "");
+    const bg = isObject(st.background) ? colourOk(st.background.color) : "";
+    const tx = isObject(st.text) ? st.text : {};
+    const bd = isObject(st.border) ? st.border : {};
+    const r = isObject(st.borderRadius) && Array.isArray(st.borderRadius.number) ? st.borderRadius.number.map(Number).filter(Number.isFinite) : [];
+    const size = parseFloat(String(tx.size || ""));
+    const width = parseFloat(String(bd.width || ""));
+    return {
+      background: bg, color: colourOk(tx.color), bold: tx.bold === true,
+      size: Number.isFinite(size) && size >= 8 && size <= 48 ? size : null,
+      border: colourOk(bd.color) && Number.isFinite(width) && width > 0 && width <= 8 && /^(solid|dashed|dotted)$/.test(String(bd.type || "solid")) ? { color: colourOk(bd.color), width, type: String(bd.type || "solid") } : null,
+      radius: r.length ? Math.min(40, Math.max(0, r[0])) : null,
+    };
   }
 
   /**
@@ -5452,7 +5600,7 @@
         const order = Array.isArray(c.sorts) ? c.sorts : [];
         // Its rows as the Text widgets it holds write them (step 79); the layer's display field where it holds none.
         const row = listRowTemplate(model, w);
-        widgets.push({ type: "listWidget", id, name, caption: "", text: row ? row.text : "", ...(row && row.script ? { arcadeEnabled: true, expression: row.script } : {}), ...(row && row.rows ? { rowScripts: row.rows } : {}),
+        widgets.push({ type: "listWidget", id, name, caption: "", text: row ? row.text : "", ...(row && row.script ? { arcadeEnabled: true, expression: row.script } : {}), ...(row && row.rows ? { rowScripts: row.rows } : {}), ...(row && row.layout ? { rowLayout: row.layout } : {}),
           datasets: [main(source, { outFields: ["*"], maxFeatures: Number(c.maxItems) || 100,
             orderByFields: order.filter(isObject).map(s => `${s.fieldName || s.field || ""} ${String(s.order || "ASC").toUpperCase()}`).filter(s => s.trim().length > 4) })] });
         drawn.add(id);
@@ -6886,7 +7034,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, sceneTargets, filterTargets, filterSources, filterWhere, askingClauses, exprSql, filterItemSql, storedSqlStands, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     querySort, querySpatial, queryRelation, QUERY_SHAPES, bufferParams, queryMessages,
     printTemplateOptions, PRINT_UNITS, PRINT_EXTENTS, queryItems, QUERY_OPERATORS, queryClause, askOpening, cascadeWhere, TIME_UNITS, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
-    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, textExpressions, expressionNeeds, expressionValue, expressionNumber, dataViewOf, expField, expSeq, cardLook, cardTransition, cardOneByOne, listRowTemplate, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
+    addPage, addDialog, DEVELOPER_EDITION_GUIDE, flowItemStyle, flowFloat, flowScrollIn, screenGroupLook, screenPanel, screenLook, textExpressions, expressionNeeds, expressionValue, expressionNumber, dataViewOf, expField, expSeq, cardLook, listRowLayout, rowImageSource, rowLink, buttonLook, cardTransition, cardOneByOne, listRowTemplate, sectionStart, sectionTransition, sectionPlay, viewLook, viewIcon, navVariant, svgIcon, controllerLook, ownViewLayout, followViewLayout, viewLayoutFollows, dialogSize, dialogPlacement, dialogPlace, dialogAsks, dialogPicture, DIALOG_PLACES, ownDialogSize, followDialogSize, dialogFollows, ownLayout, followLayout, removeFromLayout, isPlaced, missingAt, putBack, ownWidgetLayout, followWidgetLayout, ownIn, followIn, missingIn, putBackIn, ownDialogLayout, followDialogLayout, dialogLayoutFollows,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareDesign, shareTarget, selectSpatial, selectAttributes, selectAttributeWhere, nearSummaryFields, nearSummaryOf, nearSummaryStatistics, nearSummaryEntry, holdsControls, ICON, iconOf, controllerWidgets,
     CONVERSION_DEFAULT_LABELS, DATA_ACTION_KINDS, DATA_ACTION_MATRIX, TARGET_ACTIONS, DATA_ACTION_NAMES, EXPORT_FORMATS, ITEM_FORMATS, STATISTICS, dataSourceSettings, exportFormatsOf, dataActionsOf, statisticsOf, statisticFields, numberField, markerPoint, tableSheets, recordsCsv, exportName,

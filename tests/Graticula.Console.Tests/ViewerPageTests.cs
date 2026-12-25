@@ -165,8 +165,6 @@ public sealed class ViewerPageTests : ConsoleTest
     [Theory]
     [InlineData("/studio/view.html", "")]
     [InlineData("/studio/view.html", "&face=mapserver")]
-    [InlineData("/studio/map.html", "")]
-    [InlineData("/studio/map.html", "&face=mapserver")]
     public async Task A_viewer_runs_its_script_and_describes_what_it_drew(string page, string extra)
     {
         (string token, string cookie) = await SignInAsync();
@@ -193,12 +191,9 @@ public sealed class ViewerPageTests : ConsoleTest
 
         string[] failures = await PageErrorsAsync();
 
-        // A viewer that draws from a CDN cannot be asked to draw without one, so a
-        // message about the SDK not loading is a correct answer rather than a failure.
-        // What must not appear is anything from this repository's own files.
-        string[] ours = [.. failures
-            .Distinct()
-            .Where(f => !f.Contains("js.arcgis.com", StringComparison.OrdinalIgnoreCase))];
+        // Every script the viewer runs is served from here since ADR-366 — map.html and the map SDK it loaded from a
+        // CDN are gone — so no failure is excused.
+        string[] ours = [.. failures.Distinct()];
 
         Assert.True(
             ours.Length == 0,
@@ -218,7 +213,6 @@ public sealed class ViewerPageTests : ConsoleTest
     /// </remarks>
     [Theory]
     [InlineData("/studio/view.html")]
-    [InlineData("/studio/map.html")]
     public async Task The_map_face_says_the_drawing_happened_on_the_server(string page)
     {
         (string token, string cookie) = await SignInAsync();

@@ -949,7 +949,7 @@ public abstract class ConsoleTest : IAsyncLifetime
             // failures from five to one, and the one that was left was `/server/ground.js` on a
             // `/server/` page — the same signature, on the surface the warm-up had not
             // visited. Every file at risk is fetched by these two documents: the shell's own
-            // `console.css`, `session.js`, `surface.js`, `console.js` and `ground.js`, which is
+            // `console.css`, `session.js`, `embed-origins.js`, `console.js` and `ground.js`, which is
             // `defer` rather than lazy and so arrives with the document.
             //
             // Neither needs a token to load its shell, and what the page does afterwards does

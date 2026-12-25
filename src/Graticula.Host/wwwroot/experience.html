@@ -37,6 +37,7 @@
   /* The theme variables an experience writes its colours with (experience-core.js THEME_NAMES), as Studio's colours:
      500 is the colour, lower steps mixed toward white, higher toward black. The light scale runs from white to grey. */
   #xbApp {
+    --xb-chart-ink: #4a5560; --xb-chart-grid: #dde3ea; --xb-chart-paper: #ffffff;
     --primary: #1565d8; --secondary: #f2b82e; --dark: #3b4450; --light: #ffffff; --black: #000000; --white: #ffffff; --on-primary: #ffffff;
     --primary-100: color-mix(in srgb, var(--primary) 20%, white); --primary-200: color-mix(in srgb, var(--primary) 40%, white); --primary-300: color-mix(in srgb, var(--primary) 60%, white); --primary-400: color-mix(in srgb, var(--primary) 80%, white); --primary-500: var(--primary);
     --primary-600: color-mix(in srgb, var(--primary) 80%, black); --primary-700: color-mix(in srgb, var(--primary) 60%, black); --primary-800: color-mix(in srgb, var(--primary) 40%, black); --primary-900: color-mix(in srgb, var(--primary) 20%, black);
@@ -69,6 +70,7 @@
      the data widgets use take their dark values (dashboard.css). */
   #xbApp.xbDark {
     color-scheme: dark; color: #e6ebf4; background: #0f1828;
+    --xb-chart-ink: #9aa7bd; --xb-chart-grid: #2b3a55; --xb-chart-paper: #0f1828;
     --light: #0f1828; --dark: #c3ccd9; --white: #0f1828; --black: #ffffff;
     --dark-100: color-mix(in srgb, var(--dark) 20%, var(--light)); --dark-200: color-mix(in srgb, var(--dark) 40%, var(--light)); --dark-300: color-mix(in srgb, var(--dark) 60%, var(--light)); --dark-400: color-mix(in srgb, var(--dark) 80%, var(--light));
     --dark-600: color-mix(in srgb, var(--dark) 80%, white); --dark-700: color-mix(in srgb, var(--dark) 60%, white); --dark-800: color-mix(in srgb, var(--dark) 40%, white); --dark-900: color-mix(in srgb, var(--dark) 20%, white);
@@ -485,6 +487,7 @@
   .xbDraw button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   @media (forced-colors: active) { .xbDraw button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 2px solid Highlight; } }
   @media (max-width: 599px) { .xbDraw button { min-height: 44px; } }
+  .xbNearCount { margin-inline-start: .3em; }
   .xbNear { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
   .xbNearHead { margin: 0; font-size: 1rem; }
   .xbConv { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
@@ -614,7 +617,7 @@
   /* More of the panel below its edge (ux review 22, D9): a shade that stays on the bottom edge as it scrolls. */
   :is(.xbDir, .xbNear).xbMoreBelow::after { content: ""; position: sticky; inset-block-end: -12px; flex: 0 0 28px; margin-block-start: -28px;
     margin-inline: -12px; pointer-events: none; background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .16)); }
-  @media (forced-colors: active) { :is(.xbDir, .xbNear).xbMoreBelow::after { background: none; border-block-end: 2px solid CanvasText; } }
+  @media (forced-colors: active) { :is(.xbDir, .xbNear).xbMoreBelow::after { display: none; } }
   .xbDirForm { display: flex; flex-direction: column; gap: 6px; }
   .xbDirStops { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .xbDirStops li { display: flex; flex-direction: column; gap: 2px; }
@@ -682,6 +685,7 @@
   .xbEditBar { position: absolute; inset-inline: 8px; inset-block-end: 8px; z-index: 5; display: flex; flex-direction: column; gap: 6px; padding: 8px;
     background: var(--white, #fff); border: 1px solid var(--light-500); border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: 14px; }
   .xbEditBar[hidden] { display: none; }
+  .xbHasBar .ol-attribution, .xbHasBar .ol-scale-line { bottom: calc(var(--xb-bar, 0px) + 8px); }
   .xbEditBar p { margin: 0; }
   .xbEditBar .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbEditBar button { font: inherit; min-height: 44px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
@@ -746,7 +750,8 @@
   .xbElevStats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 12px; }
   .xbElevLegend { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: .8125rem; }
   .xbElevSwatch { inline-size: 18px; block-size: 4px; border-radius: 2px; }
-  @media (forced-colors: active) { .xbElevSwatch { forced-color-adjust: none; } }
+  /* In forced colours the line is drawn in Highlight, so its key is too, over the inline colour (ux round 97). */
+  @media (forced-colors: active) { .xbElevSwatch { forced-color-adjust: none; background: Highlight !important; } }
   .xbElevStats dt { font-size: 12px; color: var(--dark-600, #4a5560); }
   .xbElevStats dd { margin: 0; font-weight: 600; }
   .xbElevSays:empty { margin-block-end: -8px; }
@@ -1733,6 +1738,9 @@
   /* Moved off a control the keyboard is on (ux round 89, B5). */
   #xbEditNav.xbEditStart #xbEdit { inset-inline-end: auto; inset-inline-start: 12px; }
   #xbEditNav.xbEditTop #xbEdit { inset-block-end: auto; inset-block-start: 12px; }
+  /* In Arabic the link is at the map's credit line's end and covered it (scene ux round 93): it stands above it. */
+  [dir="rtl"] #xbEdit { inset-block-end: 42px; }
+  [dir="rtl"] body.hasEdit #xbSays { inset-block-end: 94px; }
   /* A map widget's switch between its two maps (step 88): a corner the map's own buttons do not use. */
   .xbWidget:has(> .xbMapSwitch) { position: relative; }
   .xbMapSwitch { position: absolute; z-index: 6; inset-block-end: 28px; inset-inline-start: 8px; max-inline-size: calc(100% - 16px); min-height: 32px; padding: 4px 12px;
@@ -1757,6 +1765,12 @@
     #xbEdit { position: static; }
     body:has(> #xbEditNav) #xbApp.stacked { padding-block-end: 0; }
     body.hasEdit #xbSays { inset-block-end: 12px; }
+    /* A page no taller than the screen — one map or scene filling it — has no end to scroll to: below the fold the
+       link could not be reached, a drag panning the map instead (scene ux round 93). There it floats again, and the
+       landmark takes no room. */
+    body.xbFitsScreen #xbEditNav { padding: 0; }
+    body.xbFitsScreen #xbEdit { position: fixed; inset-block-end: 12px; }
+    body.hasEdit.xbFitsScreen #xbSays { inset-block-end: 68px; }
   }
   @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; }
     .xbController > button[aria-expanded="true"], .xbNav button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
@@ -1778,6 +1792,7 @@
 <script src="dashboard-core.js" defer></script>
 <script src="esri-symbols.js" defer></script>
 <script src="vector-tiles.js" defer></script>
+<script src="graticula.js" defer></script>
 <script src="dashboard.js" defer></script>
 <script src="experience-core.js" defer></script>
 <script src="experience-builder.js" defer></script>

@@ -395,6 +395,8 @@
     return resized ? `“${name}” resized: ${p.w}% wide, ${p.h}% high. Not saved yet.` : `“${name}” moved: ${p.l}% across, ${p.t}% down. Not saved yet.`;
   }
 
+  const sameBox = (a, b) => ["l", "t", "w", "h"].every(k => Math.abs(a[k] - b[k]) < 0.01);
+
   const isFixed = at => !!at && (!at.layout.type || at.layout.type === "FIXED");
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -911,6 +913,7 @@
           hd.setAttribute("aria-hidden", "true");
           frame.appendChild(hd);
         }
+        if (fixed) keepHandlesIn(frame);
       }
     }
     // A screen group is chosen by a button over it (step 71): its screens' widgets have shields of their own.
@@ -932,6 +935,13 @@
       how.textContent = t("Enter opens its settings. Arrow keys move it, with Shift in larger steps; Ctrl and an arrow key resize it. Delete removes it.");
       document.body.appendChild(how);
     }
+    if (!$("xbPlaceHow")) {
+      const how = document.createElement("p");
+      how.id = "xbPlaceHow";
+      how.hidden = true;
+      how.textContent = t("Arrow keys move it, with Shift in larger steps; Ctrl and an arrow key resize it. Delete removes it. Its settings are after the page.");
+      document.body.appendChild(how);
+    }
     if (!$("xbHoldHow")) {
       const how = document.createElement("p");
       how.id = "xbHoldHow";
@@ -947,7 +957,7 @@
       for (const [id, v] of [["xbPosL", p.l], ["xbPosT", p.t], ["xbPosW", p.w], ["xbPosH", p.h]]) if (document.activeElement !== $(id)) $(id).value = v ?? "";
     }
     const lid = pageLayoutId();
-    const empty = !$("xbApp").querySelector(".xbPageNote") && !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId))));
+    const empty = !$("xbApp").querySelector(".xbPageNote") && !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId)) || (!el.widgetId && !el.sectionId)));
     $("xbApp").classList.toggle("xbEmptyPage", empty);
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
       $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote"><span>${h(t(S.band
@@ -974,8 +984,19 @@
       const on = !!spot && spot.layoutId === layoutId && spot.key === cell.dataset.key;
       b.setAttribute("aria-pressed", String(on));
       b.setAttribute("aria-label", authored("Empty place"));
+      if (cell.parentElement.dataset.layoutType === "FIXED") b.setAttribute("aria-describedby", "xbPlaceHow");
       b.innerHTML = `<span aria-hidden="true">+</span><span aria-hidden="true">${h(authored("Empty place"))}</span>`;
       cell.classList.toggle("xbChosenPlace", on);
+      // A chosen empty place has handles, as a chosen widget has (condition 4: it is resized by pointer as a widget is).
+      if (on && cell.parentElement.dataset.layoutType === "FIXED") for (const dir of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
+        const hd = document.createElement("span");
+        hd.className = "xbHandle";
+        hd.classList.add("xbPHandle", dir);
+        hd.dataset.dir = dir;
+        hd.setAttribute("aria-hidden", "true");
+        cell.appendChild(hd);
+      }
+      if (on && cell.parentElement.dataset.layoutType === "FIXED") keepHandlesIn(cell);
       const r = cell.getBoundingClientRect();
       const over = [...cell.parentElement.children].some(o => o !== cell && !o.classList.contains("xbPlaceCell") && o.querySelector(".xbWidget") && (() => {
         const q = o.getBoundingClientRect();
@@ -1061,6 +1082,18 @@
    * place in the stack where it is placed freely, its settings, and Remove. Each presses the settings' own button, so
    * the two cannot do different things. Above the widget, or inside its top corner when there is no room above.
    */
+  /**
+   * Handles on a side touching the page's edge are drawn inside it: outside, they and their reach made the canvas
+   * scroll sideways by a few pixels (date filter's ux review, left).
+   */
+  function keepHandlesIn(host) {
+    const page = host.closest(".xbPage") || $("xbApp");
+    const p = page.getBoundingClientRect(), r = host.getBoundingClientRect();
+    // By the physical sides, as the handles are placed (ux round 95, C2).
+    host.classList.toggle("xbEdgeRight", p.right - r.right < 14);
+    host.classList.toggle("xbEdgeLeft", r.left - p.left < 14);
+    host.classList.toggle("xbEdgeBottom", p.bottom - r.bottom < 14);
+  }
   function drawTools() {
     const place = spotAt();
     const cell = place && $("xbApp").querySelector(`[data-layout="${CSS.escape(place.layoutId)}"] > .xbPlaceCell[data-key="${CSS.escape(place.key)}"]`);
@@ -2361,7 +2394,7 @@
   document.addEventListener("pointerdown", e => {
     if (!S || !S.designing || e.button !== 0) return;
     if (e.target.closest(".xbTools")) return;
-    const handle = e.target.closest(".xbHandle");
+    const handle = e.target.closest(".xbHandle:not(.xbPHandle)");
     const shield = handle ? null : e.target.closest(".xbShield");
     if (!handle && !shield) {
       if (S.band && chosen && e.target.closest("#xbApp")) {
@@ -2476,12 +2509,116 @@
     e.preventDefault();
     const step = e.shiftKey ? 5 : 1;
     const r = rectOf(cell);
+    const next = e.ctrlKey || e.metaKey ? { ...r, w: clamp(r.w + dx * step, 2, 100 - r.l), h: clamp(r.h + dy * step, 2, 100 - r.t) } : { ...r, l: clamp(r.l + dx * step, 0, 100 - r.w), t: clamp(r.t + dy * step, 0, 100 - r.h) };
+    if (sameBox(next, r)) { tell("It is already at the page's edge. Nothing changed."); return; }
     snapshot();
-    if (e.ctrlKey || e.metaKey) X.placeAt(at.el, { ...r, w: r.w + dx * step, h: r.h + dy * step });
-    else X.placeAt(at.el, { ...r, l: clamp(r.l + dx * step, 0, 100 - r.w), t: clamp(r.t + dy * step, 0, 100 - r.h) });
+    X.placeAt(at.el, next);
     chosen = id;
     changed(movedSay(id, e.ctrlKey || e.metaKey));
     focusShield(id);
+  });
+
+  /**
+   * An empty place moves, resizes and goes as a widget does (ADR-361 condition 4, measured 2026-12-25: it was the one
+   * thing Insert adds that only its position fields could move): dragged by itself or by its handles, moved by the
+   * arrows, Shift by more, resized with Ctrl, removed with Delete.
+   */
+  function placeElement(layoutId, key) {
+    const layout = raw().layouts[layoutId];
+    const el = layout && isObject(layout.content) ? layout.content[key] : null;
+    return isObject(el) ? { layoutId, layout, key: String(key), el } : null;
+  }
+  const placeSay = (p, resized) => (resized ? `The empty place resized: ${p.w}% wide, ${p.h}% high. Not saved yet.` : `The empty place moved: ${p.l}% across, ${p.t}% down. Not saved yet.`);
+
+  document.addEventListener("keydown", e => {
+    const b = e.target.closest && e.target.closest(".xbPlaceShield");
+    if (!b || !S || !S.designing) return;
+    const at = placeElement(b.dataset.placeLayout, b.dataset.placeKey);
+    if (!at) return;
+    if (/^(Delete|Backspace)$/.test(e.key)) {
+      e.preventDefault();
+      chosen = null;
+      spot = { layoutId: at.layoutId, key: at.key };
+      drawSettings();
+      $("xbPlaceRemove")?.click();
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (leavePlace()) requestAnimationFrame(() => $(`xbPlace-${at.layoutId}-${at.key}`)?.focus());
+      return;
+    }
+    const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
+    if (!dx && !dy) return;
+    const cell = b.parentElement;
+    if (!cell || !cell.parentElement || cell.parentElement.dataset.layoutType !== "FIXED") return;
+    e.preventDefault();
+    const step = e.shiftKey ? 5 : 1;
+    const r = rectOf(cell);
+    const resize = e.ctrlKey || e.metaKey;
+    const next = resize ? { ...r, w: clamp(r.w + dx * step, 2, 100 - r.l), h: clamp(r.h + dy * step, 2, 100 - r.t) } : { ...r, l: clamp(r.l + dx * step, 0, 100 - r.w), t: clamp(r.t + dy * step, 0, 100 - r.h) };
+    // Stopped by the page's edge, the press says so rather than repeating where it already was (ux round 95).
+    if (sameBox(next, r)) { tell("It is already at the page's edge. Nothing changed."); return; }
+    snapshot();
+    X.placeAt(at.el, next);
+    chosen = null;
+    spot = { layoutId: at.layoutId, key: at.key };
+    changed(placeSay(placed(at.el), resize));
+    drawSettings();
+    focusPlace();
+  });
+
+  document.addEventListener("pointerdown", e => {
+    if (!S || !S.designing || e.button !== 0) return;
+    const handle = e.target.closest(".xbPHandle");
+    const b = handle ? null : e.target.closest(".xbPlaceShield");
+    if (!handle && !b) return;
+    const cell = (handle || b).closest(".xbPlaceCell");
+    const sh = cell && cell.querySelector(":scope > .xbPlaceShield");
+    if (!sh || !cell.parentElement || cell.parentElement.dataset.layoutType !== "FIXED") return;
+    const at = placeElement(sh.dataset.placeLayout, sh.dataset.placeKey);
+    if (!at) return;
+    e.preventDefault();
+    const host = cell.parentElement.getBoundingClientRect();
+    const start = rectOf(cell);
+    const x0 = e.clientX, y0 = e.clientY;
+    const dir = handle ? handle.dataset.dir : null;
+    let now = start, moved = false;
+    const shape = (dx, dy) => {
+      const px = (dx / host.width) * 100, py = (dy / host.height) * 100;
+      if (!dir) return { l: clamp(start.l + px, 0, 100 - start.w), t: clamp(start.t + py, 0, 100 - start.h), w: start.w, h: start.h };
+      let { l, t: tp, w, h: hg } = start;
+      if (dir.includes("e")) w = clamp(start.w + px, 2, 100 - start.l);
+      if (dir.includes("s")) hg = clamp(start.h + py, 2, 100 - start.t);
+      if (dir.includes("w")) { const nl = clamp(start.l + px, 0, start.l + start.w - 2); w = start.w + (start.l - nl); l = nl; }
+      if (dir.includes("n")) { const nt = clamp(start.t + py, 0, start.t + start.h - 2); hg = start.h + (start.t - nt); tp = nt; }
+      return { l, t: tp, w, h: hg };
+    };
+    const onMove = ev => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      moved = true;
+      document.body.classList.add("xbDragging");
+      now = shape(ev.clientX - x0, ev.clientY - y0);
+      Object.assign(cell.style, { left: `${now.l}%`, top: `${now.t}%`, width: `${now.w}%`, height: `${now.h}%`, right: "", bottom: "", transform: "" });
+    };
+    const onUp = () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
+      document.body.classList.remove("xbDragging");
+      chosen = null;
+      spot = { layoutId: at.layoutId, key: at.key };
+      if (moved) {
+        snapshot();
+        X.placeAt(at.el, now);
+        changed(placeSay(placed(at.el), !!dir));
+      } else page.render();
+      drawSettings();
+      focusPlace();
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onUp);
   });
 
   // ------------------------------------------------------------------------------------------- inserting by dragging
@@ -3754,22 +3891,38 @@
     on("xbSetElLegend", "change", el => { generalOf().showLegend = el.checked; });
     on("xbSetElKeep", "change", el => { generalOf().keepResultsWhenClosed = el.checked; });
     if ($("xbSetElGround")) page.api("/sharing/rest/search", { f: "json", q: ["typekeywords", JSON.stringify(["Elevation", "3D", "Layer"].join(" "))].join(":"), num: "50", sortField: "title" }).then(found => {
+      // A search that did not answer is not an organization without a surface (ux round 95): the catch says so.
+      if (!found || found.error || !Array.isArray(found.results)) throw new Error("search");
       const sel = $("xbSetElGround");
       if (!sel) return;
-      const list = ((found && found.results) || []).filter(x => x && x.url);
+      const list = found.results.filter(x => x && x.url);
       const e = elevOf();
       const entry = e && (e.addedElevationLayers || []).find(l => isObject(l) && l.id === e.groundLayerId);
       const now = entry && list.some(x => x.url === entry.elevationLayerUrl) ? entry.elevationLayerUrl : "";
-      sel.innerHTML = options([["", list.length ? t("Default: {0}", list[0].title) : t("This organization's elevation surface")],
+      sel.innerHTML = options([["", list.length ? t("Default: {0}", list[0].title) : t("No elevation surface yet")],
         ...list.map(x => [x.url, x.title])], now);
-      sel.disabled = false;
+      // Nothing to choose is a list that does not open, not one that offers a surface that is not there (ux round 95).
+      sel.disabled = !list.length;
       sel.title = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "";
       if (!list.length) {
         const hint = $("xbSetElGround-hint");
-        if (hint) { hint.className = "xbFieldError"; hint.setAttribute("role", "status");
-          hint.textContent = t("This organization has no elevation surface yet, so readers cannot draw a profile. An administrator marks an image service as one on its page."); }
+        // A mark beside the words, not their colour alone, and the way to the page where a surface is marked
+        // (twenty-fourth review, left).
+        if (hint) { hint.className = "xbFieldError xbWarnLine"; hint.setAttribute("role", "status");
+          hint.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`
+            + `<span>${h(t("This organization has no elevation surface yet, so readers cannot draw a profile. An administrator marks an image service as one on its page."))} `
+            + `<a href="/server/services" target="_blank" rel="noopener">${h(t("Services"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a></span>`; }
       }
-    }).catch(() => {});
+    }).catch(() => {
+      const sel = $("xbSetElGround");
+      if (!sel) return;
+      sel.innerHTML = options([["", t("The elevation surfaces could not be listed.")]], "");
+      sel.disabled = true;
+      const hint = $("xbSetElGround-hint");
+      if (hint) { hint.className = "xbFieldError xbWarnLine"; hint.setAttribute("role", "status");
+        hint.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`
+          + `<span>${h(t("The elevation surfaces could not be listed. Close the settings and open them again to retry."))}</span>`; }
+    });
     on("xbSetElGround", "change", el => {
       el.title = el.selectedOptions[0] ? el.selectedOptions[0].textContent : "";
       const e = elevOf();
@@ -4611,7 +4764,8 @@
           return el.widgetId ? $(`xbShield-${el.widgetId}`) : $(`xbPlace-${place.layoutId}-${k}`);
         };
         const next = near.map(shieldOf).find(Boolean) || $("xbApp").querySelector(".xbShield, .xbPlaceShield, .xbBandShield");
-        if (next) next.focus(); else focusSettings();
+        const tile = $("xbInsert")?.querySelector('.xbTile[data-kind="placeholder"]');
+        if (next) next.focus(); else if (tile) tile.focus(); else focusSettings();
       });
     });
     $("xbSettings").onkeydown = e => { if (e.key === "Escape" && !e.target.closest("select")) { e.preventDefault(); focusPlace(); } };
@@ -6067,11 +6221,28 @@
     const ts = isObject(c.timeSettings) ? c.timeSettings : {};
     const step = isObject(ts.stepLength) ? ts.stepLength : { val: 1, unit: "day" };
     const units = TL_UNITS.map(([v, l]) => [v, t(l)]);
+    // The span's ends and how it is divided (ux review of step 3, left): the layers' own ends, today or a date; a
+    // step length, or a number of equal steps.
+    const bound = (spec, edge) => { const v = isObject(spec) ? spec.value : null; return v === "TODAY" ? "TODAY" : Number.isFinite(Number(v)) && v !== null && v !== "" ? "DATE" : edge; };
+    const dateOf = spec => { const v = isObject(spec) ? Number(spec.value) : NaN; return Number.isFinite(v) && isObject(spec) && spec.value !== null && spec.value !== "" ? new Date(v).toISOString().slice(0, 10) : ""; };
+    const from = bound(ts.startTime, "MIN"), to = bound(ts.endTime, "MAX");
+    const byCount = !(isObject(ts.stepLength) && Number(ts.stepLength.val) > 0) && Number(ts.dividedCount) > 0;
+    // Each end's choice takes the panel's width and its date box goes under it: side by side, the choice was cut to
+    // "The layers' las" (ux round 95, M5). An empty date box says what is used until a date is chosen (m16).
+    const ends = (id, which, edge, value, date, first, until) => `<div class="xbTlEnd">`
+      + field(id, which, `<select id="${id}" aria-describedby="xbTlSpanSay">${options([[edge, first], ["TODAY", t("Today")], ["DATE", t("A date")]], value)}</select>`)
+      + `<div id="${id}-box"${value === "DATE" ? "" : " hidden"}>` + field(`${id}-d`, which === "Begins at" ? "Start date" : "End date", `<input id="${id}-d" type="date" value="${h(date)}" aria-describedby="${id}-dh xbTlSpanSay">`)
+      + `<p class="xbHint" id="${id}-dh"${date ? " hidden" : ""}>${h(until)}</p></div></div>`;
     return `<fieldset class="xbWhen"><legend>${h(t("Time settings"))}</legend>`
       + `<label class="xbCheck"><input id="xbSetTlHonor" type="checkbox"${own ? "" : " checked"} aria-describedby="xbSetTlHonor-hint"> ${h(t("Use the web map's time settings"))}</label>`
       + `<p class="xbHint" id="xbSetTlHonor-hint">${h(t("Uses the steps and speed set on the web map's time slider. If it has none: ten equal steps across the layers' time."))}</p>`
       + `<div id="xbTlOwn"${own ? "" : " hidden"}>`
-      + `<div class="xbTlStepRow">` + field("xbSetTlStep", "Step length", `<input id="xbSetTlStep" type="number" min="1" max="1000" step="1" value="${h(Number(step.val) || 1)}">`)
+      + ends("xbSetTlFrom", "Begins at", "MIN", from, dateOf(ts.startTime), t("The layers' first time"), t("Until a date is chosen, the layers' first time is used."))
+      + ends("xbSetTlTo", "Ends at", "MAX", to, dateOf(ts.endTime), t("The layers' last time"), t("Until a date is chosen, the layers' last time is used."))
+      + `<p class="xbHint" id="xbTlSpanSay" aria-live="polite"></p>`
+      + field("xbSetTlBy", "Steps", `<select id="xbSetTlBy">${options([["LENGTH", t("A step length")], ["COUNT", t("A number of equal steps")]], byCount ? "COUNT" : "LENGTH")}</select>`)
+      + `<div id="xbTlCountBox"${byCount ? "" : " hidden"}>` + field("xbSetTlCount", "Number of steps", `<input id="xbSetTlCount" type="number" min="1" max="1000" step="1" value="${h(Number(ts.dividedCount) > 0 ? Math.round(Number(ts.dividedCount)) : 10)}">`) + `</div>`
+      + `<div class="xbTlStepRow" id="xbTlLengthBox"${byCount ? " hidden" : ""}>` + field("xbSetTlStep", "Step length", `<input id="xbSetTlStep" type="number" min="1" max="1000" step="1" value="${h(Number(step.val) || 1)}">`)
       + field("xbSetTlUnit", "Step unit", `<select id="xbSetTlUnit">${options(units, TL_UNITS.some(([v]) => v === step.unit) ? step.unit : "day")}</select>`) + `</div>`
       + field("xbSetTlShow", "Each step shows", `<select id="xbSetTlShow">${options([["CURRENT", t("Only that step")], ["CUMULATIVE", t("Everything up to that step")]], ts.timeDisplayStrategy === "CUMULATIVE" ? "CUMULATIVE" : "CURRENT")}</select>`)
       + field("xbSetTlSpeed", "Speed", `<select id="xbSetTlSpeed">${options(TL_SPEEDS.map(([v, l]) => [v, t(l)]), TL_SPEEDS.some(([v]) => v === ts.speed) ? ts.speed : "MEDIUM")}</select>`)
@@ -6099,6 +6270,50 @@
       el.value = n;
       ts().stepLength = { val: n, unit: $("xbSetTlUnit").value };
     });
+    // A dated end is read as that day at midnight UTC, as the layers' times are; one not after the start is said.
+    const spanSay = () => {
+      const a = $("xbSetTlFrom"), b = $("xbSetTlTo"), say = $("xbTlSpanSay");
+      if (!a || !b || !say) return;
+      // Today is a day too: compared as one, where the old test let it through (ux round 95, M6). The layers' own
+      // ends are not known here and are not compared.
+      const lo = timeEnd(a.value, $("xbSetTlFrom-d").value), hi = timeEnd(b.value, $("xbSetTlTo-d").value);
+      const wrong = lo !== null && hi !== null && hi <= lo;
+      if (wrong) {
+        say.className = "xbFieldError xbWarnLine";
+        say.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`
+          + `<span>${h(t("The end is not after the start, so the Timeline would have nothing to step through."))}</span>`;
+      } else { say.className = "xbHint"; say.textContent = ""; }
+      for (const [sel, box] of [[a, $("xbSetTlFrom-d")], [b, $("xbSetTlTo-d")]]) {
+        if (box) box.setAttribute("aria-invalid", String(wrong && sel.value === "DATE"));
+        sel.setAttribute("aria-invalid", String(wrong && sel.value === "TODAY"));
+      }
+    };
+    const timeEnd = (kind, date) => (kind === "DATE" ? (Number.isFinite(Date.parse(date)) ? Date.parse(date) : null)
+      : kind === "TODAY" ? Date.parse(new Date().toISOString().slice(0, 10)) : null);
+    for (const [id, key, edge] of [["xbSetTlFrom", "startTime", "MIN"], ["xbSetTlTo", "endTime", "MAX"]]) {
+      const store = () => {
+        const kind = $(id).value, ms = Date.parse($(`${id}-d`).value);
+        ts()[key] = kind === "DATE" ? (Number.isFinite(ms) ? { value: ms } : { value: edge }) : { value: kind };
+        $(`${id}-dh`).hidden = Number.isFinite(ms);
+        spanSay();
+      };
+      on(id, "change", el => { $(`${id}-box`).hidden = el.value !== "DATE"; store(); });
+      on(`${id}-d`, "change", store);
+    }
+    on("xbSetTlBy", "change", el => {
+      const count = el.value === "COUNT";
+      $("xbTlCountBox").hidden = !count; $("xbTlLengthBox").hidden = count;
+      if (count) { ts().stepLength = null; ts().dividedCount = Math.min(1000, Math.max(1, Math.round(Number($("xbSetTlCount").value) || 10))); }
+      else { ts().dividedCount = null; ts().stepLength = { val: Math.max(1, Number($("xbSetTlStep").value) || 1), unit: $("xbSetTlUnit").value }; }
+    });
+    // A number typed is held to 1 to 1,000; only an empty box is the default ten (ux round 95, m15).
+    on("xbSetTlCount", "change", el => {
+      const v = el.value.trim() === "" ? NaN : Number(el.value);
+      const n = Number.isFinite(v) ? Math.min(1000, Math.max(1, Math.round(v))) : 10;
+      el.value = n;
+      ts().dividedCount = n; ts().stepLength = null;
+    });
+    spanSay();
     on("xbSetTlUnit", "change", el => { ts().stepLength = { val: Math.max(1, Number($("xbSetTlStep").value) || 1), unit: el.value }; ts().accuracy = el.value; });
     on("xbSetTlShow", "change", el => { ts().timeDisplayStrategy = el.value; });
     on("xbSetTlSpeed", "change", el => { ts().speed = el.value; });

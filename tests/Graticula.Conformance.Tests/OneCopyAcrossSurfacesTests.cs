@@ -125,19 +125,17 @@ public sealed class OneCopyAcrossSurfacesTests : ArcGisClient
             + string.Join(" | ", stylesheets)
             + ". ADR-034 condition 2 asks for one across both surfaces.");
 
-        // <b>And the address itself is not here at all.</b> It was a literal in `console.js`
-        // until ADR-034 condition 3; now it comes from `surface.js`, which the server generates
-        // from the same setting its Content-Security-Policy is built from. A copy in the script
-        // would be a copy the policy does not know about, which is the trap §5e names.
+        // <b>And the map SDK's address is not here at all.</b> It was a literal in `console.js` until ADR-034 condition 3,
+        // then came from a generated `surface.js`; since ADR-366 no page loads the SDK, and Studio's maps are drawn by
+        // graticula.js from this origin.
         string console = await TextAsync($"{root}/server/console.js");
 
         int copies = Regex.Count(console, "https://js\\.arcgis\\.com");
 
         Assert.True(
             copies == 0,
-            $"console.js names the map SDK's address {copies} times. It should name it none: "
-            + "the address comes from surface.js, generated from Graticula:MapSdkUrl, and a "
-            + "literal here is a copy the Content-Security-Policy does not follow.");
+            $"console.js names the map SDK's address {copies} times. It should name it none: ADR-366 took the SDK "
+            + "out of the product, because Esri's terms do not allow it there.");
     }
 
     /// <summary>Fetches a text asset, failing with the status when it is not there.</summary>

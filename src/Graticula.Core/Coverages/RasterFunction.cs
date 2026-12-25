@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Graticula.Cartography;
 
 namespace Graticula.Coverages;
@@ -77,6 +79,71 @@ public sealed record RasterFunction(RasterFunctionKind Kind, double Azimuth = 31
     /// <summary>The functions served, by the names ArcGIS gives them.</summary>
     public static IReadOnlyList<string> Names { get; } =
         ["Hillshade", "Slope", "Aspect", "NDVI", "BandArithmetic", "ExtractBand", "Clip", "Remap", "Mask", "Statistics", "Arithmetic"];
+
+    /// <summary>
+    /// The functions an image of this many bands is offered — D-656: each one runs as it is listed, asked for by its
+    /// name alone, as the templates ArcGIS Server lists with a service do. A band function is given the arguments
+    /// <see cref="WithDefaults"/> fills in; one that cannot be given any (Clip, Remap, Mask) and one the image cannot
+    /// take (a slope of a colour image) is not listed. Asked for with its own arguments, every function still runs.
+    /// </summary>
+    /// <param name="bands">The image's band count.</param>
+    /// <returns><c>None</c>, then the functions in <see cref="Names"/>' order.</returns>
+    public static IReadOnlyList<string> ReadyFor(int bands) =>
+        ["None", .. Names.Where(name =>
+            TryParseRule(WithDefaults($"{{\"rasterFunction\":\"{name}\"}}", bands), out RasterFunction? f, out _)
+            && f is not null && f.FitsBands(bands, out _))];
+
+    /// <summary>
+    /// A rule naming a band function by its name alone, with the arguments it is first drawn with — D-656, INFERRED
+    /// (llllllll): the map viewer's own first choice (ADR-151, ADR-158). NDVI of bands 3 and 4 and a false-colour
+    /// 4-3-2 on an image of four or more, the first two and three bands on a smaller one; any other rule as it is.
+    /// </summary>
+    /// <param name="rule">The <c>renderingRule</c> asked for.</param>
+    /// <param name="bands">The image's band count.</param>
+    /// <returns>The rule, with its arguments where it had none and the function needs them.</returns>
+    [return: NotNullIfNotNull(nameof(rule))]
+    public static string? WithDefaults(string? rule, int bands)
+    {
+        if (string.IsNullOrWhiteSpace(rule) || !rule.Contains("rasterFunction", StringComparison.Ordinal))
+        {
+            return rule;
+        }
+
+        try
+        {
+            if (JsonNode.Parse(rule) is not JsonObject root
+                || root["rasterFunction"] is not JsonValue named || !named.TryGetValue(out string? name)
+                || (root["rasterFunctionArguments"] is JsonObject given && given.Count > 0))
+            {
+                return rule;
+            }
+
+            bool four = bands >= 4;
+            JsonObject? arguments = name.ToUpperInvariant() switch
+            {
+                "NDVI" when bands >= 2 => new JsonObject { ["VisibleBandID"] = four ? 2 : 0, ["InfraredBandID"] = four ? 3 : 1 },
+                "EXTRACTBAND" when bands >= 3 => new JsonObject { ["BandIDs"] = four ? new JsonArray(3, 2, 1) : new JsonArray(0, 1, 2) },
+                "BANDARITHMETIC" when bands >= 2 => new JsonObject
+                {
+                    ["Method"] = 0,
+                    ["BandIndexes"] = four ? "(B4 - B3) / (B4 + B3)" : "(B2 - B1) / (B2 + B1)",
+                },
+                _ => null,
+            };
+
+            if (arguments is null)
+            {
+                return rule;
+            }
+
+            root["rasterFunctionArguments"] = arguments;
+            return root.ToJsonString();
+        }
+        catch (JsonException)
+        {
+            return rule;
+        }
+    }
 
     /// <summary>The one band a function's result is: 32-bit values, NaN where nothing could be worked out.</summary>
     public static IReadOnlyList<BandInfo> ResultBands { get; } = [new BandInfo(0, SampleKind.Real32, double.NaN, null, null)];

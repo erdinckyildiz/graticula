@@ -65,14 +65,11 @@ Optional: `Graticula__Port` (8443), `Graticula__Listen` (0.0.0.0),
 `Graticula__CertificatePassword`, `Graticula__StatePath`,
 `Graticula__TileCachePath`.
 
-**`Graticula__MapSdkUrl`** deserves its own line, because it is the one optional setting that
-changes this server's **security policy**. It is where the console fetches the ArcGIS Maps SDK
-from, defaulting to `https://js.arcgis.com/4.34/` (4.29 until 2026-11-07, ADR-273), and its origin is written into the console's
-`Content-Security-Policy` — so pointing it at your own copy is one change rather than two, and
-an air-gapped deployment ([Q-15](open-questions.md)) can serve the library from inside the
-network. It must be an absolute `http`/`https` URL **ending in a slash**; the server refuses to
-start otherwise and says which key. Nothing else about the console needs it: the map is the only
-thing that does, and everything else works with the library unreachable.
+**No map library is fetched from outside the deployment.** Studio draws 2D maps with OpenLayers and scenes with
+CesiumJS, both served by this server, and makes no request to Esri or to Cesium's own service
+([ADR-366](adr/ADR-366-graticula-js-replaces-the-arcgis-maps-sdk.md)), so an air-gapped deployment
+([Q-15](open-questions.md)) needs nothing extra. `Graticula__MapSdkUrl`, which pointed the console at the ArcGIS Maps
+SDK until v2.0.21, is no longer read; a deployment that still sets it starts as before.
 
 `Graticula:EmbedOrigins` lists the sites that may frame a scene's embed address, `/studio/scene-embed.html?id=…`
 ([ADR-275](adr/ADR-275-a-scene-may-be-embedded-by-the-sites-the-operator-lists.md)): origins only, such as

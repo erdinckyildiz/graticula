@@ -3,7 +3,7 @@
 
   <b>Why this exists at all is a measurement, not a principle.</b> On 2026-08-22 this
   viewer had a bug where every click reset the map: `map.html`'s layout wrapper and
-  `map.js`'s button both used `id="frame"`, so `getElementById` returned the wrapper and the
+  `map.js`'s button (map.js removed by ADR-366) both used `id="frame"`, so `getElementById` returned the wrapper and the
   frame-the-layer handler was bound to the whole page. Every request succeeded. Every status
   code was 200. **No server-side log could ever have shown it**, and it was found only
   because a person drove the page with a browser and clicked. That is the gap this closes:
@@ -94,7 +94,7 @@
     <b>And the one the browser cannot see: a layer that refuses to draw.</b> The ArcGIS SDK
     resolves its own load failures internally, so a service that answers an error envelope
     inside an HTTP 200 — which is this server's whole convention — produces no window error
-    at all. `map.js` and `view.js` call this directly when a layer fails, which is the only
+    at all. `view.js` calls this directly when a layer fails, which is the only
     way that class of failure reaches the log.
   */
   window.reportStudio = report;

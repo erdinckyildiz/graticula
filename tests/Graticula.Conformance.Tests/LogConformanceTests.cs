@@ -207,7 +207,7 @@ public sealed class LogConformanceTests : ArcGisClient
                 JsonSerializer.Serialize(new
                 {
                     kind,
-                    page = "/studio/map.html?face=imageserver",
+                    page = "/studio/webmap.html?face=imageserver",
                     message,
                     detail = new { where = "a conformance test" },
                 }),

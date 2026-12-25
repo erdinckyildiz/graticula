@@ -13,6 +13,8 @@ out/
 # Dependencies
 node_modules/
 vendor/
+# CesiumJS is vendored and served by the Host (ADR-366), so this one vendor folder is tracked.
+!src/Graticula.Host/wwwroot/vendor/
 .venv/
 __pycache__/
 

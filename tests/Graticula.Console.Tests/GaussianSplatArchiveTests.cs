@@ -14,7 +14,7 @@ namespace Graticula.Console.Tests;
 
 /// <summary>
 /// ADR-281 condition 2: a 3D Tiles archive of Gaussian splats, as ArcGIS's tools write them, is kept, served and drawn
-/// in a scene as the Maps SDK's splat layer. The splats are made here — a sphere of a few hundred — written in Niantic's
+/// in a scene as a splat layer (ArcGIS's Gaussian splat layer, drawn on CesiumJS since ADR-366). The splats are made here — a sphere of a few hundred — written in Niantic's
 /// open SPZ format (version 3, gzip, MIT-licensed reference) inside a glb with <c>KHR_gaussian_splatting</c> and
 /// <c>KHR_gaussian_splatting_compression_spz_2</c>, the only splats SDK 5.2 accepts (measured, ADR-281 §4). Nothing of
 /// anyone else's is in the test.

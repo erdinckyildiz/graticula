@@ -116,36 +116,22 @@ internal static class SecurityHeaders
     /// </para>
     /// </remarks>
     /// <summary>
-    /// The console's policy, with the map SDK's origin written into every source it needs.
+    /// The console's policy: everything from this origin, and nothing from Esri's since ADR-366.
     /// </summary>
-    /// <param name="mapSdkOrigin">
-    /// Scheme, host and port of <c>Graticula:MapSdkUrl</c> — never a path, because a
-    /// Content-Security-Policy source is an origin.
-    /// </param>
     /// <returns>The policy.</returns>
     /// <remarks>
     /// <para>
-    /// <b>Built rather than written, since [ADR-034](../../docs/adr/ADR-034-server-and-studio.md)
-    /// condition 3.</b> The origin used to be a literal here and two more times in the pages, so
-    /// an operator who pointed the SDK somewhere else would have been refused by a policy still
-    /// naming Esri's — a blocked script, a page with a dead map, and nothing the server can see.
-    /// The condition's word for that is *trap*; §5e's decision is that the setting and the
-    /// policy move together, and this is the half that makes them.
-    /// </para>
-    /// <para>
-    /// <b>The origin appears in five sources and each is needed.</b> `script-src` for the SDK
-    /// itself, `style-src` for its theme, `font-src` for its icon font, `img-src` for the sprite
-    /// sheets it fetches, and `connect-src` because its AMD loader fetches modules with XHR.
-    /// Dropping any one of them produces a map that half works, which is harder to diagnose than
-    /// one that does not load at all.
+    /// <b>No map SDK origin, since 2026-12-25 — [ADR-366](../../docs/adr/ADR-366-graticula-js-replaces-the-arcgis-maps-sdk.md).</b>
+    /// Esri's terms do not allow the ArcGIS Maps SDK in this product, so no page loads it, and the five sources that named
+    /// <c>Graticula:MapSdkUrl</c>'s origin (ADR-034 condition 3) name it no longer. Every map library is served from
+    /// this origin: OpenLayers and graticula.js for 2D, CesiumJS under <c>vendor/cesium/</c> for scenes.
     /// </para>
     /// </remarks>
-    internal static string ConsolePolicyFor(string mapSdkOrigin) => ConsolePolicyFor(mapSdkOrigin, []);
+    internal static string ConsolePolicyFor() => ConsolePolicyFor([]);
 
     /// <summary>
     /// The console's policy, widened by the origins an administrator allows styles to fetch from — ADR-094.
     /// </summary>
-    /// <param name="mapSdkOrigin">The map SDK's origin.</param>
     /// <param name="styleOrigins">
     /// The allowed style origins in their normalised spelling — <c>https://host[:port]</c> or
     /// <c>https://*.host</c>, each already a valid policy source.
@@ -154,10 +140,9 @@ internal static class SecurityHeaders
     /// <remarks>
     /// <para>
     /// <b>A style the server serves and the console's own maps cannot draw is D-44 a third time.</b>
-    /// The console's maps load a service's style through the SDK and fetch what it names from the
-    /// page, so a style drawing a vendor's tiles would be served correctly and drawn blank here,
-    /// with the refusal visible only in the browser's console. The list the style check admits is
-    /// therefore the list this policy admits, spelled once.
+    /// The console's maps load a service's style and fetch what it names from the page, so a style drawing a vendor's
+    /// tiles would be served correctly and drawn blank here, with the refusal visible only in the browser's console.
+    /// The list the style check admits is therefore the list this policy admits, spelled once.
     /// </para>
     /// <para>
     /// <b><c>connect-src</c> and <c>img-src</c>, and nothing else.</b> Tiles, TileJSON, glyphs and
@@ -165,30 +150,32 @@ internal static class SecurityHeaders
     /// is a script, a stylesheet or a frame, so no other directive widens.
     /// </para>
     /// </remarks>
-    internal static string ConsolePolicyFor(string mapSdkOrigin, IReadOnlyList<string> styleOrigins)
+    internal static string ConsolePolicyFor(IReadOnlyList<string> styleOrigins)
     {
         string extra = styleOrigins is { Count: > 0 } ? " " + string.Join(' ', styleOrigins) : string.Empty;
 
-        return ConsolePolicyWith(mapSdkOrigin, extra);
+        return ConsolePolicyWith(extra);
     }
 
-    private static string ConsolePolicyWith(string mapSdkOrigin, string extra) =>
+    private static string ConsolePolicyWith(string extra) =>
         "default-src 'none'; "
-        // <b>'wasm-unsafe-eval', and not 'unsafe-eval' — ADR-269, 2026-11-05.</b> The map SDK decodes a scene layer's
-        // Draco geometry in WebAssembly, and without this source every Draco-compressed scene layer — Pro writes all of
-        // them so — loaded, fetched its nodes and drew nothing, the compile refused in the console. This source admits
-        // compiling WebAssembly and nothing else: `eval` and `new Function` stay refused.
-        + $"script-src 'self' {mapSdkOrigin} 'wasm-unsafe-eval'; "
-        + $"style-src 'self' 'unsafe-inline' {mapSdkOrigin}; "
-        + $"img-src 'self' data: blob: {mapSdkOrigin} https://tile.openstreetmap.org{extra}; "
-        // <b>blob:, since 2026-11-07 (ADR-280 condition 5).</b> The map SDK's Editor reads a 3D model the person
-        // chose through a blob: address of that file, and with connect-src refusing it every upload said "an error
-        // occurred while fetching a linked resource" after the server had kept the model. A blob: address names
-        // bytes this page already holds; admitting it lets nothing leave the page that could not already.
-        + $"connect-src 'self' blob: {mapSdkOrigin} https://tile.openstreetmap.org{extra}; "
+        // <b>'wasm-unsafe-eval', and not 'unsafe-eval' — ADR-269, 2026-11-05.</b> A scene layer's Draco geometry is
+        // decoded in WebAssembly — by CesiumJS since ADR-366, as by the map SDK before it — and without this source every
+        // Draco-compressed scene layer loaded, fetched its nodes and drew nothing. It admits compiling WebAssembly and
+        // nothing else: `eval` and `new Function` stay refused, which is why scenes use CesiumWidget and never Cesium's
+        // Viewer, whose Knockout bindings need `new Function`.
+        + "script-src 'self' 'wasm-unsafe-eval'; "
+        + "style-src 'self' 'unsafe-inline'; "
+        + $"img-src 'self' data: blob: https://tile.openstreetmap.org{extra}; "
+        // <b>blob:, since 2026-11-07 (ADR-280 condition 5).</b> A 3D model the person chose is read through a blob:
+        // address of that file. A blob: address names bytes this page already holds; admitting it lets nothing leave
+        // the page that could not already.
+        + $"connect-src 'self' blob: https://tile.openstreetmap.org{extra}; "
         // <b>'self', since 2026-12-16 — ADR-359.</b> Studio's own typeface, IBM Plex, is served from /studio/fonts/.
-        + $"font-src 'self' {mapSdkOrigin}; "
-        + "worker-src blob:; "
+        + "font-src 'self'; "
+        // <b>'self' beside blob:, since ADR-366.</b> CesiumJS decodes tiles and geometry in web workers it loads from
+        // vendor/cesium/Workers/ on this origin.
+        + "worker-src 'self' blob:; "
 
         // <b>'self', since 2026-11-09 — ADR-287 §5.8.</b> The form designer shows its preview in a frame of
         // /forms/preview. 'self' admits only this origin, and every other page here refuses to be framed
@@ -357,17 +344,14 @@ internal static class SecurityHeaders
     /// <summary>Stamps the headers on every response.</summary>
     /// <param name="app">The application.</param>
     /// <param name="https">Whether this server requires HTTPS, for HSTS.</param>
-    /// <param name="mapSdkOrigin">
-    /// Where the console's map SDK is fetched from — <c>Graticula:MapSdkUrl</c>'s origin.
-    /// </param>
     /// <param name="embedOrigins">The sites that may frame the embed address (ADR-275); none frames anything otherwise.</param>
-    public static void UseSecurityHeaders(this WebApplication app, bool https, string mapSdkOrigin, IReadOnlyList<string>? embedOrigins = null)
+    /// <remarks>No map SDK origin since ADR-366: no page loads the SDK, so no policy names it.</remarks>
+    public static void UseSecurityHeaders(this WebApplication app, bool https, IReadOnlyList<string>? embedOrigins = null)
     {
         IReadOnlyList<string> embedders = embedOrigins ?? [];
         ArgumentNullException.ThrowIfNull(app);
-        ArgumentException.ThrowIfNullOrWhiteSpace(mapSdkOrigin);
 
-        string consolePolicy = ConsolePolicyFor(mapSdkOrigin);
+        string consolePolicy = ConsolePolicyFor();
 
         app.Use(async (context, next) =>
         {
@@ -384,7 +368,7 @@ internal static class SecurityHeaders
 
                 if (allowed.Count > 0)
                 {
-                    surfacePolicy = ConsolePolicyFor(mapSdkOrigin, [.. allowed.Select(o => o.Text)]);
+                    surfacePolicy = ConsolePolicyFor([.. allowed.Select(o => o.Text)]);
                 }
             }
 

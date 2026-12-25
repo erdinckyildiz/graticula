@@ -13,7 +13,7 @@ namespace Graticula.Console.Tests;
 public sealed class SceneViewerTests : ConsoleTest
 {
     /// <summary>
-    /// <b>Lets the map SDK draw a scene in software, in the test's browser and nowhere else.</b> The SDK asks for WebGL with
+    /// <b>Lets a scene be drawn in software, in the test's browser and nowhere else.</b> The SDK asked for WebGL with
     /// <c>failIfMajorPerformanceCaveat</c>, so a browser without a GPU — the suite's, and CI's — is refused a context and the
     /// scene viewer says it cannot draw (measured 2026-11-05: "Your WebGL implementation doesn't seem to support hardware
     /// accelerated rendering"). The page's own behaviour is not changed: only the flag is dropped from the request.

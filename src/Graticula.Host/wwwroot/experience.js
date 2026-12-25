@@ -129,6 +129,81 @@
 
   /** A panel that scrolls says that more of it is below, with a shade along its bottom edge while it does: on a phone
    * the panel scrolls inside the page, and its Print and Clear sat under the fold unseen (ux review 22, D9). */
+  /**
+   * The points of a line or an area that has no size, without repeats, for a drawing to carry on from; null when the
+   * shape has a size or is neither. A shape refused for having no size keeps what was placed (ux review 22, left).
+   */
+  function sizelessPoints(g) {
+    const type = g && g.getType && g.getType();
+    if (type === "LineString" ? ol.sphere.getLength(g) : type === "Polygon" ? ol.sphere.getArea(g) : true) return null;
+    const all = type === "Polygon" ? (g.getCoordinates()[0] || []).slice(0, -1) : g.getCoordinates();
+    return all.filter((c, i) => !i || c[0] !== all[i - 1][0] || c[1] !== all[i - 1][1]);
+  }
+  /** The points a sketch has placed, each place once: the pointer's own point and a ring's closing one are not counted. */
+  function placedPoints(g) {
+    const type = g && g.getType && g.getType();
+    const all = type === "Polygon" ? (g.getCoordinates()[0] || []).slice(0, -2) : type === "LineString" ? g.getCoordinates().slice(0, -1) : [];
+    return all.filter((c, i) => !i || c[0] !== all[i - 1][0] || c[1] !== all[i - 1][1]).length;
+  }
+  /**
+   * A double-click that would finish an area of fewer than three places is refused by OpenLayers without a word, and
+   * adds the same point twice (ux round 96, m3): said, once the click has been handled. `sketchOf` gives the area's
+   * geometry while it is being drawn, null otherwise; one listener per map and widget, keyed by the widget's status element.
+   */
+  function shortOfArea(map, key, sketchOf, sayIt) {
+    const vp = map.getViewport();
+    vp.__shortOfArea = vp.__shortOfArea || new Map();
+    const had = vp.__shortOfArea.get(key);
+    if (had) { had.sketchOf = sketchOf; had.sayIt = sayIt; return; }
+    const entry = { sketchOf, sayIt };
+    vp.__shortOfArea.set(key, entry);
+    vp.addEventListener("dblclick", () => setTimeout(() => {
+      const g = entry.sketchOf();
+      if (g && placedPoints(g) < 3) entry.sayIt(t("An area needs at least three points. Its points are kept: pan the map and add another."));
+    }, 0));
+  }
+  /**
+   * A system colour as rgb: OpenLayers parses no system colour name, and refused *Highlight* and drew no marker
+   * (ux round 95, C1). Read from a probe once per colour and scheme.
+   */
+  const systemColours = new Map();
+  if (window.matchMedia) window.matchMedia("(forced-colors: active)").addEventListener?.("change", () => systemColours.clear());
+  function systemColour(name) {
+    if (!systemColours.has(name)) {
+      const probe = document.createElement("span");
+      probe.style.color = name;
+      probe.hidden = true;
+      document.body.appendChild(probe);
+      systemColours.set(name, getComputedStyle(probe).color || "#000");
+      probe.remove();
+    }
+    return systemColours.get(name);
+  }
+  /**
+   * The colours a route is drawn in on a map's canvas, which the CSS does not reach: the page's theme, read from the
+   * widget, and the system's colours in forced colours (twentieth ux review, left). Read as each feature is drawn.
+   */
+  function canvasInk(el) {
+    if (window.matchMedia("(forced-colors: active)").matches) {
+      return { line: systemColour("Highlight"), halo: systemColour("Canvas"), step: systemColour("Mark"), text: systemColour("HighlightText") };
+    }
+    const line = getComputedStyle(el).getPropertyValue("--primary").trim() || "#0b62a4";
+    return { line, halo: "#fff", step: "#ffb000", text: D.cardInk(line) || "#fff" };
+  }
+  /**
+   * A bar laid over a map's foot while drawing on a phone lifts the map's attribution and scale above it, rather than
+   * covering them (twenty-fourth review, left).
+   */
+  function liftAttribution(target, bar) {
+    const set = () => {
+      const tall = bar.hidden || !bar.isConnected ? 0 : bar.offsetHeight;
+      target.style.setProperty("--xb-bar", `${tall ? tall + 8 : 0}px`);
+      target.classList.toggle("xbHasBar", !!tall);
+    };
+    if (window.ResizeObserver) new ResizeObserver(set).observe(bar);
+    new MutationObserver(set).observe(bar, { attributes: true, attributeFilter: ["hidden"] });
+    set();
+  }
   function moreBelow(el) {
     const check = () => el.classList.toggle("xbMoreBelow", el.scrollHeight - el.clientHeight - el.scrollTop > 4);
     let queued = false;
@@ -1251,10 +1326,10 @@
   // --------------------------------------------------------------------------------------------- web scenes
 
   /**
-   * A map widget showing a web scene (ADR-361 §5.35 step 83). Drawn by the ArcGIS Maps SDK, as the scene viewer draws one
-   * (ADR-253, ADR-269), from the scene's item on this server's portal: the dashboard runtime's maps are OpenLayers and
-   * flat. The SDK is fetched the first time a scene is on the page, from the address the server gives (`surface.js`), so
-   * an experience without one fetches nothing more. `scenes` holds each scene's view, or null when it could not be drawn.
+   * A map widget showing a web scene (ADR-361 §5.35 step 83). Drawn on CesiumJS by graticula-scene.js, as the scene
+   * viewer draws one (ADR-366, ADR-269), from the scene's item on this server's portal: the dashboard runtime's maps are
+   * OpenLayers and flat. The scene library is fetched from this server the first time a scene is on the page, so an
+   * experience without one fetches nothing more. `scenes` holds each scene's view, or null when it could not be drawn.
    */
   const scenes = new Map();
   const sceneTops = new Map(); // map widget id → the second view a Swipe draws over its scene (step 89)
@@ -1279,56 +1354,45 @@
     const rotation = ((-view.getRotation() * 180 / Math.PI) % 360 + 360) % 360;
     return { extent: { xmin, ymin, xmax, ymax, spatialReference: wkid === 102100 ? { wkid: 102100, latestWkid: 3857 } : { wkid } }, rotation, viewType: "2d" };
   }
-  let sceneSdk = null;
-  const sceneRequire = names => new Promise((resolve, reject) => require(names, (...loaded) => resolve(loaded), reject));
-  function sceneScript(src, module = false) {
+  /**
+   * The scene library (ADR-366): graticula-scene.js draws a scene on CesiumJS, from this server alone, with Scene
+   * Viewer's tools (graticula-scene-tools.js) and the widgets put beside a scene (graticula-scene-widgets.js). Until
+   * ADR-366 this was the ArcGIS Maps SDK, whose terms do not allow it in Graticula's pages; the code below still asks
+   * for its parts by the names the SDK's modules had, which `sceneRequire` answers from `Graticula.scene.modules`.
+   */
+  let sceneKit = null;
+  function sceneScript(src) {
     return new Promise((resolve, reject) => {
       const el = document.createElement("script");
-      if (module) el.type = "module";
       el.src = src;
       el.onload = () => resolve();
-      el.onerror = () => reject(new Error(t("The map SDK could not be fetched from {0}.", src)));
+      el.onerror = () => reject(new Error(t("{0} could not be loaded from this server.", src)));
       document.head.append(el);
     });
   }
-  function loadSceneSdk() {
-    if (!sceneSdk) sceneSdk = (async () => {
-      if (!window.GRATICULA_MAP_SDK) await sceneScript("surface.js");
-      const url = window.GRATICULA_MAP_SDK;
-      if (!url) throw new Error(t("The server named no map SDK for this page."));
-      const dark = document.documentElement.dataset.theme === "dark";
-      const css = document.createElement("link");
-      css.rel = "stylesheet";
-      css.href = `${url}esri/themes/${dark ? "dark" : "light"}/main.css`;
-      document.head.append(css);
-      // The SDK's widgets are Calcite components, which read their mode from an ancestor's class (scene.js).
-      document.body.classList.toggle("calcite-mode-dark", dark);
-      document.body.classList.toggle("calcite-mode-light", !dark);
-      // ADR-281: 5.x is a module (core.js) that still answers `require`; 4.x is its classic script.
-      const modular = !/\/4\.\d+\/$/.test(url);
-      await sceneScript(modular ? url + "core.js" : url, modular);
-      const [esriConfig, WebTileLayer] = await sceneRequire(["esri/config", "esri/layers/WebTileLayer"]);
-      esriConfig.request.useIdentity = false;
-      esriConfig.portalUrl = `${location.origin}/studio`;
-      // OpenStreetMap from its one address wherever the SDK made the layer itself — a scene's basemap read after the
-      // replacements below, a second scene behind a swipe — since a., b. and c.tile are not in the page's policy and
-      // every tile was refused (ux round 89, A1).
-      esriConfig.request.interceptors.push({ urls: /^https:\/\/[abc]\.tile\.openstreetmap\.org\//, before: params => {
-        params.url = params.url.replace(/^https:\/\/[abc]\.tile\.openstreetmap\.org\//, "https://tile.openstreetmap.org/");
-      } });
+  function loadSceneKit() {
+    if (!sceneKit) sceneKit = (async () => {
+      const has = () => window.Graticula && window.Graticula.scene;
+      if (!has() || !window.Graticula.scene.SceneView) await sceneScript("graticula-scene.js");
+      if (!Object.keys(window.Graticula.scene.tools || {}).length) await sceneScript("graticula-scene-tools.js");
+      if (!window.Graticula.scene.modules) await sceneScript("graticula-scene-widgets.js");
+      const S = window.Graticula.scene;
+      await S.load();
       // A read carries the session cookie; this tab's token is added for this server only, as scene.js adds it.
-      esriConfig.request.interceptors.push({ urls: location.origin, before: params => {
-        let own = false;
-        try { own = new URL(params.url, location.href).origin === location.origin; } catch { /* not an address */ }
-        if (token && own) params.requestOptions.headers = { ...(params.requestOptions.headers || {}), Authorization: "Bearer " + token };
-      } });
-      return { WebTileLayer };
-    })();
-    return sceneSdk;
+      S.setToken(() => token);
+      return { WebTileLayer: S.modules["layers/WebTileLayer"] };
+    })().catch(e => { sceneKit = null; throw e; });
+    return sceneKit;
   }
+  /** The scene library's parts, by the names the SDK's modules had (ADR-366). */
+  const sceneRequire = async names => {
+    await loadSceneKit();
+    const modules = window.Graticula.scene.modules;
+    return names.map(n => { if (!(n in modules)) throw new Error(t("{0} is not in this version of the scene library.", n)); return modules[n]; });
+  };
 
   /**
-   * A widget following a map that shows a web scene (step 83): the SDK's own Legend, Layer List, Basemap Gallery and
+   * A widget following a map that shows a web scene (step 83): the scene library's Legend, Layer List, Basemap Gallery and
    * Search on the scene's view, as Portal's widgets are on one; Bookmark lists the scene's slides, which are its
    * bookmarks; Measurement measures in 3D, a distance or an area. Coordinates is drawn by drawCoordinates.
    */
@@ -1355,7 +1419,7 @@
       }
       if (p.kind === "coordinates") { sceneCoordinates(view, own, state.model.widgets[id]); return; }
       if (p.kind === "measure") {
-        const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
+        const [Measurement] = await sceneRequire(["widgets/Measurement"]);
         own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="" >${h(t("Clear"))}</button></div><p class="xbHint xbSceneMeasureHow">${h(t("Click on the scene to place the points."))}</p><div></div>`;
         const tool = new Measurement({ view, container: own.lastElementChild });
         for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
@@ -1363,9 +1427,8 @@
           const on = !!b.dataset.tool && b.getAttribute("aria-pressed") !== "true";
           if (on) tool.activeTool = b.dataset.tool; else tool.clear();
           for (const o of own.querySelectorAll("[aria-pressed]")) o.setAttribute("aria-pressed", String(on && o === b));
-          // The SDK takes the focus into the scene; it is given back, so a keyboard reader keeps their place (A-2).
-          // It takes it late, once its own panel has drawn, so for a few seconds any focus that lands in the panel or the
-          // scene is sent back to the button.
+          // Focus that the tool's panel or the scene takes is given back, so a keyboard reader keeps their place (A-2):
+          // for a few seconds, once, any focus that lands in the panel or the scene is sent back to the button.
           // Once only: a reader who tabs on into the panel is not sent back (ux round 87).
           const back = e => { if (own.lastElementChild.contains(e.target) || view.container.contains(e.target)) { document.removeEventListener("focusin", back); b.focus(); } };
           document.addEventListener("focusin", back);
@@ -1374,7 +1437,7 @@
         });
         return;
       }
-      const module = { legend: "esri/widgets/Legend", layers: "esri/widgets/LayerList", basemap: "esri/widgets/BasemapGallery", search: "esri/widgets/Search" }[p.kind];
+      const module = { legend: "widgets/Legend", layers: "widgets/LayerList", basemap: "widgets/BasemapGallery", search: "widgets/Search" }[p.kind];
       if (!module) { note(t("This widget is not drawn beside a 3D scene yet.")); return; }
       if (p.kind === "basemap") { await sceneGallery(view, own); return; }
       const [Widget] = await sceneRequire([module]);
@@ -1383,17 +1446,17 @@
   }
 
   /**
-   * The SDK's Basemap Gallery on a scene with this portal's basemaps — its gallery group's, as the 2D gallery and
-   * scene.js read it, then OpenStreetMap, then the scene's own — not the SDK's default source, which asks for Esri's
+   * The scene library's Basemap Gallery on a scene with this portal's basemaps — its gallery group's, as the 2D gallery and
+   * scene.js read it, then OpenStreetMap, then the scene's own — not a default source, as the SDK's was, which asked for Esri's
    * group and found nothing here: "No basemaps available" (ux round 89, B7).
    */
   async function sceneGallery(view, holder) {
-    const [BasemapGallery, Basemap] = await sceneRequire(["esri/widgets/BasemapGallery", "esri/Basemap"]);
+    const [BasemapGallery, Basemap] = await sceneRequire(["widgets/BasemapGallery", "Basemap"]);
     const listed = [];
     try { for (const e of (typeof Dash.loadGallery === "function" ? await Dash.loadGallery() : [])) listed.push(Basemap.fromJSON({ ...e.baseMap, title: e.title })); }
     catch { /* the portal's gallery could not be read: OpenStreetMap and the scene's own stay */ }
     const draws = b => JSON.stringify(b.baseLayers.toArray().map(l => l.url || l.urlTemplate || l.styleUrl || l.type));
-    const { WebTileLayer } = await loadSceneSdk();
+    const { WebTileLayer } = await loadSceneKit();
     const osm = new Basemap({ title: "OpenStreetMap", baseLayers: [new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
       title: "OpenStreetMap", copyright: tw("Map data © OpenStreetMap contributors") })] });
     if (!listed.some(b => draws(b) === draws(osm))) listed.push(osm);
@@ -1541,7 +1604,7 @@
    * `rotation` are left to a web map, as Portal's are.
    */
   async function sceneStart(id, c, view) {
-    const [Viewpoint, Extent] = await sceneRequire(["esri/Viewpoint", "esri/geometry/Extent"]);
+    const [Viewpoint, Extent] = await sceneRequire(["Viewpoint", "geometry/Extent"]);
     const set = async target => { try { await view.goTo(target, { animate: false }); } catch { /* a place the scene cannot show is left */ } };
     const ims = c.isUseCustomMapState ? c.initialMapState : null;
     if (ims && ims.viewPoint && typeof ims.viewPoint === "object") await set(Viewpoint.fromJSON(ims.viewPoint));
@@ -1614,6 +1677,8 @@
         at = i; walking = true;
         view.animate({ ...seen[i], duration: calm }, () => { walking = false; });
         mark();
+        // A button the step turned off would drop the focus to the page: it is given to the other one.
+        if (document.activeElement && document.activeElement.disabled) (step < 0 ? next : prev).focus();
         says.textContent = t("View {0} of {1}.", i + 1, seen.length);
       };
       map.on("moveend", () => {
@@ -1655,7 +1720,7 @@
     }
     if (tools.canOverviewMap) {
       const over = new ol.control.OverviewMap({ className: ["ol-overviewmap", "xbOverview"].join(" "), collapsed: true, tipLabel: t("Overview map"),
-        layers: [new ol.layer.Tile({ source: new ol.source.XYZ({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", maxZoom: 19 }) })] });
+        layers: [window.Graticula.osmLayer(ol)] });
       map.addControl(over);
       const b = target.querySelector(".xbOverview button");
       if (b) b.setAttribute("aria-label", t("Overview map"));
@@ -1666,14 +1731,14 @@
    * The Map widget's own tools on a web scene (step 91), as Portal's on a scene: zoom, the pan and rotate toggle
    * (Navigation) and the compass where the widget turns them on; Home, My location and Fullscreen; Search, Layers,
    * Basemap, Measure, Select and an overview map, each behind a button that opens it; Previous and Next view; and a
-   * scale bar, measured on the ground at the middle of the view, which the SDK's own does not do on a scene.
+   * scale bar, measured on the ground at the middle of the view, which ArcGIS's own does not do on a scene.
    */
   async function sceneOwnTools(id, c, view, frame) {
     const tools = c.toolConfig;
     if (!tools || typeof tools !== "object") return;
-    // Taken away one by one: SDK 5.2 fails when the list of components is set over again.
+    // The view's named controls the widget turns off are taken away.
     for (const [name, on] of [["zoom", tools.canZoom !== false], ["navigation-toggle", !!tools.canNavigation], ["compass", !!tools.canCompass]]) if (!on) view.ui.remove(name);
-    const [Home, Locate, Fullscreen, Expand] = await sceneRequire(["esri/widgets/Home", "esri/widgets/Locate", "esri/widgets/Fullscreen", "esri/widgets/Expand"]);
+    const [Home, Locate, Fullscreen, Expand] = await sceneRequire(["widgets/Home", "widgets/Locate", "widgets/Fullscreen", "widgets/Expand"]);
     if (tools.canHome) view.ui.add(new Home({ view, container: document.createElement("div") }), "top-left");
     if (tools.canLocate && navigator.geolocation) view.ui.add(new Locate({ view, container: document.createElement("div") }), "top-left");
     if (tools.canFullScreen && document.fullscreenEnabled) view.ui.add(new Fullscreen({ view, element: frame, container: document.createElement("div") }), "top-right");
@@ -1687,13 +1752,13 @@
       return ex;
     };
     const sdk = async (module, holder) => {
-      if (module === "esri/widgets/BasemapGallery") { await sceneGallery(view, holder); return; }
+      if (module === "widgets/BasemapGallery") { await sceneGallery(view, holder); return; }
       const [Widget] = await sceneRequire([module]); new Widget({ view, container: holder });
     };
-    if (tools.canSearch) await expand("search", t("Search"), "search", h2 => sdk("esri/widgets/Search", h2));
-    if (tools.canLayers || tools.canMapLayers) await expand("layers", t("Layers"), "layers", h2 => sdk("esri/widgets/LayerList", h2));
-    if (tools.canBaseMap) await expand("basemap", t("Basemap"), "basemap", h2 => sdk("esri/widgets/BasemapGallery", h2));
-    if (tools.canLegend) await expand("legend", t("Legend"), "legend", h2 => sdk("esri/widgets/Legend", h2));
+    if (tools.canSearch) await expand("search", t("Search"), "search", h2 => sdk("widgets/Search", h2));
+    if (tools.canLayers || tools.canMapLayers) await expand("layers", t("Layers"), "layers", h2 => sdk("widgets/LayerList", h2));
+    if (tools.canBaseMap) await expand("basemap", t("Basemap"), "basemap", h2 => sdk("widgets/BasemapGallery", h2));
+    if (tools.canLegend) await expand("legend", t("Legend"), "legend", h2 => sdk("widgets/Legend", h2));
     if (tools.canMeasure) await expand("measure", t("Measure"), "measure", h2 => sceneMeasure(view, h2));
     if (tools.canSelect) await expand("select", t("Select"), "cursor-marquee", h2 => sceneSelect(view, h2));
     if (tools.canOverviewMap) await expand("overview", t("Overview map"), "zoom-to-object", h2 => sceneOverview(view, h2));
@@ -1703,8 +1768,9 @@
 
   /** Distance and area in 3D, behind its buttons (the Measurement widget's panel, as on a scene's Measurement). */
   async function sceneMeasure(view, own) {
-    const [Measurement] = await sceneRequire(["esri/widgets/Measurement"]);
-    own.innerHTML = `<div class="xbSceneMeasure" role="group" aria-label="${h(t("Measure"))}"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="">${h(t("Clear"))}</button></div><p class="xbHint">${h(t("Click on the scene to place the points."))}</p><div></div>`;
+    const [Measurement] = await sceneRequire(["widgets/Measurement"]);
+    // The panel it is in is named Measure already: the buttons are not named a second time (ux round 93).
+    own.innerHTML = `<div class="xbSceneMeasure"><button type="button" data-tool="direct-line" aria-pressed="false">${h(t("Distance"))}</button><button type="button" data-tool="area" aria-pressed="false">${h(t("Area"))}</button><button type="button" data-tool="">${h(t("Clear"))}</button></div><p class="xbHint">${h(t("Click on the scene to place the points."))}</p><div></div>`;
     const tool = new Measurement({ view, container: own.lastElementChild });
     for (const b of own.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
       const on = !!b.dataset.tool && b.getAttribute("aria-pressed") !== "true";
@@ -1719,13 +1785,13 @@
    * service; they are highlighted, and how many is said.
    */
   async function sceneSelect(view, own, opts = {}) {
-    const [SketchViewModel, GraphicsLayer] = await sceneRequire(["esri/widgets/Sketch/SketchViewModel", "esri/layers/GraphicsLayer"]);
+    const [SketchViewModel, GraphicsLayer] = await sceneRequire(["widgets/Sketch/SketchViewModel", "layers/GraphicsLayer"]);
     const shapes = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
     view.map.add(shapes);
     const sk = new SketchViewModel({ view, layer: shapes, defaultCreateOptions: { mode: "click" } });
     const ALL_TOOLS = { rectangle: t("Select by rectangle"), polygon: t("Select by polygon"), circle: t("Select by circle"), polyline: t("Select by line"), point: t("Select by point") };
     const TOOLS = Object.fromEntries(Object.entries(ALL_TOOLS).filter(([k]) => !opts.tools || opts.tools.includes(k)));
-    own.innerHTML = `<div class="xbSelectTools" role="group" aria-label="${h(t("Draw to select"))}">${Object.entries(TOOLS).map(([k, v]) => `<button type="button" data-tool="${k}" aria-pressed="false">${h(v)}</button>`).join("")}
+    own.innerHTML = `<div class="xbSelectTools" role="group" aria-label="${h(t("Draw to select"))}" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${Object.entries(TOOLS).map(([k, v]) => `<button type="button" data-tool="${k}" aria-pressed="false">${h(v)}</button>`).join("")}
       <button type="button" data-view>${h(t("Select what is in view"))}</button><button type="button" data-clear disabled>${h(t("Clear selection"))}</button></div><p class="xbSelectSays" role="status"></p>`;
     const says = own.querySelector(".xbSelectSays"), clear = own.querySelector("[data-clear]");
     let lit = [];
@@ -1764,37 +1830,54 @@
     });
     own.querySelector("[data-view]").addEventListener("click", () => select(view.extent));
     clear.addEventListener("click", async () => {
+      // The focus goes to "Select what is in view" before the button turns itself off, or it would drop to the page.
+      if (document.activeElement === clear) own.querySelector("[data-view]").focus();
       sk.cancel(); shapes.removeAll(); unlight(); clear.disabled = true;
       if (opts.share) for (const layer of view.map.allLayers.toArray().filter(l => l.type === "feature")) await opts.share(layer, []);
       says.textContent = t("Nothing is selected.");
     });
   }
 
-  /** An overview of a scene: a small 2D map of its basemap with the ground the scene shows drawn on it. */
+  /**
+   * An overview of a scene: a small 2D map with the ground the scene shows outlined on it, drawn by OpenLayers as the
+   * page's 2D maps are, on OpenStreetMap as the 2D Map widget's overview is (ADR-366).
+   */
   async function sceneOverview(view, own) {
-    const [Map, MapView, Graphic] = await sceneRequire(["esri/Map", "esri/views/MapView", "esri/Graphic"]);
-    own.innerHTML = `<div class="xbSceneOverview" role="img" aria-label="${h(t("Overview map"))}"></div>`;
-    const ov = new MapView({ container: own.firstElementChild, map: new Map({ basemap: view.map.basemap ? view.map.basemap.clone() : undefined }), constraints: { rotationEnabled: false }, ui: { components: [] } });
-    ov.when(() => {
-      const box = new Graphic({ symbol: { type: "simple-fill", color: [0, 0, 0, 0.1], outline: { color: [200, 30, 30, 1], width: 2 } } });
-      ov.graphics.add(box);
-      const follow = () => { if (!view.extent) return; box.geometry = view.extent; ov.goTo({ center: view.extent.center, scale: view.scale * 8 }, { animate: false }).catch(() => {}); };
-      view.watch("stationary", still => { if (still) follow(); });
-      follow();
-    });
+    own.innerHTML = `<div class="xbSceneOverview" role="img" aria-label="${h(t("Overview map"))}"></div><p class="xbSceneOverviewBy" style="margin:4px 0 0;font-size:11px">${h(tw("Map data © OpenStreetMap contributors"))}</p>`;
+    const box = new ol.Feature();
+    const ov = new ol.Map({ target: own.firstElementChild, controls: [], interactions: [],
+      layers: [window.Graticula.osmLayer(ol),
+        new ol.layer.Vector({ source: new ol.source.Vector({ features: [box] }), style: new ol.style.Style({
+          fill: new ol.style.Fill({ color: "rgba(0,0,0,0.1)" }), stroke: new ol.style.Stroke({ color: "rgb(200,30,30)", width: 2 }) }) })],
+      view: new ol.View({ center: [0, 0], zoom: 1 }) });
+    const follow = () => {
+      const e = view.extent;
+      if (!e) return;
+      const area = ol.proj.transformExtent([e.xmin, e.ymin, e.xmax, e.ymax], "EPSG:4326", "EPSG:3857");
+      box.setGeometry(ol.geom.Polygon.fromExtent(area));
+      ov.updateSize();
+      // Eight times the ground the scene shows, as ArcGIS's overview keeps it.
+      ov.getView().fit(ol.extent.buffer(area, Math.max(ol.extent.getWidth(area), ol.extent.getHeight(area)) * 3.5), { size: ov.getSize() || [200, 150] });
+    };
+    view.watch("stationary", still => { if (still) follow(); });
+    requestAnimationFrame(follow);
   }
 
   /** Previous and next view of a scene: each camera it settles at, as the 2D map keeps its views. */
   function sceneExtentNav(view) {
     const holder = document.createElement("div");
-    holder.className = "xbSceneNav esri-widget";
+    holder.className = "xbSceneNav gjsWStack";
     holder.setAttribute("role", "group");
     holder.setAttribute("aria-label", t("Views"));
-    holder.innerHTML = `<button type="button" class="esri-widget--button" data-step="-1" aria-label="${h(t("Previous view"))}" title="${h(t("Previous view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="esri-widget--button" data-step="1" aria-label="${h(t("Next view"))}" title="${h(t("Next view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>`;
+    holder.innerHTML = `<button type="button" class="gjsWBtn" data-step="-1" aria-label="${h(t("Previous view"))}" title="${h(t("Previous view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="gjsWBtn" data-step="1" aria-label="${h(t("Next view"))}" title="${h(t("Next view"))}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>`;
     view.ui.add(holder, "top-left");
     const seen = [view.camera.clone()];
     let at = 0, walking = false;
     const [prev, next] = holder.querySelectorAll("button");
+    const told = document.createElement("p");
+    told.className = "xbSr";
+    told.setAttribute("role", "status");
+    holder.append(told);
     const mark = () => { prev.disabled = at <= 0; next.disabled = at >= seen.length - 1; };
     view.watch("stationary", still => {
       if (!still || walking) return;
@@ -1808,6 +1891,9 @@
       const i = at + Number(b.dataset.step);
       if (i < 0 || i >= seen.length) return;
       at = i; walking = true; mark();
+      // A button the step turned off would drop the focus to the page: it is given to the other one.
+      if (b.disabled) (b === prev ? next : prev).focus();
+      told.textContent = t("View {0} of {1}.", i + 1, seen.length);
       view.goTo(seen[i], { animate: !calmReader() }).catch(() => {}).finally(() => { walking = false; });
     });
     mark();
@@ -1816,7 +1902,7 @@
   /** A scale bar on a scene: the ground's metres across a hundred pixels at the middle of the view, once it settles. */
   function sceneScaleBar(view) {
     const bar = document.createElement("div");
-    bar.className = "xbSceneScale esri-widget";
+    bar.className = "xbSceneScale gjsWBar";
     bar.innerHTML = `<span class="xbSceneScaleLine"></span><span class="xbSceneScaleText"></span>`;
     view.ui.add(bar, "bottom-left");
     const line = bar.firstElementChild, text = bar.lastElementChild;
@@ -1835,15 +1921,17 @@
       text.textContent = s.text;
     };
     view.watch("stationary", still => { if (still) show(); });
-    show();
+    // The globe answers no point until it has drawn: asked again for a while, so the bar is there from the start.
+    const first = n => { show(); if (bar.hidden && n < 40) setTimeout(() => first(n + 1), 250); };
+    first(0);
   }
 
   /** The first map a widget follows. */
   const firstMapOf = w => (Array.isArray(w && w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
 
   /**
-   * A widget that works on the map's features, drawn on a scene (step 93): Portal's widgets on a scene are the SDK's,
-   * and these are too — Select, Draw, My Location, Coordinate Conversion and Edit. Print is said not to print a
+   * A widget that works on the map's features, drawn on a scene (step 93): Portal's widgets work on a scene,
+   * and these do too — Select, Draw, My Location, Coordinate Conversion and Edit. Print is said not to print a
    * scene, as Portal's Print needs a map widget with 2D data.
    */
   function sceneWidget(kind, w, frame) {
@@ -1870,7 +1958,7 @@
         return;
       }
       if (kind === "draw") {
-        const [Sketch, GraphicsLayer] = await sceneRequire(["esri/widgets/Sketch", "esri/layers/GraphicsLayer"]);
+        const [Sketch, GraphicsLayer] = await sceneRequire(["widgets/Sketch", "layers/GraphicsLayer"]);
         let layer = view.map.layers.find(l => l.id === `xbDraw-${w.id}`);
         if (!layer) {
           layer = new GraphicsLayer({ id: `xbDraw-${w.id}`, title: D.stripTags(w.label || "") || t("Drawings"), elevationInfo: { mode: "on-the-ground" } });
@@ -1882,18 +1970,18 @@
       if (kind === "my-location") {
         const o = X.myLocationOptions ? X.myLocationOptions(w) : {};
         if (!navigator.geolocation) { note(t("This browser cannot tell where you are.")); return; }
-        const [Widget] = await sceneRequire([o && o.follow ? "esri/widgets/Track" : "esri/widgets/Locate"]);
+        const [Widget] = await sceneRequire([o && o.follow ? "widgets/Track" : "widgets/Locate"]);
         new Widget({ view, container: own });
         own.insertAdjacentHTML("beforeend", `<p class="xbHint">${h(o && o.follow ? t("Press the button to follow where you are; press it again to stop.") : t("Press the button to go to where you are."))}</p>`);
         return;
       }
       if (kind === "coordinate-conversion") {
-        const [CoordinateConversion] = await sceneRequire(["esri/widgets/CoordinateConversion"]);
+        const [CoordinateConversion] = await sceneRequire(["widgets/CoordinateConversion"]);
         new CoordinateConversion({ view, container: own });
         return;
       }
       if (kind === "edit") {
-        const [Editor] = await sceneRequire(["esri/widgets/Editor"]);
+        const [Editor] = await sceneRequire(["widgets/Editor"]);
         new Editor({ view, container: own });
         return;
       }
@@ -1904,7 +1992,7 @@
         const hs = await helpersOf().catch(() => ({}));
         const url = X.routeServiceUrl(o.utility, (hs.route && hs.route.url) || "", location.origin);
         if (!url) { note(t("This organization has no route service. An administrator can choose one under Network services.")); return; }
-        // Not the SDK's Directions: it reads a route service's description this server does not write (measured).
+        // Not ArcGIS's Directions widget: it reads a route service's description this server does not write (measured).
         await sceneDirections(w, view, own, url, hs);
         return;
       }
@@ -1987,7 +2075,7 @@
       <p><label for="${uid}-f">${h(t("A file from the reader's computer"))}</label> <input id="${uid}-f" type="file" accept=".geojson,.json,.csv"></p>
       <p class="xbSelectSays" role="status"></p><h3>${h(t("Added"))}</h3><ul class="xbAddList"></ul></div>`;
     const says = own.querySelector(".xbSelectSays"), list = own.querySelector(".xbAddList"), found = own.querySelector(".xbAddFound");
-    const [Layer, GeoJSONLayer, CSVLayer] = await sceneRequire(["esri/layers/Layer", "esri/layers/GeoJSONLayer", "esri/layers/CSVLayer"]);
+    const [Layer, GeoJSONLayer, CSVLayer] = await sceneRequire(["layers/Layer", "layers/GeoJSONLayer", "layers/CSVLayer"]);
     const added = async (make, name) => {
       says.textContent = t("Adding…");
       try {
@@ -2033,7 +2121,7 @@
    * drawn on the ground, its length, time and steps listed, a step chosen gone to.
    */
   async function sceneDirections(w, view, own, url, hs) {
-    const [GraphicsLayer, Graphic] = await sceneRequire(["esri/layers/GraphicsLayer", "esri/Graphic"]);
+    const [GraphicsLayer, Graphic] = await sceneRequire(["layers/GraphicsLayer", "Graphic"]);
     const geocoder = X.geocoderUrl(hs.geocode, location.origin);
     const lang = document.documentElement.lang || undefined;
     const uid = `xbDs-${String(w.id).replace(/[^\w-]/g, "_")}`;
@@ -2129,25 +2217,25 @@
     says.textContent = t("Loading the scene…");
     frame.append(host, says);
     const made = (async () => {
-      const { WebTileLayer } = await loadSceneSdk();
-      const [WebScene, SceneView] = await sceneRequire(["esri/WebScene", "esri/views/SceneView"]);
+      const { WebTileLayer } = await loadSceneKit();
+      const [WebScene, SceneView] = await sceneRequire(["WebScene", "views/SceneView"]);
       const scene = new WebScene({ portalItem: { id: itemId, portal: { url: `${location.origin}/studio` } } });
       await scene.load();
-      // OpenStreetMap from its one address, as scene.js draws it: the SDK's own layer asks a., b. and c.tile, which the
-      // page's policy does not name.
+      // OpenStreetMap from its one address, as scene.js draws it: an OpenStreetMap layer that asks a., b. and c.tile
+      // would be refused by the page's policy, which does not name them.
       const bases = scene.basemap ? scene.basemap.baseLayers : null;
       for (const layer of bases ? bases.toArray() : []) {
         if (layer.type === "open-street-map") bases.splice(bases.indexOf(layer), 1, new WebTileLayer({ urlTemplate: "https://tile.openstreetmap.org/{level}/{col}/{row}.png",
           title: layer.title || "OpenStreetMap", visible: layer.visible, opacity: layer.opacity, copyright: tw("Map data © OpenStreetMap contributors") }));
       }
       // The view's own zoom, pan/rotate toggle and compass, as Portal's Map widget gives a scene; only the attribution
-      // when the widget turns zooming off. Set once the view is made: SDK 5.2 failed on a `ui` given to its constructor.
+      // when the widget turns zooming off.
       const view = new SceneView({ container: host, map: scene, popupEnabled: c.disablePopUp !== true });
       if (tools.canZoom === false) for (const name of ["zoom", "navigation-toggle", "compass"]) view.ui.remove(name);
       await view.when();
-      // The surface the keyboard moves the scene on is named, as a map's is: the SDK leaves it an application with no
-      // name, which a screen reader announces as nothing (ux round 89, A2).
-      const surface = host.querySelector(".esri-view-surface");
+      // The surface the keyboard moves the scene on is named, as a map's is: unnamed, a screen reader announces it as
+      // nothing (ux round 89, A2).
+      const surface = host.querySelector("canvas");
       if (surface) surface.setAttribute("aria-label", t("3D scene; the arrow keys move it, the zoom buttons zoom"));
       await sceneStart(id, c, view);
       await sceneOwnTools(id, c, view, frame);
@@ -2175,7 +2263,7 @@
   /** A colour `#rrggbb` as its three numbers. */
   const hexRgb = x => [1, 3, 5].map(i => parseInt(String(x).slice(i, i + 2), 16) || 0);
 
-  /** The address of a feature layer the SDK holds, with its layer's number, as the dashboard runtime names layers. */
+  /** The address of a feature layer the scene holds, with its layer's number, as the dashboard runtime names layers. */
   const sdkLayerUrl = l => (!l || !l.url ? "" : /\/\d+\/?$/.test(l.url) ? l.url : `${l.url}/${l.layerId ?? 0}`);
   const sameLayerUrl = (a, b) => !!a && !!b && bareUrl(new URL(a, location.href).href) === bareUrl(new URL(b, location.href).href);
 
@@ -2205,9 +2293,9 @@
   }
   window.addEventListener("graticula-selection", () => { for (const id of scenes.keys()) sceneFilters(id); });
 
-  /** Esri JSON shapes, in WGS 84 unless they say otherwise, as the SDK's geometries: null where one cannot be read. */
+  /** Esri JSON shapes, in WGS 84 unless they say otherwise, as the scene library's geometries: null where one cannot be read. */
   async function sceneGeometries(list) {
-    const [jsonUtils] = await sceneRequire(["esri/geometry/support/jsonUtils"]);
+    const [jsonUtils] = await sceneRequire(["geometry/support/jsonUtils"]);
     return list.map(g => {
       if (!g) return null;
       try { return jsonUtils.fromJSON({ ...g, spatialReference: g.spatialReference || { wkid: 4326 } }); } catch { return null; }
@@ -2219,7 +2307,7 @@
    * list leaves the layer empty. Answers the geometries drawn. `symbol` is an Esri JSON symbol the author chose.
    */
   async function sceneShapes(view, key, list, rgb, opts = {}) {
-    const [GraphicsLayer, Graphic, symbolJson] = await sceneRequire(["esri/layers/GraphicsLayer", "esri/Graphic", "esri/symbols/support/jsonUtils"]);
+    const [GraphicsLayer, Graphic, symbolJson] = await sceneRequire(["layers/GraphicsLayer", "Graphic", "symbols/support/jsonUtils"]);
     view.xbShapes = view.xbShapes || new Map();
     let layer = view.xbShapes.get(key);
     if (!layer) {
@@ -2253,13 +2341,13 @@
 
   /**
    * A scene as the Query widget's drawing asks a map for one (step 93 part three): the shape layer is an OpenLayers
-   * source in Web Mercator whose shapes are drawn on the scene's ground, and a shape is drawn with the SDK's sketch, a
+   * source in Web Mercator whose shapes are drawn on the scene's ground, and a shape is drawn with the scene library's sketch, a
    * click at a time. Only what the drawing and "Within the map's view" read is here.
    */
   async function sceneDrawCtx(view) {
     if (view.xbDrawCtx) return view.xbDrawCtx;
-    const [SketchViewModel, GraphicsLayer, Graphic, jsonUtils, wmu] = await sceneRequire(["esri/widgets/Sketch/SketchViewModel", "esri/layers/GraphicsLayer",
-      "esri/Graphic", "esri/geometry/support/jsonUtils", "esri/geometry/support/webMercatorUtils"]);
+    const [SketchViewModel, GraphicsLayer, Graphic, jsonUtils, wmu] = await sceneRequire(["widgets/Sketch/SketchViewModel", "layers/GraphicsLayer",
+      "Graphic", "geometry/support/jsonUtils", "geometry/support/webMercatorUtils"]);
     const merc = ol.proj.get("EPSG:3857");
     const drawnLayer = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
     const sketchLayer = new GraphicsLayer({ listMode: "hide", elevationInfo: { mode: "on-the-ground" } });
@@ -2750,7 +2838,7 @@
       const view = await sceneOf(m.id);
       if (view) {
         // The layer's own pop-up where the scene holds the layer, every field where it does not, as on a web map.
-        const [Graphic] = await sceneRequire(["esri/Graphic"]);
+        const [Graphic] = await sceneRequire(["Graphic"]);
         const held = g.layer ? view.map.allLayers.toArray().find(l => l.type === "feature" && sameLayerUrl(sdkLayerUrl(l), g.layer.url)) : null;
         const template = held ? (held.popupTemplate || (typeof held.createPopupTemplate === "function" ? held.createPopupTemplate() : null)) : null;
         const some = features.slice(0, 50);
@@ -4394,7 +4482,7 @@
           showBuffer();
         };
         if (c.scene) {
-          // On a scene the SDK's sketch draws the shape, a click at a time (step 93 part three).
+          // On a scene the scene library's sketch draws the shape, a click at a time (step 93 part three).
           c.onDrawn = drawn;
           c.sketch.cancel();
           c.sketch.create({ Point: "point", Polyline: "polyline", Polygon: "polygon", Circle: "circle", Rectangle: "rectangle" }[kind] || "polygon");
@@ -6013,7 +6101,12 @@
       const type = geometry.getType();
       // A line or an area with no size is not a drawing: said, and not kept (twelfth ux review).
       if ((type === "LineString" && !ol.sphere.getLength(geometry)) || (type === "Polygon" && !ol.sphere.getArea(geometry))) {
-        says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
+        const kept = (kind === "polyline" || kind === "polygon") && draw ? sizelessPoints(geometry) : null;
+        if (kept && kept.length) {
+          draw.appendCoordinates(kept); last = kept[kept.length - 1];
+          says.textContent = type === "Polygon" && kept.length < 3 ? t("An area needs at least three points. Its points are kept: pan the map and add another.")
+            : t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
+        } else says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
         edits();
         return;
       }
@@ -6084,7 +6177,8 @@
           sketchKeys.push(g.on("change", show)); show();
         }
         if (name !== "polyline" && name !== "polygon") return;
-        const points = () => { const c = g.getCoordinates(); return name === "polygon" ? Math.max(0, (c[0] || []).length - 2) : Math.max(0, c.length - 1); };
+        draw.__geom = g;
+        const points = () => placedPoints(g);
         sketchKeys.push(g.on("change", () => {
           if (byKey) return;
           const n = points();
@@ -6102,6 +6196,7 @@
         add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g, name);
       });
       ctx.map.addInteraction(draw);
+      shortOfArea(ctx.map, says, () => draw && name === "polygon" && sketch && !byKey ? draw.__geom || null : null, text => { says.textContent = text; });
       refreshSnap(); refreshAids();
       ctx.claimed = true;
       keys.hidden = false;
@@ -6380,8 +6475,8 @@
     nearKept.set(w.id, held);
     ctx.map.addLayer(held.layer = new ol.layer.Vector({ source: src, zIndex: 58, style: f => {
       const colour = f.get("colour") || "#7a3ff2";
-      if (f.get("leg")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 3, lineDash: [4, 6] }) });
-      if (f.get("route")) return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 7 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 4 }) })];
+      if (f.get("leg")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: canvasInk(wrap).line, width: 3, lineDash: [4, 6] }) });
+      if (f.get("route")) { const ink = canvasInk(wrap); return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.halo, width: 7 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.line, width: 4 }) })]; }
       // The author's search-area symbol and sketch colour where the widget has them (step 64).
       const a = o.areaStyle;
       if (f.get("area")) return a ? new ol.style.Style({ stroke: a.stroke && a.width ? new ol.style.Stroke({ color: a.stroke, width: a.width, lineDash: a.dash || undefined }) : undefined, fill: a.fill ? new ol.style.Fill({ color: a.fill }) : undefined })
@@ -6591,7 +6686,7 @@
         lab.setAttribute("translate", "no"); lab.setAttribute("dir", "auto");
         lab.textContent = l.label;
         sum.append(lab);
-        if (l.count) { const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${rows.length.toLocaleString(lang)})`; sum.append(n); }
+        if (l.count) { const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = `(${rows.length.toLocaleString(lang)})`; sum.append(n); }
         box.append(sum);
         // The list of a set of rows, each a button that goes to its feature; `ri` is the row's place in `rows`.
         const listOf = set => {
@@ -6645,7 +6740,7 @@
             const name = document.createElement("span");
             if (g.label === null) name.textContent = t("No value");
             else { name.setAttribute("translate", "no"); name.setAttribute("dir", "auto"); name.textContent = g.label; }
-            const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${g.rows.length.toLocaleString(lang)})`;
+            const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = `(${g.rows.length.toLocaleString(lang)})`;
             head.append(name, n);
             frag.append(head, g.groups ? grouped(g.groups, level + 1) : listOf(g.rows));
           }
@@ -6865,10 +6960,10 @@
       // Each point a click or a tap adds is said, as the keys' are (ux review 7, N1).
       draw.on("drawstart", ev => {
         const g = ev.feature.getGeometry(), mine = sketching;
+        draw.__geom = g;
         g.on("change", () => {
           if (!mine || mine !== sketching || mine.byKey) return;
-          const c = g.getCoordinates();
-          const n = kind === "polygon" ? Math.max(0, (c[0] || []).length - 2) : Math.max(0, c.length - 1);
+          const n = placedPoints(g);
           if (n > mine.points) { mine.points = n; says.textContent = t(coarse ? "Point {0} added. Tap Finish to end." : "Point {0} added. Double-click, or press Finish, to end.", n); }
           else if (n < mine.points) mine.points = n;
         });
@@ -6876,15 +6971,20 @@
       draw.on("drawend", ev => {
         const g = ev.feature.getGeometry();
         stopPick();
-        if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
-          says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
-          b.focus();
+        const kept = sizelessPoints(g);
+        if (kept) {
+          sketch(kind);
+          if (kept.length && sketching) { sketching.draw.appendCoordinates(kept); sketching.points = kept.length; }
+          // m2 of round 96: an area is told what it lacks, as Edit's and Elevation's are.
+          says.textContent = kind === "polygon" && kept.length < 3 ? t("An area needs at least three points. Its points are kept: pan the map and add another.")
+            : t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another.");
           return;
         }
         b.focus();
         search({ shape: g });
       });
       ctx.map.addInteraction(draw);
+      shortOfArea(ctx.map, says, () => sketching && sketching.draw === draw && kind === "polygon" && !sketching.byKey ? draw.__geom || null : null, text => { says.textContent = text; });
       ctx.claimed = true;
       finish.hidden = false;
       showCross();
@@ -7301,8 +7401,8 @@
       says.textContent = other.type === "WEB_SCENE" ? t("Drawing the second scene…") : t("Drawing the second web map…");
       let top = null;
       try {
-        const { WebTileLayer } = await loadSceneSdk();
-        const [WebScene, WebMap, SceneView] = await sceneRequire(["esri/WebScene", "esri/WebMap", "esri/views/SceneView"]);
+        const { WebTileLayer } = await loadSceneKit();
+        const [WebScene, WebMap, SceneView] = await sceneRequire(["WebScene", "WebMap", "views/SceneView"]);
         const Kind = other.type === "WEB_SCENE" ? WebScene : WebMap;
         const map = new Kind({ portalItem: { id: other.itemId, portal: { url: `${location.origin}/studio` } } });
         await map.load();
@@ -7321,7 +7421,7 @@
         await top.when();
         // Named, though hidden from a screen reader with its host: an application role with no name is a fault in
         // itself wherever it is read (ux round 91, A3).
-        const topSurface = host.querySelector(".esri-view-surface");
+        const topSurface = host.querySelector("canvas");
         if (topSurface) topSurface.setAttribute("aria-label", t("The second view of the swipe"));
         sceneTops.set(mapId, top);
         for (const el of host.querySelectorAll("[tabindex], canvas, button, a, input")) el.setAttribute("tabindex", "-1");
@@ -7600,10 +7700,10 @@
       // The track as the widget's outputs: its points, its points by line, and its lines (ADR-361 §5.35).
       const fixOf = p => ({ location_timestamp: p.at, Latitude: p.lat, Longitude: p.lon, altitude: p.alt, speed: p.speed, Orientation: p.heading, Accuracy: p.accuracy });
       const at4326 = p => ({ x: p.lon, y: p.lat, spatialReference: { wkid: 4326 } });
-      offerOutput(w.id, "track", points.map(p => ({ attributes: fixOf(p), geometry: at4326(p) })));
-      offerOutput(w.id, "trackline_point", points.map(p => ({ attributes: { ...fixOf(p), LineID: p.line }, geometry: at4326(p) })));
+      offerOutput(o.widget.id, "track", points.map(p => ({ attributes: fixOf(p), geometry: at4326(p) })));
+      offerOutput(o.widget.id, "trackline_point", points.map(p => ({ attributes: { ...fixOf(p), LineID: p.line }, geometry: at4326(p) })));
       const mean = (list, k) => { const v = list.map(p => p[k]).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-      offerOutput(w.id, "trackline", [...new Set(points.map(p => p.line))].map(n => {
+      offerOutput(o.widget.id, "trackline", [...new Set(points.map(p => p.line))].map(n => {
         const on = points.filter(p => p.line === n);
         return { attributes: { StartTime: on[0].at, EndTime: on[on.length - 1].at, AverageAltitude: mean(on, "alt"), AverageSpeed: mean(on, "speed"), AverageAccuracy: mean(on, "accuracy") },
           geometry: { paths: [on.map(p => [p.lon, p.lat])], spatialReference: { wkid: 4326 } } };
@@ -8646,11 +8746,11 @@
         };
       };
       /**
-       * The result on a scene (step 93 part three): the service's own layer where the tool made one, drawn by the SDK
-       * with the service's symbols; its features in a layer of their own where it gave them back. `{ n, fit, drop }`, or null.
+       * The result on a scene (step 93 part three): the service's own layer where the tool made one, drawn by the scene
+       * library with the service's symbols; its features in a layer of their own where it gave them back. `{ n, fit, drop }`, or null.
        */
       const placeOnScene = async view => {
-        const [FeatureLayer, GraphicsLayer, Graphic] = await sceneRequire(["esri/layers/FeatureLayer", "esri/layers/GraphicsLayer", "esri/Graphic"]);
+        const [FeatureLayer, GraphicsLayer, Graphic] = await sceneRequire(["layers/FeatureLayer", "layers/GraphicsLayer", "Graphic"]);
         let layer, n = 0;
         try {
           if (url) {
@@ -9309,7 +9409,7 @@
   }
 
   /**
-   * A 3D Toolbox (step 84): a button for each tool it enables, which opens the SDK's own widget for it under the row —
+   * A 3D Toolbox (step 84): a button for each tool it enables, which opens the scene library's widget for it under the row —
    * Daylight, Shadow Cast, Line of Sight, Weather, Slice — with the settings the toolbox gives it. One tool is open at a
    * time; pressing it again closes it.
    */
@@ -9317,12 +9417,12 @@
     const o = X.toolboxOptions(w);
     if (!o.tools.length) { note(t("This toolbox has no tools turned on.")); return; }
     const NAMES = { daylight: "Daylight", shadowcast: "Shadow cast", lineofsight: "Line of sight", weather: "Weather", slice: "Slice" };
-    const MODULES = { daylight: "esri/widgets/Daylight", shadowcast: "esri/widgets/ShadowCast", lineofsight: "esri/widgets/LineOfSight", weather: "esri/widgets/Weather", slice: "esri/widgets/Slice" };
+    const MODULES = { daylight: "widgets/Daylight", shadowcast: "widgets/ShadowCast", lineofsight: "widgets/LineOfSight", weather: "widgets/Weather", slice: "widgets/Slice" };
     wrap.innerHTML = `<div class="xbTools3d${o.vertical ? " vertical" : ""}${o.icons ? " icons" : ""}" role="group" aria-label="${h(t("3D tools"))}">${o.tools.map(tool =>
       `<button type="button" aria-pressed="false" data-tool3d="${tool.id}">${h(t(NAMES[tool.id]))}</button>`).join("")}</div><div class="xbTool3dPane"></div>`;
     const pane = wrap.querySelector(".xbTool3dPane");
     let open = null, turn = 0, watching = null;
-    const set = (target, values) => { for (const [k, v] of Object.entries(values)) { try { target[k] = v; } catch { /* a setting this SDK does not have */ } } };
+    const set = (target, values) => { for (const [k, v] of Object.entries(values)) { try { target[k] = v; } catch { /* a setting this scene library does not have */ } } };
     const show = async id => {
       // Only the last press counts: a tool whose module arrives after another was pressed is not drawn (ux round 86, A-4).
       const mine = ++turn;
@@ -9355,14 +9455,14 @@
       }
       if (id === "slice") {
         set(widget, { tiltEnabled: tool.tilt, excludeGroundSurface: !tool.ground });
-        // The slice the author placed, as the SDK writes one (INFERRED (zzzzzzz)); one that cannot be read is left out.
+        // The slice the author placed, as ArcGIS writes one (INFERRED (zzzzzzz)); one that cannot be read is left out.
         if (tool.analyses.length) {
           try {
-            const [SliceAnalysis] = await sceneRequire(["esri/analysis/SliceAnalysis"]);
+            const [SliceAnalysis] = await sceneRequire(["analysis/SliceAnalysis"]);
             const { type: _kind, ...given } = tool.analyses[0];
             const placed = new SliceAnalysis(given);
             if (placed.shape) set(widget, { analysis: placed });
-          } catch { /* a slice of a form this SDK does not read */ }
+          } catch { /* a slice of a form the scene library does not read */ }
         }
       }
       if (id === "weather") {
@@ -9370,7 +9470,7 @@
         // turns to it (`<type>Config`, step 94).
         const at = type => ({ type, ...(tool.values[type] || {}) });
         set(view.environment, { weather: at(tool.weather) });
-        const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+        const [reactiveUtils] = await sceneRequire(["core/reactiveUtils"]);
         if (mine !== turn) return;
         let last = tool.weather;
         watching = reactiveUtils.watch(() => view.environment.weather && view.environment.weather.type, type => {
@@ -9405,7 +9505,7 @@
     wrap.insertAdjacentHTML("afterbegin", `<p class="xbHint xbFlySays" role="status"></p>`);
     const says = wrap.querySelector(".xbFlySays");
     const btn = name => wrap.querySelector(`[data-fly="${name}"]`);
-    const [Graphic, GraphicsLayer] = path ? await sceneRequire(["esri/Graphic", "esri/layers/GraphicsLayer"]) : [];
+    const [Graphic, GraphicsLayer] = path ? await sceneRequire(["Graphic", "layers/GraphicsLayer"]) : [];
     const line = path ? new GraphicsLayer({ listMode: "hide", title: "" }) : null;
     if (line) view.map.add(line);
     let raf = 0, flying = "", drawing = false, points = [], clicks = null, run = 0;
@@ -9524,7 +9624,7 @@
         if (!view) return null;
         const imgs = view.map.allLayers.toArray().filter(l => l.type === "imagery");
         await Promise.all(imgs.map(l => l.load().catch(() => {})));
-        const [MosaicRule] = await sceneRequire(["esri/layers/support/MosaicRule"]);
+        const [MosaicRule] = await sceneRequire(["layers/support/MosaicRule"]);
         return { ctx: await sceneImageryCtx(view), images: imgs.filter(l => l.loaded).map(l => l.xbShim || (l.xbShim = sceneImageLayer(l, MosaicRule))) };
       })
       : whenMap(mapId).then(async ok => {
@@ -9580,7 +9680,7 @@
    */
   async function sceneImageryCtx(view) {
     const d = await sceneDrawCtx(view);
-    const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+    const [reactiveUtils] = await sceneRequire(["core/reactiveUtils"]);
     return {
       scene: view,
       map: { ...d.map, on: (name, fn) => { if (name === "moveend") reactiveUtils.when(() => view.stationary, () => fn()); } },
@@ -9752,9 +9852,9 @@
         if (added.has(id)) { says.textContent = t("{0} is already on the map.", name); return; }
         added.add(id);
         if (ctx.scene) {
-          // On a scene, an image layer of the SDK's showing this image alone, with the layer's raster function (step 96).
+          // On a scene, an image layer of the scene library's showing this image alone, with the layer's raster function (step 96).
           const btn = e.currentTarget;
-          sceneRequire(["esri/layers/ImageryLayer", "esri/layers/support/MosaicRule"]).then(([ImageryLayer, MosaicRule]) => {
+          sceneRequire(["layers/ImageryLayer", "layers/support/MosaicRule"]).then(([ImageryLayer, MosaicRule]) => {
             ctx.scene.map.add(new ImageryLayer({ url: layer.url, title: name, mosaicRule: MosaicRule.fromJSON({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: [id] }),
               ...(layer.sdk.rasterFunction ? { rasterFunction: layer.sdk.rasterFunction.clone() } : {}) }));
             btn.setAttribute("aria-disabled", "true");
@@ -9834,7 +9934,7 @@
   });
 
   /**
-   * A Building Explorer (steps 84 and 94): the SDK's own on the scene's building scene layers — levels, phases and
+   * A Building Explorer (steps 84 and 94): the scene library's on the scene's building scene layers — levels, phases and
    * categories — zoomed to the first when `general.zoomToLayer` is not false. A scene without one says so. The layers it
    * names for its scene (`mapSettings.<data source>.layersOnLoad`, written `<map>-<data source>-<layer>`) are the ones
    * explored, every building layer where it names none; `layerMode: SINGLE` explores one; `enableLevel`, `enablePhase`
@@ -9858,7 +9958,7 @@
     layers = layers.filter((l, i) => loaded[i].status === "fulfilled");
     if (!layers.length) { note(t("The building layer could not be loaded, so there is nothing to explore.")); return; }
     if (failed.length) note(t("{0} could not be loaded and is not in the explorer.", failed.map(l => l.title || String(l.id)).join(", ")));
-    const [BuildingExplorer] = await sceneRequire(["esri/widgets/BuildingExplorer"]);
+    const [BuildingExplorer] = await sceneRequire(["widgets/BuildingExplorer"]);
     const el = document.createElement("div");
     wrap.append(el);
     const explorer = new BuildingExplorer({ view, layers, container: el,
@@ -9883,7 +9983,7 @@
       || Object.keys(state.model.widgets).find(id => isScene(id));
     const sceneItem = mapId ? X.webSceneOf(state.model, state.model.widgets[mapId]) : null;
     const roots = Object.entries(state.model.dataSources || {}).filter(([, d]) => d && d.type === "WEB_SCENE" && d.itemId === sceneItem).map(([id]) => id);
-    const [reactiveUtils] = await sceneRequire(["esri/core/reactiveUtils"]);
+    const [reactiveUtils] = await sceneRequire(["core/reactiveUtils"]);
     for (const layer of layers) {
       const prefixes = roots.map(r => `${r}-${layer.id}`);
       const readers = Object.entries(state.model.widgets).filter(([wid, x]) => state.dash && state.dash.drawn.has(wid) && x && Array.isArray(x.useDataSources)
@@ -9916,7 +10016,7 @@
 
   DRAW["arcgis/elevation-profile"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
-    // On a scene (step 83): the SDK's Elevation Profile on its view, the ground's line and the scene's own, as Portal's.
+    // On a scene (step 83): the scene library's Elevation Profile on its view, the ground's line and the scene's own, as Portal's.
     if (isScene(mapId)) {
       const host = document.createElement("div");
       host.className = "xbPanel";
@@ -9924,7 +10024,7 @@
       frame.appendChild(host);
       whenScene(mapId).then(async view => {
         if (!view) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
-        const [ElevationProfile] = await sceneRequire(["esri/widgets/ElevationProfile"]);
+        const [ElevationProfile] = await sceneRequire(["widgets/ElevationProfile"]);
         host.innerHTML = "<div></div>";
         new ElevationProfile({ view, container: host.firstElementChild, profiles: [{ type: "ground" }, { type: "view" }] });
       }).catch(e => { host.innerHTML = `<p class="dbToolNote">${h(t("Could not be drawn: {0}", (e && e.message) || ""))}</p>`; });
@@ -10022,11 +10122,12 @@
     let draw = null, sketchFeature = null, last = null, profile = null, at = 0, counted = 0;
     const points = () => { const g = sketchFeature && sketchFeature.getGeometry(); return g ? Math.max(0, g.getCoordinates().length - 1) : 0; };
     const narrow = () => window.innerWidth < 600;
-    const touch = () => navigator.maxTouchPoints > 0;
+    // Touch wording follows the pointer, not the width: a tablet is tapped, a narrow desktop window is clicked (ux review 24, left).
+    const touch = () => window.matchMedia("(pointer: coarse)").matches;
     // A point clicked or tapped is said as one added from the keyboard is (twenty-third review).
     const count = () => {
       const n = points();
-      if (n > counted) say(touch() && narrow() ? t("Point {0} added. Tap Finish, or double-tap the last point, to end.", n)
+      if (n > counted) say(touch() ? t("Point {0} added. Tap Finish, or double-tap the last point, to end.", n)
         : t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", n));
       counted = n;
     };
@@ -10035,6 +10136,7 @@
     const bar = document.createElement("div");
     bar.className = "xbEditBar";
     bar.hidden = true;
+    liftAttribution(target, bar);
     bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"></p>`;
     target.appendChild(bar);
     const proxies = { place: "Add the map's centre", back: "Remove the last point", finish: "Finish", stop: "Cancel" };
@@ -10060,7 +10162,8 @@
       if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw && !picking) ctx.claimed = false; }, 400); }
       sketchFeature = null; last = null; counted = 0; cross.hidden = true; drawBox.hidden = true; bar.hidden = true;
     };
-    const startDraw = () => {
+    // `keep`: started again after a refusal, the focus stays where it was, the map most often (ux round 95, M7).
+    const startDraw = (keep = false) => {
       stopDraw();
       stopPick();
       draw = new ol.interaction.Draw({ type: "LineString", style: [
@@ -10074,11 +10177,13 @@
       ctx.claimed = true;
       cross.hidden = false;
       home.hidden = true; out.hidden = true; drawBox.hidden = false;
-      drawBox.querySelector(".xbElevHow").textContent = touch() && narrow()
-        ? t("Tap the map to add points and double-tap to finish; or pan the map and use the buttons on it to add its centre and finish.")
+      // The bar over the map is there at a phone's width only: a wide touch screen is pointed to the widget's own buttons (ux round 95, M8).
+      drawBox.querySelector(".xbElevHow").textContent = touch()
+        ? (narrow() ? t("Tap the map to add points and double-tap to finish; or pan the map and use the buttons on it to add its centre and finish.")
+          : t("Tap the map to add points and double-tap to finish; or pan the map and use this widget's buttons to add its centre and finish."))
         : t("Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.");
       say(t("Draw the line to profile."));
-      drawBox.querySelector('[data-el="place"]').focus({ preventScroll: narrow() });
+      if (!keep) drawBox.querySelector('[data-el="place"]').focus({ preventScroll: narrow() });
       if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" });
       syncBar();
     };
@@ -10181,7 +10286,13 @@
 
     // ---- sampling the surface along the line
     const sample = async (g, bridges = []) => {
-      if (!ol.sphere.getLength(g)) { startDraw(); say(t("The shape has no size, so it was not drawn. Pan the map between its points.")); return; }
+      if (!ol.sphere.getLength(g)) {
+        const kept = sizelessPoints(g) || [];
+        startDraw(true);
+        if (kept.length && draw) { draw.appendCoordinates(kept); last = kept[kept.length - 1]; }
+        say(t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another."));
+        return;
+      }
       stopDraw();
       const coords = g.getCoordinates().map(c => ol.proj.toLonLat(c));
       lineSource.clear(); markSource.clear();
@@ -10205,7 +10316,7 @@
       profile = p;
       // Its statistics as the widget's output (ADR-361 §5.35 step 103), in metres and degrees whatever unit the widget
       // shows (INFERRED (iiiiiiii): the schema names the statistics and no unit, and a reader's expression is the author's).
-      offerOutput(w.id, "statistics", [{ attributes: { name: D.stripTags(w.label || "") || t("Elevation profile"), ...st } }]);
+      offerOutput(wid, "statistics", [{ attributes: { name: D.stripTags((state.model.widgets[wid] || {}).label || "") || t("Elevation profile"), ...st } }]);
       held.line = { geom: g.clone(), bridges };
       at = Math.max(0, p.findIndex(x => x.z !== null));
       // A line partly off the surface keeps its whole length, and says how much of it the profile covers.
@@ -10252,17 +10363,25 @@
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       svg.setAttribute("width", String(W)); svg.setAttribute("height", String(H));
       svg.replaceChildren();
-      const ink = "#4a5560";
+      // The inks follow the page's theme, and the system's colours in forced colours, which do not reach an SVG's
+      // attributes (ux round 95).
+      const forced = matchMedia("(forced-colors: active)").matches;
+      const css = getComputedStyle(wrap);
+      const cssInk = (v, d) => css.getPropertyValue(v).trim() || d;
+      const ink = forced ? systemColour("CanvasText") : cssInk("--xb-chart-ink", "#4a5560");
+      const gridInk = forced ? systemColour("GrayText") : cssInk("--xb-chart-grid", "#dde3ea");
+      const paper = forced ? systemColour("Canvas") : cssInk("--xb-chart-paper", "#fff");
+      const lineInk = forced ? systemColour("Highlight") : o.colour;
       // Without axis titles the units are said on the last tick of each axis (ux review 22, E3).
       const tick = (v, i, all, unit) => o.axisTitles || i !== all.length - 1 ? v.toLocaleString(lang) : `${v.toLocaleString(lang)} ${unit}`;
       yt.forEach((v, i) => {
         const y = top + (1 - (v - y0) / ((y1 - y0) || 1)) * (H - top - bottom);
-        if (o.grid) svg.appendChild(el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: "#dde3ea" }));
+        if (o.grid) svg.appendChild(el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: gridInk }));
         svg.appendChild(el("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 12, fill: ink }, tick(v, i, yt, zSymbol)));
       });
       xt.forEach((v, i) => {
         const x = left + v / (dMax || 1) * (W - left - right);
-        if (o.grid) svg.appendChild(el("line", { x1: x, x2: x, y1: top, y2: H - bottom, stroke: "#dde3ea" }));
+        if (o.grid) svg.appendChild(el("line", { x1: x, x2: x, y1: top, y2: H - bottom, stroke: gridInk }));
         // The last one, with its unit, ends at the chart's edge rather than running past it.
         const last = !o.axisTitles && i === xt.length - 1 && x > W - right - 30;
         svg.appendChild(el("text", { x: last ? W - right : x, y: H - bottom + 15, "text-anchor": last ? "end" : "middle", "font-size": 12, fill: ink }, tick(v, i, xt, dSymbol)));
@@ -10272,17 +10391,44 @@
         const yTitle = el("text", { x: 0, y: 0, "text-anchor": "middle", "font-size": 12, fill: ink, transform: `translate(12 ${(top + H - bottom) / 2}) rotate(-90)` }, t("Elevation ({0})", zSymbol));
         svg.appendChild(yTitle);
       }
+      // A stretch off the surface is a hatched band from the last sample on it to the next, so the eye sees where the
+      // profile is missing rather than a gap that reads as a cliff (twenty-fourth review, left).
+      const holes = [];
+      profile.forEach((p, i) => {
+        if (p.z !== null) return;
+        const from = i && profile[i - 1].z !== null ? profile[i - 1].d : p.d;
+        if (holes.length && holes[holes.length - 1].open) holes[holes.length - 1].to = p.d;
+        else holes.push({ from, to: p.d, open: true });
+        const next = profile[i + 1];
+        if (next && next.z !== null) { holes[holes.length - 1].to = next.d; holes[holes.length - 1].open = false; }
+        else if (!next) holes[holes.length - 1].open = false;
+      });
+      if (holes.length) {
+        const pid = `${uid}-hatch`;
+        const defs = el("defs", {});
+        const pat = el("pattern", { id: pid, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+        pat.appendChild(el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: ink, "stroke-width": 1.5, "stroke-opacity": 0.8 }));
+        defs.appendChild(pat);
+        svg.appendChild(defs);
+        for (const hole of holes) {
+          const x1 = sx(hole.from), x2 = Math.max(sx(hole.to), x1 + 2);
+          svg.appendChild(el("rect", { class: "xbElevHole", x: x1, y: top, width: x2 - x1, height: H - bottom - top, fill: `url(#${pid})` }));
+          // Named where it is wide enough to hold the words, so the band is not read as a pattern of the data.
+          if (x2 - x1 >= 96) svg.appendChild(el("text", { class: "xbElevHoleText", x: (x1 + x2) / 2, y: (top + H - bottom) / 2 + 4, "text-anchor": "middle", "font-size": 12,
+            fill: ink, stroke: paper, "stroke-width": 4, "paint-order": "stroke", "stroke-linejoin": "round" }, t("No elevation data")));
+        }
+      }
       const runs = [];
       profile.forEach((p, i) => { if (p.z === null) return; if (i && profile[i - 1].z !== null && runs.length) runs[runs.length - 1].push(p); else runs.push([p]); });
       for (const run of runs) {
         const line = run.map((p, i) => `${i ? "L" : "M"}${sx(p.d).toFixed(1)} ${sy(p.z).toFixed(1)}`).join(" ");
-        svg.appendChild(el("path", { d: `${line} L${sx(run[run.length - 1].d).toFixed(1)} ${H - bottom} L${sx(run[0].d).toFixed(1)} ${H - bottom} Z`, fill: o.colour, "fill-opacity": 0.18 }));
-        svg.appendChild(el("path", { d: line, fill: "none", stroke: o.colour, "stroke-width": 2 }));
+        svg.appendChild(el("path", { d: `${line} L${sx(run[run.length - 1].d).toFixed(1)} ${H - bottom} L${sx(run[0].d).toFixed(1)} ${H - bottom} Z`, fill: lineInk, "fill-opacity": 0.18 }));
+        svg.appendChild(el("path", { d: line, fill: "none", stroke: lineInk, "stroke-width": 2 }));
       }
       svg.appendChild(el("line", { x1: left, x2: W - right, y1: H - bottom, y2: H - bottom, stroke: ink }));
       svg.appendChild(el("line", { x1: left, x2: left, y1: top, y2: H - bottom, stroke: ink }));
-      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: "#1f2a35", "stroke-dasharray": "3 3" }));
-      svg.appendChild(el("circle", { class: "xbElevDot", r: 5, cx: 0, cy: 0, fill: o.colour, stroke: "#fff", "stroke-width": 2 }));
+      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: ink, "stroke-dasharray": "3 3" }));
+      svg.appendChild(el("circle", { class: "xbElevDot", r: 5, cx: 0, cy: 0, fill: lineInk, stroke: paper, "stroke-width": 2 }));
       mark();
     };
     const mark = () => {
@@ -10311,11 +10457,15 @@
       stats.hidden = !o.showStats || !o.stats.length;
       stats.innerHTML = o.stats.map(n => `<div><dt>${h(t(names[n]))}</dt><dd>${h(value(n))}</dd></div>`).join("");
       wrap.querySelector('[data-el="csv"]').hidden = !o.allowExport;
-      wrap.querySelector(`#${uid}-k`).textContent = touch() && narrow() ? t("Tap or drag along the chart to move along the line; the place is marked on the map.")
+      wrap.querySelector(`#${uid}-k`).textContent = touch() ? t("Tap or drag along the chart to move along the line; the place is marked on the map.")
         : t("Use the arrow keys on the chart to move along the line; the place is marked on the map.");
       render();
     };
     if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (!out.hidden) render(); }).observe(chart);
+    // Its inks are SVG attributes, which a theme's change does not reach: drawn again when the page's class changes
+    // (ux round 96, M1).
+    const themed = document.getElementById("xbApp");
+    if (themed && typeof MutationObserver === "function") new MutationObserver(() => { if (!out.hidden) render(); }).observe(themed, { attributes: true, attributeFilter: ["class"] });
     chart.addEventListener("keydown", e => {
       if (!profile) return;
       const n = profile.length, big = Math.max(1, Math.round(n / 10));
@@ -10449,9 +10599,12 @@
       editTool(o, wanted, { map, layers: new Map(), widget: { id: `xbed:${w.id}`, raw: {} }, claimed: false, refilter: async () => {} }, wrap, uid, true, w.id);
       return;
     }
+    // Until its map is drawn the widget says what it waits for, rather than standing empty (twenty-first review, left).
+    wrap.querySelector(".xbEditSays").textContent = t("Waiting for the map…");
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
       if (!ctx) { wrap.querySelector(".xbEditSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      wrap.querySelector(".xbEditSays").textContent = "";
       editTool(o, wanted, ctx, wrap, uid, false, w.id);
     });
   };
@@ -10826,6 +10979,7 @@
     const bar = document.createElement("div");
     bar.className = "xbEditBar";
     bar.hidden = true;
+    liftAttribution(target, bar);
     bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"></p>`;
     target.appendChild(bar);
     const proxies = { place: "Add the map's centre", back: "Remove the last point", finish: "Finish", stop: "Cancel", under: "Use the map's centre", pick: "Cancel" };
@@ -10903,6 +11057,12 @@
       drawing = null; placed = 0; last = null; cross.hidden = true; drawBox.hidden = true;
       syncBar();
     };
+    // A touch screen is told to tap and to use this widget's buttons, as Elevation's is (ux round 96, m4).
+    const touchHow = {
+      Point: "Tap the map where the feature is, or pan the map and use this widget's button to put it at its centre.",
+      LineString: "Tap the map to add points and double-tap to finish; or pan the map and use this widget's buttons to add its centre and finish.",
+      Polygon: "Tap the map to add points and double-tap to finish; or pan the map and use this widget's buttons to add its centre and finish.",
+    };
     const how = {
       Point: "Click on the map where the feature is, or press Enter on the map to put it at its centre.",
       LineString: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
@@ -10910,9 +11070,13 @@
     };
     const drawn = (r, g, button, tpl) => {
       if (r.split && g.getType() === "LineString" && ol.sphere.getLength(g)) { stopDraw(); splitWith(r.split, g); return; }
-      if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
-        startDraw(r, button, tpl);
-        say(t("The shape has no size, so it was not drawn. Pan the map between its points."));
+      const kept = sizelessPoints(g);
+      if (kept) {
+        startDraw(r, button, tpl, true);
+        if (kept.length && draw) { draw.appendCoordinates(kept); last = kept[kept.length - 1]; }
+        // An area of one or two points is told what it lacks (ux round 95, m22).
+        say(g.getType() === "Polygon" && kept.length < 3 ? t("An area needs at least three points. Its points are kept: pan the map and add another.")
+          : t("The shape has no size yet, so it was not finished. Its points are kept: pan the map and add another."));
         return;
       }
       stopDraw();
@@ -10922,7 +11086,7 @@
       for (const [k, v] of Object.entries((tpl && tpl.attributes) || {})) if (v !== null && v !== undefined) attrs[k] = v;
       open(r, attrs, g, true, null, button, tpl);
     };
-    const startDraw = (r, button, tpl = r.templates[0]) => {
+    const startDraw = (r, button, tpl = r.templates[0], keep = false) => {
       stopPick();
       if (draw) { ctx.map.removeInteraction(draw); draw = null; }
       drawing = { r, button, tpl }; placed = 0; last = null;
@@ -10943,6 +11107,8 @@
         tipKey = g.on("change", show); show();
       });
       draw.on("drawabort", () => { ol.Observable.unByKey(tipKey); aids.sketch(null); sketchFeature = null; tipEl.hidden = true; refreshSnap(); });
+      const mine = draw;
+      shortOfArea(ctx.map, wrap, () => draw === mine && r.type === "Polygon" && sketchFeature ? sketchFeature.getGeometry() : null, say);
       draw.on("drawend", ev => { ol.Observable.unByKey(tipKey); aids.sketch(null); sketchFeature = null; tipEl.hidden = true; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button, tpl), 0); });
       ctx.map.addInteraction(draw);
       refreshSnap();
@@ -10952,9 +11118,9 @@
       drawBox.hidden = false;
       drawBox.querySelector('[data-ed="finish"]').hidden = r.type === "Point";
       drawBox.querySelector('[data-ed="back"]').hidden = r.type === "Point";
-      drawBox.querySelector(".xbEditHow").textContent = t(how[r.type]);
+      drawBox.querySelector(".xbEditHow").textContent = t((window.matchMedia("(pointer: coarse)").matches ? touchHow : how)[r.type]);
       say(r.split ? t("Draw a line across the feature to split it.") : tpl && !tpl.plain ? t("Draw the new feature of {0}: {1}.", iso(r.title), iso(tpl.name)) : t("Draw the new feature of {0}.", iso(r.title)));
-      drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
+      if (!keep) drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
       showMap();
     };
     const place = () => {
@@ -11717,12 +11883,13 @@
     };
 
     const stopsLayer = new ol.source.Vector(), routeLayer = new ol.source.Vector();
-    ctx.map.addLayer(new ol.layer.Vector({ source: routeLayer, zIndex: 70, style: f => f.get("step")
-      ? new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffb000", width: 9 }) })
-      : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 8 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 5 }) })] }));
-    ctx.map.addLayer(new ol.layer.Vector({ source: stopsLayer, zIndex: 73, style: f => new ol.style.Style({
-      image: new ol.style.Circle({ radius: 10, fill: new ol.style.Fill({ color: "#0b62a4" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
-      text: new ol.style.Text({ text: String(f.get("n")), fill: new ol.style.Fill({ color: "#fff" }), font: ["bold", "11px", "sans-serif"].join(" ") }) }) }));
+    const routeInk = () => canvasInk(wrap);
+    ctx.map.addLayer(new ol.layer.Vector({ source: routeLayer, zIndex: 70, style: f => { const ink = routeInk(); return f.get("step")
+      ? [new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.halo, width: 11 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.step, width: 9 }) })]
+      : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.halo, width: 8 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink.line, width: 5 }) })]; } }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: stopsLayer, zIndex: 73, style: f => { const ink = routeInk(); return new ol.style.Style({
+      image: new ol.style.Circle({ radius: 10, fill: new ol.style.Fill({ color: ink.line }), stroke: new ol.style.Stroke({ color: ink.halo, width: 2 }) }),
+      text: new ol.style.Text({ text: String(f.get("n")), fill: new ol.style.Fill({ color: ink.text }), font: ["bold", "11px", "sans-serif"].join(" ") }) }); } }));
     // The route and its stops listed among the map's layers, to be hidden and shown there (`showRuntimeLayers`, step 57).
     if (o.runtime) {
       const held = ctx.map.getLayers().getArray().filter(l => l instanceof ol.layer.Vector && (l.getSource() === routeLayer || l.getSource() === stopsLayer));
@@ -12157,13 +12324,13 @@
       {
         const sr = { wkid: 4326 };
         const placed = stops.filter(s => s && s.point);
-        offerOutput(w.id, "stop", placed.map((s, i) => ({ attributes: { Name: s.point.name || s.text.trim() || "", Sequence: i + 1, RouteName: "Route" }, geometry: { x: s.point.x, y: s.point.y, spatialReference: sr } })));
-        offerOutput(w.id, "route", [{ attributes: { RouteName: "Route", TotalMeters: r.km * 1000, TotalMinutes: r.minutes, TotalCosts: r.minutes }, geometry: { paths: r.paths, spatialReference: sr } }]);
-        offerOutput(w.id, "direction_point", r.steps.map((step, i) => {
+        offerOutput(wid, "stop", placed.map((s, i) => ({ attributes: { Name: s.point.name || s.text.trim() || "", Sequence: i + 1, RouteName: "Route" }, geometry: { x: s.point.x, y: s.point.y, spatialReference: sr } })));
+        offerOutput(wid, "route", [{ attributes: { RouteName: "Route", TotalMeters: r.km * 1000, TotalMinutes: r.minutes, TotalCosts: r.minutes }, geometry: { paths: r.paths, spatialReference: sr } }]);
+        offerOutput(wid, "direction_point", r.steps.map((step, i) => {
           const first = step.paths[0] && step.paths[0][0];
           return { attributes: { DisplayText: X.routeSentence(step.text), Sequence: i + 1 }, geometry: first ? { x: first[0], y: first[1], spatialReference: sr } : null };
         }));
-        offerOutput(w.id, "direction_line", r.steps.map((step, i) => {
+        offerOutput(wid, "direction_line", r.steps.map((step, i) => {
           return { attributes: { DirectionPointID: i + 1, Meters: step.km * 1000, Minutes: step.minutes }, geometry: { paths: step.paths, spatialReference: sr } };
         }));
       }
@@ -13611,14 +13778,33 @@
     const uid = `xbTl-${String(w.id).replace(/[^\w-]/g, "_")}`;
     wrap.innerHTML = `<p class="xbTlNow" id="${uid}-now" aria-live="polite">${h(t("Reading the layers' time…"))}</p>`;
     frame.appendChild(wrap);
-    timelineStart(w, wrap, uid, label).catch(e => { wrap.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; });
+    // Drawn with its map, a filtering Timeline holds the map's first query until its time is known (step 3, left).
+    let hold = null;
+    if (!state.designing && X.timelineOptions(w).source !== "FEATURE_LAYER" && X.timelineOptions(w).filter) {
+      const mapId = timelineMapId(w);
+      if (mapId) {
+        hold = {};
+        hold.early = new Promise(r => { hold.ctx = r; });
+        hold.done = new Promise(r => { hold.release = r; });
+        const waits = Dash.state.timeWaits instanceof Map ? Dash.state.timeWaits : (Dash.state.timeWaits = new Map());
+        if (!waits.has(mapId)) waits.set(mapId, new Set());
+        waits.get(mapId).add(hold);
+      }
+    }
+    timelineStart(w, wrap, uid, label, hold).finally(() => { if (hold) hold.release(); }).catch(e => { wrap.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; });
   };
 
+  /** The map a Timeline follows: the one it names, else the page's first. */
+  function timelineMapId(w) {
+    const m = state.model;
+    return (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0]
+      || Object.keys(m.widgets).find(id => X.kindOf(m.widgets[id].uri) === "arcgis/arcgis-map");
+  }
   /** The layers a Timeline filters and how, read once its map or layers are ready. */
-  async function timelineStart(w, wrap, uid, label) {
+  async function timelineStart(w, wrap, uid, label, hold = null) {
     const m = state.model;
     const own = X.timelineOptions(w).source === "FEATURE_LAYER";
-    let ctx = null, timed = [];
+    let ctx = null, timed = [], held = false;
     if (own) {
       for (const use of Array.isArray(w.useDataSources) ? w.useDataSources : []) {
         const ds = use && (use.mainDataSourceId || use.dataSourceId);
@@ -13629,11 +13815,14 @@
         if (ti && ti.startTimeField) timed.push({ sid: `xbt:${w.id}:${ds}`, ti });
       }
     } else {
-      const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0]
-        || Object.keys(m.widgets).find(id => X.kindOf(m.widgets[id].uri) === "arcgis/arcgis-map");
-      // The map may be drawn after this widget: it is waited for, a few seconds at most.
+      const mapId = timelineMapId(w);
+      // The map may be drawn after this widget: it is waited for, a few seconds at most. A map holding its first
+      // query for this Timeline hands its layers over before that query.
       for (let i = 0; mapId && !Dash.state.maps.has(mapId) && i < 50 && wrap.isConnected; i++) await new Promise(r => setTimeout(r, 200));
-      ctx = mapId && Dash.state.maps.has(mapId) ? await Dash.state.maps.get(mapId) : null;
+      const drawn = mapId && Dash.state.maps.has(mapId) ? Dash.state.maps.get(mapId).then(c => ({ c, early: false })) : Promise.resolve({ c: null, early: false });
+      const got = hold ? await Promise.race([hold.early.then(c => ({ c, early: true })), drawn]) : await drawn;
+      ctx = got.c;
+      held = got.early;
       if (!ctx) { wrap.innerHTML = `<p class="xbBox">${h(t("{0} follows a map, and there is none drawn here.", label))}</p>`; return; }
       timed = [...ctx.layers.values()].filter(l => l.info && l.info.timeInfo && l.info.timeInfo.startTimeField).map(l => ({ layer: l, ti: l.info.timeInfo }));
     }
@@ -13678,8 +13867,33 @@
         try { sql = on ? X.timeWhere(x.ti, lo, hi, at === last || o.strategy === "INSTANT") : ""; } catch { sql = ""; }
         where.set(x.sid || x.layer.op.id, sql);
       }
-      if (ctx) await ctx.refilter();
+      if (ctx && held) {
+        // The map's own first query carries this time; it is let go, and its answer counted once it is drawn.
+        held = false;
+        if (hold) hold.release();
+        const mapId = ctx.widget.id;
+        Promise.resolve(Dash.state.maps.get(mapId)).then(() => { if (wrap.isConnected) tellEmpty(lo, hi, text); });
+        return;
+      }
+      if (ctx) { await ctx.refilter(); tellEmpty(lo, hi, text); }
       else for (const x of timed) await Dash.select(x.sid, where.get(x.sid) ? { where: where.get(x.sid) } : null, [], { quiet: true });
+    };
+    // A time the page's other filters leave nothing in is said so, rather than an empty map (step 3, left).
+    const tellEmpty = (lo, hi, text) => {
+      if (!on || !ctx) return;
+      const [nlo, nhi] = X.timeWindow(stops, at, o.strategy);
+      if (nlo !== lo || nhi !== hi) return;
+      const count = timed.reduce((n, x) => n + (x.layer && x.layer.source ? x.layer.source.getFeatures().length : 0), 0);
+      if (count) return;
+      const others = !Dash.state.model ? {} : D.mapLayerConditions(Dash.state.model, ctx.widget.id, Dash.state.selections, { wiring: Dash.state.wiring });
+      const joined = timed.some(x => others[x.layer.op.id]);
+      // The timed layers are named: an untimed one may well be drawn, and "nothing here" was false beside it (ux round 95, M3).
+      const one = timed.length === 1 ? `\u2068${D.stripTags(timed[0].layer.op.title || (timed[0].layer.info && timed[0].layer.info.name) || "") || t("The layer")}\u2069` : "";
+      now.textContent = one
+        ? (joined ? t("Time: {0}. {1} has nothing at this time with the page's other filters.", text, one) : t("Time: {0}. {1} has nothing at this time.", text, one))
+        : (joined ? t("Time: {0}. None of the timed layers has anything at this time with the page's other filters.", text) : t("Time: {0}. None of the timed layers has anything at this time.", text));
+      // On the slider the sentence above is not spoken: the slider's own value says it (M4).
+      range.setAttribute("aria-valuetext", now.textContent);
     };
     if (ctx) {
       // The map asks each of its layers for its time when it filters them; another map's layers are not this one's.
@@ -14938,6 +15152,12 @@
    * when it says so; one anchored to what opened it is drawn beside it and is not modal. Escape and × close it, and the
    * focus goes back to what opened it.
    */
+  // A List row's button that opens a window (step 104): the row is drawn by the dashboard runtime, which asks for it.
+  window.addEventListener("graticula-open-dialog", e => {
+    const d = e.detail || {};
+    if (state.model && state.model.dialogs && state.model.dialogs[d.id]) openDialog(d.id, d.opener || null);
+  });
+
   function openDialog(id, opener = null, quiet = false) {
     const d = state.model.dialogs[id];
     if (!d) return;
@@ -15670,6 +15890,11 @@
       }
     }
     state.dash = X.toDashboard(m, state.url.filters);
+    // A List card's pictures chosen in the builder are the item's resources (step 104).
+    for (const dw of (state.dash.raw && state.dash.raw.desktopView && state.dash.raw.desktopView.widgets) || []) {
+      if (dw.type !== "listWidget" || !dw.rowLayout) continue;
+      for (const band of dw.rowLayout.bands) for (const x of band) if (x.kind === "image" && x.src && x.src.type === "static") x.src.url = X.resourceUrl(x.src.url, state.item && state.item.id);
+    }
     Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad, own) => {
       if (bad) { say(text, true); return; }
       if (!own) return;
@@ -16235,6 +16460,13 @@
       nav.setAttribute("aria-label", t("Edit"));
       nav.appendChild(link);
       document.body.appendChild(nav);
+      // Whether the page is no taller than the screen, where on a phone the link floats rather than ending the page
+      // (scene ux round 93): measured, since a stacked page of one full-screen map is that too.
+      const app = $("xbApp");
+      const fits = () => document.body.classList.toggle("xbFitsScreen", !!app && app.getBoundingClientRect().height <= window.innerHeight + 1);
+      if (app && typeof ResizeObserver === "function") new ResizeObserver(fits).observe(app);
+      window.addEventListener("resize", fits);
+      fits();
       // A control the keyboard reaches under the link is not hidden by it: the link moves to the first corner where it
       // covers nothing focused — it sat over the Elevation Profile's buttons and a table's last row (ux round 89, B5,
       // WCAG 2.4.11).

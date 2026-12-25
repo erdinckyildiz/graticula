@@ -1967,6 +1967,168 @@
 
   const selectedIds = widget => new Set(((state.selections[widget.id] || {}).objectIds || []).map(String));
 
+  // ------------------------------------------------------------------- an experience List's card (ADR-361 §5.35 step 104)
+
+  /** Words of the runtime said in the page's language where i18n.js is loaded; English where it is not. */
+  const sayIn = (text, ...args) => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(text, ...args)
+    : String(text).replace(/\{(\d+)\}/g, (all, i) => String(args[Number(i)] ?? "")));
+
+  /** The object URLs of List rows' attachments, kept while the page is open: a row drawn again reuses its picture. */
+  const rowFiles = new Map();
+
+  /**
+   * The first picture attached to each row's record, as `objectId → { url, name }`: one `queryAttachments` request for the
+   * rows drawn. A layer that answers none, or refuses, gives an empty map, and those rows show no picture.
+   */
+  async function rowAttachments(result) {
+    const out = new Map();
+    const info = result.layer && result.layer.info;
+    if (!result.layer || !result.layer.url || !info || info.hasAttachments === false) return out;
+    const oidField = info.objectIdField || result.idField;
+    const ids = result.rows.map(r => valueOf(r, oidField)).filter(v => Number.isFinite(Number(v)));
+    if (!ids.length) return out;
+    try {
+      const body = await api(`${result.layer.url}/queryAttachments`, { objectIds: ids.join(","), f: "json" });
+      for (const g of (body && body.attachmentGroups) || []) {
+        const pic = (g.attachmentInfos || []).find(a => /^image\//i.test(String(a.contentType || "")));
+        if (pic) out.set(String(g.parentObjectId), { url: `${result.layer.url}/${encodeURIComponent(g.parentObjectId)}/attachments/${encodeURIComponent(pic.id)}`, name: String(pic.name || "") });
+      }
+    } catch { /* no pictures */ }
+    return out;
+  }
+
+  /**
+   * The symbol a record is drawn with in its layer — simple, unique value on its first field, class breaks — with the
+   * class's label, which names it where the symbol's colour alone would (ux round 92, finding 10); null for none.
+   */
+  function rowSymbol(info, row) {
+    const r = info && info.drawingInfo && info.drawingInfo.renderer;
+    if (!r) return null;
+    const other = r.defaultSymbol ? { symbol: r.defaultSymbol, label: String(r.defaultLabel || "") } : null;
+    // A simple renderer has no classes: its label is the layer's name, which names no category (ux round 93).
+    if (r.type === "simple") return r.symbol ? { symbol: r.symbol, label: "" } : null;
+    if (r.type === "uniqueValue" && r.field1) {
+      const v = valueOf(row, r.field1);
+      const key = v === null || v === undefined ? null : String(v);
+      const hit = (r.uniqueValueInfos || []).find(u => (key === null ? u.value === "<Null>" || u.value === "" : String(u.value) === key));
+      return hit && hit.symbol ? { symbol: hit.symbol, label: String(hit.label || hit.value || "") } : other;
+    }
+    if (r.type === "classBreaks" && r.field) {
+      const n = Number(valueOf(row, r.field));
+      if (!Number.isFinite(n) || n < Number(r.minValue ?? -Infinity)) return other;
+      const hit = (r.classBreakInfos || []).slice().sort((a, b) => Number(a.classMaxValue) - Number(b.classMaxValue)).find(b => n <= Number(b.classMaxValue));
+      return hit && hit.symbol ? { symbol: hit.symbol, label: String(hit.label || "") } : other;
+    }
+    return null;
+  }
+
+  /** Whether an address is this server's, which the page's policy lets it show. */
+  const ownAddress = url => { try { return new URL(url, location.href).origin === location.origin; } catch { return false; } };
+
+  /**
+   * One List row drawn as its card places its widgets: bands top to bottom, the widgets of a band side by side with
+   * their shares of the card's width. A text is its template filled and cleaned as any list row is; a picture is this
+   * server's address, a link where it is another site's (the page shows no other site's pictures), the record's first
+   * attached picture, or its symbol; a button is a link, a page's address or a window it opens. Answers the row's HTML
+   * and its name — its texts' words — which the row's choosing button carries where the List can be chosen in.
+   */
+  function cardRowHtml(lay, values, row, info, atts, oid, quiet = false) {
+    const fill = tpl => String(tpl ?? "").replace(/\{([^{}\s][^{}]*)\}/g, (all, k) => { const v = values[k.trim()]; return v === null || v === undefined ? "" : String(v); });
+    const texts = new Map();
+    for (const band of lay.bands) for (const x of band) if (x.kind === "text") texts.set(x, D.fillTemplate(x.html, values, undefined, itemContext()));
+    const said = [...texts.values()].map(t => D.stripTags(t)).filter(Boolean);
+    const name = said.join(" ").trim();
+    // A new tab is said, as the page's other links say it (ux round 92, finding 8).
+    const newTab = `<span class="dbSr"> ${h(sayIn("(opens in a new tab)"))}</span>`;
+    const linkOpen = (link, cls, attrs) => {
+      if (!link) return null;
+      if (link.dialog) return { open: `<button type="button" class="${cls}" data-xb-dialog="${h(link.dialog)}" aria-haspopup="dialog"${attrs}>`, close: "</button>" };
+      const href = D.safeUrl(fill(link.href));
+      if (!href) return null;
+      return { open: `<a class="${cls}" href="${h(href)}"${link.target ? ' target="_blank" rel="noopener noreferrer"' : ""}${attrs}>`, close: (link.target ? newTab : "") + "</a>" };
+    };
+    const picture = x => {
+      // A picture named by a word the row already says is not said again; an attachment's file name is no name
+      // (finding 7). A picture that is a link keeps a name, since the link needs one.
+      const authoredAlt = fill(x.alt).trim();
+      const alt = x.link ? authoredAlt : (said.includes(authoredAlt) ? "" : authoredAlt);
+      const tip = fill(x.tip) ? ` title="${h(fill(x.tip))}"` : "";
+      const look = `object-fit:${x.fit === "cover" ? "cover" : "contain"};${x.round ? "border-radius:50%;aspect-ratio:1;" : ""}`;
+      const src = x.src || {};
+      let inner = "";
+      if (src.type === "symbol") {
+        const sym = rowSymbol(info, row);
+        const named = sym && sym.label ? ` role="img" aria-label="${h(sym.label)}"` : ' aria-hidden="true"';
+        inner = `<span class="xbRowSym" style="--xb-sym:${Math.round(Math.min(x.height, 28 * (src.scale || 1)))}px"${named}${tip}>${SYM.swatchHtml(sym && sym.symbol, "#888")}</span>`;
+      } else if (src.type === "attachment") {
+        const a = atts.get(String(oid));
+        inner = a ? `<img class="xbRowImg" data-xb-file="${h(a.url)}" alt="${h(alt)}"${tip} style="${look}">` : "";
+      } else {
+        const url = D.safeUrl(src.type === "static" ? src.url : fill(src.template), true);
+        if (url && ownAddress(url)) inner = `<img class="xbRowImg" src="${h(url)}" alt="${h(alt)}"${tip} style="${look}">`;
+        else if (url && /^https?:/i.test(url)) {
+          let host = "";
+          try { host = new URL(url).host; } catch { /* not an address */ }
+          // The host on a line of its own, broken only at its dots: it is the part that says where the link goes (finding 3).
+          // Left to right in an Arabic page too, so its brackets stay round it; named whole, as the breaks would be read as pauses (ux round 93).
+          const hostHtml = host ? ` <span class="xbRowHost" dir="ltr" translate="no">(${host.split(".").map(part => h(part)).join(".<wbr>")})</span>` : "";
+          const label = `${sayIn("Picture on another site")}${host ? ` (${host})` : ""} ${sayIn("(opens in a new tab)")}`;
+          inner = `<a class="xbRowOff" href="${h(url)}" target="_blank" rel="noopener noreferrer" aria-label="${h(label)}">${h(sayIn("Picture on another site"))}${hostHtml}</a>`;
+        }
+      }
+      if (!inner) return "";
+      const l = /^<a /.test(inner) ? null : linkOpen(x.link, "xbRowLink", alt ? "" : ` aria-label="${h(sayIn("Open"))}"`);
+      return l ? l.open + inner + l.close : inner;
+    };
+    const button = x => {
+      const lk = x.look || {};
+      const l0 = x.link;
+      const tip = fill(x.tip) ? ` title="${h(fill(x.tip))}"` : "";
+      const ground = lk.background ? safeColour(lk.background) : surfaceColour();
+      // The author's text colour, held to 4.5:1 on what it is drawn on, as the List's own text is (finding 12).
+      const ink = lk.color ? D.readableColour(safeColour(lk.color), ground, "var(--ink)", 4.5) : "";
+      const style = [lk.background ? `background:${lk.background}` : "", ink ? `color:${ink}` : "", lk.bold ? "font-weight:600" : "",
+        lk.size ? `font-size:${lk.size}px` : "", lk.border ? `border:${lk.border.width}px ${lk.border.type} ${lk.border.color}` : (lk.background ? "border-color:transparent" : ""),
+        lk.radius !== null && lk.radius !== undefined ? `border-radius:${lk.radius}px` : "", `min-height:${Math.min(x.height, 48)}px`].filter(Boolean).join(";");
+      const text = `<span translate="no">${h(fill(x.text))}</span>`;
+      const attrs = tip + (style ? ` style="${h(style)}"` : "");
+      const l = linkOpen(l0, "xbRowBtn", attrs);
+      if (l) return l.open + text + l.close;
+      // A link the record leaves empty draws nothing, keeping its room, as a picture does (finding 4); a button its
+      // author gave no link is drawn dimmed, and a press on it passes to the row.
+      return l0 ? "" : `<span class="xbRowBtn off" aria-disabled="true"${attrs}>${text}</span>`;
+    };
+    const band = items => items.map(x => {
+      const box = `flex:0 1 ${x.width}%;margin-inline-start:${x.gap}%;`;
+      // Its words are the row's choosing button's name, so a text holding nothing to press is not read a second time (ux round 93).
+      if (x.kind === "text") return `<div class="xbRowText" style="${box}"${quiet && !/<(a|button|input)\b/i.test(texts.get(x)) ? ' aria-hidden="true"' : ""}>${texts.get(x)}</div>`;
+      // A row with no picture keeps the picture's room, so its other widgets stand where the card puts them.
+      if (x.kind === "image") {
+        const p = picture(x);
+        const off = /class="xbRowOff"/.test(p);
+        return `<div class="xbRowPic${off ? " xbRowPicOff" : ""}" style="${box}${off ? "min-height" : "height"}:${x.height}px"${p ? "" : ' aria-hidden="true"'}>${p}</div>`;
+      }
+      const btn = button(x);
+      return `<div class="xbRowAct" style="${box}"${btn ? "" : ' aria-hidden="true"'}>${btn}</div>`;
+    }).join("");
+    return { html: `<div class="xbRowCard">${lay.bands.map(b => `<div class="xbRowBand">${band(b)}</div>`).join("")}</div>`, name };
+  }
+
+  /** After a List with cards is drawn: its attached pictures read with the page's token, its windows opened, its links kept from choosing the row. */
+  function wireCardRows(body) {
+    for (const img of body.querySelectorAll("img[data-xb-file]")) {
+      fileUrl(img.dataset.xbFile, rowFiles).then(u => { if (u && img.isConnected) img.src = u; else if (!u) img.hidden = true; });
+    }
+    for (const img of body.querySelectorAll("img.xbRowImg:not([data-xb-file])")) img.addEventListener("error", () => { img.hidden = true; }, { once: true });
+    for (const el of body.querySelectorAll(".xbRowCard a, .xbRowCard button:not(.xbRowPick)")) {
+      el.addEventListener("click", e => {
+        e.stopPropagation();
+        if (el.dataset.xbDialog) window.dispatchEvent(new CustomEvent("graticula-open-dialog", { detail: { id: el.dataset.xbDialog, opener: el } }));
+      });
+      el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); });
+    }
+  }
+
   DRAW.listWidget = async (widget, body, plan) => {
     const got = await answers(widget, plan, { geometry: needsGeometry(widget) });
     const main = got.main || Object.values(got)[0];
@@ -1981,6 +2143,10 @@
     const script = D.formattingScript(widget);
     const pickable = isSource(widget);
     const chosen = selectedIds(widget);
+    // An experience List whose card holds pictures or buttons is drawn as its card places them (step 104).
+    const lay = widget.raw.rowLayout && Array.isArray(widget.raw.rowLayout.bands) ? widget.raw.rowLayout : null;
+    const atts = lay && lay.bands.some(b => b.some(x => x.kind === "image" && x.src && x.src.type === "attachment")) ? await rowAttachments(result) : new Map();
+    const oidField = (info && info.objectIdField) || result.idField;
     // The one tab stop is written into the markup (second design review N3): fill() gives focus back as it draws, before
     // roving() runs, and an option with no tabindex cannot take it.
     const stop = Math.max(0, result.rows.findIndex(r => chosen.has(String(valueOf(r, result.idField)))));
@@ -2005,24 +2171,39 @@
           catch { values[`expression/${k}`] = ""; }
         }
       }
-      const html = D.fillTemplate(template, values, undefined, itemContext());
+      const card = lay ? cardRowHtml(lay, values, row, info, atts, valueOf(row, oidField), pickable) : null;
+      const html = card ? card.html : D.fillTemplate(template, values, undefined, itemContext());
       const id = String(valueOf(row, result.idField));
+      // A card holding links and buttons is not an option of a listbox, which may hold nothing a reader presses: the row
+      // is chosen by a button of its own, named by its words, under the whole card, as a table's row is (ux round 92, 1).
+      if (card && pickable) {
+        // The key is the button's, which takes the focus back after the row is chosen and the list drawn again (ux round 93, M1).
+        const named = card.name || String(values[(info && info.displayField) || result.idField] ?? "").trim() || sayIn("(no name)");
+        const pick = `<button type="button" class="pickrow xbRowPick" tabindex="${i === stop ? 0 : -1}" data-i="${i}" data-key="row-${h(id)}" aria-pressed="${chosen.has(id)}"><span class="dbSr">${h(named)}</span></button>`;
+        return `<li class="row xbCardRow" data-i="${i}"${style ? ` style="${style}"` : ""}>${html.replace('<div class="xbRowCard">', `<div class="xbRowCard">${pick}`)}</li>`;
+      }
       return pickable
         ? `<li class="row" role="option" tabindex="${i === stop ? 0 : -1}" data-i="${i}" data-key="row-${h(id)}" aria-selected="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</li>`
         : `<li><div class="row"${style ? ` style="${style}"` : ""}>${html}</div></li>`;
     });
     const name = h(D.stripTags(widget.caption) || widget.name || "List");
     const search = searchBox(widget, D.stripTags(widget.caption) || widget.name || "list");
-    fill(body, search + (pickable
+    const cards = !!lay && pickable;
+    fill(body, search + (cards ? `<ul class="dbList dbCards" aria-label="${name}" translate="no">${rows.join("")}</ul>` : pickable
       ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""} translate="no">${rows.join("")}</ul>`
       : `<ul class="dbList" aria-label="${name}" translate="no">${rows.join("")}</ul>`));
+    if (lay) wireCardRows(body);
     // A row the search hides gives its tab stop to the first one shown.
     wireSearch(widget, body, ".dbList > li", items => {
       if (!pickable) return;
-      const shown = items.filter(x => !x.hidden);
-      if (shown.length && !shown.some(x => x.tabIndex === 0)) { for (const x of items) x.tabIndex = -1; shown[0].tabIndex = 0; }
+      const stops = list => (cards ? list.map(x => x.querySelector(".xbRowPick")).filter(Boolean) : list);
+      const shown = stops(items.filter(x => !x.hidden));
+      if (shown.length && !shown.some(x => x.tabIndex === 0)) { for (const x of stops(items)) x.tabIndex = -1; shown[0].tabIndex = 0; }
     });
-    if (pickable) {
+    if (cards) {
+      roving(body, "li.row:not([hidden]) button.xbRowPick", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" && selectedIds(widget).size <= 1 ? [] : [Number(el.dataset.i)]),
+        el => el.getAttribute("aria-pressed") === "true");
+    } else if (pickable) {
       // One tab stop: the selected row, else the first; arrows, Home and End move, Enter and Space choose (UX review R9).
       // A chosen row pressed again clears the choice; where more than one is chosen (an experience's address chooses
       // several), it keeps that row alone, as ArcGIS does (ADR-361 ux review 32).
@@ -2492,7 +2673,6 @@
   // ---- map and legend
 
   const ESRI = new ol.format.EsriJSON();
-  const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
   /** An Esri colour array as CSS. */
   const css = (rgba, fallback) => D.colourOf(rgba) || fallback;
@@ -2507,21 +2687,8 @@
    * viewer's own code (esri-symbols.js), which this page had a smaller copy of until 2026-12-10 (D-502).
    */
   function rendererStyle(drawingInfo, fallback) {
-    const renderer = drawingInfo && drawingInfo.renderer;
-    const plain = plainStyle(fallback);
-    if (!renderer) return { style: plain, legend: [{ label: "", colour: fallback }] };
-    const classes = SYM.classStyle(ol, renderer, fallback);
-    if (classes && renderer.type === "uniqueValue") {
-      return { style: classes.style,
-        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback), symbol: u.symbol }))
-          .concat(renderer.defaultSymbol ? [{ label: renderer.defaultLabel || "Others", colour: css(renderer.defaultSymbol.color, fallback), symbol: renderer.defaultSymbol }] : []) };
-    }
-    if (classes && renderer.type === "classBreaks") {
-      const breaks = [...(renderer.classBreakInfos || [])].sort((a, b) => Number(a.classMaxValue) - Number(b.classMaxValue));
-      return { style: classes.style,
-        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: css(b.symbol && b.symbol.color, fallback), symbol: b.symbol })) };
-    }
-    return { style: SYM.symbolStyle(ol, renderer.symbol, fallback) || plain, legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback), symbol: renderer.symbol }] };
+    // graticula.js's, which this was until 2026-12-25 (ADR-366 item 7); the name stays, experience.js calls it.
+    return window.Graticula.rendererLook(ol, drawingInfo, fallback);
   }
 
   DRAW.mapWidget = async (widget, body) => {
@@ -2534,16 +2701,8 @@
       // The web map's own basemap, read as the map viewer reads it (webmap.js wmShowBaseMap): none when it has no
       // layers, OpenStreetMap when it names it, and — since D-605 — its vector tile layers drawn by their own style
       // through vector-tiles.js, the viewer's code. A basemap of another kind only is drawn as OpenStreetMap, as before.
-      const baseLayers = (webmap.baseMap && Array.isArray(webmap.baseMap.baseMapLayers)) ? webmap.baseMap.baseMapLayers : null;
-      const VT = window.GraticulaVectorTiles;
-      const vectorBase = baseLayers && VT ? VT.basemapLayers(ol, baseLayers, {
-        fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin,
-      }).map(made => made.layer) : [];
-      const osmNamed = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap");
-      const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
-      const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
-      const base = osm ? new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) }) : null;
-      const baseNow = [...(base ? [base] : []), ...vectorBase];
+      // The rule is graticula.js basemapLayers's since 2026-12-25 (ADR-366 item 7); it was written out here and twice more.
+      const baseNow = window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url) });
       const map = new ol.Map({ target, layers: baseNow, view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
       // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
@@ -2627,6 +2786,14 @@
           }, 260);
         },
       };
+      // A Timeline that filters this map hands its time over before the map's first query, so the map does not ask
+      // for every time first and then again (ADR-361 step 3, left); it is waited for a few seconds at most.
+      const holds = state.timeWaits instanceof Map ? state.timeWaits.get(widget.id) : null;
+      if (holds && holds.size) {
+        for (const hold of holds) hold.ctx(ctx);
+        await Promise.race([Promise.all([...holds].map(hold => hold.done)), new Promise(r => setTimeout(r, 8000))]);
+        state.timeWaits.delete(widget.id);
+      }
       const refused = await ctx.refilter();
 
       // Where to look: the web map's own viewpoint, else every feature drawn.
@@ -3274,11 +3441,13 @@
       for (const l of ctx.baseNow) ctx.map.removeLayer(l);
       let fresh = [];
       if (choice.id === "map") fresh = [...ctx.baseFirst];
-      else if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      else if (choice.id === "osm") fresh = [window.Graticula.osmLayer(ol)];
+      // A gallery basemap is its vector tile layers, and OpenStreetMap when it has none — an OpenStreetMap entry in it
+      // is not drawn beside them, as before (ADR-366 item 7 moved the rule, it did not change it).
       else if (choice.baseMap) {
-        const VT = window.GraticulaVectorTiles;
-        fresh = VT ? VT.basemapLayers(ol, choice.baseMap.baseMapLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
-        if (!fresh.length) fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+        const own = (choice.baseMap.baseMapLayers || []).filter(l => l && l.layerType !== "OpenStreetMap");
+        fresh = window.Graticula.basemapLayers(ol, { baseMapLayers: own }, { fetchJson: url => api(url) });
+        if (!fresh.length) fresh = [window.Graticula.osmLayer(ol)];
       }
       fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
       ctx.baseNow = fresh;
@@ -3716,14 +3885,8 @@
   async function otherWebMap(map, itemId) {
     const webmap = await webmapOf(itemId);
     const added = [];
-    const baseLayers = (webmap.baseMap && Array.isArray(webmap.baseMap.baseMapLayers)) ? webmap.baseMap.baseMapLayers : null;
-    const VT = window.GraticulaVectorTiles;
-    const vectorBase = baseLayers && VT ? VT.basemapLayers(ol, baseLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
-    const osmNamed = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap");
-    const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
-    const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
     const title = webmap.title || (await itemOf(itemId).catch(() => ({}))).title || "";
-    for (const layer of [...(osm ? [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })] : []), ...vectorBase])
+    for (const layer of window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url) }))
       added.push({ layer, title: "", base: true });
     const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
     for (const [i, op] of operationalLayers(webmap).filter(l => l.url && l.visibility !== false).entries()) {

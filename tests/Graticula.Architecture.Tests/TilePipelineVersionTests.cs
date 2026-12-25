@@ -76,6 +76,8 @@ public sealed class TilePipelineVersionTests
     /// its own question.
     /// </remarks>
     private const string RecordedHash =
+        // <b>Moved 2026-12-25 for ADR-366, and the version deliberately did not move.</b> The services directory's
+        // "ArcGIS SDK" link in VectorTileEndpoints is gone with the SDK; no tile byte moves.
         // <b>Moved again 2026-10-29 for D-267, and the version deliberately did not move.</b> A built part is counted
         // after it is made and a dense one noted on its layer; the bytes are read, never changed.
         // <b>Moved 2026-10-29 for D-287, and the version deliberately did not move.</b> `SpriteLayout.Fit` keeps a
@@ -240,7 +242,7 @@ public sealed class TilePipelineVersionTests
         // <b>Moved again 2026-11-16 for ADR-300, and the version did not move.</b> The tile statement leads with the
         // reader's `SET graticula.username` (ReaderSession), which returns no rows; and `Tileable` answers false for a
         // per-reader view, which only takes such a view out of tile lists. No tile, key or encoder byte changed.
-        "55044940b390d4c63276d121e1778ea5446221d90545e6f1d5d1289a5e9afc4d";
+        "4773219c662c943f3da449128d5604d4fc2c1c6b4cf3dcbec1ce72afb9842358";
 
     /// <summary>The generation that hash belongs to.</summary>
     private const int RecordedVersion = 4;

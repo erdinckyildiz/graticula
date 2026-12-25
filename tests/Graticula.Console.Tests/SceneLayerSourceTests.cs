@@ -11,7 +11,7 @@ using Xunit;
 namespace Graticula.Console.Tests;
 
 /// <summary>
-/// ADR-270 §5.4: a scene layer made here is related to the feature layer it was made from — the Maps SDK finds it as the
+/// ADR-270 §5.4: a scene layer made here is related to the feature layer it was made from — Scene Viewer finds it as the
 /// scene layer's associated layer — and is made again from it in place, from Studio's page of the scene layer.
 /// </summary>
 public sealed class SceneLayerSourceTests : ConsoleTest
@@ -33,9 +33,9 @@ public sealed class SceneLayerSourceTests : ConsoleTest
         return JsonDocument.Parse(body).RootElement.GetProperty("id").GetString()!;
     }
 
-    /// <summary>The scene layer says where it came from, is related to it as Service2Service, and the SDK finds it.</summary>
+    /// <summary>The scene layer says where it came from, is related to it as Service2Service, and Scene Viewer finds it.</summary>
     [Fact]
-    public async Task A_made_scene_layer_names_its_feature_layer_and_the_sdk_finds_it()
+    public async Task A_made_scene_layer_names_its_feature_layer_and_scene_viewer_finds_it()
     {
         (string token, string cookie) = await SignInAsync();
         string id = await MakeAsync();
@@ -57,7 +57,7 @@ public sealed class SceneLayerSourceTests : ConsoleTest
             Assert.Equal("Feature Service", items[0].GetProperty("type").GetString());
             Assert.Contains("ci_buildings", items[0].GetProperty("url").GetString());
 
-            // The Maps SDK, given the scene layer by its item, finds the feature layer through that relationship — it asks
+            // Scene Viewer, given the scene layer by its item, finds the feature layer through that relationship — it asks
             // for it going reverse, from the scene layer back to its origin.
             await DrawInSoftwareAsync();
             await OpenAsync($"/studio/scene.html?layer={System.Uri.EscapeDataString($"{Root}/rest/services/hosted/{id}/SceneServer")}&title=zz", token, cookie);
@@ -65,7 +65,7 @@ public sealed class SceneLayerSourceTests : ConsoleTest
                 + " && scState.scene.layers.getItemAt(0).loadStatus === 'loaded'", "The scene layer did not open by its item.");
             Assert.Equal(id, await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).portalItem?.id"));
             await WaitForAsync("!!scState.scene.layers.getItemAt(0).associatedLayer",
-                "The Maps SDK found no associated feature layer for the scene layer.");
+                "Scene Viewer found no associated feature layer for the scene layer.");
             Assert.Contains("ci_buildings", await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).associatedLayer.url") ?? string.Empty);
 
             NothingWentWrong(await PageErrorsAsync());
@@ -261,14 +261,14 @@ public sealed class SceneLayerSourceTests : ConsoleTest
                 "A scene layer made from an editable layer did not offer Edit to its owner.");
             await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/applyEdits', '/rebuild'], true)");
             await ClickAsync("#tools [data-group=edit]");
-            await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .esri-editor')", "Edit did not open the editor.");
+            await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .sc-tool')", "Edit did not open the editor.");
             Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.layerInfos.some(i => i.enabled && i.layer.scSourceOf === scState.scene.layers.getItemAt(0))"),
                 "The editor was not offered the scene layer's own feature layer.");
             Assert.True(await Browser.EvaluateAsync<bool>("document.querySelectorAll('#layerList > li').length === 1"),
                 "The editor's feature layer was listed among the scene's layers: " + await Browser.EvaluateAsync<string>("[...document.querySelectorAll('#layerList > li')].map(li => li.dataset.layer + ':' + li.textContent.trim().slice(0, 60)).join(' | ')"));
 
-            await Browser.EvaluateAsync<bool>("(scRequire(['esri/Graphic']).then(([Graphic]) => { const l = scLeaves(true).find(l => l.scSourceOf);"
-                + " return l.applyEdits({ addFeatures: [new Graphic({ geometry: { type: 'point', longitude: 29.02, latitude: 41.02 }, attributes: { label: 'zz edit through' } })] }); })"
+            await Browser.EvaluateAsync<bool>("(Promise.resolve().then(() => { const l = scLeaves(true).find(l => l.scSourceOf);"
+                + " return l.applyEdits({ addFeatures: [{ geometry: { x: 29.02, y: 41.02, spatialReference: { wkid: 4326 } }, attributes: { label: 'zz edit through' } }] }); })"
                 + ".then(r => window.__edited = r.addFeatureResults[0], e => window.__edited = { error: e.message }), true)");
             await WaitForAsync("!!window.__edited", "The edit was not answered.");
             Assert.True(await Browser.EvaluateAsync<bool>("!window.__edited.error && window.__edited.objectId > 0"),
@@ -296,195 +296,6 @@ public sealed class SceneLayerSourceTests : ConsoleTest
             await AdminAsync(HttpMethod.Delete, $"/content/documents/{id}");
         }
     }
-    /// <summary>
-    /// ADR-280: a 3D object layer is created from the scene with its scene layer; the Maps SDK places a model in it through
-    /// the scene layer, the server keeps it and says it changed, Rebuild puts it in the scene layer, and deleting it takes
-    /// it out again.
-    /// </summary>
-    [Fact]
-    public async Task A_3d_object_layer_takes_a_model_from_the_scene_and_its_scene_layer_is_rebuilt_with_it()
-    {
-        (string token, string cookie) = await SignInAsync();
-        string? meshId = null, sceneId = null;
-        try
-        {
-            await DrawInSoftwareAsync();
-            await OpenAsync("/studio/scene.html", token, cookie);
-            await WaitForAsync("typeof scState !== 'undefined' && scState.opened === true", "The scene viewer did not open.");
-            await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/content/meshes', '/applyEdits', '/uploadAssets', '/rebuild'], true)");
-            await Browser.EvaluateAsync<bool>("(document.getElementById('createLayer').open = true, document.getElementById('createName').value = 'zz_models',"
-                + " document.getElementById('createKind').value = 'mesh', true)");
-            await ClickAsync("#createGo");
-            await WaitForAsync("scLeaves().length === 1 && scLeaves()[0].loadStatus === 'loaded' && !!scLeaves()[0].scSource?.mesh",
-                "Creating a 3D object layer did not add its scene layer: " + await Browser.EvaluateAsync<string>("document.getElementById('addSaid').textContent"));
-            meshId = await Browser.EvaluateAsync<string>("scLeaves()[0].scSource.mesh");
-            sceneId = await Browser.EvaluateAsync<string>("scLeaves()[0].scSource.id");
-
-            (int status, string layer) = await AdminAsync(HttpMethod.Get, $"/rest/services/meshes/{meshId}/FeatureServer/0?f=json");
-            Assert.Equal(200, status);
-            Assert.Equal("esriGeometryMultiPatch", JsonDocument.Parse(layer).RootElement.GetProperty("geometryType").GetString());
-
-            // The SDK finds the 3D object layer from the scene layer's item, as a mesh layer it can edit.
-            await WaitForAsync("!!scLeaves()[0].associatedLayer && scLeaves()[0].associatedLayer.loaded && scLeaves()[0].associatedLayer.geometryType === 'mesh'",
-                "The Maps SDK did not find the 3D object layer behind the scene layer.");
-            await WaitForAsync("scState.tool === 'edit'", "Edit was not opened on the new layer.");
-            Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.layerInfos.some(i => i.enabled && i.layer === scLeaves()[0])"),
-                "The editor was not offered the 3D object layer's scene layer.");
-            // ADR-280 condition 5: the Editor's Create list offers the layer, from its template, for a person to place a model.
-            await WaitForAsync("/Create features[\\s\\S]*zz_models/.test(document.getElementById('toolPanel').innerText)",
-                "The Editor offered nothing to create in the 3D object layer.");
-
-            // A 10 by 20 by 10 m box placed through the scene layer, as the SDK's editor places a model.
-            await Browser.EvaluateAsync<bool>("(scRequire(['esri/geometry/Mesh', 'esri/geometry/Point', 'esri/Graphic']).then(([Mesh, Point, Graphic]) => {"
-                + " const mesh = Mesh.createBox(new Point({ longitude: 29.01, latitude: 41.01, z: 0 }), { size: { width: 10, height: 20, depth: 10 } });"
-                + " return scLeaves()[0].applyEdits({ addFeatures: [new Graphic({ geometry: mesh, attributes: { name: 'zz box' } })] }); })"
-                + ".then(r => window.__placed = r.addFeatureResults[0], e => window.__placed = { error: e.message }), true)");
-            await WaitForAsync("!!window.__placed", "Placing the model was not answered.");
-            Assert.True(await Browser.EvaluateAsync<bool>("!window.__placed.error && window.__placed.objectId > 0"),
-                "The model was refused: " + await Browser.EvaluateAsync<string>("JSON.stringify(window.__placed)"));
-
-            (status, string features) = await AdminAsync(HttpMethod.Get, $"/rest/services/meshes/{meshId}/FeatureServer/0/query3D?where=1%3D1&outFields=*&f=json");
-            Assert.Equal(200, status);
-            JsonElement feature = JsonDocument.Parse(features).RootElement.GetProperty("features")[0];
-            Assert.Equal("zz box", feature.GetProperty("attributes").GetProperty("name").GetString());
-            Assert.Equal(29.01, feature.GetProperty("attributes").GetProperty("ESRI3DO_OX").GetDouble(), 6);
-            Assert.Equal(1, feature.GetProperty("assetMaps").GetArrayLength());
-            Assert.Equal(20, feature.GetProperty("geometry").GetProperty("zmax").GetDouble() - feature.GetProperty("geometry").GetProperty("zmin").GetDouble(), 1);
-
-            string gens = Uri.EscapeDataString("[{\"id\":0,\"serverGen\":1}]");
-            (status, string changes) = await AdminAsync(HttpMethod.Get,
-                $"/rest/services/meshes/{meshId}/FeatureServer/extractChanges?layers=%5B0%5D&layerServerGens={gens}&returnIdsOnly=true&f=json");
-            Assert.Equal(200, status);
-            Assert.Equal(1, JsonDocument.Parse(changes).RootElement.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").GetArrayLength());
-
-            // Rebuild: the scene layer holds the box.
-            (status, string rebuilt) = await AdminAsync(HttpMethod.Post, $"/content/scenes/{sceneId}/rebuild");
-            Assert.True(status == 200, rebuilt);
-            Assert.Equal(1, JsonDocument.Parse(rebuilt).RootElement.GetProperty("features").GetInt32());
-            (status, string page) = await AdminAsync(HttpMethod.Get, $"/rest/services/hosted/{sceneId}/SceneServer/layers/0/nodepages/0?f=json");
-            Assert.Equal(200, status);
-            Assert.True(JsonDocument.Parse(page).RootElement.GetProperty("nodes").GetArrayLength() >= 2, "The rebuilt scene layer has no node holding the model.");
-
-            // Deleted through the scene layer, by its GlobalID, and gone from the store.
-            await Browser.EvaluateAsync<bool>("(scLeaves()[0].applyEdits({ deleteFeatures: [{ objectId: window.__placed.objectId, globalId: window.__placed.globalId }] })"
-                + ".then(r => window.__gone = r.deleteFeatureResults[0], e => window.__gone = { error: e.message }), true)");
-            await WaitForAsync("!!window.__gone", "Deleting the model was not answered.");
-            Assert.True(await Browser.EvaluateAsync<bool>("!window.__gone.error"), await Browser.EvaluateAsync<string>("JSON.stringify(window.__gone)"));
-            (status, string count) = await AdminAsync(HttpMethod.Get, $"/rest/services/meshes/{meshId}/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json");
-            Assert.Equal(0, JsonDocument.Parse(count).RootElement.GetProperty("count").GetInt32());
-            NothingWentWrong(await PageErrorsAsync());
-
-            // Its item in Studio: a page like any item's, naming what it is.
-            await OpenAsync($"/studio/#/item/{meshId}", token, cookie);
-            await WaitForAsync("/zz_models/.test(document.body.innerText)", "Studio did not open the 3D object layer's item.");
-            NothingWentWrong(await PageErrorsAsync());
-        }
-        finally
-        {
-            if (sceneId is not null) await AdminAsync(HttpMethod.Delete, $"/content/documents/{sceneId}");
-            if (meshId is not null) await AdminAsync(HttpMethod.Delete, $"/content/documents/{meshId}");
-        }
-    }
-    /// <summary>
-    /// ADR-280 condition 1's rest and ADR-276 condition 1: a model placed in a 3D object layer through its scene layer is
-    /// drawn by the Maps SDK before any rebuild, over a cache that does not hold it; moved, it is drawn where it was moved
-    /// to and not where it was; and Rebuild puts it in the scene layer at its new place.
-    /// </summary>
-    /// <remarks>
-    /// <b>Drawn</b> is the SDK's own hit test at the model's place on the screen: it answers a feature of the scene layer
-    /// only where one is drawn there. The scene layer is empty when it is made, so a hit before Rebuild is the edit drawn
-    /// over the cache.
-    /// </remarks>
-    [Fact]
-    public async Task A_model_is_drawn_before_a_rebuild_and_moved_into_its_scene_layer()
-    {
-        (string token, string cookie) = await SignInAsync();
-        string? meshId = null, sceneId = null;
-        try
-        {
-            await DrawInSoftwareAsync();
-            await OpenAsync("/studio/scene.html", token, cookie);
-            await WaitForAsync("typeof scState !== 'undefined' && scState.opened === true", "The scene viewer did not open.");
-            await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/content/meshes', '/applyEdits', '/uploadAssets', '/rebuild'], true)");
-            await Browser.EvaluateAsync<bool>("(document.getElementById('createLayer').open = true, document.getElementById('createName').value = 'zz_drawn',"
-                + " document.getElementById('createKind').value = 'mesh', true)");
-            await ClickAsync("#createGo");
-            await WaitForAsync("scLeaves().length === 1 && scLeaves()[0].loadStatus === 'loaded' && !!scLeaves()[0].scSource?.mesh",
-                "Creating a 3D object layer did not add its scene layer: " + await Browser.EvaluateAsync<string>("document.getElementById('addSaid').textContent"));
-            meshId = await Browser.EvaluateAsync<string>("scLeaves()[0].scSource.mesh");
-            sceneId = await Browser.EvaluateAsync<string>("scLeaves()[0].scSource.id");
-            await WaitForAsync("!!scLeaves()[0].associatedLayer && scLeaves()[0].associatedLayer.loaded", "The SDK did not find the 3D object layer.");
-
-            // Close above the place, looking down at an angle, with nothing in the way.
-            await Browser.EvaluateAsync<bool>("scState.view.goTo({ center: [29.0105, 41.01], zoom: 19, tilt: 30 }, { animate: false }).then(() => true)");
-
-            // Whether the scene layer draws a feature at a longitude and latitude, 10 m up: the SDK's own hit test, asked
-            // until it says so or twenty seconds pass (the view draws asynchronously).
-            const string DrawnAt = "(async (lon, lat, want) => { const [Point] = await scRequire(['esri/geometry/Point']); const layer = scLeaves()[0];"
-                + " for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 200)); if (scState.view.updating) continue;"
-                + " const at = scState.view.toScreen(new Point({ longitude: lon, latitude: lat, z: 10 })); if (!at) continue;"
-                + " const hit = await scState.view.hitTest(at); const drawn = hit.results.some(r => r.graphic && r.graphic.layer === layer);"
-                + " if (drawn === want) return drawn; } return !want; })";
-
-            Assert.False(await Browser.EvaluateAsync<bool>($"{DrawnAt}(29.01, 41.01, false)"), "The empty scene layer drew something at the model's place.");
-
-            // A 10 by 20 by 10 m box placed through the scene layer, as the SDK's editor places a model.
-            await Browser.EvaluateAsync<bool>("(scRequire(['esri/geometry/Mesh', 'esri/geometry/Point', 'esri/Graphic']).then(([Mesh, Point, Graphic]) => {"
-                + " const mesh = Mesh.createBox(new Point({ longitude: 29.01, latitude: 41.01, z: 0 }), { size: { width: 10, height: 20, depth: 10 } });"
-                + " return scLeaves()[0].applyEdits({ addFeatures: [new Graphic({ geometry: mesh, attributes: { name: 'zz drawn' } })] }); })"
-                + ".then(r => window.__placed = r.addFeatureResults[0], e => window.__placed = { error: e.message }), true)");
-            await WaitForAsync("!!window.__placed", "Placing the model was not answered.");
-            Assert.True(await Browser.EvaluateAsync<bool>("!window.__placed.error && window.__placed.objectId > 0"),
-                "The model was refused: " + await Browser.EvaluateAsync<string>("JSON.stringify(window.__placed)"));
-
-            // Drawn at once, from the edit, though the scene layer's cache holds nothing.
-            Assert.True(await Browser.EvaluateAsync<bool>($"{DrawnAt}(29.01, 41.01, true)"),
-                "The placed model was not drawn over the cache before a rebuild.");
-
-            // Moved about 85 m east, as the editor moves a model: the same feature, its geometry placed anew.
-            await Browser.EvaluateAsync<bool>("(scRequire(['esri/geometry/Mesh', 'esri/geometry/Point', 'esri/Graphic']).then(([Mesh, Point, Graphic]) => {"
-                + " const mesh = Mesh.createBox(new Point({ longitude: 29.011, latitude: 41.01, z: 0 }), { size: { width: 10, height: 20, depth: 10 } });"
-                + " return scLeaves()[0].applyEdits({ updateFeatures: [new Graphic({ geometry: mesh, attributes: { objectid: window.__placed.objectId, globalid: window.__placed.globalId, name: 'zz moved' } })] }); })"
-                + ".then(r => window.__moved = r.updateFeatureResults[0], e => window.__moved = { error: e.message }), true)");
-            await WaitForAsync("!!window.__moved", "Moving the model was not answered.");
-            Assert.True(await Browser.EvaluateAsync<bool>("!window.__moved.error"), "The move was refused: " + await Browser.EvaluateAsync<string>("JSON.stringify(window.__moved)"));
-
-            (int status, string features) = await AdminAsync(HttpMethod.Get, $"/rest/services/meshes/{meshId}/FeatureServer/0/query3D?where=1%3D1&outFields=*&f=json");
-            Assert.Equal(200, status);
-            JsonElement feature = JsonDocument.Parse(features).RootElement.GetProperty("features")[0];
-            Assert.Equal("zz moved", feature.GetProperty("attributes").GetProperty("name").GetString());
-            JsonElement box = feature.GetProperty("geometry");
-            double middle = (box.GetProperty("xmin").GetDouble() + box.GetProperty("xmax").GetDouble()) / 2;
-            Assert.True(Math.Abs(middle - 29.011) < 0.0002, $"The moved model's extent is centred at {middle}, not near 29.011: {box.GetRawText()}");
-
-            // The move brought a new asset map and no delete of the old: the feature keeps one, the new.
-            Assert.Equal(1, feature.GetProperty("assetMaps").GetArrayLength());
-
-            // Measured 2026-11-20 on SDK 5.2: a moved model is not drawn where it was. Nor is it drawn where it went until
-            // the scene layer is rebuilt (twenty seconds of hit tests found nothing there, and the SDK asked the server for
-            // nothing after the update), so that half is recorded in ADR-280 rather than asserted.
-            Assert.False(await Browser.EvaluateAsync<bool>($"{DrawnAt}(29.01, 41.01, false)"), "The moved model was still drawn where it had been.");
-
-            // Rebuild: the scene layer holds the model at its new place.
-            (status, string rebuilt) = await AdminAsync(HttpMethod.Post, $"/content/scenes/{sceneId}/rebuild");
-            Assert.True(status == 200, rebuilt);
-            Assert.Equal(1, JsonDocument.Parse(rebuilt).RootElement.GetProperty("features").GetInt32());
-            (status, string page) = await AdminAsync(HttpMethod.Get, $"/rest/services/hosted/{sceneId}/SceneServer/layers/0/nodepages/0?f=json");
-            Assert.Equal(200, status);
-            double[] centres = [.. JsonDocument.Parse(page).RootElement.GetProperty("nodes").EnumerateArray()
-                .Select(n => n.GetProperty("obb").GetProperty("center")[0].GetDouble())];
-            Assert.True(centres.Length >= 2 && centres.All(x => Math.Abs(x - 29.011) < 0.0002),
-                $"The rebuilt scene layer's nodes are not centred at the moved model: {string.Join(", ", centres)}");
-
-            NothingWentWrong(await PageErrorsAsync());
-        }
-        finally
-        {
-            if (sceneId is not null) await AdminAsync(HttpMethod.Delete, $"/content/documents/{sceneId}");
-            if (meshId is not null) await AdminAsync(HttpMethod.Delete, $"/content/documents/{meshId}");
-        }
-    }
-
     /// <summary>
     /// ADR-282 and ADR-283: a 3D object layer converts a model it is given as OBJ, COLLADA, FBX, IFC or USD to glb, keeps it under the hash of what was uploaded,
     /// and places it by an asset map naming that hash; a file the converter cannot read is refused with its reason.
@@ -688,118 +499,6 @@ public sealed class SceneLayerSourceTests : ConsoleTest
         writer.Write(0x004E4942u);
         writer.Write(bin);
         return glb.ToArray();
-    }
-
-    /// <summary>
-    /// ADR-280 condition 5: a person places a model with the Maps SDK's Editor — its file chosen in the browser's dialog
-    /// (here, the product's own tree from the gallery), a click where it stands, and Create — and the 3D object layer
-    /// keeps it with its asset map, through the upload items, the asset table and applyEdits the Editor was measured using.
-    /// </summary>
-    [Fact]
-    public async Task A_person_places_a_model_with_the_editor_and_the_layer_keeps_it()
-    {
-        (string token, string cookie) = await SignInAsync();
-        string? meshId = null, sceneId = null;
-        try
-        {
-            await DrawInSoftwareAsync();
-            await OpenAsync("/studio/scene.html", token, cookie);
-            await WaitForAsync("typeof scState !== 'undefined' && scState.opened === true", "The scene viewer did not open.");
-            await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/content/meshes', '/uploads', '/uploadAssets', '/applyEdits'], true)");
-            await Browser.EvaluateAsync<bool>("(document.getElementById('createLayer').open = true, document.getElementById('createName').value = 'zz_placed',"
-                + " document.getElementById('createKind').value = 'mesh', true)");
-            await ClickAsync("#createGo");
-            await WaitForAsync("scLeaves().length === 1 && !!scLeaves()[0].scSource?.mesh && scState.tool === 'edit'", "The 3D object layer was not made with Edit open.");
-            meshId = await Browser.EvaluateAsync<string>("scLeaves()[0].scSource.mesh");
-            sceneId = await Browser.EvaluateAsync<string>("scLeaves()[0].scSource.id");
-            await WaitForAsync("/Create features[\\s\\S]*zz_placed/.test(document.getElementById('toolPanel').innerText)", "The Editor offered nothing to create.");
-
-            // The browser's file dialog, answered with the gallery's tree as the file the person chose.
-            await Browser.EvaluateAsync<bool>("(HTMLInputElement.prototype.__click = HTMLInputElement.prototype.click, HTMLInputElement.prototype.click = function () {"
-                + " if (this.type !== 'file') return this.__click(); const input = this;"
-                + " fetch('/studio/symbols/tree.glb').then(r => r.blob()).then(b => { const dt = new DataTransfer(); dt.items.add(new File([b], 'tree.glb', { type: 'model/gltf-binary' }));"
-                + " input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); }); }, true)");
-            await MouseClickAsync(await DeepRectAsync("c => c.tagName.toLowerCase() === 'calcite-icon' && c.getAttribute('icon') === 'upload-to'"));
-            await WaitForAsync("/Click in the scene to place the model/.test(document.getElementById('toolPanel').innerText)",
-                "The Editor did not take the model: " + await Browser.EvaluateAsync<string>("document.getElementById('toolPanel').innerText.slice(0, 200)"));
-
-            // The model is made ready to show under the pointer before the view moves (measured: moved at once, the Editor
-            // asked to zoom in and took no click).
-            await Task.Delay(8000);
-            // Close to where it will stand, and a click there.
-            // Close enough that a 6 m tree is many pixels across: further out the Editor asks to zoom in and takes no click
-            // (CI run 42297749160, at zoom 18 in its smaller window).
-            await Browser.EvaluateAsync<bool>("(scState.view.goTo({ center: [29.01, 41.01], zoom: 21, tilt: 45 }, { animate: false }), true)");
-            await WaitForAsync("/Click in the scene to place the model/.test(document.getElementById('toolPanel').innerText)",
-                "Close to the place, the Editor did not ask for the click: " + await Browser.EvaluateAsync<string>("document.getElementById('toolPanel').innerText.slice(0, 200)"));
-            await Task.Delay(2000);
-            string view = await Browser.EvaluateAsync<string>("JSON.stringify(document.getElementById('viewDiv').getBoundingClientRect())") ?? "{}";
-            const string Placed = "/\\bCreate\\b/.test(document.getElementById('toolPanel').innerText) || /Rebuild/.test(document.getElementById('toolPanel').innerText)";
-            // A click the Editor does not take while its preview is still being drawn is clicked again, as a person
-            // would (CI run 42302982644: one click, no form, on the runner's slower software rendering).
-            // Each attempt comes to the point as a pointer does, over a few moves, waits for the view to finish drawing,
-            // hovers longer than the last and lands a little aside of it (CI run 42345957498: three clicks on one point,
-            // each after a single move, and none taken).
-            JsonElement area = JsonDocument.Parse(view).RootElement;
-            double cx = area.GetProperty("x").GetDouble() + (area.GetProperty("width").GetDouble() / 2);
-            double cy = area.GetProperty("y").GetDouble() + (area.GetProperty("height").GetDouble() / 2);
-            for (int attempt = 0; attempt < 5 && !await Browser.EvaluateAsync<bool>(Placed); attempt++)
-            {
-                double x = cx + ((attempt % 2 == 0 ? 1 : -1) * 15 * attempt), y = cy + (10 * attempt);
-                for (int step = 4; step >= 0; step--)
-                {
-                    await Browser.CallAsync("Input.dispatchMouseEvent", new { type = "mouseMoved", x = x - (step * 12), y = y - (step * 8) });
-                    await Task.Delay(150);
-                }
-
-                for (int waited = 0; waited < 20 && await Browser.EvaluateAsync<bool>("!!scState.view.updating"); waited++)
-                {
-                    await Task.Delay(250);
-                }
-
-                await Task.Delay(1500 + (1000 * attempt));
-                await Browser.CallAsync("Input.dispatchMouseEvent", new { type = "mouseMoved", x, y });
-                await Task.Delay(300);
-                await Browser.CallAsync("Input.dispatchMouseEvent", new { type = "mousePressed", x, y, button = "left", clickCount = 1 });
-                await Browser.CallAsync("Input.dispatchMouseEvent", new { type = "mouseReleased", x, y, button = "left", clickCount = 1 });
-                for (int waited = 0; waited < 20 && !await Browser.EvaluateAsync<bool>(Placed); waited++)
-                {
-                    await Task.Delay(500);
-                }
-            }
-
-            Assert.True(await Browser.EvaluateAsync<bool>(Placed),
-                "Placing the model did not lead to its form: " + await Browser.EvaluateAsync<string>("document.getElementById('toolPanel').innerText.slice(0, 200)"));
-            string create = await DeepRectAsync("c => (c.tagName.toLowerCase() === 'calcite-button' || c.tagName.toLowerCase() === 'button') && /^\\s*Create\\s*$/.test(c.textContent || '')");
-            if (create.Length > 0)
-            {
-                await MouseClickAsync(create);
-            }
-
-            int count = 0;
-            for (int waited = 0; waited < 30 && count == 0; waited++)
-            {
-                (_, string answered) = await AdminAsync(HttpMethod.Get, $"/rest/services/meshes/{meshId}/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json");
-                count = JsonDocument.Parse(answered).RootElement.GetProperty("count").GetInt32();
-                if (count == 0)
-                {
-                    await Task.Delay(1000);
-                }
-            }
-
-            Assert.Equal(1, count);
-            (_, string features) = await AdminAsync(HttpMethod.Get, $"/rest/services/meshes/{meshId}/FeatureServer/0/query3D?where=1%3D1&outFields=*&f=json");
-            JsonElement feature = JsonDocument.Parse(features).RootElement.GetProperty("features")[0];
-            Assert.Equal(29.01, feature.GetProperty("attributes").GetProperty("ESRI3DO_OX").GetDouble(), 3);
-            Assert.Equal(41.01, feature.GetProperty("attributes").GetProperty("ESRI3DO_OY").GetDouble(), 3);
-            Assert.Equal(1, feature.GetProperty("assetMaps").GetArrayLength());
-            await WaitForAsync("!!document.querySelector('#toolPanel [data-rebuild]')", "No rebuild was offered after the model was placed.");
-        }
-        finally
-        {
-            if (sceneId is not null) await AdminAsync(HttpMethod.Delete, $"/content/documents/{sceneId}");
-            if (meshId is not null) await AdminAsync(HttpMethod.Delete, $"/content/documents/{meshId}");
-        }
     }
 
     /// <summary>The rectangle of the first element in the tool panel, shadow roots included, that the test picks.</summary>

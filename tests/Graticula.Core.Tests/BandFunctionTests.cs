@@ -148,4 +148,26 @@ public sealed class BandFunctionTests
         Assert.Contains("chain", why, StringComparison.Ordinal);
         Assert.Null(DisplayRule.UnderOf("""{"rasterFunction":"Stretch","rasterFunctionArguments":{}}"""));
     }
+
+    [Fact]
+    public void An_image_lists_only_the_functions_that_run_by_their_name_alone()
+    {
+        // D-656: one band of measurements, a colour image of three, an image of four with near infrared.
+        Assert.Equal(["None", "Hillshade", "Slope", "Aspect", "Statistics", "Arithmetic"], RasterFunction.ReadyFor(1));
+        Assert.Equal(["None", "NDVI", "BandArithmetic", "ExtractBand", "Arithmetic"], RasterFunction.ReadyFor(3));
+        Assert.Equal(["None", "NDVI", "BandArithmetic", "ExtractBand", "Arithmetic"], RasterFunction.ReadyFor(4));
+
+        // Each band function asked for by its name alone runs with the map viewer's first choice, and NDVI is the red
+        // and the near infrared of four bands: (90 - 30) / (90 + 30) on ArcGIS's 0 to 200.
+        RasterFunction ndvi = Rule(RasterFunction.WithDefaults("""{"rasterFunction":"NDVI"}""", 4));
+        Assert.Equal(150, ndvi.Apply(Pixels, 0, 0, Bands).Samples[0], 9);
+        Assert.Equal([3, 2, 1], Rule(RasterFunction.WithDefaults("""{"rasterFunction":"ExtractBand"}""", 4)).BandIds);
+        Assert.True(Rule(RasterFunction.WithDefaults("""{"rasterFunction":"BandArithmetic","rasterFunctionArguments":{}}""", 4)).FitsBands(4, out _));
+
+        // Arguments given are the caller's; a function with none to give is left to be refused as before.
+        const string own = """{"rasterFunction":"NDVI","rasterFunctionArguments":{"VisibleBandID":0,"InfraredBandID":1}}""";
+        Assert.Equal(own, RasterFunction.WithDefaults(own, 4));
+        Assert.False(RasterFunction.TryParseRule(RasterFunction.WithDefaults("""{"rasterFunction":"Clip"}""", 4), out _, out _));
+        Assert.Null(RasterFunction.WithDefaults(null, 4));
+    }
 }

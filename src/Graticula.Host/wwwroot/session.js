@@ -28,7 +28,7 @@
   storage.
 
   <b>Its own file, and the first attempt put it inline in the head instead.</b> The console's
-  Content-Security-Policy is `script-src 'self' https://js.arcgis.com` with no
+  Content-Security-Policy is `script-src 'self'` with no
   `'unsafe-inline'`, so the browser refused it silently on every load — and
   `No_console_page_carries_an_inline_script` refused it too, a test this repository already
   had from D-44, whose failure message says exactly what to do: *move the code to a file

@@ -113,7 +113,7 @@ public sealed class EveryStyleOfAServiceIsCheckedTests
     public void The_console_policy_allows_the_style_origins_to_be_fetched_and_nothing_else()
     {
         string policy = SecurityHeaders.ConsolePolicyFor(
-            "https://js.arcgis.com", ["https://tiles.example.com", "https://*.cdn.example.net"]);
+            ["https://tiles.example.com", "https://*.cdn.example.net"]);
 
         string Directive(string name) =>
             policy.Split(';').Select(d => d.Trim()).Single(d => d.StartsWith(name + " ", StringComparison.Ordinal));
@@ -133,6 +133,6 @@ public sealed class EveryStyleOfAServiceIsCheckedTests
     [Fact]
     public void With_no_style_origins_the_console_policy_is_what_it_was() =>
         Assert.Equal(
-            SecurityHeaders.ConsolePolicyFor("https://js.arcgis.com"),
-            SecurityHeaders.ConsolePolicyFor("https://js.arcgis.com", []));
+            SecurityHeaders.ConsolePolicyFor(),
+            SecurityHeaders.ConsolePolicyFor([]));
 }

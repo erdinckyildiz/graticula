@@ -14,7 +14,8 @@ namespace Graticula.Host;
 /// whose service is shared with the organisation, asks for the service <i>without</i> a token first and attaches one
 /// only when the answer challenges it — a 499 or 498. This server answered 404, its deliberate <i>not visible to
 /// you</i>, which challenges nothing, so the SDK stopped there and the layer looked deleted. Measured with
-/// <c>tools/sdk-probe/organisation.html</c> (SDK 4.30, headless Chrome): with the 404 rewritten to a 499 in the
+/// <c>tools/sdk-probe/organisation.html</c> (SDK 4.30, headless Chrome; removed by ADR-366, kept on branch
+/// <c>graticula-with-arcgis</c>): with the 404 rewritten to a 499 in the
 /// browser, and nothing else changed, the SDK asked again with the token it already held, loaded the layer and
 /// counted its eight features.
 /// </para>

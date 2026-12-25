@@ -2362,7 +2362,7 @@ read in §4, and grows as each widget is built.
     Text widgets is run too outside a List, for the first record of its view, as step 74's fields are. Each row's text
     takes its direction from its own words, so an English row stays in order on an Arabic page. **INFERRED
     (nnnnnnn):** an expression asking for statistics inside a List row shows its name, as a Text widget shows one
-    with no value; a List's template widgets that are not Text (images, buttons) are not drawn in its rows. Check
+    with no value; ~~a List's template widgets that are not Text (images, buttons) are not drawn in its rows~~ *(undone by step 104, by the owner's instruction of 2026-12-25)*. Check
     `exb_list79_check.py`, en, tr and ar.
 
     **Will not be done, and why (2026-12-24).** What is left of Experience Builder after step 79 falls in three parts:
@@ -2946,6 +2946,176 @@ read in §4, and grows as each widget is built.
     id* (A13): where the experience's data source names no title, the web map's own is read. *A widget added to a
     full page was put over the last one placed* (A14): it goes where it covers least, and the author is told the page
     had no free place. Measured in en, tr and ar (`r91_builder_check.py`).
+
+    **Step 104, built 2026-12-25 — a List's pictures and buttons.** By the owner's instruction that night (*"Hepsini
+    sırayla yap, eksik konu kalmasın"*), given in answer to a list of what was left that named this first, the half of
+    INFERRED (nnnnnnn) that left a List's template widgets other than Text undrawn is undone; its other half, a
+    statistics expression in a row showing its name, stands. Counted in the survey's 2,672 Lists
+    (`list_survey.py`): their templates hold 5,537 Text, 2,412 Image and 1,298 Button widgets and nothing else, and
+    1,236 of the Images and 390 of the Buttons read the row's record. A template that holds an Image or a Button is now
+    drawn as its card places it: the card's widgets in bands top to bottom, those whose boxes overlap in height side
+    by side, each with its share of the card's width (`cardConfigs.DEFAULT.cardSize.LARGE`) and the gap before it;
+    a picture keeps its height and keeps its room when a record has none, so the row's other widgets stand where the
+    card puts them. **INFERRED (jjjjjjjj):** a card sized in percent of the List (some 300 of the survey's) is read
+    as 360 by 120 pixels, the List's own default card, since its pixel width is the page's and not the item's.
+    - *Image:* `BYDYNAMICURL` reads the record. An address from an expression (`srcExpression`, with
+      `dynamicUrlType` null, 1,166, or `EXPRESSION`, 45) is drawn where it is this server's; another site's is a link
+      to it, *Picture on another site* with its host on a line of its own, because the page's policy loads no other
+      site's picture (§5.4's Image, the same rule). `ATTACHMENT` (358) is the record's first attached picture, the
+      rows' attachments asked for in one `queryAttachments` and each read with the page's token. `SYMBOL` (514) is
+      the symbol the record is drawn with, at `symbolScale`, named by its class's label where it has one.
+      **INFERRED (kkkkkkkk):** the symbol is the layer's own renderer's, not a web map's override of it, as the
+      dashboard runtime's other symbols are. Any other is the picture chosen in the builder, the item's resource.
+      Its alt text and tooltip are its expressions.
+    - *Button:* its text and tooltip from their expressions; a web address from the record where an expression gives
+      it (360 web addresses, 357 with an expression), a page or a view of the experience, or a window it opens
+      (`DIALOG`, 286), which opens from the row as from a page's own button and gives the focus back to it. A link
+      the record leaves empty draws nothing; a button its author gave no link is drawn dimmed. Its colours, edge,
+      corners and text are the author's (`styleConfig.customStyle.regular`), the text colour held to 4.5:1. `BLOCK`
+      (3) is drawn without a link.
+    - A press on a row's link or button does not choose the row. Check `exb_list104_check.py`, en, tr and ar, 26
+      checks.
+
+    **ux round 92, 2026-12-25 — step 104, one reviewer: rework, six major, seven minor; all fixed the same night.**
+    - *Major, fixed:* a card with links and buttons was still a listbox of options, which may hold nothing a reader
+      presses (axe *nested-interactive* on every row, and each row named by all its words twice) — such a List is
+      now a plain list, each row chosen by a button of its own named by the card's words, lying under the whole card
+      so that a press anywhere chooses it, its links and buttons above it, the arrow keys moving between rows as a
+      table's do; the focus ring of another site's link was cut off by the picture's box; that link's words were cut
+      off too, its host first — the box now grows with them and the host breaks only at its dots; a button whose
+      record gave it no address looked live and chose the row — it is not drawn; nothing marked where one record ends
+      — a line between rows and more room inside a card; a chosen row could not be seen in forced colours — an
+      outline now.
+    - *Minor, fixed:* a picture named by the row's own word is not named again, and an attachment's file name is no
+      name; a link that opens a new tab says so; the symbol is no longer cut at a phone's width, and is named by its
+      class; a filled button no longer shows the default blue rim; the author's text colour is checked; the chosen
+      row's mark is on the start side in Arabic.
+
+    **ux round 93, 2026-12-25 — step 104 again, one reviewer: rework, two major, seven minor; all fixed the same
+    night.**
+    - *Major, fixed:* choosing a row by Enter dropped the focus to the page, because the row's key was on the card
+      rather than on the button that chooses it — the key is the button's now; the symbol was drawn two pixels wide —
+      it is a square of its own size.
+    - *Minor, fixed:* a layer drawn by one symbol named it by the layer's name, which says nothing — such a symbol has
+      no name; another site's host broke the wrong way round in Arabic — it is set left to right inside the sentence;
+      the line breaks offered inside the host changed the link's spoken name — the link has its name written out; the
+      card's words were said twice, by the button that chooses the row and by the text — text that holds no control
+      is hidden from a screen reader where the row has its button; a row with no words was named *(blank)* in English
+      — it is named by the layer's display field, and failing that by the translated *(no name)*; the off-site link's
+      ring sat on its underline — it stands two pixels off. The seventh needed no change.
+
+    **ux round 94, 2026-12-25 — step 104, third look: accept.** Every fix of round 93 measured in English, Turkish and
+    Arabic, in forced colours and at 390 and 360 pixels; axe-core reports nothing on the List. Its one minor, the
+    fallback name *(blank)* in no locale, is fixed: it is the existing *(no name)*.
+
+    **Step 105, built 2026-12-25 — an empty place is moved, resized and removed as a widget is (condition 4).** A
+    placeholder on a fixed page had only its settings' fields, so the builder's condition — every widget of §5.4
+    added, moved, resized and removed by pointer and by keyboard — failed on it alone of the 57 tiles. Chosen, it now
+    has the eight handles, drags by its face and its handles, and takes the widgets' keys on its shield: the arrows
+    move it, Shift five times as far, Ctrl and the arrows resize it, Delete removes it through *Remove this place*;
+    each says what it did, and the focus stays on the place or, after Delete, goes where a removed widget's goes. Its
+    shield is described by the same sentence on moving as a widget's. A widget or place touching the page's left,
+    right or bottom edge draws the handles on that side inside itself, where outside they made the canvas scroll
+    sideways by a few pixels (the Date Filter round's minor, below). `c4_builder_all.py` adds, moves, resizes and
+    removes each Insert tile by pointer and by keyboard, measured on the widget's own cell: 57 of 57 in English and
+    Turkish. In Arabic the first run failed the pointer move of 43 tiles, and the fault was the script's: it grabbed
+    a widget 30 pixels in from its top-left corner, which in a right-to-left page is where the toolbar sits when the
+    widget is at the page's top; it now grabs the middle.
+
+    **The old rounds' minors, measured again on 2026-12-25 and closed.** Each review above that ended with *Left:*
+    was read again against the code of this night; what had been fixed since is said, and the rest was built.
+    - *Timeline (step 3's second round):* a time the page's other filters leave nothing in said nothing, and the map
+      drew empty — the Timeline counts what its map drew at that time and says *Nothing here has this time*, adding
+      *with the page's other filters* where other conditions are on its layers. The map asked for every time first and
+      then again with the Timeline's: a Timeline drawn with its map now holds the map's first query, eight seconds at
+      most, and hands over its time before it, so the map asks once. The Timeline's own settings had no start, end or
+      number of steps: *Starts at* and *Ends at* (the layers' first or last time, today, or a date), a sentence and
+      `aria-invalid` when the end is not after the start, and *Steps*: a step length, or a number of equal steps
+      (`dividedCount`). `minors_check.py`, en, tr and ar.
+    - *Date Filter's round:* the builder's toolbar over a widget at the page's top edge was fixed on 2026-12-21, when
+      the toolbar went inside such a widget's top corner; the handles at the page's edge are step 105's.
+    - *Measurement (§5.25) and Elevation profile:* area units were Latin in Arabic — square metres and kilometres take
+      the language's own narrow symbol squared (`2.50 كم²`, `250 م²`); Intl names no square unit, so the length's
+      narrow symbol is used inside the short form's own order where it is four letters or fewer, and the symbol
+      otherwise. The Latin *m* was fixed by B11 (round 91).
+    - *Add Data:* the 34 px targets were raised to 44 px on a coarse pointer and at a phone's width in a later round;
+      measured again, nothing left.
+    - *Directions:* the route's colours were fixed in the code, out of the theme's reach on the map's canvas — the
+      route, its halo, the step and the stop markers are read from the page's `--primary` as each is drawn, the stop's
+      number in the readable ink on it, and are the system's Highlight, Canvas, Mark and HighlightText in forced
+      colours; Near Me's route and legs take the same. **INFERRED (mmmmmmmm), not changed:** the widget's own scroll
+      box inside a scrolling column is kept. The column scrolls because its widgets are taller than it is; a widget
+      the author gave a fixed height scrolls inside that height, as in ArcGIS, and one sized *auto* has no box of its
+      own. Taking the box away would let a fixed-height widget run over the next one.
+    - *Edit:* the builder's canvas showed the widget empty until its map was drawn — it says *Waiting for the map…*
+      until then. A point placed in a shape with no size was dropped with the shape — the shape is refused and its
+      points kept, the drawing carrying on from them, and the same in Draw, Near Me and the Elevation profile.
+    - *Elevation profile:* the bar over a phone's map covered the attribution while drawing — the attribution and the
+      scale are lifted above it; a stretch off the surface was a gap that read as a cliff — it is a hatched band from
+      the last sample on the surface to the next; the touch wording was chosen by the window's width — by the pointer
+      now (44 px targets were already given to both); the builder's warning of no surface was colour alone — it has a
+      mark and a link to the server's services, where a surface is marked.
+    - *Controller (round 26):* the panel's body at 47 pixels was fixed in round 26 itself, measured after the change.
+    - *Not taken from ArcGIS, unchanged:* its lock and duplicate buttons. They were a decision of the canvas round
+      (*Not taken*), not a minor left over, and are put to the owner with the other deliberate exclusions. The survey has `setting.lockLayout` true on 8,738 layout items and
+      `forBuilderAttributes.lockLayout` true in 229 of 3,127 experiences, so the lock is read by Portal's builder and
+      is kept untouched by this one.
+    - *Found on the way:* step 103's outputs named the widget by a variable the Elevation profile, Directions and My
+      Location tools do not have, so a finished profile, a found route and a recorded track each stopped with an error
+      — on dev only, as step 103 is in no release. They are named by the widget's id passed in.
+    - *Image services (D-656):* an image service listed every raster function the server has, and Hillshade, Slope,
+      Aspect, Statistics and Arithmetic were the only ones that drew by name alone. It now lists, for its own band
+      count, the functions that run as listed, as ArcGIS Server lists the templates saved with a service: a band
+      function asked for by its name alone is given the arguments the map viewer first chooses (**INFERRED
+      (llllllll)**: NDVI of bands 3 and 4 and a false-colour 4-3-2 on four bands or more, the first two and three on
+      fewer, ADR-151 and ADR-158), and Clip, Remap and Mask, which have none to give, are not listed. Asked for with
+      arguments, every function still runs. On the fixture's two single-band services the list is six, and each draws
+      by its name; `BandFunctionTests` holds the one, three and four band lists.
+
+    **ux round 95, 2026-12-25 — step 105 and the old rounds' minors: rework.** Two Critical. In forced colours the
+    Directions and Near Me markers were not drawn: the canvas was given the name *Highlight*, which OpenLayers cannot
+    read — a system colour is now resolved to its value by a probe, again when forced colours change. In Arabic the
+    handles resized the wrong way: they were placed by logical sides while the box is stored by physical ones — they are
+    placed by left and right, and the edge classes too. Majors fixed: the Timeline's empty sentence said *nothing here*
+    beside layers it does not filter — it names the timed layer, or says *none of the timed layers*, and the slider's
+    spoken value says it too; the start and end lists were cut off — each stands over its date; *Today* was never
+    compared with the other end — it is; after a shape with no size was refused the focus jumped to the place
+    button — Edit and Elevation keep it on the map; the wide touch wording named a bar not drawn at that width — it
+    names this widget's buttons; an empty place's hint said Enter opens its settings — it has its own, which says
+    where they are. Minors, all fixed in this round: Escape on a chosen place lets it go and stays on it; a move the
+    page's edge stops says *It is already at the page's edge* rather than repeating the last place, for places and
+    widgets; removing the last place lands on Insert's *Empty place*, not the title; the empty-page note is not shown
+    beside a place; the Timeline warning has its mark; a count of 0 is 1, only an empty box is 10; an empty date box
+    says which time is used; *Begins at* pairs with *Ends at* in Turkish; with no surface the Elevation ground list
+    says *No elevation surface yet* and does not open, and a search that fails says the surfaces could not be listed,
+    not that there are none; the hatched band is darker and named *No elevation data* where it is wide enough, and the
+    chart's inks are the theme's, or the system's in forced colours; the *more below* shade is not drawn in forced
+    colours, where it read as a line; Near Me counted one point short; an area of fewer than three points says so.
+    A side handle's hit area reached into a 32-pixel widget and took the drag meant for its middle — side handles
+    reach outward only. Measured: `c4_builder_all.py` 57 of 57 in English, Turkish and Arabic; `minors_check.py`
+    and `p95_check.py` pass in all three.
+
+    **ux round 96, 2026-12-25 — round 95's fixes, second look: rework.** Twenty-one of the twenty-two verified in
+    English, Turkish and Arabic, with forced colours and 390 pixels. The Major: the Elevation chart read its inks from
+    custom properties no stylesheet defined, so in the dark theme its ticks stood at 2.34:1 and the hole's label in a
+    white halo — the properties are now set for both themes (7.31:1 in the dark one), the position line takes the
+    same ink, and the chart is drawn again when the page's theme class changes, since an SVG attribute does not follow
+    a stylesheet. Minors, all fixed in this round: Near Me told an area of two points it had no size — it says what an
+    area lacks, as Edit and Elevation do; a double-click on an area of two places was refused by OpenLayers without a
+    word and counted a point twice — the count is of distinct places, and the refusal is said, in Near Me, Edit and,
+    because it carries the same counter, Draw; Edit on a touch screen still said click and the arrow keys — it says
+    tap and names this widget's buttons; two Turkish wordings for kept points became one; in Arabic the Near Me count
+    lost its space to the line's direction — it stands apart by a margin.
+
+    **ux round 97, 2026-12-25 — round 96's fixes: accept.** The dark chart measured 7.31:1 for its ticks, label and
+    position line after the theme class alone changed; the three-points sentence the same in Near Me, Edit and Draw in
+    the three languages; no regression of round 96's items. Its one minor, fixed: in forced colours the profile's key
+    stayed in the author's colour beside a line drawn in Highlight — the key is Highlight too. With it, two findings
+    of the 3D scene's review on the branch that replaces the map library, in this page's own stylesheet: on a phone a
+    page no taller than the screen, one map or scene, ended with the Edit link below the fold, where a drag panned the
+    map instead of scrolling — the page measures whether it fits the screen, and there the link floats and its
+    landmark takes no room, while a page that scrolls still ends with it (round 88); in Arabic the link covered the
+    end of the map's credit line — it stands 42 pixels up, and the status line above it.
 
     **Step 87, built 2026-12-24 — Portal's other address parameters.** Read from Esri's page on them. A map's
     `viewpoint` (its rotation, scale and target, a point or an extent; its own center, scale and rotation override
@@ -3850,6 +4020,12 @@ is held at runtime on the server, and no migration.
    covering the map's attribution while drawing, a hatched band for the uncovered stretch, choosing the touch wording
    and 44 px targets by the pointer rather than the width (the rule every widget here shares), and an icon and a link
    in the builder's warning.)*
+   **DISCHARGED 2026-12-25.** Every tile Insert offers — 57, the empty place among them — is added, moved, resized
+   and removed by pointer (a click, a drag of its face, a drag of its corner handle, *Remove*) and by keyboard
+   (Enter on the tile, the arrows, Ctrl and the arrows, Delete), each measured on the widget's own cell by
+   `c4_builder_all.py`: 57 of 57 in English, Turkish and Arabic. The empty place was the one that failed, and step
+   105 built it; Arabic's handles, which resized backwards, and a side handle that took a narrow widget's drag were
+   fixed in ux round 95.
 5. Every string is in the five locales. **DISCHARGED 2026-12-24.** `tools/i18n.py missing` is empty for Turkish,
    German, Spanish, Arabic and Hindi, over a catalogue of 11,595 strings of which `experience.js` holds 1,102,
    `experience-builder.js` 1,056 and `experience-core.js` 98. Because the catalogue only knows what its extractor
@@ -3860,6 +4036,15 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
+- ~~INFERRED (jjjjjjjj), (kkkkkkkk), (llllllll) and (mmmmmmmm) (§5.35 step 104: a List card sized in percent is read as 360 by 120 pixels; a row's symbol is the layer's own renderer's), for the owner's confirmation.~~ All four confirmed by the owner 2026-12-25 (also (llllllll), a band function asked for by name alone takes the map viewer's first arguments, and (mmmmmmmm), Directions keeps its own scroll box in a scrolling column).
+- **Deliberate exclusions reopened by the owner, 2026-12-25** — to be built, each a step of its own: the builder's
+  *lock* and *duplicate* buttons, which the canvas round had marked *Not taken from ArcGIS*; export as a shapefile, a
+  file geodatabase and KML; and saving a route, travel modes and a datum transformation. The rest stay excluded until
+  the owner says otherwise: Living Atlas (Esri's content, with no copy on this server), Esri's layout items and
+  reports, several grounds and volumetric objects, and a native speaker's read.
+- **Condition 2's open part, permission given 2026-12-25:** the owner allows the production layers behind the copied
+  experiences to be read, read only, and copied into the local fixture, so that the 76 widgets waiting for data are
+  drawn with data. Nothing is written to production.
 - ~~INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation.~~ All confirmed 2026-12-18 (below). (rr)–(yy) are §5.34's: a mapping fills a new
   response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
   server or not shared with you" (tt); a new widget's defaults — since UX review 48 with `offline` hidden too — and

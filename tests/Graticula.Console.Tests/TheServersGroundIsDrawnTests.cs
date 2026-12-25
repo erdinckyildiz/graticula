@@ -53,14 +53,8 @@ public sealed class TheServersGroundIsDrawnTests : ConsoleTest
 
             Assert.True(set == 200, $"Setting the ground answered {set}: {said}");
 
-            // ---- the SDK page names the ground it drew, and it is the server's ----
-            await OpenAsync($"/studio/map.html?service={Uri.EscapeDataString(ground)}", token, cookie);
-
-            await WaitForAsync(
-                $"(document.getElementById('ground')?.textContent || '').includes({JsonSerializer.Serialize(ground)})",
-                "map.html did not draw the server's ground: its caption does not name it.");
-
-            // ---- the OpenLayers viewer draws it too, and says whose it is ----
+            // ---- the viewer draws it, and says whose it is ----
+            // map.html, the page drawn by the ArcGIS Maps SDK, was checked first here until it left Studio (ADR-366 §5.4).
             await OpenAsync($"/studio/view.html?service={Uri.EscapeDataString(other)}", token, cookie);
 
             await WaitForAsync(
@@ -99,10 +93,13 @@ public sealed class TheServersGroundIsDrawnTests : ConsoleTest
 
             // ---- a browser that chose for itself keeps its choice ----
             await Browser.EvaluateAsync<bool>("(() => { localStorage.setItem('gis-ground-tiles', '[]'); return true; })()");
-            await OpenAsync($"/studio/map.html?service={Uri.EscapeDataString(ground)}", token, cookie);
+            await OpenAsync($"/studio/view.html?service={Uri.EscapeDataString(other)}", token, cookie);
 
             await WaitForAsync(
-                "(document.getElementById('ground')?.textContent || '').includes('OpenStreetMap')",
+                "!!document.querySelector('#grounds button[data-ground]')",
+                "The viewer drew no ground buttons for a browser that chose no imported ground.");
+            Assert.False(
+                await Browser.EvaluateAsync<bool>($"document.querySelector('#grounds button[data-ground=\"{ground}\"]')?.getAttribute('aria-pressed') === 'true'"),
                 "A browser that chose no imported ground was given the server's anyway.");
 
             NothingWentWrong(await PageErrorsAsync());

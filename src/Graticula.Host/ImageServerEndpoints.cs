@@ -68,11 +68,12 @@ internal static partial class ImageServerEndpoints
 
     /// <summary>The most tiles one <c>tilemap</c> call answers about.</summary>
     /// <remarks>
-    /// 4096, which is a 64 by 64 block and far more than any client asks for in one call —
-    /// a screenful at 256 pixels a tile is nearer 40. It exists so that a request naming
-    /// its own array size cannot name an unbounded one.
+    /// 16384, a 128 by 128 block, because that is what CesiumJS asks for from the seventh level
+    /// down when an elevation service is a scene's ground — the 4096 this was until 2026-12-25
+    /// refused it, and the scene stopped refining past the sixth level (ADR-366). It exists so
+    /// that a request naming its own array size cannot name an unbounded one.
     /// </remarks>
-    private const int MaximumTilemapBlock = 4096;
+    private const int MaximumTilemapBlock = 16384;
 
     /// <summary>Registers the routes.</summary>
     /// <param name="app">The application.</param>
@@ -431,7 +432,7 @@ internal static partial class ImageServerEndpoints
             // Studio's Map Viewer to name what "the service's own drawing" is; absent when it draws its values.
             defaultRasterFunction = RasterFunction.FromStyleText(coverage.Style) is { Kind: not RasterFunctionKind.None } shown
                 ? shown.Name : null,
-            rasterFunctionInfos = FunctionInfos,
+            rasterFunctionInfos = FunctionInfos(info.Bands.Count),
             // ADR-125: `statistics` answers, from a sample of the image's coarsest resolution.
             supportsStatistics = true,
             supportsAdvancedQueries = false,
@@ -604,12 +605,15 @@ internal static partial class ImageServerEndpoints
                     // paid — Esri's own client asking for the pixels.
                     links:
                     [
-                        ("ArcGIS SDK", "/studio/map.html?face=imageserver"
+                        // ADR-366: Map Viewer and Scene Viewer, where the ArcGIS SDK page was — Esri's terms do not allow
+                        // the SDK in this product.
+                        ("Map Viewer", "/studio/webmap.html?face=imageserver"
                             + $"&service={Uri.EscapeDataString(coverage.QualifiedName)}"),
                         // ADR-182: an elevation surface is also a 3D scene's ground, which is what it is for.
                         .. (coverage.Elevation
-                            ? new[] { ("ArcGIS SDK scene", "/studio/map.html?face=imageserver&scene=1"
-                                + $"&service={Uri.EscapeDataString(coverage.QualifiedName)}") }
+                            ? new[] { ("Scene Viewer", "/studio/scene.html?layer="
+                                + Uri.EscapeDataString($"{path}") + "&title="
+                                + Uri.EscapeDataString(coverage.QualifiedName)) }
                             : []),
                         ("Export", $"{path}/exportImage?bbox={Extent(info.Extent)}"
                             + $"&bboxSR={info.Srid.ToString(CultureInfo.InvariantCulture)}"
@@ -1274,7 +1278,7 @@ internal static partial class ImageServerEndpoints
 
         // ADR-361 step 98: a print draws an image layer as the page showed it — its raster function and the images its
         // mosaic rule chose — where it used to draw the service as published whatever the page had chosen.
-        if (!RasterFunction.TryParseRule(renderingRule, out RasterFunction? chosen, out string? ruleError))
+        if (!RasterFunction.TryParseRule(RasterFunction.WithDefaults(renderingRule, coverage.Info.Bands.Count), out RasterFunction? chosen, out string? ruleError))
         {
             return ruleError;
         }
@@ -2517,9 +2521,11 @@ internal static partial class ImageServerEndpoints
     }
 
     /// <summary>The raster functions a service names, None first as ArcGIS lists them — ADR-136.</summary>
-    private static readonly string[] FunctionNames = ["None", .. RasterFunction.Names];
-
-    private static readonly object[] FunctionInfos = [.. FunctionNames
+    /// <summary>
+    /// The functions listed for an image of this many bands — D-656: those that run as they are listed, not every one
+    /// this server has; ArcGIS Server lists the templates saved with a service, each ready to run.
+    /// </summary>
+    private static object[] FunctionInfos(int bands) => [.. RasterFunction.ReadyFor(bands)
         .Select(name => new { name, description = string.Empty, help = string.Empty })];
 
     /// <summary>The range a pixel type's full stretch runs over.</summary>
@@ -2619,12 +2625,12 @@ internal static partial class ImageServerEndpoints
     private static async Task RasterFunctionInfosAsync(
         HttpContext context, string serviceName, ICoverageCatalog coverages, CancellationToken cancellation)
     {
-        if (await FindAsync(context, serviceName, coverages, cancellation).ConfigureAwait(false) is null)
+        if (await FindAsync(context, serviceName, coverages, cancellation).ConfigureAwait(false) is not { } found)
         {
             return;
         }
 
-        await Results.Ok(new { rasterFunctionInfos = FunctionInfos }).ExecuteAsync(context).ConfigureAwait(false);
+        await Results.Ok(new { rasterFunctionInfos = FunctionInfos(found.Info.Bands.Count) }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -39,7 +39,7 @@ internal static partial class AdminEndpoints
         app.MapGet("/admin/settings/theme", ThemeSettingAsync);
         app.MapPut("/admin/settings/theme", SetThemeSettingAsync);
 
-        // Under every surface, as surface.js is, because the console's page names its surface in <base href>. The same
+        // Under every surface, as embed-origins.js is, because the console's page names its surface in <base href>. The same
         // bytes under each (ADR-034 condition 2, which OneCopyAcrossSurfacesTests holds): the rules keep themselves off
         // Server and System by their selectors (ADR-350 §5.3), not by which address answered. No file of either name
         // exists in wwwroot, so the file server falls through to these.

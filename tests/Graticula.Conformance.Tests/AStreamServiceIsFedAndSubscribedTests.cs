@@ -22,7 +22,8 @@ namespace Graticula.Conformance.Tests;
 /// <remarks>
 /// The keys are from https://developers.arcgis.com/rest/services-reference/enterprise/stream-service/ and the
 /// subscription from https://developers.arcgis.com/rest/services-reference/enterprise/subscribe-stream-service/; the
-/// Maps SDK's StreamLayer drawing what is POSTed is proved headless (tools/sdk-probe/stream-drive.py), which this suite
+/// Maps SDK's StreamLayer drawing what is POSTed is proved headless (tools/sdk-probe/stream-drive.py, removed by ADR-366 and
+/// kept on branch graticula-with-arcgis), which this suite
 /// does not repeat. The client is .NET's own <see cref="ClientWebSocket"/>.
 /// </remarks>
 [Collection("catalogue walk")]
