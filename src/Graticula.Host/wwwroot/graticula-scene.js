@@ -347,7 +347,7 @@
   }
 
   const LAYER_PROPS = ["title", "visible", "opacity", "renderer", "popupTemplate", "popupEnabled", "elevationInfo",
-    "definitionExpression", "labelingInfo", "labelsVisible", "listMode", "minScale", "maxScale", "screenSizePerspectiveEnabled"];
+    "definitionExpression", "labelingInfo", "labelsVisible", "listMode", "minScale", "maxScale", "screenSizePerspectiveEnabled", "timeExtent"];
 
   /**
    * One operational layer. Constructed from Web Scene JSON (`Layer.fromJSON`) or from a service (`Layer.fromUrl`); the
@@ -1109,6 +1109,11 @@
       };
       this._clip = o.clippingArea || null;
       this.analyses = new Collection();
+      // An analysis put in the view draws itself there, and takes itself away when it leaves (graticula-scene-tools.js).
+      this.analyses.on("change", ({ added, removed }) => {
+        for (const a of removed) if (a && typeof a.detach === "function") a.detach(this);
+        for (const a of added) if (a && typeof a.attach === "function") this.when(() => a.attach(this)).catch(() => {});
+      });
       this.environment = new Environment(this);
       this.ui = { add: (el, position) => this._uiAdd(el, position), remove: el => el && el.remove && el.remove() };
       this.stationary = true;
@@ -1325,7 +1330,7 @@
         if (!this._views.has(layer)) return view;
         await this._drawParts(view);
         view.watch = layer.watch(["visible", "opacity"], () => this._applyShow(layer));
-        view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible"], () => this._redraw(layer));
+        view.restyle = layer.watch(["renderer", "definitionExpression", "elevationInfo", "labelingInfo", "labelsVisible", "timeExtent"], () => this._redraw(layer));
         this._applyShow(layer);
         this.engine.scene.requestRender();
         return view;
@@ -1424,7 +1429,9 @@
       if (layer.type === "geojson" || layer.type === "csv") geojson = layer._data || (layer.type === "geojson" ? await readJson(layer.url) : await csvToGeoJson(layer));
       else {
         const where = layer.definitionExpression || "1=1";
-        const url = `${layer.queryUrl}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326&resultRecordCount=4000&f=geojson`;
+        // A time slider's window, as the layer's query takes one: `time=start,end` in epoch milliseconds.
+        const time = layer.timeExtent && layer.timeExtent.start && layer.timeExtent.end ? `&time=${+layer.timeExtent.start},${+layer.timeExtent.end}` : "";
+        const url = `${layer.queryUrl}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326&resultRecordCount=4000${time}&f=geojson`;
         geojson = await readJson(url);
       }
       const source = new C.CustomDataSource(layer.title || layer.id);
