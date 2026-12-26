@@ -448,3 +448,19 @@ test("an empty answer says so instead of leaving the panel silent (ADR-348 condi
   assert.match(words, /another model/);
   assert.equal(A.asstStatusWords("answered", 0), "");
 });
+
+test("the log says only what is new, once, and never the person's own words (NVDA run, 2026-12-26)", () => {
+  const read = [{ kind: "user", text: "List my layers" }, { kind: "used", name: "list_services" }, { kind: "model", text: "Three." }];
+  // The first draw, a conversation restored with the page, says nothing.
+  assert.deepEqual(A.asstNewlySaid(read, null), { fresh: [], spoken: 2 });
+  // The message being sent is drawn before its answer: nothing new to say.
+  const sending = [...read, { kind: "user", text: "make a form" }];
+  assert.deepEqual(A.asstNewlySaid(sending, 2), { fresh: [], spoken: 2 });
+  // The answer: only the step and the words after it.
+  const answered = [...sending, { kind: "note", text: "Undone" }, { kind: "used", name: "create_form" }, { kind: "model", text: "Made." }];
+  assert.deepEqual(A.asstNewlySaid(answered, 2), { fresh: [5, 6], spoken: 4 });
+  // Drawn again with nothing new (an Undo marks an old row): nothing is said again.
+  assert.deepEqual(A.asstNewlySaid(answered, 4), { fresh: [], spoken: 4 });
+  // A new conversation starts the count again.
+  assert.deepEqual(A.asstNewlySaid([], 4), { fresh: [], spoken: 0 });
+});
