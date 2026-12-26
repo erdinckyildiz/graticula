@@ -339,7 +339,20 @@ None recorded.
    (`CAST('' AS INTEGER)`, SQLSTATE class 22) answered 503 *database unreachable* — it is now 400 and quotes the
    database's message; (f) the Publish-again scroll and the owner address recorded under ADR-347 conditions 4 and 1.
 2. **A compatible server is reached.** An Ollama, or another OpenAI-compatible server, answers a turn with a tool call
-   through a `compatible` connection. Not done.
+   through a `compatible` connection. **DISCHARGED 2026-12-26**, with the owner's leave to start Ollama on this PC (the
+   start had been refused by a classifier on 2026-12-12). Ollama 0.40.22, `qwen2.5:3b` on a 4 GB laptop GPU, a 16K context
+   (the 4K default would have cut off the tool list without saying so), reached through a `compatible` connection to
+   `http://127.0.0.1:11434/v1` on the local fixture. The connection's model list read back `qwen2.5:3b`. In Studio's chat
+   the model called `describe_service`, read the tool's error and answered in words; in Map Viewer it called
+   `query_features` three times, each time with the error fed back to it; all four helpers answered in the shape their
+   screen reads (filter and Arcade as text, form and details as JSON). The model is too small to get the names right —
+   it asked for `hosted/wells` and `hosted/wells_attach_2/FeatureServer`, and wrote `depth_m<BETWEEN 40,…` — which is the
+   model's limit and not the connection's: what this condition asks is that the round trip works, and it did.
+   **One fault, fixed the same day:** asked to make a form, the model came back with no words and no call (with a small
+   test tool it called `create_form` three times out of three, so the whole tool list is too much for it). The turn was
+   recorded as *answered* and the panel drew nothing, as if the message had not been sent. A turn like that is now
+   `empty`, and the status line says the model sent back an empty answer and to ask again or choose another model. The
+   helpers already said *the model wrote nothing*; only the chat turn carried the fault, and Map Viewer shares its code.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
    or answered. **PARTLY DISCHARGED 2026-12-12.** Four reviews ran in Chrome against the local fixture and a scripted
    stand-in model: Studio's panel, the settings card, the field helpers and Map Viewer's panel. Each returned *rework*,

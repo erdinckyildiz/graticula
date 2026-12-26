@@ -7944,6 +7944,7 @@
 "The members of your organization, signed in.": "आपके संगठन के सदस्य, साइन इन किए हुए।",
 "The microphone could not be started. Choose a recording instead.": "माइक्रोफ़ोन शुरू नहीं हो सका। इसके बजाय कोई रिकॉर्डिंग चुनें।",
 "The minimum, {0}, is more than the maximum, {1}.": "न्यूनतम, {0}, अधिकतम, {1}, से अधिक है।",
+"The model sent back an empty answer. Ask again, or choose another model in the assistant settings.": "मॉडल ने खाली उत्तर लौटाया। फिर से पूछें, या सहायक सेटिंग में कोई दूसरा मॉडल चुनें।",
 "The most common answers": "सबसे आम उत्तर",
 "The most: {0}, in the week of {1}.": "सबसे अधिक: {0}, {1} वाले सप्ताह में।",
 "The most: {0}, in {1}.": "सबसे अधिक: {0}, {1} को।",

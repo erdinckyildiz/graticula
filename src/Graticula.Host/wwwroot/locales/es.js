@@ -7944,6 +7944,7 @@
 "The members of your organization, signed in.": "Los miembros de su organización que han iniciado sesión.",
 "The microphone could not be started. Choose a recording instead.": "No se pudo iniciar el micrófono. Elija una grabación en su lugar.",
 "The minimum, {0}, is more than the maximum, {1}.": "El mínimo ({0}) es mayor que el máximo ({1}).",
+"The model sent back an empty answer. Ask again, or choose another model in the assistant settings.": "El modelo devolvió una respuesta vacía. Vuelva a preguntar o elija otro modelo en la configuración del asistente.",
 "The most common answers": "Las respuestas más comunes",
 "The most: {0}, in the week of {1}.": "El máximo: {0}, en la semana del {1}.",
 "The most: {0}, in {1}.": "El máximo: {0}, el {1}.",

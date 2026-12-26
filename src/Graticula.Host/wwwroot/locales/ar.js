@@ -7944,6 +7944,7 @@
 "The members of your organization, signed in.": "أعضاء مؤسستك، بعد تسجيل الدخول.",
 "The microphone could not be started. Choose a recording instead.": "تعذر تشغيل الميكروفون. اختر تسجيلًا بدلًا من ذلك.",
 "The minimum, {0}, is more than the maximum, {1}.": "الحد الأدنى، {0}، أكبر من الحد الأقصى، {1}.",
+"The model sent back an empty answer. Ask again, or choose another model in the assistant settings.": "أعاد النموذج إجابة فارغة. اسأل مرة أخرى، أو اختر نموذجًا آخر في إعدادات المساعد.",
 "The most common answers": "الإجابات الأكثر شيوعًا",
 "The most: {0}, in the week of {1}.": "الأكثر: {0}، في أسبوع {1}.",
 "The most: {0}, in {1}.": "الأكثر: {0}، في {1}.",
