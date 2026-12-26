@@ -384,6 +384,11 @@ None recorded.
    is told, not what the reader sees, who reads "You declined: …"; and Tab past *What is sent* on the map leaving the
    panel is the page's order, not the panel's.
    The screen-reader run was declined by the owner on 2026-12-24, so it stays open here rather than being counted done.
+   On 2026-12-26 the owner allowed it, and the run was tried with NVDA started without its keystroke log: the screen
+   was locked (no foreground window, no input desktop), so NVDA could not hear the browser, and the screen was not
+   unlocked for it. It stays open. The run is written and waits for an unlocked screen: a scripted model on loopback, then
+   Studio's panel (a read, a change approved and undone), the settings card (the connection form, cancelled) and the item
+   details helper, with each live region's text logged beside what NVDA says.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
    scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
    removing it, and the filter and pop-up Arcade helpers writing their fields; *Show on the map* through its button in
