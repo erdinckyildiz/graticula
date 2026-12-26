@@ -27011,6 +27011,12 @@
 "The result chosen": [
 "experience.js:4654"
 ],
+"The result of {0} is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
+"webmap-assistant.js:447"
+],
+"The result of {0}, {1} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
+"webmap-assistant.js:448"
+],
 "The result shown": [
 "experience.js:4656"
 ],
@@ -39024,12 +39030,6 @@
 ],
 "{0}'s metadata reads: it is {1}, signs people in at {2}, and its signing certificate holds until {3}.": [
 "console.js:33026"
-],
-"{0}'s result is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
-"webmap-assistant.js:447"
-],
-"{0}'s result, {1} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
-"webmap-assistant.js:448"
 ],
 "{0}'s value": [
 "console.js:41880"

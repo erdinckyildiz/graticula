@@ -444,8 +444,8 @@
     if (WM_PHONE.matches) wmaFitAbove(box, false); else wmFit(box, 0, 60);
     const what = String(job.task).replace(/([a-z])([A-Z])/g, "$1 $2");
     return drawn.length === 1
-      ? `${what}'s result is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.`
-      : `${what}'s result, ${drawn.length} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.`;
+      ? `The result of ${what} is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.`
+      : `The result of ${what}, ${drawn.length} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.`;
   }
 
   /** The map was changed in its item, not in this page: the page offers to read it again. */
