@@ -368,6 +368,26 @@ public sealed class McpProtocolTests
         Assert.Contains("Ask for less", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// An item that is not the caller's names the product as its owner (Q-127), and a path built from that named nobody:
+    /// a member was told <i>User does not exist</i>, an administrator was refused outright (dev, 2026-12-26). The write
+    /// goes through the caller's own address then, and the route decides by the caller's rights over the item.
+    /// </summary>
+    [Theory]
+    [InlineData("share_item")]
+    [InlineData("delete_item")]
+    public async Task An_item_that_names_the_product_as_owner_is_written_through_the_callers_own_address(string tool)
+    {
+        (McpScope scope, FakeRest rest, _) = Scope(Administrator, answer: r => r.Method == "GET"
+            ? Json("""{"id":"abc123","owner":"graticula"}""")
+            : Json("""{"success":true,"itemId":"abc123","notSharedWith":[]}"""));
+
+        await CallAsync(scope, tool, tool == "share_item" ? new JsonObject { ["id"] = "abc123", ["org"] = true } : new JsonObject { ["id"] = "abc123" });
+
+        RestRequest sent = rest.Asked[^1];
+        Assert.StartsWith($"/sharing/rest/content/users/{Uri.EscapeDataString(Administrator.Name!)}/items/abc123/", sent.Path, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Sharing_reads_the_owner_and_shares_through_the_owners_address()
     {

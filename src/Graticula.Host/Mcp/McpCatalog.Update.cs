@@ -104,6 +104,18 @@ internal static partial class McpCatalog
 
     // ------------------------------------------------------------------------------------------------------- item
 
+    /// <summary>
+    /// The account an item write is sent through: the owner's, as ArcGIS builds these paths, unless the item names the
+    /// product as its owner. An item's <c>owner</c> names a member only to that member and the product otherwise (Q-127),
+    /// so a path built from it named <c>graticula</c>, nobody, and a member trying an item not theirs was told <i>User
+    /// does not exist or is inaccessible</i> (seen on dev 2026-12-26); an administrator acting on a member's form or
+    /// dashboard met the same. The route decides by the caller's rights over the item (<c>Manages</c>, which honours an
+    /// administrator's) whichever account the path names, so the caller's own path then refuses the same people by the
+    /// right reason, <i>'…' is not yours to change</i>, and lets an administrator through.
+    /// </summary>
+    internal static string WritesAs(McpToolContext c, string owner) =>
+        string.Equals(owner, "graticula", StringComparison.Ordinal) && c.Caller.Name is { Length: > 0 } me ? me : owner;
+
     private static async Task<McpToolResult> UpdateItemAsync(McpToolContext c, CancellationToken t)
     {
         JsonObject a = c.Arguments;
@@ -169,7 +181,7 @@ internal static partial class McpCatalog
         }
 
         RestAnswer sent = await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/update", Form: form), t).ConfigureAwait(false);
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/update", Form: form), t).ConfigureAwait(false);
 
         if (sent.Refused || sent.Json?["success"]?.GetValueKind() == JsonValueKind.False)
         {

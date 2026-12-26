@@ -104,7 +104,7 @@ internal static partial class McpCatalog
         Dictionary<string, string> form = F();
         form["text"] = document.ToJsonString();
         RestAnswer saved = await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/update", Form: form), t).ConfigureAwait(false);
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/update", Form: form), t).ConfigureAwait(false);
 
         if (saved.Refused || saved.Json?["success"]?.GetValueKind() == System.Text.Json.JsonValueKind.False)
         {
