@@ -86,8 +86,12 @@ this cost.
    row. `nextTo` and `side` work as before.
 4. **Selectors are wired.** A selector filters every other widget whose dataset reads its layer, and every layer of a
    map in the dashboard that is drawn from that layer. The target keys are the designer's: `{widget id}#{dataset}` and
-   `{map id}#{layer id}`. A number selector's field is mapped as `filterField` (observed, 4.33.0). A date selector's
-   is mapped as `value`, as the designer writes it, and that name is not observed. A selector with nothing to filter
+   `{map id}#{layer id}`. A number selector's field is mapped as `filterField` (observed, 4.33.0), and so is a date
+   selector's. *(Amended 2026-12-26: it was mapped as `value`, unobserved, and ArcGIS Dashboards drew the date
+   selector but filtered nothing with it; its own editor showed no field for that name and, given the target field,
+   wrote `filterField` (ArcGIS Dashboards 5.0.0 on a production ArcGIS Enterprise portal). The designer writes it
+   too. A dashboard saved with `value` still filters in Studio, whose runtime takes a target's first mapping when the
+   source name is not found.)* A selector with nothing to filter
    says so in the notes.
 5. **A legend shows the dashboard's first map.** A gauge's end is the `max` that was sent, else the statistic over the
    whole layer, so a filtered value is read against all of it. *(Amended 2026-12-26: that holds for a count and a sum.

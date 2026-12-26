@@ -942,7 +942,10 @@ internal static partial class McpCatalog
             string itemId = by["itemId"]!.ToString();
             int layerId = by["layerId"]!.GetValue<int>();
             string field = by["field"]!.ToString();
-            string sourceName = selector["type"]?.ToString() == "numericSelectorWidget" ? "filterField" : "value";
+            // Both selectors' source name is `filterField`: the number selector's observed at 4.33.0, the date
+            // selector's on 2026-12-26, when ArcGIS Dashboards 5.0.0 wrote it and ignored the `value` written here
+            // before, so a date range filtered nothing there (ADR-358 condition 3).
+            const string sourceName = "filterField";
             bool needsField = selector["type"]?.ToString() is "numericSelectorWidget" or "dateSelectorWidget";
             JsonArray targets = [];
 

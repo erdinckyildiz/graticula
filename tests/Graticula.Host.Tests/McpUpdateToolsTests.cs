@@ -35,7 +35,8 @@ public sealed class McpUpdateToolsTests
          "fields":[
           {"name":"objectid","type":"esriFieldTypeOID","alias":"OBJECTID","editable":false},
           {"name":"species","type":"esriFieldTypeString","alias":"Species","editable":true},
-          {"name":"height","type":"esriFieldTypeDouble","editable":true}]}
+          {"name":"height","type":"esriFieldTypeDouble","editable":true},
+          {"name":"planted","type":"esriFieldTypeDate","editable":true}]}
         """;
 
     /// <summary>A portal with a few items, kept as the endpoints keep them.</summary>
@@ -697,7 +698,7 @@ public sealed class McpUpdateToolsTests
         Assert.Equal(40, Of("gaugeWidget")["datasets"]![1]!["data"]!.GetValue<double>());
         Assert.Equal("COUNT_OBJECTID", Of("gaugeWidget")["chartConfig"]!["series"]![0]!["x"]!.ToString());
         Assert.Equal("<p>Trees of the city.</p><p>Updated &lt;daily&gt;.</p>", Of("richTextWidget")["text"]!.ToString());
-        Assert.Equal(["species", "height"], Of("tableWidget")["dataSettings"]!["valueFields"]!.AsArray().Select(x => x!.ToString()));
+        Assert.Equal(["species", "height", "planted"], Of("tableWidget")["dataSettings"]!["valueFields"]!.AsArray().Select(x => x!.ToString()));
         Assert.Equal("right", Of("tableWidget")["columnSettings"]![1]!["textAlign"]!.ToString());
         Assert.Equal(IdOf("mapWidget"), Of("legendWidget")["mapWidgetId"]!.ToString());
         Assert.Equal("image", Of("embeddedContentWidget")["contentType"]!.ToString());
@@ -709,6 +710,30 @@ public sealed class McpUpdateToolsTests
         Assert.Equal(2.0 / 3, mapElement["width"]!.GetValue<double>(), 6);
         Assert.NotNull(result["notes"]);
     }
+    [Theory]
+    [InlineData("numberSelector", "height")]
+    [InlineData("dateSelector", "planted")]
+    public async Task A_selector_maps_its_field_as_filterField_as_ArcGIS_Dashboards_writes_it(string kind, string field)
+    {
+        // The date selector's `value` filtered nothing in ArcGIS Dashboards 5.0.0, which wrote `filterField` for it
+        // (2026-12-26); the number selector's `filterField` was observed at 4.33.0.
+        (FakePortal portal, McpScope scope) = Setup();
+
+        Ok(await CallAsync(scope, "update_dashboard", new JsonObject
+        {
+            ["id"] = BoardId,
+            ["addWidgets"] = new JsonArray(
+                Parse($$"""{"type":"{{kind}}","layer":"hosted/trees/0","field":"{{field}}"}"""),
+                Parse("""{"type":"indicator","layer":"hosted/trees/0"}""")),
+        }));
+
+        JsonObject selector = portal.Data[BoardId]["desktopView"]!["widgets"]!.AsArray()
+            .Single(w => w!["type"]!.ToString() is "numericSelectorWidget" or "dateSelectorWidget")!.AsObject();
+        JsonObject map = selector["events"]![0]!["actions"]![0]!["targets"]![0]!["fieldMap"]![0]!.AsObject();
+        Assert.Equal("filterField", map["sourceName"]!.ToString());
+        Assert.Equal(field, map["targetName"]!.ToString());
+    }
+
 
     [Theory]
     [InlineData("avg", 30)]

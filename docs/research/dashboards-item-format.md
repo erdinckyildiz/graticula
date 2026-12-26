@@ -193,7 +193,12 @@ noneLabelPlacement}`; `displayType` / `preferredDisplayType`: `list`, `dropdown`
 
 **Date selector** (`dateSelectorWidget`). `optionType: "datePicker"`, `datePickerOption` `{selectionType: "range",
 operator: "between", minDefaultValue, maxDefaultValue}` (classic 27 only). Which date field it filters is the
-target's, through the event's `fieldMap` — the only observed date selector had no events.
+target's, through the event's `fieldMap` — the only observed date selector had no events. **Observed 2026-12-26**
+(ArcGIS Dashboards 5.0.0, the app's own editor): the map's source name is `filterField`, as the number selector's
+(`[{"sourceName": "filterField", "targetName": "opened"}]`); a `value` there is not read, and the editor shows no field
+for it. The same save wrote the 5.0.0 shape: `topCaption` for `caption`, `datasets: []`, `presentationMode:
+"dropdown"`, and `datePickerOption` with `displayType: "calendar"`, `unit: "minute"`, `minDefaultType`/`maxDefaultType:
+"none"` and `monthFormat: "numeric"`.
 
 **Header** (`headerPanel` / `header`). `title`, `subtitle`, `size`, `logoUrl`/`logoIcon`, `menuLinks`, and
 `selectors[]` — selectors placed in the header rather than in the layout.
