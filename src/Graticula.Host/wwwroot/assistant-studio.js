@@ -399,6 +399,7 @@
       case "limit": return "The assistant stopped after many steps. Write “go on” to let it continue.";
       case "length": return "The answer was cut off at its length limit.";
       case "refused": return "The assistant declined to answer.";
+      case "empty": return "The model sent back an empty answer. Ask again, or choose another model in the assistant settings.";
       default: return "";
     }
   }

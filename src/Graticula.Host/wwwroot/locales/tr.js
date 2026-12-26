@@ -7944,6 +7944,7 @@
 "The members of your organization, signed in.": "Kuruluşunuzun giriş yapmış üyeleri.",
 "The microphone could not be started. Choose a recording instead.": "Mikrofon başlatılamadı. Bunun yerine bir kayıt seçin.",
 "The minimum, {0}, is more than the maximum, {1}.": "En küçük değer ({0}), en büyük değerden ({1}) büyük.",
+"The model sent back an empty answer. Ask again, or choose another model in the assistant settings.": "Model boş bir yanıt döndürdü. Yeniden sorun ya da asistan ayarlarından başka bir model seçin.",
 "The most common answers": "En sık verilen cevaplar",
 "The most: {0}, in the week of {1}.": "En çok: {0}, {1} haftasında.",
 "The most: {0}, in {1}.": "En çok: {0}, {1} tarihinde.",

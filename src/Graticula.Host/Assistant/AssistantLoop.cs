@@ -28,6 +28,12 @@ internal static class AssistantStatus
 
     /// <summary>The model, or its provider, declined.</summary>
     public const string Refused = "refused";
+
+    /// <summary>
+    /// The model ended its answer with no words and no tool call. Seen from a small local model behind Ollama given the whole
+    /// tool list (ADR-348 condition 2): the panel showed nothing at all, as if the message had not been sent.
+    /// </summary>
+    public const string Empty = "empty";
 }
 
 /// <summary>What a turn leaves.</summary>
@@ -151,6 +157,7 @@ internal static class AssistantLoop
                 {
                     AssistantStop.Length => AssistantStatus.Length,
                     AssistantStop.Refused => AssistantStatus.Refused,
+                    _ when string.IsNullOrWhiteSpace(step.Text) => AssistantStatus.Empty,
                     _ => AssistantStatus.Answered,
                 });
             }

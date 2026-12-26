@@ -441,3 +441,10 @@ test("a waiting change to an item, a form or a web map says what it changes", ()
   assert.equal(A.asstChangeSummary({ name: "update_web_map", input: { id: "x", layer: "tr_yer", opacity: 0.5, visible: true } }),
     "The web map changes the visibility, opacity of the layer “tr_yer”.");
 });
+
+test("an empty answer says so instead of leaving the panel silent (ADR-348 condition 2)", () => {
+  const words = A.asstStatusWords("empty", 0);
+  assert.match(words, /empty answer/);
+  assert.match(words, /another model/);
+  assert.equal(A.asstStatusWords("answered", 0), "");
+});

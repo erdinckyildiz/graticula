@@ -8193,6 +8193,7 @@
 "The microphone could not be started. Choose a recording instead.": "Das Mikrofon konnte nicht gestartet werden. Wählen Sie stattdessen eine Aufnahme.",
 "The middle of Istanbul's extent is a forest, and coming in on it drew almost nothing (second walk, 2026-10-11). The server states where a map of the service should open as the map document's": "Die Mitte der Ausdehnung von Istanbul ist ein Wald, und dorthin zu zoomen zeichnete fast nichts (zweiter Durchgang, 2026-10-11). Der Server gibt an, wo sich eine Karte des Service öffnen soll, und zwar im Kartendokument als",
 "The minimum, {0}, is more than the maximum, {1}.": "Das Minimum ({0}) ist größer als das Maximum ({1}).",
+"The model sent back an empty answer. Ask again, or choose another model in the assistant settings.": "Das Modell hat eine leere Antwort zurückgegeben. Fragen Sie erneut oder wählen Sie in den Assistenteneinstellungen ein anderes Modell.",
 "The most common answers": "Die häufigsten Antworten",
 "The most: {0}, in the week of {1}.": "Am meisten: {0}, in der Woche vom {1}.",
 "The most: {0}, in {1}.": "Am meisten: {0}, am {1}.",
