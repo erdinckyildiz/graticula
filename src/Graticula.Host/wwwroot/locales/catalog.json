@@ -148,7 +148,7 @@
 "arcade.js:330"
 ],
 "(Since your last answer I undid: {0}.)": [
-"assistant-studio.js:303"
+"assistant-studio.js:334"
 ],
 "(filled in an earlier version of the form)": [
 "forms/fill.js:5229"
@@ -207,14 +207,14 @@
 "form-designer.js:1024"
 ],
 "(more matched)": [
-"assistant-studio.js:560"
+"assistant-studio.js:591"
 ],
 "(no address yet)": [
 "experience.js:14992"
 ],
 "(no attributes)": [
-"graticula-scene.js:2335",
-"graticula.js:736"
+"graticula-scene.js:2387",
+"graticula.js:791"
 ],
 "(no label)": [
 "console.js:12957"
@@ -261,7 +261,7 @@
 "forms/fill.js:7250"
 ],
 "(prefers-reduced-motion: reduce)": [
-"dashboard.js:2974",
+"dashboard.js:2952",
 "experience.js:127",
 "experience.js:13154"
 ],
@@ -492,7 +492,7 @@
 "experience.js:8094"
 ],
 "1 result": [
-"assistant-studio.js:560"
+"assistant-studio.js:591"
 ],
 "1 row": [
 "dashboard.js:2285",
@@ -807,7 +807,7 @@
 "console.js:17118"
 ],
 "A change is waiting for your answer.": [
-"assistant-studio.js:361"
+"assistant-studio.js:392"
 ],
 "A choice's value, not its label.": [
 "form-designer.js:1220"
@@ -905,7 +905,7 @@
 "experience-builder.js:2874"
 ],
 "A feature": [
-"dashboard.js:3262"
+"dashboard.js:3240"
 ],
 "A feature layer is made from one file at a time. Drop one of them.": [
 "console.js:29449"
@@ -1242,7 +1242,7 @@
 "console.js:2467"
 ],
 "A new conversation.": [
-"assistant-studio.js:1150"
+"assistant-studio.js:1181"
 ],
 "A new directory": [
 "console.js:2466"
@@ -1400,7 +1400,7 @@
 "forms/fill.js:7828"
 ],
 "A private dashboard{0}{1}.": [
-"assistant-studio.js:253"
+"assistant-studio.js:280"
 ],
 "A private form{0}": [
 "assistant-studio.js:237"
@@ -1637,7 +1637,7 @@
 "console.js:30815"
 ],
 "A task": [
-"assistant-studio.js:262"
+"assistant-studio.js:293"
 ],
 "A task layer is a hosted point, line or polygon layer of this server that you own.{0}": [
 "console.js:6976"
@@ -1963,7 +1963,7 @@
 ],
 "Acres": [
 "analysis.js:59",
-"dashboard.js:3590",
+"dashboard.js:3570",
 "experience-builder.js:2989"
 ],
 "Across": [
@@ -2087,7 +2087,7 @@
 "form-attachments.js:148"
 ],
 "Add a point at the map's centre": [
-"dashboard.js:3602",
+"dashboard.js:3582",
 "experience.js:5715",
 "experience.js:5975"
 ],
@@ -2854,7 +2854,10 @@
 "webmap-assistant.js:415"
 ],
 "An analysis made a layer; it could not be added to the map: {0}": [
-"webmap-assistant.js:440"
+"webmap-assistant.js:466"
+],
+"An analysis returned a result; it could not be drawn on the map: {0}": [
+"webmap-assistant.js:474"
 ],
 "An app needs a name: it is what people see before they type a password.": [
 "console.js:33114"
@@ -2926,7 +2929,7 @@
 "popup-arcade.js:261"
 ],
 "An expression in this pop-up was": [
-"dashboard.js:3065",
+"dashboard.js:3043",
 "webmap-popup-arcade.js:122"
 ],
 "An expression is named in the title or the text as {expression/name}, or shown as a row of the list.": [
@@ -3055,7 +3058,7 @@
 "form-designer.js:1721"
 ],
 "Answer the waiting change first.": [
-"assistant-studio.js:1179"
+"assistant-studio.js:1210"
 ],
 "Answer {0} in the feature card.": [
 "webmap-table-form.js:48"
@@ -3229,7 +3232,7 @@
 "webmap.js:1555"
 ],
 "Approve": [
-"assistant-studio.js:924"
+"assistant-studio.js:955"
 ],
 "Apps": [
 "app-launcher.js:69",
@@ -3278,7 +3281,7 @@
 "webmap.js:793"
 ],
 "ArcGISImageServiceLayer": [
-"dashboard.js:2740",
+"dashboard.js:2718",
 "experience.js:5353",
 "webmap.js:2615"
 ],
@@ -3336,7 +3339,7 @@
 "experience-builder.js:2994"
 ],
 "Area {0}": [
-"dashboard.js:3624"
+"dashboard.js:3604"
 ],
 "Area's coordinates": [
 "assistant-studio.js:43"
@@ -3346,7 +3349,7 @@
 "console.js:20205"
 ],
 "Area: {0}. Perimeter: {1}.": [
-"dashboard.js:3624"
+"dashboard.js:3604"
 ],
 "AreaGeodetic": [
 "arcade.js:3330",
@@ -3457,7 +3460,7 @@
 "arcade.js:3405"
 ],
 "Ask about this map, or for analysis on it. Mark a point or a shape below to say “here”.": [
-"assistant-studio.js:776"
+"assistant-studio.js:807"
 ],
 "Ask an administrator of this server to reset it. They pass you a new password, and you choose your own the first time you use it. If you sign in with your organization's account, your organization resets it.": [
 "index.html:400"
@@ -3467,7 +3470,7 @@
 "webmap.html:1013"
 ],
 "Ask for something to be made or found.": [
-"assistant-studio.js:777"
+"assistant-studio.js:808"
 ],
 "Ask for the location when the page opens": [
 "experience-builder.js:3089"
@@ -3520,7 +3523,7 @@
 "index.html:210"
 ],
 "Assistant:": [
-"assistant-studio.js:808"
+"assistant-studio.js:839"
 ],
 "At": [
 "index.html:1257"
@@ -3637,7 +3640,7 @@
 "arcade.js:3405"
 ],
 "Attach a CSV or GeoJSON file.": [
-"assistant-studio.js:1076"
+"assistant-studio.js:1107"
 ],
 "Attach a file": [
 "experience.js:10587"
@@ -3708,7 +3711,7 @@
 "forms/xlsform-eval.js:401"
 ],
 "Attributions": [
-"graticula.js:478",
+"graticula.js:533",
 "webmap.js:389"
 ],
 "Audio": [
@@ -3897,9 +3900,9 @@
 "dashboard-designer.js:221"
 ],
 "Basemap": [
-"dashboard.js:3294",
-"dashboard.js:3445",
-"dashboard.js:3492"
+"dashboard.js:3272",
+"dashboard.js:3423",
+"dashboard.js:3472"
 ],
 "Basemap gallery": [
 "dashboard-designer.js:36",
@@ -3910,13 +3913,13 @@
 "webmap.js:747"
 ],
 "Basemap layer not drawn": [
-"graticula-scene.js:1552"
+"graticula-scene.js:1578"
 ],
 "Basemap: whoever you are entitled to use": [
 "view.js:451"
 ],
 "Basemap: {0}.": [
-"dashboard.js:3478"
+"dashboard.js:3458"
 ],
 "Basemaps": [
 "experience-builder.js:2739",
@@ -4055,11 +4058,11 @@
 "webmap.html:802"
 ],
 "Bookmark {0}": [
-"dashboard.js:3400"
+"dashboard.js:3378"
 ],
 "Bookmarks": [
 "dashboard-designer.js:36",
-"dashboard.js:3293",
+"dashboard.js:3271",
 "experience-builder.js:77"
 ],
 "Boolean": [
@@ -4148,7 +4151,7 @@
 "arcade.js:2714"
 ],
 "Buffer {0} by 500 meters": [
-"assistant-studio.js:435"
+"assistant-studio.js:466"
 ],
 "BufferGeodetic": [
 "arcade.js:3396"
@@ -4743,6 +4746,9 @@
 "Changes saved here are a draft: the people filling it in get them when it is published again. A new question becomes a new field; a question taken out keeps its field and its answers; a question's type and the layer name cannot change.": [
 "form-designer.js:652"
 ],
+"Changes the item's {0}.": [
+"assistant-studio.js:260"
+],
 "Changes to this layer, newest first. Choose one to see that feature's versions.": [
 "console.js:20513"
 ],
@@ -4760,7 +4766,7 @@
 "forms/fill.js:5223"
 ],
 "Changes you have not saved in this page will be lost.": [
-"webmap-assistant.js:427"
+"webmap-assistant.js:453"
 ],
 "Changes {0} in every map that has not styled it itself.": [
 "webmap.js:1460"
@@ -4893,16 +4899,16 @@
 "dashboard-designer.js:1353"
 ],
 "Choose Area, then click on the map; double-click to finish.": [
-"dashboard.js:3608"
+"dashboard.js:3588"
 ],
 "Choose Distance or Area, then click on the map; double-click to finish.": [
-"dashboard.js:3608"
+"dashboard.js:3588"
 ],
 "Choose Distance or Area, then tap or click the map to add points; double-tap or double-click to finish. Distances and areas are measured on the sphere, not on the flat map, so they hold at any latitude.": [
 "webmap.html:956"
 ],
 "Choose Distance, then click on the map; double-click to finish.": [
-"dashboard.js:3608"
+"dashboard.js:3588"
 ],
 "Choose Follow me again to go back to your location.": [
 "experience.js:7625"
@@ -5386,7 +5392,7 @@
 "console.js:31821"
 ],
 "Cleared.": [
-"dashboard.js:3685",
+"dashboard.js:3665",
 "experience.js:4791",
 "experience.js:6372"
 ],
@@ -5451,7 +5457,7 @@
 "experience.js:6133"
 ],
 "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.": [
-"dashboard.js:3697",
+"dashboard.js:3677",
 "experience.js:10184",
 "experience.js:11068"
 ],
@@ -6618,7 +6624,7 @@
 "console.js:7731"
 ],
 "Data attribution": [
-"graticula-scene.js:1485"
+"graticula-scene.js:1511"
 ],
 "Data editor": [
 "console.js:3371"
@@ -6804,7 +6810,7 @@
 "experience-builder.js:3229"
 ],
 "Decline": [
-"assistant-studio.js:924",
+"assistant-studio.js:955",
 "console.js:44576"
 ],
 "Decline {0}'s invitation": [
@@ -7281,7 +7287,7 @@
 "Details": [
 "app-galleries.js:376",
 "app-galleries.js:378",
-"assistant-studio.js:908"
+"assistant-studio.js:939"
 ],
 "Details of an image": [
 "experience-builder.js:3151"
@@ -7487,13 +7493,13 @@
 "experience-builder.js:3055"
 ],
 "Distance {0}": [
-"dashboard.js:3626"
+"dashboard.js:3606"
 ],
 "Distance, nearest first": [
 "experience-builder.js:5373"
 ],
 "Distance: {0}.": [
-"dashboard.js:3626"
+"dashboard.js:3606"
 ],
 "DistanceGeodetic": [
 "arcade.js:3354",
@@ -8516,7 +8522,7 @@
 "experience.js:10454"
 ],
 "Elevation not drawn": [
-"graticula-scene.js:1607"
+"graticula-scene.js:1635"
 ],
 "Elevation profile": [
 "experience-builder.js:90",
@@ -8703,7 +8709,7 @@
 ],
 "Enter": [
 "assistant-help.js:260",
-"assistant-studio.js:1186",
+"assistant-studio.js:1217",
 "backups-restore.js:433"
 ],
 "Enter a From value lower than To.": [
@@ -9102,7 +9108,7 @@
 "experience.js:5121"
 ],
 "Every selection was cleared.": [
-"dashboard.js:3828"
+"dashboard.js:3808"
 ],
 "Every service is answering": [
 "console.js:17953"
@@ -9314,8 +9320,8 @@
 "webmap.js:5451"
 ],
 "Extrude": [
-"graticula-scene.js:1007",
-"graticula-scene.js:279"
+"graticula-scene.js:1033",
+"graticula-scene.js:294"
 ],
 "Extruded": [
 "scene.js:634"
@@ -9411,8 +9417,8 @@
 "console.js:35906"
 ],
 "Feature Layer": [
-"dashboard.js:2755",
-"dashboard.js:3922",
+"dashboard.js:2733",
+"dashboard.js:3896",
 "experience-core.js:3859"
 ],
 "Feature Service": [
@@ -9429,8 +9435,8 @@
 "console.js:30791"
 ],
 "Feature details": [
-"graticula-scene.js:2295",
-"graticula.js:691"
+"graticula-scene.js:2347",
+"graticula.js:746"
 ],
 "Feature info": [
 "experience-builder.js:107",
@@ -9486,7 +9492,8 @@
 "arcade.js:2074"
 ],
 "FeatureCollection": [
-"graticula-scene.js:2281"
+"graticula-scene.js:1825",
+"graticula-scene.js:2333"
 ],
 "FeatureInFilter": [
 "arcade.js:3388"
@@ -9620,7 +9627,7 @@
 ],
 "Feet": [
 "analysis.js:58",
-"dashboard.js:3587",
+"dashboard.js:3567",
 "experience-builder.js:2986"
 ],
 "Fenced": [
@@ -9863,7 +9870,7 @@
 "dashboard.html:75"
 ],
 "Filters ({0} set)": [
-"dashboard.js:3797"
+"dashboard.js:3777"
 ],
 "Filters as soon as a day is chosen": [
 "experience-builder.js:6341"
@@ -9908,7 +9915,7 @@
 "webmap.html:947"
 ],
 "Find in this map": [
-"dashboard.js:3543"
+"dashboard.js:3523"
 ],
 "Find it in My content": [
 "raster-save.js:242"
@@ -9937,7 +9944,7 @@
 "graticula-scene-widgets.js:174"
 ],
 "Finding your location…": [
-"dashboard.js:3717",
+"dashboard.js:3697",
 "experience.js:12419",
 "experience.js:7041"
 ],
@@ -9949,7 +9956,7 @@
 "experience.js:4396"
 ],
 "Finish": [
-"dashboard.js:3602",
+"dashboard.js:3582",
 "experience.js:10047",
 "experience.js:10050"
 ],
@@ -11163,7 +11170,7 @@
 ],
 "Hectares": [
 "analysis.js:59",
-"dashboard.js:3590",
+"dashboard.js:3570",
 "experience-builder.js:2989"
 ],
 "Height": [
@@ -11565,10 +11572,10 @@
 "console.js:41939"
 ],
 "I attached {0}; it is published as {1}, {2}": [
-"assistant-studio.js:347"
+"assistant-studio.js:378"
 ],
 "I attached {0}; it is published as {1}, {2}{3}.": [
-"assistant-studio.js:347"
+"assistant-studio.js:378"
 ],
 "I have copied it": [
 "index.html:2215",
@@ -11590,8 +11597,8 @@
 "console.js:41942"
 ],
 "Icon": [
-"graticula-scene.js:1009",
-"graticula-scene.js:279",
+"graticula-scene.js:1035",
+"graticula-scene.js:294",
 "scene.js:635"
 ],
 "Icon colour": [
@@ -11757,8 +11764,8 @@
 "experience-builder.js:4078"
 ],
 "Imperial": [
-"dashboard.js:3587",
-"dashboard.js:3589",
+"dashboard.js:3567",
+"dashboard.js:3569",
 "experience-builder.js:2986"
 ],
 "Import and publish": [
@@ -12008,7 +12015,7 @@
 "experience-builder.js:3030"
 ],
 "Intersect two of these layers and add the result to the map": [
-"assistant-studio.js:438"
+"assistant-studio.js:469"
 ],
 "Intersection": [
 "arcade.js:3399"
@@ -12132,7 +12139,7 @@
 "dashboard.js:461"
 ],
 "It could not be undone. Try again.": [
-"assistant-studio.js:1013"
+"assistant-studio.js:1044"
 ],
 "It does not compile: {0}": [
 "webmap-popup-panel.js:161"
@@ -12557,7 +12564,7 @@
 "experience-builder.js:1775"
 ],
 "Its map has no layers with a legend.": [
-"dashboard.js:3740"
+"dashboard.js:3720"
 ],
 "Its members, groups, content, roles and settings are deleted, and this cannot be undone. Tables it published to this server's datastore stay there.": [
 "index.html:2233"
@@ -12605,8 +12612,11 @@
 "Its public tiles. Nothing to set up.": [
 "console.js:28337"
 ],
+"Its result comes back in the answer and is not saved.": [
+"assistant-studio.js:294"
+],
 "Its result is saved as a new layer of yours.": [
-"assistant-studio.js:263"
+"assistant-studio.js:294"
 ],
 "Its results are listed under Results.": [
 "experience.js:8673"
@@ -12966,7 +12976,7 @@
 "Kilometers": [
 "analysis.js:213",
 "analysis.js:58",
-"dashboard.js:3587"
+"dashboard.js:3567"
 ],
 "Kilometers and meters": [
 "experience-builder.js:3184",
@@ -13463,8 +13473,8 @@
 ],
 "Legend": [
 "dashboard-designer.js:36",
-"dashboard.js:3291",
-"dashboard.js:3745"
+"dashboard.js:3269",
+"dashboard.js:3725"
 ],
 "Length": [
 "arcade.js:2689",
@@ -13625,13 +13635,13 @@
 "LineString": [
 "console.js:29578",
 "console.js:30852",
-"dashboard.js:3584"
+"dashboard.js:3564"
 ],
 "LineString Z": [
 "console.js:30865"
 ],
 "LineSymbol3D": [
-"graticula-scene.js:277"
+"graticula-scene.js:292"
 ],
 "Lines": [
 "console.js:14695"
@@ -13669,7 +13679,7 @@
 "assistant-settings.js:472"
 ],
 "List my layers and what each holds": [
-"assistant-studio.js:452"
+"assistant-studio.js:483"
 ],
 "List of {0}": [
 "console.js:20822"
@@ -13714,7 +13724,7 @@
 "experience-builder.js:6486"
 ],
 "Loading the basemaps…": [
-"dashboard.js:3412"
+"dashboard.js:3390"
 ],
 "Loading the choices…": [
 "forms/fill.js:415",
@@ -13748,7 +13758,7 @@
 "experience.js:8538"
 ],
 "Loading the map…": [
-"dashboard.js:2713",
+"dashboard.js:2699",
 "webmap.html:726"
 ],
 "Loading the questions…": [
@@ -13988,10 +13998,10 @@
 "assistant-studio.js:193"
 ],
 "Make a field form for one of my layers": [
-"assistant-studio.js:453"
+"assistant-studio.js:484"
 ],
 "Make a field form that writes to this layer": [
-"assistant-studio.js:444"
+"assistant-studio.js:475"
 ],
 "Make a form": [
 "assistant-studio.js:193"
@@ -14015,10 +14025,10 @@
 "assistant-studio.js:193"
 ],
 "Make a web map of my layers": [
-"assistant-studio.js:454"
+"assistant-studio.js:485"
 ],
 "Make a web map with this layer": [
-"assistant-studio.js:445"
+"assistant-studio.js:476"
 ],
 "Make and edit web maps": [
 "app-launcher.js:23"
@@ -14064,10 +14074,10 @@
 "locator-studio.js:807"
 ],
 "Make these changes?": [
-"assistant-studio.js:888"
+"assistant-studio.js:919"
 ],
 "Make this change?": [
-"assistant-studio.js:888"
+"assistant-studio.js:919"
 ],
 "Make this the default style of '{0}'? Every map and client that has not styled it itself will draw it this way.": [
 "webmap.js:1872"
@@ -14153,7 +14163,7 @@
 "webmap.html:732"
 ],
 "Map credits": [
-"dashboard.js:2730"
+"dashboard.js:2708"
 ],
 "Map data © OpenStreetMap contributors": [
 "experience.js:1461",
@@ -14227,7 +14237,7 @@
 "experience-builder.js:3271"
 ],
 "Map tools": [
-"dashboard.js:3307",
+"dashboard.js:3285",
 "experience-builder.js:2956"
 ],
 "Map · Graticula": [
@@ -14243,10 +14253,10 @@
 "webmap.html:860"
 ],
 "Map. The arrow keys move it; Enter shows what is at its centre.": [
-"graticula.js:461"
+"graticula.js:516"
 ],
 "Map; use the zoom buttons to zoom": [
-"dashboard.js:2840"
+"dashboard.js:2818"
 ],
 "MapServer": [
 "console.js:22357",
@@ -14281,7 +14291,7 @@
 "webmap.html:1022"
 ],
 "Mark a point on the map, then ask me to buffer it": [
-"assistant-studio.js:435"
+"assistant-studio.js:466"
 ],
 "Mark cleared.": [
 "webmap-assistant.js:294"
@@ -14355,8 +14365,8 @@
 ],
 "Measure": [
 "dashboard-designer.js:1326",
-"dashboard.js:3296",
-"dashboard.js:3602"
+"dashboard.js:3274",
+"dashboard.js:3582"
 ],
 "Measure each drawing on the map": [
 "experience-builder.js:3245"
@@ -14547,7 +14557,7 @@
 "scene.js:95"
 ],
 "MeshSymbol3D": [
-"graticula-scene.js:277"
+"graticula-scene.js:292"
 ],
 "Message": [
 "console.js:35503"
@@ -14571,7 +14581,7 @@
 ],
 "Meters": [
 "analysis.js:58",
-"dashboard.js:3587",
+"dashboard.js:3567",
 "experience-builder.js:2986"
 ],
 "Method": [
@@ -14591,8 +14601,8 @@
 "console.js:40610"
 ],
 "Metric": [
-"dashboard.js:3587",
-"dashboard.js:3589",
+"dashboard.js:3567",
+"dashboard.js:3569",
 "experience-builder.js:2986"
 ],
 "Microphone permission was refused. Choose a recording instead.": [
@@ -14624,7 +14634,7 @@
 ],
 "Miles": [
 "analysis.js:58",
-"dashboard.js:3588",
+"dashboard.js:3568",
 "experience-builder.js:2987"
 ],
 "Miles and feet": [
@@ -15046,7 +15056,7 @@
 ],
 "My location": [
 "dashboard-designer.js:1327",
-"dashboard.js:3297",
+"dashboard.js:3275",
 "experience-builder.js:5126"
 ],
 "My organization": [
@@ -15206,7 +15216,7 @@
 "view.js:545"
 ],
 "Natural Earth (public domain)": [
-"graticula.js:412",
+"graticula.js:408",
 "ground.js:181",
 "ground.js:210"
 ],
@@ -15215,7 +15225,7 @@
 ],
 "Nautical miles": [
 "analysis.js:65",
-"dashboard.js:3588",
+"dashboard.js:3568",
 "experience-builder.js:2987"
 ],
 "NauticalMiles": [
@@ -15488,9 +15498,9 @@
 "experience.js:5722"
 ],
 "Next feature": [
-"dashboard.js:2887",
-"graticula-scene.js:2331",
-"graticula.js:733"
+"dashboard.js:2865",
+"graticula-scene.js:2383",
+"graticula.js:788"
 ],
 "Next layer": [
 "experience.js:7160"
@@ -15525,10 +15535,10 @@
 "webmap-form.js:388"
 ],
 "No \"{0}\" event on a Collection.": [
-"graticula-scene.js:180"
+"graticula-scene.js:195"
 ],
 "No \"{0}\" event on a MapView.": [
-"graticula.js:534"
+"graticula.js:589"
 ],
 "No Inbox layer for": [
 "forms/fill.js:4905"
@@ -15588,7 +15598,7 @@
 "console.js:40278"
 ],
 "No basemap": [
-"dashboard.js:3441",
+"dashboard.js:3419",
 "scene.js:1590",
 "webmap.js:494"
 ],
@@ -15890,7 +15900,7 @@
 "experience.js:13829"
 ],
 "No layer in this scene has a legend to show.": [
-"graticula-scene.js:2526"
+"graticula-scene.js:2578"
 ],
 "No layer is chosen for the records this form opens yet.": [
 "experience.js:15466"
@@ -16437,7 +16447,7 @@
 "console.js:28791"
 ],
 "None of this gallery's basemaps is on this portal, so the organization's basemaps are listed.": [
-"dashboard.js:3432"
+"dashboard.js:3410"
 ],
 "None of your layers holds points. Publish a point layer of addresses first.": [
 "locator-studio.js:116"
@@ -16545,10 +16555,10 @@
 "webmap-form.js:710"
 ],
 "Not attached. The server could not be reached. Try again.": [
-"assistant-studio.js:1105"
+"assistant-studio.js:1136"
 ],
 "Not attached: {0}": [
-"assistant-studio.js:1105"
+"assistant-studio.js:1136"
 ],
 "Not attached: {0}.": [
 "experience.js:11351",
@@ -17108,7 +17118,7 @@
 "dashboard-designer.js:1957"
 ],
 "Nothing found.": [
-"dashboard.js:3567"
+"dashboard.js:3547"
 ],
 "Nothing has been added yet.": [
 "experience-builder.js:2947",
@@ -17174,7 +17184,7 @@
 "console.js:18600"
 ],
 "Nothing is at the centre of the map.": [
-"graticula.js:656"
+"graticula.js:711"
 ],
 "Nothing is copied": [
 "console.js:29753"
@@ -17426,8 +17436,8 @@
 "console.js:41995"
 ],
 "Object": [
-"graticula-scene.js:1008",
-"graticula-scene.js:279"
+"graticula-scene.js:1034",
+"graticula-scene.js:294"
 ],
 "Object id": [
 "console.js:27771",
@@ -17858,10 +17868,10 @@
 "dashboard-designer.js:221"
 ],
 "One of this gallery's basemaps is not on this portal, so it is not listed.": [
-"dashboard.js:3425"
+"dashboard.js:3403"
 ],
 "One of this gallery's web maps has no basemap, so it is not listed.": [
-"dashboard.js:3428"
+"dashboard.js:3406"
 ],
 "One or more, separated by commas: 100, 250, 500.": [
 "analysis.js:242"
@@ -18308,7 +18318,7 @@
 "OpenStreetMap": [
 "console.js:28337",
 "console.js:28374",
-"dashboard.js:2723"
+"dashboard.js:3419"
 ],
 "OpenStreetMap (default)": [
 "form-designer.js:1663"
@@ -18484,7 +18494,7 @@
 "Other": [
 "console.js:38126",
 "form-multichoice.js:115",
-"graticula-scene.js:2506"
+"graticula-scene.js:2558"
 ],
 "Other organizations": [
 "console.js:1309"
@@ -18499,7 +18509,7 @@
 "console.js:12549"
 ],
 "Others": [
-"dashboard.js:2698"
+"graticula.js:463"
 ],
 "Otherwise the reader presses Apply.": [
 "experience-builder.js:6342"
@@ -18835,8 +18845,8 @@
 "scene.html:626"
 ],
 "Path": [
-"graticula-scene.js:1010",
-"graticula-scene.js:279"
+"graticula-scene.js:1036",
+"graticula-scene.js:294"
 ],
 "Pattern": [
 "experience-builder.js:3171"
@@ -18861,7 +18871,7 @@
 "console.js:26207"
 ],
 "Paused: {0}{1} is used up ({2} of {3} tokens). It resumes on {4}.": [
-"assistant-studio.js:388"
+"assistant-studio.js:419"
 ],
 "Pause…": [
 "console.js:26119",
@@ -19175,8 +19185,8 @@
 "forms/fill.js:3958"
 ],
 "PointSymbol3D": [
-"graticula-scene.js:2492",
-"graticula-scene.js:277"
+"graticula-scene.js:2544",
+"graticula-scene.js:292"
 ],
 "PointToCoordinate": [
 "arcade.js:3177",
@@ -19210,7 +19220,7 @@
 "console.js:30867"
 ],
 "PolygonSymbol3D": [
-"graticula-scene.js:277"
+"graticula-scene.js:292"
 ],
 "Polygons of another layer": [
 "analysis.js:201"
@@ -19357,9 +19367,9 @@
 "experience.js:5721"
 ],
 "Previous feature": [
-"dashboard.js:2887",
-"graticula-scene.js:2331",
-"graticula.js:732"
+"dashboard.js:2865",
+"graticula-scene.js:2383",
+"graticula.js:787"
 ],
 "Previous layer": [
 "experience.js:7160"
@@ -19601,7 +19611,7 @@
 "console.js:30452"
 ],
 "Publishing {0}…": [
-"assistant-studio.js:1079"
+"assistant-studio.js:1110"
 ],
 "Publishing — making the layers, their fields and choice lists…": [
 "console.js:37474"
@@ -20460,10 +20470,10 @@
 "index.html:621"
 ],
 "Refreshed{0}.": [
-"dashboard.js:3785"
+"dashboard.js:3765"
 ],
 "Refreshing…": [
-"dashboard.js:3780"
+"dashboard.js:3760"
 ],
 "Refuse work above this many candidate segment pairs:": [
 "index.html:3824"
@@ -20563,7 +20573,7 @@
 "console.js:42424"
 ],
 "Reload the map": [
-"webmap-assistant.js:428"
+"webmap-assistant.js:454"
 ],
 "Remap": [
 "raster-save.js:106",
@@ -20859,7 +20869,7 @@
 "console.js:41857"
 ],
 "Removed {0} from the map.": [
-"webmap-assistant.js:469"
+"webmap-assistant.js:503"
 ],
 "Removed {0}.": [
 "experience.js:8802",
@@ -20939,8 +20949,8 @@
 "console.js:11819"
 ],
 "Renderer not applied to tiles": [
-"graticula-scene.js:1756",
-"graticula-scene.js:1765"
+"graticula-scene.js:1784",
+"graticula-scene.js:1793"
 ],
 "Repeat": [
 "form-designer.js:239",
@@ -21064,7 +21074,7 @@
 "experience.js:1660"
 ],
 "Reset rotation": [
-"graticula.js:480",
+"graticula.js:535",
 "webmap.js:390"
 ],
 "Reset to north": [
@@ -21143,7 +21153,7 @@
 "experience.js:7062"
 ],
 "Results of: {0}{1}": [
-"assistant-studio.js:713"
+"assistant-studio.js:744"
 ],
 "Results sorted by": [
 "experience-builder.js:5947"
@@ -22086,7 +22096,7 @@
 ],
 "Searching…": [
 "console.js:43067",
-"dashboard.js:3555",
+"dashboard.js:3535",
 "experience.js:2027"
 ],
 "Second": [
@@ -22286,7 +22296,7 @@
 "experience.js:12851"
 ],
 "Selections reset to their defaults.": [
-"dashboard.js:3828"
+"dashboard.js:3808"
 ],
 "Selector in a side panel": [
 "dashboard-designer.js:644"
@@ -22947,13 +22957,13 @@
 "experience-core.js:6826"
 ],
 "Show on the map": [
-"assistant-studio.js:750"
+"assistant-studio.js:781"
 ],
 "Show only the chosen time on open": [
 "experience-builder.js:6255"
 ],
 "Show only the features that match a condition I describe": [
-"assistant-studio.js:437"
+"assistant-studio.js:468"
 ],
 "Show only this image": [
 "experience.js:9810"
@@ -23806,34 +23816,34 @@
 "analysis.js:66"
 ],
 "Square US survey feet": [
-"dashboard.js:3590",
+"dashboard.js:3570",
 "experience-builder.js:2989"
 ],
 "Square bins": [
 "analysis.js:201"
 ],
 "Square feet": [
-"dashboard.js:3590",
+"dashboard.js:3570",
 "experience-builder.js:2989",
 "experience-builder.js:3224"
 ],
 "Square kilometers": [
-"dashboard.js:3589",
+"dashboard.js:3569",
 "experience-builder.js:2988",
 "experience-builder.js:3224"
 ],
 "Square meters": [
-"dashboard.js:3589",
+"dashboard.js:3569",
 "experience-builder.js:2988",
 "experience-builder.js:3224"
 ],
 "Square miles": [
-"dashboard.js:3591",
+"dashboard.js:3571",
 "experience-builder.js:2990",
 "experience-builder.js:3225"
 ],
 "Square yards": [
-"dashboard.js:3591",
+"dashboard.js:3571",
 "experience-builder.js:2990",
 "experience-builder.js:3225"
 ],
@@ -24449,7 +24459,7 @@
 "assistant-help.js:18"
 ],
 "Suggest a better title, summary and tags": [
-"assistant-studio.js:446"
+"assistant-studio.js:477"
 ],
 "Suggest with the assistant": [
 "assistant-help.js:18"
@@ -24464,7 +24474,7 @@
 "assistant-help.js:269"
 ],
 "Suggestions": [
-"assistant-studio.js:781",
+"assistant-studio.js:812",
 "experience.js:7875",
 "experience.js:8085"
 ],
@@ -24487,10 +24497,10 @@
 "analysis.js:271"
 ],
 "Summarize the features I selected": [
-"assistant-studio.js:437"
+"assistant-studio.js:468"
 ],
 "Summarize what this is and what its fields hold": [
-"assistant-studio.js:443"
+"assistant-studio.js:474"
 ],
 "Summarize within": [
 "analysis.js:28"
@@ -24802,7 +24812,7 @@
 "experience.js:11064"
 ],
 "Tap the map to add points and double-tap to finish; or pan the map, tap Add a point at the map's centre, and tap Finish.": [
-"dashboard.js:3696"
+"dashboard.js:3676"
 ],
 "Tap the map to add points, and double-tap to finish. Tap Stop to cancel.": [
 "experience.js:12704",
@@ -24973,7 +24983,7 @@
 "console.js:43886"
 ],
 "That answer has no features to show.": [
-"webmap-assistant.js:482"
+"webmap-assistant.js:516"
 ],
 "That answer is worked out from others, so a link cannot set it.": [
 "forms/fill.js:332",
@@ -25190,7 +25200,7 @@
 "assistant-studio.js:220"
 ],
 "The answer was cut off at its length limit.": [
-"assistant-studio.js:363"
+"assistant-studio.js:394"
 ],
 "The answers could not be read.": [
 "console.js:37831"
@@ -25230,14 +25240,14 @@
 "experience-builder.js:5036"
 ],
 "The assistant changed this map's item.": [
-"webmap-assistant.js:443"
+"webmap-assistant.js:477"
 ],
 "The assistant could not be reached. Try again.": [
 "assistant-help.js:294",
-"assistant-studio.js:977"
+"assistant-studio.js:1008"
 ],
 "The assistant declined to answer.": [
-"assistant-studio.js:364"
+"assistant-studio.js:395"
 ],
 "The assistant members use in Studio and Map Viewer, and the AI clients that connect over MCP.": [
 "index.html:1443"
@@ -25357,7 +25367,7 @@
 "mcp-catalog-studio.js:257"
 ],
 "The change to this map's item was undone.": [
-"webmap-assistant.js:449"
+"webmap-assistant.js:483"
 ],
 "The check left {0} {1}, listed on the form's page.": [
 "form-designer.js:2073"
@@ -25865,6 +25875,9 @@
 "The form was changed in the designer after it was published. People filling it in see the published version until it is published again: a new question becomes a new field, and a question taken out keeps its field and its answers.": [
 "console.js:37360"
 ],
+"The form {0}. A published form changes only when it is published again.": [
+"assistant-studio.js:268"
+],
 "The form's link is on the clipboard.": [
 "app-galleries.js:487"
 ],
@@ -26297,7 +26310,7 @@
 "webmap.js:4337"
 ],
 "The map did not become ready within 15 seconds. It is usually its panel being hidden or having no height.": [
-"graticula.js:510"
+"graticula.js:565"
 ],
 "The map document": [
 "console.js:7665"
@@ -26326,7 +26339,7 @@
 "view.js:1338"
 ],
 "The map is at your location.": [
-"dashboard.js:3729"
+"dashboard.js:3709"
 ],
 "The map is back where it opened.": [
 "experience.js:1657"
@@ -26401,7 +26414,7 @@
 "console.js:6713"
 ],
 "The map's own basemap": [
-"dashboard.js:3437"
+"dashboard.js:3415"
 ],
 "The map's width it starts with, in pixels": [
 "experience-builder.js:3281"
@@ -27592,6 +27605,12 @@
 "The time zone '{0}' is not known here; UTC and offsets such as +07:00 are.": [
 "arcade.js:673"
 ],
+"The title becomes “{0}”, and the item's {1} change.": [
+"assistant-studio.js:258"
+],
+"The title becomes “{0}”.": [
+"assistant-studio.js:259"
+],
 "The title of {0} in OGC clients": [
 "console.js:12421"
 ],
@@ -27712,6 +27731,9 @@
 ],
 "The visible range of {0} was set.": [
 "scene.js:527"
+],
+"The web map {0}.": [
+"assistant-studio.js:277"
 ],
 "The web maps could not be listed: {0}": [
 "experience-builder.js:5104"
@@ -28013,7 +28035,7 @@
 "forms/fill.js:931"
 ],
 "These features have no shape to show.": [
-"webmap-assistant.js:491"
+"webmap-assistant.js:525"
 ],
 "These files were": [
 "console.js:41564"
@@ -28076,7 +28098,7 @@
 "console.js:44417"
 ],
 "They could not be shown: {0}": [
-"webmap-assistant.js:501"
+"webmap-assistant.js:535"
 ],
 "They follow the feature face — derived, with no column to set — so a switch for them would be a control for a capability that does not exist, which is ADR-034's prohibition. Saying so beats leaving an operator to wonder whether the screen forgot them. -->": [
 "console.js:24805"
@@ -28297,7 +28319,7 @@
 "console.js:41216"
 ],
 "This file needs Add item, which reads it in a separate step.": [
-"assistant-studio.js:1095"
+"assistant-studio.js:1126"
 ],
 "This file was": [
 "console.js:41564"
@@ -28575,7 +28597,7 @@
 "analysis.js:255"
 ],
 "This legend's map is not on the dashboard or could not be drawn.": [
-"dashboard.js:3738"
+"dashboard.js:3718"
 ],
 "This list comes from the server, so it cannot be asked for until there is a server to": [
 "console.js:27042"
@@ -28614,10 +28636,10 @@
 "experience.js:12810"
 ],
 "This map has no layers this page draws.": [
-"dashboard.js:3367"
+"dashboard.js:3345"
 ],
 "This map has no layers with a legend.": [
-"dashboard.js:3353"
+"dashboard.js:3331"
 ],
 "This map has no layers yet.": [
 "webmap.js:1284",
@@ -28645,7 +28667,7 @@
 "view.js:1468"
 ],
 "This map widget names no web map.": [
-"dashboard.js:2710"
+"dashboard.js:2696"
 ],
 "This map's areas could not be read: {0}": [
 "console.js:6669"
@@ -28672,8 +28694,8 @@
 "dashboard-designer.js:44"
 ],
 "This month's assistant budget is used up.": [
-"assistant-studio.js:1175",
-"assistant-studio.js:942"
+"assistant-studio.js:1206",
+"assistant-studio.js:973"
 ],
 "This organization has no active partner yet:": [
 "console.js:45419"
@@ -29769,7 +29791,7 @@
 "forms/fill.js:425"
 ],
 "Type what to look for.": [
-"dashboard.js:3554",
+"dashboard.js:3534",
 "experience.js:8126",
 "graticula-scene-tools.js:768"
 ],
@@ -29796,7 +29818,7 @@
 "dashboard-core.js:2807"
 ],
 "US survey feet": [
-"dashboard.js:3588",
+"dashboard.js:3568",
 "experience-builder.js:2987"
 ],
 "Unapplied changes": [
@@ -29823,39 +29845,39 @@
 ],
 "Undo": [
 "assistant-help.js:213",
-"assistant-studio.js:861",
+"assistant-studio.js:892",
 "dashboard-designer.js:412"
 ],
 "Undo last point": [
 "webmap.html:868"
 ],
 "Undo: put back {0}": [
-"assistant-studio.js:290"
+"assistant-studio.js:321"
 ],
 "Undo: remove {0}": [
-"assistant-studio.js:291"
+"assistant-studio.js:322"
 ],
 "Undo: {0}": [
-"assistant-studio.js:291",
+"assistant-studio.js:322",
 "form-designer.js:2210"
 ],
 "Undoing…": [
-"assistant-studio.js:998"
+"assistant-studio.js:1029"
 ],
 "Undone. Drawings on the map: {0}.": [
 "experience.js:6358"
 ],
 "Undone: in the recycle bin": [
-"assistant-studio.js:296"
+"assistant-studio.js:327"
 ],
 "Undone: put back as it was": [
-"assistant-studio.js:296"
+"assistant-studio.js:327"
 ],
 "Undone: {0}": [
 "form-designer.js:2259"
 ],
 "Undone: {0}. {1}": [
-"assistant-studio.js:1008"
+"assistant-studio.js:1039"
 ],
 "Unexpected": [
 "forms/xlsform-eval.js:505"
@@ -29883,7 +29905,7 @@
 "console.js:11819"
 ],
 "Unit": [
-"dashboard.js:3602",
+"dashboard.js:3582",
 "experience-builder.js:5956",
 "experience.js:8537"
 ],
@@ -30709,7 +30731,7 @@
 ],
 "Water": [
 "console.js:14782",
-"graticula-scene.js:279",
+"graticula-scene.js:294",
 "scene.js:459"
 ],
 "Ways of flying": [
@@ -30744,7 +30766,7 @@
 "Web Map": [
 "console.js:5499",
 "dashboard.js:234",
-"dashboard.js:3489"
+"dashboard.js:3469"
 ],
 "Web Mapping Application": [
 "console.js:35907",
@@ -30791,7 +30813,7 @@
 "experience-builder.js:5100"
 ],
 "WebGL is not available": [
-"graticula-scene.js:1469",
+"graticula-scene.js:1495",
 "scene.js:2800"
 ],
 "WebMap": [
@@ -31144,7 +31166,7 @@
 "index.html:700"
 ],
 "What you write, and what the assistant reads to answer you, is sent to {0} under your organization's account. It can do only what you can do.": [
-"assistant-studio.js:1060"
+"assistant-studio.js:1091"
 ],
 "What {0} allows in value {1}": [
 "contingent-studio.js:289"
@@ -31336,14 +31358,14 @@
 "console.js:11819"
 ],
 "Which layers are on this map, and how many features are in view?": [
-"assistant-studio.js:436"
+"assistant-studio.js:467"
 ],
 "Which log": [
 "console.js:35508",
 "index.html:2054"
 ],
 "Which of my layers were changed this week?": [
-"assistant-studio.js:451"
+"assistant-studio.js:482"
 ],
 "Which of the service's styles, since ADR-094.": [
 "console.js:11819"
@@ -31635,7 +31657,7 @@
 "console.js:37383"
 ],
 "Working…": [
-"assistant-studio.js:947"
+"assistant-studio.js:978"
 ],
 "World": [
 "scene.js:500"
@@ -31663,7 +31685,7 @@
 "console.js:2874"
 ],
 "Write a message first.": [
-"assistant-studio.js:1178"
+"assistant-studio.js:1209"
 ],
 "Write a whole number from 1 to 5,000.": [
 "console.js:39762"
@@ -31799,10 +31821,10 @@
 "assistant-help.js:36"
 ],
 "Written. Check it, then press Apply.": [
-"webmap-assistant.js:544"
+"webmap-assistant.js:578"
 ],
 "Written. Test it, then press Keep.": [
-"webmap-assistant.js:544"
+"webmap-assistant.js:578"
 ],
 "X and Y are found by name (x/y, lon/lat, easting/northing, or a WKT column). Fill them in only if yours are named differently. Coordinates are read as WGS 84 unless you enter an EPSG code. Excel: first sheet only.": [
 "console.js:29744"
@@ -31829,7 +31851,7 @@
 ],
 "Yards": [
 "analysis.js:58",
-"dashboard.js:3588",
+"dashboard.js:3568",
 "experience-builder.js:2987"
 ],
 "Year": [
@@ -31931,7 +31953,7 @@
 "console.js:43639"
 ],
 "You attached": [
-"assistant-studio.js:309"
+"assistant-studio.js:340"
 ],
 "You can change it because you administer content.": [
 "webmap.js:3715"
@@ -31998,7 +32020,7 @@
 "console.js:1419"
 ],
 "You have since undone what this says was done.": [
-"assistant-studio.js:815"
+"assistant-studio.js:846"
 ],
 "You have unsent answers to {0}. Send or discard them to clear the selection.": [
 "experience.js:15619"
@@ -32047,10 +32069,10 @@
 "console.js:943"
 ],
 "You undid: {0}.": [
-"assistant-studio.js:322"
+"assistant-studio.js:353"
 ],
 "You undid: {0}. The assistant is told with your next message.": [
-"assistant-studio.js:312"
+"assistant-studio.js:343"
 ],
 "You will be asked to set it up again the next time you sign in.": [
 "console.js:17307"
@@ -32062,7 +32084,7 @@
 "forms/fill.js:7395"
 ],
 "You:": [
-"assistant-studio.js:808"
+"assistant-studio.js:839"
 ],
 "Your": [
 "console.js:16796"
@@ -32102,7 +32124,7 @@
 "experience.js:15732"
 ],
 "Your browser did not allow this page to read your location.": [
-"dashboard.js:3732",
+"dashboard.js:3712",
 "experience.js:8170",
 "graticula-scene-widgets.js:173"
 ],
@@ -32182,7 +32204,7 @@
 "experience.js:7737"
 ],
 "Your location could not be found.": [
-"dashboard.js:3732",
+"dashboard.js:3712",
 "experience.js:8167",
 "experience.js:8170"
 ],
@@ -32228,7 +32250,7 @@
 "index.html:325"
 ],
 "Your monthly assistant allowance": [
-"assistant-studio.js:385"
+"assistant-studio.js:416"
 ],
 "Your organization": [
 "console.js:11301",
@@ -32252,7 +32274,7 @@
 "console.js:17307"
 ],
 "Your organization's monthly assistant budget": [
-"assistant-studio.js:385"
+"assistant-studio.js:416"
 ],
 "Your own tile services": [
 "console.js:28262",
@@ -32458,13 +32480,13 @@
 "console.js:37501"
 ],
 "a hosted layer": [
-"assistant-studio.js:345"
+"assistant-studio.js:376"
 ],
 "a knowledge graph is not served by this server": [
 "popup-arcade.js:34"
 ],
 "a layer": [
-"assistant-studio.js:354",
+"assistant-studio.js:385",
 "console.js:6133",
 "webmap-form-featuresets.js:122"
 ],
@@ -32561,7 +32583,7 @@
 "console.js:23508"
 ],
 "a {0} layer is not drawn by this viewer": [
-"graticula-scene.js:1736"
+"graticula-scene.js:1764"
 ],
 "a.btn.primary, button.primary": [
 "console.js:46553"
@@ -32824,10 +32846,10 @@
 "console.js:32178"
 ],
 "as a table": [
-"assistant-studio.js:562"
+"assistant-studio.js:593"
 ],
 "as a table and a chart": [
-"assistant-studio.js:562"
+"assistant-studio.js:593"
 ],
 "as facts.": [
 "console.js:1127"
@@ -32860,13 +32882,13 @@
 "assistant-help.js:240"
 ],
 "asstmsg asstit": [
-"assistant-studio.js:804"
+"assistant-studio.js:835"
 ],
 "asstmsg asstyou": [
-"assistant-studio.js:804"
+"assistant-studio.js:835"
 ],
 "asststep asst-{0}{1}": [
-"assistant-studio.js:824"
+"assistant-studio.js:855"
 ],
 "at character": [
 "forms/xlsform-eval.js:155"
@@ -33042,6 +33064,9 @@
 ],
 "changed it on": [
 "forms/fill.js:6293"
+],
+"changes the layer “{0}”": [
+"assistant-studio.js:274"
 ],
 "checking…": [
 "index.html:201"
@@ -33388,9 +33413,9 @@
 "console.js:11819"
 ],
 "event:": [
-"graticula-scene.js:121",
-"graticula-scene.js:122",
-"graticula-scene.js:2147"
+"graticula-scene.js:136",
+"graticula-scene.js:137",
+"graticula-scene.js:2199"
 ],
 "every address": [
 "locator-studio.js:193"
@@ -33451,7 +33476,7 @@
 "contingent-studio.js:53"
 ],
 "field is": [
-"assistant-studio.js:742"
+"assistant-studio.js:773"
 ],
 "field names them. A filter without": [
 "console.js:39698"
@@ -33472,7 +33497,7 @@
 "forms/fill.js:6859"
 ],
 "fields are": [
-"assistant-studio.js:742"
+"assistant-studio.js:773"
 ],
 "fieldset legend": [
 "contingent-studio.js:430"
@@ -33612,6 +33637,9 @@
 "globalid in ({0})": [
 "console.js:38885"
 ],
+"goTo: the camera's position names no place": [
+"graticula-scene.js:2084"
+],
 "good. Restored, it comes back at the address it had, with its sharing, its data and its id, so every map and": [
 "console.js:5398"
 ],
@@ -33631,7 +33659,7 @@
 "console.js:8951"
 ],
 "group:{0} AND type:\"Web Map\"": [
-"dashboard.js:3526",
+"dashboard.js:3506",
 "scene.js:1570",
 "webmap.js:533"
 ],
@@ -34142,7 +34170,7 @@
 "popup-elements-author.js:165"
 ],
 "its value is": [
-"dashboard.js:3065",
+"dashboard.js:3043",
 "webmap-popup-arcade.js:122"
 ],
 "its width or size": [
@@ -34912,10 +34940,10 @@
 "console.js:26748"
 ],
 "private to me": [
-"assistant-studio.js:347"
+"assistant-studio.js:378"
 ],
 "private to you": [
-"assistant-studio.js:309",
+"assistant-studio.js:340",
 "console.js:30415",
 "console.js:30553"
 ],
@@ -35134,6 +35162,9 @@
 "registered from a path are not touched.": [
 "console.js:6233"
 ],
+"removes the layer “{0}”": [
+"assistant-studio.js:274"
+],
 "rendered by this server": [
 "console.js:11819",
 "console.js:16112",
@@ -35144,6 +35175,12 @@
 ],
 "replaces the elements when you apply.": [
 "webmap-popup-panel.js:60"
+],
+"replaces the whole form": [
+"assistant-studio.js:267"
+],
+"replaces the whole map": [
+"assistant-studio.js:276"
 ],
 "required aria-required=\"true\"": [
 "webmap.js:4981"
@@ -35346,6 +35383,9 @@
 "sets its clock automatically.": [
 "console.js:34914"
 ],
+"sets the basemap to {0}": [
+"assistant-studio.js:275"
+],
 "shared update": [
 "console.js:10067"
 ],
@@ -35353,7 +35393,7 @@
 "console.js:32495"
 ],
 "shared with {0}": [
-"assistant-studio.js:347",
+"assistant-studio.js:378",
 "console.js:10226",
 "console.js:6132"
 ],
@@ -35558,6 +35598,7 @@
 "stream-studio.js:105"
 ],
 "terms of use": [
+"assistant-studio.js:254",
 "console.js:36700"
 ],
 "text value": [
@@ -35595,7 +35636,7 @@
 "console.js:31797"
 ],
 "the CSV has no latitude and longitude columns": [
-"graticula-scene.js:2280"
+"graticula-scene.js:2332"
 ],
 "the Download service is not": [
 "console.js:42060"
@@ -35671,8 +35712,8 @@
 "forms/xlsform-eval.js:287"
 ],
 "the feature has no object id to read them by": [
-"dashboard.js:3098",
-"dashboard.js:3108",
+"dashboard.js:3076",
+"dashboard.js:3086",
 "webmap-popup-elements.js:84"
 ],
 "the feature is no longer in the card": [
@@ -35680,7 +35721,7 @@
 "webmap-popup-elements.js:205"
 ],
 "the feature service has no layer": [
-"graticula-scene.js:709"
+"graticula-scene.js:724"
 ],
 "the feature's versions": [
 "console.js:20559",
@@ -35704,7 +35745,7 @@
 "analysis.js:48"
 ],
 "the first of next month (UTC)": [
-"assistant-studio.js:372"
+"assistant-studio.js:403"
 ],
 "the folder": [
 "console.js:40978",
@@ -35738,10 +35779,10 @@
 "console.js:4564"
 ],
 "the hosted layer {0} ({1})": [
-"assistant-studio.js:345"
+"assistant-studio.js:376"
 ],
 "the item has no service address": [
-"graticula-scene.js:732"
+"graticula-scene.js:747"
 ],
 "the item in Studio": [
 "console.js:22927"
@@ -35759,8 +35800,8 @@
 "webmap-form.js:1297"
 ],
 "the layer answered {0}": [
-"graticula-scene.js:525",
-"graticula-scene.js:551"
+"graticula-scene.js:540",
+"graticula-scene.js:566"
 ],
 "the layer did not add it": [
 "form-attachments.js:273"
@@ -35778,10 +35819,10 @@
 "webmap.js:1818"
 ],
 "the layer is not in this scene": [
-"graticula-scene.js:1655"
+"graticula-scene.js:1683"
 ],
 "the layer refused the edit": [
-"graticula-scene.js:528"
+"graticula-scene.js:543"
 ],
 "the layer was emptied": [
 "console.js:20616"
@@ -35838,7 +35879,7 @@
 "console.js:42665"
 ],
 "the point I marked": [
-"assistant-studio.js:433"
+"assistant-studio.js:464"
 ],
 "the point at lat {0}, lon {1}": [
 "assistant-studio.js:65"
@@ -35899,7 +35940,7 @@
 "scene.js:2128"
 ],
 "the scene service has no layer": [
-"graticula-scene.js:701"
+"graticula-scene.js:716"
 ],
 "the scene's layers": [
 "graticula-scene-tools.js:759"
@@ -35972,13 +36013,13 @@
 "console.js:26725"
 ],
 "the service's tiles are not heights: it is not published as an elevation surface": [
-"graticula-scene.js:1603"
+"graticula-scene.js:1631"
 ],
 "the services directory.": [
 "console.js:35254"
 ],
 "the shape I drew": [
-"assistant-studio.js:433"
+"assistant-studio.js:464"
 ],
 "the sheets {0}": [
 "form-designer.js:657"
@@ -36041,7 +36082,7 @@
 "console.js:46115"
 ],
 "their values are": [
-"dashboard.js:3065",
+"dashboard.js:3043",
 "webmap-popup-arcade.js:122"
 ],
 "themselves keep existing and are read under their own sharing scope.": [
@@ -36076,7 +36117,7 @@
 "form-designer.js:1997"
 ],
 "this address is not a service this viewer reads": [
-"graticula-scene.js:721"
+"graticula-scene.js:736"
 ],
 "this basemap": [
 "console.js:28362"
@@ -36106,10 +36147,10 @@
 "arcade-featureset.js:637"
 ],
 "this layer cannot be drawn as an image": [
-"graticula-scene.js:1719"
+"graticula-scene.js:1747"
 ],
 "this layer has no relationship {0}": [
-"dashboard.js:3107",
+"dashboard.js:3085",
 "webmap-popup-elements.js:93"
 ],
 "this layer's service has no layer named '{0}'.": [
@@ -36374,7 +36415,7 @@
 "console.js:30555"
 ],
 "voxel layers are not drawn by this viewer": [
-"graticula-scene.js:1716"
+"graticula-scene.js:1744"
 ],
 "warn-inline lc-wider": [
 "locator-studio.js:853"
@@ -36415,7 +36456,7 @@
 "console.js:35531"
 ],
 "what was changed": [
-"assistant-studio.js:290"
+"assistant-studio.js:321"
 ],
 "what web basemaps use": [
 "console.js:24786"
@@ -36673,7 +36714,7 @@
 "store-ha.js:279"
 ],
 "{0} This page still shows the map as it was.{1}": [
-"webmap-assistant.js:428"
+"webmap-assistant.js:454"
 ],
 "{0} Times are UTC{1}{2}, the camera's time zone by its longitude.": [
 "graticula-scene-tools.js:525"
@@ -36896,7 +36937,7 @@
 "form-info.js:617"
 ],
 "{0} changes are waiting for your answer.": [
-"assistant-studio.js:361"
+"assistant-studio.js:392"
 ],
 "{0} changing before the form can be saved; listed above the form.": [
 "form-designer.js:1992"
@@ -36959,7 +37000,7 @@
 "experience.js:9960"
 ],
 "{0} could not be loaded from this server": [
-"graticula-scene.js:1116"
+"graticula-scene.js:1142"
 ],
 "{0} could not be loaded from this server.": [
 "console.js:4696",
@@ -37071,7 +37112,7 @@
 "webmap-form.js:844"
 ],
 "{0} expressions in this pop-up were": [
-"dashboard.js:3065",
+"dashboard.js:3043",
 "webmap-popup-arcade.js:122"
 ],
 "{0} expression{1} failed.": [
@@ -37648,7 +37689,7 @@
 "console.js:30777"
 ],
 "{0} is published as {1}, private to you. The assistant is told about it when you send your next message.": [
-"assistant-studio.js:354"
+"assistant-studio.js:385"
 ],
 "{0} is published, with {1} refused": [
 "console.js:30779"
@@ -37807,7 +37848,7 @@
 "console.js:13522"
 ],
 "{0} is {1}% used ({2} of {3} tokens). It resets on {4}.": [
-"assistant-studio.js:392"
+"assistant-studio.js:423"
 ],
 "{0} is {1}, and this server takes a scene layer package or a 3D Tiles archive up to {2}.": [
 "console.js:36586"
@@ -38020,7 +38061,7 @@
 "assistant-settings.js:808"
 ],
 "{0} more {1} not shown. Ask for the fields you need.": [
-"assistant-studio.js:742"
+"assistant-studio.js:773"
 ],
 "{0} moved to {1} of {2}.": [
 "locator-order.js:44"
@@ -38069,7 +38110,7 @@
 "console.js:45724"
 ],
 "{0} not calculated, and {1} shown as a dash:": [
-"dashboard.js:3065",
+"dashboard.js:3043",
 "webmap-popup-arcade.js:122"
 ],
 "{0} now belongs to {1}.": [
@@ -38094,16 +38135,16 @@
 "console.js:18189"
 ],
 "{0} of its layers could not be read for you.": [
-"dashboard.js:2982"
+"dashboard.js:2960"
 ],
 "{0} of the {1} listed chosen, the most a ground can use ({2}): each one is a request for every tile on screen. Untick one to choose another.": [
 "console.js:28716"
 ],
 "{0} of this gallery's basemaps are not on this portal, so they are not listed.": [
-"dashboard.js:3426"
+"dashboard.js:3404"
 ],
 "{0} of this gallery's web maps have no basemap, so they are not listed.": [
-"dashboard.js:3429"
+"dashboard.js:3407"
 ],
 "{0} of value {1}": [
 "contingent-studio.js:275",
@@ -38128,7 +38169,7 @@
 "console.js:30786"
 ],
 "{0} of {1} features are shown on the map{2}. They are not part of the map and are cleared when you click it.": [
-"webmap-assistant.js:499"
+"webmap-assistant.js:533"
 ],
 "{0} of {1} from the top": [
 "console.js:41664",
@@ -38353,7 +38394,7 @@
 "experience-builder.js:6066"
 ],
 "{0} results": [
-"assistant-studio.js:560"
+"assistant-studio.js:591"
 ],
 "{0} results chosen.": [
 "experience.js:4822"
@@ -38984,6 +39025,12 @@
 "{0}'s metadata reads: it is {1}, signs people in at {2}, and its signing certificate holds until {3}.": [
 "console.js:33026"
 ],
+"{0}'s result is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
+"webmap-assistant.js:447"
+],
+"{0}'s result, {1} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
+"webmap-assistant.js:448"
+],
 "{0}'s value": [
 "console.js:41880"
 ],
@@ -39134,7 +39181,7 @@
 "console.js:36709"
 ],
 "{0}px sans-serif": [
-"graticula-scene.js:1808",
+"graticula-scene.js:1849",
 "graticula.js:179"
 ],
 "{0}{1} can't open {2} ({3}), {4}": [
@@ -39173,9 +39220,9 @@
 "console.js:11819"
 ],
 "© OpenStreetMap contributors": [
-"dashboard.js:2726",
-"dashboard.js:3466",
-"dashboard.js:3470"
+"graticula-scene.js:1591",
+"graticula.js:419",
+"ground.js:45"
 ],
 "© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)": [
 "forms/fill.js:3746"

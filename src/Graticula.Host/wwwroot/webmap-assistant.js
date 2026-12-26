@@ -422,6 +422,32 @@
     return { said: `Added ${added.join(", ")} to the map. It is not saved with the map until you save the map.` };
   }
 
+  /**
+   * An analysis's result that came back rather than being saved, read from its job and drawn on the highlight layer, the
+   * one "Show on the map" uses: it is not part of the map, and a click on the map clears it. Null when it has no shapes.
+   */
+  async function wmaShowReturned(job) {
+    const info = await wmFetch(`${job.url}?f=json`);
+    const drawn = [];
+    for (const name of Object.keys((info && info.results) || {})) {
+      const answer = await wmFetch(`${job.url}/results/${encodeURIComponent(name)}?f=json`);
+      const set = answer && answer.value && answer.value.featureSet;
+      if (!set || !Array.isArray(set.features)) continue;
+      drawn.push(...WM_ESRI.readFeatures(set, { featureProjection: WM_MERCATOR }).filter(f => f.getGeometry()));
+    }
+    if (!drawn.length) return null;
+    wm$("identify").hidden = true;
+    wmHighlight.getSource().clear();
+    wmHighlight.getSource().addFeatures(drawn);
+    const box = ol.extent.createEmpty();
+    for (const f of drawn) ol.extent.extend(box, f.getGeometry().getExtent());
+    if (WM_PHONE.matches) wmaFitAbove(box, false); else wmFit(box, 0, 60);
+    const what = String(job.task).replace(/([a-z])([A-Z])/g, "$1 $2");
+    return drawn.length === 1
+      ? `${what}'s result is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.`
+      : `${what}'s result, ${drawn.length} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.`;
+  }
+
   /** The map was changed in its item, not in this page: the page offers to read it again. */
   function wmaOfferReload(why) {
     const lost = wmState.dirty ? " Changes you have not saved in this page will be lost." : "";
@@ -438,6 +464,14 @@
         if (done) said.push(done.said);
       } catch (e) {
         said.push(`An analysis made a layer; it could not be added to the map: ${e && e.message ? e.message : e}`);
+      }
+    }
+    for (const job of C.wmaReturnedJobs(results, location.origin)) {
+      try {
+        const done = await wmaShowReturned(job);
+        if (done) said.push(done);
+      } catch (e) {
+        said.push(`An analysis returned a result; it could not be drawn on the map: ${e && e.message ? e.message : e}`);
       }
     }
     if (plan.reload) wmaOfferReload("The assistant changed this map's item.");

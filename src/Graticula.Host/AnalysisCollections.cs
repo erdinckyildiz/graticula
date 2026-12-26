@@ -49,6 +49,41 @@ internal static class AnalysisCollections
             new([.. Columns.Select(c => new FieldDescription(c.Column.Name, c.Column.Type, true, null))], null);
     }
 
+    /// <summary>
+    /// A feature collection as a web map holds one — <c>{"featureCollection": {"layers": [{layerDefinition, featureSet}]}}</c>
+    /// — read as the one layer inside it, which is the shape the analysis tools take. A model driving the assistant
+    /// sent this shape twice before the bare one on 2026-12-26, and each refused try cost the person an approval card.
+    /// Anything else is returned as it was.
+    /// </summary>
+    /// <param name="node">The parameter's value.</param>
+    /// <param name="why">Why the wrapper cannot be read: it holds no layer, or more than one.</param>
+    /// <returns>The layer inside the wrapper, or the value itself.</returns>
+    public static JsonNode? Unwrapped(JsonNode? node, out string? why)
+    {
+        why = null;
+
+        if (node is not JsonObject o || o["featureCollection"] is not JsonObject wrapper || o["featureSet"] is not null || o["url"] is not null)
+        {
+            return node;
+        }
+
+        if (wrapper["layers"] is not JsonArray list || list.Count != 1 || list[0] is not JsonObject only)
+        {
+            why = "as a featureCollection takes exactly one layer in \"layers\"; this one has "
+                + (wrapper["layers"] is JsonArray { Count: > 0 } many ? $"{many.Count}." : "none.");
+            return node;
+        }
+
+        JsonObject layer = (JsonObject)only.DeepClone();
+
+        if (o["filter"] is JsonNode filter && layer["filter"] is null)
+        {
+            layer["filter"] = filter.DeepClone();
+        }
+
+        return layer;
+    }
+
     /// <summary>Whether a parameter's value is a feature collection rather than a layer's url.</summary>
     /// <param name="node">The parameter, parsed.</param>
     /// <returns>Whether it carries a featureSet or a layerDefinition.</returns>
