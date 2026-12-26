@@ -106,7 +106,7 @@ this cost.
    A field that was named and is mostly empty is kept,
    with a note. A list whose bold first line is mostly empty gets a note. The tool's description tells the model to
    read `notes` before it reports.
-7. **`INFERRED`:** "mostly empty" means null or blank in at least half of the features, counted with two count
+7. **Confirmed by the owner 2026-12-26 (was `INFERRED`):** "mostly empty" means null or blank in at least half of the features, counted with two count
    queries. The grouped answer is not used for this, because a field with hundreds of values is answered in pages and
    its null group need not be on the first: on dev, `class` (null in 77%) passed with no note until this was changed. The owner did not name a
    threshold.
@@ -129,7 +129,8 @@ is told when the data it chose will draw badly.
 
 ## Conditions
 
-1. The owner confirms §5.7.
+1. The owner confirms §5.7. **DISCHARGED 2026-12-26** — confirmed as written, half the features null or blank
+   (*"Yarı kalsın"*, asked with the 25% and 75% alternatives).
 2. A test reads `dashboard-designer.js` `template` and fails when a kind's keys differ from `WidgetTemplate`'s, so
    the two copies cannot drift apart unnoticed. **DISCHARGED 2026-12-26** —
    [TheDesignersWidgetTemplateAndTheMcpCopyAgreeTests](../../tests/Graticula.Host.Tests/TheDesignersWidgetTemplateAndTheMcpCopyAgreeTests.cs)
