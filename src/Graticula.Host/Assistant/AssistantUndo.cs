@@ -86,7 +86,8 @@ internal static class AssistantUndo
             if (answer?["before"] is not JsonObject before || before["id"] is null)
             {
                 // ADR-347 condition 2: a before cut at the answer's ceiling is not half sent back.
-                return ([], "The step's answer does not hold the whole item as it was, so it cannot be put back from here.");
+                return ([], "The step's answer does not hold the whole item as it was, so it cannot be put back from here. "
+                    + "Ask the assistant to change it back, or change it on the item's page.");
             }
 
             return ([(tool, (JsonObject)before.DeepClone())], null);

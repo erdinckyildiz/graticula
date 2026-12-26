@@ -271,7 +271,13 @@
         const parts = [];
         const add = Array.isArray(input.addLayers) ? input.addLayers : [];
         if (add.length) parts.push(`adds ${add.slice(0, 3).join(", ")}${add.length > 3 ? ", …" : ""}`);
-        if (input.layer) parts.push(input.remove ? `removes the layer “${input.layer}”` : `changes the layer “${input.layer}”`);
+        if (input.layer && input.remove) parts.push(`removes the layer “${input.layer}”`);
+        else if (input.layer) {
+          const words = { position: "position", visible: "visibility", opacity: "opacity", layerTitle: "title", filter: "filter",
+            renderer: "style", popupInfo: "pop-up", labelingInfo: "labels" };
+          const what = Object.keys(words).filter(k => input[k] !== undefined).map(k => words[k]);
+          parts.push(what.length ? `changes the ${what.join(", ")} of the layer “${input.layer}”` : `changes the layer “${input.layer}”`);
+        }
         if (input.basemap) parts.push(`sets the basemap to ${input.basemap}`);
         if (input.document) parts.push("replaces the whole map");
         return parts.length ? `The web map ${parts.join("; ")}.` : "";

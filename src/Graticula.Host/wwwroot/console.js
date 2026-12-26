@@ -37371,7 +37371,10 @@ function drawFormState() {
   drawFormCollab(had);
   if (formPublishOnOpen && $("formPublishOpen")) {
     formPublishOnOpen = false;
-    formShowPlan($("formPublishOpen"));
+    // Arrived from the designer's Publish: the plan sits below the fold and the page lands at its top, so the plan was
+    // opened and focused but not seen (2026-12-26, measured: its heading 1,075 px down a 900 px window, scrollY 0).
+    // Brought into view once the draw has settled.
+    formShowPlan($("formPublishOpen")).then(() => setTimeout(() => $("formPlanHead")?.scrollIntoView({ block: "start" }), 0));
   }
 }
 

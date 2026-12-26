@@ -333,7 +333,7 @@ internal static partial class McpCatalog
         }
 
         return Pass(await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/share", Form: form), t)
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/share", Form: form), t)
             .ConfigureAwait(false), id);
     }
 
@@ -355,7 +355,7 @@ internal static partial class McpCatalog
         }
 
         return Pass(await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/delete", Form: form), t)
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/delete", Form: form), t)
             .ConfigureAwait(false), id);
     }
 

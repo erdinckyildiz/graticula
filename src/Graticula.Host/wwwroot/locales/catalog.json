@@ -148,7 +148,7 @@
 "arcade.js:330"
 ],
 "(Since your last answer I undid: {0}.)": [
-"assistant-studio.js:334"
+"assistant-studio.js:340"
 ],
 "(filled in an earlier version of the form)": [
 "forms/fill.js:5229"
@@ -207,7 +207,7 @@
 "form-designer.js:1024"
 ],
 "(more matched)": [
-"assistant-studio.js:591"
+"assistant-studio.js:597"
 ],
 "(no address yet)": [
 "experience.js:14992"
@@ -492,7 +492,7 @@
 "experience.js:8094"
 ],
 "1 result": [
-"assistant-studio.js:591"
+"assistant-studio.js:597"
 ],
 "1 row": [
 "dashboard.js:2285",
@@ -807,7 +807,7 @@
 "console.js:17118"
 ],
 "A change is waiting for your answer.": [
-"assistant-studio.js:392"
+"assistant-studio.js:398"
 ],
 "A choice's value, not its label.": [
 "form-designer.js:1220"
@@ -1242,7 +1242,7 @@
 "console.js:2467"
 ],
 "A new conversation.": [
-"assistant-studio.js:1181"
+"assistant-studio.js:1187"
 ],
 "A new directory": [
 "console.js:2466"
@@ -1400,7 +1400,7 @@
 "forms/fill.js:7828"
 ],
 "A private dashboard{0}{1}.": [
-"assistant-studio.js:280"
+"assistant-studio.js:286"
 ],
 "A private form{0}": [
 "assistant-studio.js:237"
@@ -1637,7 +1637,7 @@
 "console.js:30815"
 ],
 "A task": [
-"assistant-studio.js:293"
+"assistant-studio.js:299"
 ],
 "A task layer is a hosted point, line or polygon layer of this server that you own.{0}": [
 "console.js:6976"
@@ -3058,7 +3058,7 @@
 "form-designer.js:1721"
 ],
 "Answer the waiting change first.": [
-"assistant-studio.js:1210"
+"assistant-studio.js:1216"
 ],
 "Answer {0} in the feature card.": [
 "webmap-table-form.js:48"
@@ -3232,7 +3232,7 @@
 "webmap.js:1555"
 ],
 "Approve": [
-"assistant-studio.js:955"
+"assistant-studio.js:961"
 ],
 "Apps": [
 "app-launcher.js:69",
@@ -3460,7 +3460,7 @@
 "arcade.js:3405"
 ],
 "Ask about this map, or for analysis on it. Mark a point or a shape below to say “here”.": [
-"assistant-studio.js:807"
+"assistant-studio.js:813"
 ],
 "Ask an administrator of this server to reset it. They pass you a new password, and you choose your own the first time you use it. If you sign in with your organization's account, your organization resets it.": [
 "index.html:400"
@@ -3470,7 +3470,7 @@
 "webmap.html:1013"
 ],
 "Ask for something to be made or found.": [
-"assistant-studio.js:808"
+"assistant-studio.js:814"
 ],
 "Ask for the location when the page opens": [
 "experience-builder.js:3089"
@@ -3523,7 +3523,7 @@
 "index.html:210"
 ],
 "Assistant:": [
-"assistant-studio.js:839"
+"assistant-studio.js:845"
 ],
 "At": [
 "index.html:1257"
@@ -3640,7 +3640,7 @@
 "arcade.js:3405"
 ],
 "Attach a CSV or GeoJSON file.": [
-"assistant-studio.js:1107"
+"assistant-studio.js:1113"
 ],
 "Attach a file": [
 "experience.js:10587"
@@ -4151,7 +4151,7 @@
 "arcade.js:2714"
 ],
 "Buffer {0} by 500 meters": [
-"assistant-studio.js:466"
+"assistant-studio.js:472"
 ],
 "BufferGeodetic": [
 "arcade.js:3396"
@@ -6810,7 +6810,7 @@
 "experience-builder.js:3229"
 ],
 "Decline": [
-"assistant-studio.js:955",
+"assistant-studio.js:961",
 "console.js:44576"
 ],
 "Decline {0}'s invitation": [
@@ -7287,7 +7287,7 @@
 "Details": [
 "app-galleries.js:376",
 "app-galleries.js:378",
-"assistant-studio.js:939"
+"assistant-studio.js:945"
 ],
 "Details of an image": [
 "experience-builder.js:3151"
@@ -8709,7 +8709,7 @@
 ],
 "Enter": [
 "assistant-help.js:260",
-"assistant-studio.js:1217",
+"assistant-studio.js:1223",
 "backups-restore.js:433"
 ],
 "Enter a From value lower than To.": [
@@ -11572,10 +11572,10 @@
 "console.js:41939"
 ],
 "I attached {0}; it is published as {1}, {2}": [
-"assistant-studio.js:378"
+"assistant-studio.js:384"
 ],
 "I attached {0}; it is published as {1}, {2}{3}.": [
-"assistant-studio.js:378"
+"assistant-studio.js:384"
 ],
 "I have copied it": [
 "index.html:2215",
@@ -12015,7 +12015,7 @@
 "experience-builder.js:3030"
 ],
 "Intersect two of these layers and add the result to the map": [
-"assistant-studio.js:469"
+"assistant-studio.js:475"
 ],
 "Intersection": [
 "arcade.js:3399"
@@ -12139,7 +12139,7 @@
 "dashboard.js:461"
 ],
 "It could not be undone. Try again.": [
-"assistant-studio.js:1044"
+"assistant-studio.js:1050"
 ],
 "It does not compile: {0}": [
 "webmap-popup-panel.js:161"
@@ -12613,10 +12613,10 @@
 "console.js:28337"
 ],
 "Its result comes back in the answer and is not saved.": [
-"assistant-studio.js:294"
+"assistant-studio.js:300"
 ],
 "Its result is saved as a new layer of yours.": [
-"assistant-studio.js:294"
+"assistant-studio.js:300"
 ],
 "Its results are listed under Results.": [
 "experience.js:8673"
@@ -13679,7 +13679,7 @@
 "assistant-settings.js:472"
 ],
 "List my layers and what each holds": [
-"assistant-studio.js:483"
+"assistant-studio.js:489"
 ],
 "List of {0}": [
 "console.js:20822"
@@ -13998,10 +13998,10 @@
 "assistant-studio.js:193"
 ],
 "Make a field form for one of my layers": [
-"assistant-studio.js:484"
+"assistant-studio.js:490"
 ],
 "Make a field form that writes to this layer": [
-"assistant-studio.js:475"
+"assistant-studio.js:481"
 ],
 "Make a form": [
 "assistant-studio.js:193"
@@ -14025,10 +14025,10 @@
 "assistant-studio.js:193"
 ],
 "Make a web map of my layers": [
-"assistant-studio.js:485"
+"assistant-studio.js:491"
 ],
 "Make a web map with this layer": [
-"assistant-studio.js:476"
+"assistant-studio.js:482"
 ],
 "Make and edit web maps": [
 "app-launcher.js:23"
@@ -14074,10 +14074,10 @@
 "locator-studio.js:807"
 ],
 "Make these changes?": [
-"assistant-studio.js:919"
+"assistant-studio.js:925"
 ],
 "Make this change?": [
-"assistant-studio.js:919"
+"assistant-studio.js:925"
 ],
 "Make this the default style of '{0}'? Every map and client that has not styled it itself will draw it this way.": [
 "webmap.js:1872"
@@ -14291,7 +14291,7 @@
 "webmap.html:1022"
 ],
 "Mark a point on the map, then ask me to buffer it": [
-"assistant-studio.js:466"
+"assistant-studio.js:472"
 ],
 "Mark cleared.": [
 "webmap-assistant.js:294"
@@ -16555,10 +16555,10 @@
 "webmap-form.js:710"
 ],
 "Not attached. The server could not be reached. Try again.": [
-"assistant-studio.js:1136"
+"assistant-studio.js:1142"
 ],
 "Not attached: {0}": [
-"assistant-studio.js:1136"
+"assistant-studio.js:1142"
 ],
 "Not attached: {0}.": [
 "experience.js:11351",
@@ -18871,7 +18871,7 @@
 "console.js:26207"
 ],
 "Paused: {0}{1} is used up ({2} of {3} tokens). It resumes on {4}.": [
-"assistant-studio.js:419"
+"assistant-studio.js:425"
 ],
 "Pause…": [
 "console.js:26119",
@@ -19611,7 +19611,7 @@
 "console.js:30452"
 ],
 "Publishing {0}…": [
-"assistant-studio.js:1110"
+"assistant-studio.js:1116"
 ],
 "Publishing — making the layers, their fields and choice lists…": [
 "console.js:37474"
@@ -21153,7 +21153,7 @@
 "experience.js:7062"
 ],
 "Results of: {0}{1}": [
-"assistant-studio.js:744"
+"assistant-studio.js:750"
 ],
 "Results sorted by": [
 "experience-builder.js:5947"
@@ -22957,13 +22957,13 @@
 "experience-core.js:6826"
 ],
 "Show on the map": [
-"assistant-studio.js:781"
+"assistant-studio.js:787"
 ],
 "Show only the chosen time on open": [
 "experience-builder.js:6255"
 ],
 "Show only the features that match a condition I describe": [
-"assistant-studio.js:468"
+"assistant-studio.js:474"
 ],
 "Show only this image": [
 "experience.js:9810"
@@ -24459,7 +24459,7 @@
 "assistant-help.js:18"
 ],
 "Suggest a better title, summary and tags": [
-"assistant-studio.js:477"
+"assistant-studio.js:483"
 ],
 "Suggest with the assistant": [
 "assistant-help.js:18"
@@ -24474,7 +24474,7 @@
 "assistant-help.js:269"
 ],
 "Suggestions": [
-"assistant-studio.js:812",
+"assistant-studio.js:818",
 "experience.js:7875",
 "experience.js:8085"
 ],
@@ -24497,10 +24497,10 @@
 "analysis.js:271"
 ],
 "Summarize the features I selected": [
-"assistant-studio.js:468"
+"assistant-studio.js:474"
 ],
 "Summarize what this is and what its fields hold": [
-"assistant-studio.js:474"
+"assistant-studio.js:480"
 ],
 "Summarize within": [
 "analysis.js:28"
@@ -25200,7 +25200,7 @@
 "assistant-studio.js:220"
 ],
 "The answer was cut off at its length limit.": [
-"assistant-studio.js:394"
+"assistant-studio.js:400"
 ],
 "The answers could not be read.": [
 "console.js:37831"
@@ -25244,10 +25244,10 @@
 ],
 "The assistant could not be reached. Try again.": [
 "assistant-help.js:294",
-"assistant-studio.js:1008"
+"assistant-studio.js:1014"
 ],
 "The assistant declined to answer.": [
-"assistant-studio.js:395"
+"assistant-studio.js:401"
 ],
 "The assistant members use in Studio and Map Viewer, and the AI clients that connect over MCP.": [
 "index.html:1443"
@@ -27011,6 +27011,12 @@
 "The result chosen": [
 "experience.js:4654"
 ],
+"The result of {0} is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
+"webmap-assistant.js:447"
+],
+"The result of {0}, {1} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
+"webmap-assistant.js:448"
+],
 "The result shown": [
 "experience.js:4656"
 ],
@@ -27733,7 +27739,7 @@
 "scene.js:527"
 ],
 "The web map {0}.": [
-"assistant-studio.js:277"
+"assistant-studio.js:283"
 ],
 "The web maps could not be listed: {0}": [
 "experience-builder.js:5104"
@@ -28319,7 +28325,7 @@
 "console.js:41216"
 ],
 "This file needs Add item, which reads it in a separate step.": [
-"assistant-studio.js:1126"
+"assistant-studio.js:1132"
 ],
 "This file was": [
 "console.js:41564"
@@ -28694,8 +28700,8 @@
 "dashboard-designer.js:44"
 ],
 "This month's assistant budget is used up.": [
-"assistant-studio.js:1206",
-"assistant-studio.js:973"
+"assistant-studio.js:1212",
+"assistant-studio.js:979"
 ],
 "This organization has no active partner yet:": [
 "console.js:45419"
@@ -29845,39 +29851,39 @@
 ],
 "Undo": [
 "assistant-help.js:213",
-"assistant-studio.js:892",
+"assistant-studio.js:898",
 "dashboard-designer.js:412"
 ],
 "Undo last point": [
 "webmap.html:868"
 ],
 "Undo: put back {0}": [
-"assistant-studio.js:321"
+"assistant-studio.js:327"
 ],
 "Undo: remove {0}": [
-"assistant-studio.js:322"
+"assistant-studio.js:328"
 ],
 "Undo: {0}": [
-"assistant-studio.js:322",
+"assistant-studio.js:328",
 "form-designer.js:2210"
 ],
 "Undoing…": [
-"assistant-studio.js:1029"
+"assistant-studio.js:1035"
 ],
 "Undone. Drawings on the map: {0}.": [
 "experience.js:6358"
 ],
 "Undone: in the recycle bin": [
-"assistant-studio.js:327"
+"assistant-studio.js:333"
 ],
 "Undone: put back as it was": [
-"assistant-studio.js:327"
+"assistant-studio.js:333"
 ],
 "Undone: {0}": [
 "form-designer.js:2259"
 ],
 "Undone: {0}. {1}": [
-"assistant-studio.js:1039"
+"assistant-studio.js:1045"
 ],
 "Unexpected": [
 "forms/xlsform-eval.js:505"
@@ -31166,7 +31172,7 @@
 "index.html:700"
 ],
 "What you write, and what the assistant reads to answer you, is sent to {0} under your organization's account. It can do only what you can do.": [
-"assistant-studio.js:1091"
+"assistant-studio.js:1097"
 ],
 "What {0} allows in value {1}": [
 "contingent-studio.js:289"
@@ -31358,14 +31364,14 @@
 "console.js:11819"
 ],
 "Which layers are on this map, and how many features are in view?": [
-"assistant-studio.js:467"
+"assistant-studio.js:473"
 ],
 "Which log": [
 "console.js:35508",
 "index.html:2054"
 ],
 "Which of my layers were changed this week?": [
-"assistant-studio.js:482"
+"assistant-studio.js:488"
 ],
 "Which of the service's styles, since ADR-094.": [
 "console.js:11819"
@@ -31657,7 +31663,7 @@
 "console.js:37383"
 ],
 "Working…": [
-"assistant-studio.js:978"
+"assistant-studio.js:984"
 ],
 "World": [
 "scene.js:500"
@@ -31685,7 +31691,7 @@
 "console.js:2874"
 ],
 "Write a message first.": [
-"assistant-studio.js:1209"
+"assistant-studio.js:1215"
 ],
 "Write a whole number from 1 to 5,000.": [
 "console.js:39762"
@@ -31953,7 +31959,7 @@
 "console.js:43639"
 ],
 "You attached": [
-"assistant-studio.js:340"
+"assistant-studio.js:346"
 ],
 "You can change it because you administer content.": [
 "webmap.js:3715"
@@ -32020,7 +32026,7 @@
 "console.js:1419"
 ],
 "You have since undone what this says was done.": [
-"assistant-studio.js:846"
+"assistant-studio.js:852"
 ],
 "You have unsent answers to {0}. Send or discard them to clear the selection.": [
 "experience.js:15619"
@@ -32069,10 +32075,10 @@
 "console.js:943"
 ],
 "You undid: {0}.": [
-"assistant-studio.js:353"
+"assistant-studio.js:359"
 ],
 "You undid: {0}. The assistant is told with your next message.": [
-"assistant-studio.js:343"
+"assistant-studio.js:349"
 ],
 "You will be asked to set it up again the next time you sign in.": [
 "console.js:17307"
@@ -32084,7 +32090,7 @@
 "forms/fill.js:7395"
 ],
 "You:": [
-"assistant-studio.js:839"
+"assistant-studio.js:845"
 ],
 "Your": [
 "console.js:16796"
@@ -32250,7 +32256,7 @@
 "index.html:325"
 ],
 "Your monthly assistant allowance": [
-"assistant-studio.js:416"
+"assistant-studio.js:422"
 ],
 "Your organization": [
 "console.js:11301",
@@ -32274,7 +32280,7 @@
 "console.js:17307"
 ],
 "Your organization's monthly assistant budget": [
-"assistant-studio.js:416"
+"assistant-studio.js:422"
 ],
 "Your own tile services": [
 "console.js:28262",
@@ -32480,13 +32486,13 @@
 "console.js:37501"
 ],
 "a hosted layer": [
-"assistant-studio.js:376"
+"assistant-studio.js:382"
 ],
 "a knowledge graph is not served by this server": [
 "popup-arcade.js:34"
 ],
 "a layer": [
-"assistant-studio.js:385",
+"assistant-studio.js:391",
 "console.js:6133",
 "webmap-form-featuresets.js:122"
 ],
@@ -32846,10 +32852,10 @@
 "console.js:32178"
 ],
 "as a table": [
-"assistant-studio.js:593"
+"assistant-studio.js:599"
 ],
 "as a table and a chart": [
-"assistant-studio.js:593"
+"assistant-studio.js:599"
 ],
 "as facts.": [
 "console.js:1127"
@@ -32882,13 +32888,13 @@
 "assistant-help.js:240"
 ],
 "asstmsg asstit": [
-"assistant-studio.js:835"
+"assistant-studio.js:841"
 ],
 "asstmsg asstyou": [
-"assistant-studio.js:835"
+"assistant-studio.js:841"
 ],
 "asststep asst-{0}{1}": [
-"assistant-studio.js:855"
+"assistant-studio.js:861"
 ],
 "at character": [
 "forms/xlsform-eval.js:155"
@@ -33066,7 +33072,10 @@
 "forms/fill.js:6293"
 ],
 "changes the layer “{0}”": [
-"assistant-studio.js:274"
+"assistant-studio.js:279"
+],
+"changes the {0} of the layer “{1}”": [
+"assistant-studio.js:279"
 ],
 "checking…": [
 "index.html:201"
@@ -33476,7 +33485,7 @@
 "contingent-studio.js:53"
 ],
 "field is": [
-"assistant-studio.js:773"
+"assistant-studio.js:779"
 ],
 "field names them. A filter without": [
 "console.js:39698"
@@ -33497,7 +33506,7 @@
 "forms/fill.js:6859"
 ],
 "fields are": [
-"assistant-studio.js:773"
+"assistant-studio.js:779"
 ],
 "fieldset legend": [
 "contingent-studio.js:430"
@@ -34940,10 +34949,10 @@
 "console.js:26748"
 ],
 "private to me": [
-"assistant-studio.js:378"
+"assistant-studio.js:384"
 ],
 "private to you": [
-"assistant-studio.js:340",
+"assistant-studio.js:346",
 "console.js:30415",
 "console.js:30553"
 ],
@@ -35180,7 +35189,7 @@
 "assistant-studio.js:267"
 ],
 "replaces the whole map": [
-"assistant-studio.js:276"
+"assistant-studio.js:282"
 ],
 "required aria-required=\"true\"": [
 "webmap.js:4981"
@@ -35384,7 +35393,7 @@
 "console.js:34914"
 ],
 "sets the basemap to {0}": [
-"assistant-studio.js:275"
+"assistant-studio.js:281"
 ],
 "shared update": [
 "console.js:10067"
@@ -35393,7 +35402,7 @@
 "console.js:32495"
 ],
 "shared with {0}": [
-"assistant-studio.js:378",
+"assistant-studio.js:384",
 "console.js:10226",
 "console.js:6132"
 ],
@@ -35745,7 +35754,7 @@
 "analysis.js:48"
 ],
 "the first of next month (UTC)": [
-"assistant-studio.js:403"
+"assistant-studio.js:409"
 ],
 "the folder": [
 "console.js:40978",
@@ -35779,7 +35788,7 @@
 "console.js:4564"
 ],
 "the hosted layer {0} ({1})": [
-"assistant-studio.js:376"
+"assistant-studio.js:382"
 ],
 "the item has no service address": [
 "graticula-scene.js:747"
@@ -35879,7 +35888,7 @@
 "console.js:42665"
 ],
 "the point I marked": [
-"assistant-studio.js:464"
+"assistant-studio.js:470"
 ],
 "the point at lat {0}, lon {1}": [
 "assistant-studio.js:65"
@@ -36019,7 +36028,7 @@
 "console.js:35254"
 ],
 "the shape I drew": [
-"assistant-studio.js:464"
+"assistant-studio.js:470"
 ],
 "the sheets {0}": [
 "form-designer.js:657"
@@ -36456,7 +36465,7 @@
 "console.js:35531"
 ],
 "what was changed": [
-"assistant-studio.js:321"
+"assistant-studio.js:327"
 ],
 "what web basemaps use": [
 "console.js:24786"
@@ -36937,7 +36946,7 @@
 "form-info.js:617"
 ],
 "{0} changes are waiting for your answer.": [
-"assistant-studio.js:392"
+"assistant-studio.js:398"
 ],
 "{0} changing before the form can be saved; listed above the form.": [
 "form-designer.js:1992"
@@ -37689,7 +37698,7 @@
 "console.js:30777"
 ],
 "{0} is published as {1}, private to you. The assistant is told about it when you send your next message.": [
-"assistant-studio.js:385"
+"assistant-studio.js:391"
 ],
 "{0} is published, with {1} refused": [
 "console.js:30779"
@@ -37848,7 +37857,7 @@
 "console.js:13522"
 ],
 "{0} is {1}% used ({2} of {3} tokens). It resets on {4}.": [
-"assistant-studio.js:423"
+"assistant-studio.js:429"
 ],
 "{0} is {1}, and this server takes a scene layer package or a 3D Tiles archive up to {2}.": [
 "console.js:36586"
@@ -38061,7 +38070,7 @@
 "assistant-settings.js:808"
 ],
 "{0} more {1} not shown. Ask for the fields you need.": [
-"assistant-studio.js:773"
+"assistant-studio.js:779"
 ],
 "{0} moved to {1} of {2}.": [
 "locator-order.js:44"
@@ -38394,7 +38403,7 @@
 "experience-builder.js:6066"
 ],
 "{0} results": [
-"assistant-studio.js:591"
+"assistant-studio.js:597"
 ],
 "{0} results chosen.": [
 "experience.js:4822"
@@ -39024,12 +39033,6 @@
 ],
 "{0}'s metadata reads: it is {1}, signs people in at {2}, and its signing certificate holds until {3}.": [
 "console.js:33026"
-],
-"{0}'s result is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
-"webmap-assistant.js:447"
-],
-"{0}'s result, {1} features, is shown on the map. It was not saved, and a click on the map clears it; to keep it, ask for it to be saved as a layer.": [
-"webmap-assistant.js:448"
 ],
 "{0}'s value": [
 "console.js:41880"
