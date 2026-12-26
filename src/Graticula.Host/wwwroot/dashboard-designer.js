@@ -2499,8 +2499,9 @@
       const key = c.dataset.target;
       const t = { targetId: key, by: "whereClause", requiresSelection: false };
       const pick = panel.querySelector(`[data-target-field="${CSS.escape(key)}"]`);
-      // The number selector's source name is `filterField` (observed, 4.33.0); the date selector's is not observed.
-      if (pick && pick.value) t.fieldMap = [{ sourceName: w.type === "numericSelectorWidget" ? "filterField" : "value", targetName: pick.value }];
+      // Both selectors' source name is `filterField`: the number selector's observed at 4.33.0, the date selector's
+      // when ArcGIS Dashboards 5.0.0 wrote it (2026-12-26); the `value` written before filtered nothing there.
+      if (pick && pick.value) t.fieldMap = [{ sourceName: "filterField", targetName: pick.value }];
       return t;
     });
     setAction(w, "filter", targets);

@@ -624,9 +624,14 @@ internal static partial class McpCatalog
                 {
                     widget["chartConfig"]!["series"]![0]!["x"] = statistic;
 
-                    // The arc's end: what was said, else the statistic over the whole layer, so a filtered value is
-                    // read against all of it. A gauge left at 0 to 100 showed a count of a million as a full arc.
-                    double? max = spec["max"] is JsonValue m && m.TryGetValue(out double said) ? said : await StatisticOfAsync(c, at, definition, t).ConfigureAwait(false);
+                    // The arc's end: what was said, else what the value can reach over the whole layer, so a filtered
+                    // value is read against all of it. A gauge left at 0 to 100 showed a count of a million as a full
+                    // arc. A count or a sum reaches its own total; an average, a least or a greatest value reaches the
+                    // field's greatest, and its own total would be a full arc before any filter and past the end after
+                    // one (an average capacity on dev, 2026-12-26: 100.5 of 100.5).
+                    JsonObject reach = statisticType is "count" or "sum" ? definition
+                        : new JsonObject { ["statisticType"] = "max", ["onStatisticField"] = statisticField, ["outStatisticFieldName"] = "high" };
+                    double? max = spec["max"] is JsonValue m && m.TryGetValue(out double said) ? said : await StatisticOfAsync(c, at, reach, t).ConfigureAwait(false);
 
                     if (max is > 0)
                     {
@@ -937,7 +942,10 @@ internal static partial class McpCatalog
             string itemId = by["itemId"]!.ToString();
             int layerId = by["layerId"]!.GetValue<int>();
             string field = by["field"]!.ToString();
-            string sourceName = selector["type"]?.ToString() == "numericSelectorWidget" ? "filterField" : "value";
+            // Both selectors' source name is `filterField`: the number selector's observed at 4.33.0, the date
+            // selector's on 2026-12-26, when ArcGIS Dashboards 5.0.0 wrote it and ignored the `value` written here
+            // before, so a date range filtered nothing there (ADR-358 condition 3).
+            const string sourceName = "filterField";
             bool needsField = selector["type"]?.ToString() is "numericSelectorWidget" or "dateSelectorWidget";
             JsonArray targets = [];
 
@@ -1356,11 +1364,12 @@ internal static partial class McpCatalog
             });
         }
 
-        // A short row a third of a tall one: the share each row has of the page.
+        // A short row half a tall one: the share each row has of the page. A third (until 2026-12-26) left an
+        // indicator 58 px in ArcGIS Dashboards at 1600 by 1000, its caption under its number; at a half it read whole.
         foreach (JsonObject r in elements.OfType<JsonObject>())
         {
             r["width"] = 1;
-            r["height"] = r["elements"] is JsonArray kids && kids.Count > 0 && RowIsSmall(root, kids) ? 1.0 : 3.0;
+            r["height"] = r["elements"] is JsonArray kids && kids.Count > 0 && RowIsSmall(root, kids) ? 1.0 : 2.0;
         }
 
         NormaliseFractions(root);
