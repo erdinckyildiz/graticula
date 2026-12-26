@@ -2152,7 +2152,9 @@
               const where = mapPoint && mapPoint.cartesian;
               const all = feature && node.getFieldsForFeature ? node.getFieldsForFeature(p.featureId)
                 : where && node.getFieldsForPickedPosition ? node.getFieldsForPickedPosition(where) : {};
-              Object.assign(attributes, all);
+              // I3S writes an empty integer as its type's smallest value, and Cesium hands that back as it is: shown as
+              // nothing, as ArcGIS shows it, not as -2147483648.
+              for (const [k, val] of Object.entries(all || {})) attributes[k] = val === -2147483648 || val === -32768 ? null : val;
             } catch { /* attributes this node does not have */ }
           }
           if (feature) for (const id of p.getPropertyIds ? p.getPropertyIds() : []) if (!(id in attributes)) attributes[id] = p.getProperty(id);
