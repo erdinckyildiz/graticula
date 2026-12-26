@@ -9992,6 +9992,7 @@
 "change on Sign-in": "unter Anmeldung ändern",
 "changed it on": "hat ihn am",
 "changes the layer “{0}”": "ändert den Layer „{0}“",
+"changes the {0} of the layer “{1}”": "ändert beim Layer „{1}“: {0}",
 "checking…": "wird geprüft…",
 "choice distress-": "choice distress-",
 "choice list": "Auswahlliste",

@@ -9992,6 +9992,7 @@
 "change on Sign-in": "Giriş sayfasında değiştirin",
 "changed it on": "tarafından",
 "changes the layer “{0}”": "“{0}” katmanını değiştirir",
+"changes the {0} of the layer “{1}”": "“{1}” katmanının şu özelliklerini değiştirir: {0}",
 "checking…": "denetleniyor…",
 "choice distress-": "choice distress-",
 "choice list": "seçenek listesi",

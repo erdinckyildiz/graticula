@@ -9992,6 +9992,7 @@
 "change on Sign-in": "साइन-इन पर बदलें",
 "changed it on": "ने इसे बदला:",
 "changes the layer “{0}”": "लेयर “{0}” बदलता है",
+"changes the {0} of the layer “{1}”": "लेयर “{1}” का यह बदलता है: {0}",
 "checking…": "जाँच हो रही है…",
 "choice distress-": "choice distress-",
 "choice list": "विकल्प सूची",

@@ -9992,6 +9992,7 @@
 "change on Sign-in": "cámbielo en Inicio de sesión",
 "changed it on": "lo cambió el",
 "changes the layer “{0}”": "cambia la capa «{0}»",
+"changes the {0} of the layer “{1}”": "cambia en la capa «{1}»: {0}",
 "checking…": "comprobando…",
 "choice distress-": "choice distress-",
 "choice list": "lista de opciones",

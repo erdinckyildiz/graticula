@@ -9992,6 +9992,7 @@
 "change on Sign-in": "التغيير في تسجيل الدخول",
 "changed it on": "غيّره في",
 "changes the layer “{0}”": "يغيّر الطبقة “{0}”",
+"changes the {0} of the layer “{1}”": "يغيّر في الطبقة “{1}”: {0}",
 "checking…": "جارٍ التحقق…",
 "choice distress-": "choice distress-",
 "choice list": "قائمة خيارات",

@@ -438,4 +438,6 @@ test("a waiting change to an item, a form or a web map says what it changes", ()
     "The form adds 2 questions; removes q1. A published form changes only when it is published again.");
   assert.equal(A.asstChangeSummary({ name: "update_web_map", input: { id: "x", layer: "Wells", remove: true } }),
     "The web map removes the layer “Wells”.");
+  assert.equal(A.asstChangeSummary({ name: "update_web_map", input: { id: "x", layer: "tr_yer", opacity: 0.5, visible: true } }),
+    "The web map changes the visibility, opacity of the layer “tr_yer”.");
 });
