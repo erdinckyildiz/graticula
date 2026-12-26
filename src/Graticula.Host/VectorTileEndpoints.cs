@@ -390,7 +390,7 @@ internal static class VectorTileEndpoints
                     links:
                     [
                         ("Map Viewer", $"/studio/webmap.html?face=vectortileserver&service={named}"),
-                        ("ArcGIS SDK", $"/studio/map.html?face=vectortileserver&service={named}"),
+                        // ADR-366: the ArcGIS SDK link is gone — Esri's terms do not allow the SDK in this product.
                         ("Style", $"{path}/resources/styles/root.json"),
                     ],
                     linksLabel: "View in",

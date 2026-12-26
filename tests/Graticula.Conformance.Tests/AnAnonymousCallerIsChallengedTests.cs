@@ -16,7 +16,8 @@ namespace Graticula.Conformance.Tests;
 /// <b>Why it matters, measured.</b> The ArcGIS Maps SDK asks for a portal item's service without a token first and
 /// attaches the token it holds only when the answer challenges it. This server answered 404 — its deliberate <i>not
 /// visible to you</i> — which challenges nothing, so an organisation-shared hosted layer never loaded in an app signed
-/// in to the portal (<c>tools/sdk-probe/organisation.html</c>, SDK 4.30, 2026-10-31). With the challenge it asks again
+/// in to the portal (<c>tools/sdk-probe/organisation.html</c>, SDK 4.30, 2026-10-31;
+/// removed by ADR-366 and kept on branch <c>graticula-with-arcgis</c>). With the challenge it asks again
 /// with the token, loads the layer and counts its features (the same probe, 2026-11-01).
 /// </para>
 /// <para>

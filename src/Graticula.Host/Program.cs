@@ -2063,7 +2063,7 @@ public static class Program
                 context.Response.ContentLength));
         }
 
-        app.UseSecurityHeaders(settings.RequireHttps, settings.MapSdkOrigin, settings.EmbedOrigins);
+        app.UseSecurityHeaders(settings.RequireHttps, settings.EmbedOrigins);
 
         // <b>Before authentication, so that a request cannot outlive its deadline by
         // hanging in a place the deadline has not started yet.</b> Signing in reads the
@@ -2426,33 +2426,21 @@ public static class Program
             });
         }
 
-        // <b>One value, read by the pages and by the policy — ADR-034 condition 3.</b> The
-        // console fetches the ArcGIS Maps SDK from a third-party origin, and that origin is in
-        // this server's Content-Security-Policy. Serving it as a script rather than as JSON is
-        // what lets `map.html` use it without a round trip of its own: it is loaded before the
-        // page's own scripts and sets one global.
+        // <b>The sites that may frame a scene — ADR-275</b>, served as a script so a page reads them before its own code
+        // runs, without a round trip of its own. It was `surface.js` and carried the ArcGIS Maps SDK's address as well
+        // (ADR-034 condition 3) until ADR-366 took the SDK out of every page; the address is gone and the name with it.
         //
-        // <b>Registered under both mounts and above the file server</b>, which is only safe
-        // because no `surface.js` exists on disk — the static middleware runs first and falls
-        // through for a file it cannot find. A file of that name appearing in `wwwroot` would
-        // silently win, which is why there is not one.
+        // <b>Registered under each mount and above the file server</b>, which is only safe because no file of this
+        // name exists in `wwwroot`: the static middleware runs first and falls through for a file it cannot find.
         //
-        // <b>No cache.</b> An operator who changes the setting and restarts should not be told
-        // the old origin by a browser, especially since the policy will already be refusing it.
+        // <b>No cache.</b> An operator who changes the setting and restarts should not be told the old sites.
         foreach (string surface in (string[])["/server", "/studio", "/system"])
         {
-            app.MapGet($"{surface}/surface.js", (HttpContext context, HostSettings host) =>
+            app.MapGet($"{surface}/embed-origins.js", (HttpContext context, HostSettings host) =>
             {
                 context.Response.Headers.CacheControl = "no-store";
-
-                // ADR-275: the sites that may frame a scene's embed address, so Studio offers the embed code only when
-                // there is a site it would work on.
                 return Results.Text(
-                    "window.GRATICULA_MAP_SDK = "
-                    + System.Text.Json.JsonSerializer.Serialize(host.MapSdkUrl)
-                    + ";\nwindow.GRATICULA_EMBED_ORIGINS = "
-                    + System.Text.Json.JsonSerializer.Serialize(host.EmbedOrigins)
-                    + ";\n",
+                    "window.GRATICULA_EMBED_ORIGINS = " + System.Text.Json.JsonSerializer.Serialize(host.EmbedOrigins) + ";\n",
                     "application/javascript");
             });
         }
@@ -5173,8 +5161,7 @@ public static class Program
                         // user keeps, where `Map` is the operator's look at one service.
                         ("Map Viewer", "/studio/webmap.html"
                             + $"?service={Uri.EscapeDataString(service.QualifiedName)}"),
-                        ("ArcGIS SDK", "/studio/map.html"
-                            + $"?service={Uri.EscapeDataString(service.QualifiedName)}"),
+                        // ADR-366: the ArcGIS SDK link is gone — Esri's terms do not allow the SDK in this product.
                     ],
                     linksLabel: "View in",
                     tree: LayerTree(service, context.Request.Path),
@@ -5656,9 +5643,7 @@ public static class Program
                         ("Map Viewer", "/studio/webmap.html"
                             + $"?service={Uri.EscapeDataString(ServicePathOf(context.Request.Path))}"
                             + $"&layer={layer.LayerIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
-                        ("ArcGIS SDK", "/studio/map.html"
-                            + $"?service={Uri.EscapeDataString(ServicePathOf(context.Request.Path))}"
-                            + $"&layer={layer.LayerIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
+                        // ADR-366: the ArcGIS SDK link is gone — Esri's terms do not allow the SDK in this product.
                         ("Query", context.Request.Path + "/query"),
                     ],
 

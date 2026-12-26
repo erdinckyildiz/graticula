@@ -13,13 +13,13 @@
   The scene viewer — ADR-269.
 
   <b>A web scene a user keeps</b>: the 3D twin of webmap.html. It opens a saved ArcGIS Web Scene item (`?id=`) or starts
-  a new one, draws it with the ArcGIS Maps SDK for JavaScript (ADR-253: OpenLayers draws 2D, the SDK draws scenes), and
-  saves it back through the portal. The SDK is loaded from `Graticula:MapSdkUrl`, which surface.js carries.
+  a new one, draws it with graticula-scene.js over CesiumJS, both served from this origin (ADR-366, which replaced the
+  ArcGIS Maps SDK of ADR-253), and saves it back through the portal. embed-origins.js names the sites that may frame it.
 
   <b>No inline script</b>: the console's policy has no `'unsafe-inline'`. The style block is allowed.
 -->
 
-<script src="surface.js"></script>
+<script src="embed-origins.js"></script>
 <!-- The remembered theme, set before the first paint exactly as the console sets it (ADR-187 step 4). -->
 <script src="session.js"></script>
 
@@ -119,6 +119,10 @@
   input[type="text"], input[type="search"], textarea, select {
     border: 1px solid var(--control-edge); border-radius: 3px; padding: 5px 7px; background: var(--surface);
     color: var(--ink); width: 100%; }
+  /* A slider's box is 24 px high wherever it is drawn, not the 16 px of its track alone (ux round 92, 14). */
+  .sc-tool input[type="range"] { width: 100%; min-height: 24px; margin: 0; }
+  .sc-place { margin: 8px 0 0; }
+  .sc-place .row input { flex: 1 1 10em; width: auto; }
   label.field { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 3px; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   /* ADR-279: Scene Viewer's and Studio's map's shape (ADR-259) — the scene's toolbar and its panel at the left, the
@@ -162,10 +166,6 @@
   #toolPick { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 16px 0; flex: none; }
   #toolPick button { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; }
   #toolPick button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  #toolPanel .esri-widget { box-shadow: none; width: auto !important; max-width: none; }
-  /* The SDK's widgets in Studio's accent, not the SDK's own blue (confirming review). */
-  #toolPanel, #legendBox { --calcite-color-brand: var(--accent); --calcite-color-brand-hover: var(--accent-ink); --calcite-color-brand-press: var(--accent-ink);
-    --calcite-color-foreground-1: var(--surface); --calcite-color-background: var(--surface); --calcite-color-text-1: var(--ink); --calcite-color-text-2: var(--muted); }
   /* A short laptop screen: the toolbars' buttons are shorter, so all of them fit (confirming review). */
   @media (max-height: 860px) and (min-width: 761px) { #tabs button, #tools button { min-height: 50px; } }
   #toolPanel:empty { display: none; }
@@ -188,7 +188,6 @@
   .morelist button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: start; }
   /* Edges a control can be told by (WCAG 1.4.11; design review). */
   #toolPick button, #layerParts button, #addList button, #layersActions button { border-color: var(--rule-strong); }
-  #toolPanel .esri-button--secondary, #toolPanel .esri-button--tertiary { border-color: var(--control-edge); }
   #layerParts { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
   #layerParts button { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; }
   #layerParts button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
@@ -304,9 +303,6 @@
   #addByAddress { margin: 8px 0; }
   #addByAddress summary, #createLayer summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
   #createLayer { margin: 8px 0; }
-  /* The SDK widgets' buttons in Studio's accent rather than the SDK's own blue (design review). */
-  #toolPanel .esri-button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  #toolPanel .esri-button--secondary, #toolPanel .esri-button--tertiary { background: var(--surface); color: var(--accent-ink); }
 
   .ldetail { width: 100%; border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 4px; }
   .ldetail h3 { font-size: 12px; margin: 10px 0 2px; color: var(--ink); }
@@ -329,7 +325,6 @@
   #baseList > li > button { width: 100%; text-align: start; padding: 8px 10px; margin-bottom: 6px; }
   #baseList > li > button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   #legendBox { min-height: 40px; }
-  #legendBox .esri-legend { background: none; padding: 0; }
 
   h3.subhead { font-size: 12px; margin: 14px 0 2px; }
   #backContent { display: none; align-items: center; min-height: 36px; padding: 0 10px; color: var(--accent-ink); }
@@ -381,7 +376,15 @@
     /* The status on the title's line, so the scene starts higher (confirming review). */
     #maphead { flex-wrap: nowrap; }
     #status { order: 0; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: end; }
-    body.ropen #tools, body.sheet #tools { max-height: calc(45% - 24px); }
+    /* Above the sheet, whose top is 57 px higher than the old sum allowed, and with its scroll bar shown, so the tools
+       below the sheet's edge are seen to be there (ux round 92, 16). */
+    body.ropen #tools, body.sheet #tools { max-height: calc(45% - 76px); scrollbar-width: thin; }
+    body.ropen #tools::-webkit-scrollbar, body.sheet #tools::-webkit-scrollbar { display: block; width: 4px; }
+    /* The scene's credits stay in the scene: they ran over the tops of the bottom bar's icons (ux round 92, 16). */
+    #viewWrap { overflow: hidden; }
+    /* Targets of 44 px in the tools' panels too: the fields and selects were 25 to 31 px (ux round 92, 14). */
+    .sc-tool input[type="text"], .sc-tool input[type="date"], .sc-tool input[type="number"], .sc-tool input[type="search"],
+    .sc-tool select, .sc-tool button { min-height: 44px; }
     #side .tabpanel, #panel .tabpanel { flex: 0 1 auto; }
     #panel, #side { border-radius: 12px 12px 0 0; box-shadow: var(--float); }
     #panelClose, #sideClose { width: 44px; height: 44px; font-size: 22px; }
@@ -653,6 +656,8 @@
 </div>
 <script src="analysis.js"></script>
 <script src="scene-tiles.js"></script>
+<script src="graticula-scene.js"></script>
+<script src="graticula-scene-tools.js"></script>
 <script src="scene.js"></script>
 <script src="studio-menu.js" defer></script>
 <script src="app-launcher.js" defer></script>

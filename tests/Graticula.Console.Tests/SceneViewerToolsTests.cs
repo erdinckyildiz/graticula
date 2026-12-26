@@ -15,7 +15,7 @@ namespace Graticula.Console.Tests;
 /// </summary>
 public sealed class SceneViewerToolsTests : ConsoleTest
 {
-    /// <summary>As <see cref="SceneViewerTests"/>: the SDK refuses software WebGL unless the caveat flag is dropped.</summary>
+    /// <summary>As <see cref="SceneViewerTests"/>: a scene refuses software WebGL unless the caveat flag is dropped.</summary>
     private async Task DrawInSoftwareAsync() =>
         await Browser.CallAsync("Page.addScriptToEvaluateOnNewDocument", new
         {
@@ -404,7 +404,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
             await AddByAddressAsync($"{Root}/rest/services/hosted/ci_observations/FeatureServer/0", 2);
             await WaitForAsync("!document.querySelector('#tools [data-group=time]').hidden", "Time was not offered with a time-aware layer.");
             await ClickAsync("#tools [data-group=time]");
-            await WaitForAsync("scState.tool === 'time' && !!document.querySelector('#toolPanel .esri-widget')", "The Time tool did not open.");
+            await WaitForAsync("scState.tool === 'time' && !!document.querySelector('#toolPanel .sc-tool')", "The Time tool did not open.");
             await ClickAsync("#tools [data-group=time]");
             await WaitForAsync("scState.tool === null && document.getElementById('side').hidden", "Time's button did not close its panel.");
 
@@ -645,7 +645,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         foreach (string tool in new[] { "distance", "area", "sight", "slice", "shadow", "daylight", "weather", "location", "search", "profile" })
         {
             await OpenToolAsync(tool);
-            await WaitForAsync($"scState.tool === '{tool}' && !!document.querySelector('#toolPanel .esri-widget')", $"The {tool} tool did not open its widget.");
+            await WaitForAsync($"scState.tool === '{tool}' && !!document.querySelector('#toolPanel .sc-tool')", $"The {tool} tool did not open its widget.");
             Assert.Equal("true", await Browser.EvaluateAsync<string>($"document.querySelector('#tools [data-group=' + SC_TOOLS.find(t => t.key === '{tool}').group + ']').getAttribute('aria-expanded')"));
         }
 
@@ -663,11 +663,10 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         }
 
         // A dimension placed through the analysis is measured, and the scene keeps no analysis once the tool closes.
-        await Browser.EvaluateAsync<bool>("(scRequire(['esri/analysis/LengthDimension', 'esri/geometry/Point']).then(([LengthDimension, Point]) => {"
-            + " const a = scState.tools.dimension.analysis; const c = scState.view.center;"
-            + " a.dimensions.add(new LengthDimension({ startPoint: new Point({ longitude: c.longitude, latitude: c.latitude, z: 0 }),"
-            + " endPoint: new Point({ longitude: c.longitude + 0.001, latitude: c.latitude, z: 0 }) })); }), true)");
-        await WaitForAsync("scState.tools.dimension.analysisView.results.length === 1 && scState.tools.dimension.analysisView.results.getItemAt(0).length?.value > 50",
+        await Browser.EvaluateAsync<bool>("(() => { const a = scState.tools.dimension.analysis; const c = scState.view.center;"
+            + " a.add({ startPoint: { longitude: c.longitude, latitude: c.latitude, z: 0 },"
+            + " endPoint: { longitude: c.longitude + 0.001, latitude: c.latitude, z: 0 } }); return true; })()");
+        await WaitForAsync("scState.tools.dimension.analysis.count === 1 && scState.tools.dimension.analysis.dimensions[0].length > 50",
             "A dimension of about 90 m was not measured.");
         // The open tool's pill stays pressed (a choice of one); the group's own button closes the tool and its panel.
         await ClickAsync("#toolPick [data-tool=dimension]");
@@ -681,7 +680,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         await OpenToolAsync("profile");
         await WaitForAsync("scState.tool === 'profile'", "The profile tool did not open again.");
         await ClickAsync("#tools [data-group=analyze]");
-        await WaitForAsync("scState.tool === null && !document.querySelector('#toolPanel .esri-widget')", "The group's button did not close its tool.");
+        await WaitForAsync("scState.tool === null && !document.querySelector('#toolPanel .sc-tool')", "The group's button did not close its tool.");
 
         // Escape hides the panel and gives focus back to the group's button, and keeps the tool and what it drew: one key
         // must not wipe a measurement (design review). The group's button shows it again as it was.
@@ -691,7 +690,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         await WaitForAsync("scState.tool === 'slice' && document.getElementById('side').hidden && document.activeElement === document.querySelector('#tools [data-group=analyze]')",
             "Escape did not hide the panel, keep the tool and give focus back to its group's button.");
         await ClickAsync("#tools [data-group=analyze]");
-        await WaitForAsync("!document.getElementById('side').hidden && scState.tool === 'slice' && !!document.querySelector('#toolPanel .esri-widget')",
+        await WaitForAsync("!document.getElementById('side').hidden && scState.tool === 'slice' && !!document.querySelector('#toolPanel .sc-tool')",
             "The group's button did not show the hidden tool again as it was.");
 
         await ClickAsync("#tab-legend");
@@ -1007,7 +1006,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
     }
 
     /// <summary>
-    /// ADR-276: Scene Viewer's Edit — the SDK's editor over the scene's layers the reader may edit, and an edit the SDK
+    /// ADR-276: Scene Viewer's Edit — the editor over the scene's layers the reader may edit, and an edit it
     /// sends reaches the layer with the reader's token (the server takes writes on a token only).
     /// </summary>
     [Fact]
@@ -1022,13 +1021,13 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         await WaitForAsync("!!document.querySelector('#tools [data-group=edit]') && !document.querySelector('#tools [data-group=edit]').hidden",
             "An editable layer in the scene did not offer Edit.");
         await ClickAsync("#tools [data-group=edit]");
-        await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .esri-editor')", "Edit did not open the editor.");
+        await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .sc-tool')", "Edit did not open the editor.");
         Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.layerInfos.some(i => i.enabled && i.layer === scState.scene.layers.getItemAt(0))"),
             "The editor did not offer the scene's editable layer.");
 
-        // What the editor sends when a feature is placed: the layer's applyEdits, through the SDK, with this tab's token.
-        await Browser.EvaluateAsync<bool>("(scRequire(['esri/Graphic']).then(([Graphic]) => { const l = scState.scene.layers.getItemAt(0); const c = scState.view.center;"
-            + " return l.applyEdits({ addFeatures: [new Graphic({ geometry: { type: 'point', longitude: c.longitude, latitude: c.latitude }, attributes: { label: 'zz scene edit' } })] }); })"
+        // What the editor sends when a feature is placed: the layer's applyEdits, through the scene library, with this tab's token.
+        await Browser.EvaluateAsync<bool>("(Promise.resolve().then(() => { const l = scState.scene.layers.getItemAt(0); const c = scState.view.center;"
+            + " return l.applyEdits({ addFeatures: [{ geometry: { x: c.longitude, y: c.latitude, spatialReference: { wkid: 4326 } }, attributes: { label: 'zz scene edit' } }] }); })"
             + ".then(r => window.__edited = r.addFeatureResults[0], e => window.__edited = { error: e.message }), true)");
         await WaitForAsync("!!window.__edited", "The edit was not answered.");
         Assert.True(await Browser.EvaluateAsync<bool>("!window.__edited.error && window.__edited.objectId > 0"),
@@ -1061,10 +1060,10 @@ public sealed class SceneViewerToolsTests : ConsoleTest
             await ClickAsync("#createGo");
             await WaitForAsync("scState.scene.layers.length === 1 && scState.scene.layers.getItemAt(0).loadStatus === 'loaded'", "Create layer did not add the new layer.");
             Assert.True(await Browser.EvaluateAsync<bool>("scState.scene.layers.getItemAt(0).hasZ === true"), "The new layer has no heights.");
-            await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .esri-editor')", "Edit was not opened on the new layer.");
+            await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .sc-tool')", "Edit was not opened on the new layer.");
 
-            await Browser.EvaluateAsync<bool>("(scRequire(['esri/Graphic']).then(([Graphic]) => { const l = scState.scene.layers.getItemAt(0); const c = scState.view.center;"
-                + " return l.applyEdits({ addFeatures: [new Graphic({ geometry: { type: 'point', longitude: c.longitude, latitude: c.latitude, z: 42, hasZ: true }, attributes: { label: 'zz high' } })] }); })"
+            await Browser.EvaluateAsync<bool>("(Promise.resolve().then(() => { const l = scState.scene.layers.getItemAt(0); const c = scState.view.center;"
+                + " return l.applyEdits({ addFeatures: [{ geometry: { x: c.longitude, y: c.latitude, z: 42, spatialReference: { wkid: 4326 } }, attributes: { label: 'zz high' } }] }); })"
                 + ".then(r => window.__made = r.addFeatureResults[0], e => window.__made = { error: e.message }), true)");
             await WaitForAsync("!!window.__made", "The edit was not answered.");
             Assert.True(await Browser.EvaluateAsync<bool>("!window.__made.error && window.__made.objectId > 0"), await Browser.EvaluateAsync<string>("JSON.stringify(window.__made)"));
@@ -1096,8 +1095,8 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         // A slice, placed through the widget's own analysis, and a pop-up on one building.
         await OpenToolAsync("slice");
         await WaitForAsync("scState.tool === 'slice' && !!scState.tools.slice", "Slice did not open.");
-        await Browser.EvaluateAsync<bool>("(scRequire(['esri/analysis/SlicePlane']).then(([SlicePlane]) => { const c = scState.view.center;"
-            + " scState.tools.slice.analysis.shape = new SlicePlane({ position: { longitude: c.longitude, latitude: c.latitude, z: 10, spatialReference: { wkid: 4326 } }, tilt: 0, width: 500, height: 500 }); }), true)");
+        await Browser.EvaluateAsync<bool>("(() => { const c = scState.view.center;"
+            + " scState.tools.slice.analysis.set({ type: 'plane', position: { x: c.longitude, y: c.latitude, z: 10, spatialReference: { wkid: 4326 } }, heading: 0, tilt: 90 }); return true; })()");
         await WaitForAsync("!!scState.tools.slice.analysis.shape", "The slice was not placed.");
         await Browser.EvaluateAsync<bool>("(scState.scene.layers.getItemAt(0).queryFeatures({ where: '1=1', outFields: ['*'], returnGeometry: true, num: 1 })"
             + ".then(r => scState.view.openPopup({ features: r.features, location: r.features[0].geometry.centroid || r.features[0].geometry })).then(() => window.__opened = true), true)");

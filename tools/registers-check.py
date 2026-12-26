@@ -1925,7 +1925,9 @@ def an_outbound_licence_claim_that_is_stale():
 
     **Dependencies keep their own licences** -- Apache-2.0 is correct in
     `DEPENDENCY-LICENSES.md` for xunit, NetTopologySuite and GDAL's MRF component, so
-    the pattern requires the claim to be about *this* project.
+    the pattern requires the claim to be about *this* project. A vendored library's own
+    licence file, under `wwwroot/vendor/`, is about that library and is skipped: CesiumJS's
+    `LICENSE.md` says *Licensed under the Apache License* of itself (ADR-366).
     """
     exempt = ("reviews", "research", "phase-0-exit-plan.md",
               "ADR-047-the-outbound-licence-is-elastic-2.md",
@@ -1979,6 +1981,8 @@ def an_outbound_licence_claim_that_is_stale():
 
     for base, _, names in os.walk(conditions.ROOT):
         if any(part in base for part in (".git", "REFERENCES", "node_modules", "obj", "bin")):
+            continue
+        if "vendor" in base.replace(os.sep, "/").split("/"):
             continue
 
         for name in names:

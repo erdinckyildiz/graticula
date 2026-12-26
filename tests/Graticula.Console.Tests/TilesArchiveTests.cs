@@ -13,7 +13,7 @@ namespace Graticula.Console.Tests;
 
 /// <summary>
 /// ADR-278: a 3D Tiles archive (.3tz) is kept as a document, listed as the 3D tiles service it serves, served by its
-/// paths from <c>3DTilesServer/</c>, and drawn in a scene by the Maps SDK's 3D tiles layer. The archive is made here —
+/// paths from <c>3DTilesServer/</c>, and drawn in a scene as a 3D tiles layer (on CesiumJS since ADR-366). The archive is made here —
 /// one 50 m box as glTF, placed by the tileset's transform — so nothing of anyone else's is in the test.
 /// </summary>
 public sealed class TilesArchiveTests : ConsoleTest
@@ -72,7 +72,7 @@ public sealed class TilesArchiveTests : ConsoleTest
             await OpenAsync("/studio/scene.html", token, cookie);
             await WaitForAsync("typeof scState !== 'undefined' && scState.opened === true", "The scene viewer did not open.");
 
-            // From the add list, by its kind: the layer the SDK makes of it is its 3D tiles layer.
+            // From the add list, by its kind: the layer Scene Viewer makes of it is its 3D tiles layer.
             await Browser.EvaluateAsync<bool>("(document.getElementById('addType').value = '3DTiles Service', document.getElementById('addType').dispatchEvent(new Event('change')), true)");
             await WaitForAsync($"!!document.querySelector('#addList [data-item=\"{id}\"]')", "The archive was not offered among 3D tiles layers.");
             await ClickAsync($"#addList [data-item=\"{id}\"]");
@@ -81,7 +81,7 @@ public sealed class TilesArchiveTests : ConsoleTest
             Assert.Equal("integrated-mesh-3dtiles", await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).type"));
 
             await Browser.EvaluateAsync<bool>($"(scState.view.goTo({{ center: [{Longitude}, {Latitude}], zoom: 17, tilt: 50 }}, {{ animate: false }}), true)");
-            // The SDK fetches tile content from a worker, which the page's own resource timings do not list; that the box
+            // Tile content is fetched from a worker, which the page's own resource timings do not list; that the box
             // was asked for is measured on the server (2026-11-07), and here the view is drawn and settles.
             await Browser.EvaluateAsync<bool>("(scState.view.whenLayerView(scState.scene.layers.getItemAt(0)).then(lv => { const wait = () => lv.updating ? setTimeout(wait, 200) : (window.__tilesView = 'ok'); wait(); }, e => window.__tilesView = e.message), true)");
             for (int waited = 0; waited < 60 && await Browser.EvaluateAsync<string>("String(window.__tilesView || '')") == string.Empty; waited++)

@@ -26,18 +26,6 @@ const WM_DRAW_LIMIT = 2000;
  */
 const WM_KEEP_LIMIT = 50000;
 
-/** Lets go of the features farthest from a view's centre until the source holds at most WM_KEEP_LIMIT. */
-function wmKeepNearest(source, extent) {
-  const all = source.getFeatures();
-  if (all.length <= WM_KEEP_LIMIT) return;
-  const [cx, cy] = ol.extent.getCenter(extent);
-  const away = feature => {
-    const [x, y] = ol.extent.getCenter(feature.getGeometry().getExtent());
-    return (x - cx) * (x - cx) + (y - cy) * (y - cy);
-  };
-  const farthest = all.map(feature => [away(feature), feature]).sort((a, b) => b[0] - a[0]);
-  source.removeFeatures(farthest.slice(0, all.length - WM_KEEP_LIMIT).map(([, feature]) => feature));
-}
 
 /** How far past a visible range's bound still counts as inside it — rounding, not a wider range. */
 const WM_RANGE_SLACK = 1.001;
@@ -353,19 +341,37 @@ const wmHighlight = new ol.layer.Vector({
 });
 
 /** What has been measured. */
+const WM_MEASURE_LINE = [
+  new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffffff", width: 5 }) }),
+  new ol.style.Style({
+    fill: new ol.style.Fill({ color: "rgba(21, 101, 216, 0.15)" }),
+    stroke: new ol.style.Stroke({ color: "#1565d8", width: 3 }),
+    image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: "#1565d8" }),
+      stroke: new ol.style.Stroke({ color: "#ffffff", width: 1.5 }) }),
+  }),
+];
+const WM_MEASURE_DOT = new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: "#ffffff" }), stroke: new ol.style.Stroke({ color: "#1565d8", width: 2 }) });
+function wmMeasuredStyle(feature) {
+  const g = feature.getGeometry();
+  if (!g || g.getType() === "Point") return WM_MEASURE_LINE;
+  const ring = g.getType() === "Polygon" ? g.getCoordinates()[0] : g.getCoordinates();
+  const label = feature.get("said");
+  return [...WM_MEASURE_LINE,
+    new ol.style.Style({ image: WM_MEASURE_DOT, geometry: new ol.geom.MultiPoint(ring) }),
+    ...(label ? [new ol.style.Style({
+      geometry: g.getType() === "Polygon" ? g.getInteriorPoint() : new ol.geom.Point(ring[ring.length - 1]),
+      text: new ol.style.Text({ text: label, font: "600 12px system-ui, sans-serif", offsetY: -14, overflow: true,
+        fill: new ol.style.Fill({ color: "#10233f" }), stroke: new ol.style.Stroke({ color: "#ffffff", width: 4 }) }),
+    })] : [])];
+}
+
 const wmMeasured = new ol.layer.Vector({
   zIndex: 1001,
   source: new ol.source.Vector(),
   // A solid accent line on a white halo: the dashed teal one disappeared over a many-coloured basemap (UX sweep m2).
-  style: [
-    new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffffff", width: 5 }) }),
-    new ol.style.Style({
-      fill: new ol.style.Fill({ color: "rgba(21, 101, 216, 0.15)" }),
-      stroke: new ol.style.Stroke({ color: "#1565d8", width: 3 }),
-      image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: "#1565d8" }),
-        stroke: new ol.style.Stroke({ color: "#ffffff", width: 1.5 }) }),
-    }),
-  ],
+  // Each finished measurement carries its figure on the map and a dot at each corner, as ArcGIS's measurements do:
+  // the result was in the panel alone (ux round 92, 2D).
+  style: feature => wmMeasuredStyle(feature),
 });
 
 const wmMap = new ol.Map({
@@ -379,14 +385,17 @@ const wmMap = new ol.Map({
   // *the wheel does not zoom until I pan*. The guard is for a map inside a scrolling page, where the wheel
   // belongs to the page; this map fills the window and nothing behind it scrolls.
   interactions: ol.interaction.defaults.defaults({ onFocusOnly: false }),
-  controls: ol.control.defaults.defaults({ attribution: true }).extend([
+  // The controls' tips named here, so the page translates them: OpenLayers' own stayed English (ux round 92, 2D).
+  controls: ol.control.defaults.defaults({ attribution: true, attributionOptions: { tipLabel: "Attributions" },
+    zoomOptions: { zoomInTipLabel: "Zoom in", zoomOutTipLabel: "Zoom out" }, rotateOptions: { tipLabel: "Reset rotation" } }).extend([
     new ol.control.ScaleLine({ units: "metric", target: wm$("stripScale") }),
     new ol.control.MousePosition({
       projection: "EPSG:4326",
       className: "ol-mouse-position",
       target: wm$("stripWhere"),
       // Named and in the order people say them (UX sweep m4): "44.87372, 32.44375" was longitude first, unlabelled.
-      coordinateFormat: c => (c ? `lat ${c[1].toFixed(4)}, lon ${c[0].toFixed(4)}` : ""),
+      // A middle dot, not a comma: "Lat {0}, lon {1}" reads as a list of names to the word catalog, and was never translated.
+      coordinateFormat: c => (c ? `Lat ${c[1].toFixed(4)} · lon ${c[0].toFixed(4)}` : ""),
     }),
   ]),
 });
@@ -842,87 +851,21 @@ function wmPlainStyle(colour) {
  * which is what this server publishes (ADR-033). Anything else draws in one colour and says so.
  */
 function wmRendererStyle(info, colour) {
-  const plain = wmPlainStyle(colour);
-  const renderer = info && info.drawingInfo && info.drawingInfo.renderer;
-
-  if (!renderer) return { style: plain, fields: [], own: false, plain: true };
-
-  // ADR-121: a symbol whose size follows a number — each size made once and kept.
-  const sizeInfo = (renderer.visualVariables || []).find(v => v && v.type === "sizeInfo" && v.field);
-  if (renderer.type === "simple" && sizeInfo) {
-    const sized = new Map();
-    const lo = Number(sizeInfo.minDataValue);
-    const hi = Number(sizeInfo.maxDataValue);
-    return {
-      style: feature => {
-        const value = Number(feature.get(sizeInfo.field));
-        if (!Number.isFinite(value)) return null;
-        const t = hi > lo ? Math.max(0, Math.min(1, (value - lo) / (hi - lo))) : 0;
-        const pt = Math.round(Number(sizeInfo.minSize) + t * (Number(sizeInfo.maxSize) - Number(sizeInfo.minSize)));
-        if (!sized.has(pt)) {
-          const symbol = { ...renderer.symbol, size: pt };
-          if (Array.isArray(symbol.color)) symbol.color = [...symbol.color.slice(0, 3), 204];
-          const style = wmSymbolStyle(symbol, colour) || plain;
-          // The large draw first and the small over them, so no small value is hidden under a large one.
-          if (style.setZIndex) style.setZIndex(Number(sizeInfo.maxSize) - pt);
-          sized.set(pt, style);
-        }
-        return sized.get(pt);
-      },
-      fields: [sizeInfo.field],
-      own: true,
-    };
-  }
-
-  if (renderer.type === "simple") {
-    const drawn = wmSymbolStyle(renderer.symbol, colour);
-    return { style: drawn || plain, fields: [], own: true, plain: !drawn };
-  }
-
-  // A heat map is drawn as its own kind of layer (wmBuildLayer); here it only names the weight it reads.
-  if (renderer.type === "heatmap") {
-    return { style: plain, fields: renderer.field ? [renderer.field] : [], own: true, heat: renderer };
-  }
-
-  // D-502: unique value and class breaks, matched as the dashboard's map matches them (esri-symbols.js).
-  const classes = GraticulaEsriSymbols.classStyle(ol, renderer, colour);
-  if (classes) return { style: classes.style, fields: classes.fields, own: true };
-
-  return { style: plain, fields: [], own: false, plain: true };
+  // graticula.js since ADR-366, where Server's preview map reads the same renderer; its history is kept there.
+  return Graticula.rendererStyle(ol, info, colour);
 }
 
-/** The colour a symbol reads as in a legend: its fill, or its line where the fill is empty. */
+/** The colour a symbol reads as in a legend: its fill, or its line where the fill is empty (graticula.js, ADR-366). */
 function wmSymbolColour(symbol) {
-  if (!symbol) return null;
-  const opaque = c => Array.isArray(c) && (c.length < 4 || c[3] > 0);
-  if (symbol.type === "esriSFS") {
-    if (opaque(symbol.color)) return wmColour(symbol.color, null);
-    return symbol.outline && opaque(symbol.outline.color) ? wmColour(symbol.outline.color, null) : null;
-  }
-  return opaque(symbol.color) ? wmColour(symbol.color, null) : null;
+  return Graticula.symbolColour(symbol);
 }
 
 /**
- * The colours a layer's legend swatch shows, from the same renderer the drawing comes from — so the
- * swatch beside a title and the features on the map cannot disagree. Up to four for a classified
- * layer; the layer's palette colour where there is no renderer this page reads.
+ * The colours a layer's legend swatch shows, from the same renderer the drawing comes from — so the swatch beside a
+ * title and the features on the map cannot disagree (graticula.js, ADR-366).
  */
 function wmSwatches(info, colour) {
-  const renderer = info && info.drawingInfo && info.drawingInfo.renderer;
-  if (!renderer) return [colour];
-
-  if (renderer.type === "heatmap") return WM_HEAT_STOPS.slice(-3).map(([, c]) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`);
-
-  const symbols = renderer.type === "simple"
-    ? [renderer.symbol]
-    : renderer.type === "uniqueValue"
-      ? (renderer.uniqueValueInfos || []).map(e => e.symbol)
-      : renderer.type === "classBreaks"
-        ? (renderer.classBreakInfos || []).map(e => e.symbol)
-        : [];
-
-  const colours = [...new Set(symbols.map(wmSymbolColour).filter(Boolean))].slice(0, 4);
-  return colours.length ? colours : [colour];
+  return Graticula.swatches(info, colour, WM_HEAT_STOPS.slice(-3).map(([, c]) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`));
 }
 
 // ----------------------------------------------------------------------------- layers on the map
@@ -976,58 +919,34 @@ function wmBuildLayer(layer, run, index) {
     const label = wmLabelOf(layer);
     const fields = [idField, ...renderer.fields, label && label.field].filter(Boolean);
 
-    const source = new ol.source.Vector({
-      strategy: ol.loadingstrategy.bbox,
-      loader: (extent, resolution, projection, success, failure) => {
-        const box = wmQueryBox(extent);
-        const url = `${layer.url}/query?` + wmParams({
-          where: wmWhere(layer),
-          geometry: box.join(","),
-          geometryType: "esriGeometryEnvelope",
-          inSR: 3857,
-          spatialRel: "esriSpatialRelIntersects",
-          outFields: [...new Set(fields)].join(","),
-          returnGeometry: true,
-          outSR: 3857,
-          resultRecordCount: WM_DRAW_LIMIT,
-          ...wmTimeParam(layer),
-          f: "json",
-        });
-
-        (run.extents = run.extents || []).push(extent);
-        wmFetch(url).then(payload => {
-          const features = WM_ESRI.readFeatures(payload, { featureProjection: WM_MERCATOR });
-          // <b>By their object ids</b>, so a feature that an earlier view drew and this one answers again is drawn once:
-          // a source skips a feature whose id it already holds.
-          for (const feature of features) {
-            const id = feature.get(idField);
-            if (id !== undefined && id !== null) feature.setId(id);
-          }
-          // <b>Asked again after a move, and what earlier views drew stays</b> (owner, 2026-11-04: panning a cut layer
-          // emptied what had just been on screen). Until then the last view's features were swapped out for the new
-          // answer — no blink, but nothing kept — and panning back read the same ground again. Now they stay, up to
-          // WM_KEEP_LIMIT, the farthest from this view going first.
-          source.addFeatures(features);
-          wmKeepNearest(source, extent);
-          const truncated = !!payload.exceededTransferLimit;
-          const wasError = !!run.error;
-          run.error = null;
-          // Redrawn when what the list says changes, and only then: a redraw takes the focus with it.
-          const recount = truncated && run.shown !== features.length;
-          run.shown = features.length;
-          const switched = wmShowTwin(layer, run, truncated);
-          if (run.truncated !== truncated || wasError || recount || switched) {
-            run.truncated = truncated;
-            wmDrawLayerList();
-          }
-          success(features);
-        }).catch(e => {
-          run.error = e.message || String(e);
+    // graticula.js asks the layer for what is in view and keeps what earlier views drew (ADR-366); what this page does
+    // with each answer — the layer's line in the list, the tile twin — stays here.
+    const source = Graticula.featureSource(ol, {
+      url: layer.url,
+      readJson: wmFetch,
+      where: wmWhere(layer),
+      fields,
+      idField,
+      limit: WM_DRAW_LIMIT,
+      keep: WM_KEEP_LIMIT,
+      extra: () => wmTimeParam(layer),
+      onAsk: extent => { (run.extents = run.extents || []).push(extent); },
+      onAnswer: ({ features, truncated }) => {
+        const wasError = !!run.error;
+        run.error = null;
+        // Redrawn when what the list says changes, and only then: a redraw takes the focus with it.
+        const recount = truncated && run.shown !== features.length;
+        run.shown = features.length;
+        const switched = wmShowTwin(layer, run, truncated);
+        if (run.truncated !== truncated || wasError || recount || switched) {
+          run.truncated = truncated;
           wmDrawLayerList();
-          run.extents = (run.extents || []).filter(one => one !== extent);
-          source.removeLoadedExtent(extent);
-          failure();
-        });
+        }
+      },
+      onError: (e, extent) => {
+        run.error = e.message || String(e);
+        wmDrawLayerList();
+        run.extents = (run.extents || []).filter(one => one !== extent);
       },
     });
 
@@ -2937,6 +2856,7 @@ async function wmIdentify(coordinate) {
   card.dataset.one = single ? "1" : "";
   wmTitleOnce();
   card.hidden = false;
+  wmClearOfCard(coordinate);
   // D-552: a pop-up expression that reads a layer is drawn again once that layer has been read.
   if (typeof wmpaSettle === "function") wmpaSettle(card);
   // D-569: a pop-up's attachments and related records elements are drawn again once they have been read.
@@ -2947,6 +2867,28 @@ async function wmIdentify(coordinate) {
   wmSay(found
     ? `${found} here${failed ? `; ${failed} layer${failed === 1 ? "" : "s"} could not be asked` : ""}.`
     : `${failed} layer${failed === 1 ? "" : "s"} could not be asked.`);
+}
+
+/**
+ * The map moved so the point asked about is not under the card: on a phone the card covered the feature it
+ * highlighted (ux round 92, 2D). Only when it is under the card, and only as far as the space below or beside it.
+ */
+function wmClearOfCard(coordinate) {
+  requestAnimationFrame(() => {
+    const card = wm$("identify"), box = wm$("map").getBoundingClientRect(), size = wmMap.getSize();
+    if (!card || card.hidden || !size) return;
+    const pixel = wmMap.getPixelFromCoordinate(coordinate), c = card.getBoundingClientRect();
+    if (!pixel) return;
+    const left = c.left - box.left - 16, right = c.right - box.left + 16, top = c.top - box.top - 16, bottom = c.bottom - box.top + 16;
+    if (pixel[0] < left || pixel[0] > right || pixel[1] < top || pixel[1] > bottom) return;
+    const rtl = document.documentElement.dir === "rtl";
+    const room = rtl ? size[0] - right : left;
+    const goal = room > 120 ? [rtl ? right + room / 2 : room / 2, pixel[1]]
+      : size[1] - bottom > 80 ? [pixel[0], bottom + (size[1] - bottom) / 2] : [pixel[0], Math.max(24, top / 2)];
+    const view = wmMap.getView(), res = view.getResolution(), at = view.getCenter();
+    view.animate({ center: [at[0] + (pixel[0] - goal[0]) * res, at[1] - (pixel[1] - goal[1]) * res],
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250 });
+  });
 }
 
 /**
@@ -3212,6 +3154,7 @@ function wmStartMeasuring(type) {
 
   draw.on("drawend", event => {
     const said = wmMeasureOf(event.feature.getGeometry());
+    event.feature.set("said", said);
     wm$("measureLive").textContent = "";
     // Shown once, in the list, and spoken once: the status line and the list both printed it (UX sweep round 2, m2).
     const result = `${type === "Polygon" ? "Area" : "Distance"}: ${said}`;
@@ -4413,22 +4356,7 @@ function wmLabelPlacement(geometryType) {
  */
 function wmLabelOf(layer) {
   if (!layer.showLabels) return null;
-  const info = ((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo;
-  const one = Array.isArray(info) ? info[0] : null;
-  if (!one) return null;
-  const text = (one.labelExpressionInfo && one.labelExpressionInfo.expression) || one.labelExpression || "";
-  const m = /^\s*\$feature\[\s*["']([^"']+)["']\s*\]\s*$/.exec(text) || /^\s*\$feature\.([A-Za-z_][\w]*)\s*$/.exec(text)
-    || /^\s*\[([^\]]+)\]\s*$/.exec(text);
-  if (!m) return null;
-  const symbol = one.symbol || {};
-  return {
-    minScale: Number(one.minScale) || 0,
-    maxScale: Number(one.maxScale) || 0,
-    field: m[1],
-    size: Number((symbol.font || {}).size) || 10,
-    colour: wmColour(symbol.color, "#1f2933"),
-    halo: Number(symbol.haloSize) > 0 ? wmColour(symbol.haloColor, "#ffffff") : null,
-  };
+  return Graticula.labelOf(((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo);
 }
 
 /**
@@ -4437,11 +4365,7 @@ function wmLabelOf(layer) {
  * equator is 1 / (96 dpi × 39.37 in/m) of a scale's denominator, which is how ArcGIS converts them.
  */
 function wmScaleRange(label) {
-  const perScale = 1 / (96 * 39.37);
-  return {
-    ...(label.minScale > 0 ? { maxResolution: label.minScale * perScale } : {}),
-    ...(label.maxScale > 0 ? { minResolution: label.maxScale * perScale } : {}),
-  };
+  return Graticula.scaleRange(label);
 }
 
 /**
@@ -4665,22 +4589,7 @@ function wmScaleNote(layer) {
 
 /** A feature's label alone, as the label layer draws it. */
 function wmLabelStyle(label) {
-  const font = `${Math.round(label.size * 1.33)}px sans-serif`;
-  return feature => {
-    const value = feature.get(label.field);
-    if (value === null || value === undefined || value === "") return null;
-    return new ol.style.Style({
-      text: new ol.style.Text({
-        text: String(value),
-        font,
-        fill: new ol.style.Fill({ color: label.colour }),
-        stroke: label.halo ? new ol.style.Stroke({ color: label.halo, width: 3 }) : undefined,
-        offsetY: /Point/.test(feature.getGeometry()?.getType() || "") ? -12 : 0,
-        placement: /LineString/.test(feature.getGeometry()?.getType() || "") ? "line" : "point",
-        overflow: false,
-      }),
-    });
-  };
+  return Graticula.labelStyle(ol, label);
 }
 
 /** A colour as the colour input wants it. */

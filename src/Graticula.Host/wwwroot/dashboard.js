@@ -2673,7 +2673,6 @@
   // ---- map and legend
 
   const ESRI = new ol.format.EsriJSON();
-  const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
   /** An Esri colour array as CSS. */
   const css = (rgba, fallback) => D.colourOf(rgba) || fallback;
@@ -2688,21 +2687,8 @@
    * viewer's own code (esri-symbols.js), which this page had a smaller copy of until 2026-12-10 (D-502).
    */
   function rendererStyle(drawingInfo, fallback) {
-    const renderer = drawingInfo && drawingInfo.renderer;
-    const plain = plainStyle(fallback);
-    if (!renderer) return { style: plain, legend: [{ label: "", colour: fallback }] };
-    const classes = SYM.classStyle(ol, renderer, fallback);
-    if (classes && renderer.type === "uniqueValue") {
-      return { style: classes.style,
-        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback), symbol: u.symbol }))
-          .concat(renderer.defaultSymbol ? [{ label: renderer.defaultLabel || "Others", colour: css(renderer.defaultSymbol.color, fallback), symbol: renderer.defaultSymbol }] : []) };
-    }
-    if (classes && renderer.type === "classBreaks") {
-      const breaks = [...(renderer.classBreakInfos || [])].sort((a, b) => Number(a.classMaxValue) - Number(b.classMaxValue));
-      return { style: classes.style,
-        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: css(b.symbol && b.symbol.color, fallback), symbol: b.symbol })) };
-    }
-    return { style: SYM.symbolStyle(ol, renderer.symbol, fallback) || plain, legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback), symbol: renderer.symbol }] };
+    // graticula.js's, which this was until 2026-12-25 (ADR-366 item 7); the name stays, experience.js calls it.
+    return window.Graticula.rendererLook(ol, drawingInfo, fallback);
   }
 
   DRAW.mapWidget = async (widget, body) => {
@@ -2715,16 +2701,8 @@
       // The web map's own basemap, read as the map viewer reads it (webmap.js wmShowBaseMap): none when it has no
       // layers, OpenStreetMap when it names it, and — since D-605 — its vector tile layers drawn by their own style
       // through vector-tiles.js, the viewer's code. A basemap of another kind only is drawn as OpenStreetMap, as before.
-      const baseLayers = (webmap.baseMap && Array.isArray(webmap.baseMap.baseMapLayers)) ? webmap.baseMap.baseMapLayers : null;
-      const VT = window.GraticulaVectorTiles;
-      const vectorBase = baseLayers && VT ? VT.basemapLayers(ol, baseLayers, {
-        fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin,
-      }).map(made => made.layer) : [];
-      const osmNamed = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap");
-      const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
-      const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
-      const base = osm ? new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) }) : null;
-      const baseNow = [...(base ? [base] : []), ...vectorBase];
+      // The rule is graticula.js basemapLayers's since 2026-12-25 (ADR-366 item 7); it was written out here and twice more.
+      const baseNow = window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url) });
       const map = new ol.Map({ target, layers: baseNow, view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
       // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
@@ -3463,11 +3441,13 @@
       for (const l of ctx.baseNow) ctx.map.removeLayer(l);
       let fresh = [];
       if (choice.id === "map") fresh = [...ctx.baseFirst];
-      else if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      else if (choice.id === "osm") fresh = [window.Graticula.osmLayer(ol)];
+      // A gallery basemap is its vector tile layers, and OpenStreetMap when it has none — an OpenStreetMap entry in it
+      // is not drawn beside them, as before (ADR-366 item 7 moved the rule, it did not change it).
       else if (choice.baseMap) {
-        const VT = window.GraticulaVectorTiles;
-        fresh = VT ? VT.basemapLayers(ol, choice.baseMap.baseMapLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
-        if (!fresh.length) fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+        const own = (choice.baseMap.baseMapLayers || []).filter(l => l && l.layerType !== "OpenStreetMap");
+        fresh = window.Graticula.basemapLayers(ol, { baseMapLayers: own }, { fetchJson: url => api(url) });
+        if (!fresh.length) fresh = [window.Graticula.osmLayer(ol)];
       }
       fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
       ctx.baseNow = fresh;
@@ -3905,14 +3885,8 @@
   async function otherWebMap(map, itemId) {
     const webmap = await webmapOf(itemId);
     const added = [];
-    const baseLayers = (webmap.baseMap && Array.isArray(webmap.baseMap.baseMapLayers)) ? webmap.baseMap.baseMapLayers : null;
-    const VT = window.GraticulaVectorTiles;
-    const vectorBase = baseLayers && VT ? VT.basemapLayers(ol, baseLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
-    const osmNamed = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap");
-    const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
-    const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
     const title = webmap.title || (await itemOf(itemId).catch(() => ({}))).title || "";
-    for (const layer of [...(osm ? [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })] : []), ...vectorBase])
+    for (const layer of window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url) }))
       added.push({ layer, title: "", base: true });
     const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
     for (const [i, op] of operationalLayers(webmap).filter(l => l.url && l.visibility !== false).entries()) {

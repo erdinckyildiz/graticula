@@ -110,16 +110,16 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>149e6b74</code> · 2026-12-25 14:40</p>
+<p class="stamp">Şu commit’ten üretildi: <code>d283ef30</code> · 2026-12-25 17:21</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">337</div><div class="kpi-l">ADR</div><div class="kpi-n">100 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">861/945</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">72 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi "><div class="kpi-v">338</div><div class="kpi-l">ADR</div><div class="kpi-n">100 koşulsuz kabul</div></div>
+<div class="kpi good"><div class="kpi-v">867/951</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">72 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">açık borç</div><div class="kpi-n">430 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8390</div><div class="kpi-l">test</div><div class="kpi-n">866 kaynak dosya, 387,152 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8381</div><div class="kpi-l">test</div><div class="kpi-n">866 kaynak dosya, 387,066 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
@@ -528,6 +528,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">363</td><td>Graticula Forms has a native Android app</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the server half is measured (§4); the app is a first slice, and how far a second…</td><td class="num">2/5</td></tr>
 <tr><td class="id">364</td><td>A distance on a Web Mercator layer is metres on the ellipsoid</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">365</td><td>CI tests a change once, and by what it touched</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a release commit whose tree a full run passed needs no second run · MEDIUM that…</td><td class="num">0/2</td></tr>
+<tr><td class="id">366</td><td>graticula.js replaces the ArcGIS Maps SDK in every product page: OpenLayers draws 2D, CesiumJS draws scenes</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that Esri&#x27;s terms do not allow the SDK in Graticula&#x27;s pages · MEDIUM that CesiumJS…</td><td class="num">6/6</td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -696,12 +697,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3319</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3316</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.8%"></div></div><div class="bar-n">1220</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.1%"></div></div><div class="bar-n">1098</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.2%"></div></div><div class="bar-n">669</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.0%"></div></div><div class="bar-n">663</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.0%"></div></div><div class="bar-n">630</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.2%"></div></div><div class="bar-n">506</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.3%"></div></div><div class="bar-n">506</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.4%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.0%"></div></div><div class="bar-n">132</div></div>
 <div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.7%"></div></div><div class="bar-n">124</div></div>
@@ -759,20 +760,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
-<li><code>149e6b74</code><time>2026-12-25</time><span>Experience Builder: empty places by keys and pointer, the old rounds&#x27; minors closed, image services list what runs (ADR-361 step 105, D-656)</span></li>
-<li><code>e447a50c</code><time>2026-12-25</time><span>Experience Builder: a List draws its card&#x27;s pictures and buttons (ADR-361 step 104, ux round 92)</span></li>
-<li><code>d4f63db0</code><time>2026-12-25</time><span>README: 2.0.21</span></li>
-<li><code>5049249b</code><time>2026-12-25</time><span>Experience Builder: ux round 91&#x27;s fifteen minors fixed (ADR-361)</span></li>
-<li><code>dfcde21b</code><time>2026-12-25</time><span>ADR-361: INFERRED (cccccccc) to (iiiiiiii), (wwwwwww) and (xxxxxxx) confirmed by the owner</span></li>
-<li><code>a29c954f</code><time>2026-12-24</time><span>Experience Builder: ux round 91&#x27;s critical and major findings fixed, and a query limited by other layers&#x27; selection (ADR-361)</span></li>
-<li><code>4e02546c</code><time>2026-12-24</time><span>Experience Builder: the sweep of ADR-361&#x27;s Not done lists, built (steps 99 to 103)</span></li>
-<li><code>4231752d</code><time>2026-12-24</time><span>INFERRED (bbbbbbbb) confirmed by the owner (ADR-361)</span></li>
-<li><code>337d5810</code><time>2026-12-24</time><span>ux round 91: round 90&#x27;s three majors measured fixed in en, tr and ar; the rounds of steps 86-98 close (ADR-361)</span></li>
-<li><code>d0dc6e14</code><time>2026-12-24</time><span>ux round 90: majors and minors fixed, and the server recovers from a store outage again (ADR-361, D-657)</span></li>
-<li><code>b2af2809</code><time>2026-12-24</time><span>ux round 89: thirteen majors and the minors fixed across steps 86 to 98 (ADR-361)</span></li>
-<li><code>046df9ee</code><time>2026-12-24</time><span>ADR-361: INFERRED (aaaaaaaa) confirmed by the owner</span></li>
-<li><code>a376de5b</code><time>2026-12-24</time><span>Printing an experience&#x27;s map draws its own layers under /studio, image layers with their rendering and mosaic rules, and says what it left out (ADR-361 step 98, ADR-265 amended)</span></li>
-<li><code>3733bd94</code><time>2026-12-24</time><span>Image Collection Explorer&#x27;s overviews and list settings; the builder offers both imagery widgets; export sweeps order a snapshot (ADR-361 step 97)</span></li>
+<li><code>d283ef30</code><time>2026-12-25</time><span>An elevation service smaller than the world is a scene&#x27;s ground; ADR-366 discharged</span></li>
+<li><code>fedb1458</code><time>2026-12-25</time><span>The ArcGIS Maps SDK leaves tools/ and the tests too; scene layers keep their token (ADR-366)</span></li>
+<li><code>c0616b80</code><time>2026-12-25</time><span>ux round 93 on the experience scene: every finding but the page&#x27;s own layout (ADR-366)</span></li>
+<li><code>3eed01d5</code><time>2026-12-25</time><span>Experience Builder scenes draw on Graticula.scene, not the ArcGIS Maps SDK (ADR-366)</span></li>
+<li><code>eb758046</code><time>2026-12-25</time><span>Take exb-gaps 149e6b74..9aa0edd0 (ux round 95) into graticula-js, three ways; no conflict</span></li>
+<li><code>54639726</code><time>2026-12-25</time><span>ADR-366: graticula.js is used inside Graticula, by owner decision; INFERRED (a) confirmed</span></li>
+<li><code>b68be032</code><time>2026-12-25</time><span>Take exb-gaps at 149e6b74 into graticula-js, merged against main&#x27;s tree (ADR-361, ADR-366)</span></li>
+<li><code>867b1efa</code><time>2026-12-25</time><span>ux round 92: Scene Viewer&#x27;s 3D tools and the 2D maps (ADR-366)</span></li>
+<li><code>63de4b30</code><time>2026-12-25</time><span>graticula-scene.js: graphics, highlight, goTo forms, pointer events, named UI places and spatial queries (ADR-366)</span></li>
+<li><code>1468726e</code><time>2026-12-25</time><span>Building explorer says when a scene has no building, and coordinates read left to right in Arabic</span></li>
+<li><code>f023958f</code><time>2026-12-25</time><span>Scene Viewer keeps no SDK widget styles, and ADR-366 says which scene tools were not rebuilt</span></li>
+<li><code>fc8644e7</code><time>2026-12-25</time><span>The map SDK&#x27;s setting goes, the tests follow ADR-366, and the scene tools speak five languages</span></li>
+<li><code>fb6b3f16</code><time>2026-12-25</time><span>Scene Viewer&#x27;s 3D tools drawn on CesiumJS (ADR-366)</span></li>
+<li><code>d9ded2a1</code><time>2026-12-25</time><span>Scene Viewer drawn by graticula-scene.js over CesiumJS, not the ArcGIS SDK (ADR-366)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

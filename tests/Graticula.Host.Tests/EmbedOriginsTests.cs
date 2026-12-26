@@ -76,7 +76,7 @@ public sealed class EmbedOriginsTests
     [Fact]
     public void Only_frame_ancestors_is_widened_and_nothing_when_no_site_is_named()
     {
-        string policy = SecurityHeaders.ConsolePolicyFor("https://js.arcgis.com", []);
+        string policy = SecurityHeaders.ConsolePolicyFor([]);
 
         Assert.Equal(policy, SecurityHeaders.Framable(policy, []));
         string framable = SecurityHeaders.Framable(policy, ["https://maps.example.org", "https://b.example"]);

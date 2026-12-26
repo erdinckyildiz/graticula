@@ -7,3 +7,7 @@
 # own scripts are copied by `docker build` from the same checkout and would break the same way. Every .sh in the index
 # is already LF, so this changes no file in the repository; it changes what a Windows checkout writes to disk.
 *.sh text eol=lf
+
+# Vendored third-party builds stay byte-for-byte as their packages published them (ADR-366: CesiumJS), so a checkout's
+# files can be compared with the registry's integrity hash; line-ending conversion would change every .js in them.
+src/Graticula.Host/wwwroot/vendor/** -text
