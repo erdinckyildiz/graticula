@@ -710,6 +710,27 @@ public sealed class McpUpdateToolsTests
         Assert.NotNull(result["notes"]);
     }
 
+    [Theory]
+    [InlineData("avg", 30)]
+    [InlineData("max", 30)]
+    [InlineData("sum", 12)]
+    public async Task A_gauge_without_a_max_ends_where_its_statistic_can_reach(string statistic, double end)
+    {
+        // An average's own total is a full arc before any filter and past the end after one (dev, 2026-12-26: an
+        // average capacity drawn as 100.5 of 100.5); it ends at the field's greatest value. A sum ends at its total.
+        (FakePortal portal, McpScope scope) = Setup();
+        portal.GroupAnswer = $$$"""{"features":[{"attributes":{"high":30,"{{{statistic.ToUpperInvariant()}}}_HEIGHT":12}}]}""";
+
+        Ok(await CallAsync(scope, "update_dashboard", new JsonObject
+        {
+            ["id"] = BoardId,
+            ["addWidgets"] = new JsonArray(Parse($$"""{"type":"gauge","layer":"hosted/trees/0","statistic":"{{statistic}}","field":"height"}""")),
+        }));
+
+        JsonObject gauge = portal.Data[BoardId]["desktopView"]!["widgets"]!.AsArray().Single(w => w!["type"]!.ToString() == "gaugeWidget")!.AsObject();
+        Assert.Equal(end, gauge["datasets"]![1]!["data"]!.GetValue<double>());
+    }
+
     [Fact]
     public async Task A_chart_grouped_by_a_mostly_empty_field_says_so()
     {

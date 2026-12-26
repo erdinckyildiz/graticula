@@ -94,7 +94,7 @@ internal static partial class McpCatalog
                 .Json("addWidgets", "Widgets to add, each {type: indicator|gauge|chart|list|table|details|map|legend|text|embed|categorySelector|numberSelector|dateSelector, name?, caption?, "
                     + "layer?: \"folder/name/{layer id}\" (the data of every kind but map, legend, text and embed), statistic?: count|sum|avg|min|max (indicator, gauge, chart), "
                     + "field?: the field a sum, average, minimum or maximum is of, or the field a number or date selector filters by, groupBy?: a chart's or category selector's field, chart?: \"bar\"|\"pie\", "
-                    + "fields?: [field names] a list or table shows (a list's first is its bold line), max?: a gauge's end (else the statistic over the whole layer), mapItemId?: the web map a map widget shows, "
+                    + "fields?: [field names] a list or table shows (a list's first is its bold line), max?: a gauge's end (else a count's or sum's total over the whole layer, or the field's greatest value for avg, min and max), mapItemId?: the web map a map widget shows, "
                     + "text?: what a text widget says, url?: an embed's https address, content?: image|document|video, nextTo?: a widget's id, side?: left|right|above|below}.", "array")
                 .Texts("removeWidgets", "Ids of the widgets to remove (they are in the dashboard's document).")
                 .Json("document", "The whole dashboard document, replacing what is there; send it alone.", "object")

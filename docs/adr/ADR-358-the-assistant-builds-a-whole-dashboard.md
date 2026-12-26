@@ -79,8 +79,10 @@ this cost.
 3. **A layout in rows when no neighbour is named.** Figures and controls (indicator, text and the three selectors)
    share a short row, four to a row. The other kinds go three to a row, and a map takes two places. A gauge goes with
    the tall kinds, because its arc was cut off in a short row on dev. Each widget goes into the first row of its kind
-   that has room, so a selector added after a chart still joins the short row above it. A short row is one third the
-   height of a tall one. A dashboard whose root runs across, as the designer writes it, keeps that root as its first
+   that has room, so a selector added after a chart still joins the short row above it. A short row is half the
+   height of a tall one. *(Amended 2026-12-26: it was one third, and in ArcGIS Dashboards at 1600 by 1000 that left an
+   indicator 58 px high with its caption under its number; at a half the caption read whole — measured on a production
+   ArcGIS Enterprise portal under condition 3.)* A dashboard whose root runs across, as the designer writes it, keeps that root as its first
    row. `nextTo` and `side` work as before.
 4. **Selectors are wired.** A selector filters every other widget whose dataset reads its layer, and every layer of a
    map in the dashboard that is drawn from that layer. The target keys are the designer's: `{widget id}#{dataset}` and
@@ -88,7 +90,9 @@ this cost.
    is mapped as `value`, as the designer writes it, and that name is not observed. A selector with nothing to filter
    says so in the notes.
 5. **A legend shows the dashboard's first map.** A gauge's end is the `max` that was sent, else the statistic over the
-   whole layer, so a filtered value is read against all of it. A number selector's limits are the field's minimum and
+   whole layer, so a filtered value is read against all of it. *(Amended 2026-12-26: that holds for a count and a sum.
+   An average, least or greatest value ends at the field's greatest value over the whole layer, because its own total
+   drew a full arc before any filter and ran past the end after one — an average capacity on dev was 100.5 of 100.5.)* A number selector's limits are the field's minimum and
    maximum.
 6. **The data is checked, and the answer says what was found.** A chart or category selector without `groupBy` gets
    the first text field with 2 to 25 values, where no value belongs to one feature only and the field is mostly filled.
