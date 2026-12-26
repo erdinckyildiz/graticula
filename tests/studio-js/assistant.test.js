@@ -109,7 +109,9 @@ test("a turn's new tool answers are the ones after the conversation it started f
   assert.deepEqual(A.asstNewResults(before, after), [{ call: after[1].calls[0], text: "{\"bufferLayer\":{\"url\":\"u\"}}" }]);
   assert.deepEqual(A.asstNewResults(after, after), []);
   assert.match(A.asstChangeSummary({ name: "run_gp_task", input: { service: "System/SpatialAnalysisTools", task: "CreateBuffers" } }),
-    /^Create Buffers from System\/SpatialAnalysisTools\. Its result is saved as a new layer of yours\.$/);
+    /^Create Buffers from System\/SpatialAnalysisTools\. Its result comes back in the answer and is not saved\.$/);
+  assert.match(A.asstChangeSummary({ name: "run_gp_task", input: { service: "System/SpatialAnalysisTools", task: "CreateBuffers",
+    parameters: { outputName: "{\"serviceProperties\":{\"name\":\"b\"}}" } } }), /Its result is saved as a new layer of yours\.$/);
 });
 
 test("a connection needs a name, and a key unless it is a compatible server or keeps the one it has", () => {
@@ -358,7 +360,7 @@ test("an analysis waiting for approval says its input and distance in words, and
     inputLayer: { featureSet: { features: [{ geometry: { x: 32.87812, y: 40.01241, spatialReference: { wkid: 4326 } } }] } },
     distances: [500], units: "Meters" } };
   assert.equal(A.asstChangeSummary({ name: "run_gp_task", input }),
-    "Create Buffers from System/SpatialAnalysisTools, with input layer: the point at lat 40.01241, lon 32.87812; distances: 500; units: Meters. Its result is saved as a new layer of yours.");
+    "Create Buffers from System/SpatialAnalysisTools, with input layer: the point at lat 40.01241, lon 32.87812; distances: 500; units: Meters. Its result comes back in the answer and is not saved.");
   const lines = A.asstInputLines(input);
   assert.deepEqual(lines.find(l => l[0] === "Distances"), ["Distances", "500"]);
   assert.ok(!lines.some(l => /featureSet/.test(l[1])));
@@ -425,4 +427,15 @@ test("a budget field is read back under it, so ten million is not taken for one 
   assert.equal(S.asstSetBudgetSays("5"), "5 tokens.");
   assert.equal(S.asstSetBudgetSays(""), "No limit.");
   assert.equal(S.asstSetBudgetSays("5$"), "");
+});
+
+test("a waiting change to an item, a form or a web map says what it changes", () => {
+  assert.equal(A.asstChangeSummary({ name: "update_item", input: { id: "x", title: "New" } }), "The title becomes “New”.");
+  assert.equal(A.asstChangeSummary({ name: "update_item", input: { id: "x", title: "New", tags: [], snippet: "s" } }),
+    "The title becomes “New”, and the item's summary, tags change.");
+  assert.equal(A.asstChangeSummary({ name: "update_item", input: { id: "x", description: "d" } }), "Changes the item's description.");
+  assert.equal(A.asstChangeSummary({ name: "update_form", input: { id: "x", addQuestions: [{}, {}], removeQuestions: ["q1"] } }),
+    "The form adds 2 questions; removes q1. A published form changes only when it is published again.");
+  assert.equal(A.asstChangeSummary({ name: "update_web_map", input: { id: "x", layer: "Wells", remove: true } }),
+    "The web map removes the layer “Wells”.");
 });

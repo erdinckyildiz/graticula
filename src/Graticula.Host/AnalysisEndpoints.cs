@@ -1396,7 +1396,12 @@ internal static partial class AnalysisEndpoints
 
         try
         {
-            JsonNode? node = JsonNode.Parse(sent);
+            JsonNode? node = AnalysisCollections.Unwrapped(JsonNode.Parse(sent), out string? wrapped);
+
+            if (wrapped is not null)
+            {
+                return (null, null, $"{parameter} {wrapped}", null, null);
+            }
 
             if (node is JsonObject named && named["url"] is JsonValue address)
             {
@@ -1416,7 +1421,8 @@ internal static partial class AnalysisEndpoints
             }
             else
             {
-                return (null, null, $"{parameter} is {{\"url\": \"<layer url>\"}}, optionally with a \"filter\", or a feature collection.", null, null);
+                return (null, null, $"{parameter} is {{\"url\": \"<layer url>\"}}, optionally with a \"filter\", or a feature collection: "
+                    + "{\"layerDefinition\": {...}, \"featureSet\": {\"geometryType\": \"esriGeometryPoint\", \"features\": [...]}}.", null, null);
             }
         }
         catch (JsonException)

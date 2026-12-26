@@ -249,18 +249,49 @@
         const layers = Array.isArray(input.layers) ? input.layers : [];
         return `A private web map${title ? ` ${title}` : ""}${layers.length ? ` with ${asstCount(layers.length, "layer", "layers")}: ${layers.slice(0, 4).join(", ")}${layers.length > 4 ? ", …" : ""}` : ""}, on an OpenStreetMap basemap.`;
       }
+      // The changes said in words too: a rename's card on dev said only "Change an item's details" (2026-12-26).
+      case "update_item": {
+        const words = { snippet: "summary", description: "description", tags: "tags", accessInformation: "credits", licenseInfo: "terms of use" };
+        const others = Object.keys(words).filter(k => input[k] !== undefined).map(k => words[k]);
+        const renamed = typeof input.title === "string" && input.title ? input.title : "";
+        const list = others.join(", ");
+        if (renamed && list) return `The title becomes “${renamed}”, and the item's ${list} change.`;
+        if (renamed) return `The title becomes “${renamed}”.`;
+        return list ? `Changes the item's ${list}.` : "";
+      }
+      case "update_form": {
+        const parts = [];
+        if (Array.isArray(input.addQuestions) && input.addQuestions.length) parts.push(`adds ${asstCount(input.addQuestions.length, "question", "questions")}`);
+        if (Array.isArray(input.removeQuestions) && input.removeQuestions.length) parts.push(`removes ${input.removeQuestions.slice(0, 4).join(", ")}`);
+        if (Array.isArray(input.changeQuestions) && input.changeQuestions.length) parts.push(`changes ${input.changeQuestions.slice(0, 4).map(q => (q && q.name) || "?").join(", ")}`);
+        if (input.model) parts.push("replaces the whole form");
+        return parts.length ? `The form ${parts.join("; ")}. A published form changes only when it is published again.` : "";
+      }
+      case "update_web_map": {
+        const parts = [];
+        const add = Array.isArray(input.addLayers) ? input.addLayers : [];
+        if (add.length) parts.push(`adds ${add.slice(0, 3).join(", ")}${add.length > 3 ? ", …" : ""}`);
+        if (input.layer) parts.push(input.remove ? `removes the layer “${input.layer}”` : `changes the layer “${input.layer}”`);
+        if (input.basemap) parts.push(`sets the basemap to ${input.basemap}`);
+        if (input.document) parts.push("replaces the whole map");
+        return parts.length ? `The web map ${parts.join("; ")}.` : "";
+      }
       case "create_dashboard":
         return `A private dashboard${title ? ` ${title}` : ""}${input.document ? "" : ", empty"}.`;
       case "run_gp_task": {
         const task = String(input.task || "").replace(/([a-z])([A-Z])/g, "$1 $2");
         const service = String(input.service || "");
-        const saves = /SpatialAnalysisTools|RasterAnalysisTools/.test(service);
+        // A new layer only when the call names one: without outputName the server returns the result as a feature
+        // collection, as ArcGIS's analysis does (ADR-222 condition 4), and the card said "saved" over a run that saved
+        // nothing (real model on dev, 2026-12-26).
+        const analysis = /SpatialAnalysisTools|RasterAnalysisTools/.test(service);
+        const named = !!(input.parameters && typeof input.parameters === "object" && input.parameters.outputName);
         // What it runs on and with what values, in words: the card is where the person decides (ux review 2026-12-12:
         // "Create Buffers" said neither the distance nor the input).
         const params = input.parameters && typeof input.parameters === "object" ? Object.entries(input.parameters).slice(0, 6) : [];
         const said = params.map(([k, v]) => `${asstParamName(k)}: ${asstParamWords(v)}`);
         return `${task || "A task"}${service ? ` from ${service}` : ""}${said.length ? `, with ${said.join("; ")}` : ""}.`
-          + `${saves ? " Its result is saved as a new layer of yours." : ""}`;
+          + `${analysis ? (named ? " Its result is saved as a new layer of yours." : " Its result comes back in the answer and is not saved.") : ""}`;
       }
       default:
         return "";
