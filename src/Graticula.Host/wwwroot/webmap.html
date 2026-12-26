@@ -994,9 +994,10 @@
         <button type="button" class="assticon asstclose" id="asstClose" aria-label="Close the assistant" title="Close"><svg class="i" viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
+      <div id="asstLog" class="asstlog" role="log" aria-live="off" aria-label="Conversation" tabindex="0"></div>
       <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
       <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
+      <p id="asstSaid" class="sr-only" aria-live="polite"></p>
       <!-- What the assistant did to the map, said here because asstStatus is rewritten at the end of every turn. -->
       <p id="asstMapSays" class="hint asststatus asstmapsays" role="status" aria-live="polite"></p>
       <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>

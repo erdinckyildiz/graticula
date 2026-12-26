@@ -212,6 +212,19 @@
   }
 
   /** The words a used, declined or failed tool is shown with (ux review 2026-12-12: verbs, not tool names). */
+  /**
+   * Which of the log's items are new since the last draw, to be said once (NVDA run, 2026-12-26: the log was drawn afresh
+   * each time and the screen reader read the whole conversation again after every turn). The person's own messages are
+   * not said back, nor the panel's notes, which the status line says. spoken is how many sayable items were said before,
+   * or null on the first draw, which says nothing: a conversation restored with the page is not read out.
+   */
+  function asstNewlySaid(items, spoken) {
+    const sayable = [];
+    (Array.isArray(items) ? items : []).forEach((item, i) => { if (item && item.kind !== "user" && item.kind !== "note") sayable.push(i); });
+    if (spoken === null || spoken === undefined || spoken > sayable.length) return { fresh: [], spoken: sayable.length };
+    return { fresh: sayable.slice(spoken), spoken: sayable.length };
+  }
+
   function asstStepWords(item) {
     const change = ASST_CHANGE[item.name] || item.tool;
     // An analysis's status that brought its layer is the step that made something: said so, with the layer's name
@@ -603,7 +616,7 @@
   const pure = {
     asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords, asstMadeName, asstUndoLabel, asstParamWords,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstAttachName, asstAttachNote, asstAttachedWords, asstMadeChanges, asstMarkParts, asstModelLabel, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
+    asstAttachName, asstAttachNote, asstAttachedWords, asstMadeChanges, asstMarkParts, asstModelLabel, asstStatusWords, asstNewlySaid, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -669,6 +682,9 @@
 
   /** A line in the live region, emptied first so the same sentence twice is said twice. */
   let asstSayTimer = 0;
+  /** How many of the log's sayable items have been said (asstNewlySaid); null until the first draw. */
+  let asstSpoken = null;
+  let asstSaidTimer = 0;
   function asstSay(message, bad = false) {
     const line = $("asstStatus");
     if (!line) return;
@@ -834,6 +850,7 @@
     items.forEach((item, i) => { if (item.kind === "used" && item.name === "query_features") lastResult = i; });
     // A reply after a step that was undone says what is no longer true of it (ux review 2026-12-12).
     let undoneBefore = false;
+    const nodes = [];
     items.forEach((item, i) => {
       if (item.kind === "used" && (asstState.undone || []).includes(item.id)) undoneBefore = true;
       if (item.kind === "user") undoneBefore = false;
@@ -854,6 +871,7 @@
           p.append(document.createElement("br"), later);
         }
         log.append(p);
+        nodes[i] = p;
         return;
       }
       // A step is a row: what it did (with what it ran, for whoever wants to check), then Undo or what Undo did.
@@ -901,6 +919,7 @@
         row.append(undo);
       }
       log.append(row);
+      nodes[i] = what.querySelector("summary") || what;
       const table = item.kind === "used" ? asstResultTable(item) : null;
       if (table) log.append(asstResultElement(table, item, i === lastResult || table.rows.length <= 10));
     });
@@ -908,6 +927,16 @@
     // The card first: hiding or showing it changes the log's height, and the end is measured after that (ux review
     // 2026-12-12: the outcome and its Undo were left below the fold).
     asstDrawPending();
+    // The log itself is not live (aria-live="off"): what is new is said once, here, and the rest is not read again.
+    const said = asstNewlySaid(items, asstSpoken);
+    asstSpoken = said.spoken;
+    const words = said.fresh.map(i => (nodes[i] ? nodes[i].textContent.replace(/\s+/g, " ").trim() : "")).filter(Boolean).join(" ");
+    const line = $("asstSaid");
+    if (line && words) {
+      clearTimeout(asstSaidTimer);
+      line.textContent = "";
+      asstSaidTimer = setTimeout(() => { line.textContent = words; }, 30);
+    }
     if (items.length) {
       log.scrollTop = log.scrollHeight;
       requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
@@ -1096,6 +1125,13 @@
     }
     if ($("asstNote")) {
       $("asstNote").textContent = `What you write, and what the assistant reads to answer you, is sent to ${provider} under your organization's account. It can do only what you can do.`;
+    }
+    // The note describes the box until the box is first left, so it is heard once and not again after every turn (NVDA
+    // run, 2026-12-26: its thirty-odd words were read each time the focus came back). It stays under "What is sent".
+    const box = $("asstInput");
+    if (box && !box.dataset.asstNoteHeard) {
+      box.dataset.asstNoteHeard = "1";
+      box.addEventListener("blur", () => box.setAttribute("aria-describedby", "asstBudget"), { once: true });
     }
     let mode = "confirm";
     try { mode = localStorage.getItem(ASST_MODE_KEY) === "direct" ? "direct" : "confirm"; } catch { /* storage refused */ }

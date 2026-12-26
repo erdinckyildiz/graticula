@@ -354,7 +354,7 @@ None recorded.
    `empty`, and the status line says the model sent back an empty answer and to ask again or choose another model. The
    helpers already said *the model wrote nothing*; only the chat turn carried the fault, and Map Viewer shares its code.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
-   or answered. **PARTLY DISCHARGED 2026-12-12.** Four reviews ran in Chrome against the local fixture and a scripted
+   or answered. **PARTLY DISCHARGED 2026-12-12** (the screen reader 2026-12-26; the re-review of two screens remains). Four reviews ran in Chrome against the local fixture and a scripted
    stand-in model: Studio's panel, the settings card, the field helpers and Map Viewer's panel. Each returned *rework*,
    with no blocker; 28 major findings in all. They were fixed and the fixes seen again in Chrome, among them: notes
    drawn as the panel's, not the person's words; a suggestion that fills the box instead of sending; the approval card
@@ -386,9 +386,23 @@ None recorded.
    The screen-reader run was declined by the owner on 2026-12-24, so it stays open here rather than being counted done.
    On 2026-12-26 the owner allowed it, and the run was tried with NVDA started without its keystroke log: the screen
    was locked (no foreground window, no input desktop), so NVDA could not hear the browser, and the screen was not
-   unlocked for it. It stays open. The run is written and waits for an unlocked screen: a scripted model on loopback, then
-   Studio's panel (a read, a change approved and undone), the settings card (the connection form, cancelled) and the item
-   details helper, with each live region's text logged beside what NVDA says.
+   unlocked for it. **The screen-reader half was done the same afternoon**, once the owner signed in (NVDA 2026.3.2, its
+   keystroke log off, a speech tap writing only while the probe window was in front; scripted model on loopback; probe
+   `D:/temp/nvda-run/asst_probe.py`). Studio's panel: a read, a change asked, approved and undone. The settings card: its
+   connections, the places, the connection form sent with no name, then cancelled. The item details helper: suggested
+   twice, then undone. What NVDA said matched each live region's text: *busy*, the approval card, *A change is waiting for
+   your answer*, *Undone: … Moved to the recycle bin*, the name field's error read with it as an invalid entry, *Not
+   kept.*, and the helper's *Suggested the title, summary, description and tags …* and *Put back as it was.* **Two faults,
+   fixed and heard again:** (a) the log was drawn afresh on every change and is a `log` region, so NVDA read the whole
+   conversation again after every turn, the approval and the Undo. The log is now `aria-live="off"`, and only what is new,
+   the step and the assistant's words, is said once from a hidden live region (`asstNewlySaid`); the person's own message
+   is not said back, and a conversation restored with the page is not read out. The same markup is in Map Viewer, and
+   was checked there too. (b) The box's thirty-word note on what is sent was read every time the focus came back to it.
+   It now describes the box until the box is first left, and stays under *What is sent, and where?* **Answered rather
+   than fixed:** Approve and Decline are read as toggle buttons, because a card of several changes is decided one by one
+   before it is sent; Tab past the card leaves the panel for the page, which is the panel's place in the page's order, as
+   the sixth review answered for Map Viewer. **What remains of this condition** is the re-review of the settings card
+   and the helpers after their 2026-12-12 fixes; the panel's was the sixth review.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
    scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
    removing it, and the filter and pop-up Arcade helpers writing their fields; *Show on the map* through its button in
