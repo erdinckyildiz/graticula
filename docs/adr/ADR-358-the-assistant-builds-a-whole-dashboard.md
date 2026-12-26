@@ -123,6 +123,12 @@ is told when the data it chose will draw badly.
 
 1. The owner confirms §5.7.
 2. A test reads `dashboard-designer.js` `template` and fails when a kind's keys differ from `WidgetTemplate`'s, so
-   the two copies cannot drift apart unnoticed.
+   the two copies cannot drift apart unnoticed. **DISCHARGED 2026-12-26** —
+   [TheDesignersWidgetTemplateAndTheMcpCopyAgreeTests](../../tests/Graticula.Host.Tests/TheDesignersWidgetTemplateAndTheMcpCopyAgreeTests.cs)
+   reads each `case` of `template` from the source and compares its top-level keys, `base` included, with what
+   `WidgetTemplate` writes for the same type, and checks that the two offer the same fourteen types (`WidgetType` is
+   `internal` for it). All fourteen agreed when it was written. As a control, renaming the table's
+   `editColumnPlacement` in the designer made it fail with both names, and the rename was reverted. It compares
+   top-level keys only: a nested key that differs, such as one inside a gauge's `chartConfig`, is not caught.
 3. A dashboard the assistant builds with one of each kind is opened in ArcGIS Dashboards, and every widget draws there
    (the date selector's `value` field map is the unobserved part).

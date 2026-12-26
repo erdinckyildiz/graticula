@@ -227,11 +227,28 @@ None recorded.
    details and layer, a form's question, a dashboard's widget, each put back by its `before` and read back equal). The
    fixture has one member, so the refusal of a second member is not exercised end to end; it is the route's
    (`PortalEndpoints.ItemWrites` `Manages`, `ManagedMapAsync`, `ManagedFormAsync`), which have their own tests.
+   **DISCHARGED 2026-12-26** on dev.graticula.com: a second, temporary member was refused by `update_item`,
+   `update_web_map`, `update_form` and `update_dashboard` on the first member's items — *"… is not yours to change"* —
+   also while the items were shared with the organization (they were unshared afterwards), and the administrator
+   changed and deleted the same member's item through the tools. The run found a fault, fixed in the same change: the
+   tools built the item's write route from the owner the item document showed, and Q-127 shows the owner as
+   `graticula` to anyone but the owner, so a non-owner was answered *"User does not exist"* and an administrator would
+   have been refused the same way. They now write through the caller's own address when the shown owner is the
+   product's name (`McpCatalog.WritesAs`), and the route decides; `McpProtocolTests` covers it.
 2. **The assistant's Undo and the result ceiling.** The in-app assistant's *Undo* sends a tool's `before` back, and a result
    longer than `McpServer.TextCeiling` is cut: a web map with a large document has to be changed and undone through the
    assistant, and the cut has to be seen to be safe (the assistant must say that it cannot undo, rather than send half a
-   document). Not yet done.
+   document). **DISCHARGED 2026-12-26** on dev.graticula.com with a real model (`claude-haiku-5-5`): a web map *zz big
+   map 1226* with a pop-up description of 121,000 characters was changed through the assistant (a layer's opacity to
+   0.5). The tool's result was over the ceiling and was cut, and *Undo* refused with the cut message instead of sending
+   anything; the document read back whole (121,637 characters, opacity 0.5). The refusal now also says how to change it
+   back (`AssistantUndo`). That `before` is sent back when it is whole was seen the same night, when a rename was
+   undone and the old title read back from the server.
 3. **A dashboard these tools changed, opened.** A dashboard with each of the five widgets added through `update_dashboard`
    opened in Studio's designer and runtime, and in ArcGIS Dashboards (ADR-320 condition 3). Not yet done.
 4. **A published form changed.** A published form changed through `update_form`, read back as a draft with
-   `changedSincePublished`, and published again from Studio. Not yet done.
+   `changedSincePublished`, and published again from Studio. **DISCHARGED 2026-12-26** on dev.graticula.com: a
+   question *remarks* added by `update_form` to the published *zz asst check 1226* came back with
+   `changedSincePublished: true`; the live form and its layer were unchanged until *Publish again* in Studio, after
+   which both had *remarks*. The run found that Studio's designer, opened by *Publish again…*, landed at the top of the
+   page with the plan out of sight; it now scrolls to the plan (`console.js`, `formPublishOnOpen`).

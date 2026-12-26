@@ -325,6 +325,19 @@ None recorded.
    `**bold**` and backticks were shown as characters. Today's date is now in the instructions of every place
    (`AssistantEndpoints.Today`), and the panel draws bold, code and named links as elements, never as HTML
    (`asstMarkParts`). **Still open:** a turn that changes something and is undone, the map, and each helper.
+   **DISCHARGED 2026-12-26** on dev.graticula.com, same key and model. Chat: a rename approved and undone, the old
+   title read back from the server. Map: a buffer saved as the layer *zz_buffer_1226*, added to the map, and *Undo*
+   moving it to the recycle bin. Helpers: the filter helper wrote a `CHAR_LENGTH` where-clause that returns 265
+   features; the pop-up Arcade helper wrote an expression; the form helper added two questions; the details helper
+   suggested a title, a description and tags, cancelled without saving. The turns found six faults, fixed the same
+   night: (a) a model's `featureCollection` wrapper around a feature set was refused twice before it was rewritten, so
+   the person saw three approval cards — it is now read as its one layer, and a refusal spells the shape it wants
+   (`AnalysisCollections.Unwrapped`); (b) an analysis card said its result would be saved when no `outputName` was
+   sent; (c) a result that comes back in the answer was not drawn on Map Viewer's map — it is now drawn as a highlight
+   and the panel says it was not saved (`wmaReturnedJobs`, `wmaShowReturned`); (d) a rename's card had no summary —
+   `update_item`, `update_form` and `update_web_map` now say what they change; (e) a value the database cannot convert
+   (`CAST('' AS INTEGER)`, SQLSTATE class 22) answered 503 *database unreachable* — it is now 400 and quotes the
+   database's message; (f) the Publish-again scroll and the owner address recorded under ADR-347 conditions 4 and 1.
 2. **A compatible server is reached.** An Ollama, or another OpenAI-compatible server, answers a turn with a tool call
    through a `compatible` connection. Not done.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
@@ -357,16 +370,22 @@ None recorded.
    (`D:/temp/ux-asst/chat/recheck1.py`). **Answered rather than fixed:** the declined line it quoted is what the model
    is told, not what the reader sees, who reads "You declined: …"; and Tab past *What is sent* on the map leaving the
    panel is the page's order, not the panel's.
+   The screen-reader run was declined by the owner on 2026-12-24, so it stays open here rather than being counted done.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
    scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
    removing it, and the filter and pop-up Arcade helpers writing their fields; *Show on the map* through its button in
    the ux review of 2026-12-12. Not checked: a real model (condition 1) and a screen reader (condition 3).
+   **DISCHARGED 2026-12-26** for the real model: Map Viewer's panel driven on dev.graticula.com with `claude-haiku-5-5`
+   (condition 1's map turn, and faults (a)–(c) there). The screen reader stays with condition 3, where the owner
+   declined it on 2026-12-24.
 5. **Budgets** (§5.8). Built 2026-12-12: usage counted from both adapters, 429 over either limit, and the administrator's
    view, with Host tests in-process and the store's upsert tested on Postgres. Not seen with a real provider's usage
-   (condition 1).
+   (condition 1). **DISCHARGED 2026-12-26:** after the night's turns the administrator's usage view on dev showed the
+   provider's own counts — 183,010 tokens in 12 calls, `claude-haiku-5-5`, `anthropic`.
 6. **Results as a table or a chart** (§5.9). Built 2026-12-12 for `query_features` (`asstResultTable`); the map highlight is
    Map Viewer's `asstShowResult` (condition 4). Seen in Chrome with the stand-in's grouped count and feature list
-   (condition 3); not with a real model's answer (condition 1).
+   (condition 3); not with a real model's answer (condition 1). **DISCHARGED 2026-12-26:** a real model's
+   `query_features` answer on dev drew as a 16-row table with *Show on the map*.
 7. **An attached CSV or GeoJSON published** (§5.9). Built 2026-12-12: *Attach data* publishes through
    `POST /admin/hosted/import`, private, and the next message names the layer. **DISCHARGED 2026-12-12**, in Chrome on
    the local fixture: a CSV of points and a GeoJSON polygon each published as a private hosted layer, a taken name
