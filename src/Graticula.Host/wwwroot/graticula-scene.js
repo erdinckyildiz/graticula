@@ -85,6 +85,21 @@
     return fetch(url, own ? { credentials: "same-origin", ...init, headers: { ...(init.headers || {}), ...headersFor(url) } }
       : { ...init, credentials: "omit" });
   }
+
+  /** The most features a scene draws from one feature layer; past it the layer reports `truncated`. */
+  const MAX_SCENE_FEATURES = 20000;
+
+  /** A web tile layer's deepest level: its own tiling scheme's last level, else 19 for OpenStreetMap's tiles, else 22. */
+  function webTileMaxLevel(layer, template) {
+    const info = layer.tileInfo || (layer._json && layer._json.tileInfo);
+    const lods = info && info.lods;
+    if (Array.isArray(lods) && lods.length) {
+      const top = Math.max(...lods.map(l => Number(l.level)).filter(Number.isFinite));
+      if (Number.isFinite(top)) return top;
+    }
+    return /(^|\/\/|\.)tile\.openstreetmap\.org\//i.test(template) ? 19 : 22;
+  }
+
   async function readJson(url) {
     const response = await fetchFor(url, { headers: { Accept: "application/json" } });
     const text = await response.text();
@@ -1577,7 +1592,9 @@
       }
       if (t === "web-tile") {
         const template = String(layer.templateUrl || layer.url || "").replace("{level}", "{z}").replace("{col}", "{x}").replace("{row}", "{y}").replace("{subDomain}", "a");
-        return new C.UrlTemplateImageryProvider({ url: template, maximumLevel: 22, credit: (layer._json && layer._json.copyright) || undefined });
+        // As deep as the layer says its tiles go, and no deeper: a level past the last one is a request for a tile that
+        // does not exist, and OpenStreetMap answers z20 with a 404 that carries no CORS header.
+        return new C.UrlTemplateImageryProvider({ url: template, maximumLevel: webTileMaxLevel(layer, template), credit: (layer._json && layer._json.copyright) || undefined });
       }
       if (t === "vector-tile") {
         const service = String(layer.url || (layer._json && layer._json.styleUrl) || "").replace(/\/resources\/styles\/.*$/i, "");
@@ -1778,7 +1795,7 @@
     }
 
     /**
-     * A feature layer's features, read once (up to 4,000) in degrees as GeoJSON and drawn by its renderer: points as
+     * A feature layer's features, read page by page (up to MAX_SCENE_FEATURES) in degrees as GeoJSON and drawn by its renderer: points as
      * points or upright objects, lines as lines, polygons draped or extruded. Placed by `elevationInfo`: on the ground,
      * at their own heights, or above the ground by an offset.
      */
@@ -1791,8 +1808,21 @@
         const where = layer.definitionExpression || "1=1";
         // A time slider's window, as the layer's query takes one: `time=start,end` in epoch milliseconds.
         const time = layer.timeExtent && layer.timeExtent.start && layer.timeExtent.end ? `&time=${+layer.timeExtent.start},${+layer.timeExtent.end}` : "";
-        const url = `${layer.queryUrl}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326&resultRecordCount=4000${time}&f=geojson`;
-        geojson = await readJson(url);
+        // Page by page, as the server's own limit cuts them: a layer of 81 provinces fits in one answer, a layer of
+        // 3,000 lines does not, and the first page alone left the rest of the map empty. Ordered by the object id so
+        // that no feature falls between two pages; stopped at MAX_SCENE_FEATURES, past which a scene drawn as
+        // entities stops answering the mouse, and the layer then says it is truncated.
+        const order = layer.objectIdField ? `&orderByFields=${encodeURIComponent(layer.objectIdField)}` : "";
+        const base = `${layer.queryUrl}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326${order}${time}&f=geojson`;
+        const features = [];
+        let more = false;
+        do {
+          const page = await readJson(features.length ? `${base}&resultOffset=${features.length}` : base);
+          const got = (page && page.features) || [];
+          features.push(...got.slice(0, MAX_SCENE_FEATURES - features.length));
+          more = !!(page && (page.exceededTransferLimit || (page.properties && page.properties.exceededTransferLimit))) && got.length > 0;
+        } while (more && features.length < MAX_SCENE_FEATURES);
+        geojson = { type: "FeatureCollection", features, exceededTransferLimit: more };
       }
       const source = new C.CustomDataSource(layer.title || layer.id);
       const mode = (layer.elevationInfo && layer.elevationInfo.mode) || (layer.hasZ ? "absolute-height" : "on-the-ground");
