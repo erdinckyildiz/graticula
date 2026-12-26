@@ -139,4 +139,20 @@ is told when the data it chose will draw badly.
    `editColumnPlacement` in the designer made it fail with both names, and the rename was reverted. It compares
    top-level keys only: a nested key that differs, such as one inside a gauge's `chartConfig`, is not caught.
 3. A dashboard the assistant builds with one of each kind is opened in ArcGIS Dashboards, and every widget draws there
-   (the date selector's `value` field map is the unobserved part).
+   (the date selector's `value` field map is the unobserved part). **DISCHARGED 2026-12-26.** On dev the owner's key
+   with `claude-haiku-5-5` was asked for a dashboard of a 24-point layer with one widget of each kind. It called
+   `create_dashboard`, then `update_dashboard` with fourteen widgets. The dashboard, its web map and a link to the dev
+   layer were added to a production ArcGIS Enterprise portal as private items, by owner permission (*"Prod ortamında
+   test et"*), and deleted after the run, permanently; nothing else was written there. In headless Chrome every widget
+   drew in ArcGIS Dashboards from the dev server. Choosing *Clinic* in the category selector redrew the indicator as 6
+   and sent `kind='Clinic'`; a date range sent `opened BETWEEN timestamp …`. Studio's runtime and designer drew the
+   same dashboard. The run found four faults, all fixed the same night and measured again on a rebuilt dashboard:
+   (a) **the date selector filtered nothing in ArcGIS**: its editor showed no field for `value` and, given one, wrote
+   `filterField` (§5.4 amended; ADR-320 (s) refuted); (b) every chart and pie put a 400 in the console, because
+   ArcGIS Dashboards counts a chart's groups with `returnCountOnly` and `returnIdsOnly` beside `outStatistics`, which
+   this server refused — ArcGIS Server drops the statistics there, observed on three production layers, and now so
+   does this server (`FeatureServerQueryParameters`); (c) a gauge of an average ended at the average itself, a full
+   arc before any filter (§5.5 amended); (d) the short row left the indicator 58 px high in ArcGIS, its caption under
+   its number (§5.3 amended). Seen and not changed: ArcGIS drew a bar chart of four equal counts on an axis starting
+   at 4 or 5, its own automatic axis; and a widget the model gives no caption has none, except the indicator and gauge.
+   The screenshots stay outside the repository because they show Esri's application (`D:\temp\n1226-dash-prod`).

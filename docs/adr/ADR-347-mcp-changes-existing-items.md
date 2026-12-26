@@ -245,7 +245,10 @@ None recorded.
    back (`AssistantUndo`). That `before` is sent back when it is whole was seen the same night, when a rename was
    undone and the old title read back from the server.
 3. **A dashboard these tools changed, opened.** A dashboard with each of the five widgets added through `update_dashboard`
-   opened in Studio's designer and runtime, and in ArcGIS Dashboards (ADR-320 condition 3). Not yet done.
+   opened in Studio's designer and runtime, and in ArcGIS Dashboards (ADR-320 condition 3). **DISCHARGED 2026-12-26**
+   with ADR-358 condition 3, which it shares an item with: the real model made an empty dashboard and added one widget
+   of each of the fourteen types through `update_dashboard`. It drew whole in Studio's runtime and designer on dev, and
+   in ArcGIS Dashboards on a production ArcGIS Enterprise portal; the record and the four faults it found are there.
 4. **A published form changed.** A published form changed through `update_form`, read back as a draft with
    `changedSincePublished`, and published again from Studio. **DISCHARGED 2026-12-26** on dev.graticula.com: a
    question *remarks* added by `update_form` to the published *zz asst check 1226* came back with
