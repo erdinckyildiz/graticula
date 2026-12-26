@@ -192,7 +192,7 @@ internal static partial class McpCatalog
     internal static string StatisticName(string type, string field) =>
         $"{(string.IsNullOrEmpty(type) ? "count" : type).ToUpperInvariant()}_{(string.IsNullOrEmpty(field) ? "OBJECTID" : field).ToUpperInvariant()}";
 
-    private static string WidgetType(string kind, string? chart) => kind.Trim() switch
+    internal static string WidgetType(string kind, string? chart) => kind.Trim() switch
     {
         "indicator" => "indicatorWidget",
         "list" => "listWidget",
