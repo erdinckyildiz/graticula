@@ -467,6 +467,17 @@ internal static class FeatureServerQueryParameters
             return Fail(out error, error);
         }
 
+        // A count or ids asked for beside statistics: the statistics give way, as ArcGIS Server's do (TryShape).
+        if (shape is QueryShape.Count or QueryShape.Ids && statistics.Count > 0)
+        {
+            HashSet<string> named = new(statistics.Select(s => s.OutName), StringComparer.OrdinalIgnoreCase);
+            orderBy.RemoveAll(k => named.Contains(k.Field));
+            statistics.Clear();
+            groupBy.Clear();
+            groupExpressions.Clear();
+            havingParsed = null;
+        }
+
         if (distinct && Flag(parameters, "returnGeometry", defaultValue: true)
             && parameters.ContainsKey("returnGeometry"))
         {
@@ -569,8 +580,23 @@ internal static class FeatureServerQueryParameters
         // JavaScript 4.29 opens every point layer with `returnIdsOnly=true&returnCountOnly=true`,
         // took the 400 as the layer failing, and drew nothing. Found by the owner on the
         // showcase, a GeoParquet point layer with 3,405 points and an empty map; a PostGIS
-        // point layer asks the same question. Ids with extent, and statistics with anything,
+        // point layer asks the same question. Ids with extent, and statistics with the extent,
         // have no written rank and are still refused.
+        //
+        // <b>Statistics give way to a count or to ids, as ArcGIS Server's do (observed 2026-12-26).</b>
+        // ArcGIS Dashboards asks how many groups a chart has with `returnIdsOnly=true&returnCountOnly=true`
+        // beside `outStatistics`, `groupByFieldsForStatistics` and `returnDistinctValues`; refused here, every
+        // chart and pie put a 400 in the console. Three hosted layers of a production ArcGIS Enterprise
+        // portal answered that query with `{"count": n}`, n the number of distinct values of `outFields`
+        // (98, 2,700 and 2,541); `returnCountOnly` with statistics and no distinct values answered the
+        // layer's feature count, and `returnIdsOnly` with statistics answered the ids. The statistics were
+        // dropped each time, and the caller (`TryParse`) drops them, their grouping and the order by their
+        // names, so what is left is the count or the ids ArcGIS gave.
+        if (asked.Contains("returnCountOnly") || asked.Contains("returnIdsOnly"))
+        {
+            asked.Remove("outStatistics");
+        }
+
         if (asked.Contains("returnCountOnly"))
         {
             asked.Remove("returnIdsOnly");

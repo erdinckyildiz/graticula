@@ -840,8 +840,7 @@ public sealed class FeatureServerQueryParametersTests
 
     [Theory]
     [InlineData("returnIdsOnly", "returnExtentOnly")]
-    [InlineData("returnCountOnly", "outStatistics")]
-    [InlineData("returnIdsOnly", "outStatistics")]
+    [InlineData("returnExtentOnly", "outStatistics")]
     public void Shapes_the_specification_does_not_rank_are_still_refused(string first, string second)
     {
         // Guessing a precedence means answering one question and silently dropping the other.
@@ -854,6 +853,36 @@ public sealed class FeatureServerQueryParametersTests
             "objectid", Srid, Fields, out _, out _, out string? error));
 
         Assert.Contains("Ask for one", error!, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, false, "Count")]
+    [InlineData(false, true, "Ids")]
+    [InlineData(true, true, "Count")]
+    public void Statistics_give_way_to_a_count_or_ids_as_ArcGIS_Servers_do(bool count, bool ids, string expected)
+    {
+        // ArcGIS Dashboards' count of a chart's groups (observed 2026-12-26), which a production ArcGIS Server
+        // answered with the count of distinct values, dropping the statistics, the grouping and their order.
+        List<(string, string)> asked =
+        [
+            ("outStatistics", "[{\"statisticType\":\"count\",\"onStatisticField\":\"objectid\",\"outStatisticFieldName\":\"COUNT_OBJECTID\"}]"),
+            ("groupByFieldsForStatistics", "name"),
+            ("orderByFields", "COUNT_OBJECTID DESC"),
+            ("outFields", "name"),
+            ("returnDistinctValues", "true"),
+            ("returnGeometry", "false"),
+        ];
+        if (count) { asked.Add(("returnCountOnly", "true")); }
+        if (ids) { asked.Add(("returnIdsOnly", "true")); }
+
+        Assert.True(FeatureServerQueryParameters.TryParse(
+            Query([.. asked]), "objectid", Srid, Fields, out FeatureQuery? query, out QueryShape shape, out string? error), error);
+
+        Assert.Equal(expected, shape.ToString());
+        Assert.Empty(query!.Statistics);
+        Assert.Empty(query.GroupBy);
+        Assert.Empty(query.OrderBy);
+        Assert.True(query.Distinct);
     }
 
     private static QueryShape Shape(params (string Key, string Value)[] parameters)
