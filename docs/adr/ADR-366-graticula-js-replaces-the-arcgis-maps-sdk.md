@@ -105,6 +105,12 @@ This is a reading of Esri's text, not legal advice. The text leaves little room,
 - Scene tools must be rebuilt (condition 3).
 - The image grows by Cesium's size.
 - Two engines must be kept looking alike, which ADR-253 already accepted.
+- **Found after v2.0.22 (2026-12-25), changed in v2.0.23.** A symbol is data, and Cesium draws what it is given.
+  A saved scene on dev gave a 3D line a size of 20000, so each line was about 26,000 px wide on the ground. The GPU
+  took seconds to draw each frame, and the tab froze on every drag. graticula-scene.js now caps pixel sizes: 64 px
+  for a line, 256 px for a point or an icon. Sizes in metres are not capped. Cesium also returns an I3S building as
+  its tile's content, not as a feature, so the building's pop-up reads its attributes with
+  `getFieldsForPickedPosition`, as Cesium's own I3S picking does. Until this change no I3S pop-up opened in a scene.
 
 **State.** None. graticula.js is code in the browser; it stores nothing in the catalogue and holds nothing on the server. What a page draws is the web map or web scene document it already saved.
 
