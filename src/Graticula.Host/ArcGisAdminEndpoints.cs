@@ -178,7 +178,7 @@ internal static partial class ArcGisAdminEndpoints
 
                 // A domain or a default would be a second change folded into this one, and dropping
                 // either silently is the half-applied definition this class refuses. An alias is a
-                // label (ADR-063) and is set on the layer's Fields page, not in the table.
+                // label (ADR-063), kept beside the table; one longer than ArcGIS allows is refused rather than cut.
                 foreach (string unsupported in (string[])["domain", "defaultValue"])
                 {
                     if (field.TryGetProperty(unsupported, out JsonElement carried) && carried.ValueKind != JsonValueKind.Null)
@@ -201,7 +201,17 @@ internal static partial class ArcGisAdminEndpoints
                     return false;
                 }
 
-                fields.Add(new HostedDataEndpoints.FieldDesign(name, hosted, true, length));
+                string? alias = field.TryGetProperty("alias", out JsonElement said) && said.ValueKind == JsonValueKind.String
+                    ? said.GetString()
+                    : null;
+
+                if (alias is { Length: > 255 })
+                {
+                    error = $"The alias of '{name}' is {alias.Length} characters, and an alias is at most 255.";
+                    return false;
+                }
+
+                fields.Add(new HostedDataEndpoints.FieldDesign(name, hosted, true, length, Alias: alias));
             }
 
             return true;

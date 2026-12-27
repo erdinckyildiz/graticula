@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(157);
+    public static SchemaVersion ComponentSchemaVersion => new(158);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -185,7 +185,26 @@ public static class PlatformMigrations
         TheBuiltInRolesUseTheAssistantV155,
         TheAssistantsTokensAreCountedV156,
         GraticulaFormsSignsInV157,
+        AViewMayJoinAnotherLayerV158,
     ]);
+
+    /// <summary>
+    /// A view may put another layer's fields beside its source's — ADR-368, ArcGIS's hosted join view.
+    /// </summary>
+    /// <remarks>
+    /// <b>The joined service is a column, as the source is</b>, and restricts its deletion for the same reason: the
+    /// view's rows are read from it. How the rows meet is the layer's, kept as it was asked for. <b>Expand</b>: a node
+    /// older than this serves the view, which is a relation like any other, and does not read either column.
+    /// </remarks>
+    private static Migration AViewMayJoinAnotherLayerV158 => Migration.Expand(
+        new SchemaVersion(158),
+        "A view may join another hosted layer: the joined service, and how the rows meet (ADR-368).",
+
+        "alter table service add column if not exists joins_service uuid null references service(id) on delete restrict",
+
+        "create index if not exists service_joins_service on service (joins_service) where joins_service is not null",
+
+        "alter table layer add column if not exists join_definition jsonb null");
 
     /// <summary>
     /// A registered database may name the address its publishers reach it at, beside the one this server uses — ADR-299,

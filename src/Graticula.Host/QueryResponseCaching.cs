@@ -385,6 +385,7 @@ internal static class QueryResponseCaching
             [nameof(PublishedLayer.PublishedSrid)] = "derived from ServedSrid and Definition.Srid",
             [nameof(PublishedLayer.IsTable)] = "derived from Definition.GeometryColumn, which is fingerprinted (ADR-213)",
             [nameof(PublishedLayer.IsRunning)] = "derived from Status",
+            [nameof(PublishedLayer.Join)] = "never changes once a join view is made; its columns are the relation's (ADR-368)",
             [nameof(PublishedLayer.ViewOf)] = "says whose rows a view reads, not which; the filter is ViewDefinition",
             [nameof(PublishedLayer.IsPerReader)] = "derived from ViewOf and ViewDefinition, which is fingerprinted (ADR-300)",
             [nameof(PublishedLayer.HasViews)] = "whether others read this layer's rows, which changes none of them",

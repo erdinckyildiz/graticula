@@ -1483,6 +1483,10 @@ public sealed partial class PostGisImporter
     /// filter that names its reader (ADR-300 §5.7): a member adds and changes only rows that stay theirs; and asked for by a
     /// form's Inbox for its repeats, so a repeat row is added only under a record the reader has.
     /// </param>
+    /// <param name="join">
+    /// The table whose columns stand beside the source's — ADR-368 — or null for a view of one table. The joined columns
+    /// are given an index when they have none, which every read of the view then uses.
+    /// </param>
     public async Task CreateViewAsync(
         string sourceTable,
         string viewTable,
@@ -1490,7 +1494,8 @@ public sealed partial class PostGisImporter
         string? filterSql,
         IReadOnlyList<object?> parameters,
         CancellationToken cancellationToken,
-        bool checkOption = false)
+        bool checkOption = false,
+        PostGisJoin? join = null)
     {
         ArgumentNullException.ThrowIfNull(parameters);
         RefuseOutsideHosted(HostedSchema, sourceTable, "make a view of");
@@ -1545,6 +1550,45 @@ public sealed partial class PostGisImporter
         string filter = where.Length > 0 ? $" where ({where})" : string.Empty;
         bool perReader = parameters.Any(p => p is string text && string.Equals(text, ReaderSession.Marker, StringComparison.Ordinal));
         string check = filter.Length > 0 && (checkOption || perReader) ? " with cascaded check option" : string.Empty;
+
+        if (join is not null)
+        {
+            RefuseOutsideHosted(HostedSchema, join.Table, "join to");
+
+            if (join.Mode == "all")
+            {
+                await using NpgsqlCommand largest = new(
+                    $"select greatest((select max({LayerDefinition.Quote(identityColumn)}) from {Qualified(sourceTable)})::bigint, "
+                    + $"(select max({LayerDefinition.Quote(join.JoinIdentity)}) from {Qualified(join.Table)})::bigint)",
+                    connection, transaction);
+
+                if (await largest.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long id and > PostGisJoin.LargestPaired)
+                {
+                    throw new JoinTooLargeException(
+                        $"An object id here is {id}, and a join with a row for each match takes ids up to {PostGisJoin.LargestPaired}: past "
+                        + "that its rows' own ids are larger than a browser reads exactly. Join the first match, or figures of them.");
+                }
+            }
+
+            string keys = string.Join(", ", join.On.Select(p => LayerDefinition.Quote(p.Join)));
+            string index = "join_" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                Encoding.UTF8.GetBytes(join.Table + "|" + keys)))[..16].ToLowerInvariant();
+
+            await ExecuteAsync(
+                connection, transaction,
+                $"create index if not exists {LayerDefinition.Quote(index)} on {Qualified(join.Table)} ({keys})",
+                cancellationToken).ConfigureAwait(false);
+
+            // The join's own query carries xmin already, so it is not named again beside the star. No check option: a
+            // view over two tables takes no writes (ADR-368 §5.4).
+            await ExecuteAsync(
+                connection, transaction,
+                $"create or replace view {Qualified(viewTable)} as select s.* from "
+                + $"({join.Sql(Qualified(sourceTable), Qualified(join.Table), identityColumn)}) s{filter}",
+                cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
 
         // CREATE OR REPLACE replaces a view's options too, so a filter remade without one loses its check option.
         await ExecuteAsync(

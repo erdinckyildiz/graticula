@@ -2087,7 +2087,7 @@ internal static partial class AdminEndpoints
         if (target is { HasViews: true })
         {
             string views = string.Join(", ", (await published.ListServicesAsync(cancellation).ConfigureAwait(false))
-                .Where(s => s.ViewOf == target.Id).Select(s => $"'{s.Name}'"));
+                .Where(s => s.Reads(target.Id)).Select(s => $"'{s.Name}'"));
 
             await Refuse(context, 409, $"'{name}' has views ({views}). Delete them first; nothing was deleted.")
                 .ConfigureAwait(false);
@@ -4905,6 +4905,12 @@ internal static partial class AdminEndpoints
                 return;
             }
 
+            if (wanted.Any(op => op != "Extract") && await JoinRefusalAsync(owners, name, at, cancellation).ConfigureAwait(false) is { } joined)
+            {
+                await Refuse(context, 400, joined).ConfigureAwait(false);
+                return;
+            }
+
             wanted = [.. OwnerOperations.Where(wanted.Contains)];
         }
 
@@ -5635,6 +5641,15 @@ internal static partial class AdminEndpoints
         }
 
         string? folder = string.IsNullOrWhiteSpace(request.Folder) ? null : request.Folder.Trim();
+
+        // ADR-368 §5.4: a join view's rows are read only, and a ceiling that allowed an edit would promise one.
+        if ((limits.Ceiling is null || limits.Ceiling.Any(c => !string.Equals(c, "Query", StringComparison.OrdinalIgnoreCase)))
+            && await JoinRefusalAsync(context.RequestServices.GetRequiredService<PostgresLayerCatalog>(), name, folder, cancellation)
+                .ConfigureAwait(false) is { } joined)
+        {
+            await Refuse(context, 400, joined + " It offers Query alone.").ConfigureAwait(false);
+            return;
+        }
 
         if (!await catalog
             .SetServiceCapabilitiesAsync(name, folder, limits, cancellation)
@@ -11675,7 +11690,7 @@ internal static partial class AdminEndpoints
             foreach (PublishedService source in services.Where(s => s.HasViews && theirs.Contains(Qualified(s))))
             {
                 string[] others = [.. services
-                    .Where(v => v.ViewOf == source.Id && !theirs.Contains(Qualified(v))).Select(v => $"'{Qualified(v)}'")];
+                    .Where(v => v.Reads(source.Id) && !theirs.Contains(Qualified(v))).Select(v => $"'{Qualified(v)}'")];
 
                 if (others.Length > 0)
                 {

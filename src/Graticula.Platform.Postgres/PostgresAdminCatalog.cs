@@ -2644,7 +2644,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
         Guid viewServiceId,
         Guid sourceServiceId,
         IReadOnlyList<(Guid LayerId, int LayerIndex, string? Definition)> layers,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        (Guid ServiceId, JoinDefinition Definition)? join = null)
     {
         ArgumentNullException.ThrowIfNull(layers);
 
@@ -2692,6 +2693,20 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
             link.Parameters.AddWithValue("source", sourceServiceId);
             link.Parameters.AddWithValue("view", viewServiceId);
             await link.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // ADR-368: a join view's joined service, and how the rows meet, in the same transaction as its source.
+        if (join is { } joined)
+        {
+            await using NpgsqlCommand joins = new("""
+                with told as (update service set joins_service = @joined where id = @view)
+                update layer set join_definition = @definition::jsonb where id = any(@ids)
+                """, connection, transaction);
+            joins.Parameters.AddWithValue("joined", joined.ServiceId);
+            joins.Parameters.AddWithValue("view", viewServiceId);
+            joins.Parameters.AddWithValue("definition", joined.Definition.ToJson());
+            joins.Parameters.AddWithValue("ids", ids);
+            await joins.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

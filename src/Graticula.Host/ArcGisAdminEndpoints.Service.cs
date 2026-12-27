@@ -130,9 +130,9 @@ internal static partial class ArcGisAdminEndpoints
             return;
         }
 
-        PublishedService? source = service.ViewOf is { } of
-            ? (await layers.ListServicesAsync(cancellation).ConfigureAwait(false)).FirstOrDefault(s => s.Id == of)
-            : null;
+        IReadOnlyList<PublishedService> all = service.ViewOf is null ? [] : await layers.ListServicesAsync(cancellation).ConfigureAwait(false);
+        PublishedService? source = service.ViewOf is { } of ? all.FirstOrDefault(s => s.Id == of) : null;
+        PublishedService? joined = service.Joins is { } joins ? all.FirstOrDefault(s => s.Id == joins) : null;
 
         await Results.Ok(new
         {
@@ -144,7 +144,7 @@ internal static partial class ArcGisAdminEndpoints
             viewDefinitionQuery = layer.ViewDefinition,
             adminLayerInfo = new
             {
-                viewLayerDefinition = source is null ? null : new
+                viewLayerDefinition = source is null ? null : joined is not null && layer.Join is { } join ? JoinDocument(source, layer, joined, join) : (object)new
                 {
                     sourceServiceName = source.Name,
                     sourceLayerId = layer.LayerIndex,
@@ -405,6 +405,14 @@ internal static partial class ArcGisAdminEndpoints
             await RefuseAsync(context, 400,
                 "Holding editors to their own features needs to know who added each one: enableOwnershipAccessControl true "
                 + "needs enableEditorTracking true. Nothing was changed.").ConfigureAwait(false);
+            return;
+        }
+
+        if (offered is { } edits && edits.Any(op => op != "Extract") && service.Joins is not null)
+        {
+            await RefuseAsync(context, 400,
+                $"'{service.Name}' joins two layers, so its rows are read only: capabilities may name Query and Extract. Nothing "
+                + "was changed.").ConfigureAwait(false);
             return;
         }
 

@@ -87,3 +87,6 @@ fails §6 of the project rules.
 
 **Negative.** A chart is an additional set of queries each time the filter, the time window or, when asked, the extent
 changes. The format's appearance members beyond titles, axes, legend, labels and sort are kept and not drawn.
+
+**State.** None new. The charts are part of the web map's own document, which the catalogue already stores with the item. Nothing is
+held at runtime.

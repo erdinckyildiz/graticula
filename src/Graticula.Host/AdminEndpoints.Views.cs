@@ -24,6 +24,7 @@ internal static partial class AdminEndpoints
     private static void MapViews(WebApplication app)
     {
         app.MapPost("/admin/services/{name}/views", CreateViewAsync);
+        app.MapPost("/admin/services/{name}/joins", CreateJoinViewAsync);
         app.MapGet("/admin/services/{name}/views", ListViewsAsync);
         app.MapPut("/admin/services/{name}/views/{index:int}/definition", SetViewDefinitionAsync);
     }
@@ -449,11 +450,15 @@ internal static partial class AdminEndpoints
             folder = service.Folder,
             isView = service.ViewOf is not null,
             source = source is null ? null : new { name = source.Name, folder = source.Folder },
-            views = all.Where(s => s.ViewOf == service.Id).Select(s => new
+            join = service.Joins is { } joins && service.LayersAndTables.FirstOrDefault(l => l.Join is not null) is { } joining
+                ? JoinSaid(joining.Join!, all.FirstOrDefault(s => s.Id == joins))
+                : null,
+            views = all.Where(s => s.Reads(service.Id)).Select(s => new
             {
                 name = s.Name,
                 folder = s.Folder,
                 sharing = s.Sharing.ToString().ToLowerInvariant(),
+                joins = s.Joins is not null,
                 layers = s.LayersAndTables.Select(l => new { id = l.LayerIndex, definition = l.ViewDefinition }),
             }),
             layers = service.LayersAndTables.Select(l => new { id = l.LayerIndex, name = l.Definition.Name, definition = l.ViewDefinition }),
@@ -501,8 +506,9 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        (ParsedWhere? parsed, string? why) = await ParseViewFilterAsync(contexts, sourceLayer, request.Definition, cancellation)
-            .ConfigureAwait(false);
+        // A join view's filter may name a joined field, so it is read against the view's own columns (ADR-368 §5.3).
+        (ParsedWhere? parsed, string? why) = await ParseViewFilterAsync(
+            contexts, layer.Join is null ? sourceLayer : layer, request.Definition, cancellation).ConfigureAwait(false);
 
         if (parsed is null)
         {
@@ -512,7 +518,8 @@ internal static partial class AdminEndpoints
 
         await importer.CreateViewAsync(
             sourceLayer.Definition.TableName, layer.Definition.TableName, sourceLayer.Definition.IntegerIdentityColumn!,
-            parsed.Value.Sql, parsed.Value.Parameters, cancellation).ConfigureAwait(false);
+            parsed.Value.Sql, parsed.Value.Parameters, cancellation,
+            join: await RelationOfAsync(published, layer, sourceLayer, cancellation).ConfigureAwait(false)).ConfigureAwait(false);
 
         string? written = string.IsNullOrWhiteSpace(request.Definition) ? null : request.Definition.Trim();
 
@@ -548,9 +555,20 @@ internal static partial class AdminEndpoints
         }
 
         (_, LayerDescription described) = await contexts.GetAsync(source, cancellation).ConfigureAwait(false);
+        return ParseViewFilter(described.Fields, written);
+    }
+
+    /// <summary>A view filter parsed against the fields it may name.</summary>
+    internal static (ParsedWhere? Parsed, string? Why) ParseViewFilter(IReadOnlyList<FieldDescription> fields, string? written)
+    {
+        if (string.IsNullOrWhiteSpace(written))
+        {
+            return (new ParsedWhere(string.Empty, []), null);
+        }
+
         Dictionary<string, FieldType> types = new(StringComparer.OrdinalIgnoreCase);
 
-        foreach (FieldDescription field in described.Fields)
+        foreach (FieldDescription field in fields)
         {
             types[field.Name] = field.Type;
         }
@@ -558,7 +576,7 @@ internal static partial class AdminEndpoints
         // ADR-300 §5.2: `${username}` stands as a marked literal while the filter is parsed, so the filter is accepted
         // and refused exactly as any view filter is, and the view's DDL puts the reader's setting where the literal is.
         if (!WhereClause.TryParse(
-                ReaderFilters.Prepare(written), [.. described.Fields.Select(f => f.Name)], LayerDefinition.Quote,
+                ReaderFilters.Prepare(written), [.. fields.Select(f => f.Name)], LayerDefinition.Quote,
                 out ParsedWhere parsed, out string? error, types))
         {
             return (null, ReaderFilters.Words(error));

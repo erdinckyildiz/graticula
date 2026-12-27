@@ -110,16 +110,16 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>b838b5f9</code> · 2026-12-27 14:12</p>
+<p class="stamp">Şu commit’ten üretildi: <code>8a6ddadb</code> · 2026-12-27 17:39</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">338</div><div class="kpi-l">ADR</div><div class="kpi-n">100 koşulsuz kabul</div></div>
+<div class="kpi "><div class="kpi-v">340</div><div class="kpi-l">ADR</div><div class="kpi-n">102 koşulsuz kabul</div></div>
 <div class="kpi good"><div class="kpi-v">883/951</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">56 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">açık borç</div><div class="kpi-n">430 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8424</div><div class="kpi-l">test</div><div class="kpi-n">866 kaynak dosya, 387,427 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8434</div><div class="kpi-l">test</div><div class="kpi-n">871 kaynak dosya, 388,684 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
@@ -525,6 +525,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">364</td><td>A distance on a Web Mercator layer is metres on the ellipsoid</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">365</td><td>CI tests a change once, and by what it touched</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a release commit whose tree a full run passed needs no second run · MEDIUM that…</td><td class="num">0/2</td></tr>
 <tr><td class="id">366</td><td>graticula.js replaces the ArcGIS Maps SDK in every product page: OpenLayers draws 2D, CesiumJS draws scenes</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that Esri&#x27;s terms do not allow the SDK in Graticula&#x27;s pages · MEDIUM that CesiumJS…</td><td class="num">6/6</td></tr>
+<tr><td class="id">367</td><td>Map Viewer draws charts of a layer, kept in the web map as the public specification writes them</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH on the stored format (a published schema) · MEDIUM on the choices of §5.6, which are…</td><td class="num"></td></tr>
+<tr><td class="id">368</td><td>A hosted view may join two layers</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH on the relation (measured) · MEDIUM on the choices of §5.7, which are ours</td><td class="num"></td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -693,16 +695,16 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3358</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.3%"></div></div><div class="bar-n">1220</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:32.7%"></div></div><div class="bar-n">1099</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3368</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.2%"></div></div><div class="bar-n">1220</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:32.6%"></div></div><div class="bar-n">1099</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:19.7%"></div></div><div class="bar-n">663</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:18.8%"></div></div><div class="bar-n">630</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.1%"></div></div><div class="bar-n">506</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:18.7%"></div></div><div class="bar-n">630</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.0%"></div></div><div class="bar-n">506</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.3%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:3.9%"></div></div><div class="bar-n">132</div></div>
 <div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.7%"></div></div><div class="bar-n">124</div></div>
-<div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.2%"></div></div><div class="bar-n">106</div></div>
+<div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.1%"></div></div><div class="bar-n">106</div></div>
 <div class="bar"><div class="bar-l">Providers.MySql</div><div class="bar-t"><div class="bar-f" style="width:2.1%"></div></div><div class="bar-n">70</div></div>
 <div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:1.8%"></div></div><div class="bar-n">62</div></div>
 <div class="bar"><div class="bar-l">Offline.Sqlite</div><div class="bar-t"><div class="bar-f" style="width:1.7%"></div></div><div class="bar-n">57</div></div>
@@ -756,6 +758,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>8a6ddadb</code><time>2026-12-27</time><span>Map Viewer draws charts of a layer: nine kinds, kept in the web map as the public specification writes them (ADR-367)</span></li>
+<li><code>35de00a5</code><time>2026-12-27</time><span>The assistant&#x27;s settings and helpers after their re-review: whole sentences in every language, and replies where the eye is (ADR-348 condition 3)</span></li>
 <li><code>b838b5f9</code><time>2026-12-27</time><span>A connector that signs in makes and changes forms, and never shares or deletes (ADR-342 §5.5, ADR-345 condition 2)</span></li>
 <li><code>991baeb7</code><time>2026-12-27</time><span>Every list an MCP tool takes says what it holds, so a client stops sending objects as text (ADR-345 condition 2)</span></li>
 <li><code>0b12ec90</code><time>2026-12-27</time><span>graticula-mcp relays a client that speaks MCP 2026-07-28, and two real clients made a form (ADR-345)</span></li>
@@ -768,8 +772,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>e43e88de</code><time>2026-12-26</time><span>A date selector maps its field as filterField, as ArcGIS Dashboards writes it; value filtered nothing there (ADR-358 5.4, ADR-320 (s) refuted)</span></li>
 <li><code>fcb4f45f</code><time>2026-12-26</time><span>A gauge of an average ends at the field&#x27;s greatest value, and a dashboard&#x27;s short row is half a tall one (ADR-358 5.3, 5.5)</span></li>
 <li><code>1ec3984a</code><time>2026-12-26</time><span>Statistics give way to a count or ids, as ArcGIS Server&#x27;s do: ArcGIS Dashboards&#x27; count of a chart&#x27;s groups is answered</span></li>
-<li><code>8b29adae</code><time>2026-12-26</time><span>The assistant&#x27;s real-model run of 2026-12-26 discharges nine conditions (ADR-346, 347, 348, 358)</span></li>
-<li><code>66b2ff40</code><time>2026-12-26</time><span>A test holds the designer&#x27;s widget template and the MCP copy to the same keys (ADR-358 condition 2)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

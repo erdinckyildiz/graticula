@@ -336,6 +336,9 @@ public sealed class PublishedLayer
     /// <summary>A view layer's filter as it was written, or null for none — ADR-113. Enforced by the database.</summary>
     public string? ViewDefinition { get; init; }
 
+    /// <summary>What a join view's layer joins, or null for a layer that joins nothing — ADR-368.</summary>
+    public JoinDefinition? Join { get; init; }
+
     /// <summary>What a view filter writes to name its reader — ADR-300 §5.2, Survey123's spelling.</summary>
     public const string ReaderVariable = "${username}";
 
@@ -381,7 +384,8 @@ public sealed class PublishedLayer
     public string? AttachmentsIn { get; init; }
 
     /// <summary>Whether this layer answers attachments: a hosted one always, a registered one where they were switched on.</summary>
-    public bool KeepsAttachments => Definition.IsHosted || AttachmentsIn is not null;
+    public bool KeepsAttachments =>
+        (Definition.IsHosted || AttachmentsIn is not null) && Join is not { Mode: JoinDefinition.All };
 
     /// <summary>
     /// The title its publisher gave it, or null — ADR-179. The OGC faces show it in place of the title they compose from

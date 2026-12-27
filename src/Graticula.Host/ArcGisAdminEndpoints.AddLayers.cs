@@ -196,6 +196,11 @@ internal static partial class ArcGisAdminEndpoints
     private static async Task<IReadOnlyList<(int Id, string Name)>?> AddViewLayersAsync(
         HttpContext context, PublishedService service, List<JsonElement> entries, CancellationToken cancellation)
     {
+        if (entries.Any(NamesATable))
+        {
+            return await AddJoinLayerAsync(context, service, entries, cancellation).ConfigureAwait(false);
+        }
+
         HashSet<string> sources = new(StringComparer.OrdinalIgnoreCase);
         List<int> indexes = [];
         Dictionary<string, string?> filters = [];

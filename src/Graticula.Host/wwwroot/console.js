@@ -9162,6 +9162,9 @@ async function drawServiceDetails(qualified, knownKind) {
         ? `<button type="button" id="updateDataOpen">Update data</button>` : ""}
       ${manages && !knownKind && !item?.isView && serviceLayers.some(l => layerNamed(l.name || "").hosted)
         ? `<button type="button" id="createViewOpen">Create view</button>` : ""}
+      ${manages && !knownKind && !item?.isView && may("content:publishFeatures") && serviceLayers.some(l => layerNamed(l.name || "").hosted)
+        // ADR-368: this layer's features with another layer's fields beside them; the dialog is join-studio.js.
+        ? `<button type="button" id="createJoinOpen">Create join view</button>` : ""}
       ${!knownKind && may("content:publishFeatures") && serviceLayers.some(l => layerNamed(l.name || "").hosted)
         ? `<button type="button" id="analyzeOpen">Analyze…</button>` : ""}
       ${!knownKind && may("content:create") && serviceLayers.some(sceneSource)
@@ -40483,7 +40486,7 @@ async function drawViewLinks(item) {
             : ""}</li>`).join("");
       of.className = "";
       of.innerHTML = `<a href="${servicePage(said.source.name, said.source.folder)}">${h(said.source.name)}</a>
-        <ul class="plain">${filters}</ul>`;
+        <ul class="plain">${joinSaid(said.join)}${filters}</ul>`;
     }
 
     const views = $("svcViews");
@@ -40491,7 +40494,7 @@ async function drawViewLinks(item) {
       views.className = "";
       views.innerHTML = (said.views || []).length
         ? (said.views || []).map(v => `<a href="${servicePage(v.name, v.folder)}">${h(v.name)}</a>
-            ${pill(v.sharing)}`).join("<br>")
+            ${pill(v.sharing)}${v.joins ? ` <span class="hint">Join view</span>` : ""}`).join("<br>")
         : `<span class="val">none</span>`;
     }
     return said;

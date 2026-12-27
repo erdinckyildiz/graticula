@@ -1387,11 +1387,13 @@ public interface IAdminCatalog
     /// <param name="sourceServiceId">The source's service.</param>
     /// <param name="layers">Each view layer: its id, the source layer's index it takes, and its filter or null.</param>
     /// <param name="cancellationToken">Cancellation.</param>
+    /// <param name="join">For a join view (ADR-368), the joined service and how the rows meet; null otherwise.</param>
     Task MakeViewAsync(
         Guid viewServiceId,
         Guid sourceServiceId,
         IReadOnlyList<(Guid LayerId, int LayerIndex, string? Definition)> layers,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        (Guid ServiceId, JoinDefinition Definition)? join = null);
 
     /// <summary>Sets whether a layer's editors change only the features they added — ADR-115.</summary>
     /// <param name="layerId">The layer.</param>

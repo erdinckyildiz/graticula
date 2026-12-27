@@ -224,8 +224,16 @@ public sealed class PublishedService
     /// <summary>The service this one is a view of, or null — ADR-113.</summary>
     public Guid? ViewOf { get; init; }
 
-    /// <summary>Whether another service is a view of this one — ADR-113.</summary>
+    /// <summary>Whether another service is a view of this one — ADR-113 — or joins one of its layers — ADR-368.</summary>
     public bool HasViews { get; init; }
+
+    /// <summary>For a join view, the service whose fields it puts beside its source's, which may be the source — ADR-368.</summary>
+    public Guid? Joins { get; init; }
+
+    /// <summary>Whether this service is a view that reads another's rows, as its source or as what it joins.</summary>
+    /// <param name="service">The other service.</param>
+    /// <returns>Whether the other must stay for this one to work.</returns>
+    public bool Reads(Guid service) => ViewOf == service || Joins == service;
 
     /// <summary>The owner's content folder it is in, or null for the root — ADR-114. Not in its URL.</summary>
     public Guid? ContentFolder { get; init; }

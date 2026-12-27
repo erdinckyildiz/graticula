@@ -5035,7 +5035,7 @@ public static class Program
             tables);
 
         // ADR-113: a view says so, and so does a source with views.
-        document = ViewFlags.Apply(context, document, service.ViewOf is not null, service.HasViews, serviceCapabilities);
+        document = ViewFlags.Apply(context, document, service.ViewOf is not null, service.HasViews, serviceCapabilities, service.Joins is not null);
 
         // ADR-288: a sync-enabled hosted service says so, and offers Sync to a caller who may edit it.
         document = SyncFlags.ApplyToService(context, document, service);
@@ -5481,7 +5481,7 @@ public static class Program
             attachments: layer.KeepsAttachments);
 
         // ADR-113: a view layer says so, and so does a source's.
-        document = ViewFlags.Apply(context, document, layer.ViewOf is not null, layer.HasViews, layerCapabilities);
+        document = ViewFlags.Apply(context, document, layer.ViewOf is not null, layer.HasViews, layerCapabilities, layer.Join is not null);
 
         // ADR-288: a layer of a sync-enabled hosted service says Sync, and that it can return its changes.
         document = SyncFlags.ApplyToLayer(context, document, layer);
