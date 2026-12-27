@@ -40487,6 +40487,8 @@ async function drawViewLinks(item) {
       of.className = "";
       of.innerHTML = `<a href="${servicePage(said.source.name, said.source.folder)}">${h(said.source.name)}</a>
         <ul class="plain">${joinSaid(said.join)}${filters}</ul>`;
+      // Said in an element that was there before it, or a screen reader may not say it.
+      $("serviceSays").textContent = said.join && joinUnmatched && joinUnmatched === item.name ? "No feature has a match." : "";
     }
 
     const views = $("svcViews");
@@ -40735,7 +40737,59 @@ const VIEW_REFUSALS = [
   ["filter", "'{0}' does not hold a date, so it cannot be compared with a date."],
   ["filter", "end of the clause"],
   ["filter", "the end of the clause"],
+  ["filter", "a value"],
+  ["filter", "a column name"],
+  ["filter", "a comparison operator"],
+  ["filter", "a closing bracket"],
+  ["filter", "an opening bracket after 'in'"],
+  ["filter", "a comma or a closing bracket in an 'in' list"],
+  ["filter", "the word 'null' after 'is'"],
+  ["filter", "the word 'and' of a 'between'"],
+  ["filter", "one of 'in', 'like' and 'between' after 'not'"],
+  ["filter", "It evaluates ArcGIS's standardized query functions — CAST, EXTRACT, CHAR_LENGTH, CONCAT, POSITION, SUBSTRING, TRIM, UPPER, LOWER, ABS, CEILING, FLOOR, ROUND, TRUNCATE, MOD, POWER, LOG, LOG10, SIN, COS, TAN, NULLIF, COALESCE — with + - * /, and CURRENT_DATE, CURRENT_TIMESTAMP, INTERVAL, DATE '…' and TIMESTAMP '…' for dates."],
+  ["filter", "Anything else is refused rather than passed to the database."],
+  ["filter", "'{0}' holds a date and '{1}' is not one."],
+  ["filter", "'{0}' is compared with a date and is not one."],
+  ["filter", "Write it as '2026-08-02' or '2026-08-02T14:30:00Z'."],
+  ["filter", "'{0}' is tested against '{1}' and neither names a field of this layer, so the answer is the same for every row."],
+  ["filter", "The grammar has no rule for that: it is the shape an injection probe takes."],
+  ["filter", "Write 1=1 alone for every row."],
+  ["filter", "Arithmetic is for numbers, and one side is text."],
+  ["filter", "Arithmetic is for numbers, and one side is a date."],
+  ["filter", "A date is offset with CURRENT_DATE - 30 or INTERVAL '30' DAY."],
+  ["filter", "This compares a number with text, and those cannot be compared."],
+  ["filter", "This compares text with a number, and those cannot be compared."],
+  ["filter", "The filter compares a field with a value of another type."],
+  ["filter", "Check the value, and use quotes only for text."],
 ];
+
+/** What the server's parser wanted, in words that a sentence of another language can hold. */
+const VIEW_WANTED = [
+  [/^'\)'$/, "a closing bracket"],
+  [/^'\(' after 'in'$/, "an opening bracket after 'in'"],
+  [/^',' or '\)' in an 'in' list$/, "a comma or a closing bracket in an 'in' list"],
+  [/^'null' after 'is'$/, "the word 'null' after 'is'"],
+  [/^'and' in a 'between'$/, "the word 'and' of a 'between'"],
+  [/^'in'.* after 'not'$/, "one of 'in', 'like' and 'between' after 'not'"],
+];
+
+/** A refusal in the words the dialog says it in: the database's own text about a value's type is not one of them. */
+function viewRefusalWords(message) {
+  const said = String(message || "");
+  if (/^The database could not evaluate this request:/.test(said))
+    return ["The filter compares a field with a value of another type.", "Check the value, and use quotes only for text."].join(" ");
+  return said.replace(/(?<=Expected ).+?(?= at position \d+, and found)/, wanted => VIEW_WANTED.find(([written]) => written.test(wanted))?.[1] || wanted);
+}
+
+const viewPattern = (text, whole) => new RegExp((whole ? "^" : "")
+  + text.split(/\{\d+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + (whole ? "$" : ""));
+
+/** Whether a sentence of a refusal is one the dialogs know whole; any other stays as the server wrote it. */
+function viewRefusalKnown(sentence) {
+  const wanted = /^Expected (.+?) at position /.exec(sentence)?.[1];
+  if (wanted && !VIEW_REFUSALS.some(([, text]) => text === wanted)) return false;
+  return VIEW_REFUSALS.some(([, text]) => /[.!]$/.test(text) && viewPattern(text, true).test(sentence));
+}
 
 /** Where focus goes when the dialog closes: the button that opened it, or the menu it was in. */
 let createViewReturn = null;
@@ -40761,7 +40815,11 @@ function createViewSay(message, bad = false, field = null) {
   if (!says) return;
   says.classList.toggle("bad-inline", bad);
   says.classList.toggle("hint", !bad);
-  says.innerHTML = String(message || "").split(/(?<=[.!?])\s+(?=['"A-Z])/).filter(Boolean).map(one => `<span>${h(one)}</span>`).join(" ");
+  // A sentence about the filter that has no translation is shown whole in English: read against the page's patterns, half
+  // of it came out in the reader's language (second ux review 2026-12-27).
+  const parser = bad && viewRefusalOf(message) === "filter";
+  says.innerHTML = viewRefusalWords(message).split(/(?<=[.!?])\s+(?=['"A-Z])/).filter(Boolean)
+    .map(one => `<span${parser && !viewRefusalKnown(one) ? ' lang="en" dir="ltr" translate="no"' : ""}>${h(one)}</span>`).join(" ");
   if (!bad || !field) return;
   field.setAttribute("aria-invalid", "true");
   field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), "createViewSays"].filter(Boolean).join(" "));
@@ -40770,9 +40828,8 @@ function createViewSay(message, bad = false, field = null) {
 
 /** Which box a refusal is about: "name", "filter", or null when it is neither. */
 function viewRefusalOf(message) {
-  const said = String(message || "");
-  const found = VIEW_REFUSALS.find(([, text]) => /[.!]$/.test(text)
-    && new RegExp(text.split(/\{\d+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")).test(said));
+  const said = viewRefusalWords(message);
+  const found = VIEW_REFUSALS.find(([, text]) => /[.!]$/.test(text) && viewPattern(text).test(said));
   return found ? found[0] : null;
 }
 
@@ -40799,6 +40856,14 @@ async function offerFields(layerId, inputSelector, chipsSelector) {
   } catch {
     chips.innerHTML = "";
   }
+}
+
+/** Goes to the view just made, with the focus on its title: the button that made it is gone with its dialog. */
+function viewMade(name, folder) {
+  navigateTo(servicePage(name, folder));
+  const title = $("serviceTitle");
+  title.tabIndex = -1;
+  title.focus();
 }
 
 async function createView() {
@@ -40835,12 +40900,13 @@ async function createView() {
         sharing: $("cvSharing").value }),
     });
     $("createView").close();
-    navigateTo(servicePage(made?.name || name, made?.folder ?? item.folder));
+    viewMade(made?.name || name, made?.folder ?? item.folder);
   } catch (e) {
     createViewBusy(go, false);
     const about = viewRefusalOf(e.message), filters = [...document.querySelectorAll("#createViewBody [data-cv-filter]")];
+    const layer = /filter for layer (\d+)/.exec(e.message || "")?.[1];
     createViewSay(e.message || String(e), true, about === "name" ? $("cvName")
-      : about === "filter" ? filters.find(one => one.value.trim()) || filters[0] : null);
+      : about === "filter" ? filters.find(one => one.dataset.cvFilter === layer) || filters.find(one => one.value.trim()) || filters[0] : null);
   }
 }
 
@@ -40862,7 +40928,9 @@ function openViewFilter(layerId, text, name) {
 }
 
 async function saveViewFilter(layerId) {
-  const item = serviceItem;
+  const item = serviceItem, go = $("viewFilterGo");
+  if (createViewBusy(go)) return;
+  createViewBusy(go, true);
   createViewSay("Saving…");
   try {
     await api(`/admin/services/${encodeURIComponent(item.bare)}/views/${encodeURIComponent(layerId)}/definition`
@@ -40879,6 +40947,7 @@ async function saveViewFilter(layerId) {
       again.insertAdjacentHTML("afterend", ` <span role="status" class="hint">Filter saved.</span>`);
     }
   } catch (e) {
+    createViewBusy(go, false);
     createViewSay(e.message || String(e), true, $("cvFilterOne"));
   }
 }
@@ -40903,6 +40972,7 @@ document.addEventListener("click", e => {
     input.value = input.value.slice(0, at) + t.dataset.insertField + input.value.slice(end);
     input.focus();
     input.setSelectionRange(at + t.dataset.insertField.length, at + t.dataset.insertField.length);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
     return;
   }
   if (t.id === "viewFilterGo") { saveViewFilter(t.dataset.layer); return; }
@@ -40918,7 +40988,9 @@ $("createView").addEventListener("close", () => {
 /* A refusal stays until its box is changed: cleared as it is typed in, never as it is left, which moved the button away
    from under the press that left it (ux review 2026-12-27). */
 document.addEventListener("input", e => {
-  if (e.target instanceof Element && e.target.closest("#createViewBody") && $("createViewSays")?.classList.contains("bad-inline")) createViewSay("");
+  if (!(e.target instanceof Element) || !e.target.closest("#createViewBody") || !$("createViewSays")?.classList.contains("bad-inline")) return;
+  const wrong = document.querySelector("#createViewBody [aria-invalid]");
+  if (!wrong || wrong === e.target) createViewSay("");
 });
 
 document.addEventListener("change", e => {

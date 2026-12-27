@@ -6,7 +6,7 @@
  * the filter follow the server's rule for two fields of one name (AdminEndpoints.Joins.cs, NameJoined).
  *
  * A classic script: it shares console.js's global namespace, so every name here starts with `join`, and it uses
- * console.js's `$`, `h`, `api`, `serviceItem`, `serviceLayers`, `layerNamed`, `navigateTo` and `servicePage`.
+ * console.js's `$`, `h`, `api`, `serviceItem`, `serviceLayers`, `layerNamed`, `viewMade` and `servicePage`.
  */
 
 /** The hosted layers and tables the caller may join, read when the dialog opens. */
@@ -223,7 +223,9 @@ function joinDrawFigures() {
   $("joinFigures").innerHTML = s.figures.map((one, i) => {
     const takes = JOIN_FIGURES.find(f => f[0] === one.type)[2];
     const fields = s.theirs.fields.filter(f => takes.includes(joinFamily(f.type)));
-    if (!fields.some(f => f.name === one.field)) one.field = (fields.find(f => f.name !== s.theirs.oid && !s.on.some(p => p.join === f.name)) || fields.find(f => f.name !== s.theirs.oid) || fields[0])?.name || "";
+    const used = s.figures.filter(f => f !== one && f.type === one.type).map(f => f.field);
+    if (!fields.some(f => f.name === one.field)) one.field = (fields.find(f => f.name !== s.theirs.oid && !used.includes(f.name) && !s.on.some(p => p.join === f.name))
+      || fields.find(f => f.name !== s.theirs.oid && !used.includes(f.name)) || fields.find(f => f.name !== s.theirs.oid && !s.on.some(p => p.join === f.name)) || fields.find(f => f.name !== s.theirs.oid) || fields[0])?.name || "";
     return `<div class="joinpair" role="group" aria-label="Figure ${i + 1}"><div class="stacked"><label for="joinS${i}">Figure</label><select id="joinS${i}" data-join-figure="${i}" data-side="type">${
       JOIN_FIGURES.map(f => `<option value="${f[0]}"${f[0] === one.type ? " selected" : ""}>${f[1]}</option>`).join("")}</select></div>
       <div class="stacked"><label for="joinF${i}">Field of the joined layer</label><select id="joinF${i}" data-join-figure="${i}" data-side="field">${joinOptions(fields, one.field)}</select></div>
@@ -311,7 +313,7 @@ async function joinCreate() {
     // A join on the wrong fields makes a view whose joined fields are all empty, and nothing else about it is odd.
     joinUnmatched = made?.matched === false ? `${made.folder ? `${made.folder}/` : ""}${made.name}` : "";
     $("createView").close();
-    navigateTo(servicePage(made?.name || name, made?.folder ?? item.folder));
+    viewMade(made?.name || name, made?.folder ?? item.folder);
   } catch (e) {
     createViewBusy(go, false);
     const about = viewRefusalOf(e.message);
@@ -331,7 +333,7 @@ function joinSaid(join) {
   const named = join.layerName && join.layerName !== join.service ? `${join.service} › ${join.layerName}` : join.service || "";
   const to = "Joined to:", on = "Matching fields:";
   const none = joinUnmatched && joinUnmatched === serviceItem?.name;
-  return `${none ? `<li class="bad-inline" role="status"><span>${"No feature has a match."}</span> <span>${"Check the matching fields."}</span></li>` : ""}<li>${to} ${join.service ? `<a href="${servicePage(join.service, join.folder)}" translate="no">${h(named)}</a>` : "a deleted service"}</li>
+  return `${none ? `<li class="bad-inline"><span>${"No feature has a match."}</span> <span>${"Check the matching fields."}</span></li>` : ""}<li>${to} ${join.service ? `<a href="${servicePage(join.service, join.folder)}" translate="no">${h(named)}</a>` : "a deleted service"}</li>
     <li class="joinon">${on} ${where}</li>
     <li class="joinway">${way}</li>
     <li class="joinway">${join.type === "inner" ? "Features without a match are left out." : "Features without a match are kept."}</li>`;

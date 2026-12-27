@@ -4758,6 +4758,7 @@ ul.plain { list-style: none; margin: 4px 0 0; padding: 0; }
 #createView input[type=text], #createView select, #analyzeDialog input[type=text], #analyzeDialog select { width: 100%; font: inherit; }
 #createView fieldset + fieldset, #analyzeDialog fieldset + fieldset { margin-top: 14px; }
 #createView .fieldchips .linkbtn { margin-inline-end: 6px; }
+#createView code { direction: ltr; unicode-bidi: isolate; }
 /* One width whatever the dialog says, and what it says on a line of its own (ux review 2026-12-27). */
 #createView { width: min(674px, calc(100vw - 32px)); }
 #createView .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
