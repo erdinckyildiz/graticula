@@ -31,7 +31,8 @@ internal enum McpTiers
 /// <param name="Machine">Whether the caller is a service account (ADR-200).</param>
 /// <param name="Name">The caller's qualified name, or null.</param>
 /// <param name="Authorization">What the caller holds.</param>
-internal sealed record McpCaller(bool Anonymous, bool Machine, string? Name, Authorization Authorization)
+/// <param name="Connector">Whether a remote connector signed them in through OAuth: never offered, and never run, an administration tool (ADR-342 §5.5).</param>
+internal sealed record McpCaller(bool Anonymous, bool Machine, string? Name, Authorization Authorization, bool Connector = false)
 {
     /// <summary>An anonymous caller holding nothing.</summary>
     public static McpCaller Nobody { get; } = new(true, false, null, Authorization.Nothing);
@@ -46,7 +47,8 @@ internal sealed record McpCaller(bool Anonymous, bool Machine, string? Name, Aut
                 principal.Principal.IsAnonymous,
                 principal.Principal.Kind == PrincipalKind.Service,
                 principal.Principal.IsAnonymous ? null : principal.QualifiedName,
-                principal.Authorization);
+                principal.Authorization,
+                principal.IsConnector);
 
     /// <summary>Whether the caller holds any of these.</summary>
     /// <param name="privileges">The privileges.</param>

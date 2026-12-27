@@ -201,6 +201,24 @@ public sealed class McpProtocolTests
     }
 
     [Fact]
+    public async Task A_connector_is_neither_offered_nor_runs_an_administration_tool()
+    {
+        // share_item and delete_item go through the portal's routes, which a connector's session opens: until 2026-12-27 it
+        // was listed both and could use them, against ADR-342 §5.5.
+        McpCaller connector = new(false, false, "ayse", Authorization.Resolve(UserTypes.Unrestricted, [Roles.Administrator]), Connector: true);
+        string[] listed = await ListedAsync(connector, Everything);
+
+        Assert.Contains("create_form", listed);
+        Assert.All(McpCatalog.Tools.Where(t => t.Tier == McpTiers.Admin), t => Assert.DoesNotContain(t.Name, listed));
+
+        (McpScope scope, FakeRest rest, _) = Scope(connector);
+        JsonObject response = await CallAsync(scope, "share_item", new JsonObject { ["id"] = "0123456789abcdef0123456789abcdef", ["everyone"] = true });
+
+        Assert.True(response["result"]!["isError"]!.GetValue<bool>(), response.ToJsonString());
+        Assert.Empty(rest.Asked);
+    }
+
+    [Fact]
     public void Every_array_argument_says_what_it_holds()
     {
         // An array without its items is read as a list of strings by ChatGPT's desktop agent: it sent a form's

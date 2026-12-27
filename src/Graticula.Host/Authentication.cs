@@ -250,14 +250,18 @@ internal sealed class Authentication
             // `/mcp/{id}` (ADR-344 §5.3), and on the requests a tool
             // runs in process for it (`McpPipeline.InnerKey`, set by the dispatcher and by nothing a client sends), and
             // anywhere else it is a token this server does not recognise — a 498 on the ArcGIS faces, anonymous elsewhere.
-            // Inside a tool it still does not open `/admin`, which is the same scope rule as above.
+            // Inside a tool it still does not open `/admin`, which is the same scope rule as above, but for the four
+            // requests the edit tier's form tools make (`McpPipeline.IsAnEditToolsRequest`, ADR-342 §5.5).
             bool wrongAudience = session is { Audience: SessionScopes.McpAudience }
                 && !(context.Request.Path.StartsWithSegments(Mcp.McpEndpoints.Path, StringComparison.OrdinalIgnoreCase)
                      || context.Items.ContainsKey(Mcp.McpPipeline.InnerKey));
 
             bool outsideScope = !wrongAudience
                 && session is { Scope: SessionScopes.ArcGis }
-                && SessionScopes.IsNativeAdministration(context.Request.Path.Value);
+                && SessionScopes.IsNativeAdministration(context.Request.Path.Value)
+                && !(session is { Audience: SessionScopes.McpAudience }
+                     && context.Items.ContainsKey(Mcp.McpPipeline.InnerKey)
+                     && Mcp.McpPipeline.IsAnEditToolsRequest(context.Request.Method, context.Request.Path.Value));
 
             if (outsideScope || wrongAudience)
             {
@@ -364,6 +368,7 @@ internal sealed class Authentication
                 TokenWasRejected = rejected,
                 TokenOutsideScope = outsideScope,
                 BasicRefusal = basicRefusal,
+                IsConnector = session is { Audience: SessionScopes.McpAudience },
             };
         }
         catch (Npgsql.NpgsqlException unreachable)
@@ -771,6 +776,9 @@ internal sealed class RequestPrincipal
 
     /// <summary>Their session, or null for anonymous.</summary>
     public Guid? SessionId { get; }
+
+    /// <summary>Whether a remote AI connector signed them in (ADR-342), which has the read and edit tools and never administers.</summary>
+    public bool IsConnector { get; init; }
 
     /// <summary>
     /// True when this caller is anonymous because the platform store could not be asked,

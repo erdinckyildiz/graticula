@@ -208,7 +208,7 @@ internal static partial class OAuthEndpoints
 
         Html page = Html.OfReferenced($"<p class=\"who\"><b>{app.Title}</b> wants to use the AI tools of <b>{server}</b> as you.</p>")
             + (editing
-                ? Html.Markup("<p class=\"small\" id=\"mcpCan\">It will be able to read what you can read and to add, change and delete features and attachments where you could. It cannot use administration tools: those need you signed in to Graticula itself.</p>")
+                ? Html.Markup("<p class=\"small\" id=\"mcpCan\">It will be able to read what you can read and to add, change and delete features and attachments where you could. It will also be able to make and change items as you: forms, which it can publish, web maps and dashboards; and to run geoprocessing tools. It cannot share or delete items or use the other administration tools: those need you signed in to Graticula itself.</p>")
                 : Html.Markup("<p class=\"small\" id=\"mcpCan\">It will be able to read what you can read. It will not be able to change anything.</p>"))
             + Html.OfReferenced($"<p class=\"small\" id=\"mcpBack\">After you sign in you are sent back to <b>{host}</b>. Continue only if you started this from there.</p>");
 

@@ -196,10 +196,12 @@ internal sealed class McpServer
     /// <returns>The tools.</returns>
     /// <remarks>
     /// The administration tier is not listed to a machine (ADR-200): its key is an ArcGIS-scope credential that does not
-    /// open <c>/admin</c> (ADR-015 §4), so the tools that use it would only be refused.
+    /// open <c>/admin</c> (ADR-015 §4), so the tools that use it would only be refused. Nor to a connector that signed in
+    /// (ADR-342 §5.5), and there <see cref="CallAsync"/> refuses it too: sharing and deleting an item go through the portal's
+    /// routes, which the connector's session opens, so nothing behind them would.
     /// </remarks>
     public IEnumerable<McpTool> Listed(McpCaller caller, McpTiers offered) =>
-        _tools.Where(t => (offered & t.Tier) != 0 && !(t.Tier == McpTiers.Admin && caller.Machine) && t.Offered(caller));
+        _tools.Where(t => (offered & t.Tier) != 0 && !(t.Tier == McpTiers.Admin && (caller.Machine || caller.Connector)) && t.Offered(caller));
 
     /// <summary>Answers one JSON-RPC message.</summary>
     /// <param name="message">The parsed message, or null when it did not parse.</param>
@@ -392,7 +394,9 @@ internal sealed class McpServer
         {
             try
             {
-                result = await tool.Run(new McpToolContext(scope.Caller, scope.Rest, arguments, scope.Origin), cancellationToken).ConfigureAwait(false);
+                result = tool.Tier == McpTiers.Admin && scope.Caller.Connector
+                    ? McpToolResult.Bad($"'{tool.Name}' is an administration tool, and a remote AI connector that signed in never uses those. Do this in Studio.")
+                    : await tool.Run(new McpToolContext(scope.Caller, scope.Rest, arguments, scope.Origin), cancellationToken).ConfigureAwait(false);
             }
             catch (McpArgumentException wrong)
             {
