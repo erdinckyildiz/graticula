@@ -52,7 +52,7 @@ async function joinOpen() {
     <button type="button" class="ghost" id="createViewCancel">Cancel</button>
     <button type="button" class="primary" id="joinGo">Create join view</button>`;
   $("joinGo").disabled = true;
-  $("createView").showModal();
+  showCreateView();
   $("createViewTitle").focus();
 
   const body = $("createViewBody");
@@ -62,7 +62,7 @@ async function joinOpen() {
     joinLayers = (layers?.layers || []).filter(l => l.hosted && l.manages && l.service
       && !views.has(`${l.folder ? `${l.folder}/` : ""}${l.service}`.toLowerCase()))
       .sort((a, b) => a.service.localeCompare(b.service) || a.layerIndex - b.layerIndex);
-    joinState = { own, layer: own[0].id, mine: null, theirs: null, target: null, on: [], figures: [] };
+    joinState = { own, layer: own[0].id, mine: null, theirs: null, target: null, on: [], figures: [], shown: new Map(), order: "", direction: "desc", filter: "" };
     joinState.mine = await joinFieldsOf(item.name, joinState.layer);
   } catch (e) {
     body.innerHTML = `<p class="hint">Your layers could not be read: ${h(e.message || String(e))}</p>`;
@@ -106,7 +106,10 @@ function joinDraw() {
 function joinDrawChoices() {
   $("joinWith").innerHTML = `<option value="">Choose a layer or table</option>` + joinChoices().map(l => {
     const alone = joinLayers.filter(o => o.service === l.service && o.folder === l.folder).length === 1 && l.name === l.service;
-    return `<option value="${h(l.id)}" translate="no">${h(alone ? l.name : `${l.service} › ${l.name}`)}</option>`;
+    // The folder too, where two folders hold a service of one name.
+    const twice = joinLayers.some(o => o.service.toLowerCase() === l.service.toLowerCase() && o.folder !== l.folder);
+    const at = twice && l.folder ? `${l.folder}/` : "";
+    return `<option value="${h(l.id)}" translate="no">${h(at + (alone ? l.name : `${l.service} › ${l.name}`))}</option>`;
   }).join("");
   $("joinRest").innerHTML = "";
   $("joinGo").disabled = true;
@@ -118,20 +121,23 @@ async function joinPick(id) {
   s.theirs = null;
   $("joinGo").disabled = true;
   if (!s.target) { $("joinRest").innerHTML = ""; return; }
-  $("createViewSays").textContent = "Reading its fields…";
+  createViewSay("Reading its fields…");
   const asked = s.target;
   try {
     const got = await joinFieldsOf(`${asked.folder ? `${asked.folder}/` : ""}${asked.service}`, asked.layerIndex);
     if (s !== joinState || s.target !== asked || !$("joinRest")) return;
     s.theirs = got;
   } catch (e) {
-    if (s === joinState && s.target === asked && $("createViewSays")) $("createViewSays").textContent = `Its fields could not be read: ${e.message || String(e)}`;
+    if (s === joinState && s.target === asked) createViewSay(`Its fields could not be read: ${e.message || String(e)}`, true);
     return;
   }
-  $("createViewSays").textContent = "";
+  createViewSay("Choose the fields that must match.");
   // Nothing is guessed: two fields of one name are as often two different things, and a wrong pair makes a wrong view.
   s.on = [{ target: "", join: "" }];
   s.figures = [];
+  s.order = "";
+  // What was chosen of this layer's fields stands; the other layer's choices were another layer's.
+  [...s.shown.keys()].filter(key => key[0] === "j").forEach(key => s.shown.delete(key));
   joinDrawRest();
   $("joinGo").disabled = false;
 }
@@ -140,6 +146,7 @@ function joinDrawRest() {
   const s = joinState;
   $("joinRest").innerHTML = `
     <fieldset class="offered"><legend>Fields that must match</legend>
+      <p class="hint">Choose the field in each layer that holds the same value, for example a station code in both.</p>
       <div id="joinPairs"></div>
       <button type="button" class="linkbtn" id="joinAddPair">Match another pair of fields</button>
     </fieldset>
@@ -156,11 +163,11 @@ function joinDrawRest() {
       <label class="check"><input type="checkbox" id="joinKeep" checked>
         <span><b>Keep them</b><span class="hint">Their joined fields are empty.</span></span></label>
     </fieldset>
-    <details id="joinShown"><summary>Fields to show</summary>
+    <details id="joinShown"><summary id="joinShownSays"></summary>
       <div class="joinfields"></div>
     </details>
     <div class="stacked"><label for="joinFilter">Filter</label>
-      <input type="text" id="joinFilter" placeholder="Leave empty to include every row" autocomplete="off" spellcheck="false" aria-describedby="joinFilterHint">
+      <input type="text" id="joinFilter" value="${h(s.filter)}" placeholder="Leave empty to include every row" autocomplete="off" spellcheck="false" aria-describedby="joinFilterHint">
       <p class="hint fieldchips" id="joinFilterFields"></p>
       <p class="hint" id="joinFilterHint">${VIEW_FILTER_HINT}</p></div>
     <div class="stacked"><label for="joinSharing">Sharing</label>
@@ -177,7 +184,7 @@ function joinDrawPairs() {
   $("joinPairs").innerHTML = s.on.map((pair, i) => {
     const kind = joinFamily(mine.find(f => f.name === pair.target)?.type);
     const theirs = s.theirs.fields.filter(f => joinFamily(f.type) && (!kind || joinFamily(f.type) === kind));
-    return `<div class="joinpair">
+    return `<div class="joinpair" role="group" aria-label="Pair ${i + 1}">
       <div class="stacked"><label for="joinT${i}">Field of this layer</label><select id="joinT${i}" data-join-pair="${i}" data-side="target">
         <option value="">Choose a field</option>${joinOptions(mine, pair.target)}</select></div>
       <span class="joineq" aria-hidden="true">=</span>
@@ -196,9 +203,9 @@ function joinDrawHow() {
   const box = $("joinHow");
   if (mode === "first") {
     box.innerHTML = `<div class="joinpair"><div class="stacked"><label for="joinOrder">Order matches by</label>
-        <select id="joinOrder"><option value="">The order they were added</option>${joinOptions(s.theirs.fields.filter(f => /number|date|text/.test(joinFamily(f.type)) && f.name !== s.theirs.oid), "")}</select></div>
-      <div class="stacked"><label for="joinDirection">Use the</label>
-        <select id="joinDirection"><option value="desc">Largest or latest</option><option value="asc">Smallest or earliest</option></select></div></div>`;
+        <select id="joinOrder"><option value="">The order they were added</option>${joinOptions(s.theirs.fields.filter(f => /number|date|text/.test(joinFamily(f.type)) && f.name !== s.theirs.oid), s.order)}</select></div>
+      <div class="stacked" id="joinDirectionBox"><label for="joinDirection">Which match to use</label>
+        <select id="joinDirection"><option value="desc">Largest or latest</option><option value="asc"${s.direction === "asc" ? " selected" : ""}>Smallest or earliest</option></select></div></div>`;
     joinOrderState();
   } else if (mode === "statistics") {
     box.innerHTML = `<p class="hint">The number of matches is always shown, as <code>${h(joinNames().count)}</code>.</p>
@@ -209,7 +216,7 @@ function joinDrawHow() {
 }
 
 /** Without a field to order by there is no direction to choose. */
-function joinOrderState() { const d = $("joinDirection"); if (d) d.disabled = !$("joinOrder").value; }
+function joinOrderState() { const d = $("joinDirectionBox"); if (d) d.hidden = !$("joinOrder").value; }
 
 function joinDrawFigures() {
   const s = joinState;
@@ -217,7 +224,7 @@ function joinDrawFigures() {
     const takes = JOIN_FIGURES.find(f => f[0] === one.type)[2];
     const fields = s.theirs.fields.filter(f => takes.includes(joinFamily(f.type)));
     if (!fields.some(f => f.name === one.field)) one.field = (fields.find(f => f.name !== s.theirs.oid && !s.on.some(p => p.join === f.name)) || fields.find(f => f.name !== s.theirs.oid) || fields[0])?.name || "";
-    return `<div class="joinpair"><div class="stacked"><label for="joinS${i}">Figure</label><select id="joinS${i}" data-join-figure="${i}" data-side="type">${
+    return `<div class="joinpair" role="group" aria-label="Figure ${i + 1}"><div class="stacked"><label for="joinS${i}">Figure</label><select id="joinS${i}" data-join-figure="${i}" data-side="type">${
       JOIN_FIGURES.map(f => `<option value="${f[0]}"${f[0] === one.type ? " selected" : ""}>${f[1]}</option>`).join("")}</select></div>
       <div class="stacked"><label for="joinF${i}">Field of the joined layer</label><select id="joinF${i}" data-join-figure="${i}" data-side="field">${joinOptions(fields, one.field)}</select></div>
       <button type="button" class="tiny ghost" data-join-undo="${i}" aria-label="Remove figure ${i + 1}">Remove</button></div>`;
@@ -225,17 +232,27 @@ function joinDrawFigures() {
   joinDrawChips();
 }
 
-/** Which fields are shown: this layer's, and the joined one's unless they are summarised. */
+/**
+ * Which fields are shown: this layer's, and the joined one's unless they are summarised. A box somebody changed stays as
+ * they left it however often the list is drawn again: one unticked came back ticked, and a field its owner had hidden was
+ * published (ux review 2026-12-27).
+ */
 function joinDrawShown() {
   const s = joinState, sum = joinMode() === "statistics";
   const matched = new Set(s.on.map(p => p.join));
   const list = (side, fields, off) => fields.map(f => `<label class="check"><input type="checkbox" data-join-show="${side}" value="${h(f.name)}"${
-    off(f) ? "" : " checked"}><span translate="no">${h(joinLabel(f))}</span></label>`).join("");
+    (s.shown.get(`${side}:${f.name}`) ?? !off(f)) ? " checked" : ""}><span translate="no">${h(joinLabel(f))}</span></label>`).join("");
   const id = /OID|GlobalID/;
   document.querySelector("#joinShown .joinfields").innerHTML = `
     <fieldset class="offered"><legend>Of this layer</legend>${list("target", s.mine.fields.filter(f => !id.test(f.type)), () => false)}</fieldset>
     ${sum ? "" : `<fieldset class="offered"><legend>Of the joined layer</legend>${list("join", s.theirs.fields.filter(f => !id.test(f.type)), f => matched.has(f.name))}</fieldset>`}`;
   joinDrawChips();
+}
+
+/** The closed list says how many it holds. */
+function joinShownCount() {
+  const boxes = [...document.querySelectorAll("#createViewBody [data-join-show]")];
+  $("joinShownSays").textContent = `Fields to show (${boxes.filter(b => b.checked).length} of ${boxes.length})`;
 }
 
 const joinShown = side => [...document.querySelectorAll(`#createViewBody [data-join-show="${side}"]:checked`)].map(b => b.value);
@@ -260,12 +277,13 @@ function joinNames() {
 function joinDrawChips() {
   const chips = $("joinFilterFields");
   if (!chips) return;
-  chips.innerHTML = `Fields: ${joinNames().all.map(n => `<button type="button" class="linkbtn" translate="no" data-insert-field="${h(n)}" data-into="#joinFilter">${h(n)}</button>`).join(" ")}`;
+  joinShownCount();
+  chips.innerHTML = `<span>${"Fields:"}</span> ${joinNames().all.map(n => `<button type="button" class="linkbtn" translate="no" data-insert-field="${h(n)}" data-into="#joinFilter">${h(n)}</button>`).join(" ")}`;
 }
 
 async function joinCreate() {
-  const item = serviceItem, s = joinState, says = $("createViewSays");
-  const stop = (sentence, id) => { says.textContent = sentence; $(id)?.focus(); };
+  const item = serviceItem, s = joinState;
+  const stop = (sentence, id) => createViewSay(sentence, true, $(id));
   const name = $("joinName").value.trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(name)) { stop("Use letters, digits, _ and -, starting with a letter or digit.", "joinName"); return; }
   const open = s.on.findIndex(p => !p.target || !p.join);
@@ -273,8 +291,9 @@ async function joinCreate() {
 
   const mode = joinMode(), order = $("joinOrder")?.value;
   const go = $("joinGo");
-  go.disabled = true;
-  says.textContent = "Creating the join view…";
+  if (createViewBusy(go)) return;
+  createViewBusy(go, true);
+  createViewSay("Creating the join view…");
   try {
     const made = await api(`/admin/services/${encodeURIComponent(item.bare)}/joins?folder=${encodeURIComponent(item.folder || "")}`, {
       method: "POST",
@@ -289,13 +308,19 @@ async function joinCreate() {
         definition: $("joinFilter").value.trim() || null, sharing: $("joinSharing").value,
       }),
     });
+    // A join on the wrong fields makes a view whose joined fields are all empty, and nothing else about it is odd.
+    joinUnmatched = made?.matched === false ? `${made.folder ? `${made.folder}/` : ""}${made.name}` : "";
     $("createView").close();
     navigateTo(servicePage(made?.name || name, made?.folder ?? item.folder));
   } catch (e) {
-    says.textContent = e.message || String(e);
-    go.disabled = false;
+    createViewBusy(go, false);
+    const about = viewRefusalOf(e.message);
+    createViewSay(e.message || String(e), true, about ? $(about === "name" ? "joinName" : "joinFilter") : null);
   }
 }
+
+/** The join view just made in which nothing matched, by its address. */
+let joinUnmatched = "";
 
 /** What a join view's page says under View of: what is joined, on which fields, and how the matches are shown. */
 function joinSaid(join) {
@@ -305,10 +330,11 @@ function joinSaid(join) {
     : join.mode === "all" ? "A feature is repeated for each match." : "One match is shown for each feature.";
   const named = join.layerName && join.layerName !== join.service ? `${join.service} › ${join.layerName}` : join.service || "";
   const to = "Joined to:", on = "Matching fields:";
-  return `<li>${to} ${join.service ? `<a href="${servicePage(join.service, join.folder)}" translate="no">${h(named)}</a>` : "a deleted service"}</li>
-    <li>${on} ${where}</li>
-    <li>${way}</li>
-    <li>${join.type === "inner" ? "Features without a match are left out." : "Features without a match are kept."}</li>`;
+  const none = joinUnmatched && joinUnmatched === serviceItem?.name;
+  return `${none ? `<li class="bad-inline" role="status"><span>${"No feature has a match."}</span> <span>${"Check the matching fields."}</span></li>` : ""}<li>${to} ${join.service ? `<a href="${servicePage(join.service, join.folder)}" translate="no">${h(named)}</a>` : "a deleted service"}</li>
+    <li class="joinon">${on} ${where}</li>
+    <li class="joinway">${way}</li>
+    <li class="joinway">${join.type === "inner" ? "Features without a match are left out." : "Features without a match are kept."}</li>`;
 }
 
 document.addEventListener("click", e => {
@@ -340,7 +366,6 @@ document.addEventListener("click", e => {
 document.addEventListener("change", async e => {
   const t = e.target;
   if (!(t instanceof Element) || !joinState || !t.closest("#createViewBody")) return;
-  if (t.id !== "joinWith" && $("joinGo") && !$("joinGo").disabled) $("createViewSays").textContent = "";
   if (t.id === "joinLayer") {
     joinState.layer = Number(t.value);
     joinState.target = joinState.theirs = null;
@@ -348,7 +373,7 @@ document.addEventListener("change", async e => {
     $("joinGo").disabled = true;
     const s = joinState, layer = s.layer;
     try { const got = await joinFieldsOf(serviceItem.name, layer); if (s.layer === layer) { s.mine = got; if ($("joinWith")) joinDrawChoices(); } }
-    catch (x) { if ($("createViewSays")) $("createViewSays").textContent = `Its fields could not be read: ${x.message || String(x)}`; }
+    catch (x) { createViewSay(`Its fields could not be read: ${x.message || String(x)}`, true); }
   } else if (t.id === "joinWith") joinPick(t.value);
   else if (t.dataset.joinPair !== undefined) {
     const pair = joinState.on[Number(t.dataset.joinPair)];
@@ -361,10 +386,13 @@ document.addEventListener("change", async e => {
     joinDrawShown();
     $(t.id)?.focus();
   } else if (t.name === "joinMode") { joinDrawHow(); joinDrawShown(); }
-  else if (t.id === "joinOrder") joinOrderState();
+  else if (t.id === "joinOrder") { joinState.order = t.value; joinOrderState(); }
+  else if (t.id === "joinDirection") joinState.direction = t.value;
   else if (t.dataset.joinFigure !== undefined) {
     joinState.figures[Number(t.dataset.joinFigure)][t.dataset.side] = t.value;
     joinDrawFigures();
     $(t.id)?.focus();
-  } else if (t.dataset.joinShow) joinDrawChips();
+  } else if (t.dataset.joinShow) { joinState.shown.set(`${t.dataset.joinShow}:${t.value}`, t.checked); joinDrawChips(); }
 });
+
+document.addEventListener("input", e => { if (joinState && e.target?.id === "joinFilter") joinState.filter = e.target.value; });

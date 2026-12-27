@@ -92,11 +92,18 @@
       // though the value is glued to it (ux review 17: counting it bare left every plural English).
       var bare = !/[A-Za-z]{2}/.test(key.replace(/\{\d+\}/g, ""));
       var parts = key.split(/(\{\d+\})/);
+      var counted = false;
       var source = "^" + parts.map(function (part, i) {
         var m = /^\{(\d+)\}$/.exec(part);
         // Empty is a value too: English's plural {1} is "" for one ("1 item").
         if (m) {
           order.push(Number(m[1]));
+          // A value the translation does not use is English's plural ending ("service{1}"), and an ending is not several
+          // words: "A service or layer named 'x' already exists." read "A servis" and lost the rest (ux review 2026-12-27).
+          if (i > 0 && /[A-Za-z]$/.test(parts[i - 1]) && !new RegExp("\\{" + m[1] + "[#}]").test(value)) {
+            counted = true;
+            return "([A-Za-z]{0,3})";
+          }
           var glued = bare && i > 0 && /[A-Za-z]$/.test(parts[i - 1]);
           return glued ? "((?![A-Za-z\\u00C0-\\u024F\\u0370-\\u06FF\\u0900-\\u097F])[\\s\\S]*?)" : "([\\s\\S]*?)";
         }
@@ -107,7 +114,7 @@
       // How much of the key is its own words: when two keys fit a text, the one that says more of it is the one
       // meant — "{0} layer{1} from {2}.{3}" over "{0} from {1}." (ux review 2026-12-13).
       var weight = key.replace(/\{\d+\}/g, "").length;
-      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight });
+      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight, counted: counted });
       count++;
     }
     return { exact: exact, byWord: byWord, patterns: count };
@@ -214,6 +221,8 @@
       for (var j = 0; j < list.length; j++) {
         if (best && list[j].weight <= best.weight) continue;
         var m = list[j].re.exec(core);
+        // What a plural counts is a number, or a word or two for one ("no", "all of"): not the start of another sentence.
+        if (m && list[j].counted && !/\d/.test(m.slice(1).join(" ")) && m.slice(1).some(function (v) { return / \S+ /.test(v); })) continue;
         if (m) { best = list[j]; found = m; }
       }
     }

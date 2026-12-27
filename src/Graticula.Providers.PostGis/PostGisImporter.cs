@@ -1619,6 +1619,32 @@ public sealed partial class PostGisImporter
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Whether anything in a join meets, or null when that takes longer than its answer is worth. A join on the wrong fields
+    /// makes a view whose joined fields are all empty, and nothing else about it is odd (ux review 2026-12-27).
+    /// </summary>
+    /// <param name="table">The view's source table.</param>
+    /// <param name="join">The join.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Whether any row matched.</returns>
+    public async Task<bool?> JoinMatchesAsync(string table, PostGisJoin join, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(join);
+        await using NpgsqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await ExecuteAsync(connection, transaction, "set local statement_timeout = '3s'", cancellationToken).ConfigureAwait(false);
+            await using NpgsqlCommand command = new(join.MatchesSql(Qualified(table), Qualified(join.Table)), connection, transaction);
+            return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+        catch (PostgresException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Drops a view layer's PostgreSQL views, and never a table — ADR-113.</summary>
     /// <param name="viewTable">The view's name in the hosted schema.</param>
     /// <param name="cancellationToken">Cancellation.</param>

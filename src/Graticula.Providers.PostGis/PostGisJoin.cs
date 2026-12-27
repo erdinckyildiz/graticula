@@ -107,6 +107,14 @@ public sealed record PostGisJoin(
             + $"{(Inner ? "join" : "left join")} lateral (select {columns} from {joinTable} j where {on} order by {order} limit 1) m on true";
     }
 
+    /// <summary>Whether any row of one table meets one of the other.</summary>
+    /// <param name="targetTable">The view's own table, quoted.</param>
+    /// <param name="joinTable">The joined one, quoted.</param>
+    /// <returns>The question.</returns>
+    public string MatchesSql(string targetTable, string joinTable) =>
+        $"select exists (select 1 from {targetTable} t join {joinTable} j on "
+        + string.Join(" and ", On.Select(p => $"j.{LayerDefinition.Quote(p.Join)} = t.{LayerDefinition.Quote(p.Target)}")) + ")";
+
     private static string Paired(string target, string join)
     {
         string a = $"t.{target}::bigint", b = $"coalesce(j.{join}, 0)::bigint";

@@ -122,6 +122,7 @@ internal static partial class AdminEndpoints
             source = name,
             layers = new[] { made.LayerIndex },
             join = made.Said,
+            matched = made.Matched,
             url = $"/rest/services/{(at is null ? "" : at + "/")}{viewName}/FeatureServer",
         }, statusCode: StatusCodes.Status201Created).ExecuteAsync(context).ConfigureAwait(false);
     }
@@ -130,7 +131,7 @@ internal static partial class AdminEndpoints
     /// Checks a join and makes its view, in a service that does not exist or holds nothing. Writes the refusal and answers
     /// null when it cannot.
     /// </summary>
-    internal static async Task<(int LayerIndex, string LayerName, object Said)?> PlaceJoinAsync(
+    internal static async Task<(int LayerIndex, string LayerName, object Said, bool? Matched)?> PlaceJoinAsync(
         HttpContext context,
         string name,
         string? at,
@@ -267,7 +268,8 @@ internal static partial class AdminEndpoints
             }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
-        return (target.LayerIndex, viewName, JoinSaid(join, other));
+        return (target.LayerIndex, viewName, JoinSaid(join, other),
+            await importer.JoinMatchesAsync(target.Definition.TableName, Relation(join, target, joined), cancellation).ConfigureAwait(false));
     }
 
     /// <summary>A hosted layer or table of a service that a join can read, or null when refused.</summary>

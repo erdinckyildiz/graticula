@@ -4758,8 +4758,16 @@ ul.plain { list-style: none; margin: 4px 0 0; padding: 0; }
 #createView input[type=text], #createView select, #analyzeDialog input[type=text], #analyzeDialog select { width: 100%; font: inherit; }
 #createView fieldset + fieldset, #analyzeDialog fieldset + fieldset { margin-top: 14px; }
 #createView .fieldchips .linkbtn { margin-inline-end: 6px; }
+/* One width whatever the dialog says, and what it says on a line of its own (ux review 2026-12-27). */
+#createView { width: min(674px, calc(100vw - 32px)); }
+#createView .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+#createView .dialogfoot .fill { flex: 1 1 100%; }
+#createView .dialogfoot .fill:not(:empty) { margin-bottom: var(--gap-2); }
+#createView [aria-disabled="true"] { opacity: .6; cursor: progress; }
 
 /* ADR-368: the join dialog's rows of two selects, which stack where there is no room for two. */
+#svcViewOf .joinway { font-weight: 400; }
+#svcViewOf .joinon code { white-space: nowrap; }
 #createView .joinpair { display: flex; align-items: flex-end; gap: 8px; margin-bottom: var(--gap-2); }
 #createView .joinpair > .stacked { flex: 1 1 0; min-width: 0; margin: 0; }
 #createView .joineq { padding-bottom: 8px; }
@@ -4775,6 +4783,8 @@ ul.plain { list-style: none; margin: 4px 0 0; padding: 0; }
   #createView .joinpair { flex-direction: column; align-items: stretch; }
   #createView .joineq { display: none; }
   #createView .joinpair > button { align-self: flex-start; }
+  #createView .joinpair + .joinpair { margin-top: var(--gap-4); padding-top: var(--gap-4); border-top: 1px solid var(--rule); }
+  #svcViewOf .joinon code { white-space: normal; }
 }
 /* ADR-222: the analysis dialog takes Create view's form rules, and keeps one width whichever tool is chosen (design review). */
 #analyzeDialog { width: min(640px, calc(100vw - 32px)); }

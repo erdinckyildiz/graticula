@@ -45,7 +45,7 @@ internal static partial class ArcGisAdminEndpoints
         }
 
         IServiceProvider services = context.RequestServices;
-        (int LayerIndex, string LayerName, object Said)? placed = null;
+        (int LayerIndex, string LayerName, object Said, bool? Matched)? placed = null;
 
         (int status, string? message) = await PortalEndpoints.InnerStatusAsync(context, async () =>
             placed = await AdminEndpoints.PlaceJoinAsync(

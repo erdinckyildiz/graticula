@@ -40480,7 +40480,7 @@ async function drawViewLinks(item) {
     if (of && said.source) {
       const one = (said.layers || []).length === 1;
       const filters = (said.layers || []).map(l => `<li>${one ? "Filter:" : `${h(l.name)}:`}
-          ${l.definition ? `<code>${h(l.definition)}</code>` : "Every row (no filter)"}
+          ${l.definition ? `<code>${h(l.definition)}</code>` : `<span>${"Every row (no filter)"}</span>`}
           ${item.manages !== false ? `<button type="button" class="linkbtn" data-view-filter="${l.id}"
             data-view-filter-name="${h(l.name)}" data-view-filter-text="${h(l.definition || "")}">Change filter…</button>`
             : ""}</li>`).join("");
@@ -40708,15 +40708,80 @@ function openCreateView() {
   $("createViewFoot").innerHTML = `<p class="hint fill" id="createViewSays" role="status" aria-live="polite"></p>
     <button type="button" class="ghost" id="createViewCancel">Cancel</button>
     <button type="button" class="primary" id="createViewGo">Create view</button>`;
-  $("createView").showModal();
+  showCreateView();
   $("cvName").focus();
   $("cvName").select();
   hosted.forEach(one => offerFields(one.id, `[data-cv-filter="${one.id}"]`, `[data-cv-fields="${one.id}"]`));
 }
 
-/** The filter's rule of thumb, said the same way in both dialogs. */
-const VIEW_FILTER_HINT = `Only matching rows are in the view. Example: <code>status = 'open'</code>. Put text in single
-  quotes. Choose a field below to put its name in.`;
+/** The filter's rule of thumb, said the same way in every dialog. One text to an element, so each is translated whole. */
+const VIEW_FILTER_HINT = `<span>${"Only matching rows are in the view."}</span> <span>${"Example:"}</span>
+  <code translate="no">status = 'open'</code> <span>${"Put text in single quotes."}</span>
+  <span>${"Choose a field name to put it in the filter."}</span>`;
+
+/** What the server says of a name or a filter it will not take, and which box each is about. */
+const VIEW_REFUSALS = [
+  ["name", "A service or layer named '{0}' already exists."],
+  ["name", "Choose another name."],
+  ["filter", "The filter could not be read."],
+  ["filter", "The filter for layer {0} could not be read."],
+  ["filter", "'{0}' is not a field of this layer."],
+  ["filter", "The where clause may only mention fields the layer document lists."],
+  ["filter", "'{0}' is not a function this server evaluates in a where clause."],
+  ["filter", "Expected {0} at position {1}, and found \"{2}\"."],
+  ["filter", "A string literal is not closed."],
+  ["filter", "A quoted column name is not closed."],
+  ["filter", "'like' compares text, so its right-hand side must be a quoted string."],
+  ["filter", "'{0}' does not hold a date, so it cannot be compared with a date."],
+  ["filter", "end of the clause"],
+  ["filter", "the end of the clause"],
+];
+
+/** Where focus goes when the dialog closes: the button that opened it, or the menu it was in. */
+let createViewReturn = null;
+
+/** Opens the dialog, remembering what opened it. */
+function showCreateView() {
+  const from = document.activeElement;
+  createViewReturn = from?.closest?.("details")?.querySelector("summary") || from;
+  $("createView").showModal();
+}
+
+/**
+ * <b>One place for what the view dialogs say</b>: a sentence of progress, or a refusal in the refusal's colour with the
+ * box it is about marked and focused (ux review 2026-12-27). A sentence to an element, so each is translated whole.
+ */
+function createViewSay(message, bad = false, field = null) {
+  const says = $("createViewSays");
+  document.querySelectorAll("#createViewBody [aria-invalid]").forEach(one => {
+    one.removeAttribute("aria-invalid");
+    const rest = (one.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== "createViewSays");
+    if (rest.length) one.setAttribute("aria-describedby", rest.join(" ")); else one.removeAttribute("aria-describedby");
+  });
+  if (!says) return;
+  says.classList.toggle("bad-inline", bad);
+  says.classList.toggle("hint", !bad);
+  says.innerHTML = String(message || "").split(/(?<=[.!?])\s+(?=['"A-Z])/).filter(Boolean).map(one => `<span>${h(one)}</span>`).join(" ");
+  if (!bad || !field) return;
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), "createViewSays"].filter(Boolean).join(" "));
+  field.focus();
+}
+
+/** Which box a refusal is about: "name", "filter", or null when it is neither. */
+function viewRefusalOf(message) {
+  const said = String(message || "");
+  const found = VIEW_REFUSALS.find(([, text]) => /[.!]$/.test(text)
+    && new RegExp(text.split(/\{\d+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")).test(said));
+  return found ? found[0] : null;
+}
+
+/** Whether the dialog's button is at work; it stays focusable, so the focus is not lost while it is (ux review 2026-12-27). */
+function createViewBusy(button, busy) {
+  if (busy === undefined) return button.getAttribute("aria-disabled") === "true";
+  if (busy) button.setAttribute("aria-disabled", "true"); else button.removeAttribute("aria-disabled");
+  return busy;
+}
 
 /**
  * <b>The field names, as buttons that put the name where the cursor is</b> — Portal offers an expression builder;
@@ -40729,7 +40794,7 @@ async function offerFields(layerId, inputSelector, chipsSelector) {
     const doc = await api(`/rest/services/${serviceOpen.qualified.split("/").map(encodeURIComponent).join("/")}`
       + `/FeatureServer/${encodeURIComponent(String(layerId))}?f=json`);
     const names = (doc.fields || []).filter(f => !/OID|GlobalID|Geometry/.test(f.type || "")).map(f => f.name);
-    chips.innerHTML = names.length ? `Fields: ${names.map(n => `<button type="button" class="linkbtn"
+    chips.innerHTML = names.length ? `<span>${"Fields:"}</span> ${names.map(n => `<button type="button" class="linkbtn"
       data-insert-field="${h(n)}" data-into="${h(inputSelector)}">${h(n)}</button>`).join(" ")}` : "";
   } catch {
     chips.innerHTML = "";
@@ -40738,18 +40803,16 @@ async function offerFields(layerId, inputSelector, chipsSelector) {
 
 async function createView() {
   const item = serviceItem;
-  const says = $("createViewSays");
   const name = ($("cvName")?.value || "").trim();
 
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(name)) {
-    says.textContent = "Use letters, digits, _ and -, starting with a letter or digit.";
-    $("cvName").focus();
+    createViewSay("Use letters, digits, _ and -, starting with a letter or digit.", true, $("cvName"));
     return;
   }
 
   const boxes = [...document.querySelectorAll("#createViewBody [data-cv-layer]")];
   const layers = boxes.length ? boxes.filter(b => b.checked).map(b => Number(b.dataset.cvLayer)) : null;
-  if (layers && layers.length === 0) { says.textContent = "Choose at least one layer."; return; }
+  if (layers && layers.length === 0) { createViewSay("Choose at least one layer.", true, boxes[0]); return; }
 
   const definitions = {};
   document.querySelectorAll("#createViewBody [data-cv-filter]").forEach(input => {
@@ -40759,8 +40822,9 @@ async function createView() {
 
   const allows = document.querySelector("#createViewBody input[name=cvAllows]:checked")?.value || "read";
   const go = $("createViewGo");
-  go.disabled = true;
-  says.textContent = "Creating the view…";
+  if (createViewBusy(go)) return;
+  createViewBusy(go, true);
+  createViewSay("Creating the view…");
 
   try {
     const made = await api(`/admin/services/${encodeURIComponent(item.bare)}/views`
@@ -40773,8 +40837,10 @@ async function createView() {
     $("createView").close();
     navigateTo(servicePage(made?.name || name, made?.folder ?? item.folder));
   } catch (e) {
-    says.textContent = e.message || String(e);
-    go.disabled = false;
+    createViewBusy(go, false);
+    const about = viewRefusalOf(e.message), filters = [...document.querySelectorAll("#createViewBody [data-cv-filter]")];
+    createViewSay(e.message || String(e), true, about === "name" ? $("cvName")
+      : about === "filter" ? filters.find(one => one.value.trim()) || filters[0] : null);
   }
 }
 
@@ -40790,15 +40856,14 @@ function openViewFilter(layerId, text, name) {
   $("createViewFoot").innerHTML = `<p class="hint fill" id="createViewSays" role="status" aria-live="polite"></p>
     <button type="button" class="ghost" id="createViewCancel">Cancel</button>
     <button type="button" class="primary" id="viewFilterGo" data-layer="${h(String(layerId))}">Save filter</button>`;
-  $("createView").showModal();
+  showCreateView();
   $("cvFilterOne").focus();
   offerFields(layerId, "#cvFilterOne", "#cvFilterOneFields");
 }
 
 async function saveViewFilter(layerId) {
   const item = serviceItem;
-  const says = $("createViewSays");
-  says.textContent = "Saving…";
+  createViewSay("Saving…");
   try {
     await api(`/admin/services/${encodeURIComponent(item.bare)}/views/${encodeURIComponent(layerId)}/definition`
       + `?folder=${encodeURIComponent(item.folder || "")}`, {
@@ -40814,7 +40879,7 @@ async function saveViewFilter(layerId) {
       again.insertAdjacentHTML("afterend", ` <span role="status" class="hint">Filter saved.</span>`);
     }
   } catch (e) {
-    says.textContent = e.message || String(e);
+    createViewSay(e.message || String(e), true, $("cvFilterOne"));
   }
 }
 
@@ -40842,6 +40907,18 @@ document.addEventListener("click", e => {
   }
   if (t.id === "viewFilterGo") { saveViewFilter(t.dataset.layer); return; }
   if (t.id === "createViewClose" || t.id === "createViewCancel") $("createView").close();
+});
+
+$("createView").addEventListener("close", () => {
+  const back = createViewReturn;
+  createViewReturn = null;
+  if (back?.isConnected) back.focus();
+});
+
+/* A refusal stays until its box is changed: cleared as it is typed in, never as it is left, which moved the button away
+   from under the press that left it (ux review 2026-12-27). */
+document.addEventListener("input", e => {
+  if (e.target instanceof Element && e.target.closest("#createViewBody") && $("createViewSays")?.classList.contains("bad-inline")) createViewSay("");
 });
 
 document.addEventListener("change", e => {
