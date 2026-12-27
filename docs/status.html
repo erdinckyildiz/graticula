@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>991baeb7</code> · 2026-12-27 13:58</p>
+<p class="stamp">Generated from commit <code>b838b5f9</code> · 2026-12-27 14:12</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">338</div><div class="kpi-l">ADRs</div><div class="kpi-n">100 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">882/951</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">57 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">883/951</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">56 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">98 items</span></div><p><b>57 ADR conditions</b> outstanding across 39 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">97 items</span></div><p><b>56 ADR conditions</b> outstanding across 38 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -165,7 +165,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-342 · A remote MCP connector signs a mem</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-343 · CI runs what a change needs, measu</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-346 · An assistant inside Studio</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-348 · The assistant in every place: conn</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-353 · Studio has apps: an app launcher, </div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-354 · The dashboard designer takes ArcGI</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-355 · A dashboard is drawn in its author</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
@@ -507,7 +506,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">345</td><td>MCP makes forms, web maps and dashboards</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each tool is the REST call Studio&#x27;s own screen makes, as the caller · MEDIUM…</td><td class="num">2/2</td></tr>
 <tr><td class="id">346</td><td>An assistant inside Studio</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the assistant can do nothing its user cannot, because it calls the same tools…</td><td class="num">2/3</td></tr>
 <tr><td class="id">347</td><td>MCP changes existing items</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each tool is the REST call Studio&#x27;s own screen makes, as the caller · MEDIUM…</td><td class="num">4/4</td></tr>
-<tr><td class="id">348</td><td>The assistant in every place: connections per place, the screen, helpers, undo, the map</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the server keeps the key and the address checks hold · MEDIUM for the defaults…</td><td class="num">6/7</td></tr>
+<tr><td class="id">348</td><td>The assistant in every place: connections per place, the screen, helpers, undo, the map</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the server keeps the key and the address checks hold · MEDIUM for the defaults…</td><td class="num">7/7</td></tr>
 <tr><td class="id">349</td><td>The interface in the reader&#x27;s language: Turkish, German, Spanish, Hindi and Arabic</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/4</td></tr>
 <tr><td class="id">350</td><td>An organization&#x27;s theme, and a denser console</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">1/3</td></tr>
 <tr><td class="id">351</td><td>An organization&#x27;s default language and number format</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
@@ -757,6 +756,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>b838b5f9</code><time>2026-12-27</time><span>A connector that signs in makes and changes forms, and never shares or deletes (ADR-342 §5.5, ADR-345 condition 2)</span></li>
 <li><code>991baeb7</code><time>2026-12-27</time><span>Every list an MCP tool takes says what it holds, so a client stops sending objects as text (ADR-345 condition 2)</span></li>
 <li><code>0b12ec90</code><time>2026-12-27</time><span>graticula-mcp relays a client that speaks MCP 2026-07-28, and two real clients made a form (ADR-345)</span></li>
 <li><code>f4ec6719</code><time>2026-12-27</time><span>Studio shows the layer a form writes to before publishing, not a new one it will not make (ADR-287 §5.17)</span></li>
@@ -770,7 +770,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>1ec3984a</code><time>2026-12-26</time><span>Statistics give way to a count or ids, as ArcGIS Server&#x27;s do: ArcGIS Dashboards&#x27; count of a chart&#x27;s groups is answered</span></li>
 <li><code>8b29adae</code><time>2026-12-26</time><span>The assistant&#x27;s real-model run of 2026-12-26 discharges nine conditions (ADR-346, 347, 348, 358)</span></li>
 <li><code>66b2ff40</code><time>2026-12-26</time><span>A test holds the designer&#x27;s widget template and the MCP copy to the same keys (ADR-358 condition 2)</span></li>
-<li><code>8c5cabf2</code><time>2026-12-26</time><span>MCP item writes stop addressing a member named &quot;graticula&quot; (ADR-347 condition 1)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

@@ -51,6 +51,6 @@ test("the details helper's answer fills only what it has, tags joined and withou
 });
 
 test("the status line counts the questions added and says when the answer was cut off", () => {
-  assert.equal(H.asstHelpDoneWords("form", { json: [{}] }), "1 question added. Check them before you save.");
+  assert.equal(H.asstHelpDoneWords("form", { json: [{}] }), "1 question added. Check it before you save.");
   assert.equal(H.asstHelpDoneWords("arcade", { truncated: true }), "Written. Check it before you save. It was cut off at its length limit.");
 });

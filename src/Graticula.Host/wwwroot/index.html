@@ -1451,7 +1451,13 @@
       <p class="hint" id="asstSetHint">Members describe what they need and the assistant does it with their own rights,
         using the same tools as AI clients (MCP). Small helpers beside forms, Arcade expressions, filters and item details
         write a first draft to check. Add your organization's own connections, then choose which one each place uses.</p>
-      <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
+      <p class="hint mcpset-now" id="asstSetNow"><strong>Now:</strong> <span id="asstSetState"></span></p>
+      <p class="hint asstset-kept" id="asstSetKeptSays" role="status" aria-live="polite"></p>
+      <button type="button" id="asstSetDiscardTop" hidden>Discard changes</button>
+      <div id="asstSetUnread" role="status" hidden>
+        <p class="hint bad-inline">These settings could not be read.</p>
+        <button type="button" id="asstSetRetry">Try again</button>
+      </div>
       <form id="asstSetForm" class="asstsetform" novalidate>
         <h5 class="asstset-head" id="asstSetConnHead">Connections</h5>
         <ul class="asstset-conns" id="asstSetConns" aria-labelledby="asstSetConnHead"></ul>
@@ -1470,7 +1476,7 @@
           <select id="asstSetProvider">
             <option value="anthropic">Anthropic (Claude)</option>
             <option value="openai">OpenAI</option>
-            <option value="compatible">OpenAI-compatible server (Azure OpenAI, Ollama, vLLM)</option>
+            <option value="compatible">OpenAI-compatible server</option>
           </select>
           <div id="asstSetEndpointRow" hidden>
             <label class="mcpset-label" for="asstSetEndpoint">Address</label>
@@ -1479,7 +1485,7 @@
               aria-describedby="asstSetEndpointError asstSetEndpointHint">
             <p class="hint bad-inline asstset-error" id="asstSetEndpointError" hidden></p>
             <p class="hint" id="asstSetEndpointHint">The server's address up to and including its version, such as
-              http://localhost:11434/v1 for Ollama. An address inside your network works only if the server's
+              http://localhost:11434/v1 for Ollama. Azure OpenAI and vLLM work this way too. An address inside your network works only if the server's
               administrator has allowed it.</p>
           </div>
           <div class="asstset-getkey" id="asstSetGetKey" hidden>
@@ -1528,6 +1534,7 @@
         <p class="hint bad-inline asstset-error" id="asstSetBudgetError" hidden></p>
 
         <button type="submit" class="primary" id="asstSetSave">Save</button>
+        <button type="button" id="asstSetDiscard" hidden>Discard changes</button>
         <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
       </form>
 
@@ -1548,7 +1555,7 @@
         <div class="tablewrap asstset-scroll" id="asstSetUsagePlacesWrap" role="region" tabindex="0" aria-label="Usage by place" hidden>
           <table class="rowblocks">
             <caption class="sr-only">Tokens used by place this month, most first</caption>
-            <thead><tr><th scope="col">Place</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <thead><tr><th scope="col">Where it was used</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
             <tbody id="asstSetUsagePlaces"></tbody>
           </table>
         </div>
@@ -1559,6 +1566,8 @@
             <tbody id="asstSetUsageModels"></tbody>
           </table>
         </div>
+      </section>
+    </div>
     
     <div class="panel pad settingcard" id="mcpSetCard" hidden>
       <h4>AI clients (MCP)</h4>
@@ -1619,8 +1628,6 @@
         rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
       <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
       <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
-    </div>
-  </section>
     </div>
   </section>
 

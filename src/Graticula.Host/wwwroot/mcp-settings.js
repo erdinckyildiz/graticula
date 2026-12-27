@@ -42,15 +42,18 @@
     };
   }
 
+  /** A sentence in the reader's language (ADR-349), or as it is without i18n.js. */
+  const mcpSetT = key => (typeof GraticulaI18n !== "undefined" && GraticulaI18n.t ? GraticulaI18n.t(key) : key);
+
   /** Where the sign-in words are said, for the state line: nothing when it is off. */
   function mcpSetSignInWords(answer) {
     if (!answer || !answer.enabled || !answer.signIn) return "";
-    const how = [];
-    if (answer.registerDynamic) how.push("connectors may register themselves");
-    if (answer.registerMetadata) how.push("connectors may identify themselves by a web address");
-    return how.length
-      ? ` Remote connectors can sign in; ${how.join(" and ")}.`
-      : " Remote connectors can sign in as apps registered here.";
+    // Each a whole sentence of its own (ux review 2026-12-27: the joined one was half English).
+    return " " + (answer.registerDynamic && answer.registerMetadata
+      ? mcpSetT("Remote connectors can sign in; connectors may register themselves and connectors may identify themselves by a web address.")
+      : answer.registerDynamic ? mcpSetT("Remote connectors can sign in; connectors may register themselves.")
+      : answer.registerMetadata ? mcpSetT("Remote connectors can sign in; connectors may identify themselves by a web address.")
+      : mcpSetT("Remote connectors can sign in as apps registered here."));
   }
 
   /** How a row of the registered-apps list says where an app came from (kind: registered, dynamic or metadata). */
@@ -64,18 +67,17 @@
 
   /** What the page says the state is, from the answer GET or PUT gave. */
   function mcpSetStateWords(answer) {
-    if (!answer || !answer.enabled) return "Off. AI clients are refused at the endpoint.";
-    // Each list written out whole rather than joined with "and": a joined list is English grammar no catalog holds,
-    // and a whole one is a phrase the page's translation finds (ADR-349 §5).
-    const list = answer.edit && answer.admin ? "read, edit and administration"
-      : answer.edit ? "read and edit"
-      : answer.admin ? "read and administration"
-      : "read only";
-    return `On, offering ${list} tools.${mcpSetSignInWords(answer)}`;
+    if (!answer || !answer.enabled) return mcpSetT("Off. AI clients are refused at the endpoint.");
+    // Each a whole sentence rather than a list joined in: a joined list is English grammar no catalog holds (ADR-349 §5).
+    const offers = answer.edit && answer.admin ? mcpSetT("On, offering read, edit and administration tools.")
+      : answer.edit ? mcpSetT("On, offering read and edit tools.")
+      : answer.admin ? mcpSetT("On, offering read and administration tools.")
+      : mcpSetT("On, offering read only tools.");
+    return offers + mcpSetSignInWords(answer);
   }
 
   /** The sentence said after a change was saved. */
-  const mcpSetSaved = answer => `Saved. ${mcpSetStateWords(answer)}`;
+  const mcpSetSaved = answer => `${mcpSetT("Saved.")} ${mcpSetStateWords(answer)}`;
 
   /** How many tools of each tier the server lists in its answer, for the hint beside each box. */
   function mcpSetCounts(tools) {

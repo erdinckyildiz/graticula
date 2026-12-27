@@ -283,7 +283,7 @@ test("usage is said with its percentage, its calls and the member limit; the bar
   const month = { month: "2026-12", current: true, monthlyTokens: 1000, memberMonthlyTokens: 300, organization: { tokens: 250, calls: 4 } };
   const some = S.asstSetUsageSummary(month);
   assert.equal(some.percent, 25);
-  assert.match(some.text, /250 of 1,000 tokens \(25%\) this month, in 4 calls/);
+  assert.match(some.text, /250 of 1,000 tokens \(25%\) this month\. Calls: 4\./);
   assert.match(some.text, /Each member may use 300 tokens a month/);
   assert.match(S.asstSetUsageSummary({ ...month, organization: { tokens: 1000, calls: 9 } }).text, /The limit is reached\./);
   const free = S.asstSetUsageSummary({ ...month, monthlyTokens: null, memberMonthlyTokens: null });
@@ -424,7 +424,7 @@ test("a budget field is read back under it, so ten million is not taken for one 
   assert.equal(S.asstSetBudgetSays("10000000"), "10,000,000 tokens (10 million).");
   assert.equal(S.asstSetBudgetSays("2 000 000"), "2,000,000 tokens (2 million).");
   assert.equal(S.asstSetBudgetSays("1500"), "1,500 tokens (1.5 thousand).");
-  assert.equal(S.asstSetBudgetSays("5"), "5 tokens.");
+  assert.equal(S.asstSetBudgetSays("5"), "5 tokens a month.");
   assert.equal(S.asstSetBudgetSays(""), "No limit.");
   assert.equal(S.asstSetBudgetSays("5$"), "");
 });

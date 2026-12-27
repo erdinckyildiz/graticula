@@ -131,7 +131,9 @@
       if (ch >= "0" && ch <= "9" || ch === "-") kept += ch;
       else if (ch === decimalMark) kept += ".";
     }
-    return Number(kept);
+    // No digit is no number, not zero: "read and edit" chose Arabic's zero form, and the MCP card said it offered no
+    // tools (ux review 2026-12-27).
+    return /\d/.test(kept) ? Number(kept) : NaN;
   }
 
   function words() {

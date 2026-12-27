@@ -39749,7 +39749,7 @@ async function drawFormInbox(f, had) {
       after: $("formInboxFilterHint"),
       // A filter without ${username} gives everyone the same records: said, since that is a different Inbox (ux review 2026-12-12).
       check: (before, after) => /\$\{username\}/.test(before) && !/\$\{username\}/.test(after)
-        ? "This filter no longer uses ${username}, so everyone with the Inbox gets the same records." : null,
+        ? asstHelpT("This filter no longer uses {0}, so everyone with the Inbox gets the same records.", "${username}") : null,
       context: () => ({
         layers: (f.read.publication?.layers || []).slice(0, 10).map(l => ({ name: l.name || l.table || null, fields: Object.keys(l.columns || {}).slice(0, 120) })),
         note: "This is a Survey123 Inbox filter. ${username} stands for the signed-in person and may be used as a value, "

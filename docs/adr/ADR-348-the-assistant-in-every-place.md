@@ -354,7 +354,7 @@ None recorded.
    `empty`, and the status line says the model sent back an empty answer and to ask again or choose another model. The
    helpers already said *the model wrote nothing*; only the chat turn carried the fault, and Map Viewer shares its code.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
-   or answered. **PARTLY DISCHARGED 2026-12-12** (the screen reader 2026-12-26; the re-review of two screens remains). Four reviews ran in Chrome against the local fixture and a scripted
+   or answered. **DISCHARGED 2026-12-27** (four reviews 2026-12-12, the screen reader 2026-12-26, the re-review 2026-12-27). Four reviews ran in Chrome against the local fixture and a scripted
    stand-in model: Studio's panel, the settings card, the field helpers and Map Viewer's panel. Each returned *rework*,
    with no blocker; 28 major findings in all. They were fixed and the fixes seen again in Chrome, among them: notes
    drawn as the panel's, not the person's words; a suggestion that fills the box instead of sending; the approval card
@@ -372,7 +372,7 @@ None recorded.
    under the pinned bar at 390 px; the steps said "below" but sat under the field; Keep looked idle while it
    tried; and the log showed a REST path. All were fixed and measured again. **Answered rather than fixed:** a
    phone shows *Save to keep it* far above Save, and the suggestions give way to the note once a file is attached.
-   **Still open:** a screen reader (each review checked the live regions' text, not speech), and a re-review of the
+   Still open then: a screen reader (each review checked the live regions' text, not speech), and a re-review of the
    fixed screens.
    A sixth review, 2026-12-13, covered the panel after the owner found it unpolished and chose a chat panel's shape:
    the name and the model in the header, the tools in the message box, one switch for asking before changes. Its
@@ -401,8 +401,22 @@ None recorded.
    It now describes the box until the box is first left, and stays under *What is sent, and where?* **Answered rather
    than fixed:** Approve and Decline are read as toggle buttons, because a card of several changes is decided one by one
    before it is sent; Tab past the card leaves the panel for the page, which is the panel's place in the page's order, as
-   the sixth review answered for Map Viewer. **What remains of this condition** is the re-review of the settings card
-   and the helpers after their 2026-12-12 fixes; the panel's was the sixth review.
+   the sixth review answered for Map Viewer. What remained was the re-review
+   of the settings card and the helpers after their 2026-12-12 fixes; the panel's was the sixth review.
+   **The re-review, 2026-12-27**, ran in Chrome against a local fixture and the scripted model, in English, Turkish, German
+   and Arabic at 1440 to 320 px. Its verdict was *rework*: one critical finding, seven major, ten minor. The critical one
+   was a sentence with a clause joined into it: in Arabic the card said that what members write is sent *to no
+   organizations*. The page's translation read a value without a digit as zero and chose the plural for none; that is
+   fixed in `i18n.js`, so every sentence that did the same is, the MCP card's *offers no tools* among them. The joined
+   sentences of the card, the helpers, the form designer and the Inbox are whole ones now, in all five languages. The
+   other majors: the MCP card sat inside the usage section and vanished with it, and a failed read of the settings said
+   nothing; *List models* answered beside Save, off the screen; removing the connection being edited dropped the focus;
+   a helper opened and answered below the fold; a suggested field looked focused. A second, short round closed all but
+   *List models*' reply at the fold, and found four minors; all were fixed, and measured in view at 1440 and 390 in the
+   four languages by the author, not by a third round. Added on the way: *Discard changes*, unsaved settings kept when the
+   screen is left and come back to, and a question before the tab is closed on them. **Answered rather than fixed:** at
+   720 by 450 (200% zoom) Map Viewer's phone sheet leaves the pop-up editor 62 px to scroll in, which is the sheet's
+   layout and not the helper's. Not checked: dark theme on the new controls, and a screen reader on the new sentences.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
    scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
    removing it, and the filter and pop-up Arcade helpers writing their fields; *Show on the map* through its button in

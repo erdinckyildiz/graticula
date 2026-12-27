@@ -1124,9 +1124,15 @@ function fdAddFromHelper(answer) {
   const n = rows.length;
   // Named, and where: on a phone the questions are added out of view (ux review 2026-12-12).
   const names = questions.map(q => q.label || q.name).slice(0, 3);
-  const named = names.join(", ").replace(/, ([^,]*)$/, " and $1") + (n > names.length ? ` and ${n - names.length} more` : "");
-  return `Added ${named}${chosen ? " after the question you chose" : " at the end of the form"}`
-    + `${skipped ? `; ${skipped} skipped that the designer cannot add` : ""}. Check them before you save; Undo here takes them out.`;
+  const named = n > names.length ? fdT("{0} and {1} more", names.join(", "), n - names.length)
+    : new Intl.ListFormat(document.documentElement.lang || undefined, { type: "conjunction" }).format(names);
+  // Each a whole sentence in the reader's language (ux review 2026-12-27: the joined one was half English).
+  return [
+    chosen ? fdT("Added after the question you chose: {0}.", named) : fdT("Added at the end of the form: {0}.", named),
+    skipped === 1 ? fdT("1 question was left out, because the designer cannot add it.")
+      : skipped ? fdT("{0} questions were left out, because the designer cannot add them.", skipped) : "",
+    fdT("Check them before you save; Undo takes them out."),
+  ].filter(Boolean).join(" ");
 }
 
 /** The helper's button, at the top of Add; a redraw makes a new panel, so it is attached again each time. */
