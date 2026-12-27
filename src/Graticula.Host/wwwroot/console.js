@@ -9326,6 +9326,9 @@ async function drawServiceDetails(qualified, knownKind) {
       // ADR-113: a view names its source, and a source its views — filled in below.
       ...(item.isView ? [["View of", `<span id="svcViewOf" class="val">…</span>`]] : []),
       ...(item.hasViews ? [["Views", `<span id="svcViews" class="val">…</span>`]] : []),
+      // ADR-369: whoever may edit the service may have a version of it, so the way in is here and not only in Settings.
+      ...(serviceDoc?.hasBranchVersionedData && signedInAs
+        ? [["Versions", `<button type="button" class="linkbtn" data-bvs-open>Open versions</button>`]] : []),
       // ADR-135: what it has been asked, so its owner sees whether anybody uses it.
       // ADR-260: the name stays the service's address, and is said where the title has replaced it in the head.
       ...(item.title && item.title !== bareOf(item) ? [["Service name", `<code>${h(bareOf(item))}</code>`]] : []),
@@ -11542,7 +11545,7 @@ async function drawFeatureFacts(name, folder) {
         + "Field Maps. Export data decides whether people other than you may take the layer away as a file here; "
         + "you and administrators always may."
       : "Only the item's owner or an administrator changes this."}</p>
-    ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div>` : ""}
+    ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div><div id="bvsBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
       serviceTables.length && serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group"))
@@ -11588,6 +11591,8 @@ async function drawFeatureFacts(name, folder) {
 
   // D-470: the change tracking switch, drawn by change-tracking-studio.js into the box the markup left for it.
   if ($("ctkBox") && typeof window.ctkDraw === "function") window.ctkDraw($("ctkBox"), { name, folder });
+  // ADR-369: the versions switch, on the same services, drawn by versions-studio.js.
+  if ($("bvsBox") && typeof window.bvsDraw === "function") window.bvsDraw($("bvsBox"), { name, folder });
 
   fillLayerStewardship();
 }

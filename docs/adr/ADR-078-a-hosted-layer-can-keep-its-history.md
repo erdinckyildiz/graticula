@@ -72,7 +72,7 @@ Both are more moving parts than a forty-line trigger function.
 
 **Against.** It answers a different question — *edit in private, then reconcile* — and it is an order of
 magnitude larger. Nobody asked for it. `gdbVersion` stays on the ignored list with *"there is no version
-tree"*, which remains true. *(Amended 2026-11-21, [ADR-309](ADR-309-the-12-2-query-gaps-are-closed-where-the-public-reference-says-how.md) §5.2: it left the ignored list that day. The sentence is still true, and ignoring a name that is not the default answered from the default version without saying so, so a version other than `sde.DEFAULT` is refused.)*
+tree"*, which remains true. *(Amended 2026-11-21, [ADR-309](ADR-309-the-12-2-query-gaps-are-closed-where-the-public-reference-says-how.md) §5.2: it left the ignored list that day. The sentence is still true, and ignoring a name that is not the default answered from the default version without saying so, so a version other than `sde.DEFAULT` is refused.)* *(Built 2026-12-27 beside this decision and over its history: [ADR-369](ADR-369-a-hosted-service-keeps-branch-versions.md).)*
 
 ## 3. Counterarguments to the preferred option
 
@@ -275,7 +275,7 @@ degradation).
 - A registered source is granted DDL rights and its owner asks for history on it — ADR-002 §4.2 is the rule
   that would have to change first.
 - The write cost on the showcase exceeds twice the unarchived write for a 1,000-feature `applyEdits`.
-- Somebody asks for branch versioning (`gdbVersion`); that is a new ADR, not an extension of this one.
+- Somebody asks for branch versioning (`gdbVersion`); that is a new ADR, not an extension of this one. *(Asked for 2026-12-27: [ADR-369](ADR-369-a-hosted-service-keeps-branch-versions.md).)*
 
 ## 10a. Dissent
 

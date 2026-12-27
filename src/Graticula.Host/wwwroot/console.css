@@ -1680,6 +1680,11 @@ td.name a:hover { text-decoration: underline; }
 dialog[open]:has(> .dialogbody) { display: flex; flex-direction: column; }
 dialog > .dialogbody { flex: 0 1 auto; min-height: 0; }
 dialog > .dialoghead, dialog > .dialogfoot { flex: none; }
+/* Where there is no height for a fixed head and foot, as at 400% zoom, the dialog scrolls as one (WCAG 1.4.10; ADR-369 review). */
+@media (max-height: 420px) {
+  dialog[open]:has(> .dialogbody) { display: block; overflow-y: auto; max-height: calc(100dvh - 16px); }
+  dialog > .dialogbody { max-height: none; overflow: visible; }
+}
 
 .dialogfoot { display: flex; align-items: center; gap: var(--gap-2);
               padding: var(--gap-4) var(--gap-5); border-top: 1px solid var(--rule);
@@ -8919,6 +8924,63 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .ctkbox { margin-bottom: var(--gap-4); }
 @media (max-width: 640px) {
   .ctkbox .setting { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+}
+
+/* ADR-369: the Versions switch and dialog (versions-studio.js). One width whatever step it is on. */
+#bvsHead { margin-top: 32px; }
+.ctkbox #bvsSettingSays:empty { display: none; }
+.ctkbox .bvsbuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#bvsDialog { width: min(760px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
+#bvsTitle { overflow-wrap: anywhere; }
+#bvsDialog .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+#bvsDialog .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; }
+#bvsDialog .dialogfoot .fill:empty { display: none; }
+#bvsActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-2); }
+#bvsDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
+#bvsDialog h4 { margin: var(--gap-5) 0 var(--gap-2); }
+#bvsDialog h5 { margin: 0; font-size: var(--t-body, 1rem); overflow-wrap: anywhere; }
+#bvsDialog p { margin: 0 0 var(--gap-2); }
+#bvsDialog .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); }
+#bvsDialog input[type=text], #bvsDialog select { width: 100%; font: inherit; }
+#bvsDialog .row { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin: var(--gap-2) 0; }
+#bvsDialog [hidden] { display: none; }
+.bvslist, .bvsconflicts { list-style: none; margin: 0; padding: 0; }
+.bvslist li { padding: var(--gap-3) 0; border-top: 1px solid var(--rule); }
+.bvslist li:first-child { border-top: 0; }
+#bvsDialog .bvsname { margin: 0; font-size: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; }
+.bvsmeta { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); font-size: var(--t-small); overflow-wrap: anywhere; }
+.bvsheld { padding: var(--gap-3); margin-bottom: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); }
+.bvsfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--gap-2) var(--gap-4); margin: 0; }
+.bvsfacts dt { color: var(--muted); font-size: var(--t-small); }
+.bvsfacts dd { margin: 0; overflow-wrap: anywhere; }
+#bvsDialog table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: var(--gap-2) 0; }
+#bvsDialog th, #bvsDialog td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top;
+  font: inherit; font-size: var(--t-small); letter-spacing: 0; text-transform: none; white-space: normal; overflow-wrap: anywhere; }
+#bvsDialog thead th { color: var(--muted); }
+#bvsDialog tbody th { font-weight: 600; }
+.bvsconflict { padding: var(--gap-3); margin-top: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); }
+#bvsDialog .bvsdone { color: var(--ok, inherit); font-weight: 600; font-size: var(--t-small); }
+#bvsDialog .bvsdisplay { font-weight: 400; color: var(--muted); }
+#bvsDialog .bvslong:not(.whole) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.bvswas summary { cursor: pointer; font-size: var(--t-small); min-height: 24px; }
+.bvssettings { margin-top: var(--gap-5); border-top: 1px solid var(--rule); padding-top: var(--gap-3); }
+.bvssettings summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+.bvssettings > div { padding-top: var(--gap-3); }
+.bvsshape { display: flex; align-items: center; gap: var(--gap-4); margin: var(--gap-2) 0; }
+.bvsshape svg { width: 96px; height: 96px; flex: none; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface-2); }
+.bvsshape path { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.bvsshape path.there { stroke: var(--muted); stroke-dasharray: 5 4; }
+.bvsshape path.here { stroke: var(--accent); }
+.bvsshape circle.there { fill: none; stroke: var(--muted); stroke-width: 2; }
+.bvsshape circle.here { fill: var(--accent); }
+.bvsshape p.hint { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+.bvsshape .key { width: 22px; border-top: 3px solid var(--accent); flex: none; }
+.bvsshape .key.there { border-top: 3px dashed var(--muted); }
+.bvsshape.point .key { width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent); }
+.bvsshape.point .key.there { border: 2px solid var(--muted); background: none; }
+@media (max-width: 640px) {
+  #bvsDialog th, #bvsDialog td { padding: 6px 4px; }
+  #bvsDialog .row > button { flex: 1 1 100%; }
 }
 
 /* D-532: an item's Share dialog had no width, so it shrank to its longest line and wrapped the sharing warning into a

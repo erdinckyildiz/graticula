@@ -39,8 +39,7 @@ internal static class BranchVersioning
     /// <summary>What reads or writes the default version's tables themselves, and so cannot be asked of another version.</summary>
     private static readonly HashSet<string> DefaultOnly = new(StringComparer.OrdinalIgnoreCase)
     {
-        "createReplica", "synchronizeReplica", "unRegisterReplica", "extractChanges", "append", "addAttachment", "updateAttachment",
-        "deleteAttachments",
+        "createReplica", "synchronizeReplica", "unRegisterReplica", "extractChanges", "append",
     };
 
     /// <summary>Whether a version's name is the default version's: none, <c>sde.DEFAULT</c> or <c>DEFAULT</c>, in any case.</summary>
@@ -135,6 +134,20 @@ internal static class BranchVersioning
         if (context.Request.Query.TryGetValue(name, out Microsoft.Extensions.Primitives.StringValues sent) && !string.IsNullOrWhiteSpace(sent))
         {
             return sent.ToString();
+        }
+
+        // <b>An upload is read twice here</b>: by this, for the version it names wherever in the form it stands, and by the
+        // attachment endpoint, which reads it as it arrives. So it is kept (on disk past 30 KB) and read again from the start.
+        if (context.Request.HasFormContentType && !context.Request.Body.CanSeek
+            && context.Request.ContentType!.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit
+                && Face(context) is { Length: > 0 } face && face[^1].EndsWith("Attachment", StringComparison.OrdinalIgnoreCase))
+            {
+                limit.MaxRequestBodySize = AttachmentEndpoints.MaximumBytes;
+            }
+
+            context.Request.EnableBuffering();
         }
 
         return context.Request.HasFormContentType

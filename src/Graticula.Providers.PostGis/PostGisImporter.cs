@@ -672,7 +672,8 @@ public sealed partial class PostGisImporter
         // a layer that no longer exists is a table nothing would ever read or remove.
         foreach (string table in (string[])[
             attachments + PostGisAttachmentStore.ChunkSuffix, attachments, tableName + PostGisFeatureHistory.Suffix,
-            tableName + PostGisBranchVersions.Suffix, tableName])
+            tableName + PostGisBranchVersions.Suffix, tableName + PostGisAttachmentStore.BranchSuffix + PostGisAttachmentStore.ChunkSuffix,
+            tableName + PostGisAttachmentStore.BranchSuffix, tableName])
         {
             await ExecuteAsync(
                 connection, transaction, $"drop table if exists {Qualified(table)}", cancellationToken)

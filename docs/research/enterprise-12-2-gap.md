@@ -98,7 +98,7 @@ Both are band 1.
 | Area | Graticula | Where it is recorded |
 |---|---|---|
 | Utility and trace network service | Missing (grapy has a local model, ADR-231) | No decision for the server side |
-| Branch versioning | Missing. Non-default `gdbVersion` was ignored until band 1 | Q-41 open; ADR-205; ADR-217 refuses versioned classes |
+| Branch versioning | ~~Missing. Non-default `gdbVersion` was ignored until band 1~~ **2026-12-27:** hosted services keep branch versions behind a `VersionManagementServer` ([ADR-369](../adr/ADR-369-a-hosted-service-keeps-branch-versions.md)); a registered table does not | Q-41 open for registered tables; ADR-205; ADR-217 refuses versioned classes |
 | Parcel fabric service | Missing (grapy, ADR-250) | No decision |
 | SDE and ST_GEOMETRY | Missing | Out of scope, ADR-205 |
 | Raster analytics | ~~Missing~~ **2026-12-08:** `GenerateRaster` writes a raster function chain's result as a new hosted image service ([ADR-325](../adr/ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md)); no mosaic inputs, no distributed processing | ~~Out of scope, ADR-281~~ ADR-281 §5.4 reopened by ADR-325 |
@@ -178,7 +178,7 @@ reopens an ADR or a scope line gets its own ADR before any code is written.
 
 ### Band 3: recorded, stays out
 
-- **Branch versioning (XL):** Q-41, ADR-217.
+- ~~**Branch versioning (XL):** Q-41, ADR-217.~~ Built for hosted services 2026-12-27, ADR-369.
 - **Utility and trace network service (XL).**
 - **Parcel fabric service (XL).**
 - **SDE and ST_GEOMETRY (XL):** ADR-205.

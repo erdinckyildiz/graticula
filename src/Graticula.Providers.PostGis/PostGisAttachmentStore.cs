@@ -507,7 +507,7 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
             id = (int)(await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 
-        long total = await WriteChunksAsync(connection, id, content, cancellationToken)
+        long total = await WriteChunksAsync(connection, QualifiedChunks, id, content, cancellationToken)
             .ConfigureAwait(false);
 
         await using (NpgsqlCommand size = new(
@@ -619,7 +619,7 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
             await clear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        long total = await WriteChunksAsync(connection, attachmentId, content, cancellationToken)
+        long total = await WriteChunksAsync(connection, QualifiedChunks, attachmentId, content, cancellationToken)
             .ConfigureAwait(false);
 
         await using (NpgsqlCommand size = new(
@@ -666,8 +666,9 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
     /// keeps the same bounded memory.
     /// </para>
     /// </remarks>
-    private async Task<long> WriteChunksAsync(
+    private static async Task<long> WriteChunksAsync(
         NpgsqlConnection connection,
+        string table,
         int attachmentId,
         Stream content,
         CancellationToken cancellationToken)
@@ -679,7 +680,7 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
         try
         {
             await using NpgsqlBinaryImporter writer = await connection.BeginBinaryImportAsync(
-                $"copy {QualifiedChunks} (attachmentid, seq, data) from stdin (format binary)",
+                $"copy {table} (attachmentid, seq, data) from stdin (format binary)",
                 cancellationToken).ConfigureAwait(false);
 
             while (true)
@@ -826,7 +827,8 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
     public async Task DropAsync(CancellationToken cancellationToken)
     {
         await using NpgsqlCommand command = _dataSource.CreateReaderCommand(
-            $"drop table if exists {QualifiedChunks}; drop table if exists {Qualified}");
+            (_featureExists is null ? DropBranchesSql(_layer) + "; " : string.Empty)
+            + $"drop table if exists {QualifiedChunks}; drop table if exists {Qualified}");
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
         await ForgetChangesAsync(_dataSource, _schema, _table, cancellationToken).ConfigureAwait(false);
@@ -890,8 +892,12 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
         // numeric in PostgreSQL — because the sum of enough bigints does not fit
         // in one — so the value arrives as a decimal and the cast fails. The
         // first upload ever attempted died here.
+        // ADR-369: what the layer's versions changed is kept in the same database for the same layer, and counts.
+        string versions = _featureExists is null && await BranchesKeptAsync(connection, transaction, _layer, cancellationToken).ConfigureAwait(false)
+            ? $" + (select coalesce(sum(data_size), 0)::bigint from {Beside(_layer, BranchSuffix)})"
+            : string.Empty;
         await using NpgsqlCommand command = new(
-            $"select coalesce(sum(data_size), 0)::bigint from {Qualified}", connection, transaction);
+            $"select (select coalesce(sum(data_size), 0)::bigint from {Qualified}){versions}", connection, transaction);
 
         try
         {

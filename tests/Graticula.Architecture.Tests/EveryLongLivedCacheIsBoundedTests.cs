@@ -127,6 +127,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["PortalEndpoints.ProReferencePublish.ProJobs"] = "at most MostHeld (256), each dropped after an hour; the oldest goes first when full",
 
         // ADR-010 §3, 2026-09-29: the per-layer counters a service's quota is summed from, and what each quota evicted.
+        ["VersionManagementEndpoints.Jobs"] = "at most fifty finished answers of version operations asked for with async, each for an hour (ADR-369); the oldest goes when a fifty-first is kept",
         ["FileSystemTileCache._layerBytes"] = "one per layer with a tile in the cache, so the catalogue bounds it; removed when the layer is purged",
         ["FileSystemTileCache._purgedAt"] = "one per layer whose last purge could not move its directory aside, so the catalogue bounds it; removed when a later purge of that layer succeeds",
         ["FileSystemTileCache._quotaEvicted"] = "one per service whose quota has evicted a tile since the process started, so the catalogue bounds it",

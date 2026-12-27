@@ -1188,8 +1188,13 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(layer);
 
-        // ADR-369 §5.7: a version keeps no attachments of its own; it shows the default version's.
-        layer = layer.DefaultVersion ?? layer;
+        // ADR-369 §5.7: a version's are the default version's with its own changes over them.
+        if (layer is { DefaultVersion: { } whole, VersionId: { } version })
+        {
+            return AttachmentsFor(whole) is PostGisAttachmentStore kept
+                ? kept.InVersion(version)
+                : throw new InvalidOperationException($"'{layer.Definition.Name}' has versions and keeps its attachments outside the datastore.");
+        }
 
         if (GeoParquetLocator.Is(layer.ConnectionString))
         {

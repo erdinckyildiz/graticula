@@ -47,6 +47,8 @@ internal static partial class VersionManagementEndpoints
     private static readonly string[] GetOrPost = ["GET", "POST"];
     private static readonly string[] OnlyPost = ["POST"];
 
+    private const int MostJobs = 50;
+
     /// <summary>What an asynchronous operation answered, by its job — this process's, for an hour.</summary>
     private static readonly ConcurrentDictionary<Guid, (Guid Service, DateTimeOffset At, JsonObject Status)> Jobs = new();
 
@@ -273,12 +275,15 @@ internal static partial class VersionManagementEndpoints
         }
     }
 
+    private static bool MayEditService(Call call) => !call.Caller.Principal.IsAnonymous
+        && call.Service.LayersAndTables.Any(l => Authorize.EditRightOf(call.Caller, l) != LayerAccess.EditRight.None);
+
     /// <summary>Whoever may edit the service: the ground a version of it is made and edited on.</summary>
     private static void RequireEditor(Call call, Target? target)
     {
         RequireSignedIn(call);
 
-        if (!call.Service.LayersAndTables.Any(l => Authorize.EditRightOf(call.Caller, l) != LayerAccess.EditRight.None))
+        if (!MayEditService(call))
         {
             throw new VersionRefusedException(403, NotAllowed,
                 $"You may read '{call.Service.QualifiedName}' but not edit it, so you cannot make or edit a version of it.");
@@ -350,6 +355,12 @@ internal static partial class VersionManagementEndpoints
             Jobs.TryRemove(old, out _);
         }
 
+        // An answer can hold ten thousand features, so few are kept: past that the oldest goes, asked for or not.
+        foreach ((Guid old, _) in Jobs.OrderByDescending(j => j.Value.At).Skip(MostJobs - 1))
+        {
+            Jobs.TryRemove(old, out _);
+        }
+
         long now = call.Now.ToUnixTimeMilliseconds();
         JsonObject status = new() { ["status"] = "Completed", ["submissionTime"] = now, ["lastUpdatedTime"] = now };
 
@@ -375,6 +386,9 @@ internal static partial class VersionManagementEndpoints
         ["type"] = "Map Server Extension",
         ["defaultVersionName"] = BranchVersioning.DefaultName,
         ["defaultVersionGuid"] = Braced(call.Service.Id),
+
+        // Ours: whether this caller may make versions and edit in them, so Studio offers only what would be done.
+        ["userMayEdit"] = MayEditService(call),
         ["capabilities"] = new JsonObject
         {
             ["supportsConflictDetectionByAttribute"] = true,

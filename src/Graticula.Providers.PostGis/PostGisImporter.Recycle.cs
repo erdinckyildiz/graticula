@@ -46,7 +46,8 @@ public sealed partial class PostGisImporter
         string[] relations = view
             ? [table, attachments, attachments + PostGisAttachmentStore.ChunkSuffix]
             : [table, attachments, attachments + PostGisAttachmentStore.ChunkSuffix, table + PostGisFeatureHistory.Suffix,
-                table + PostGisBranchVersions.Suffix];
+                table + PostGisBranchVersions.Suffix, table + PostGisAttachmentStore.BranchSuffix,
+                table + PostGisAttachmentStore.BranchSuffix + PostGisAttachmentStore.ChunkSuffix];
 
         // The views its versions are read through name the table where it is; they are made again when it is back (ADR-369).
         if (!view)

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 
 namespace Graticula.Platform.Catalog;
 
+// enum-default-is-deliberate: private — these are a version's four accesses (ADR-369), not an item's sharing scopes.
 /// <summary>Who may see and who may change a version, in ArcGIS's words.</summary>
 public static class BranchAccess
 {

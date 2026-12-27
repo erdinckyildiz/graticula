@@ -569,13 +569,16 @@ public sealed class PostGisBranchVersions
             // A reconcile commits the session's edits (what ArcGIS documents), so what they could have been undone to goes.
             await ForgetReplacedAsync(connection, transaction, t, version, cancellation).ConfigureAwait(false);
 
+            // A conflict nobody looked at stands until somebody does (ADR-369 §5.4): the default does not change it again, so a
+            // second reconcile would find nothing and say so, and a post would then write over the other side unseen.
             if (!keepConflicts)
             {
                 await RunAsync(connection, transaction,
                     $"update {Companion(t)} set conflict = null, by_attribute = false, inspected = false, note = '' "
-                    + $"where version = '{version:D}' and conflict is not null", cancellation).ConfigureAwait(false);
+                    + $"where version = '{version:D}' and conflict is not null and inspected", cancellation).ConfigureAwait(false);
             }
 
+            bool standing = (await ConflictsAsync(connection, transaction, t, version, cancellation).ConfigureAwait(false)).Count > 0;
             List<Both> both = [];
 
             await using (NpgsqlCommand changed = new(
@@ -600,8 +603,6 @@ public sealed class PostGisBranchVersions
                 }
             }
 
-            List<BranchConflict> conflicts = [];
-
             foreach (Both row in both)
             {
                 BranchMerge merged = BranchMerge.Of(
@@ -610,11 +611,6 @@ public sealed class PostGisBranchVersions
                     row.Theirs is null ? null : new BranchRow(row.Theirs, row.TheirShape),
                     byAttribute,
                     stamps.TryGetValue(layer.Index, out IReadOnlyList<string>? own) ? own : []);
-
-                if (merged.Conflict is { } kind)
-                {
-                    conflicts.Add(new BranchConflict(row.ObjectId, kind, merged.ByAttribute, false, string.Empty));
-                }
 
                 if (merged.Nothing)
                 {
@@ -647,14 +643,15 @@ public sealed class PostGisBranchVersions
                 head.Parameters.AddWithValue("m", moment);
                 head.Parameters.Add(new NpgsqlParameter("p", NpgsqlDbType.TimestampTz)
                 {
-                    Value = (object?)(keepConflicts ? stood.Previous : stood.Common) ?? DBNull.Value,
+                    Value = (object?)(keepConflicts ? stood.Previous : standing ? stood.Previous ?? stood.Common : stood.Common) ?? DBNull.Value,
                 });
                 await head.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
             }
 
             await MakeViewAsync(connection, transaction, t, version, moment,
                 await ColumnsAsync(connection, transaction, t, cancellation).ConfigureAwait(false), cancellation).ConfigureAwait(false);
-            found.Add(new BranchReconciled(layer.Index, conflicts));
+            found.Add(new BranchReconciled(
+                layer.Index, await ConflictsAsync(connection, transaction, t, version, cancellation).ConfigureAwait(false)));
         }
 
         return (found, moment);
@@ -747,6 +744,7 @@ public sealed class PostGisBranchVersions
                 + $"lateral {Rebuilt(t, "b")} p where b.kind in ('insert', 'update') and {Chosen} "
                 + $"and not exists (select 1 from {t.QuotedTable} t where t.{Id(t)} = b.objectid)").ConfigureAwait(false);
             await DoAsync($"delete from {Companion(t)} b where b.kind <> 'head' and {Chosen}").ConfigureAwait(false);
+            await PostGisAttachmentStore.PostAsync(connection, transaction, t, version, only, cancellation).ConfigureAwait(false);
         }
 
         // What was not posted stays the version's, over the default as it is now.
@@ -776,12 +774,19 @@ public sealed class PostGisBranchVersions
             command.Parameters.AddWithValue("v", version);
             command.Parameters.Add(new NpgsqlParameter("u", NpgsqlDbType.TimestampTz) { Value = (object?)until?.ToUniversalTime() ?? DBNull.Value });
             List<long> inserts = [], updates = [], deletes = [];
-            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
 
-            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+            await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false))
             {
-                (reader.GetString(1) switch { "insert" => inserts, "update" => updates, _ => deletes }).Add(reader.GetInt64(0));
+                while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+                {
+                    (reader.GetString(1) switch { "insert" => inserts, "update" => updates, _ => deletes }).Add(reader.GetInt64(0));
+                }
             }
+
+            // A feature whose attachments alone changed is a changed feature: a post writes to it (INFERRED, ADR-369 §5.9 k).
+            HashSet<long> said = [.. inserts, .. updates, .. deletes];
+            updates = [.. updates.Concat((await PostGisAttachmentStore.ChangedInAsync(connection, layer.Table, version, until, cancellation)
+                .ConfigureAwait(false)).Where(id => !said.Contains(id))).Order()];
 
             all.Add(new BranchDifferences(layer.Index, inserts, updates, deletes));
         }
@@ -851,23 +856,30 @@ public sealed class PostGisBranchVersions
 
         foreach (BranchLayer layer in layers)
         {
-            await using NpgsqlCommand command = new(
-                $"select objectid, conflict, by_attribute, inspected, note from {Companion(layer.Table)} "
-                + "where version = @v and live and conflict is not null order by objectid", connection);
-            command.Parameters.AddWithValue("v", version);
-            List<BranchConflict> conflicts = [];
-            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
-
-            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
-            {
-                conflicts.Add(new BranchConflict(
-                    reader.GetInt64(0), reader.GetString(1), reader.GetBoolean(2), reader.GetBoolean(3), reader.GetString(4)));
-            }
-
-            all.Add(new BranchReconciled(layer.Index, conflicts));
+            all.Add(new BranchReconciled(
+                layer.Index, await ConflictsAsync(connection, null, layer.Table, version, cancellation).ConfigureAwait(false)));
         }
 
         return all;
+    }
+
+    private static async Task<List<BranchConflict>> ConflictsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, LayerDefinition t, Guid version, CancellationToken cancellation)
+    {
+        await using NpgsqlCommand command = new(
+            $"select objectid, conflict, by_attribute, inspected, note from {Companion(t)} "
+            + "where version = @v and live and conflict is not null order by objectid", connection, transaction);
+        command.Parameters.AddWithValue("v", version);
+        List<BranchConflict> conflicts = [];
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+        {
+            conflicts.Add(new BranchConflict(
+                reader.GetInt64(0), reader.GetString(1), reader.GetBoolean(2), reader.GetBoolean(3), reader.GetString(4)));
+        }
+
+        return conflicts;
     }
 
     /// <summary>Marks conflicts looked at, or not, with a note.</summary>
@@ -949,10 +961,13 @@ public sealed class PostGisBranchVersions
         return restored;
     }
 
-    private static Task ForgetReplacedAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, LayerDefinition t, Guid version, CancellationToken cancellation) =>
-        RunAsync(connection, transaction,
-            $"delete from {Companion(t)} where version = '{version:D}' and (not live or kind = 'gone')", cancellation);
+    private static async Task ForgetReplacedAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, LayerDefinition t, Guid version, CancellationToken cancellation)
+    {
+        await RunAsync(connection, transaction,
+            $"delete from {Companion(t)} where version = '{version:D}' and (not live or kind = 'gone')", cancellation).ConfigureAwait(false);
+        await PostGisAttachmentStore.ForgetReplacedAsync(connection, transaction, t, version, cancellation).ConfigureAwait(false);
+    }
 
     /// <summary>Opens an edit session: from here, what an edit replaces is kept, so it can be undone.</summary>
     /// <param name="layers">The service's tables.</param>
@@ -1010,6 +1025,7 @@ public sealed class PostGisBranchVersions
             $"update {Companion(t)} b set live = true where b.version = '{version:D}' and b.kind <> 'head' and not b.live "
             + $"and not exists (select 1 from {Companion(t)} n where n.version = b.version and n.objectid = b.objectid and n.kind <> 'head' and n.seq > b.seq)",
             cancellation).ConfigureAwait(false);
+        await PostGisAttachmentStore.UndoAsync(connection, transaction, t, version, after, cancellation).ConfigureAwait(false);
     }
 
     private async Task<DateTimeOffset> SessionAsync(
@@ -1059,6 +1075,8 @@ public sealed class PostGisBranchVersions
                 await RunAsync(connection, transaction,
                     $"delete from {Companion(layer.Table)} where version = '{version:D}'", cancellation).ConfigureAwait(false);
             }
+
+            await PostGisAttachmentStore.DeleteVersionAsync(connection, transaction, layer.Table, version, cancellation).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(cancellation).ConfigureAwait(false);
@@ -1081,6 +1099,7 @@ public sealed class PostGisBranchVersions
             await RunAsync(connection, transaction, PostGisFeatureHistory.FunctionSqlFor(layer, null), cancellation).ConfigureAwait(false);
         }
 
+        await RunAsync(connection, transaction, PostGisAttachmentStore.DropBranchesSql(layer), cancellation).ConfigureAwait(false);
         await RunAsync(connection, transaction, $"drop table if exists {Companion(layer)}", cancellation).ConfigureAwait(false);
         await RunAsync(connection, transaction, $"drop function if exists {Function(layer)}()", cancellation).ConfigureAwait(false);
         await transaction.CommitAsync(cancellation).ConfigureAwait(false);
