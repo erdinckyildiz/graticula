@@ -665,10 +665,14 @@ public sealed partial class PostGisImporter
 
         string attachments = tableName + PostGisAttachmentStore.Suffix;
 
+        // Its versions (ADR-369) are read through views over it, and their changes are kept beside it.
+        await PostGisBranchVersions.DropViewsAsync(connection, transaction, HostedSchema, tableName, cancellationToken).ConfigureAwait(false);
+
         // The history (ADR-078) goes with the layer: its trigger dies with the table, and a history of
         // a layer that no longer exists is a table nothing would ever read or remove.
         foreach (string table in (string[])[
-            attachments + PostGisAttachmentStore.ChunkSuffix, attachments, tableName + PostGisFeatureHistory.Suffix, tableName])
+            attachments + PostGisAttachmentStore.ChunkSuffix, attachments, tableName + PostGisFeatureHistory.Suffix,
+            tableName + PostGisBranchVersions.Suffix, tableName])
         {
             await ExecuteAsync(
                 connection, transaction, $"drop table if exists {Qualified(table)}", cancellationToken)
@@ -679,6 +683,11 @@ public sealed partial class PostGisImporter
         await ExecuteAsync(
             connection, transaction,
             $"drop function if exists {Qualified(tableName + PostGisFeatureHistory.FunctionSuffix)}()", cancellationToken)
+            .ConfigureAwait(false);
+
+        await ExecuteAsync(
+            connection, transaction,
+            $"drop function if exists {Qualified(tableName + PostGisBranchVersions.FunctionSuffix)}()", cancellationToken)
             .ConfigureAwait(false);
 
         // The attachment changes recorded for the table (ADR-290) are in the schema's one record, not in a table of its own.
@@ -1313,6 +1322,7 @@ public sealed partial class PostGisImporter
         await ExecuteAsync(connection, transaction, LockTimeout, cancellationToken)
             .ConfigureAwait(false);
 
+        await PostGisBranchVersions.DropViewsAsync(connection, transaction, HostedSchema, tableName, cancellationToken).ConfigureAwait(false);
         await ExecuteAsync(
             connection,
             transaction,
@@ -1413,6 +1423,7 @@ public sealed partial class PostGisImporter
         await ExecuteAsync(connection, transaction, LockTimeout, cancellationToken)
             .ConfigureAwait(false);
 
+        await PostGisBranchVersions.DropViewsAsync(connection, transaction, HostedSchema, tableName, cancellationToken).ConfigureAwait(false);
         await ExecuteAsync(
             connection,
             transaction,

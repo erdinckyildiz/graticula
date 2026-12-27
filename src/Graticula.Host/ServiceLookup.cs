@@ -189,7 +189,8 @@ internal static class ServiceLookup
         // must not be able to time the difference between *absent* and *present but slow*.
         RequestDeadline.LowerTo(context, service.Limits.Cost.RequestDeadline);
 
-        return service;
+        // ADR-369: a request that names a version reads and writes that version's rows, whichever face it came by.
+        return await BranchVersioning.BindAsync(context, service, cancellation).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -168,6 +168,13 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        if (!request.Enabled && layer.ServiceBranchVersioned)
+        {
+            await Refuse(context, 409, "The service keeps versions, which compare with this history. Turn versions off first.")
+                .ConfigureAwait(false);
+            return;
+        }
+
         IFeatureHistory history = connections.HistoryFor(layer);
         long features = 0;
 

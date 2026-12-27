@@ -431,7 +431,8 @@ internal static class RelationshipEndpoints
 
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
-        // D-463, 2026-12-10: `gdbVersion` is ignored on a read, as the layer query ignores it — no layer here is versioned.
+        // `gdbVersion` is ignored on a service that keeps no versions, as the layer query ignores it (D-463); on one that
+        // does, both layers are read in the version it names (ADR-369).
 
         string relationshipId = Value(context, "relationshipId");
         string objectIdsRaw = Value(context, "objectIds");
@@ -524,6 +525,8 @@ internal static class RelationshipEndpoints
                 .ConfigureAwait(false);
             return;
         }
+
+        other = await BranchVersioning.BesideAsync(context, layer, other, cancellation).ConfigureAwait(false);
 
         (_, LayerDescription description) =
             await contexts.GetAsync(other, cancellation).ConfigureAwait(false);

@@ -276,6 +276,13 @@ internal sealed class ServiceContexts
     {
         ArgumentNullException.ThrowIfNull(layer);
 
+        // ADR-369 §5.3: a version has its table's columns, described once from the table; its rows come from its own view.
+        if (layer.DefaultVersion is { } standing)
+        {
+            (_, LayerDescription table) = await TableAsync(standing, cancellation).ConfigureAwait(false);
+            return (_connections.SourceFor(layer), table with { Archived = false, ArchivedSince = null, Extent = null });
+        }
+
         IFeatureSource source = _connections.SourceFor(layer);
         Key key = Key.Of(layer);
         DateTimeOffset now = _clock.GetUtcNow();
@@ -369,7 +376,7 @@ internal sealed class ServiceContexts
     {
         ArgumentNullException.ThrowIfNull(layer);
 
-        IFeatureSource source = _connections.SourceFor(layer);
+        IFeatureSource source = _connections.SourceFor(layer.DefaultVersion ?? layer);
         Key key = Key.Of(layer);
         Entry renewed = NewEntry(source, _clock.GetUtcNow());
 
@@ -580,8 +587,8 @@ internal sealed class ServiceContexts
     {
         public static Key Of(PublishedLayer layer) => new(
             layer.ConnectionString,
-            layer.Definition.SchemaName,
-            layer.Definition.TableName,
+            (layer.DefaultVersion ?? layer).Definition.SchemaName,
+            (layer.DefaultVersion ?? layer).Definition.TableName,
             layer.Definition.GeometryColumn);
     }
 

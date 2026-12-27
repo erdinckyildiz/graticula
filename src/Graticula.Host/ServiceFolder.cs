@@ -70,7 +70,8 @@ internal static class ServiceFolder
         segment.Equals("FeatureServer", StringComparison.OrdinalIgnoreCase)
         || segment.Equals("VectorTileServer", StringComparison.OrdinalIgnoreCase)
         || segment.Equals("GeometryServer", StringComparison.OrdinalIgnoreCase)
-        || segment.Equals("MapServer", StringComparison.OrdinalIgnoreCase);
+        || segment.Equals("MapServer", StringComparison.OrdinalIgnoreCase)
+        || segment.Equals("VersionManagementServer", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Sends the caller to the same service at its real URL.</summary>
     /// <remarks>See the layer overload for why this answers a question. D-204.</remarks>

@@ -137,7 +137,7 @@ internal static partial class ArcGisAdminEndpoints
         // ADR-311 §5.1: a layer added to a service that tracks its changes gets its history now, or the service stops
         // saying ChangeTracking until it has one — said in the answer rather than turned into a failure of the add.
         string? historyNotStarted = null;
-        if (service.ChangeTracking
+        if ((service.ChangeTracking || service.BranchVersionedAt is not null)
             && await layers.FindServiceAsync(service.Folder, service.Name, cancellation).ConfigureAwait(false) is { } grown)
         {
             historyNotStarted = await ChangeTrackingFlags.StartHistoryAsync(context.RequestServices, grown, [], cancellation)

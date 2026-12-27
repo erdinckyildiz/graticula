@@ -136,7 +136,7 @@ public sealed class PublishedLayer
     /// administrator wants for a layer that changes continuously. Collapsing
     /// them would make it impossible to ask for the second.
     /// </remarks>
-    public TimeSpan? CacheLifetime { get; }
+    public TimeSpan? CacheLifetime { get; private set; }
 
     /// <summary>
     /// How long past <see cref="CacheLifetime"/> this layer's tiles may still be served while its source cannot
@@ -426,7 +426,38 @@ public sealed class PublishedLayer
     /// When its rows last changed through this server — an edit, an append, an overwrite, a truncate, a restore — or null
     /// where nothing has recorded it (migration 127). Not an edit made in the database directly.
     /// </summary>
-    public DateTimeOffset? DataChangedAt { get; init; }
+    public DateTimeOffset? DataChangedAt { get => _dataChangedAt; init => _dataChangedAt = value; }
+
+    private DateTimeOffset? _dataChangedAt;
+
+    /// <summary>Whether the layer's service keeps branch versions — ADR-369.</summary>
+    public bool ServiceBranchVersioned { get; init; }
+
+    /// <summary>The layer in the default version, when this one is a named version's; null for every layer read otherwise.</summary>
+    public PublishedLayer? DefaultVersion { get; private set; }
+
+    /// <summary>The version this layer is read in, when it is not the default.</summary>
+    public Guid? VersionId { get; private set; }
+
+    /// <summary>The layer as a named version has it: the same layer, read from and written to another relation.</summary>
+    /// <param name="version">The version.</param>
+    /// <param name="definition">The version's relation.</param>
+    /// <returns>A copy; this layer is unchanged.</returns>
+    /// <remarks>
+    /// <b>Its answers are kept by nobody and its age is not said</b>: the layer's lifetime and its last edit are the default
+    /// version's, and either would let a client keep one version's rows as another's.
+    /// </remarks>
+    public PublishedLayer InVersion(Guid version, LayerDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        PublishedLayer copy = (PublishedLayer)MemberwiseClone();
+        copy.DefaultVersion = this;
+        copy.VersionId = version;
+        copy.Definition = definition;
+        copy.CacheLifetime = TimeSpan.Zero;
+        copy._dataChangedAt = null;
+        return copy;
+    }
 
     /// <summary>When its fields last changed through this server, or null where nothing has recorded it (migration 127).</summary>
     public DateTimeOffset? SchemaChangedAt { get; init; }
@@ -435,7 +466,7 @@ public sealed class PublishedLayer
     public Guid Id { get; }
 
     /// <summary>What a provider needs to read it.</summary>
-    public LayerDefinition Definition { get; }
+    public LayerDefinition Definition { get; private set; }
 
     /// <summary>The registered source it came from, for diagnostics.</summary>
     public string DataSourceName { get; }

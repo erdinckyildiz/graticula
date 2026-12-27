@@ -607,6 +607,10 @@ public static class Program
         // ADR-322: network analysis services, and the graphs built from their layers, kept in memory.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.INetworkServiceStore>(services =>
             new PostgresNetworkServiceStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-369: the versions of branch-versioned services, and their locks.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IBranchVersionStore>(services =>
+            new PostgresBranchVersionStore(services.GetRequiredService<NpgsqlDataSource>()));
         builder.Services.AddSingleton<Graticula.Host.Network.NetworkGraphs>();
         builder.Services.AddSingleton(services => ToolSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddHostedService(services =>
@@ -3530,6 +3534,9 @@ public static class Program
             // which is the half of symbology this server could read and not author.
             GenerateRendererEndpoints.Map(app, prefix);
 
+            // ADR-369: VersionManagementServer, on a service its owner has versions turned on for.
+            VersionManagementEndpoints.Map(app, prefix);
+
             app.MapPost(
                 $"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/applyEdits",
                 ApplyEditsAsync)
@@ -3635,6 +3642,7 @@ public static class Program
         // ADR-105: ArcGIS's uploads/upload and append on a hosted layer, over Update data's engine (ADR-103).
         ArcGisAppendEndpoints.Map(app);
         OfflineReplicaEndpoints.MapAdmin(app);
+        VersionManagementEndpoints.MapAdmin(app);
 
         // ADR-107: a layer taken away as a GeoPackage, a zipped shapefile or an Excel workbook.
         LayerExportEndpoints.Map(app);
@@ -5054,6 +5062,9 @@ public static class Program
                     context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow(), context.RequestAborted).ConfigureAwait(false)
                 : context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow());
 
+        // ADR-369: a branch-versioned service says so.
+        document = BranchVersioning.ApplyToService(context, document, service);
+
         // ADR-312: a service with a layer that serves contingent values says the one format they are answered in, so
         // Field Maps does not ask for protobuf (D-474).
         document = ContingentValueEndpoints.ApplyToService(context, document, paired);
@@ -5488,6 +5499,8 @@ public static class Program
 
         // ADR-311: a layer of a hosted service that tracks its changes says ChangeTracking.
         document = ChangeTrackingFlags.ApplyToLayer(context, document, layer, description);
+        // ADR-369: a layer of a branch-versioned service says so.
+        document = BranchVersioning.ApplyToLayer(context, document, layer);
         // ADR-312: a layer that keeps contingent values says so.
         document = ContingentValueEndpoints.ApplyToLayer(context, document, layer, description);
 
@@ -5851,7 +5864,7 @@ public static class Program
         // the one it sent. `query` has refused a parameter it could not honour since 2026-08-15
         // and this route had never been held to the same rule.
         if (EditParameterRefusal(form, context, globalIdsHonoured: operation == EditOperation.Apply,
-                expectedDatesHonoured: operation == EditOperation.Apply) is { } refusedParameter)
+                expectedDatesHonoured: operation == EditOperation.Apply, versioned: layer.ServiceBranchVersioned) is { } refusedParameter)
         {
             await Results.Json(
                 new { error = new { code = 400, message = refusedParameter, details = Array.Empty<string>() } },
@@ -5943,7 +5956,7 @@ public static class Program
 
         DateTimeOffset? editMoment = string.Equals(
                 Field(form, context, "returnEditMoment"), "true", StringComparison.OrdinalIgnoreCase)
-            ? context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
+            ? layer.ServiceBranchVersioned ? await connections.DatabaseNowAsync(layer, cancellation).ConfigureAwait(false) : context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
             : null;
 
         await AuditEditsAsync(
@@ -5978,7 +5991,7 @@ public static class Program
     /// argument, and an edit a client directed at another version would have been written to the default one.
     /// </remarks>
     internal static string? EditParameterRefusal(
-        IFormCollection form, HttpContext context, bool globalIdsHonoured = false, bool expectedDatesHonoured = false)
+        IFormCollection form, HttpContext context, bool globalIdsHonoured = false, bool expectedDatesHonoured = false, bool versioned = false)
     {
         // <b>Honoured by applyEdits since 2026-09-15</b> (<see cref="GlobalIdEdits"/>); the single
         // operations take object ids by definition — deleteFeatures names its parameter objectIds.
@@ -5997,7 +6010,7 @@ public static class Program
                 + "the layer's applyEdits.";
         }
 
-        if (FeatureServerQueryParameters.GdbVersionRefusal(Field(form, context, "gdbVersion")) is { } versionRefusal)
+        if (!versioned && FeatureServerQueryParameters.GdbVersionRefusal(Field(form, context, "gdbVersion")) is { } versionRefusal)
         {
             return versionRefusal + " Nothing was applied.";
         }
@@ -6394,7 +6407,8 @@ public static class Program
             ? await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false)
             : FormCollection.Empty;
 
-        if (EditParameterRefusal(form, context, globalIdsHonoured: true) is { } refusedParameter)
+        // ADR-369: what gdbVersion means is asked again of each layer, where the service is known (PrepareEditAsync).
+        if (EditParameterRefusal(form, context, globalIdsHonoured: true, versioned: true) is { } refusedParameter)
         {
             await Results.Json(
                 new { error = new { code = 400, message = refusedParameter, details = Array.Empty<string>() } },
@@ -6536,7 +6550,9 @@ public static class Program
 
         DateTimeOffset? editMoment = string.Equals(
                 Field(form, context, "returnEditMoment"), "true", StringComparison.OrdinalIgnoreCase)
-            ? context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
+            ? prepared.Count > 0 && prepared[0].Layer.ServiceBranchVersioned
+                ? await connections.DatabaseNowAsync(prepared[0].Layer, cancellation).ConfigureAwait(false)
+                : context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
             : null;
 
         List<object> response = [];
@@ -6618,6 +6634,16 @@ public static class Program
                     updatesThroughView: updates is not null && deletes is null && (adds is null || Authorize.AddsThroughView(layer)))
                 .ConfigureAwait(false))
         {
+            return null;
+        }
+
+        // ADR-369 §5.5: the version is one the caller may edit, and no other session is editing it.
+        if (await BranchVersioning.EditRefusalAsync(context, layer, cancellation).ConfigureAwait(false) is { } notInVersion)
+        {
+            await Results.Json(
+                    new { error = new { code = notInVersion.Status, message = notInVersion.Message, details = Array.Empty<string>() } },
+                    statusCode: notInVersion.Status)
+                .ExecuteAsync(context).ConfigureAwait(false);
             return null;
         }
 

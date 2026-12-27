@@ -187,6 +187,7 @@ public sealed class PostgresLayerCatalog
 
         -- ADR-311, migration 145: whether its service tracks changes. On the end, read by name.
         s.change_tracking as service_change_tracking,
+        s.branch_versioned_at as service_branch_versioned_at,
 
         -- ADR-312, migration 146: its field groups and contingent values, or null. On the end, read by name.
         l.contingent_values::text as contingent_values
@@ -640,6 +641,7 @@ public sealed class PostgresLayerCatalog
             // ADR-288, migration 138.
             ServiceSyncEnabled = reader.GetBoolean(reader.GetOrdinal("service_sync_enabled")),
             ServiceChangeTracking = reader.GetBoolean(reader.GetOrdinal("service_change_tracking")),
+            ServiceBranchVersioned = !reader.IsDBNull(reader.GetOrdinal("service_branch_versioned_at")),
 
             // Migration 127.
             DataChangedAt = reader.IsDBNull(reader.GetOrdinal("data_changed_at"))
@@ -1028,6 +1030,7 @@ public sealed class PostgresLayerCatalog
         Dictionary<Guid, string?> credits = [];
         Dictionary<Guid, bool> syncs = [];
         Dictionary<Guid, bool> tracking = [];
+        Dictionary<Guid, DateTimeOffset> versioned = [];
         Dictionary<Guid, Guid> joined = [];
         Dictionary<Guid, string> titles = [];
         Dictionary<Guid, Graticula.Catalog.InspireSettings?> ogcInspire = [];
@@ -1119,6 +1122,11 @@ public sealed class PostgresLayerCatalog
                     syncs[owning] = reader.GetBoolean(reader.GetOrdinal("service_sync_enabled"));
                     tracking[owning] = reader.GetBoolean(reader.GetOrdinal("service_change_tracking"));
 
+                    if (!reader.IsDBNull(reader.GetOrdinal("service_branch_versioned_at")))
+                    {
+                        versioned[owning] = reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("service_branch_versioned_at"));
+                    }
+
                     if (!reader.IsDBNull(reader.GetOrdinal("service_joins")))
                     {
                         joined[owning] = reader.GetGuid(reader.GetOrdinal("service_joins"));
@@ -1207,6 +1215,7 @@ public sealed class PostgresLayerCatalog
                 CopyrightText = credits.GetValueOrDefault(id),
                 SyncEnabled = syncs.GetValueOrDefault(id),
                 ChangeTracking = tracking.GetValueOrDefault(id),
+                BranchVersionedAt = versioned.TryGetValue(id, out DateTimeOffset since) ? since : null,
                 Title = titles.GetValueOrDefault(id) ?? head.Name,
             });
         }

@@ -39,7 +39,7 @@ internal sealed partial class ServiceUsageCounter : BackgroundService
     /// <summary>The faces whose requests count as a service's use.</summary>
     private static readonly HashSet<string> Faces = new(StringComparer.OrdinalIgnoreCase)
     {
-        "FeatureServer", "MapServer", "ImageServer", "VectorTileServer",
+        "FeatureServer", "MapServer", "ImageServer", "VectorTileServer", "VersionManagementServer",
     };
 
     private readonly IServiceUsageStore _store;

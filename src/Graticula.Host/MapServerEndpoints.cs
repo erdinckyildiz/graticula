@@ -179,6 +179,9 @@ internal static class MapServerEndpoints
         string serviceItemId = PortalEndpoints.ItemIdOf(service, "MapServer");
         document = ServiceItem.Apply(context, document, serviceItemId);
 
+        // ADR-369: a branch-versioned service says so, and names its extension.
+        document = BranchVersioning.ApplyToService(context, document, service);
+
         if (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept))
         {
             string path = context.Request.Path;
@@ -305,7 +308,7 @@ internal static class MapServerEndpoints
             FeatureServerMetadataWriter.ArchivingInfo(described),
             layer.ServiceCopyrightText);
 
-        return (document, described);
+        return (BranchVersioning.ApplyToLayer(context, document, layer), described);
     }
 
     /// <summary>

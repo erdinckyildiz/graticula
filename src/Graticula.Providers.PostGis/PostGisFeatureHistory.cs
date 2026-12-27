@@ -56,11 +56,19 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
     /// <param name="dataSource">The pool for the layer's database.</param>
     /// <param name="layer">The layer.</param>
     public PostGisFeatureHistory(NpgsqlDataSource dataSource, LayerDefinition layer)
+        : this(layer)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         ArgumentNullException.ThrowIfNull(layer);
 
         _dataSource = dataSource;
+    }
+
+    /// <summary>One that only writes statements.</summary>
+    private PostGisFeatureHistory(LayerDefinition layer)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        _dataSource = null!;
         _layer = layer;
     }
 
@@ -371,9 +379,22 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
 
         foreach ((string schema, string table, int days) in kept)
         {
+            // ADR-369 §5.2: a version is read over the default as it was, so what its moments need is kept for as long as it is.
+            string versions = $"{LayerDefinition.Quote(schema)}.{LayerDefinition.Quote(table[..^Suffix.Length] + PostGisBranchVersions.Suffix)}";
+            string oldest = "'infinity'::timestamptz";
+            await using (NpgsqlCommand versioned = dataSource.CreateReaderCommand("select to_regclass(@v) is not null"))
+            {
+                versioned.Parameters.AddWithValue("v", versions);
+
+                if (await versioned.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true)
+                {
+                    oldest = $"(select min(least(b.moment, b.previous)) from {versions} b where b.kind = 'head')";
+                }
+            }
+
             await using NpgsqlCommand delete = dataSource.CreateReaderCommand(
                 $"delete from {LayerDefinition.Quote(schema)}.{LayerDefinition.Quote(table)} "
-                + "where gdb_to_date is not null and gdb_to_date < now() - make_interval(days => @days)");
+                + $"where gdb_to_date is not null and gdb_to_date < least(now() - make_interval(days => @days), {oldest})");
             delete.Parameters.AddWithValue("days", days);
 
             // A first prune of years of history is one long delete, bounded by the host's stop rather than 30 s.
@@ -900,6 +921,13 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
             + $"execute function {QualifiedFunction}()";
     }
 
+    /// <summary>The function for a table, asking its versions' moments where it has them.</summary>
+    /// <param name="layer">The table.</param>
+    /// <param name="versions">The table its versions' changes are kept in, quoted, or null.</param>
+    /// <returns>The statement.</returns>
+    internal static string FunctionSqlFor(LayerDefinition layer, string? versions) =>
+        new PostGisFeatureHistory(layer).FunctionSql(versions);
+
     /// <summary>
     /// The trigger function, one per archived table, with the table's names written into it.
     /// </summary>
@@ -927,9 +955,15 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
     /// pretending it knows the person.
     /// </para>
     /// </remarks>
-    private string FunctionSql()
+    private string FunctionSql(string? versions = null)
     {
         string id = LayerDefinition.Quote(_layer.IntegerIdentityColumn!);
+
+        // ADR-369 §5.2: on a branch-versioned table no change is stamped at or before a version's moment. A transaction that
+        // began before a reconcile and wrote after it would otherwise be stamped as if the version had already seen it.
+        string now = versions is null ? "now()" : "v_now";
+        string asked = versions is null ? string.Empty
+            : $"select greatest(now(), max(b.moment) + interval '1 microsecond') into v_now from {versions} b where b.kind = 'head';\n    ";
 
         return $$"""
             create or replace function {{QualifiedFunction}}() returns trigger
@@ -938,10 +972,12 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
                 v_editor text := nullif(current_setting('{{EditorSetting}}', true), '');
                 v_restored bigint := nullif(current_setting('{{RestoredSetting}}', true), '')::bigint;
                 v_closed timestamptz;
+                v_now timestamptz := now();
             begin
+                {{asked}}
                 if tg_op = 'TRUNCATE' then
                     update {{Qualified}}
-                       set gdb_to_date = greatest(now(), gdb_from_date), to_editor = v_editor,
+                       set gdb_to_date = greatest({{now}}, gdb_from_date), to_editor = v_editor,
                            to_role = session_user, closed_by = 'truncate'
                      where gdb_to_date is null;
                     return null;
@@ -949,7 +985,7 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
 
                 if tg_op in ('UPDATE', 'DELETE') then
                     update {{Qualified}}
-                       set gdb_to_date = greatest(now(), gdb_from_date), to_editor = v_editor,
+                       set gdb_to_date = greatest({{now}}, gdb_from_date), to_editor = v_editor,
                            to_role = session_user, closed_by = lower(tg_op)
                      where objectid = old.{{id}} and gdb_to_date is null
                     returning gdb_to_date into v_closed;
@@ -958,7 +994,7 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
                 if tg_op in ('INSERT', 'UPDATE') then
                     insert into {{Qualified}} (objectid, gdb_from_date, opened_by, from_editor, from_role, attributes, geom,
                                                restored_from)
-                    values (new.{{id}}, greatest(now(), coalesce(v_closed, now())), lower(tg_op), v_editor,
+                    values (new.{{id}}, greatest({{now}}, coalesce(v_closed, {{now}})), lower(tg_op), v_editor,
                             session_user, {{AttributesOf("new")}}, {{ShapeOf("new")}}, v_restored);
                 end if;
 

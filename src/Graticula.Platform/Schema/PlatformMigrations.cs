@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(158);
+    public static SchemaVersion ComponentSchemaVersion => new(159);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -186,7 +186,91 @@ public static class PlatformMigrations
         TheAssistantsTokensAreCountedV156,
         GraticulaFormsSignsInV157,
         AViewMayJoinAnotherLayerV158,
+        AServiceMayKeepBranchVersionsV159,
     ]);
+
+    /// <summary>
+    /// A hosted feature service may keep branch versions: when it began, each version, and who holds which — ADR-369.
+    /// </summary>
+    /// <remarks>
+    /// <b>What a version changed is not here</b>: it is kept beside each table in the datastore, as the history is. These rows
+    /// go with the service, into the recycle bin and back. A lock names its version without referring to it, because the
+    /// default version has a lock and no row; it is written as the service's own id. <b>Expand</b>: a node older than this
+    /// serves the default version, which is the table, and offers no other.
+    /// </remarks>
+    private static Migration AServiceMayKeepBranchVersionsV159 => Migration.Expand(
+        new SchemaVersion(159),
+        "A hosted feature service may keep branch versions, for VersionManagementServer (ADR-369).",
+
+        "alter table service add column if not exists branch_versioned_at timestamptz null",
+
+        """
+        create table if not exists branch_version (
+            id                 uuid        not null primary key,
+            number             bigint      generated always as identity,
+            tenant_id          uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            service_id         uuid        not null references service (id) on delete cascade,
+            owner_principal_id uuid        not null references principal (id) on delete cascade,
+            name               text        not null,
+            description        text        not null default '',
+            access             text        not null default 'private',
+            created_at         timestamptz not null default now(),
+            modified_at        timestamptz not null default now(),
+            common_at          timestamptz not null,
+            previous_at        timestamptz null,
+            reconciled_at      timestamptz null,
+            evaluated_at       timestamptz null,
+            constraint branch_version_access_known check (access in ('private', 'public', 'protected', 'hidden')),
+            constraint branch_version_name_shape check (length(name) between 1 and 62 and name !~ '[.;''"]')
+        )
+        """,
+
+        "create unique index if not exists branch_version_name on branch_version (service_id, owner_principal_id, lower(name))",
+
+        "alter table branch_version enable row level security",
+
+        "alter table branch_version force row level security",
+
+        "drop policy if exists tenant_floor on branch_version",
+
+        """
+        create policy tenant_floor on branch_version
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists branch_version_lock (
+            session_id   uuid        not null,
+            service_id   uuid        not null references service (id) on delete cascade,
+            version_id   uuid        not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            kind         text        not null,
+            locked_at    timestamptz not null default now(),
+            seconds      integer     not null,
+            can_post     boolean     not null default false,
+            primary key (version_id, principal_id),
+            constraint branch_version_lock_kind_known check (kind in ('read', 'write'))
+        )
+        """,
+
+        "create index if not exists branch_version_lock_service on branch_version_lock (service_id)",
+
+        // One writer at a time, whatever two requests arriving together find.
+        "create unique index if not exists branch_version_one_writer on branch_version_lock (version_id) where kind = 'write'",
+
+        "alter table branch_version_lock enable row level security",
+
+        "alter table branch_version_lock force row level security",
+
+        "drop policy if exists tenant_floor on branch_version_lock",
+
+        """
+        create policy tenant_floor on branch_version_lock
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// A view may put another layer's fields beside its source's — ADR-368, ArcGIS's hosted join view.
