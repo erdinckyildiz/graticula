@@ -167,7 +167,7 @@ internal static partial class McpCatalog
         {
             foreach (JsonNode? node in change)
             {
-                if (node is not JsonObject edit)
+                if (node.ObjectOrNull() is not { } edit)
                 {
                     throw new McpArgumentException("Each of 'changeQuestions' is an object {name, label?, required?, hint?, choices?}.");
                 }

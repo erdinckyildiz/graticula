@@ -143,6 +143,19 @@ public sealed class McpCreateToolsTests
     }
 
     [Fact]
+    public void A_question_written_as_json_text_is_read_as_the_object_it_holds()
+    {
+        FormQuestion(McpCatalog.Questions(new JsonArray("""{"type":"text","name":"species","label":"Species","required":true}""")));
+        Assert.Throws<McpArgumentException>(() => McpCatalog.Questions(new JsonArray("species")));
+
+        static void FormQuestion(IReadOnlyList<McpCatalog.FormQuestionSpec> read)
+        {
+            McpCatalog.FormQuestionSpec question = Assert.Single(read);
+            Assert.Equal(("text", "species", "Species", true), (question.Type, question.Name, question.Label, question.Required));
+        }
+    }
+
+    [Fact]
     public async Task Create_web_map_names_every_layer_of_a_service_with_a_popup()
     {
         (McpScope scope, FakeRest fake) = Scope(Publisher, r => r.Path switch

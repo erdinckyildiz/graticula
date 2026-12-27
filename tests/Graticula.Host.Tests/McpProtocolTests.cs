@@ -201,6 +201,40 @@ public sealed class McpProtocolTests
     }
 
     [Fact]
+    public void Every_array_argument_says_what_it_holds()
+    {
+        // An array without its items is read as a list of strings by ChatGPT's desktop agent: it sent a form's
+        // questions as text and was refused (2026-12-27, ADR-345 condition 2).
+        static IEnumerable<string> Silent(string at, JsonNode? schema)
+        {
+            if (schema is not JsonObject s)
+            {
+                yield break;
+            }
+
+            if (s["type"]?.ToString() == "array" && s["items"]?["type"] is null)
+            {
+                yield return at;
+            }
+
+            foreach ((string name, JsonNode? property) in s["properties"] as JsonObject ?? [])
+            {
+                foreach (string found in Silent($"{at}.{name}", property))
+                {
+                    yield return found;
+                }
+            }
+
+            foreach (string found in Silent($"{at}[]", s["items"]))
+            {
+                yield return found;
+            }
+        }
+
+        Assert.Empty(McpCatalog.Tools.SelectMany(t => Silent(t.Name, t.Describe()["inputSchema"])));
+    }
+
+    [Fact]
     public async Task A_tier_turned_off_is_unknown_to_tools_call()
     {
         JsonObject response = await CallAsync(Scope(Administrator, McpTiers.Read).Scope, "apply_edits",
