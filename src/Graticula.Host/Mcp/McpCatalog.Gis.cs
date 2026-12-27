@@ -65,7 +65,7 @@ internal static partial class McpCatalog
                 .Integer("maxLocations", $"How many candidates, 1–{MostCandidates}. Default 5.")
                 .Integer("outSR", "The spatial reference to return locations in. Default 4326.")
                 .Text("countryCode", "A country to look in, as the geocoder takes it (e.g. TUR). A locator built from a layer does not take one.")
-                .Json("location", "A point {x,y} (optionally with spatialReference) to rank nearer candidates first.", "object")
+                .Json("location", "A point {x,y} (optionally with spatialReference) to rank nearer candidates first.")
                 .Integer("distance", "With location: a radius in metres within which candidates are ranked first.")
                 .Text("locator", "The id of a locator item to search instead of the organisation's geocoder.")
                 .Build(),
@@ -75,7 +75,7 @@ internal static partial class McpCatalog
             "The address or place nearest a point, from the organisation's geocoder or a named locator.",
             McpTiers.Read, McpAnnotations.Reading,
             new Schema()
-                .Json("location", "The point {x,y} (longitude, latitude unless it carries a spatialReference).", "object", required: true)
+                .Json("location", "The point {x,y} (longitude, latitude unless it carries a spatialReference).", required: true)
                 .Integer("outSR", "The spatial reference to return the location in. Default 4326.")
                 .Integer("distance", "How far to look, in metres.")
                 .Text("locator", "The id of a locator item to search instead of the organisation's geocoder.")
@@ -86,11 +86,13 @@ internal static partial class McpCatalog
             "The best route through two or more stops on a network service: total length and time, turn-by-turn directions, and the route's geometry only when asked.",
             McpTiers.Read, McpAnnotations.Reading,
             new Schema()
-                .Json("stops", "Two or more stops in order: points [{x,y}] or [[x,y]] (longitude, latitude unless inSR says otherwise), "
-                    + "or features [{geometry:{x,y}, attributes:{Name}}], or the text 'x,y;x,y'.", "array", required: true)
+                .Objects("stops", "Two or more stops in order.", new Schema()
+                    .Number("x", "Longitude, unless inSR says otherwise.")
+                    .Number("y", "Latitude, unless inSR says otherwise.")
+                    .Text("name", "What the directions call it."), required: true)
                 .Text("service", "The network service, as Network/name or just the name. Default the first one the caller can see.")
                 .Integer("inSR", "The stops' spatial reference, when it is not 4326.")
-                .Json("travelMode", "A travel mode object, when the network has them.", "object")
+                .Json("travelMode", "A travel mode object, when the network has them.")
                 .Flag("returnDirections", "Include turn-by-turn directions. Default true.")
                 .Flag("returnGeometry", "Include the route's line. Default false.")
                 .Integer("outSR", "The spatial reference to return geometry in. Default 4326.")
@@ -114,7 +116,7 @@ internal static partial class McpCatalog
             new Schema()
                 .Text("service", "The geoprocessing service as folder/name.", required: true)
                 .Text("task", "The task's name.", required: true)
-                .Json("parameters", "The task's input parameters by name; an object or array value is sent as JSON, as REST takes it.", "object")
+                .Json("parameters", "The task's input parameters by name; an object or array value is sent as JSON, as REST takes it.")
                 .Build(),
             c => !c.Anonymous, RunGpTaskAsync),
 
@@ -426,12 +428,13 @@ internal static partial class McpCatalog
 
                 foreach (JsonNode? item in list)
                 {
-                    features.Add(item switch
+                    features.Add((item.ObjectOrNull() ?? item) switch
                     {
                         JsonArray { Count: >= 2 } pair when Coordinate(pair[0]) is { } x && Coordinate(pair[1]) is { } y => PointFeature(x, y),
                         JsonObject { } o when o["geometry"] is JsonObject g && Coordinate(g["x"]) is { } x && Coordinate(g["y"]) is { } y
                             => PointFeature(x, y, o["attributes"] as JsonObject),
-                        JsonObject { } o when Coordinate(o["x"]) is { } x && Coordinate(o["y"]) is { } y => PointFeature(x, y),
+                        JsonObject { } o when Coordinate(o["x"]) is { } x && Coordinate(o["y"]) is { } y
+                            => PointFeature(x, y, o.Optional("name") is { Length: > 0 } called ? new JsonObject { ["Name"] = called } : null),
                         _ => throw new McpArgumentException("Each stop is a point {x,y}, a pair [x,y], or a feature {geometry:{x,y}}."),
                     });
                 }

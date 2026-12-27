@@ -40,8 +40,8 @@ internal static partial class McpCatalog
                 .Text("title", "The form's title.", required: true)
                 .Text("service", "A hosted feature service as folder/name (list_services) whose layer the answers are written to.")
                 .Integer("layer", "The layer's id in that service (describe_service). Default 0.")
-                .Json("questions", "The questions, in order, each {type, name, label, required?, hint?, choices?}. type is an XLSForm type: text, integer, decimal, date, dateTime, select_one, select_multiple, geopoint, geotrace, geoshape, note or image. choices is a list of {name, label} or of strings, for select_one and select_multiple. With a layer, each name must be one of its fields.", "array")
-                .Json("model", "The whole form as {format: \"xlsform/1\", sheets: [{name, columns, rows}]}; overrides 'questions'.", "object")
+                .Objects("questions", "The questions, in order. With a layer, each name must be one of its fields.", QuestionShape())
+                .Json("model", "The whole form as {format: \"xlsform/1\", sheets: [{name, columns, rows}]}; overrides 'questions'.")
                 .Flag("publish", "Publish it after making it. Default false: it is published from its page in Studio.")
                 .Build(),
             c => c.HoldsAny(Privilege.ContentCreate), CreateFormAsync),
@@ -54,7 +54,7 @@ internal static partial class McpCatalog
                 .Text("title", "The map's title.", required: true)
                 .Text("snippet", "A line on what the map shows.")
                 .Texts("layers", "Its layers, top first: a service as folder/name for all its layers, or folder/name/{layer id} for one.")
-                .Json("document", "The whole web map document (operationalLayers, baseMap, spatialReference); overrides 'layers'.", "object")
+                .Json("document", "The whole web map document (operationalLayers, baseMap, spatialReference); overrides 'layers'.")
                 .Build(),
             c => c.HoldsAny(Privilege.ContentCreate), CreateWebMapAsync),
 
@@ -67,11 +67,24 @@ internal static partial class McpCatalog
             new Schema()
                 .Text("title", "The dashboard's title.", required: true)
                 .Text("snippet", "A line on what it shows.")
-                .Json("widgets", "Widgets to put in it, as update_dashboard's addWidgets describes them.", "array")
-                .Json("document", "The whole dashboard (desktopView with widgets and layout); not with 'widgets'.", "object")
+                .Objects("widgets", "Widgets to put in it.", WidgetShape())
+                .Json("document", "The whole dashboard (desktopView with widgets and layout); not with 'widgets'.")
                 .Build(),
             c => c.HoldsAny(Privilege.ContentCreate), CreateDashboardAsync),
     ];
+
+    /// <summary>One question of a form, as <c>create_form</c> and <c>update_form</c> take it.</summary>
+    private static Schema QuestionShape() => new Schema()
+        .Text("type", "Its XLSForm type.", true, "text", "integer", "decimal", "date", "dateTime", "select_one", "select_multiple", "geopoint", "geotrace", "geoshape", "note", "image")
+        .Text("name", "Its name: the field it is stored in.", required: true)
+        .Text("label", "What it asks. Default its name.")
+        .Flag("required", "Whether it must be answered.")
+        .Text("hint", "A hint under it.")
+        .Objects("choices", "For select_one and select_multiple, what to choose from.", ChoiceShape());
+
+    private static Schema ChoiceShape() => new Schema()
+        .Text("name", "The value stored.", required: true)
+        .Text("label", "What is shown. Default its name.");
 
     // ------------------------------------------------------------------------------------------------------- form
 
@@ -181,7 +194,7 @@ internal static partial class McpCatalog
 
         foreach (JsonNode? node in questions)
         {
-            if (node is not JsonObject q)
+            if (node.ObjectOrNull() is not { } q)
             {
                 throw new McpArgumentException("Each question is an object {type, name, label}.");
             }
@@ -195,7 +208,7 @@ internal static partial class McpCatalog
             {
                 foreach (JsonNode? choice in list)
                 {
-                    choices.Add(choice switch
+                    choices.Add((choice.ObjectOrNull() ?? choice) switch
                     {
                         JsonObject o => (o.Required("name"), o.Optional("label") ?? o.Required("name")),
                         JsonValue v when v.TryGetValue(out string? text) => (text, text),

@@ -158,6 +158,23 @@ internal static partial class McpCatalog
     /// <summary>The kinds a widget spec names, in the order the tools' descriptions list them.</summary>
     internal const string WidgetKinds = "indicator, gauge, chart, list, table, details, map, legend, text, embed, categorySelector, numberSelector or dateSelector";
 
+    /// <summary>One widget, as <c>create_dashboard</c> and <c>update_dashboard</c> take it.</summary>
+    private static Schema WidgetShape() => new Schema()
+        .Text("type", "What kind it is.", true, "indicator", "gauge", "chart", "list", "table", "details", "map", "legend", "text", "embed", "categorySelector", "numberSelector", "dateSelector")
+        .Text("name", "Its name in the designer.")
+        .Text("caption", "The heading over it.")
+        .Text("layer", "Its data, as folder/name/{layer id}: every kind but map, legend, text and embed.")
+        .Text("statistic", "What an indicator, gauge or chart shows.", false, "count", "sum", "avg", "min", "max")
+        .Text("field", "The field a sum, average, minimum or maximum is of, or the field a number or date selector filters by.")
+        .Text("groupBy", "A chart's or category selector's field.")
+        .Text("chart", "A chart's kind. Default bar.", false, "bar", "pie")
+        .Texts("fields", "The fields a list or table shows; a list's first is its bold line.")
+        .Number("max", "A gauge's end. Default a count's or sum's total over the whole layer, or the field's greatest value for avg, min and max.")
+        .Text("mapItemId", "The web map a map widget shows.")
+        .Text("text", "What a text widget says; a blank line starts a new paragraph.")
+        .Text("url", "An embed's https address.")
+        .Text("content", "What an embed shows.", false, "image", "document", "video");
+
     /// <summary>
     /// Widgets that hold one figure or one control: they share a short band, four to a row (the grid's small kind). A
     /// gauge is not one: its arc was cut off in the short row (dev, 2026-12-16).
@@ -413,7 +430,7 @@ internal static partial class McpCatalog
 
         foreach (JsonNode? node in specs ?? [])
         {
-            if (node is not JsonObject spec)
+            if (node.ObjectOrNull() is not { } spec)
             {
                 throw new McpArgumentException($"Each of '{argument}' is an object {{type, ...}}.");
             }
