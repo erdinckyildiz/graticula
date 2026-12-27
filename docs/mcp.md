@@ -100,6 +100,22 @@ Claude Desktop starts local programs, so it uses the stdio bridge. Add this to `
 
 Restart Claude Desktop after you change the file.
 
+### ChatGPT desktop
+
+ChatGPT's desktop app and its `codex` command line read `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.graticula]
+command = 'C:\Tools\graticula-mcp\graticula-mcp.exe'
+
+[mcp_servers.graticula.env]
+GRATICULA_URL = "https://gis.example.org"
+GRATICULA_TOKEN_FILE = 'C:\Users\alice\.graticula\token'
+```
+
+Restart the app after you change the file. This client speaks MCP 2026-07-28, which needs a `graticula-mcp` released
+after v2.0.23; an older one is refused with *The MCP-Protocol-Version header ('') must be the revision the message names*.
+
 ## 4a. claude.ai custom connector (and any remote MCP client that signs in)
 
 A remote connector sends no header: it asks `/mcp`, is told where to sign in, and sends the member to this server's sign-in
