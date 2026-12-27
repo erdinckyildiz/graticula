@@ -36391,7 +36391,7 @@ function drawDocSide() {
       <dt>Updated</dt><dd>${h(day(doc.modified))}</dd>
     </dl>
     ${doc.kind === "form" ? `<p class="hint">A form people fill in at its own address, online or offline. Its questions
-      are kept as an XLSForm; publishing makes the layer its answers are stored in.</p>`
+      are kept as an XLSForm; publishing makes the layer its answers are stored in, unless it names one that already exists.</p>`
     : docIsNet(doc) ? `<p class="hint">Routes, service areas and closest facilities over a line layer. ArcGIS clients that may
       read this item solve on it at its service URL; share it to let others use it.</p>`
     : doc.kind === "streamservice" ? `<p class="hint">A stream service: positions sent to it over HTTP are shown live on every
@@ -37322,6 +37322,13 @@ async function formReaderMayExport(service) {
 /** Set by the designer's Publish: the form's page opens what publishing does as soon as it is drawn. */
 let formPublishOnOpen = false;
 
+/** Whether the form's settings sheet names a layer of this server to write to (`submission_url`, ADR-287 §5.17). */
+function formNamesALayer(model) {
+  const sheet = (model?.sheets || []).find(s => String(s.name).toLowerCase() === "settings");
+  const at = (sheet?.columns || []).findIndex(c => String(c).trim().toLowerCase() === "submission_url");
+  return at >= 0 && !!String(sheet.rows?.[0]?.[at] ?? "").trim();
+}
+
 /** The Form panel: questions, sharing, published or not and to what, the check's notes, and Publish. */
 function drawFormState() {
   const f = formHere;
@@ -37355,8 +37362,10 @@ function drawFormState() {
     ${notices.length ? formIssuesTable(notices, `Notes from the check (${notices.length})`, "Note", "formNotices") : ""}
     ${!pub && !refusals.length ? `<p class="formact"><button type="button" class="primary" id="formPublishOpen"
         aria-describedby="formPublishWhy">Publish…</button></p>
-      <p class="hint" id="formPublishWhy">Publishing makes a hosted feature layer from the questions — a field for each,
-        a choice list for each list, a related table for each repeat. You see what it will make before anything is made.</p>` : ""}
+      ${formNamesALayer(f.read.model) ? `<p class="hint" id="formPublishWhy">This form writes to a layer that already exists. You see which one, and
+        the field each answer goes into, before it is published.</p>`
+      : `<p class="hint" id="formPublishWhy">Publishing makes a hosted feature layer from the questions — a field for each,
+        a choice list for each list, a related table for each repeat. You see what it will make before anything is made.</p>`}` : ""}
     ${pub && f.read.changedSincePublished && !refusals.length ? `<p class="formact"><button type="button" class="primary" id="formPublishOpen"
         aria-describedby="formPublishWhy">Publish again…</button></p>
       <p class="hint" id="formPublishWhy">The form was changed in the designer after it was published. People filling it in
@@ -37397,18 +37406,22 @@ async function formShowPlan(button) {
   if (formHere !== f) return;
   $("docSays").textContent = "";
 
-  if (!check?.accepted || !check.plan) {
+  // A form that names a layer makes none: what is shown is that layer, and what stops the form writing to it.
+  const target = check?.writesTo || null;
+  f.existing = !!target;
+  const stops = [...(check?.refusals || []), ...(target?.refusals || [])];
+  if (!check?.accepted || !check.plan || stops.length) {
     plan.innerHTML = `<h5 id="formPlanHead" tabindex="-1">It cannot be published as it is</h5>
-      ${formIssuesTable(check?.refusals || [], "What to change, by row", "What to change")}
+      ${formIssuesTable(stops, "What to change, by row", "What to change")}
       <p class="row"><button type="button" class="ghost" id="formPublishCancel">Close</button></p>`;
     plan.hidden = false;
     $("formPlanHead").focus();
     return;
   }
 
-  const p = check.plan;
+  const p = target || check.plan;
   if (f.read.publication) {
-    formShowChanges(p, f.read.publication);
+    formShowChanges(p, f.read.publication, !!target);
     return;
   }
   const lists = new Map((p.domains || []).map(d => [d.name, d]));
@@ -37416,19 +37429,20 @@ async function formShowPlan(button) {
     <h6>${h(l.name)} <span class="hint">— ${h(formGeometryWord(l.geometryType))}${l.parentRepeat !== null && l.parentRepeat !== undefined
       ? `, related to ${l.parentRepeat ? `the repeat <code>${h(l.parentRepeat)}</code>` : "the top layer"} by <code>parentglobalid</code>` : ""}</span></h6>
     <div class="widetable" tabindex="0" role="region" aria-label="Fields of ${h(l.name)}"><table class="formplan">
-      <thead><tr><th scope="col">Question</th><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Choice list</th></tr></thead>
+      <thead><tr><th scope="col">Question</th><th scope="col">Field</th><th scope="col">Type</th>${target ? "" : `<th scope="col">Choice list</th>`}</tr></thead>
       <tbody>${(l.fields || []).length ? l.fields.map(fd => `<tr><td>${h(fd.alias || fd.question)}${fd.alias && fd.alias.toLowerCase() !== String(fd.question).toLowerCase() ? `<div class="rowmeta"><code>${h(fd.question)}</code></div>` : ""}</td>
         <td><code>${h(fd.column)}</code></td><td>${h(fd.type)}${fd.length ? ` <span class="hint">${num(fd.length)}</span>` : ""}</td>
-        <td>${fd.domain ? `${h(fd.domain)} <span class="hint">${num(lists.get(fd.domain)?.codes || 0)} choices</span>` : "—"}</td></tr>`).join("")
-        : `<tr><td colspan="4" class="empty">No fields of its own.</td></tr>`}</tbody>
+        ${target ? "" : `<td>${fd.domain ? `${h(fd.domain)} <span class="hint">${num(lists.get(fd.domain)?.codes || 0)} choices</span>` : "—"}</td>`}</tr>`).join("")
+        : `<tr><td colspan="${target ? 3 : 4}" class="empty">No fields of its own.</td></tr>`}</tbody>
     </table></div>
     ${(l.attachments || []).length ? `<p class="hint">Kept as attachments: ${l.attachments.map(a => `<code>${h(a)}</code>`).join(", ")}.</p>` : ""}`;
 
   plan.innerHTML = `
-    <h5 id="formPlanHead" tabindex="-1">What publishing makes</h5>
-    <p>A hosted feature service, <b>${h(p.service)}</b>, stored in WGS 84, with ${num(p.layers.length)}
+    <h5 id="formPlanHead" tabindex="-1">${target ? "Where the answers go" : "What publishing makes"}</h5>
+    ${target ? `<p>Publishing makes no new layer and adds no fields. The answers are written to this layer, which already exists:
+      <b>${h(p.service)}</b></p>` : `<p>A hosted feature service, <b>${h(p.service)}</b>, stored in WGS 84, with ${num(p.layers.length)}
       ${p.layers.length === 1 ? "layer" : "layers and tables"}${(p.domains || []).length
-      ? ` and ${num(p.domains.length)} ${p.domains.length === 1 ? "choice list" : "choice lists"}` : ""}.</p>
+      ? ` and ${num(p.domains.length)} ${p.domains.length === 1 ? "choice list" : "choice lists"}` : ""}.</p>`}
     ${p.layers.map(layerHtml).join("")}
     ${(p.domains || []).length ? `<h6>Choice lists</h6><ul class="formlists">${p.domains.map(d =>
       `<li><code>${h(d.name)}</code> <span class="hint">from the list <code>${h(d.list)}</code>, ${num(d.codes)} choices</span></li>`).join("")}</ul>` : ""}
@@ -37440,9 +37454,10 @@ async function formShowPlan(button) {
 
 /**
  * Publish again: what changes in the layers, worked out from the plan against what was published — the new fields, and
- * the questions taken out whose fields and answers stay (ADR-287 §5.13). The server refuses what cannot change.
+ * the questions taken out whose fields and answers stay (ADR-287 §5.13). The server refuses what cannot change. A form
+ * that writes to a layer that already existed (`existing`) adds no field to it: its new questions fill fields it has.
  */
-function formShowChanges(p, pub) {
+function formShowChanges(p, pub, existing) {
   const plan = $("formPlan");
   const added = [];
   const kept = [];
@@ -37455,7 +37470,9 @@ function formShowChanges(p, pub) {
   }
   plan.innerHTML = `
     <h5 id="formPlanHead" tabindex="-1">What publishing again changes</h5>
-    ${added.length ? `<p>New fields in <b>${h(p.service)}</b>, empty in the records already sent:</p>
+    ${added.length ? `${existing
+        ? `<p>The form starts filling in these fields, which the layer already has:</p>`
+        : `<p>New fields in <b>${h(p.service)}</b>, empty in the records already sent:</p>`}
       <ul class="formlists">${added.map(a => `<li>${h(a.fd.alias || a.fd.question)} — <code>${h(a.fd.column)}</code>,
         ${h(a.fd.type)} <span class="hint">in ${h(a.layer)}</span></li>`).join("")}</ul>`
       : `<p>No new fields: the questions change, the layers do not.</p>`}
@@ -37474,7 +37491,7 @@ async function formPublishNow(button) {
   const f = formHere;
   button.disabled = true;
   $("formPublishCancel")?.setAttribute("disabled", "");
-  $("docSays").textContent = "Publishing — making the layers, their fields and choice lists…";
+  $("docSays").textContent = f.existing ? "Publishing…" : "Publishing — making the layers, their fields and choice lists…";
   let pub;
   try {
     pub = await api(`/admin/forms/${encodeURIComponent(f.id)}/publish`, {
@@ -37501,6 +37518,7 @@ async function formPublishNow(button) {
   await showDocumentItem(f.id);
   $("docSays").textContent = (f.read.publication
     ? `Published again: ${num(pub?.fieldsAdded || 0)} new ${pub?.fieldsAdded === 1 ? "field" : "fields"} in ${pub?.service || "its service"}. People filling it in now get this version.`
+    : f.existing ? `Published. The answers are written to ${pub?.service || ""}.${after}`
     : `Published as ${pub?.service || "a hosted feature service"}, with ${num((pub?.layers || []).length)}
     ${(pub?.layers || []).length === 1 ? "layer" : "layers and tables"}.${after}`).replace(/\s+/g, " ");
   // The page is redrawn under the reader; the Form panel's heading, which now says Published, is where they continue.
