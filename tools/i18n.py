@@ -53,11 +53,13 @@ def is_word(text, markup=False):
     # Judged without its values: "On, offering {0} tools.{1}" ends in a brace only because a value ends it, and was
     # refused as code until 2026-12-13.
     # A number beside a word in lower case — "{0} places" — is a count a reader sees, and was left in English.
-    counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\})?", t) is not None
+    # So is the count as a sentence ("{0} categories.", "{0} saved."), 2026-12-27. A word between two values stays out
+    # ("{0} by {1}"): as a pattern it would match titles people wrote, and translate the middle of them.
+    counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\}|\.)?", t) is not None
     # A state and its qualifier — "Started, failing" — is words, though a list of identifiers is written the same way;
     # the capital that begins it is what a list of keys or classes does not have (D-652).
     qualified = re.fullmatch(r"[A-Z][a-z]+(, [a-z]+( [a-z]+)*)+", t) is not None
-    if not markup and not counted and not qualified and CODEISH.search(re.sub(r"\{\d+\}", "", t).strip() or t):
+    if not markup and not counted and not qualified and CODEISH.search(re.sub(r"\{\d+\}", "", re.sub(r"^\{\d+\}[.:] (?=\{|[A-Z])", "", t)).strip() or t):
         return False
     # Already another language's (the form app's Turkish words sit beside their English keys).
     if re.search(r"[ğışĞİŞ]|\b(ve|bir|için|değil|olarak|önce)\b", t):

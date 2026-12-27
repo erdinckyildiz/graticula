@@ -1,0 +1,84 @@
+/* ADR-367: a layer's charts in Map Viewer (webmap-charts.js). The tokens are the map viewer's own (webmap.html); the
+   series colours are the dashboards' (dashboard.css), so a chart keeps its colours in both. */
+:root { --c1: #1f5fa8; --c2: #b8422e; --c3: #2f7a55; --c4: #92620d; --c5: #6b3fa0; --c6: #0b6157; --c7: #a63a6b; --c8: #4d5b70; }
+:root[data-theme="dark"] { --c1: #6aa6ff; --c2: #f58a7f; --c3: #6fcf9b; --c4: #f0bd5c; --c5: #c39bf0; --c6: #4fd1c5; --c7: #f08cbf; --c8: #a9b6cc; }
+
+.wmch-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.wmch-row { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.wmch-said { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.wmch-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.wmch-acts button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.wmch-head { font-size: 13px; font-weight: 600; margin: 14px 0 8px; }
+.wmch-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wmch-kinds button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-height: 68px; padding: 10px 4px;
+  font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.wmch-g { border: 0; border-top: 1px solid var(--rule); margin: 12px 0 0; padding: 10px 0 0; min-width: 0; }
+.wmch-g > legend { float: inline-start; width: 100%; font-size: 13px; font-weight: 600; padding: 0; margin: 0 0 2px; }
+.wmch-g > legend + * { clear: both; }
+.wmch-many { border: 0; margin: 0; padding: 0; min-width: 0; }
+.wmch-many .check { overflow-wrap: anywhere; }
+.wmch-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wmch-two input { width: 100%; min-width: 0; }
+[data-wmch="back"].linkbtn { min-height: 24px; }
+.wmch .check { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; }
+
+#chartPanel { position: absolute; inset-inline: 0; bottom: 0; height: 40%; z-index: 35; display: flex; flex-direction: column;
+  background: var(--surface); border-top: 1px solid var(--rule); }
+/* The close button keeps the corner: the controls wrap under the title before it does. */
+.charthead { position: relative; display: flex; align-items: center; gap: 4px 10px; padding-block: 6px; padding-inline: 10px 50px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+#chartClose { position: absolute; inset-block-start: 6px; inset-inline-end: 10px; }
+.chartacts { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-inline-start: auto; }
+.charthead h2 { font-size: 14px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.charthead .said { margin: 0; min-width: 0; flex: 1 1 14rem; }
+.charthead button { min-height: 32px; min-width: 32px; }
+#chartBody { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 6px; overflow: hidden; }
+.wmch-none { margin: auto; color: var(--muted); }
+.wmch-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-size: 12px; color: var(--muted); text-align: center; flex: none; }
+.wmch-plot { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.wmch-svg { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.cplot { display: block; direction: ltr; }
+.cplot text { font-size: 12px; fill: var(--muted); font-family: inherit; }
+.cplot .cbig { font-size: 26px; font-weight: 600; fill: var(--ink); }
+.cplot .caxis { fill: var(--ink); }
+.cplot .cgrid { stroke: var(--rule); }
+.cplot .cgrid.zero { stroke: var(--rule-strong); }
+.cplot .cring { fill: none; stroke: var(--rule-strong); }
+.cplot .chit { fill: transparent; }
+/* A line drawn over the marks does not take their clicks. */
+.cplot .cover { pointer-events: none; }
+.cplot .cmark.pick { cursor: pointer; }
+.cplot .cmark.pick:hover { filter: brightness(1.12); }
+.cplot .cmark.dim { opacity: .3; }
+.cplot .cmark:focus { outline: none; }
+.cplot .cmark:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.wmch-legend { list-style: none; margin: 0; padding: 4px 0; flex: 0 1 auto; max-width: 34%; overflow: auto; font-size: 12px; }
+.wmch-legend li { display: flex; align-items: baseline; gap: 6px; padding: 0; overflow-wrap: anywhere; }
+.wmch-legend b { margin-inline-start: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+.wmch-key { flex: none; width: 11px; height: 11px; border-radius: 2px; align-self: center; }
+.wmch-key.line { height: 3px; border-radius: 0; width: 14px; }
+.wmch-ramp { display: flex; flex-direction: column; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.wmch-ramp i { flex: 1; width: 12px; min-height: 40px; max-height: 160px; border: 1px solid var(--rule); background: linear-gradient(to top, color-mix(in srgb, var(--c1) 12%, var(--surface)), var(--c1)); }
+.wmch-table { overflow: auto; flex: 1; }
+.wmch-table table { border-collapse: collapse; font-size: 12px; min-width: 50%; }
+.wmch-table th, .wmch-table td { padding: 4px 8px; border-bottom: 1px solid var(--rule); text-align: start; white-space: nowrap; }
+.wmch-table thead th { position: sticky; top: 0; background: var(--surface); }
+.wmch-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  #chartPanel { height: 60%; }
+  #side [data-wmch="back"].linkbtn { min-height: 44px; }
+  .charthead { padding-block: 4px; padding-inline: 8px 54px; min-height: 54px; }
+  #chartClose { inset-block-start: 4px; inset-inline-end: 4px; }
+  .chartacts { margin-inline-start: 0; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; padding: 2px; }
+  .chartacts > * { flex: none; }
+  .wmch-sub { -webkit-line-clamp: 1; }
+  .wmch-plot { min-height: 140px; }
+  .wmch-ramp { flex-direction: row; max-height: none; }
+  .wmch-ramp span:first-child { order: 3; }
+  .wmch-ramp i { width: auto; height: 12px; min-height: 0; background: linear-gradient(to right, color-mix(in srgb, var(--c1) 12%, var(--surface)), var(--c1)); }
+  .charthead button { min-height: 44px; min-width: 44px; }
+  .charthead .said { flex-basis: 100%; }
+  .wmch-plot { flex-direction: column; gap: 4px; }
+  .wmch-legend { max-width: none; max-height: 30%; display: flex; flex-wrap: wrap; gap: 0 12px; }
+  .wmch-legend b { margin-inline-start: 0; }
+}

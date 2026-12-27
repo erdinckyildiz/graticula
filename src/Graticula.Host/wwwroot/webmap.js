@@ -1948,6 +1948,7 @@ async function wmSetFilter(layer, expression) {
     run.ol.getSource().refresh();
   }
 
+  if (typeof wmchRefresh === "function") wmchRefresh(layer);
   // The table shows the filtered layer too, from its first page (design review 2026-10-01).
   if (wmTable.layer === layer && !wmTableChanges().length) {
     wmTable.page = 0;
@@ -2170,6 +2171,7 @@ function wmLayerOnClick(event) {
       wmApplyAll();
       wmMarkDirty();
       if (wmTable.layer === layer) wmCloseTable();
+      if (typeof wmchLayerGone === "function") wmchLayerGone(layer);
       wmDrawTime();
       wmDrawLayerList();
       // Said in the header, with what is left: it went on counting the removed layers (ADR-079's review, 2026-10-14),
@@ -2715,6 +2717,7 @@ let wmMeasuring = null;
  * a card appears for features, or for a layer that could not be asked.
  */
 async function wmIdentify(coordinate) {
+  if (typeof wmchUnmark === "function") wmchUnmark();
   wmLastClick = coordinate;
   wmIdentified.clear();
   const card = wm$("identify");
@@ -3408,10 +3411,11 @@ document.addEventListener("keydown", event => {
 
 /** The tools that act on the selected layer, and the map tools under the divider. */
 // ADR-313: Forms writes the layer's formInfo; its panel and actions are webmap-form.js's.
-const WM_LAYER_TOOLS = ["properties", "style", "filter", "popup", "form", "labels"];
+// ADR-367: Charts writes the layer's charts; its panel and the chart under the map are webmap-charts.js's.
+const WM_LAYER_TOOLS = ["properties", "style", "filter", "popup", "form", "labels", "charts"];
 const WM_MAP_TOOLS = ["search", "measure", "analysis"];
 const WM_TOOL_NAMES = {
-  properties: "Properties", style: "Styles", filter: "Filter", popup: "Pop-ups", form: "Forms", labels: "Labels",
+  properties: "Properties", style: "Styles", filter: "Filter", popup: "Pop-ups", form: "Forms", labels: "Labels", charts: "Charts",
   search: "Search", measure: "Measure", analysis: "Analysis",
 };
 
@@ -3577,7 +3581,8 @@ function wmDrawSide() {
   const tool = wmSide.tool;
   if (!tool) return;
   wm$("sideTitle").textContent = WM_LAYER_TOOLS.includes(tool) && layer
-    ? `${WM_TOOL_NAMES[tool]} · ${layer.title || "Untitled layer"}` : WM_TOOL_NAMES[tool];
+    // The tool's name in the reader's language beside the layer's own: together they are no text the pages know.
+    ? `${window.GraticulaI18n && GraticulaI18n.t ? GraticulaI18n.t(WM_TOOL_NAMES[tool]) : WM_TOOL_NAMES[tool]} · ${layer.title || "Untitled layer"}` : WM_TOOL_NAMES[tool];
   if (!WM_LAYER_TOOLS.includes(tool)) return;
   wmRedraw(wm$("layerTool"), wmLayerToolMarkup(tool, layer));
 }
@@ -3604,6 +3609,7 @@ function wmLayerToolMarkup(tool, layer) {
   if (tool === "popup") return wmPopupPanel(layer, run, key, title);
   if (tool === "form") return typeof wmfPanel === "function" ? wmfPanel(layer, run, key) : "";
   if (tool === "labels") return wmLabelPanel(layer, run, key);
+  if (tool === "charts") return typeof wmchPanel === "function" ? wmchPanel(layer) : "";
   if (tool === "filter") return wmFilterMarkup(layer, run, key, title, (layer.layerDefinition && layer.layerDefinition.definitionExpression) || "");
   return "";
 }
@@ -4050,6 +4056,7 @@ wm$("mapDelete").addEventListener("click", async () => {
 
 /** Draws a document: basemap, layers, view. */
 async function wmOpen(doc) {
+  if (typeof wmchLayerGone === "function") wmchLayerGone(null);
   wmState.doc = doc && typeof doc === "object" ? doc : wmEmptyDocument();
   const lifted = wmLiftGroups(wmState.doc);
   wmState.liftedGroups = lifted.count;
@@ -5350,6 +5357,7 @@ function wmRefreshLayer(layer, mapOnly = false) {
   const run = wmRuntime.get(layer) || {};
   const source = run.ol && run.ol.getSource && run.ol.getSource();
   if (source && source.refresh) source.refresh();
+  if (typeof wmchRefresh === "function") wmchRefresh(layer);
   if (mapOnly || wmTable.layer !== layer) return;
   // Unsaved cells are not read over; the table says the card saved (design review 2026-10-01).
   if (wmTableChanges().length) {
@@ -5566,6 +5574,8 @@ const WM_TABLE_PAGE = 50;
  * map to its feature.
  */
 function wmOpenTable(layer) {
+  // The chart stands where the table does (ADR-367).
+  if (typeof wmchClose === "function") wmchClose(false);
   wmTable.layer = layer;
   wmTable.page = 0;
   wmTable.chosen = -1;
@@ -6134,6 +6144,7 @@ function wmApplyTime() {
       const source = run.ol && run.ol.getSource && run.ol.getSource();
       if (source && source.refresh) source.refresh();
     }
+    if (typeof wmchRefresh === "function") for (const layer of wmTimeLayers()) wmchRefresh(layer);
     if (wmTable.layer && wmTimeLayers().includes(wmTable.layer)) {
       wmTable.page = 0;
       wmLoadTable();

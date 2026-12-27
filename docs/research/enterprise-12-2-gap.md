@@ -86,7 +86,7 @@ Both are band 1.
 | Collaboration workspaces | Missing | Partnerships are between organisations in one deployment (ADR-219) |
 | Export Group Content | Missing | — |
 | Map Viewer: forms (basic, choice, attachment elements) | Built 2026-11-22 | The viewer's Forms tool writes `formInfo` and Studio's editor applies it (ADR-313). Graticula's own XLSForm forms are separate (ADR-287) |
-| Map Viewer: symbol layer order and lock, move-along-line animation, oriented imagery, charts | Missing | — |
+| Map Viewer: symbol layer order and lock, move-along-line animation, oriented imagery | Missing | — |
 | Map Viewer: time series | Partly | Time slider (ADR-132) |
 | Scene Viewer: Gaussian splats with profile and line of sight | Have | `scene.js` (ADR-272, ADR-278) |
 | Scene Viewer: glow, Location tool, welcome screen, obscured markers | Missing | — |
@@ -109,7 +109,7 @@ Both are band 1.
 | Offline sync | Built: on-demand and preplanned areas in Field Maps, Download Map and Sync in Pro | ADR-288 ~~`REQUIRES PROTOTYPE`~~ `ACCEPTED` 2026-11-22; D-401 repaid |
 | Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321); **2026-12-16:** Studio's own Experience Builder runtime and builder decided (ADR-361): the runtime draws an experience's pages and its first widget set; the builder places, moves, resizes and sets them on a fixed page, saves the draft and publishes. StoryMaps and Instant Apps are still stored, not run | ADR-264, ADR-320, ADR-321 |
 | Survey123 field app | Not measured (own XLSForm client, ADR-287) | ADR-287 |
-| Map Viewer: Arcade, form authoring, charts | Partly, 2026-11-22 | Form authoring and a clean-room Arcade core in the browser (ADR-313); charts missing |
+| Map Viewer: Arcade, form authoring, charts | Built | Form authoring and a clean-room Arcade core in the browser (ADR-313). Charts, 2026-12-27 (ADR-367) |
 | HA and multi-machine | ~~Phases 0–1~~ The server tier is built: ADR-012 phases 0–4 (two nodes, shared directories, Caddy, rolling upgrade), all discharged by 2026-11-01. **The store's own availability is missing** — ADR-012 left it "decided separately" | ADR-012, D-391; ADR-319 (store failover, group 2) |
 | Backup and DR | Partly, restore is CLI-only | ADR-193 |
 | Monitoring | Logs, usage and health. No metrics endpoint found (not verified) | ADR-045, ADR-061, ADR-135 |

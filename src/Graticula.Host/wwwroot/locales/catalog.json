@@ -311,7 +311,7 @@
 "* required": [
 "webmap-form.js:1433",
 "webmap-form.js:509",
-"webmap.js:5025"
+"webmap.js:5032"
 ],
 "+ Fill": [
 "console.js:11819"
@@ -332,7 +332,7 @@
 "console.js:11819"
 ],
 "+{0} more": [
-"webmap.js:6451"
+"webmap.js:6462"
 ],
 ", a custom scheme such as": [
 "index.html:3097"
@@ -455,7 +455,7 @@
 "experience.js:9346"
 ],
 "1 layer is from a {0} service; {1} won't see it: {2}.": [
-"webmap.js:3816"
+"webmap.js:3822"
 ],
 "1 layer is on the map and listed under Results.": [
 "experience.js:8672"
@@ -515,7 +515,7 @@
 ],
 "1,000 separator": [
 "webmap-popup-designer.js:218",
-"webmap.js:4747"
+"webmap.js:4754"
 ],
 "1. At your provider": [
 "console.js:2490",
@@ -532,7 +532,7 @@
 "view.js:330"
 ],
 "12/21/1997 6:00 PM": [
-"webmap.js:4737"
+"webmap.js:4744"
 ],
 "13px sans-serif": [
 "graticula-scene-tools.js:217"
@@ -544,7 +544,7 @@
 "console.js:41944"
 ],
 "18px sans-serif": [
-"webmap.js:6462"
+"webmap.js:6473"
 ],
 "1:{0} — {1} (level {2})": [
 "console.js:19750"
@@ -558,17 +558,17 @@
 "console.js:2754"
 ],
 "20px sans-serif": [
-"webmap.js:6472"
+"webmap.js:6483"
 ],
 "21 Dec 1997": [
-"webmap.js:4734"
+"webmap.js:4741"
 ],
 "21/12/1997 6:00 PM": [
-"webmap.js:4739"
+"webmap.js:4746"
 ],
 "21px sans-serif": [
-"webmap.js:6432",
-"webmap.js:6441"
+"webmap.js:6443",
+"webmap.js:6452"
 ],
 "2D at the source": [
 "console.js:30807"
@@ -646,16 +646,16 @@
 "webmap.js:363"
 ],
 "600 18px sans-serif": [
-"webmap.js:6422"
+"webmap.js:6433"
 ],
 "600 21px sans-serif": [
-"webmap.js:6438"
+"webmap.js:6449"
 ],
 "600 26px sans-serif": [
-"webmap.js:6429"
+"webmap.js:6440"
 ],
 "600 44px sans-serif": [
-"webmap.js:6378"
+"webmap.js:6389"
 ],
 "64-bit float": [
 "console.js:41945"
@@ -698,7 +698,7 @@
 ],
 "A CSV or GeoJSON file, published as a layer private to you.": [
 "index.html:275",
-"webmap.html:1032"
+"webmap.html:1052"
 ],
 "A Date or DateOnly cannot be compared with a Time.": [
 "arcade.js:878"
@@ -798,6 +798,12 @@
 ],
 "A change is waiting for your answer.": [
 "assistant-studio.js:411"
+],
+"A chart draws at most {0} series.": [
+"webmap-charts.js:287"
+],
+"A chart needs at least one number field.": [
+"webmap-charts.js:286"
 ],
 "A choice's value, not its label.": [
 "form-designer.js:1226"
@@ -1061,6 +1067,9 @@
 "A key needs a name: say what uses it, so it can be found when it has to be revoked.": [
 "console.js:1971"
 ],
+"A kind of chart this viewer does not draw": [
+"webmap-charts.js:84"
+],
 "A layer": [
 "webmap-popup-arcade.js:174"
 ],
@@ -1115,7 +1124,7 @@
 ],
 "A line of {0} points.": [
 "forms/fill.js:3967",
-"webmap.js:5248"
+"webmap.js:5255"
 ],
 "A link cannot fill this kind of question.": [
 "forms/fill.js:341",
@@ -1153,7 +1162,7 @@
 ],
 "A map needs a title.": [
 "console.js:7379",
-"webmap.js:3907"
+"webmap.js:3913"
 ],
 "A map outside this range leaves the layer out, and ArcGIS clients stop asking for it. This is what keeps a map zoomed out over a dense layer — every building in a city — from making the server draw all of it. Publishing sets the zoomed-out limit from the data: the first scale at which no tile holds more than 10,000 features.": [
 "console.js:12433"
@@ -1238,7 +1247,7 @@
 "console.js:2466"
 ],
 "A new feature in {0}": [
-"webmap.js:5136"
+"webmap.js:5143"
 ],
 "A new feature of this kind starts with these values. A column given its own values here allows only those for features of this kind; the others keep the column's.": [
 "console.js:21289"
@@ -1299,13 +1308,13 @@
 "console.js:21180"
 ],
 "A new, empty map. Add layer lists the layers you can read.": [
-"webmap.js:4334"
+"webmap.js:4341"
 ],
 "A new, empty map. Sign in to Studio to add layers to it.": [
-"webmap.js:4330"
+"webmap.js:4337"
 ],
 "A new, empty map. Use Add to put a layer on it.": [
-"webmap.js:4333"
+"webmap.js:4340"
 ],
 "A number": [
 "webmap-popup-panel.js:72"
@@ -1374,7 +1383,7 @@
 "analysis.js:32"
 ],
 "A point at {0}, {1}.": [
-"webmap.js:5246"
+"webmap.js:5253"
 ],
 "A point is marked, at lat {0}, lon {1}.": [
 "webmap-assistant.js:167"
@@ -1766,10 +1775,10 @@
 "experience-core.js:4867"
 ],
 "A4 landscape": [
-"webmap.html:816"
+"webmap.html:818"
 ],
 "A4 portrait": [
-"webmap.html:817"
+"webmap.html:819"
 ],
 "ADR-033 accepted a lossy conversion and the mitigation is that it says so — a count on the tab is that sentence in the one place a reader cannot scroll past. -->": [
 "console.js:11819"
@@ -1819,8 +1828,8 @@
 "scene.js:2519"
 ],
 "About": [
-"webmap.js:3685",
-"webmap.js:4213"
+"webmap.js:3691",
+"webmap.js:4220"
 ],
 "About these logs": [
 "index.html:2056"
@@ -1832,7 +1841,7 @@
 "console.js:1155"
 ],
 "About this map": [
-"webmap.js:3304"
+"webmap.js:3307"
 ],
 "Above": [
 "dashboard-designer.js:663",
@@ -1995,6 +2004,9 @@
 ],
 "Add a bio": [
 "console.js:17565"
+],
+"Add a chart": [
+"webmap-charts.js:94"
 ],
 "Add a choice": [
 "form-designer.js:1334"
@@ -2177,7 +2189,7 @@
 "experience-builder.js:3151"
 ],
 "Add as one map image": [
-"webmap.js:2446"
+"webmap.js:2448"
 ],
 "Add at least": [
 "forms/fill.js:1672"
@@ -2201,7 +2213,7 @@
 "webmap-form.js:180"
 ],
 "Add bookmark": [
-"webmap.html:804"
+"webmap.html:806"
 ],
 "Add by service address": [
 "scene.html:503"
@@ -2263,11 +2275,11 @@
 "Add layer": [
 "scene.html:473",
 "scene.js:234",
-"webmap.html:772"
+"webmap.html:774"
 ],
 "Add layers": [
 "scene.js:123",
-"webmap.js:3290"
+"webmap.js:3293"
 ],
 "Add link": [
 "webmap-popup-rich.js:44"
@@ -2378,7 +2390,7 @@
 "experience.js:9303"
 ],
 "Add {0} as {1}": [
-"webmap.js:2347"
+"webmap.js:2349"
 ],
 "Add {0} item{1}": [
 "console.js:1460",
@@ -2431,13 +2443,13 @@
 "app-galleries.js:503"
 ],
 "Added {0} as {1} {2}.": [
-"webmap.js:2552"
+"webmap.js:2554"
 ],
 "Added {0} image{1}. This image service is now a mosaic of {2}.": [
 "console.js:41470"
 ],
 "Added {0} layers from {1}.": [
-"webmap.js:2552"
+"webmap.js:2554"
 ],
 "Added {0} to the map. It is not saved with the map until you save the map.": [
 "webmap-assistant.js:422"
@@ -2450,9 +2462,12 @@
 "console.js:9530",
 "experience.js:8819"
 ],
+"Added: {0}. It is drawn under the map.": [
+"webmap-charts.js:241"
+],
 "Adding stopped; nothing was added.": [
-"webmap.js:2957",
-"webmap.js:5343"
+"webmap.js:2960",
+"webmap.js:5350"
 ],
 "Adding the features…": [
 "console.js:33469"
@@ -2644,7 +2659,7 @@
 "console.js:36918"
 ],
 "All organizations — every organization on this server, signed in": [
-"webmap.js:3751"
+"webmap.js:3757"
 ],
 "All phases": [
 "graticula-scene-tools.js:808",
@@ -2680,7 +2695,7 @@
 "All time": [
 "console.js:38290",
 "console.js:38318",
-"webmap.js:6115"
+"webmap.js:6125"
 ],
 "All time is shown; the slider is at {0}.": [
 "experience.js:13857"
@@ -2693,7 +2708,7 @@
 "index.html:598"
 ],
 "All you can read": [
-"webmap.html:753"
+"webmap.html:755"
 ],
 "All your content": [
 "console.js:1386",
@@ -2876,7 +2891,7 @@
 "graticula-scene-tools.js:322"
 ],
 "An area of {0} corners.": [
-"webmap.js:5249"
+"webmap.js:5256"
 ],
 "An array is indexed by a whole number.": [
 "arcade.js:1138"
@@ -3267,16 +3282,16 @@
 ],
 "ArcGISFeatureLayer": [
 "webmap.js:1631",
-"webmap.js:2599",
+"webmap.js:2601",
 "webmap.js:793"
 ],
 "ArcGISImageServiceLayer": [
 "dashboard.js:2718",
 "experience.js:5353",
-"webmap.js:2615"
+"webmap.js:2617"
 ],
 "ArcGISMapServiceLayer": [
-"webmap.js:2609",
+"webmap.js:2611",
 "webmap.js:794"
 ],
 "Arcade element": [
@@ -3356,7 +3371,7 @@
 "analysis.js:34"
 ],
 "Arial": [
-"webmap.js:4699"
+"webmap.js:4706"
 ],
 "Around the form. In dark mode the page and the buttons take the dark theme's colours; the header keeps its own.": [
 "form-designer.js:1720"
@@ -3457,7 +3472,7 @@
 ],
 "Ask before making changes": [
 "index.html:262",
-"webmap.html:1014"
+"webmap.html:1034"
 ],
 "Ask for something to be made or found.": [
 "assistant-studio.js:831"
@@ -3479,7 +3494,7 @@
 "console.js:10964"
 ],
 "Asking {0} layer{1} what is here…": [
-"webmap.js:2750"
+"webmap.js:2753"
 ],
 "Asking {0}…": [
 "assistant-settings.js:944",
@@ -3495,10 +3510,10 @@
 ],
 "Aspect (direction)": [
 "console.js:42440",
-"webmap.js:5441"
+"webmap.js:5449"
 ],
 "Aspect: N, E, S, W, N left to right": [
-"webmap.js:6270"
+"webmap.js:6281"
 ],
 "Assignees": [
 "console.js:6969",
@@ -3637,11 +3652,11 @@
 ],
 "Attach data": [
 "index.html:269",
-"webmap.html:1021"
+"webmap.html:1041"
 ],
 "Attach data: a CSV or GeoJSON file": [
 "index.html:269",
-"webmap.html:1021"
+"webmap.html:1041"
 ],
 "Attaching…": [
 "experience.js:11347"
@@ -3728,7 +3743,8 @@
 "console.js:41459"
 ],
 "Automatic": [
-"dashboard-designer.js:1441"
+"dashboard-designer.js:1441",
+"webmap-charts.js:146"
 ],
 "Available until you leave or reload this page.": [
 "experience.js:14128"
@@ -3794,6 +3810,9 @@
 "Back to the item": [
 "experience-builder.js:740"
 ],
+"Back to the list of charts": [
+"webmap-charts.js:164"
+],
 "Back to the map": [
 "console.js:10993"
 ],
@@ -3845,26 +3864,26 @@
 ],
 "Band arithmetic": [
 "console.js:42461",
-"webmap.js:5445",
-"webmap.js:5519"
+"webmap.js:5453",
+"webmap.js:5527"
 ],
 "Band combination": [
 "console.js:42458",
 "console.js:42527",
-"webmap.js:5443"
+"webmap.js:5451"
 ],
 "Band {0}": [
 "console.js:42508",
 "dashboard-designer.js:1841",
-"webmap.js:2918"
+"webmap.js:2921"
 ],
 "BandArithmetic": [
-"webmap.js:5445",
 "webmap.js:5453",
-"webmap.js:5482"
+"webmap.js:5461",
+"webmap.js:5490"
 ],
 "BandIndexes": [
-"webmap.js:1975"
+"webmap.js:1976"
 ],
 "Bands": [
 "console.js:21966",
@@ -3876,7 +3895,8 @@
 ],
 "Bar chart": [
 "popup-elements-author.js:46",
-"popup-elements.js:320"
+"popup-elements.js:320",
+"webmap-charts.js:17"
 ],
 "Barcode": [
 "form-designer.js:58",
@@ -4042,10 +4062,10 @@
 "webmap-popup-rich.js:16"
 ],
 "Bookmark": [
-"webmap.js:6545"
+"webmap.js:6556"
 ],
 "Bookmark name": [
-"webmap.html:802"
+"webmap.html:804"
 ],
 "Bookmark {0}": [
 "dashboard.js:3378"
@@ -4087,6 +4107,9 @@
 ],
 "Bottom right": [
 "experience-builder.js:1676"
+],
+"Box plot": [
+"webmap-charts.js:18"
 ],
 "Boylam": [
 "forms/fill.js:245"
@@ -4176,7 +4199,7 @@
 ],
 "Buildings": [
 "scene.js:94",
-"webmap.js:4555"
+"webmap.js:4562"
 ],
 "Buildings and meshes": [
 "graticula-scene-tools.js:668"
@@ -4485,7 +4508,9 @@
 "console.js:17561"
 ],
 "Category": [
-"dashboard.js:2438"
+"chart-core.js:915",
+"dashboard.js:2438",
+"webmap-charts.js:134"
 ],
 "Category axis": [
 "dashboard-designer.js:1404"
@@ -4503,6 +4528,12 @@
 ],
 "Category selector": [
 "dashboard-core.js:32"
+],
+"Category, A to Z": [
+"webmap-charts.js:148"
+],
+"Category, Z to A": [
+"webmap-charts.js:148"
 ],
 "Ceil": [
 "arcade.js:1347",
@@ -4790,6 +4821,11 @@
 "Chart of {0}": [
 "console.js:37921"
 ],
+"Charts": [
+"webmap.html:932",
+"webmap.html:956",
+"webmap.js:3418"
+],
 "Charts, numbers and a map on one page": [
 "console.js:42995"
 ],
@@ -4901,7 +4937,7 @@
 "dashboard.js:3588"
 ],
 "Choose Distance or Area, then tap or click the map to add points; double-tap or double-click to finish. Distances and areas are measured on the sphere, not on the flat map, so they hold at any latitude.": [
-"webmap.html:956"
+"webmap.html:976"
 ],
 "Choose Distance, then click on the map; double-click to finish.": [
 "dashboard.js:3588"
@@ -4921,6 +4957,9 @@
 "Choose a PNG, JPEG or WebP image.": [
 "org-theme.js:211"
 ],
+"Choose a category field in the Charts panel.": [
+"webmap-charts.js:419"
+],
 "Choose a change to see that feature's versions.": [
 "console.js:20530"
 ],
@@ -4936,7 +4975,7 @@
 "dashboard-designer.js:1738"
 ],
 "Choose a field to label with.": [
-"webmap.js:4646"
+"webmap.js:4653"
 ],
 "Choose a file": [
 "experience.js:8407"
@@ -5012,6 +5051,9 @@
 "Choose a model: List models shows what this connection offers.": [
 "assistant-settings.js:186"
 ],
+"Choose a number field in the Charts panel.": [
+"webmap-charts.js:419"
+],
 "Choose a place on the scene": [
 "experience.js:2017"
 ],
@@ -5044,6 +5086,9 @@
 ],
 "Choose a question on the form to change it.": [
 "form-designer.js:1174"
+],
+"Choose a second category in the Charts panel.": [
+"webmap-charts.js:419"
 ],
 "Choose a shape to draw on the map.": [
 "experience.js:5712",
@@ -5253,7 +5298,7 @@
 "City": [
 "locator-studio.js:22",
 "scene.js:501",
-"webmap.js:4554"
+"webmap.js:4561"
 ],
 "Claim that lists their groups": [
 "console.js:2659"
@@ -5262,7 +5307,7 @@
 "console.js:2659"
 ],
 "Class": [
-"webmap.js:2924"
+"webmap.js:2927"
 ],
 "Class breaks": [
 "console.js:11819"
@@ -5331,7 +5376,7 @@
 "experience.js:2632"
 ],
 "Clear mark": [
-"webmap.html:1027"
+"webmap.html:1047"
 ],
 "Clear markers": [
 "experience.js:2633"
@@ -5357,7 +5402,7 @@
 ],
 "Clear the filters": [
 "console.js:16590",
-"webmap.js:2424"
+"webmap.js:2426"
 ],
 "Clear the order": [
 "forms/fill.js:2914",
@@ -5368,6 +5413,9 @@
 ],
 "Clear the route": [
 "experience.js:11815"
+],
+"Clear the selection": [
+"webmap.html:913"
 ],
 "Clear the track": [
 "experience.js:7548"
@@ -5632,7 +5680,10 @@
 ],
 "Close the assistant": [
 "index.html:253",
-"webmap.html:994"
+"webmap.html:1014"
+],
+"Close the chart": [
+"webmap.html:918"
 ],
 "Close the panel": [
 "dashboard-designer.js:412",
@@ -5643,7 +5694,7 @@
 "console.js:39022"
 ],
 "Close the table": [
-"webmap.html:900"
+"webmap.html:902"
 ],
 "Close the tools": [
 "index.html:3352"
@@ -5716,7 +5767,7 @@
 "Color": [
 "webmap.js:1407",
 "webmap.js:1436",
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Colors": [
 "webmap.js:1418"
@@ -5773,6 +5824,9 @@
 "console.js:21289",
 "console.js:37074"
 ],
+"Column category": [
+"webmap-charts.js:137"
+],
 "Column chart": [
 "popup-elements-author.js:46",
 "popup-elements.js:320"
@@ -5788,6 +5842,9 @@
 ],
 "Combo box": [
 "form-info.js:45"
+],
+"Combo chart": [
+"webmap-charts.js:17"
 ],
 "Comes in from": [
 "experience-builder.js:1693"
@@ -5954,7 +6011,7 @@
 ],
 "Continent": [
 "scene.js:500",
-"webmap.js:4553"
+"webmap.js:4560"
 ],
 "Contingent values of {0}": [
 "contingent-studio.js:238",
@@ -5984,7 +6041,7 @@
 ],
 "Conversation": [
 "index.html:256",
-"webmap.html:997"
+"webmap.html:1017"
 ],
 "Conversations may use administration tools.": [
 "assistant-settings.js:364"
@@ -6160,8 +6217,8 @@
 "arcade.js:3405"
 ],
 "Could not be asked: {0}": [
-"webmap.js:2797",
-"webmap.js:2807"
+"webmap.js:2800",
+"webmap.js:2810"
 ],
 "Could not be drawn: {0}": [
 "experience.js:10030",
@@ -6280,7 +6337,7 @@
 ],
 "Country": [
 "scene.js:500",
-"webmap.js:4553"
+"webmap.js:4560"
 ],
 "Counts and amounts (color)": [
 "webmap.js:1403"
@@ -6290,7 +6347,7 @@
 ],
 "County": [
 "scene.js:501",
-"webmap.js:4553"
+"webmap.js:4560"
 ],
 "Cover": [
 "scene.js:1790"
@@ -6518,7 +6575,7 @@
 "experience-core.js:3839"
 ],
 "Current map scale 1:{0}{1}.": [
-"webmap.js:4587"
+"webmap.js:4594"
 ],
 "Custom": [
 "experience-builder.js:3296",
@@ -6689,7 +6746,7 @@
 "webmap-popup-designer.js:228"
 ],
 "Date format of {0}": [
-"webmap.js:4756"
+"webmap.js:4763"
 ],
 "Date precision": [
 "experience-builder.js:6250"
@@ -6783,7 +6840,7 @@
 "popup-card.js:52"
 ],
 "December 21, 1997": [
-"webmap.js:4735"
+"webmap.js:4742"
 ],
 "Decimal degrees": [
 "experience-builder.js:3160",
@@ -6797,7 +6854,7 @@
 "webmap-popup-designer.js:218"
 ],
 "Decimal places of {0}": [
-"webmap.js:4747"
+"webmap.js:4754"
 ],
 "Decimals for areas": [
 "experience-builder.js:3229"
@@ -6839,7 +6896,7 @@
 ],
 "Default (12/21/1997 6:00 PM)": [
 "webmap-popup-designer.js:228",
-"webmap.js:4756"
+"webmap.js:4763"
 ],
 "Default ({0})": [
 "i18n.js:609"
@@ -6861,7 +6918,7 @@
 "index.html:1352"
 ],
 "Default places": [
-"webmap.js:4747"
+"webmap.js:4754"
 ],
 "Default value": [
 "form-designer.js:1225",
@@ -7098,7 +7155,7 @@
 "console.js:31703"
 ],
 "Delete {0} from {1}? This cannot be undone.": [
-"webmap.js:5189"
+"webmap.js:5196"
 ],
 "Delete {0} in Studio, where its owner decides whether the file goes too": [
 "console.js:18661"
@@ -7130,7 +7187,7 @@
 "console.js:17139"
 ],
 "Delete “{0}”? Anybody it was shared with loses it too. It waits in the recycle bin for 14 days and can be restored there.": [
-"webmap.js:4036"
+"webmap.js:4042"
 ],
 "Delete “{0}”? This cannot be undone.": [
 "experience.js:11721"
@@ -7192,7 +7249,7 @@
 ],
 "Deleting…": [
 "experience.js:11659",
-"webmap.js:4038"
+"webmap.js:4044"
 ],
 "Deletion": [
 "console.js:1155",
@@ -7216,7 +7273,7 @@
 "arcade.js:3397"
 ],
 "Density, low to high": [
-"webmap.js:6279"
+"webmap.js:6290"
 ],
 "Deployment guide §{0}": [
 "console.js:2770"
@@ -7249,7 +7306,7 @@
 ],
 "Describe what you need": [
 "index.html:267",
-"webmap.html:1019"
+"webmap.html:1039"
 ],
 "Describe which features to keep": [
 "assistant-help.js:17"
@@ -7411,14 +7468,14 @@
 "forms/fill.js:5252"
 ],
 "Discard your changes in the table?": [
-"webmap.js:5769",
-"webmap.js:5782"
+"webmap.js:5779",
+"webmap.js:5792"
 ],
 "Discard your changes to the field groups?": [
 "contingent-studio.js:554"
 ],
 "Discard your changes to this feature?": [
-"webmap.js:5181"
+"webmap.js:5188"
 ],
 "Discard your changes to {0}?": [
 "locator-studio.js:542"
@@ -7525,6 +7582,10 @@
 "Distinct values": [
 "assistant-studio.js:44"
 ],
+"Distribution of {0}": [
+"webmap-charts.js:49",
+"webmap-charts.js:51"
+],
 "District": [
 "locator-studio.js:21"
 ],
@@ -7609,13 +7670,13 @@
 "console.js:35881"
 ],
 "Done: {0} is in Content; it could not be added to the map: {1}": [
-"webmap.js:3265"
+"webmap.js:3268"
 ],
 "Done: {0} is in Content; it could not be added to the scene. {1}": [
 "scene.js:1461"
 ],
 "Done: {0} was added to the map.": [
-"webmap.js:3272"
+"webmap.js:3275"
 ],
 "Done: {0} was added to the scene.": [
 "scene.js:1459"
@@ -7639,7 +7700,7 @@
 "console.js:36086"
 ],
 "Download PNG": [
-"webmap.html:823"
+"webmap.html:825"
 ],
 "Download QR code": [
 "console.js:39537"
@@ -7857,10 +7918,10 @@
 ],
 "Draw a shape": [
 "experience.js:4387",
-"webmap.html:1025"
+"webmap.html:1045"
 ],
 "Draw a shape on the map": [
-"webmap.html:1025"
+"webmap.html:1045"
 ],
 "Draw a shape on the map first, or choose Anywhere.": [
 "experience.js:4748"
@@ -7915,7 +7976,7 @@
 "form-designer.js:87"
 ],
 "Drawing a new feature": [
-"webmap.html:865"
+"webmap.html:867"
 ],
 "Drawing cancelled.": [
 "experience.js:10283",
@@ -7956,8 +8017,8 @@
 "console.js:31514"
 ],
 "Drawing the page…": [
-"webmap.js:6486",
-"webmap.js:6511"
+"webmap.js:6497",
+"webmap.js:6522"
 ],
 "Drawing the second scene…": [
 "experience.js:7401"
@@ -8006,7 +8067,7 @@
 "console.js:42582"
 ],
 "Drawn in one color: its document names no renderer this viewer reads.": [
-"webmap.js:3640"
+"webmap.js:3646"
 ],
 "Drawn in the layer's own style, as every map draws it.": [
 "webmap.js:1397"
@@ -8055,7 +8116,8 @@
 "console.js:27519"
 ],
 "Duplicate": [
-"scene.js:1783"
+"scene.js:1783",
+"webmap-charts.js:87"
 ],
 "Duplicate slide {0}": [
 "scene.js:1783"
@@ -8065,6 +8127,9 @@
 ],
 "Duplicate “{0}”": [
 "dashboard-designer.js:554"
+],
+"Duplicated: {0}.": [
+"webmap-charts.js:256"
 ],
 "Dutch": [
 "console.js:41959"
@@ -8098,6 +8163,9 @@
 ],
 "Each code signs you in once, in place of a code from your authenticator app.": [
 "console.js:34696"
+],
+"Each date": [
+"webmap-charts.js:139"
 ],
 "Each feature class is read out of the archive and written into the datastore as its own table, then published as a layer in": [
 "console.js:30734"
@@ -8249,8 +8317,8 @@
 "console.js:10026"
 ],
 "Edit in table": [
-"webmap.html:895",
-"webmap.js:5665"
+"webmap.html:897",
+"webmap.js:5675"
 ],
 "Edit its panel": [
 "experience-builder.js:1427",
@@ -8667,7 +8735,7 @@
 "experience-builder.js:6400"
 ],
 "End of the time window": [
-"webmap.html:880"
+"webmap.html:882"
 ],
 "End the collaboration": [
 "index.html:1728"
@@ -9155,7 +9223,7 @@
 "console.js:305"
 ],
 "Everyone (public) — anyone with the link": [
-"webmap.html:841"
+"webmap.html:843"
 ],
 "Everyone signed in is signed out, you included, and every machine of the site answers nothing else until the restore ends.": [
 "backups-restore.js:362"
@@ -9297,7 +9365,7 @@
 "raster-save.js:174"
 ],
 "Expression of {0}": [
-"webmap.js:5506"
+"webmap.js:5514"
 ],
 "Expression {0}": [
 "webmap-popup-panel.js:249",
@@ -9314,9 +9382,9 @@
 "console.js:12603"
 ],
 "ExtractBand": [
-"webmap.js:1971",
-"webmap.js:5443",
-"webmap.js:5451"
+"webmap.js:1972",
+"webmap.js:5451",
+"webmap.js:5459"
 ],
 "Extrude": [
 "graticula-scene.js:1033",
@@ -9470,7 +9538,7 @@
 "arcade.js:2084"
 ],
 "Feature {0}": [
-"webmap.js:4925"
+"webmap.js:4932"
 ],
 "Feature {0} is back to {1}.": [
 "console.js:20676"
@@ -9587,6 +9655,9 @@
 ],
 "Features in columns": [
 "dashboard-designer.js:223"
+],
+"Features not drawn because their {0} has another value: {1}.": [
+"webmap-charts.js:433"
 ],
 "Features per page": [
 "console.js:12638"
@@ -9792,6 +9863,9 @@
 "Fill this in.": [
 "experience-core.js:3583"
 ],
+"Fill under the line": [
+"webmap-charts.js:152"
+],
 "Fill with a colour": [
 "experience-builder.js:1777"
 ],
@@ -9911,7 +9985,7 @@
 "analysis.js:31"
 ],
 "Find features by any text attribute": [
-"webmap.html:947"
+"webmap.html:967"
 ],
 "Find in this map": [
 "dashboard.js:3523"
@@ -9963,7 +10037,7 @@
 "experience-core.js:3374"
 ],
 "Finish the shape": [
-"webmap.html:1009"
+"webmap.html:1029"
 ],
 "Finished": [
 "backups-restore.js:118",
@@ -9985,6 +10059,10 @@
 ],
 "First part {0}%, second part {1}%": [
 "experience.js:607"
+],
+"First quartile": [
+"chart-core.js:915",
+"webmap-charts.js:451"
 ],
 "First sign-in": [
 "index.html:3055"
@@ -10095,7 +10173,7 @@
 "console.js:41002"
 ],
 "Folder: {0}": [
-"webmap.js:2435"
+"webmap.js:2437"
 ],
 "Folders": [
 "console.js:40883",
@@ -10355,9 +10433,9 @@
 "popup-card.js:53"
 ],
 "From": [
+"chart-core.js:915",
 "console.js:11819",
-"console.js:21215",
-"console.js:28061"
+"console.js:21215"
 ],
 "From 1 to 200; Show more lists the next page.": [
 "experience-builder.js:3156"
@@ -10470,7 +10548,8 @@
 "index.html:1046"
 ],
 "Gauge": [
-"dashboard-core.js:24"
+"dashboard-core.js:24",
+"webmap-charts.js:18"
 ],
 "Gaussian splats": [
 "scene.js:97"
@@ -10668,7 +10747,7 @@
 "console.js:6770"
 ],
 "Give the bookmark a name.": [
-"webmap.js:6560"
+"webmap.js:6571"
 ],
 "Give the catalog a name.": [
 "mcp-catalog-studio.js:218"
@@ -10699,7 +10778,7 @@
 "locator-studio.js:594"
 ],
 "Give the map a name, then press Save again.": [
-"webmap.js:3919"
+"webmap.js:3925"
 ],
 "Give the new layer a name.": [
 "raster-save.js:41"
@@ -10832,7 +10911,7 @@
 "Graticula Studio, Content": [
 "dashboard.html:38",
 "scene.html:429",
-"webmap.html:705"
+"webmap.html:707"
 ],
 "Graticula cannot show this kind of widget yet{0}{1}a {2}).": [
 "dashboard.js:1092"
@@ -10902,8 +10981,8 @@
 ],
 "Green": [
 "console.js:42528",
-"webmap.js:2917",
-"webmap.js:5499"
+"webmap.js:2920",
+"webmap.js:5507"
 ],
 "Grey from the lowest value in view to the highest.": [
 "console.js:42673"
@@ -10940,6 +11019,9 @@
 "Group created": [
 "console.js:30115"
 ],
+"Group dates by": [
+"webmap-charts.js:139"
+],
 "Group here": [
 "console.js:2863"
 ],
@@ -10950,7 +11032,7 @@
 "console.js:29831"
 ],
 "Group layer “{0}” is shown as its {1}, and saving the map replaces the group with {2}.": [
-"webmap.js:4101"
+"webmap.js:4108"
 ],
 "Group layers": [
 "console.js:29829"
@@ -11003,7 +11085,7 @@
 ],
 "GroupLayer": [
 "dashboard.js:189",
-"webmap.js:4118"
+"webmap.js:4125"
 ],
 "Grouped by": [
 "assistant-studio.js:45",
@@ -11079,7 +11161,7 @@
 "console.js:14753"
 ],
 "Halo": [
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Haloed marker": [
 "console.js:14801"
@@ -11160,6 +11242,9 @@
 ],
 "Heap per worker": [
 "console.js:16343"
+],
+"Heat chart": [
+"webmap-charts.js:18"
 ],
 "Heat map": [
 "webmap.js:1405"
@@ -11322,7 +11407,7 @@
 "raster-save.js:14"
 ],
 "Hillshade, shadow to lit": [
-"webmap.js:6271"
+"webmap.js:6282"
 ],
 "Hillshade, slope and aspect are for an elevation model, whose values are heights.": [
 "console.js:42516"
@@ -11382,6 +11467,9 @@
 "Holding the metadata of {0}, {1}. Its signing certificate holds until {2}": [
 "console.js:2823"
 ],
+"Hole in the middle, percent": [
+"webmap-charts.js:150"
+],
 "Home": [
 "app-launcher.js:177",
 "app-launcher.js:179",
@@ -11391,7 +11479,14 @@
 "console.js:43003"
 ],
 "Horizontal": [
-"graticula-scene-tools.js:297"
+"graticula-scene-tools.js:297",
+"webmap-charts.js:151"
+],
+"Horizontal axis number": [
+"webmap-charts.js:133"
+],
+"Horizontal axis title": [
+"webmap-charts.js:160"
 ],
 "Host": [
 "index.html:1200"
@@ -11634,8 +11729,8 @@
 "store-ha.js:190"
 ],
 "If it is shared with your organization, it opens once you": [
-"webmap.js:4244",
-"webmap.js:4320"
+"webmap.js:4251",
+"webmap.js:4327"
 ],
 "If it is shared with your organization, it opens once you sign in to Studio.": [
 "view.js:1413"
@@ -11729,7 +11824,7 @@
 "Imagery": [
 "console.js:7261",
 "scene.js:95",
-"webmap.html:761"
+"webmap.html:763"
 ],
 "Imagery layer": [
 "console.js:10270",
@@ -11925,10 +12020,10 @@
 "forms/xlsform-eval.js:529"
 ],
 "Infrared band": [
-"webmap.js:5502"
+"webmap.js:5510"
 ],
 "InfraredBandID": [
-"webmap.js:5502"
+"webmap.js:5510"
 ],
 "Initial view": [
 "experience-builder.js:2962"
@@ -12314,11 +12409,11 @@
 "experience.js:10332"
 ],
 "It may have been deleted, or its owner has not shared it with you.": [
-"webmap.js:4243"
+"webmap.js:4250"
 ],
 "It may not exist, or it may not be shared with you.{0}": [
 "view.js:1413",
-"webmap.js:4318"
+"webmap.js:4325"
 ],
 "It opens nothing yet. Add widgets to it with the button below.": [
 "experience-builder.js:2855"
@@ -12600,10 +12695,10 @@
 "console.js:2533"
 ],
 "Its picture could not be taken.": [
-"webmap.js:3979"
+"webmap.js:3985"
 ],
 "Its picture is the view you saved.": [
-"webmap.js:3978"
+"webmap.js:3984"
 ],
 "Its places are": [
 "experience-builder.js:3356"
@@ -12621,7 +12716,7 @@
 "experience.js:8673"
 ],
 "Its rows are read and edited on the item's": [
-"webmap.js:4311"
+"webmap.js:4318"
 ],
 "Its second face's widgets arrive": [
 "experience-builder.js:2847"
@@ -12991,7 +13086,7 @@
 "console.js:9245"
 ],
 "Kind of layer": [
-"webmap.html:757"
+"webmap.html:759"
 ],
 "Knowledge graph": [
 "arcade.js:3403"
@@ -13029,7 +13124,7 @@
 "webmap.js:1555"
 ],
 "Label field": [
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Label for {0}": [
 "console.js:20993"
@@ -13042,20 +13137,20 @@
 ],
 "Labels": [
 "dashboard-designer.js:1443",
-"webmap.html:913",
-"webmap.html:936"
+"webmap.html:931",
+"webmap.html:955"
 ],
 "Labels are edited in": [
 "form-designer.js:662"
 ],
 "Labels for {0} are off. Turn on Show labels to see them.": [
-"webmap.js:4717"
+"webmap.js:4724"
 ],
 "Labels: {0}, {1} pt.": [
-"webmap.js:4644"
+"webmap.js:4651"
 ],
 "Labels: {0}. Save the map to keep them.": [
-"webmap.js:4716"
+"webmap.js:4723"
 ],
 "Lagging": [
 "store-ha.js:137"
@@ -13267,10 +13362,10 @@
 ],
 "Layer settings": [
 "scene.js:319",
-"webmap.html:930"
+"webmap.html:949"
 ],
 "Layer settings and map tools": [
-"webmap.html:907"
+"webmap.html:925"
 ],
 "Layer settings and scene tools": [
 "scene.html:654"
@@ -13347,7 +13442,7 @@
 "console.js:40687"
 ],
 "Layers, top of the map first": [
-"webmap.html:778"
+"webmap.html:780"
 ],
 "Layout": [
 "dashboard-designer.js:1405",
@@ -13607,7 +13702,8 @@
 ],
 "Line chart": [
 "popup-elements-author.js:46",
-"popup-elements.js:320"
+"popup-elements.js:320",
+"webmap-charts.js:17"
 ],
 "Line colour": [
 "dashboard-designer.js:1463"
@@ -13709,7 +13805,7 @@
 ],
 "Lit": [
 "console.js:42679",
-"webmap.js:5532"
+"webmap.js:5540"
 ],
 "Lithuanian": [
 "console.js:41961"
@@ -13759,7 +13855,7 @@
 ],
 "Loading the map…": [
 "dashboard.js:2699",
-"webmap.html:726"
+"webmap.html:728"
 ],
 "Loading the questions…": [
 "experience-builder.js:4316"
@@ -13837,6 +13933,12 @@
 ],
 "Log entries": [
 "index.html:2103"
+],
+"Logarithm": [
+"webmap-charts.js:132"
+],
+"Logarithmic": [
+"webmap-charts.js:162"
 ],
 "Login": [
 "experience-builder.js:58"
@@ -13930,13 +14032,13 @@
 "experience.js:10453"
 ],
 "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14": [
-"webmap.js:2357"
+"webmap.js:2359"
 ],
 "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z": [
-"webmap.js:2355"
+"webmap.js:2357"
 ],
 "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4": [
-"webmap.js:2356"
+"webmap.js:2358"
 ],
 "MCP (Model Context Protocol) lets AI assistants such as Claude work with this organization's content for a member. Each assistant acts as the member who signed it in, with exactly that member's rights. The": [
 "index.html:1576"
@@ -14137,7 +14239,7 @@
 "Map Service": [
 "scene.js:1249",
 "scene.js:1336",
-"webmap.js:2282"
+"webmap.js:2284"
 ],
 "Map Viewer": [
 "app-launcher.js:23",
@@ -14160,7 +14262,7 @@
 "experience.js:3499"
 ],
 "Map contents": [
-"webmap.html:732"
+"webmap.html:734"
 ],
 "Map credits": [
 "dashboard.js:2708"
@@ -14186,7 +14288,7 @@
 "Map image layer": [
 "console.js:10270",
 "scene.js:1336",
-"webmap.js:2288"
+"webmap.js:2290"
 ],
 "Map image layer (by URL)": [
 "console.js:35942"
@@ -14205,7 +14307,7 @@
 "form-designer.js:78"
 ],
 "Map not found": [
-"webmap.js:4239"
+"webmap.js:4246"
 ],
 "Map of the point. Use the boxes below to type it.": [
 "forms/fill.js:297",
@@ -14228,7 +14330,7 @@
 ],
 "Map properties": [
 "index.html:4165",
-"webmap.js:3291"
+"webmap.js:3294"
 ],
 "Map properties…": [
 "console.js:25525"
@@ -14250,7 +14352,7 @@
 "view.html:334"
 ],
 "Map. Click it to see the features or pixel values at that point, or press Enter to see what is at the center.": [
-"webmap.html:860"
+"webmap.html:862"
 ],
 "Map. The arrow keys move it; Enter shows what is at its centre.": [
 "graticula.js:516"
@@ -14285,10 +14387,10 @@
 "experience.js:188"
 ],
 "Mark a point": [
-"webmap.html:1023"
+"webmap.html:1043"
 ],
 "Mark a point on the map": [
-"webmap.html:1023"
+"webmap.html:1043"
 ],
 "Mark a point on the map, then ask me to buffer it": [
 "assistant-studio.js:486"
@@ -14299,7 +14401,7 @@
 "Mark the center": [
 "webmap-assistant.js:134",
 "webmap-assistant.js:179",
-"webmap.html:1008"
+"webmap.html:1028"
 ],
 "Markdown (headings, bold, italic, lists)": [
 "webmap-form.js:413"
@@ -14338,9 +14440,9 @@
 "arcade.js:1368"
 ],
 "Maximum": [
+"chart-core.js:915",
 "dashboard-designer.js:1299",
-"dashboard-designer.js:47",
-"dashboard.js:1344"
+"dashboard-designer.js:47"
 ],
 "Maximum value": [
 "dashboard-designer.js:1441"
@@ -14362,6 +14464,10 @@
 ],
 "Mean elevation": [
 "experience.js:10453"
+],
+"Mean {0}": [
+"chart-core.js:618",
+"webmap-charts.js:466"
 ],
 "Measure": [
 "dashboard-designer.js:1326",
@@ -14397,18 +14503,27 @@
 "experience-builder.js:80"
 ],
 "Measurements": [
-"webmap.html:967"
+"webmap.html:987"
 ],
 "Measurements cleared.": [
-"webmap.js:3182"
+"webmap.js:3185"
 ],
 "Measuring stopped.": [
-"webmap.js:3139"
+"webmap.js:3142"
 ],
 "Media": [
 "experience-builder.js:3293",
 "popup-elements-author.js:52",
 "popup-elements.js:37"
+],
+"Median": [
+"chart-core.js:915",
+"webmap-charts.js:451",
+"webmap-charts.js:500"
+],
+"Median {0}": [
+"chart-core.js:618",
+"webmap-charts.js:466"
 ],
 "Medium": [
 "experience-builder.js:2869",
@@ -14564,7 +14679,7 @@
 ],
 "Message to the assistant": [
 "index.html:266",
-"webmap.html:1018"
+"webmap.html:1038"
 ],
 "Message when it is not met": [
 "form-designer.js:1556"
@@ -14654,9 +14769,9 @@
 "console.js:5328"
 ],
 "Minimum": [
+"chart-core.js:915",
 "dashboard-designer.js:47",
-"dashboard.js:1344",
-"experience.js:2907"
+"dashboard.js:1344"
 ],
 "Minimum value": [
 "dashboard-designer.js:1441"
@@ -14761,10 +14876,10 @@
 "webmap.js:1183"
 ],
 "More ways to add": [
-"webmap.js:2446"
+"webmap.js:2448"
 ],
 "More ways to add {0}": [
-"webmap.js:2446"
+"webmap.js:2448"
 ],
 "More widgets": [
 "experience.js:14888",
@@ -15032,7 +15147,7 @@
 "My content": [
 "experience-builder.js:2940",
 "experience-core.js:3838",
-"webmap.html:754"
+"webmap.html:756"
 ],
 "My content, My groups and My organization need the reader to be signed in.": [
 "experience-builder.js:2946"
@@ -15164,7 +15279,7 @@
 "scene.html:607"
 ],
 "Name this view": [
-"webmap.html:802"
+"webmap.html:804"
 ],
 "Name, A to Z": [
 "index.html:3260"
@@ -15274,7 +15389,7 @@
 ],
 "Neighborhood": [
 "locator-studio.js:20",
-"webmap.js:4554"
+"webmap.js:4561"
 ],
 "Neighbourhood": [
 "scene.js:501"
@@ -15334,7 +15449,7 @@
 ],
 "New conversation": [
 "index.html:251",
-"webmap.html:992"
+"webmap.html:1012"
 ],
 "New dashboard": [
 "app-galleries.js:33",
@@ -15355,16 +15470,16 @@
 ],
 "New feature": [
 "webmap-form.js:1433",
-"webmap.js:5020"
+"webmap.js:5027"
 ],
 "New feature of {0}": [
 "experience.js:11179"
 ],
 "New feature of {0}: click the map for each point, or place them at the center; Finish when done.": [
-"webmap.js:5299"
+"webmap.js:5306"
 ],
 "New feature of {0}: click the map, or place it at the center.": [
-"webmap.js:5298"
+"webmap.js:5305"
 ],
 "New field": [
 "console.js:9678"
@@ -15509,7 +15624,7 @@
 "experience.js:14286"
 ],
 "Next page": [
-"webmap.html:899"
+"webmap.html:901"
 ],
 "Next point": [
 "experience.js:10583"
@@ -15565,6 +15680,9 @@
 "forms/fill.js:2286",
 "forms/fill.js:2373"
 ],
+"No aggregation": [
+"webmap-charts.js:19"
+],
 "No answer": [
 "console.js:27068"
 ],
@@ -15609,7 +15727,7 @@
 "console.js:17580"
 ],
 "No bookmarks yet. Move the map to a place, name it below and add it.{0}": [
-"webmap.js:6547"
+"webmap.js:6558"
 ],
 "No button": [
 "experience-builder.js:1727"
@@ -15736,10 +15854,10 @@
 "store-ha.js:244"
 ],
 "No feature in view.": [
-"webmap.js:5679"
+"webmap.js:5689"
 ],
 "No feature matches this layer's filter.": [
-"webmap.js:5679"
+"webmap.js:5689"
 ],
 "No feature of this layer at the centre of the map.": [
 "view.js:1339"
@@ -15748,10 +15866,10 @@
 "experience.js:13100"
 ],
 "No feature or imagery layer is switched on, so a click has nothing to ask. Map image and tile layers are drawn, not identified.": [
-"webmap.js:2743"
+"webmap.js:2746"
 ],
 "No feature or imagery layer on this map to ask: its layers are all in the basemap, which is drawn, not identified.": [
-"webmap.js:2742"
+"webmap.js:2745"
 ],
 "No feature selected by the shapes of {0}.": [
 "experience.js:13007"
@@ -15760,7 +15878,7 @@
 "webmap-form.js:699"
 ],
 "No feature {0}{1}. Widen the time window or choose Show all time.": [
-"webmap.js:5678"
+"webmap.js:5688"
 ],
 "No field a stream can carry.": [
 "stream-studio.js:89"
@@ -15883,7 +16001,7 @@
 "form-designer.js:711"
 ],
 "No labels on {0}. Save the map to keep it.": [
-"webmap.js:4714"
+"webmap.js:4721"
 ],
 "No language matches “{0}”.": [
 "experience-builder.js:6519"
@@ -15925,13 +16043,13 @@
 "experience-builder.js:5403"
 ],
 "No layer of it could be drawn here.": [
-"webmap.js:4322"
+"webmap.js:4329"
 ],
 "No layer of this scene takes edits from you.": [
 "graticula-scene-tools.js:948"
 ],
 "No layer on this map says where it is.": [
-"webmap.js:2239"
+"webmap.js:2241"
 ],
 "No layer says where it is.": [
 "scene.js:161"
@@ -15992,7 +16110,7 @@
 "console.js:45950"
 ],
 "No map": [
-"webmap.js:4242"
+"webmap.js:4249"
 ],
 "No map is chosen for this widget yet.": [
 "experience.js:3634"
@@ -16163,7 +16281,7 @@
 "experience.js:3635"
 ],
 "No service": [
-"webmap.js:4318"
+"webmap.js:4325"
 ],
 "No service accounts. A script that signs in with a person's password stops working when that person changes it, leaves, or is required to use two-step sign-in; give it an account of its own here instead.": [
 "console.js:1766"
@@ -16179,7 +16297,7 @@
 ],
 "No service {0} that you can open.": [
 "view.js:1411",
-"webmap.js:4316"
+"webmap.js:4323"
 ],
 "No shape is drawn yet.": [
 "experience.js:4388",
@@ -16301,9 +16419,9 @@
 "locator-order.js:141"
 ],
 "No value": [
-"experience-builder.js:5377",
-"experience.js:11198",
-"experience.js:11425"
+"chart-core.js:120",
+"chart-core.js:617",
+"chart-core.js:915"
 ],
 "No values yet. A list with none allows nothing.": [
 "console.js:21212",
@@ -16340,8 +16458,8 @@
 "console.js:14664"
 ],
 "NoData": [
-"webmap.js:2799",
-"webmap.js:5545"
+"webmap.js:2802",
+"webmap.js:5553"
 ],
 "Nobody": [
 "console.js:2209"
@@ -16485,6 +16603,9 @@
 "Normal": [
 "experience-builder.js:3126"
 ],
+"Normal curve": [
+"webmap-charts.js:500"
+],
 "North (ymax)": [
 "console.js:6647"
 ],
@@ -16547,12 +16668,12 @@
 "webmap-form.js:140"
 ],
 "Not applied: choose two different bands for red and infrared.": [
-"webmap.js:1983"
+"webmap.js:1984"
 ],
 "Not applied: {0}": [
 "webmap.js:1850",
 "webmap.js:1927",
-"webmap.js:5468"
+"webmap.js:5476"
 ],
 "Not applied: {0} {1}, listed above.": [
 "webmap-form.js:710"
@@ -16673,10 +16794,10 @@
 "view.js:1111"
 ],
 "Not drawn at this scale. Zoom in past {0} to see it.": [
-"webmap.js:4509"
+"webmap.js:4516"
 ],
 "Not drawn at this scale. Zoom out past {0} to see it.": [
-"webmap.js:4510"
+"webmap.js:4517"
 ],
 "Not exported: {0}": [
 "console.js:38742",
@@ -16834,7 +16955,7 @@
 "index.html:675"
 ],
 "Not ready to save: {0}": [
-"webmap.js:5730"
+"webmap.js:5740"
 ],
 "Not ready to save: {0} {1} marked above.": [
 "contingent-studio.js:385"
@@ -16922,7 +17043,7 @@
 ],
 "Not saved yet.": [
 "console.js:28710",
-"webmap.js:4295"
+"webmap.js:4302"
 ],
 "Not saved.": [
 "console.js:3060",
@@ -16930,7 +17051,7 @@
 "experience.js:11410"
 ],
 "Not saved. Change who can open it, or the layers, first.": [
-"webmap.js:3935"
+"webmap.js:3941"
 ],
 "Not saved. Correct the fields that say what is wrong.": [
 "experience.js:11399",
@@ -16946,7 +17067,7 @@
 "console.js:36680"
 ],
 "Not saved: correct the field marked below it.": [
-"webmap.js:5105"
+"webmap.js:5112"
 ],
 "Not saved: keep is a whole number from 1 to 365.": [
 "console.js:40377"
@@ -17083,6 +17204,9 @@
 "console.js:37362",
 "form-designer.js:59"
 ],
+"Note under the chart": [
+"webmap-charts.js:159"
+],
 "Notes from the check ({0})": [
 "console.js:37362"
 ],
@@ -17159,7 +17283,7 @@
 "console.js:14259"
 ],
 "Nothing here on the {0} layer{1} switched on{2}.": [
-"webmap.js:2843"
+"webmap.js:2846"
 ],
 "Nothing here yet.": [
 "console.js:5859"
@@ -17263,7 +17387,7 @@
 "dashboard.js:1504"
 ],
 "Nothing matches “{0}” in the text fields of {1} layer{2}.": [
-"webmap.js:3074"
+"webmap.js:3077"
 ],
 "Nothing matches. The search reads a service's name, its kind and its description.": [
 "console.js:1422"
@@ -17307,10 +17431,16 @@
 ],
 "Nothing to draw": [
 "console.js:8354",
-"webmap.js:4310"
+"webmap.js:4317"
 ],
 "Nothing to draw.": [
 "view.js:1467"
+],
+"Nothing to draw: no feature in view has a value.": [
+"webmap-charts.js:420"
+],
+"Nothing to draw: no feature of the filtered layer has a value.": [
+"webmap-charts.js:420"
 ],
 "Nothing to save.": [
 "dashboard-designer.js:2545"
@@ -17319,12 +17449,12 @@
 "console.js:28508"
 ],
 "Nothing to search on this map yet: search reads its operational feature layers, and it has none.": [
-"webmap.js:3194"
+"webmap.js:3197"
 ],
 "Nothing was added.": [
 "experience.js:11147",
 "experience.js:11764",
-"webmap.js:2943"
+"webmap.js:2946"
 ],
 "Nothing was found for this answer.": [
 "forms/fill.js:424",
@@ -17418,8 +17548,20 @@
 "Number boxes": [
 "dashboard-designer.js:1342"
 ],
+"Number field": [
+"webmap-charts.js:131",
+"webmap-charts.js:135",
+"webmap-charts.js:142"
+],
+"Number fields": [
+"webmap-charts.js:134",
+"webmap-charts.js:142"
+],
 "Number format": [
 "index.html:3407"
+],
+"Number of bins": [
+"webmap-charts.js:131"
 ],
 "Number of steps": [
 "experience-builder.js:6244"
@@ -17499,7 +17641,7 @@
 ],
 "Off: changes, deleting and sharing included where your role allows them, are made without asking.": [
 "index.html:263",
-"webmap.html:1015"
+"webmap.html:1035"
 ],
 "Offer AI assistants a chosen set of tools at an address of its own, for one task or one team.": [
 "console.js:29313"
@@ -17643,7 +17785,7 @@
 "assistant-settings.js:363"
 ],
 "On map": [
-"webmap.js:2346"
+"webmap.js:2348"
 ],
 "On open, show": [
 "experience-builder.js:6339"
@@ -17782,6 +17924,9 @@
 ],
 "One at a time": [
 "dashboard-designer.js:1335"
+],
+"One category.": [
+"webmap-charts.js:431"
 ],
 "One change redone. Nothing more can be redone.": [
 "form-designer.js:2201"
@@ -18001,7 +18146,8 @@
 "index.html:2097"
 ],
 "Only features in view": [
-"webmap.html:892"
+"webmap.html:894",
+"webmap.html:914"
 ],
 "Only for": [
 "console.js:27190"
@@ -18182,7 +18328,7 @@
 "index.html:1916"
 ],
 "Open Studio": [
-"webmap.js:3717"
+"webmap.js:3723"
 ],
 "Open a service to see its layers and set what it offers. A preview draws the service's first layer.": [
 "console.js:18704"
@@ -18235,7 +18381,7 @@
 ],
 "Open it in Content": [
 "scene.js:1459",
-"webmap.js:3272"
+"webmap.js:3275"
 ],
 "Open it in a new tab": [
 "dashboard.js:2430",
@@ -18409,7 +18555,7 @@
 "webmap-popup-designer.js:276"
 ],
 "Operational layers": [
-"webmap.html:776",
+"webmap.html:778",
 "webmap.js:1275"
 ],
 "Operations allowed": [
@@ -18489,7 +18635,7 @@
 "console.js:28638"
 ],
 "Organization — your organization's members, signed in": [
-"webmap.html:840"
+"webmap.html:842"
 ],
 "Organization › Settings › AI assistants › AI clients": [
 "console.js:45691",
@@ -18513,9 +18659,9 @@
 "forms/fill.js:4359"
 ],
 "Other": [
-"console.js:38147",
-"form-multichoice.js:115",
-"graticula-scene.js:2558"
+"chart-core.js:617",
+"chart-core.js:915",
+"console.js:38147"
 ],
 "Other organizations": [
 "console.js:1309"
@@ -18619,7 +18765,7 @@
 "console.js:40617"
 ],
 "Owned by {0}; {1} can open it. {2}": [
-"webmap.js:3712"
+"webmap.js:3718"
 ],
 "Owner": [
 "console.js:18639",
@@ -18717,7 +18863,7 @@
 "experience.js:4690"
 ],
 "Page {0} of {1}.": [
-"webmap.js:5675"
+"webmap.js:5685"
 ],
 "Page “{0}”.": [
 "experience.js:16074"
@@ -18874,7 +19020,7 @@
 ],
 "Pause": [
 "experience.js:13927",
-"webmap.js:6117"
+"webmap.js:6127"
 ],
 "Pause a database": [
 "index.html:4217"
@@ -18933,6 +19079,9 @@
 ],
 "Period, {0}": [
 "dashboard-designer.js:1522"
+],
+"Periods in each group": [
+"webmap-charts.js:140"
 ],
 "Phase {0}": [
 "graticula-scene-tools.js:845"
@@ -19033,7 +19182,7 @@
 "console.js:21967"
 ],
 "Pixel value": [
-"webmap.js:2927"
+"webmap.js:2930"
 ],
 "Place": [
 "locator-studio.js:41"
@@ -19043,7 +19192,7 @@
 "experience.js:3448"
 ],
 "Place at map center": [
-"webmap.html:867"
+"webmap.html:869"
 ],
 "Place in its container": [
 "experience-builder.js:4629"
@@ -19158,7 +19307,7 @@
 ],
 "Point removed; {0} left.": [
 "experience.js:10278",
-"webmap.js:5276"
+"webmap.js:5283"
 ],
 "Point shape": [
 "experience.js:5696"
@@ -19199,7 +19348,7 @@
 "experience.js:11287"
 ],
 "Point {0} placed.": [
-"webmap.js:5276"
+"webmap.js:5283"
 ],
 "Point {0} removed.": [
 "forms/fill.js:3958"
@@ -19279,7 +19428,7 @@
 "Pop-ups": [
 "scene.js:294",
 "scene.js:424",
-"webmap.html:911"
+"webmap.html:929"
 ],
 "Port": [
 "console.js:27190"
@@ -19337,7 +19486,7 @@
 "console.js:19905"
 ],
 "Preparing the print…": [
-"webmap.js:6510"
+"webmap.js:6521"
 ],
 "Preparing…": [
 "dashboard.js:1367"
@@ -19398,7 +19547,7 @@
 "experience.js:14282"
 ],
 "Previous page": [
-"webmap.html:898"
+"webmap.html:900"
 ],
 "Previous point": [
 "experience.js:10583"
@@ -19424,10 +19573,10 @@
 "experience-builder.js:81"
 ],
 "Print or save as PDF": [
-"webmap.html:822"
+"webmap.html:824"
 ],
 "Print page opened. To get a PDF, choose Save as PDF as the printer.": [
-"webmap.js:6524"
+"webmap.js:6535"
 ],
 "Print preview": [
 "experience.js:16268",
@@ -19447,7 +19596,7 @@
 ],
 "Printed {0}": [
 "console.js:37865",
-"webmap.js:6466"
+"webmap.js:6477"
 ],
 "Printing…": [
 "experience.js:5584"
@@ -19687,6 +19836,9 @@
 "Put feature {0} back to {1}? It is written as a new change, so the history keeps what it is now and you can undo this the same way.": [
 "console.js:20659"
 ],
+"Put slices under this percent together": [
+"webmap-charts.js:150"
+],
 "Put the new layer on the map:": [
 "experience-builder.js:5269"
 ],
@@ -19746,6 +19898,9 @@
 "Quantile": [
 "webmap.js:1429"
 ],
+"Quarters": [
+"webmap-charts.js:20"
+],
 "Queried features": [
 "assistant-studio.js:182"
 ],
@@ -19794,6 +19949,9 @@
 ],
 "Quick": [
 "experience-builder.js:1694"
+],
+"Radar chart": [
+"webmap-charts.js:18"
 ],
 "Radio buttons": [
 "form-info.js:46"
@@ -20107,7 +20265,7 @@
 "stream-studio.js:131"
 ],
 "Reading the layers you can see…": [
-"webmap.js:3650"
+"webmap.js:3656"
 ],
 "Reading the layers' time…": [
 "experience.js:13779"
@@ -20443,7 +20601,7 @@
 ],
 "Red band": [
 "console.js:42531",
-"webmap.js:5502"
+"webmap.js:5510"
 ],
 "Redirect URI": [
 "console.js:2569"
@@ -20530,7 +20688,7 @@
 ],
 "Region": [
 "console.js:27190",
-"webmap.js:4553"
+"webmap.js:4560"
 ],
 "Register": [
 "console.js:27338",
@@ -20680,7 +20838,7 @@
 "index.html:2241"
 ],
 "Remove labels": [
-"webmap.js:4641"
+"webmap.js:4648"
 ],
 "Remove last point": [
 "forms/fill.js:266",
@@ -20725,7 +20883,10 @@
 "console.js:7029"
 ],
 "Remove the bookmark {0}": [
-"webmap.js:6545"
+"webmap.js:6556"
+],
+"Remove the chart “{0}” from this layer?": [
+"webmap-charts.js:259"
 ],
 "Remove the classes without a name": [
 "console.js:41916"
@@ -20912,7 +21073,8 @@
 "console.js:17466"
 ],
 "Removed: {0}.": [
-"console.js:31632"
+"console.js:31632",
+"webmap-charts.js:265"
 ],
 "Removes every feature and attachment of {0}.": [
 "console.js:4236"
@@ -21393,6 +21555,9 @@
 "Row added. Its label is selected for typing.": [
 "form-designer.js:2298"
 ],
+"Row category": [
+"webmap-charts.js:138"
+],
 "Row {0}": [
 "form-designer.js:896"
 ],
@@ -21439,7 +21604,7 @@
 "Runs on": [
 "console.js:35874",
 "scene.js:1445",
-"webmap.js:3254"
+"webmap.js:3257"
 ],
 "Runs only while the field is not editable, as the web map specification says; the reader cannot type over it.": [
 "webmap-form.js:391"
@@ -21504,6 +21669,9 @@
 "Save a copy": [
 "webmap.js:186"
 ],
+"Save as CSV": [
+"webmap.html:916"
+],
 "Save as layer default": [
 "console.js:11819"
 ],
@@ -21511,9 +21679,9 @@
 "raster-save.js:462"
 ],
 "Save as new map": [
-"webmap.html:848",
-"webmap.html:851",
-"webmap.js:3716"
+"webmap.html:850",
+"webmap.html:853",
+"webmap.js:3722"
 ],
 "Save changes": [
 "console.js:1155",
@@ -21600,7 +21768,7 @@
 "experience.js:8939"
 ],
 "Save {0} {1}": [
-"webmap.js:5725"
+"webmap.js:5735"
 ],
 "Saved": [
 "console.js:28445",
@@ -21626,14 +21794,14 @@
 "scene.js:2677"
 ],
 "Saved as “{0}”{1}.": [
-"webmap.js:3977"
+"webmap.js:3983"
 ],
 "Saved for offline use": [
 "forms/fill.js:281",
 "forms/fill.js:7486"
 ],
 "Saved from the card; the table still has unsaved changes.": [
-"webmap.js:5356"
+"webmap.js:5364"
 ],
 "Saved on this device": [
 "forms/fill.js:277",
@@ -21801,7 +21969,8 @@
 "console.js:28876"
 ],
 "Saved: {0}": [
-"console.js:34694"
+"console.js:34694",
+"webmap-charts.js:612"
 ],
 "Saved: {0} field {1}, {2} contingent {3}.": [
 "contingent-studio.js:600"
@@ -21816,10 +21985,10 @@
 "console.js:42178"
 ],
 "Saving a new map…": [
-"webmap.js:3955"
+"webmap.js:3961"
 ],
 "Saving also keeps the current view — where the map is and how far in — as the view it opens at.": [
-"webmap.html:847"
+"webmap.html:849"
 ],
 "Saving and building the locator's index again…": [
 "locator-studio.js:597"
@@ -21838,7 +22007,7 @@
 "forms/fill.js:7481"
 ],
 "Saving the map keeps its bookmarks.": [
-"webmap.js:6547"
+"webmap.js:6558"
 ],
 "Saving the tasks…": [
 "console.js:7225"
@@ -21875,7 +22044,7 @@
 "experience.js:5413"
 ],
 "Scale 1:{0} on A4": [
-"webmap.js:6466"
+"webmap.js:6477"
 ],
 "Scale bar": [
 "experience-builder.js:5128"
@@ -21905,6 +22074,9 @@
 "Scanning stopped because the page was left.": [
 "forms/fill.js:2654",
 "forms/fill.js:354"
+],
+"Scatterplot": [
+"webmap-charts.js:17"
 ],
 "Scene": [
 "console.js:3585",
@@ -22047,10 +22219,10 @@
 ],
 "Search layers": [
 "scene.html:482",
-"webmap.html:756"
+"webmap.html:758"
 ],
 "Search layers…": [
-"webmap.html:756"
+"webmap.html:758"
 ],
 "Search members": [
 "index.html:3239"
@@ -22065,7 +22237,7 @@
 "graticula-scene-tools.js:778"
 ],
 "Search reads the map's feature layers, and this map has none: its layers are all in the basemap, which is drawn, not searched.": [
-"webmap.js:3017"
+"webmap.js:3020"
 ],
 "Search roles": [
 "index.html:3212"
@@ -22125,7 +22297,7 @@
 "experience.js:7907"
 ],
 "Searching {0} layer{1}…": [
-"webmap.js:3023"
+"webmap.js:3026"
 ],
 "Searching…": [
 "console.js:43088",
@@ -22350,7 +22522,7 @@
 ],
 "Send": [
 "index.html:272",
-"webmap.html:1029"
+"webmap.html:1049"
 ],
 "Send answers": [
 "experience.js:15624"
@@ -22428,6 +22600,9 @@
 "Sep": [
 "forms/xlsform-eval.js:680"
 ],
+"Separate": [
+"webmap-charts.js:149"
+],
 "Separate with commas.": [
 "console.js:10575"
 ],
@@ -22440,7 +22615,8 @@
 ],
 "Series": [
 "dashboard-designer.js:1405",
-"dashboard.js:1747"
+"dashboard.js:1747",
+"webmap-charts.js:149"
 ],
 "Series are drawn": [
 "dashboard-designer.js:1765"
@@ -22514,7 +22690,7 @@
 "scene.html:504"
 ],
 "Service default{0}": [
-"webmap.js:3628"
+"webmap.js:3634"
 ],
 "Service document": [
 "view.js:1005"
@@ -22529,7 +22705,7 @@
 "console.js:24805"
 ],
 "Service not found": [
-"webmap.js:4315"
+"webmap.js:4322"
 ],
 "Service style override": [
 "console.js:11819"
@@ -22545,7 +22721,7 @@
 "Services directory": [
 "view.html:330",
 "view.js:1395",
-"webmap.js:4318"
+"webmap.js:4325"
 ],
 "Services in it answer at /rest/services/{0}/": [
 "console.js:31170"
@@ -22735,7 +22911,7 @@
 ],
 "Shadow": [
 "console.js:42679",
-"webmap.js:5532"
+"webmap.js:5540"
 ],
 "Shadow cast": [
 "experience-builder.js:3095",
@@ -22749,7 +22925,7 @@
 "graticula-scene-tools.js:526"
 ],
 "Shape drawn. Fill in the new feature of {0}, then choose Create in the card.": [
-"webmap.js:5328"
+"webmap.js:5335"
 ],
 "Shapefile": [
 "console.js:35906",
@@ -22896,6 +23072,9 @@
 "experience.js:10924",
 "experience.js:5702"
 ],
+"Show a normal curve": [
+"webmap-charts.js:155"
+],
 "Show a pop-up when a feature is clicked": [
 "scene.js:852",
 "webmap.js:1555"
@@ -22915,7 +23094,7 @@
 "scene.js:1330"
 ],
 "Show all time": [
-"webmap.html:885"
+"webmap.html:887"
 ],
 "Show all {0}": [
 "console.js:41240"
@@ -22927,7 +23106,8 @@
 ],
 "Show as a table": [
 "console.js:38540",
-"console.js:38601"
+"console.js:38601",
+"webmap.html:915"
 ],
 "Show as tabs with": [
 "dashboard-designer.js:1397"
@@ -22965,7 +23145,7 @@
 "experience-builder.js:3292"
 ],
 "Show labels": [
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Show less": [
 "console.js:47009"
@@ -23004,11 +23184,14 @@
 "Show only this time": [
 "experience.js:13843"
 ],
+"Show outliers": [
+"webmap-charts.js:153"
+],
 "Show password": [
 "index.html:375"
 ],
 "Show pixel values when the map is clicked": [
-"webmap.js:3637"
+"webmap.js:3643"
 ],
 "Show pop-up": [
 "experience-core.js:6826",
@@ -23048,13 +23231,22 @@
 "Show the header on this page": [
 "experience-builder.js:1603"
 ],
+"Show the legend": [
+"webmap-charts.js:157"
+],
 "Show the map": [
 "console.js:37689",
 "console.js:39267"
 ],
+"Show the mean": [
+"webmap-charts.js:155"
+],
 "Show the measurement while drawing": [
 "experience.js:10923",
 "experience.js:5700"
+],
+"Show the median": [
+"webmap-charts.js:155"
 ],
 "Show the records where": [
 "experience.js:2994"
@@ -23062,6 +23254,9 @@
 "Show the side panel": [
 "experience.js:3704",
 "experience.js:5096"
+],
+"Show the standard deviation": [
+"webmap-charts.js:155"
 ],
 "Show the steps": [
 "backups-restore.js:152",
@@ -23073,6 +23268,9 @@
 "Show the tools as a toolbar": [
 "experience-builder.js:3246"
 ],
+"Show the trend line": [
+"webmap-charts.js:154"
+],
 "Show them as": [
 "webmap-popup-designer.js:375"
 ],
@@ -23080,6 +23278,9 @@
 "form-designer.js:1279",
 "form-designer.js:1578",
 "form-designer.js:1607"
+],
+"Show values on the chart": [
+"webmap-charts.js:156"
 ],
 "Show what it asks": [
 "experience.js:4200",
@@ -23105,7 +23306,7 @@
 ],
 "Show {0} more": [
 "app-galleries.js:344",
-"webmap.js:2457"
+"webmap.js:2459"
 ],
 "Showing every field (the default).": [
 "webmap.js:1556"
@@ -23136,7 +23337,7 @@
 "store-ha.js:277"
 ],
 "Showing {0} from {1}.": [
-"webmap.js:3098"
+"webmap.js:3101"
 ],
 "Showing {0} of {1} layers.": [
 "experience.js:9345"
@@ -23280,10 +23481,10 @@
 "index.html:334"
 ],
 "Sign in to Studio to save this map.": [
-"webmap.js:3666"
+"webmap.js:3672"
 ],
 "Sign in to analyze: a result is a hosted layer of your own.": [
-"webmap.js:3231"
+"webmap.js:3234"
 ],
 "Sign in to fill in this form": [
 "forms/fill.js:2906",
@@ -23465,7 +23666,7 @@
 "scene.js:668"
 ],
 "Size (pt)": [
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Size from a field": [
 "scene.js:650"
@@ -23576,7 +23777,7 @@
 "scene.js:2406"
 ],
 "Slope, 0° to 45° and steeper": [
-"webmap.js:6269"
+"webmap.js:6280"
 ],
 "Slope, aspect or hillshade of a surface, worked out by the server and draped on the scene as a layer.": [
 "scene.js:2424"
@@ -23616,6 +23817,9 @@
 ],
 "Smallest, earliest or A first": [
 "experience-builder.js:5948"
+],
+"Smooth line": [
+"webmap-charts.js:152"
 ],
 "Snap straight on and at right angles": [
 "experience.js:5703"
@@ -23824,6 +24028,9 @@
 "arcade.js:1534",
 "arcade.js:3411"
 ],
+"Split by": [
+"webmap-charts.js:143"
+],
 "Split into series by": [
 "dashboard-designer.js:1738"
 ],
@@ -23875,6 +24082,9 @@
 "experience-builder.js:2990",
 "experience-builder.js:3225"
 ],
+"Square root": [
+"webmap-charts.js:132"
+],
 "Square yards": [
 "dashboard.js:3571",
 "experience-builder.js:2990",
@@ -23900,14 +24110,23 @@
 "console.js:41563"
 ],
 "Stacked": [
-"dashboard-designer.js:1765"
+"dashboard-designer.js:1765",
+"webmap-charts.js:149"
 ],
 "Stacked 100%": [
 "dashboard-designer.js:1765"
 ],
+"Stacked to 100%": [
+"webmap-charts.js:149"
+],
 "Standard deviation": [
 "dashboard.js:1344",
-"experience.js:2907"
+"experience.js:2907",
+"webmap-charts.js:500"
+],
+"Standard deviation {0}": [
+"chart-core.js:618",
+"webmap-charts.js:466"
 ],
 "StandardizeFilename": [
 "arcade.js:1543",
@@ -23972,7 +24191,7 @@
 "console.js:8157"
 ],
 "Start of the time window": [
-"webmap.html:879"
+"webmap.html:881"
 ],
 "Start recording": [
 "console.js:11383",
@@ -24101,10 +24320,10 @@
 "form-designer.js:1543"
 ],
 "Step back": [
-"webmap.html:875"
+"webmap.html:877"
 ],
 "Step forward": [
-"webmap.html:884"
+"webmap.html:886"
 ],
 "Step length": [
 "experience-builder.js:6245"
@@ -24140,7 +24359,7 @@
 "console.js:19330"
 ],
 "Stop editing": [
-"webmap.js:5665"
+"webmap.js:5675"
 ],
 "Stop keeping warm": [
 "console.js:22684"
@@ -24309,7 +24528,7 @@
 "Streets": [
 "network-studio.js:199",
 "network-studio.js:467",
-"webmap.js:4554"
+"webmap.js:4561"
 ],
 "Stretch": [
 "console.js:42517"
@@ -24405,8 +24624,8 @@
 ],
 "Styles": [
 "scene.js:293",
-"webmap.html:909",
-"webmap.html:932"
+"webmap.html:927",
+"webmap.html:951"
 ],
 "Submission": [
 "console.js:38917"
@@ -24464,6 +24683,9 @@
 ],
 "Submitted. A new form is ready.": [
 "forms/fill.js:7325"
+],
+"Subtitle": [
+"webmap-charts.js:159"
 ],
 "Subtype": [
 "contingent-studio.js:243"
@@ -24560,7 +24782,7 @@
 "popup-card.js:53"
 ],
 "Sunday, December 21, 1997": [
-"webmap.js:4736"
+"webmap.js:4743"
 ],
 "Sunny": [
 "experience-builder.js:3112",
@@ -24719,7 +24941,7 @@
 "console.js:22369"
 ],
 "Tables are not drawn on a map.": [
-"webmap.js:4310"
+"webmap.js:4317"
 ],
 "Tables carry no coordinates, so the reference changes nothing in them.": [
 "console.js:24916"
@@ -24822,10 +25044,10 @@
 "webmap-assistant.js:283"
 ],
 "Tap or click along the line; double-tap or double-click the last point.": [
-"webmap.js:3173"
+"webmap.js:3176"
 ],
 "Tap or click the corners of the area; double-tap or double-click the last one.": [
-"webmap.js:3172"
+"webmap.js:3175"
 ],
 "Tap or drag along the chart to move along the line; the place is marked on the map.": [
 "experience.js:10460"
@@ -25307,6 +25529,9 @@
 "The author it starts with": [
 "experience-builder.js:3274"
 ],
+"The axis must start below where it ends. The change was not made.": [
+"webmap-charts.js:299"
+],
 "The backup failed and nothing was kept: {0}": [
 "console.js:40258"
 ],
@@ -25332,7 +25557,7 @@
 "scene.js:1619"
 ],
 "The bookmark": [
-"webmap.js:6597"
+"webmap.js:6608"
 ],
 "The box was in the Tile layer page, which is drawn only for a layer with tiles, and ADR-206 took tiles off every registered layer while its query answers kept the lifetime. Per layer, as the server stores it, and applied at once like Kept warm. Filled by drawAnswerLifetimes; hidden for a service with tiles, whose Tile layer page has the same figure. -->": [
 "console.js:12638"
@@ -25344,7 +25569,7 @@
 "experience-builder.js:3091"
 ],
 "The browser blocked the print page. Allow pop-ups for this site, or download the PNG.": [
-"webmap.js:6509"
+"webmap.js:6520"
 ],
 "The browser did not allow copying.": [
 "experience.js:1596",
@@ -25402,6 +25627,9 @@
 ],
 "The change to this map's item was undone.": [
 "webmap-assistant.js:483"
+],
+"The chart could not be read: {0}": [
+"webmap-charts.js:409"
 ],
 "The check left {0} {1}, listed on the form's page.": [
 "form-designer.js:2079"
@@ -25684,7 +25912,7 @@
 "form-info.js:406"
 ],
 "The expression on {0} was not applied.": [
-"webmap.js:5472"
+"webmap.js:5480"
 ],
 "The expression ran too long: it took more than a million steps.": [
 "arcade.js:983"
@@ -25731,6 +25959,9 @@
 ],
 "The features and attachments it has now cannot be recovered.": [
 "console.js:33445"
+],
+"The features could not be read: {0}": [
+"webmap-charts.js:543"
 ],
 "The field groups could not be read: {0}": [
 "contingent-studio.js:85"
@@ -25812,6 +26043,18 @@
 ],
 "The first {0} are listed; search to narrow them.": [
 "forms/fill.js:5964"
+],
+"The first {0} boxes are drawn; there are more.": [
+"webmap-charts.js:427"
+],
+"The first {0} of {1} categories are drawn.": [
+"webmap-charts.js:431"
+],
+"The first {0} of {1} features are drawn.": [
+"webmap-charts.js:425"
+],
+"The first {0} of {1} rows are shown. Save the data to have them all.": [
+"webmap-charts.js:454"
 ],
 "The first {0} of {1} rows.": [
 "dashboard.js:1353"
@@ -26136,6 +26379,9 @@
 "The layer has no field {0}; remove this element.": [
 "webmap-form.js:346"
 ],
+"The layer holds more values than were read, so this chart is not complete.": [
+"webmap-charts.js:434"
+],
 "The layer is drawn as published.": [
 "experience.js:9733"
 ],
@@ -26211,7 +26457,7 @@
 "experience-builder.js:6424"
 ],
 "The layers you can see could not be read: {0}": [
-"webmap.js:3659"
+"webmap.js:3665"
 ],
 "The layers' first time": [
 "experience-builder.js:6240"
@@ -26335,16 +26581,16 @@
 "forms/fill.js:3799"
 ],
 "The map could not be made into a picture: {0}": [
-"webmap.js:6500"
+"webmap.js:6511"
 ],
 "The map could not be printed: {0}": [
-"webmap.js:6527"
+"webmap.js:6538"
 ],
 "The map could not be read: {0}": [
-"webmap.js:4241"
+"webmap.js:4248"
 ],
 "The map could not start: {0}": [
-"webmap.js:4337"
+"webmap.js:4344"
 ],
 "The map did not become ready within 15 seconds. It is usually its panel being hidden or having no height.": [
 "graticula.js:565"
@@ -26369,8 +26615,8 @@
 "experience-builder.js:5982"
 ],
 "The map has no size yet; try again once it has drawn.": [
-"webmap.js:6489",
-"webmap.js:6514"
+"webmap.js:6500",
+"webmap.js:6525"
 ],
 "The map image is one picture, drawn by this server, so it has no features to read here. Features reads them.": [
 "view.js:1338"
@@ -26405,7 +26651,7 @@
 "console.js:39287"
 ],
 "The map moved; save or discard your changes to see the features now in view.": [
-"webmap.js:5996"
+"webmap.js:6006"
 ],
 "The map opens where it is now.": [
 "experience-builder.js:4272"
@@ -26649,7 +26895,7 @@
 "dashboard.js:1259"
 ],
 "The page prints the area in view now, drawn again for the paper, with a legend, a scale bar, the scale on A4, a north arrow and the date.": [
-"webmap.html:819"
+"webmap.html:821"
 ],
 "The page shown is marked": [
 "experience-builder.js:2915"
@@ -27575,7 +27821,7 @@
 ],
 "The table could not be read: {0}": [
 "console.js:38891",
-"webmap.js:5684"
+"webmap.js:5694"
 ],
 "The tables are in this server's datastore": [
 "console.js:9278"
@@ -27709,6 +27955,9 @@
 "The track's {0} points are downloaded.": [
 "experience.js:7770"
 ],
+"The trend line explains {0}% of the variation (R²).": [
+"webmap-charts.js:426"
+],
 "The two roles grant the same privileges.": [
 "console.js:16795"
 ],
@@ -27736,6 +27985,9 @@
 "The value at the low end": [
 "console.js:11819"
 ],
+"The values of that field could not be read: {0}": [
+"webmap-charts.js:193"
+],
 "The values of “{0}” are set on this page. Save stores them.": [
 "console.js:21134"
 ],
@@ -27743,7 +27995,7 @@
 "experience-builder.js:5018"
 ],
 "The view was empty, so it has no new picture.": [
-"webmap.js:3979"
+"webmap.js:3985"
 ],
 "The view {0} no longer takes answers from anyone else.": [
 "console.js:39687"
@@ -27987,7 +28239,7 @@
 "console.js:2875"
 ],
 "There are no layers you can read yet. Publish one from": [
-"webmap.js:2410"
+"webmap.js:2412"
 ],
 "There is already a folder called {0}.": [
 "console.js:31168"
@@ -28177,6 +28429,10 @@
 "forms/fill.js:4358",
 "forms/fill.js:4378"
 ],
+"Third quartile": [
+"chart-core.js:915",
+"webmap-charts.js:451"
+],
 "This JSON has no version; it is read as the classic family.": [
 "dashboard-core.js:160"
 ],
@@ -28225,7 +28481,7 @@
 "forms/fill.js:991"
 ],
 "This bookmark is in a reference this page cannot draw.": [
-"webmap.js:6588"
+"webmap.js:6599"
 ],
 "This browser cannot draw a 3D scene.": [
 "experience.js:2250"
@@ -28519,6 +28775,9 @@
 "This kind of answer is not charted; the answers are on Data.": [
 "console.js:38138"
 ],
+"This kind of chart is not drawn here. It is kept with the map as it came.": [
+"webmap-charts.js:418"
+],
 "This layer": [
 "scene.js:1169",
 "scene.js:1171",
@@ -28553,7 +28812,13 @@
 "webmap-popup-designer.js:381"
 ],
 "This layer has no attribute that can be changed.": [
-"webmap.js:5031"
+"webmap.js:5038"
+],
+"This layer has no charts yet. Choose a kind to add one; it is saved with the map.": [
+"webmap-charts.js:93"
+],
+"This layer has no charts.": [
+"webmap-charts.js:93"
 ],
 "This layer has no field groups.": [
 "contingent-studio.js:190"
@@ -28582,6 +28847,9 @@
 ],
 "This layer has no number fields to chart.": [
 "webmap-popup-designer.js:281"
+],
+"This layer has no number fields.": [
+"webmap-charts.js:126"
 ],
 "This layer has no points, lines or areas, so its features cannot give a location.": [
 "form-designer.js:1494"
@@ -28640,7 +28908,7 @@
 "experience-builder.js:5480"
 ],
 "This layer's form sets every column here, so nothing is edited in the table.": [
-"webmap.js:5673"
+"webmap.js:5683"
 ],
 "This layer's picture could not be drawn. Sign in again, or check that it is shared with you.": [
 "webmap.js:1001"
@@ -28682,16 +28950,16 @@
 "console.js:21195"
 ],
 "This map does not exist, or it is not shared with you.": [
-"webmap.js:4240"
+"webmap.js:4247"
 ],
 "This map does not state where it opens. Type the corners instead, or open it in the Map Viewer and save it.": [
 "console.js:6705"
 ],
 "This map has no feature layer you can read, so there is nothing to search.": [
-"webmap.js:3018"
+"webmap.js:3021"
 ],
 "This map has no hosted layer of this server to analyze. Use Add to put one on it.": [
-"webmap.js:3232"
+"webmap.js:3235"
 ],
 "This map has no layer to select from.": [
 "experience.js:12810"
@@ -28704,25 +28972,25 @@
 ],
 "This map has no layers yet.": [
 "webmap.js:1284",
-"webmap.js:4154"
+"webmap.js:4161"
 ],
 "This map has no layers yet. Open it in the Map Viewer and add some.": [
 "console.js:6546"
 ],
 "This map has no layers yet{0}": [
-"webmap.js:3588"
+"webmap.js:3593"
 ],
 "This map has no offline areas yet.": [
 "console.js:6688"
 ],
 "This map has not been saved yet.": [
-"webmap.js:3709"
+"webmap.js:3715"
 ],
 "This map is not shared with {0}, so Field Maps cannot open it for them. The map needs only to be shared with the assignees.": [
 "console.js:6936"
 ],
 "This map labels the layer with an expression this viewer does not draw; a change here replaces it.": [
-"webmap.js:4645"
+"webmap.js:4652"
 ],
 "This map service lists no layers.": [
 "view.js:1468"
@@ -29028,7 +29296,7 @@
 "console.js:2340"
 ],
 "This setting needs a feature layer's fields. {0} is {1}, so it has none here.": [
-"webmap.js:3600"
+"webmap.js:3605"
 ],
 "This sheet's layer is not in the experience.": [
 "experience.js:3156"
@@ -29179,7 +29447,7 @@
 "experience.js:12965"
 ],
 "Thousands separator for {0}": [
-"webmap.js:4747"
+"webmap.js:4754"
 ],
 "Three cards, and it was a *select*.": [
 "console.js:11819"
@@ -29289,16 +29557,16 @@
 "arcade.js:2053"
 ],
 "Time window": [
-"webmap.html:873"
+"webmap.html:875"
 ],
 "Time window: all time.": [
-"webmap.js:6122"
+"webmap.js:6132"
 ],
 "Time window: {0} to {1}.": [
-"webmap.js:6123"
+"webmap.js:6133"
 ],
 "Time {0} – {1}": [
-"webmap.js:6467"
+"webmap.js:6478"
 ],
 "Time: only features {0}.": [
 "webmap.js:1320"
@@ -29369,9 +29637,9 @@
 "webmap-popup-panel.js:72"
 ],
 "To": [
+"chart-core.js:915",
 "console.js:11819",
-"console.js:21215",
-"console.js:28061"
+"console.js:21215"
 ],
 "To change it later, make another group and move the shares to it.": [
 "index.html:2381"
@@ -29474,7 +29742,7 @@
 "experience-builder.js:1675"
 ],
 "Top folder": [
-"webmap.js:2435"
+"webmap.js:2437"
 ],
 "Top left": [
 "experience-builder.js:1675"
@@ -29506,7 +29774,7 @@
 ],
 "Town": [
 "scene.js:501",
-"webmap.js:4554"
+"webmap.js:4561"
 ],
 "Track": [
 "experience.js:7571",
@@ -29575,11 +29843,14 @@
 "Transferring changes nothing a client can see — every URL keeps working and nothing is unpublished. Deleting unpublishes the layers and removes the services and folders along with the account.": [
 "index.html:4448"
 ],
+"Transformation": [
+"webmap-charts.js:132"
+],
 "TranslateText": [
 "arcade.js:3377"
 ],
 "Transparency:": [
-"webmap.js:3616"
+"webmap.js:3622"
 ],
 "Travel-time field": [
 "network-studio.js:417"
@@ -29824,7 +30095,7 @@
 "console.js:7536"
 ],
 "Type something to look for.": [
-"webmap.js:3008"
+"webmap.js:3011"
 ],
 "Type the backup's name exactly as shown to restore it.": [
 "backups-restore.js:425"
@@ -29910,7 +30181,7 @@
 "dashboard-designer.js:412"
 ],
 "Undo last point": [
-"webmap.html:868"
+"webmap.html:870"
 ],
 "Undo: put back {0}": [
 "assistant-studio.js:340"
@@ -30089,7 +30360,7 @@
 ],
 "Untitled group": [
 "scene.js:246",
-"webmap.js:4124"
+"webmap.js:4131"
 ],
 "Untitled layer": [
 "scene.js:1407",
@@ -30154,7 +30425,7 @@
 ],
 "Updated {0}": [
 "console.js:10346",
-"webmap.js:2366"
+"webmap.js:2368"
 ],
 "Updating and adding the features…": [
 "console.js:33469"
@@ -30267,7 +30538,7 @@
 "console.js:42530"
 ],
 "Use B1–B{0} with + − * / and ( ). Example: (B{1} − B{2}) / (B{3} + B{4})": [
-"webmap.js:5506"
+"webmap.js:5514"
 ],
 "Use TLS": [
 "console.js:27190"
@@ -30467,12 +30738,13 @@
 "backups-restore.js:131"
 ],
 "Value": [
+"chart-core.js:915",
 "console.js:38690",
-"console.js:41797",
-"console.js:41799"
+"console.js:41797"
 ],
 "Value axis": [
-"dashboard-designer.js:1404"
+"dashboard-designer.js:1404",
+"webmap-charts.js:167"
 ],
 "Value axis grid lines": [
 "dashboard-designer.js:1444"
@@ -30498,6 +30770,12 @@
 ],
 "Value {0} is retired": [
 "contingent-studio.js:246"
+],
+"Value, largest first": [
+"webmap-charts.js:148"
+],
+"Value, smallest first": [
+"webmap-charts.js:148"
 ],
 "Value, {0}": [
 "dashboard-designer.js:1529"
@@ -30534,12 +30812,12 @@
 "Vector Tile Service": [
 "scene.js:1249",
 "scene.js:1336",
-"webmap.js:2280"
+"webmap.js:2282"
 ],
 "Vector tile layer": [
 "console.js:10271",
 "scene.js:1336",
-"webmap.js:2288"
+"webmap.js:2290"
 ],
 "Vector tile layer (by URL)": [
 "console.js:35943"
@@ -30558,7 +30836,7 @@
 "VectorTileLayer": [
 "ground.js:116",
 "vector-tiles.js:263",
-"webmap.js:2222"
+"webmap.js:2224"
 ],
 "VectorTileServer": [
 "console.js:22358",
@@ -30592,6 +30870,12 @@
 ],
 "Vertical": [
 "graticula-scene-tools.js:297"
+],
+"Vertical axis number": [
+"webmap-charts.js:133"
+],
+"Vertical axis title": [
+"webmap-charts.js:160"
 ],
 "Vertices per request": [
 "console.js:16345"
@@ -30686,13 +30970,13 @@
 ],
 "Visible range": [
 "console.js:12433",
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Visible to": [
 "console.js:892"
 ],
 "VisibleBandID": [
-"webmap.js:5502"
+"webmap.js:5510"
 ],
 "Visualization": [
 "console.js:7732"
@@ -30925,7 +31209,8 @@
 ],
 "Weeks": [
 "experience-builder.js:6211",
-"experience.js:12541"
+"experience.js:12541",
+"webmap-charts.js:20"
 ],
 "Weight by": [
 "webmap.js:1448"
@@ -31001,8 +31286,8 @@
 "console.js:11819"
 ],
 "What is here": [
-"webmap.html:862",
-"webmap.js:2853"
+"webmap.html:864",
+"webmap.js:2856"
 ],
 "What is kept": [
 "console.js:33379"
@@ -31018,7 +31303,7 @@
 ],
 "What is sent, and where?": [
 "index.html:277",
-"webmap.html:1035"
+"webmap.html:1055"
 ],
 "What is set here and what is inherited, said in words under each box": [
 "console.js:12638"
@@ -31489,7 +31774,7 @@
 "console.js:39639"
 ],
 "Who can open it": [
-"webmap.html:837"
+"webmap.html:839"
 ],
 "Who can open this map": [
 "console.js:7407"
@@ -31568,7 +31853,7 @@
 "app-galleries.js:251"
 ],
 "Whose layers": [
-"webmap.html:752"
+"webmap.html:754"
 ],
 "Why this is in the way.": [
 "index.html:470"
@@ -32029,10 +32314,10 @@
 "assistant-studio.js:359"
 ],
 "You can change it because you administer content.": [
-"webmap.js:3715"
+"webmap.js:3721"
 ],
 "You can change what you see and": [
-"webmap.js:3716"
+"webmap.js:3722"
 ],
 "You can close this window now.": [
 "experience.js:15248",
@@ -32317,7 +32602,7 @@
 "locator-studio.js:367"
 ],
 "Your maps": [
-"webmap.js:4242"
+"webmap.js:4249"
 ],
 "Your maps, your data, your server.": [
 "index.html:326"
@@ -32367,7 +32652,7 @@
 "index.html:2283"
 ],
 "Your role cannot create content, so it cannot save maps.": [
-"webmap.js:3667"
+"webmap.js:3673"
 ],
 "Your role does not include publishing hosted feature layers, which a network analysis service needs. An administrator can change your role.": [
 "network-studio.js:188"
@@ -32406,7 +32691,7 @@
 "forms/fill.js:6312"
 ],
 "Yours. Last saved {0}.": [
-"webmap.js:3711"
+"webmap.js:3717"
 ],
 "Z and M": [
 "console.js:30806"
@@ -32456,19 +32741,22 @@
 ],
 "Zoom to all": [
 "scene.html:473",
-"webmap.html:773"
+"webmap.html:775"
 ],
 "Zoom to an image": [
 "experience-builder.js:3151"
 ],
 "Zoom to every layer that says where it is": [
-"webmap.html:773"
+"webmap.html:775"
 ],
 "Zoom to everything": [
 "console.js:25518"
 ],
 "Zoom to the building when the page opens": [
 "experience-builder.js:3134"
+],
+"Zoom to the marked features": [
+"webmap.html:912"
 ],
 "Zoom to the selection": [
 "dashboard-designer.js:1959"
@@ -32485,14 +32773,14 @@
 "scene.html:548"
 ],
 "Zoomed in to": [
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Zoomed in. Tap again to place it.": [
 "forms/fill.js:299",
 "forms/fill.js:3834"
 ],
 "Zoomed out to": [
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "Zoomed {0} to the records.": [
 "experience.js:2727",
@@ -32842,7 +33130,7 @@
 "console.js:914"
 ],
 "anyone with the link": [
-"webmap.js:3706"
+"webmap.js:3712"
 ],
 "app that used it works again.": [
 "console.js:5399"
@@ -33056,7 +33344,7 @@
 "contingent-studio.js:53"
 ],
 "between {0} and {1}": [
-"webmap.js:6040"
+"webmap.js:6050"
 ],
 "both become": [
 "console.js:2754"
@@ -33671,7 +33959,7 @@
 "contingent.js:399"
 ],
 "gallery:": [
-"webmap.js:3857"
+"webmap.js:3863"
 ],
 "geometric intervals": [
 "console.js:11819"
@@ -33874,7 +34162,7 @@
 "console.js:19308"
 ],
 "in Studio, or ask for one to be shared with you; then press": [
-"webmap.js:2410"
+"webmap.js:2412"
 ],
 "in System": [
 "console.js:22556"
@@ -33917,8 +34205,8 @@
 "locator-studio.js:692"
 ],
 "in view": [
-"webmap.js:5674",
-"webmap.js:5678"
+"webmap.js:5684",
+"webmap.js:5688"
 ],
 "in {0} group{1}": [
 "console.js:25090"
@@ -34203,7 +34491,7 @@
 "console.js:913"
 ],
 "its organization's members": [
-"webmap.js:3705"
+"webmap.js:3711"
 ],
 "its own address": [
 "console.js:26256"
@@ -34326,16 +34614,16 @@
 "webmap.js:1244"
 ],
 "linear-gradient(to right, #000, #fff)": [
-"webmap.js:5532"
+"webmap.js:5540"
 ],
 "linear-gradient(to right, #38a800, #a8d400, #ffff00, #ff8000, #ff0000)": [
-"webmap.js:5533"
+"webmap.js:5541"
 ],
 "linear-gradient(to right, #8c510a 0%, #d8b365 45%, #f6e8c3 55%, #a6d96a 70%, #1a9641 85%, #00441b 100%)": [
-"webmap.js:5536"
+"webmap.js:5544"
 ],
 "linear-gradient(to right, #ff0000, #ffa600, #ffff00, #00ff00, #00ffff, #00a6ff, #0000ff, #ff00ff, #ff0000)": [
-"webmap.js:5534"
+"webmap.js:5542"
 ],
 "linear-gradient(to right, {0})": [
 "console.js:42806"
@@ -34377,7 +34665,7 @@
 "forms/fill.js:1667"
 ],
 "makes a private copy.": [
-"webmap.html:848"
+"webmap.html:850"
 ],
 "makes one, and whoever makes it owns it.": [
 "console.js:559"
@@ -34417,7 +34705,7 @@
 "console.css:7472"
 ],
 "members of other organizations": [
-"webmap.js:3811"
+"webmap.js:3817"
 ],
 "members of other organizations on this server": [
 "locator-studio.js:170"
@@ -34460,6 +34748,9 @@
 ],
 "moved or reshaped": [
 "console.js:20625"
+],
+"n DESC": [
+"webmap-charts.js:175"
 ],
 "n array": [
 "arcade.js:1190"
@@ -34595,7 +34886,7 @@
 "console.js:21986"
 ],
 "none here": [
-"webmap.js:5545"
+"webmap.js:5553"
 ],
 "none needed": [
 "console.js:30457"
@@ -34653,7 +34944,7 @@
 "console.js:5797"
 ],
 "not loaded": [
-"webmap.js:3601"
+"webmap.js:3606"
 ],
 "not measured while the platform store is unreachable": [
 "console.js:28983"
@@ -34677,9 +34968,9 @@
 "console.js:9891"
 ],
 "not taken": [
-"webmap.js:4801",
-"webmap.js:4846",
-"webmap.js:4869"
+"webmap.js:4808",
+"webmap.js:4853",
+"webmap.js:4876"
 ],
 "nothing (shown as a dash)": [
 "webmap-popup-panel.js:236"
@@ -34825,7 +35116,7 @@
 "mcp-catalog-studio.js:270"
 ],
 "only its owner": [
-"webmap.js:3705"
+"webmap.js:3711"
 ],
 "only you": [
 "console.js:45741",
@@ -34869,7 +35160,7 @@
 "console.js:28265"
 ],
 "others in your organization": [
-"webmap.js:3811"
+"webmap.js:3817"
 ],
 "outside what was asked for.": [
 "view.js:1309"
@@ -34937,7 +35228,7 @@
 "console.js:2867"
 ],
 "people you share it with": [
-"webmap.js:3810"
+"webmap.js:3816"
 ],
 "per server, from": [
 "console.js:16342"
@@ -35118,7 +35409,7 @@
 "raster-save.js:33"
 ],
 "ramp:": [
-"webmap.js:6296"
+"webmap.js:6307"
 ],
 "rather than": [
 "console.js:11549"
@@ -35238,7 +35529,7 @@
 "assistant-studio.js:295"
 ],
 "required aria-required=\"true\"": [
-"webmap.js:4981"
+"webmap.js:4988"
 ],
 "required when…": [
 "webmap-form.js:302"
@@ -35485,8 +35776,8 @@
 "console.js:19329"
 ],
 "sign in to Studio": [
-"webmap.js:4244",
-"webmap.js:4320"
+"webmap.js:4251",
+"webmap.js:4327"
 ],
 "sign in to read the server's state": [
 "console.js:35239"
@@ -35528,7 +35819,7 @@
 "console.js:3318"
 ],
 "somebody else": [
-"webmap.js:3704"
+"webmap.js:3710"
 ],
 "somebody else's site cannot make your browser change anything here. Signing in": [
 "console.js:35256"
@@ -35678,8 +35969,8 @@
 "console.js:20657"
 ],
 "that you can open.": [
-"webmap.js:4242",
-"webmap.js:4318"
+"webmap.js:4249",
+"webmap.js:4325"
 ],
 "the 3D library could not be loaded from this server": [
 "graticula-scene.js:61"
@@ -35898,7 +36189,7 @@
 "contingent-studio.js:343"
 ],
 "the members of every organization on this server": [
-"webmap.js:3706"
+"webmap.js:3712"
 ],
 "the minimum": [
 "contingent-studio.js:343"
@@ -36037,10 +36328,10 @@
 "mcp-settings.js:110"
 ],
 "the server refused the change.": [
-"webmap.js:5132"
+"webmap.js:5139"
 ],
 "the server refused.": [
-"webmap.js:5198"
+"webmap.js:5205"
 ],
 "the server's database": [
 "backups-restore.js:381"
@@ -36306,7 +36597,7 @@
 "console.js:21530"
 ],
 "to keep your own copy.": [
-"webmap.js:3716"
+"webmap.js:3722"
 ],
 "to list its tools…": [
 "console.js:45581"
@@ -36669,7 +36960,7 @@
 "contingent.js:318"
 ],
 "{0} (value {1})": [
-"webmap.js:2924"
+"webmap.js:2927"
 ],
 "{0} ({1} bytes)": [
 "console.js:22098"
@@ -36723,7 +37014,7 @@
 "console.js:21187"
 ],
 "{0} Labels that would overlap are hidden.": [
-"webmap.js:4614"
+"webmap.js:4621"
 ],
 "{0} More than 10,000 features in one tile make zoomed-out maps of it slow. Measuring fills in a range from the data; nothing changes until you press Set.": [
 "console.js:12478"
@@ -36899,7 +37190,7 @@
 "console.js:40275"
 ],
 "{0} basemap layer{1} drawn": [
-"webmap.js:4149"
+"webmap.js:4156"
 ],
 "{0} basemap{1}: {2}.": [
 "console.js:28325"
@@ -36910,6 +37201,9 @@
 "{0} behind": [
 "store-ha.js:122",
 "store-ha.js:123"
+],
+"{0} boxes.": [
+"webmap-charts.js:427"
 ],
 "{0} built · {1} already cached · {2} empty ·": [
 "console.js:19951"
@@ -36972,11 +37266,17 @@
 "{0} cannot take the input “{1}”.": [
 "form-info.js:617"
 ],
+"{0} categories.": [
+"webmap-charts.js:431"
+],
 "{0} changes are waiting for your answer.": [
 "assistant-studio.js:411"
 ],
 "{0} changing before the form can be saved; listed above the form.": [
 "form-designer.js:1998"
+],
+"{0} chart.": [
+"console.js:38283"
 ],
 "{0} child{1}": [
 "console.js:19471"
@@ -37017,11 +37317,14 @@
 "{0} colour": [
 "console.js:15822"
 ],
+"{0} columns by {1} rows.": [
+"webmap-charts.js:428"
+],
 "{0} could mean {1} or {2}. Type {3}, or {4} for the decimal.": [
 "number-text.js:75"
 ],
 "{0} could not be added: {1}": [
-"webmap.js:2556"
+"webmap.js:2558"
 ],
 "{0} could not be applied: {1}": [
 "experience.js:9729"
@@ -37049,7 +37352,7 @@
 "experience.js:12102"
 ],
 "{0} could not be opened.": [
-"webmap.js:4317"
+"webmap.js:4324"
 ],
 "{0} could not be opened: {1}": [
 "scene.js:2383"
@@ -37075,7 +37378,10 @@
 "experience.js:9234"
 ],
 "{0} created, but the layer's filter or the time window hides it here.": [
-"webmap.js:5147"
+"webmap.js:5154"
+],
+"{0} created.": [
+"webmap.js:5154"
 ],
 "{0} dashboards": [
 "app-galleries.js:57"
@@ -37097,7 +37403,11 @@
 "console.js:2825"
 ],
 "{0} decimal places": [
-"webmap.js:4749"
+"webmap.js:4756"
+],
+"{0} deleted.": [
+"console.js:31554",
+"webmap.js:5210"
 ],
 "{0} did not succeed.": [
 "experience.js:8655"
@@ -37121,7 +37431,7 @@
 "graticula-scene-tools.js:298"
 ],
 "{0} downloaded, at 1:{1} on A4.": [
-"webmap.js:6498"
+"webmap.js:6509"
 ],
 "{0} duplicated; the copy is selected.": [
 "form-designer.js:2362"
@@ -37194,8 +37504,15 @@
 "experience.js:12893",
 "experience.js:1817"
 ],
+"{0} features.": [
+"webmap-charts.js:425",
+"webmap-charts.js:427"
+],
+"{0} features. Mean {1}, median {2}, standard deviation {3}.": [
+"webmap-charts.js:423"
+],
 "{0} feature{1}": [
-"webmap.js:2865"
+"webmap.js:2868"
 ],
 "{0} feature{1} carried an elevation or a measure that other features in the same feature class did not, and {2} not stored.": [
 "console.js:30815"
@@ -37236,6 +37553,10 @@
 "{0} forms": [
 "app-galleries.js:55"
 ],
+"{0} found.": [
+"dashboard.js:3547",
+"graticula-scene-tools.js:782"
+],
 "{0} found{1}": [
 "console.js:43190"
 ],
@@ -37251,6 +37572,9 @@
 "{0} gain {1}{2}.": [
 "console.js:16783"
 ],
+"{0} given.": [
+"arcade.js:1291"
+],
 "{0} goes to the record.": [
 "experience.js:3204"
 ],
@@ -37258,10 +37582,16 @@
 "console.js:2123"
 ],
 "{0} group layers are shown as their layers, and saving the map replaces each group with its layers.": [
-"webmap.js:4102"
+"webmap.js:4109"
 ],
 "{0} group membership{1} removed and {2} manager{3} made a member.": [
 "console.js:44578"
+],
+"{0} grouped by {1}": [
+"webmap-charts.js:53"
+],
+"{0} grouped by {1} and {2}": [
+"webmap-charts.js:53"
 ],
 "{0} groups": [
 "console.js:10223",
@@ -37280,7 +37610,7 @@
 ],
 "{0} ha": [
 "experience.js:5850",
-"webmap.js:3113"
+"webmap.js:3116"
 ],
 "{0} has a new encryption key. Give the provider this server's metadata or certificate again so it encrypts to it.": [
 "console.js:32985"
@@ -37307,7 +37637,7 @@
 "experience.js:9038"
 ],
 "{0} has no layer to add.": [
-"webmap.js:2551"
+"webmap.js:2553"
 ],
 "{0} has no layer to filter.": [
 "experience.js:13957"
@@ -37319,7 +37649,7 @@
 "experience.js:9076"
 ],
 "{0} has no pixel here.": [
-"webmap.js:2842"
+"webmap.js:2845"
 ],
 "{0} has no position yet.": [
 "stream.js:141"
@@ -37368,7 +37698,7 @@
 "form-info.js:282"
 ],
 "{0} holds only tables: rows without a location, so there is nothing to draw.": [
-"webmap.js:2588"
+"webmap.js:2590"
 ],
 "{0} hosts, {1}, {2}": [
 "store-ha.js:237"
@@ -37418,10 +37748,10 @@
 "experience-builder.js:2651"
 ],
 "{0} is a heat map, which shows density, not single features. To click one, set its Style to One color.": [
-"webmap.js:2732"
+"webmap.js:2735"
 ],
 "{0} is a table: rows without a location, so there is nothing to draw.": [
-"webmap.js:2587"
+"webmap.js:2589"
 ],
 "{0} is a whole number of tokens, such as 5000000, or empty for no limit.": [
 "assistant-settings.js:251"
@@ -37461,16 +37791,16 @@
 "assistant-settings.js:253"
 ],
 "{0} is at least {1}.": [
-"webmap.js:5072"
+"webmap.js:5079"
 ],
 "{0} is at most {1} tokens.": [
 "assistant-settings.js:254"
 ],
 "{0} is at most {1}.": [
-"webmap.js:5073"
+"webmap.js:5080"
 ],
 "{0} is back to the service default.": [
-"webmap.js:2005"
+"webmap.js:2006"
 ],
 "{0} is back, with the places that used it.": [
 "assistant-settings.js:862"
@@ -37516,10 +37846,10 @@
 "console.js:6747"
 ],
 "{0} is drawn again with the bands chosen.": [
-"webmap.js:5484"
+"webmap.js:5492"
 ],
 "{0} is drawn as {1}.": [
-"webmap.js:5483"
+"webmap.js:5491"
 ],
 "{0} is drawn in its own style again.": [
 "webmap.js:1860"
@@ -37534,7 +37864,7 @@
 "store-ha.js:197"
 ],
 "{0} is filtered.": [
-"webmap.js:1959"
+"webmap.js:1960"
 ],
 "{0} is for the people who administer this server. You are in Studio, where your content is.": [
 "console.js:3850"
@@ -37620,7 +37950,7 @@
 "console.js:13491"
 ],
 "{0} is not a date.": [
-"webmap.js:5057"
+"webmap.js:5064"
 ],
 "{0} is not a kind this server keeps as a document. It takes {1}.": [
 "console.js:36580"
@@ -37740,13 +38070,13 @@
 "console.js:41387"
 ],
 "{0} is ready and was added to the map.": [
-"webmap.js:3268"
+"webmap.js:3271"
 ],
 "{0} is ready, in Content.": [
 "console.js:35878"
 ],
 "{0} is ready, in Content; it could not be added to the map: {1}": [
-"webmap.js:3264"
+"webmap.js:3267"
 ],
 "{0} is ready. If it did not download, use its link under Reports made.": [
 "experience.js:14244"
@@ -37776,7 +38106,7 @@
 ],
 "{0} is required.": [
 "webmap-form.js:1581",
-"webmap.js:5053"
+"webmap.js:5060"
 ],
 "{0} is restored, at the address it had. It is listed under Everything again.": [
 "console.js:5460"
@@ -37812,10 +38142,10 @@
 "console.js:45775"
 ],
 "{0} is shown as its raw values.": [
-"webmap.js:2003"
+"webmap.js:2004"
 ],
 "{0} is shown as {1}.": [
-"webmap.js:2004"
+"webmap.js:2005"
 ],
 "{0} is shown {1} when played.": [
 "scene.js:1932"
@@ -37956,13 +38286,13 @@
 ],
 "{0} layers": [
 "scene.js:1239",
-"webmap.js:4101"
+"webmap.js:4108"
 ],
 "{0} layers and {1} items, at schema {2}. The scratch copy was dropped.": [
 "backups-restore.js:108"
 ],
 "{0} layers are not drawn at this scale. {1}": [
-"webmap.js:4499"
+"webmap.js:4506"
 ],
 "{0} layers are on the map and listed under Results.": [
 "experience.js:8672"
@@ -37982,16 +38312,16 @@
 "console.js:18609"
 ],
 "{0} layer{1} could not be asked.": [
-"webmap.js:2869"
+"webmap.js:2872"
 ],
 "{0} layer{1} could not be checked, because the service is not one you can see or is on another server.": [
-"webmap.js:3827"
+"webmap.js:3833"
 ],
 "{0} layer{1} could not be checked: the service is not one you can see, or it is on another server.": [
 "console.js:6415"
 ],
 "{0} layer{1} from {2}.{3}": [
-"webmap.js:4295"
+"webmap.js:4302"
 ],
 "{0} layer{1} shared more narrowly than this; {2} will not see {3}:": [
 "console.js:6410"
@@ -38036,7 +38366,7 @@
 "experience.js:2817"
 ],
 "{0} match{1} for “{2}”.": [
-"webmap.js:3073"
+"webmap.js:3076"
 ],
 "{0} maximum of value {1}": [
 "contingent-studio.js:282"
@@ -38164,7 +38494,7 @@
 "console.js:44937"
 ],
 "{0} of 255": [
-"webmap.js:5551"
+"webmap.js:5559"
 ],
 "{0} of its last {1} request{2}": [
 "console.js:18189"
@@ -38189,7 +38519,7 @@
 "console.js:5796"
 ],
 "{0} of {1} basemap layer{2} drawn; {3} could not load": [
-"webmap.js:4148"
+"webmap.js:4155"
 ],
 "{0} of {1} characters.": [
 "console.js:43415"
@@ -38223,7 +38553,7 @@
 "console.js:24924"
 ],
 "{0} of {1} layers match.": [
-"webmap.js:2419"
+"webmap.js:2421"
 ],
 "{0} of {1} match": [
 "console.js:27819"
@@ -38245,7 +38575,7 @@
 "console.js:23481"
 ],
 "{0} of {1} saved. Not saved: {2}.{3}": [
-"webmap.js:5834"
+"webmap.js:5844"
 ],
 "{0} of {1} sent": [
 "console.js:41444"
@@ -38302,7 +38632,7 @@
 "console.js:41335"
 ],
 "{0} pixel value{1}": [
-"webmap.js:2865"
+"webmap.js:2868"
 ],
 "{0} pixels": [
 "console.js:37707",
@@ -38324,8 +38654,14 @@
 "{0} plans a route through the records.": [
 "experience.js:3205"
 ],
+"{0} plotted against {1}": [
+"webmap-charts.js:50"
+],
 "{0} point {1} to choose from.": [
 "locator-studio.js:435"
+],
+"{0} points.": [
+"webmap.js:5257"
 ],
 "{0} privilege{1}": [
 "console.js:16695",
@@ -38349,6 +38685,9 @@
 ],
 "{0} questions were left out, because the designer cannot add them.": [
 "form-designer.js:1133"
+],
+"{0} ran.": [
+"console.js:45869"
 ],
 "{0} reached the preview's bound, so what is drawn may be part of": [
 "console.js:23837"
@@ -38460,6 +38799,10 @@
 "{0} s ({1} ms)": [
 "console.js:22100"
 ],
+"{0} saved.": [
+"console.js:10750",
+"webmap.js:5155"
+],
 "{0} search": [
 "console.js:35194"
 ],
@@ -38509,7 +38852,7 @@
 ],
 "{0} shows every feature.": [
 "scene.js:536",
-"webmap.js:1959"
+"webmap.js:1960"
 ],
 "{0} shows every field again. Save the map to keep it.": [
 "webmap.js:1730"
@@ -38597,7 +38940,7 @@
 "arcade.js:2515"
 ],
 "{0} takes a number, such as 10 or 10,5.": [
-"webmap.js:5065"
+"webmap.js:5072"
 ],
 "{0} takes a number.": [
 "contingent-studio.js:352"
@@ -38609,10 +38952,10 @@
 "arcade.js:3159"
 ],
 "{0} takes a whole number from {1} to {2}.": [
-"webmap.js:5068"
+"webmap.js:5075"
 ],
 "{0} takes a whole number.": [
-"webmap.js:5066"
+"webmap.js:5073"
 ],
 "{0} takes an array; a {1} was given.": [
 "arcade.js:1614"
@@ -38669,6 +39012,10 @@
 "{0} to see": [
 "console.js:5209"
 ],
+"{0} to {1}: {2}": [
+"chart-core.js:617",
+"webmap-charts.js:465"
+],
 "{0} tokens ({1} billion).": [
 "assistant-settings.js:269"
 ],
@@ -38705,6 +39052,9 @@
 ],
 "{0} value {1}; each value is one class.": [
 "console.js:41908"
+],
+"{0} values": [
+"webmap-charts.js:539"
 ],
 "{0} values are": [
 "webmap-form.js:1590"
@@ -38825,13 +39175,13 @@
 "{0} was removed.": [
 "console.js:40059",
 "scene.js:1043",
-"webmap.js:2177"
+"webmap.js:2179"
 ],
 "{0} was removed. Apply to this map to remove it from the pop-up.": [
 "webmap-popup-designer.js:614"
 ],
 "{0} was saved from the card; its table cells still differ. Save the table to replace the card's values, or Discard.": [
-"webmap.js:5762"
+"webmap.js:5772"
 ],
 "{0} was saved to My content with one feature.": [
 "experience.js:9233"
@@ -38866,7 +39216,7 @@
 "dashboard.js:792"
 ],
 "{0} won't see them: {1}.": [
-"webmap.js:3823"
+"webmap.js:3829"
 ],
 "{0} works, but lists no models.": [
 "assistant-settings.js:956"
@@ -39052,7 +39402,7 @@
 "console.js:41448"
 ],
 "{0}% transparent": [
-"webmap.js:2080"
+"webmap.js:2081"
 ],
 "{0}'s administrator can no longer accept it. You can send another later.": [
 "console.js:44593"
@@ -39136,6 +39486,9 @@
 "{0}, so Read again may repeat this.": [
 "console.js:29007"
 ],
+"{0}, split by {1}": [
+"webmap-charts.js:54"
+],
 "{0}, to": [
 "dashboard.js:2658"
 ],
@@ -39143,7 +39496,7 @@
 "console.js:36900"
 ],
 "{0}, {1} pt{2}": [
-"webmap.js:4716"
+"webmap.js:4723"
 ],
 "{0}, {1}, as CSV": [
 "dashboard.js:956"
@@ -39151,8 +39504,83 @@
 "{0}-desc {1}-says": [
 "webmap-form.js:1159"
 ],
+"{0}. A group arranges layers for a client and has no data of its own.": [
+"console.js:22934"
+],
+"{0}. A preview draws": [
+"console.js:23838"
+],
+"{0}. Clicking identifies operational layers; this map has none yet.": [
+"webmap.js:4160"
+],
+"{0}. Each holds no layers, so nothing published goes with them. This cannot be undone.": [
+"console.js:18085"
+],
+"{0}. Every client gets 503 until it is started again; who may see it does not change.": [
+"console.js:18079"
+],
+"{0}. Every client gets 503 until they are started again; who may see them does not change.": [
+"console.js:18080"
+],
+"{0}. Nothing was published.": [
+"console.js:41374"
+],
+"{0}. One feature is marked on the map.": [
+"webmap-charts.js:541"
+],
+"{0}. Services, image services, maps and documents wait in the": [
+"console.js:6231"
+],
+"{0}. Services, image services, maps and documents wait in the recycle bin for 14 days with their data, and can be restored. A registered layer's table and an image registered from a path are not touched.": [
+"console.js:6231"
+],
+"{0}. The database is at schema {1}{2}.": [
+"console.js:46119"
+],
+"{0}. The first {1} of {2} features are marked on the map.": [
+"webmap-charts.js:540"
+],
+"{0}. These are fixed for a source. To change them, register the data as a new source.": [
+"console.js:27161"
+],
+"{0}. They are kept exactly as written, travel with the XLSForm, and are edited in the workbook.{1}": [
+"form-designer.js:660"
+],
+"{0}. {1} features are marked on the map.": [
+"webmap-charts.js:541"
+],
 "{0}11px system-ui, sans-serif": [
 "view.js:195"
+],
+"{0}: ArcGIS Pro reaches it at {1}.": [
+"console.js:26265"
+],
+"{0}: {1} Deployment guide §{2}.": [
+"console.js:33059"
+],
+"{0}: {1} icon{2}, {3} × {4} px": [
+"console.js:8621"
+],
+"{0}: {1} row{2} downloaded{3}.": [
+"dashboard.js:1379"
+],
+"{0}: {1} {2} names {3}, which is not a field of this layer.": [
+"popup-elements-author.js:227"
+],
+"{0}: {1} {2} shows no field.": [
+"popup-elements-author.js:225"
+],
+"{0}: {1} — still ticked.": [
+"console.js:6262"
+],
+"{0}: {1}{2} widget{3} filtered.": [
+"dashboard.js:1186"
+],
+"{0}: {1}{2}, {3} bytes.{4}": [
+"console.js:31857"
+],
+"{0}: {{1}} in {2} is not a field or an expression of this pop-up.": [
+"popup-elements-author.js:251"
 ],
 "{0}; this console's sign-in never counts across origins.": [
 "console.js:29035"
@@ -39216,7 +39644,7 @@
 "console.js:154"
 ],
 "{0}\\n\\nSave it shared with {1} anyway?": [
-"webmap.js:3934"
+"webmap.js:3940"
 ],
 "{0}not saved: the {1} —": [
 "console.js:36709"
@@ -39252,7 +39680,7 @@
 "console.js:38968"
 ],
 "{0}–{1} of {2}{3}{4}.{5}{6}": [
-"webmap.js:5674"
+"webmap.js:5684"
 ],
 "}' is not a question name": [
 "forms/xlsform-eval.js:204"
@@ -39303,7 +39731,7 @@
 "console.js:45958"
 ],
 "· perimeter {0}": [
-"webmap.js:3120"
+"webmap.js:3123"
 ],
 "· published {0}": [
 "console.js:10347"
@@ -39435,7 +39863,7 @@
 "console.js:37090"
 ],
 "— labels are hidden at this scale": [
-"webmap.js:4587"
+"webmap.js:4594"
 ],
 "— leave out —": [
 "console.js:4308"
@@ -39559,7 +39987,7 @@
 "experience-builder.js:497"
 ],
 "“{0}” added. Save the map to keep it.": [
-"webmap.js:6572"
+"webmap.js:6583"
 ],
 "“{0}” and any category under it are deleted. {1}": [
 "console.js:17140"
@@ -39696,7 +40124,7 @@
 "experience-builder.js:698"
 ],
 "“{0}” removed. Save the map to keep the change.": [
-"webmap.js:6597"
+"webmap.js:6608"
 ],
 "“{0}” resized: {1}% wide, {2}% high. Not saved yet.": [
 "experience-builder.js:395"
