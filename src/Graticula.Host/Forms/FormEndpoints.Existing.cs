@@ -61,8 +61,55 @@ public static partial class FormEndpoints
     private static async Task<(Target? Target, IResult? Refused)> ResolveTargetAsync(
         HttpContext context, FormCheck check, FormLayerPlan plan, string what, CancellationToken cancellation)
     {
+        (Target? target, IReadOnlyList<FormIssue> refusals) = await FindTargetAsync(context, check, plan, cancellation).ConfigureAwait(false);
+        return target is null ? (null, Refusal(refusals, check.Notices, what)) : (target, null);
+    }
+
+    /// <summary>
+    /// Where a form that names a layer writes, for the check: the service, its layers and the fields the answers go into,
+    /// or what stops it — and null for a form that names none, whose plan is what publishing makes.
+    /// </summary>
+    /// <remarks>
+    /// Studio confirmed publishing with the plan alone, and the plan is a new service's: a form made over an existing
+    /// layer was confirmed as making a layer, and then wrote to the one it named (found from Claude Desktop, 2026-12-27).
+    /// </remarks>
+    private static async Task<object?> WritesToAsync(HttpContext context, FormCheck check, FormLayerPlan? plan, CancellationToken cancellation)
+    {
+        if (plan is not { Accepted: true } || check.Definition?.Settings.SubmissionUrl is null)
+        {
+            return null;
+        }
+
+        (Target? target, IReadOnlyList<FormIssue> refusals) = await FindTargetAsync(context, check, plan, cancellation).ConfigureAwait(false);
+
+        return new
+        {
+            service = target?.Service.Name,
+            refusals = Issues(refusals),
+            layers = target is null ? [] : target.Match.Matched.Select(m => new
+            {
+                m.Existing.Name,
+                repeat = m.Planned.Repeat,
+                geometryType = m.Existing.Geometry?.ToString() ?? "Table",
+                parentRepeat = m.Planned.ParentRepeat,
+                attachments = m.Planned.AttachmentQuestions,
+                fields = m.Planned.Fields.Select(f =>
+                {
+                    // The matcher refused a question with no field, so there is one.
+                    string column = PostGisImporter.ColumnNameFor(f.Column);
+                    FieldDescription field = m.Existing.Fields.First(e => e.Name.Equals(column, StringComparison.OrdinalIgnoreCase));
+                    return new { f.Question, column = field.Name, type = field.Type.ToString(), length = field.MaxLength, f.Alias };
+                }),
+            }).ToArray<object>(),
+        };
+    }
+
+    /// <summary>Resolves the form's <c>submission_url</c>, or says every reason it cannot be written to.</summary>
+    private static async Task<(Target? Target, IReadOnlyList<FormIssue> Refusals)> FindTargetAsync(
+        HttpContext context, FormCheck check, FormLayerPlan plan, CancellationToken cancellation)
+    {
         string url = check.Definition!.Settings.SubmissionUrl!;
-        IResult Refused(string message) => Refusal([new FormIssue("settings", 2, "submission_url", message)], check.Notices, what);
+        static IReadOnlyList<FormIssue> Refused(string message) => [new FormIssue("settings", 2, "submission_url", message)];
 
         if (!SubmissionTarget.TryParse(url, out SubmissionAddress? address, out string? why, context.Request.PathBase.Value ?? string.Empty))
         {
@@ -124,8 +171,8 @@ public static partial class FormEndpoints
         SubmissionMatch match = SubmissionMatcher.Match(check.Definition, plan, address, new ExistingService(service.Folder, service.Name, layers));
 
         return match.Accepted
-            ? (new Target(address, service, match), null)
-            : (null, Refusal(match.Refusals, check.Notices, what));
+            ? (new Target(address, service, match), [])
+            : (null, match.Refusals);
     }
 
     /// <summary>

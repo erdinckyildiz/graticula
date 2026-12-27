@@ -125,6 +125,61 @@ public sealed class TheMcpBridgeRelaysASessionTests : ArcGisClient
         Assert.Empty(byId["\"four\""]["result"]!.AsObject());
     }
 
+    /// <summary>
+    /// A client that speaks 2026-07-28 sends no initialize and names the revision in each message; the program writes the
+    /// headers the server asks for beside it. Found when ChatGPT's desktop app was refused (2026-12-27).
+    /// </summary>
+    [Fact]
+    public async Task A_client_that_names_the_revision_in_each_message_is_relayed_too()
+    {
+        string root = await RequireServerAsync();
+        string token = await TokenAsync(root) ?? throw new InvalidOperationException("This test signs in.");
+
+        ProcessStartInfo start = new("dotnet")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        start.ArgumentList.Add(Bridge());
+        start.Environment["GRATICULA_URL"] = root;
+        start.Environment["GRATICULA_TOKEN"] = token;
+        start.Environment["GRATICULA_INSECURE_TLS"] = "1";
+
+        using Process bridge = Process.Start(start)!;
+        Task<string> errors = bridge.StandardError.ReadToEndAsync();
+
+        static string Message(int id, string method, string parameters, string revision = "2026-07-28") =>
+            "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":{" + parameters
+                + "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + revision
+                + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}";
+
+        await bridge.StandardInput.WriteLineAsync(Message(1, "server/discover", string.Empty));
+        await bridge.StandardInput.WriteLineAsync(Message(2, "tools/list", string.Empty));
+        await bridge.StandardInput.WriteLineAsync(Message(3, "tools/call", "\"name\":\"whoami\",\"arguments\":{},"));
+        await bridge.StandardInput.WriteLineAsync(Message(4, "tools/list", string.Empty, "2099-01-01"));
+        bridge.StandardInput.Close();
+
+        Dictionary<int, JsonObject> byId = [];
+
+        while (await bridge.StandardOutput.ReadLineAsync() is { } line)
+        {
+            JsonObject answer = Assert.IsType<JsonObject>(JsonNode.Parse(line));
+            byId[answer["id"]!.GetValue<int>()] = answer;
+        }
+
+        Assert.True(bridge.WaitForExit(30_000), "The program did not exit when its input closed.");
+        await errors;
+
+        Assert.True(byId[1]["result"] is JsonObject, byId[1].ToJsonString());
+        Assert.True(byId[2]["result"]?["tools"] is JsonArray { Count: > 0 }, byId[2].ToJsonString());
+        Assert.False(byId[3]["result"]?["isError"]?.GetValue<bool>() ?? true, byId[3].ToJsonString());
+
+        // A revision the server does not speak comes back with the ones it does, which is what a client falls back by.
+        Assert.Contains("2026-07-28", byId[4]["error"]!["data"]!["supported"]!.AsArray().Select(r => r!.GetValue<string>()));
+    }
+
     [Fact]
     public async Task A_refused_token_comes_back_as_an_error_with_the_requests_id()
     {

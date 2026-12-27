@@ -102,6 +102,15 @@ public sealed class McpMakesItemsThroughTheServerTests : ArcGisClient
             Assert.True(formRead == HttpStatusCode.OK, formBody);
             Assert.Contains("submission_url", formBody, StringComparison.Ordinal);
 
+            // What Studio shows before publishing is that layer and its own fields, not a new service (2026-12-27).
+            (HttpStatusCode checkedForm, string checkBody) = await RequestAsync(HttpMethod.Post, $"{root}/admin/forms/{form}/check", token,
+                new JsonObject { ["model"] = JsonNode.Parse(formBody)!["model"]!.DeepClone() }.ToJsonString());
+            Assert.True(checkedForm == HttpStatusCode.OK, checkBody);
+            JsonNode target = JsonNode.Parse(checkBody)!["writesTo"]!;
+            Assert.Equal(service.Split('/')[^1], target["service"]!.GetValue<string>());
+            Assert.Empty(target["refusals"]!.AsArray());
+            Assert.NotEmpty(target["layers"]![0]!["fields"]!.AsArray());
+
             // ---- a map over the same layer, with a pop-up from its fields
             (bool mapFailed, JsonNode drawn) = await CallAsync(root, token, "create_web_map", new JsonObject
             {

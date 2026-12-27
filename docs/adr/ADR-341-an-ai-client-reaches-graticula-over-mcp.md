@@ -318,7 +318,7 @@ free win.
    audit rows saying `transport: mcp`, the administration calls with a refusal for a member without the privilege, and
    a service stopped and started.
 2. **Relayed by the stdio program.** A test launches `Graticula.Mcp.Stdio` as a process against the fixture and relays a
-   whole session (initialize, notification, list, call). **DISCHARGED 2026-12-11**: `TheMcpBridgeRelaysASessionTests`,
+   whole session (initialize, notification, list, call). *(2026-12-27: that session was a 2025-11-25 one; for a client that names 2026-07-28 in each message the program now writes `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` from the message, and passes on an error's `data`. ChatGPT's desktop app was refused without them.)* **DISCHARGED 2026-12-11**: `TheMcpBridgeRelaysASessionTests`,
    two tests, pass against the fixture — a whole session relayed, and a refused token answered with the request's id.
 3. **A real MCP client.** Claude Code (or another MCP client) is configured as `docs/mcp.md` says and calls a tool on a
    fixture over each transport. **DISCHARGED 2026-12-11**: Claude Code 2.1.295 in print mode with `--mcp-config`, once

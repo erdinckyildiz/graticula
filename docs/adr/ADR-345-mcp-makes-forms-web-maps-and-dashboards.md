@@ -143,6 +143,18 @@ None recorded.
 ## Conditions
 
 1. **A form made from a sentence through a real client.** In claude.ai (or Claude Desktop), ask for a form for a hosted
-   layer in words, open it in Studio and submit one answer through its web form. Not yet done.
+   layer in words, open it in Studio and submit one answer through its web form. **DISCHARGED 2026-12-27**: Claude Desktop
+   19.39161 (Opus 5.6), with the stdio program in its `claude_desktop_config.json`, was asked in one sentence for a form over
+   a hosted point layer on the dev server. It read the layer, made the form with four questions and a location, and said
+   what it had made and that it was a draft. The form was published from Studio, an empty submission was refused for the
+   required question, and one answer sent from the web form was read back from the layer with its point. It signed in as a
+   publisher made for the test, not as an administrator. **Found:** Studio's confirmation said publishing would make a new
+   service, while it writes to the layer the form names; it now shows that layer (ADR-287 §5.17).
 2. **The same through ChatGPT.** The owner has a ChatGPT account: connect it to this server's `/mcp` as a connector and
-   make one item. Not yet tried with any ChatGPT client.
+   make one item. **PARTLY DISCHARGED 2026-12-27**: the agent inside ChatGPT's desktop app (`codex` 0.180, GPT-6.2 Sol, signed
+   in with the ChatGPT account), run as its own process with the stdio program configured, made and published a form over
+   the same layer, and an answer sent from its web form reached the layer. Its first `create_form` was refused and its second
+   succeeded; the refusal's words were not kept. **Found:** this client speaks 2026-07-28, and the stdio program sent none of
+   the headers that revision needs, so the server refused every message; fixed the same day (ADR-341 condition 2).
+   **Remaining:** the app's own chat window, which reads a new server only when the app is started again and was left
+   running, and ChatGPT's remote connector over `/mcp`, which is a different path (OAuth, ADR-342).
