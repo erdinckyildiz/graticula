@@ -142,10 +142,34 @@ a clean subnetwork in the default version. (f) An invalid association is accepte
 network is validated; ArcGIS refuses it unless the client asks for that. (g) The network's layer is numbered 500000. (h) A network cannot be set up while the
 service keeps branch versions: its own layers have to be added first.
 
+(i) The distance at which two ends are one place is a millimetre in the unit of the layers' coordinate system when the set-up
+says none; ArcGIS takes it from the network's own spatial reference. (j) Saving a change of the set-up turns the network off.
+ArcGIS asks for that before the change.
+
 ### 5.9 What it does not do
 
 Telecom circuits and unit identifiers; network diagrams; propagator substitution and resetters; connectivity inference;
 Arcade expression barriers; related records in a result; answers in protocol buffers. The root document says so in its capabilities.
+
+### 5.10 The screens
+
+The item page of a hosted feature service has a Network block, under Settings, Feature layer, and a Network dialog behind it. The dialog sets a network up
+by naming each layer's role, or imports ArcGIS's description. It turns the network on, validates it, and lists each error with
+the feature's number and a link that shows it on the map. It lists the subnetworks and updates them. A reader sees the
+same page without what they may not do.
+
+Map Viewer has a Trace tool when a layer of the map belongs to a network: starting points and barriers from the map by pointer or
+by keyboard, every trace of §5.4 but path, conditions, sums, named traces, a result per layer with CSV, and a device made or unmade a
+controller.
+
+What supports them, and is anybody's to use:
+
+- `webmap.html?service=…&feature=layer,objectid` goes to one feature and marks it, and `network=open` on the item page's address opens the dialog.
+- The server draws its own layers when it makes them: dirty areas as outlines, a subnetwork's line as a wide pale band. The
+  service document says `defaultVisibility: false` for both, and Map Viewer now follows that word in any service.
+- The setup's answer says the unit of the layers' coordinate system, its length in metres and the default distance.
+- A box the size of the world, asked of a layer in a projected reference system, folded up and found nothing, so a
+  network in a state plane was empty at low zooms. The features are moved to the box now, not the box to the features.
 
 ## 6. Consequences
 
@@ -174,4 +198,4 @@ ADR-369 (branch versions), ADR-257 (layers made from a definition), ADR-322 (`NA
 ## 10. Conditions
 
 1. ArcGIS Pro opens a service with a network, traces it and validates an edit.
-2. The set-up and the trace panel pass the interface review (ADR-034).
+2. The set-up and the trace panel pass the interface review (ADR-034). *First round 2026-12-28: two critical and thirteen serious findings, all repaired; the second round is running.*

@@ -564,7 +564,7 @@ public sealed class UtilityTopology
             }
         }
 
-        Wrong(line, UtilityErrorCode.NoJunctionEdgeRule, $"No rule connects {Say(line)} to {Say(junction)}.");
+        Wrong(line, UtilityErrorCode.NoJunctionEdgeRule, $"No rule connects {Say(line)} to {Say(junction, asked)}.");
         return -1;
     }
 
@@ -629,7 +629,7 @@ public sealed class UtilityTopology
                 && !rules.Contains(new RuleKey(rule, x, connects ? a.FromTerminal : 0, y, connects ? a.ToTerminal : 0))
                 && !rules.Contains(new RuleKey(rule, x, 0, y, 0)))
             {
-                Wrong(from, UtilityErrorCode.NoAssociationRule, $"No rule allows the association between {Say(from)} and {Say(to)}.");
+                Wrong(from, UtilityErrorCode.NoAssociationRule, $"No rule allows the association between {Say(from, connects ? a.FromTerminal : 0)} and {Say(to, connects ? a.ToTerminal : 0)}.");
                 continue;
             }
 
@@ -719,12 +719,27 @@ public sealed class UtilityTopology
 
     private static (int, int, int) Side(UtilityElement e) => (e.SourceId, e.Group, e.Type);
 
-    private string Say(int element)
+    /// <summary>What a feature is, for a sentence: its group and type by name, else its layer with the codes the layer divides it by.</summary>
+    private string Say(int element, int terminal = 0)
     {
         UtilityElement e = Elements[element];
-        AssetGroup? group = Sources[element].Groups.FirstOrDefault(g => g.Code == e.Group);
-        return $"{group?.Name ?? e.Group.ToString(System.Globalization.CultureInfo.InvariantCulture)} / "
-            + (Types[element]?.Name ?? e.Type.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        NetworkSource source = Sources[element];
+        string group = source.Groups.FirstOrDefault(g => g.Code == e.Group)?.Name ?? string.Empty, type = Types[element]?.Name ?? string.Empty;
+        TerminalConfiguration of = TerminalsOf(element);
+        string at = terminal > 0 && of.Terminals.Count > 1 && of.Terminals.FirstOrDefault(t => t.Id == terminal) is { Name.Length: > 0 } t ? $", {t.Name}" : string.Empty;
+
+        if (group.Length + type.Length > 0)
+        {
+            string name = group.Length == 0 || group.Equals(type, StringComparison.OrdinalIgnoreCase) ? type
+                : type.Length > 0 ? $"{group}: {type}"
+                : source.TypeField is null ? group : $"{group} ({e.Type})";
+            return name + at;
+        }
+
+        string[] codes = [.. new[] { source.GroupField is null ? null : (int?)e.Group, source.TypeField is null ? null : e.Type }
+            .OfType<int>().Select(c => c.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+        string layer = Definition.LayerNames?.GetValueOrDefault(source.LayerId) ?? $"layer {source.LayerId}";
+        return (codes.Length == 0 ? layer : $"{layer} ({string.Join(", ", codes)})") + at;
     }
 
     /// <summary>A rule as it is looked up, each way round.</summary>

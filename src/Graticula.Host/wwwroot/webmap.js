@@ -430,7 +430,7 @@ function wmFit(extent, frames = 0, margin = 40, done = null) {
   const degenerate = extent[2] - extent[0] < 1 && extent[3] - extent[1] < 1;
   const box = degenerate ? ol.extent.buffer(extent, 250) : extent;
 
-  wmMap.getView().fit(box, { padding: [margin, margin, margin, margin], maxZoom: 18 });
+  wmMap.getView().fit(box, { padding: Array.isArray(margin) ? margin : [margin, margin, margin, margin], maxZoom: 18 });
   if (done) done();
 }
 
@@ -451,6 +451,26 @@ function wmCentreOn(lon, lat, level, frames = 0) {
   }
   wmMap.getView().setCenter(ol.proj.fromLonLat([lon, lat]));
   wmMap.getView().setZoom(level);
+}
+
+/**
+ * Goes to one feature and marks it — `feature=layer,objectid`, where a link is about a feature and not a place: a network's
+ * error (ADR-370 §5.10). Its own extent says how near to go, which a level cannot for a long line and a small device alike.
+ */
+async function wmShowFeature(service, asked) {
+  const [id, oid] = asked.split(",").map(Number);
+  const layer = wmLayers().find(l => String(l.url || "").split("?")[0].endsWith(`${wmServiceUrl(service, "FeatureServer")}/${id}`));
+  if (!layer || !Number.isInteger(oid)) return;
+  try {
+    const got = await wmFetch(`${layer.url}/query?` + wmParams({ objectIds: String(oid), outFields: "*", returnGeometry: true, outSR: 3857, f: "json" }));
+    const [feature] = WM_ESRI.readFeatures(got, { featureProjection: WM_MERCATOR });
+    const geometry = feature && feature.getGeometry();
+    if (!geometry) { wmSay(`Object ID ${oid} is not in ${layer.title}, or it has no shape.`); return; }
+    wmHighlight.getSource().clear();
+    wmHighlight.getSource().addFeature(feature);
+    const box = geometry.getExtent();
+    requestAnimationFrame(() => wmFit(Math.max(box[2] - box[0], box[3] - box[1]) < 1 ? ol.extent.buffer(box, 60) : box, 0, 80));
+  } catch (e) { wmSay(e.message || String(e)); }
 }
 
 // ----------------------------------------------------------------------------- the document
@@ -2620,7 +2640,8 @@ async function wmAddService(name, type, onlyLayer = null) {
         layerType: "ArcGISFeatureLayer",
         url: `${url}/${one.id}`,
         title: layers.length === 1 ? name.split("/").pop() : `${one.name}`,
-        visibility: true,
+        // A network's dirty areas and subnetwork lines say so: they are drawn when they are asked for (ADR-370 §5.10).
+        visibility: one.defaultVisibility !== false,
         opacity: 1,
       });
     }
@@ -3014,7 +3035,7 @@ wmMap.on("singleclick", event => wmIdentifyAt(event.coordinate));
 wm$("map").addEventListener("keydown", event => {
   if (event.target !== wm$("map") || (event.key !== "Enter" && event.key !== " ")) return;
   event.preventDefault();
-  wmIdentifyAt(wmMap.getView().getCenter());
+  wmIdentifyAt((typeof wmtrCentre === "function" && wmtrCentre()) || wmMap.getView().getCenter());
 });
 
 // ----------------------------------------------------------------------------- search
@@ -3417,6 +3438,8 @@ wm$("tabs").addEventListener("keydown", event => {
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if (!wm$("identify").hidden || wmAdding.draw) return;
+  // Places of a trace are being chosen: Escape ends that, and the panel stays (ADR-370 §5.10).
+  if (wmSide.tool === "trace" && typeof wmtrStop === "function" && wmtrStop()) { event.preventDefault(); return; }
   if (wmSide.tool) {
     const from = wmSide.tool;
     wmCloseTool();
@@ -4322,6 +4345,7 @@ async function wmStart() {
       && Math.abs(lon) <= 180 && Math.abs(lat) <= 90 && level >= 0 && level <= 22) {
       requestAnimationFrame(() => wmCentreOn(lon, lat, level));
     }
+    if (added > 0 && WM_QUERY.get("feature")) wmShowFeature(service, WM_QUERY.get("feature"));
 
     if (added > 0) {
       wmSay(`${added} layer${added === 1 ? "" : "s"} from ${service}.${wmMe && wmMe.authenticated ? " Not saved yet." : ""}`);

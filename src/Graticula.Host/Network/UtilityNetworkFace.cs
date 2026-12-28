@@ -66,9 +66,20 @@ internal static class UtilityNetworkFace
 
         if (written["layers"] is JsonArray layers)
         {
-            foreach (JsonObject layer in layers.OfType<JsonObject>().Where(l => l["id"]?.GetValue<int>() == it.DirtyAreasLayerId))
+            foreach (JsonObject layer in layers.OfType<JsonObject>())
             {
-                layer["parentLayerId"] = UtilityNetworks.NetworkLayerId;
+                int? id = layer["id"]?.GetValue<int>();
+
+                if (id == it.DirtyAreasLayerId)
+                {
+                    layer["parentLayerId"] = UtilityNetworks.NetworkLayerId;
+                }
+
+                // What the server writes over the layers it is about: a map that is opened shows the features, and these when they are asked for.
+                if (id == it.DirtyAreasLayerId || it.Sources.Any(s => s.LayerId == id && s.Usage == NetworkUsage.SubnetLine))
+                {
+                    layer["defaultVisibility"] = false;
+                }
             }
 
             layers.Add((JsonNode)new JsonObject

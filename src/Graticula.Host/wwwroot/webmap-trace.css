@@ -23,6 +23,10 @@
 .wmtr-line { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
 .wmtr-line select, .wmtr-line input { flex: 1 1 8.5rem; min-width: 0; }
 .wmtr-line select[data-part="name"] { flex-basis: 100%; }
+/* Where Enter takes a feature from while places are chosen: the middle of what is seen of the map. */
+.wmtr-cross { position: absolute; width: 33px; height: 33px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5;
+  background: linear-gradient(#16202a, #16202a) center / 33px 3px no-repeat, linear-gradient(#16202a, #16202a) center / 3px 33px no-repeat; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.wmtr-single { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--rule); padding: 6px 0; overflow-wrap: anywhere; }
 #traceResult { border-top: 1px solid var(--rule); margin-top: 16px; }
 .wmtr-source { border-bottom: 1px solid var(--rule); padding: 6px 0; }
 .wmtr-kinds li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12.5px; overflow-wrap: anywhere; }
@@ -33,6 +37,7 @@
 /* Run stays in reach while the choices scroll, as Analysis's does: over the pane's 18px bottom padding too. */
 .wmtr-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--rule);
   padding: 8px 0 28px; margin: 14px 0 -18px; position: sticky; bottom: -18px; background: var(--surface); }
+#traceNet { flex: 1 1 100%; padding: 3px 0; }
 .wmtr-foot .said { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; }
 /* A control that takes the focus stops above the foot that stays, and not under it. */
 .wmtr :is(input, select, button, summary) { scroll-margin-block: 24px 120px; }

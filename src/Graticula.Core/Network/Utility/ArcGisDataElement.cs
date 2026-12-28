@@ -18,7 +18,8 @@ public static class ArcGisDataElement
         ("esriUNFCUTAssembly", NetworkUsage.Assembly), ("esriUNFCUTStructureJunction", NetworkUsage.StructureJunction),
         ("esriUNFCUTStructureLine", NetworkUsage.StructureLine), ("esriUNFCUTStructureBoundary", NetworkUsage.StructureBoundary),
         ("esriUNFCUTSubnetLine", NetworkUsage.SubnetLine), ("esriUNFCUTJunctionObject", NetworkUsage.JunctionObject),
-        ("esriUNFCUTEdgeObject", NetworkUsage.EdgeObject),
+        ("esriUNFCUTEdgeObject", NetworkUsage.EdgeObject), ("esriUNFCUTStructureJunctionObject", NetworkUsage.StructureJunctionObject),
+        ("esriUNFCUTStructureEdgeObject", NetworkUsage.StructureEdgeObject),
     ];
 
     private static readonly string[] Roles = ["none", "container", "structure"];
@@ -104,7 +105,7 @@ public static class ArcGisDataElement
                     PathField = usage.Usage is NetworkUsage.Device or NetworkUsage.JunctionObject ? "terminalconfiguration" : null,
                     FromTerminalField = usage.Usage is NetworkUsage.Line ? "fromdeviceterminal" : null,
                     ToTerminalField = usage.Usage is NetworkUsage.Line ? "todeviceterminal" : null,
-                    SubnetworkField = usage.Usage is NetworkUsage.StructureJunction or NetworkUsage.StructureLine or NetworkUsage.StructureBoundary ? null : "subnetworkname",
+                    SubnetworkField = usage.Usage.ToString().StartsWith("Structure", StringComparison.Ordinal) ? null : "subnetworkname",
                     ConnectedField = "isconnected",
                     Groups = [.. Each(source, "assetGroups").Select(g => new AssetGroup(
                         Whole(g, "assetGroupCode"), Text(g, "assetGroupName") ?? string.Empty, [.. Each(g, "assetTypes").Select(TypeOf)]))],
@@ -237,7 +238,7 @@ public static class ArcGisDataElement
         };
     }
 
-    private static bool IsEdge(NetworkSource s) => s.Usage is NetworkUsage.Line or NetworkUsage.EdgeObject or NetworkUsage.StructureLine or NetworkUsage.SubnetLine;
+    private static bool IsEdge(NetworkSource s) => s.Usage is NetworkUsage.Line or NetworkUsage.EdgeObject or NetworkUsage.StructureLine or NetworkUsage.SubnetLine or NetworkUsage.StructureEdgeObject;
 
     private static JsonObject SourceOf(NetworkSource s, long made)
     {

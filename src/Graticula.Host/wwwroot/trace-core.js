@@ -47,6 +47,8 @@
       name: element.name || "", trace: !!trace, sources, tiers: tiers.sort((a, b) => a.rank - b.rank),
       attributes: list(element.networkAttributes).filter(a => !SYSTEM.has(a.usageType)).map(a => a.name),
       categories: list(element.categories).map(c => c.name),
+      // Where each attribute is read from, for the names its values have there.
+      fields: new Map(list(element.networkAttributes).map(a => [a.name, list(a.assignments).map(x => ({ layer: x.layerId, field: (x.evaluator || {}).fieldName })).filter(x => x.field)])),
       types: trace ? TRACE_ONLY : tiers.length ? TYPES : TYPES.filter(t => !["subnetwork", "subnetworkController"].includes(t)),
     };
   }
@@ -55,6 +57,30 @@
     const g = net.sources.get(source)?.groups.get(Number(group) || 0);
     return { group: g?.name || "", type: g?.types.get(Number(type) || 0)?.name || "", terminals: g?.types.get(Number(type) || 0)?.terminals || [] };
   };
+
+  /** A group and a type in one name, or nothing where the layer names neither. */
+  const kindName = of => (of.group && of.type && of.type !== of.group && of.type !== "Unknown" ? `${of.group}: ${of.type}` : of.group || of.type || "");
+
+  /** The names an attribute's values have in the layers it is read from: `fieldsOf` answers a layer's fields. */
+  function valueNames(net, name, fieldsOf) {
+    const names = new Map();
+    for (const { layer, field } of net.fields.get(name) || []) {
+      const domain = (list(fieldsOf(layer)).find(f => f.name.toLowerCase() === field.toLowerCase()) || {}).domain;
+      for (const v of list(domain && domain.codedValues)) if (Number.isFinite(Number(v.code)) && !names.has(Number(v.code))) names.set(Number(v.code), v.name);
+    }
+    return names;
+  }
+
+  /** The first condition or total that is not finished: which list, its place, the part that is empty, and the sentence. */
+  function unfinished(choice) {
+    const at = (all, test) => list(all).findIndex(test), empty = v => String(v ?? "").trim() === "";
+    let i = at(choice.conditions, c => !c.name);
+    if (i >= 0) return { focus: `wmtr-cn-${i}`, say: "Choose an attribute for condition {0}.", n: i + 1 };
+    i = at(choice.conditions, c => empty(c.value));
+    if (i >= 0) return { focus: `wmtr-cv-${i}`, say: "Enter a value for condition {0}.", n: i + 1 };
+    i = at(choice.functions, f => !f.name);
+    return i >= 0 ? { focus: `wmtr-fn-${i}`, say: "Choose an attribute for total {0}.", n: i + 1 } : null;
+  }
 
   /** Whether a trace needs a tier: the ones that follow subnetworks, where the network has any. */
   const tiered = (net, type) => !net.trace && net.tiers.length > 0 && TIERED.has(type);
@@ -111,7 +137,7 @@
       source.count++;
       source.ids.push(e.objectId);
       const of = typeOf(net, e.networkSourceId, e.assetGroupCode, e.assetTypeCode);
-      const name = of.group && of.type && of.type !== of.group && of.type !== "Unknown" ? `${of.group}: ${of.type}` : of.group || of.type;
+      const name = kindName(of);
       source.kinds.set(name, (source.kinds.get(name) || 0) + 1);
     }
     return { total: seen.size, sources: [...by.values()].map(s => ({ ...s, kinds: [...s.kinds].sort((a, b) => b[1] - a[1]) })).sort((a, b) => b.count - a.count) };
@@ -132,6 +158,6 @@
     return best && { along: total ? best.at / total : 0, away: best.away, x: best.x, y: best.y };
   }
 
-  const pure = { TYPES, OPERATORS, FUNCTIONS, read, typeOf, tiered, configuration, locations, missing, counted, along };
+  const pure = { TYPES, OPERATORS, FUNCTIONS, read, typeOf, kindName, valueNames, unfinished, tiered, configuration, locations, missing, counted, along };
   if (typeof module === "object" && module.exports) module.exports = pure; else root.GraticulaTrace = pure;
 })(typeof window === "object" ? window : globalThis);

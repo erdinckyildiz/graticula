@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Api.ArcGis;
+using Graticula.Cartography;
 using Graticula.Features;
 using Graticula.Geometries;
 using Graticula.Network.Utility;
@@ -18,6 +19,7 @@ using Graticula.Tiles;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Graticula.Host.Network;
 
@@ -109,13 +111,20 @@ internal static partial class UtilityNetworkEndpoints
         }
 
         (UtilityDefinition Definition, DateTimeOffset ChangedAt)? found = await networks.FindAsync(service.Id, cancellation).ConfigureAwait(false);
+        SpatialUnit unit = await UnitAsync(context, service, cancellation).ConfigureAwait(false);
         await Results.Json(new JsonObject
         {
             ["name"] = service.Name, ["folder"] = service.Folder, ["refusal"] = found is null ? Refusal(service) : null,
             ["definition"] = found is { } f ? JsonNode.Parse(f.Definition.Write()) : null,
             ["changedAt"] = found?.ChangedAt.ToUnixTimeMilliseconds(),
+            ["unit"] = new JsonObject { ["name"] = unit.Name, ["metres"] = unit.Metres, ["tolerance"] = unit.Millimetre },
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
+
+    /// <summary>The unit of the layers' coordinate system.</summary>
+    private static Task<SpatialUnit> UnitAsync(HttpContext context, PublishedService service, CancellationToken cancellation) =>
+        SpatialUnits.OfAsync(context.RequestServices.GetRequiredKeyedService<NpgsqlDataSource>(Program.DatastorePool),
+            service.LayersAndTables.FirstOrDefault(l => !l.IsTable)?.Definition.Srid ?? 0, cancellation);
 
     private static string? Refusal(PublishedService service) =>
         service.ViewOf is not null ? "A view has no network of its own. Set it up on the service the view shows."
@@ -154,6 +163,12 @@ internal static partial class UtilityNetworkEndpoints
         try
         {
             definition = Read(request, service);
+
+            // A description that says no distance gets a millimetre in the layers' own unit.
+            if (request.Tolerance is null && (request.Definition is not { ValueKind: JsonValueKind.Object } said || !said.TryGetProperty("tolerance", out _)))
+            {
+                definition = definition with { Tolerance = (await UnitAsync(context, service, cancellation).ConfigureAwait(false)).Millimetre };
+            }
         }
         catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException or FormatException)
         {
@@ -364,7 +379,7 @@ internal static partial class UtilityNetworkEndpoints
 
             string? shape = source.Usage switch
             {
-                NetworkUsage.JunctionObject or NetworkUsage.EdgeObject => layer.IsTable ? null : "a table",
+                NetworkUsage.JunctionObject or NetworkUsage.EdgeObject or NetworkUsage.StructureJunctionObject or NetworkUsage.StructureEdgeObject => layer.IsTable ? null : "a table",
                 NetworkUsage.Line or NetworkUsage.StructureLine or NetworkUsage.SubnetLine =>
                     layer.GeometryType is GeometryKind.LineString or GeometryKind.MultiLineString ? null : "a layer of lines",
                 NetworkUsage.StructureBoundary => layer.GeometryType is GeometryKind.Polygon or GeometryKind.MultiPolygon ? null : "a layer of polygons",
@@ -495,6 +510,41 @@ internal static partial class UtilityNetworkEndpoints
         }
     }
 
+    /// <summary>
+    /// How the server's own layers are drawn: outlines in two colours, for what is not validated and for what is wrong, so that
+    /// the features under them are seen; a subnetwork's line as a wide pale band.
+    /// </summary>
+    private static async Task DrawAsync(
+        HttpContext context, PublishedService service, IEnumerable<(string Key, int? Id)> made, CancellationToken cancellation)
+    {
+        static object Area(int r, int g, int b) => new
+        {
+            type = "esriSFS", style = "esriSFSSolid", color = (int[])[r, g, b, 26], outline = new { type = "esriSLS", style = "esriSLSSolid", color = (int[])[r, g, b, 255], width = 1.5 },
+        };
+
+        foreach ((string key, int? id) in made)
+        {
+            object? renderer = key switch
+            {
+                "dirty" => new
+                {
+                    type = "uniqueValue", field1 = "errorcode", defaultSymbol = Area(179, 38, 30), defaultLabel = "Error",
+                    uniqueValueInfos = (object[])[new { value = "0", label = "Not validated", symbol = Area(122, 62, 157) }],
+                },
+                "lines" => new { type = "simple", symbol = new { type = "esriSLS", style = "esriSLSSolid", color = (int[])[0, 122, 194, 110], width = 6 } },
+                _ => null,
+            };
+
+            if (renderer is null || service.LayerOrTable(id ?? -1) is not { GeometryType: { } shape } layer)
+            {
+                continue;
+            }
+
+            SymbologyWrite written = SymbologyConversion.Read(JsonSerializer.Serialize(new { renderer }), shape);
+            await Service<IAdminCatalog>(context).SetSymbologyAsync(layer.Id, written.Canonical, cancellation).ConfigureAwait(false);
+        }
+    }
+
     private static async Task<(UtilityDefinition Made, (int Status, string Message)? Failed)> MakeAsync(
         HttpContext context, PublishedService service, UtilityDefinition it, PostgresLayerCatalog layers, CancellationToken cancellation)
     {
@@ -536,6 +586,8 @@ internal static partial class UtilityNetworkEndpoints
         {
             sources.Add(new NetworkSource(sources.Max(s => s.SourceId) + 1, IdOf(w)!.Value, NetworkUsage.SubnetLine) { DomainNetworkId = w.Domain });
         }
+
+        await DrawAsync(context, now, wanted.Where(w => w.LayerId is null).Select(w => (w.Key, IdOf(w))), cancellation).ConfigureAwait(false);
 
         // ADR-311 §5.1: a service that tracks its changes keeps the history of its new layers too.
         if (designs.Count > 0 && now.ChangeTracking

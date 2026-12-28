@@ -112,10 +112,35 @@ def is_word(text, markup=False):
 
 
 # ------------------------------------------------------------------------------------------------ JavaScript reading
+def as_said(source, literals):
+    """
+    The texts a list of literals makes, as (line, parts): each literal, and each run of them that + joins around simple
+    values, which is one sentence: 'Page ' + n + ' of ' + total. Pieces with only a + between them are never said alone.
+    """
+    out, k = [], 0
+    while k < len(literals):
+        line, parts, _, _ = literals[k]
+        joined, alone, piece, j = list(parts), [], list(parts), k
+        while j + 1 < len(literals):
+            gap = source[literals[j][3]:literals[j + 1][2]]
+            if re.fullmatch(r"\s*\+\s*", gap):
+                joined.extend(literals[j + 1][1]); piece.extend(literals[j + 1][1]); j += 1; continue
+            m = re.fullmatch(r"\s*\+\s*([^;,'\"`{}?:\n]{1,80}?)\s*\+\s*", gap)
+            if m and m.group(1).count("(") == m.group(1).count(")") and not re.search(r"\b(return|var|let|const)\b|[=<>!]=?", m.group(1).replace("=>", "")):
+                alone.append((line, piece)); piece = list(literals[j + 1][1])
+                joined.append(None); joined.extend(literals[j + 1][1]); j += 1; continue
+            break
+        out.extend(alone + [(line, piece)])
+        if alone:
+            out.append((line, joined))
+        k = j + 1
+    return out
+
+
 def js_literals(source):
     """
     Every string and template literal in a script, as (line, parts): a part is a str, or None where a value is written in.
-    Comments and regular expressions are skipped. Strings joined with + are not joined here; split_runs does that.
+    Comments and regular expressions are skipped. Strings joined with + are not joined here; as_said does that, and has done it for those inside a ${}.
     """
     out = []
     i, n, line = 0, len(source), 1
@@ -169,10 +194,10 @@ def js_literals(source):
             if ch in " \t\r":
                 j += 1; continue
             if ch in "\"'":
-                k, text = read_string(j); inner.append((line, [text])); j = k; sig = "str"; continue
+                k, text = read_string(j); inner.append((line, [text], j, k)); j = k; sig = "str"; continue
             if ch == "`":
                 start_line = line
-                k, parts = read_template(j); inner.append((start_line, parts)); j = k; sig = "str"; continue
+                k, parts = read_template(j); inner.append((start_line, parts, j, k)); j = k; sig = "str"; continue
             if ch == "/" and j + 1 < n and source[j + 1] == "/":
                 while j < n and source[j] != "\n": j += 1
                 continue
@@ -188,9 +213,9 @@ def js_literals(source):
             if ch == "{": depth += 1
             elif ch == "}":
                 depth -= 1
-                if depth == 0: return j + 1, inner
+                if depth == 0: return j + 1, as_said(source, inner)
             sig = ch; j += 1
-        return j, inner
+        return j, as_said(source, inner)
 
     def read_string(j):
         quote = source[j]; k = j + 1; buf = []
@@ -312,24 +337,7 @@ def from_scripts(catalog):
                 if re.search(r"\n(/\*\*|function |async function )", source[start:end]):
                     raise SystemExit(f"{rel}:{line}: a literal here runs over a doc comment or a function, so this reader "
                                      "lost its place — usually a regular expression it took for something else.")
-            queue = [(line, parts) for line, parts, _, _ in literals]
-            # 'Page ' + n + ' of ' + total is one sentence: literals joined by + around simple values are a pattern too.
-            k = 0
-            while k < len(literals):
-                line, parts, start, end = literals[k]
-                joined = list(parts)
-                j = k
-                while j + 1 < len(literals):
-                    gap = source[literals[j][3]:literals[j + 1][2]]
-                    if re.fullmatch(r"\s*\+\s*", gap):
-                        joined.extend(literals[j + 1][1]); j += 1; continue
-                    m = re.fullmatch(r"\s*\+\s*([^;,'\"`{}?:\n]{1,80}?)\s*\+\s*", gap)
-                    if m and m.group(1).count("(") == m.group(1).count(")") and not re.search(r"\b(return|var|let|const)\b|[=<>!]=?", m.group(1).replace("=>", "")):
-                        joined.append(None); joined.extend(literals[j + 1][1]); j += 1; continue
-                    break
-                if j > k:
-                    queue.append((line, joined))
-                k = j + 1
+            queue = as_said(source, literals)
             while queue:
                 line, parts = queue.pop()
                 flat, nested = flatten(parts)

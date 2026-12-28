@@ -143,7 +143,10 @@ internal sealed partial class UtilityNetworks(
         ArgumentNullException.ThrowIfNull(service);
         return await FindAsync(service.Id, cancellation).ConfigureAwait(false) is { } found
             ? new NetworkInVersion(service, service.LayersAndTables.Select(l => l.VersionId).FirstOrDefault(v => v is not null) ?? service.Id,
-                found.Definition, found.ChangedAt)
+                found.Definition with
+                {
+                    LayerNames = service.LayersAndTables.GroupBy(l => l.LayerIndex).ToDictionary(l => l.Key, l => l.First().DisplayName),
+                }, found.ChangedAt)
             : null;
     }
 

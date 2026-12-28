@@ -38,6 +38,12 @@ public enum NetworkUsage
 
     /// <summary>A line without a shape, in a table.</summary>
     EdgeObject,
+
+    /// <summary>A structure without a shape, in a table: a wall of a manhole, a rack.</summary>
+    StructureJunctionObject,
+
+    /// <summary>A structure line without a shape: one duct of a bank.</summary>
+    StructureEdgeObject,
 }
 
 /// <summary>One kind of feature within a class.</summary>
@@ -110,7 +116,7 @@ public sealed record NetworkSource(int SourceId, int LayerId, NetworkUsage Usage
 
     /// <summary>Whether a feature of it is somewhere on the map.</summary>
     [JsonIgnore]
-    public bool HasGeometry => Usage is not (NetworkUsage.JunctionObject or NetworkUsage.EdgeObject);
+    public bool HasGeometry => Usage is not (NetworkUsage.JunctionObject or NetworkUsage.EdgeObject or NetworkUsage.StructureJunctionObject or NetworkUsage.StructureEdgeObject);
 
     /// <summary>A type of it, or null.</summary>
     /// <param name="group">The group.</param>
@@ -303,6 +309,10 @@ public sealed record UtilityDefinition
 
     /// <summary>How near two ends are one place, in the layers' units.</summary>
     public double Tolerance { get; init; } = 0.001;
+
+    /// <summary>What its layers are called, by their numbers, for a sentence about a feature; not a part of the description.</summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<int, string>? LayerNames { get; init; }
 
     /// <summary>The domain networks.</summary>
     public IReadOnlyList<DomainNetwork> DomainNetworks { get; init; } = [];

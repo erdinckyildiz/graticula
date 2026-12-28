@@ -72,3 +72,10 @@ test("a result counts a feature once, however many of its parts and terminals we
   assert.strictEqual(said.total, 2);
   assert.deepStrictEqual(said.sources.map(s => s.kinds), [[["Main", 1]], [["Valve: Gate", 1]]]);
 });
+
+test("a condition or a total that is not finished is found with the control that lacks something", () => {
+  assert.equal(T.unfinished({ conditions: [{ name: "A", value: 0 }], functions: [] }), null);
+  assert.equal(T.unfinished({ conditions: [{ name: "A", value: "1" }, { name: "" }], functions: [] }).focus, "wmtr-cn-1");
+  assert.equal(T.unfinished({ conditions: [{ name: "A", value: "" }], functions: [] }).focus, "wmtr-cv-0");
+  assert.equal(T.unfinished({ conditions: [], functions: [{ name: "" }] }).n, 1);
+});
