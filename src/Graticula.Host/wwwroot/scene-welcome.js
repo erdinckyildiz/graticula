@@ -51,7 +51,7 @@ async function scweOpen() {
     ${can ? `<h3 id="weRecentHead">Recent scenes</h3><div data-we-list="recent"><p class="hint">Reading…</p></div>` : ""}
     <h3 id="weSharedHead">${can ? "Scenes of your organization" : "Scenes shared with everyone"}</h3><div data-we-list="shared"><p class="hint">Reading…</p></div>
     <h3>Useful resources</h3>
-    <ul class="wres"><li><a href="/studio/content/new">Add your own data in Studio</a></li>
+    <ul class="wres">${can ? `<li><a href="/studio/content/new">Add your own data in Studio</a></li>` : ""}
       <li><a href="https://doc.arcgis.com/en/arcgis-online/get-started/get-started-with-scenes.htm" target="_blank" rel="noopener">What a scene can show, in ArcGIS’s documentation (opens in a new tab)</a></li>
       <li><a href="${docs}adr/ADR-270-scene-viewer-to-arcgis-enterprise-parity.md" target="_blank" rel="noopener">What this Scene Viewer does and does not do (opens in a new tab)</a></li></ul>`;
   box.hidden = false;
@@ -74,7 +74,7 @@ async function scweOpen() {
   const [recent, shared] = await Promise.all([mine.catch(() => null),
     read(`type:"Web Scene" AND ${can ? "(access:org OR access:public)" : "access:public"}`, "sortField=numviews&sortOrder=desc").catch(() => null)]);
   put("recent", recent, "The scenes you open and save are listed here.");
-  put("shared", shared && shared.filter(i => !(recent || []).some(r => r.id === i.id)).slice(0, 6), "No other scene is shared with you yet.");
+  put("shared", shared && shared.filter(i => !(recent || []).some(r => r.id === i.id)).slice(0, 6), can ? "No other scene is shared with you yet." : "No scene is shared with everyone yet.");
 }
 
 function scweShut(focus = false) {

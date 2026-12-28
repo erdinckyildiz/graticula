@@ -242,21 +242,30 @@
     $(focus)?.focus();
   }
 
-  /** Refuses a box: opened to it, the reason beside Save and tied to the box, and the focus in it. */
+  /** Refuses a box: opened to it, the reason under it and tied to it, and the focus in it. */
   function refuse(box, why) {
     const more = box.closest("details");
     if (more) more.open = true;
     box.setAttribute("aria-invalid", "true");
-    box.setAttribute("aria-errormessage", "oistSays");
+    const p = document.createElement("p");
+    p.className = "bad-inline"; p.id = "oistWhy"; p.dataset.oistWhy = ""; p.textContent = why; p.setAttribute("role", "alert");
+    (box.closest(".row") || box.closest("label") || box).after(p);
+    if (box.hasAttribute("aria-describedby")) box.dataset.described = box.getAttribute("aria-describedby");
+    box.setAttribute("aria-describedby", `${box.dataset.described || ""} oistWhy`.trim());
+    say("");
     box.focus();
-    say(why, true);
+    p.scrollIntoView({ block: "nearest" });
   }
 
   function saved() {
-    const said = {}, form = $("oistForm"), nameOf = box => T(box.closest("label").firstChild.textContent.trim());
-    for (const box of form.querySelectorAll("[aria-invalid]")) { box.removeAttribute("aria-invalid"); box.removeAttribute("aria-errormessage"); }
+    const said = {}, form = $("oistForm"), nameOf = box => T(box.closest("label").firstChild.textContent.trim()), whole = v => Number(v).toLocaleString(document.documentElement.lang || undefined);
+    for (const box of form.querySelectorAll("[aria-invalid]")) {
+      box.removeAttribute("aria-invalid");
+      if (box.dataset.described) box.setAttribute("aria-describedby", box.dataset.described); else box.removeAttribute("aria-describedby");
+    }
+    form.querySelector("[data-oist-why]")?.remove();
     for (const box of $("oistForm").querySelectorAll("[data-oist]")) {
-      if (box.type === "number" && !box.checkValidity()) { refuse(box, T("{0}: give a number from {1} to {2}.", nameOf(box), box.min, box.max)); return; }
+      if (box.type === "number" && !box.checkValidity()) { refuse(box, T("{0}: give a number from {1} to {2}.", nameOf(box), whole(box.min), whole(box.max))); return; }
       said[box.dataset.oist] = box.type === "number" ? (box.value === "" ? "" : Number(box.value)) : box.value.trim();
     }
     if (said.nearDistance !== "" && said.farDistance !== "" && said.nearDistance >= said.farDistance) { refuse(form.querySelector('[data-oist="nearDistance"]'), T("The near distance must be less than the far distance.")); return; }

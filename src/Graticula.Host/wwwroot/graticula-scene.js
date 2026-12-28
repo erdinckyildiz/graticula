@@ -2697,7 +2697,7 @@
       this.el.setAttribute("role", "dialog");
       this.el.setAttribute("aria-label", "Feature details");
       this.el.tabIndex = -1;
-      view.container.style.position = view.container.style.position || "relative";
+      if (getComputedStyle(view.container).position === "static") view.container.style.position = "relative";
       view.container.append(this.el);
       this.el.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this.close(true); } });
       this.el.addEventListener("click", e => {

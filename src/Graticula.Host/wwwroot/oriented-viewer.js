@@ -364,7 +364,9 @@ void main() {
     /** What the reader sees in the picture's place: a wait or a refusal; nothing when it is empty. */
     show_(text, bad = false, again = null) {
       const p = this.q(".oiv-says");
-      p.hidden = !text; p.textContent = text || ""; p.classList.toggle("bad", bad);
+      p.hidden = !text; p.classList.toggle("bad", bad);
+      // The button beside it says what to do; the sentence only what happened.
+      p.textContent = again && text === this.t("The server could not be reached. Try again.") ? this.t("The server could not be reached.") : text || "";
       if (again) { const b = document.createElement("button"); b.type = "button"; b.className = "tiny"; b.textContent = this.t("Try again"); b.addEventListener("click", () => { this.one.box.focus(); again(); }); p.append(document.createElement("br"), b); }
     }
 
@@ -677,7 +679,8 @@ void main() {
 
     keyed(pic, e) {
       if (pic === this.two && this.tool2() && this.points2) { const does = this.keyed2(pic, e); if (does) return does; }
-      if (e.key === "Enter" && this.tool()) return () => { if (e.shiftKey) this.finish(); else this.pressed(pic, [pic.W / 2, pic.H / 2]); };
+      if (e.key === "Enter" && e.shiftKey && this.done && this.tool()) return () => {};
+      if (e.key === "Enter" && this.tool()) return () => { this.pressed(pic, [pic.W / 2, pic.H / 2]); if (e.shiftKey) this.finish(); };
       if (e.key === " " && this.cam && O.isVideo(this.cam.type)) return () => this.toggle();
       if (e.key === "Backspace" && this.points && this.points.length && !this.done) return () => { this.points.pop(); pic.redraw(); this.say(this.t("The last point was taken back.")); };
       if (e.key === "Escape" && this.points && this.points.length) return () => this.again();
@@ -720,7 +723,8 @@ void main() {
 
     finish() {
       if (!this.tool() || !this.points || this.done) return;
-      if (this.points.length < this.least()) { this.say(this.t("Press at least {0} places.", this.least())); return; }
+      if (this.points.length < this.least()) { this.note(this.t("Press at least {0} places.", this.least()), true); return; }
+      this.note("");
       this.done = true;
       if (this.tool() === "capture") { this.answer(null); this.drawDrawer(); this.say(this.t("The drawing is ready to save.")); } else {
         if (this.tool2()) this.guess();
@@ -769,8 +773,8 @@ void main() {
     // ---------------------------------------------------------------------------------------- results
 
     number(v, digits = 2) { return Number(v).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: v >= 1000 ? Math.min(1, digits) : digits }); }
-    length(m) { const u = LENGTHS[this.unit.length]; return `${this.number(m * u[1], this.unit.length === "km" || this.unit.length === "mi" ? 4 : 2)} ${u[2]}`; }
-    areaText(m) { const u = AREAS[this.unit.area]; return `${this.number(m * u[1], this.unit.area === "km" ? 6 : 2)} ${u[2]}`; }
+    length(m) { const u = LENGTHS[this.unit.length]; return this.t(`{0} ${u[2]}`, this.number(m * u[1], this.unit.length === "km" || this.unit.length === "mi" ? 4 : 2)); }
+    areaText(m) { const u = AREAS[this.unit.area]; return this.t(`{0} ${u[2]}`, this.number(m * u[1], this.unit.area === "km" ? 6 : 2)); }
 
     /** Measures what is drawn and writes it: the figure, how far it may be out, and where it is. */
     result(points, live) {
@@ -800,7 +804,7 @@ void main() {
       const deviations = O.accuracyOf(this.cam.attributes, this.properties);
       const out = measure => (deviations && !two && !live ? O.uncertainty(this.cam, deviations, measure) : null);
       const grounds = c => { const g = points.map(p => this.ground(p, c)); return g.some(p => !p) ? null : g; };
-      const plus = (v, write, u, digits = 2) => (!v ? "" : v * u[1] < 10 ** -digits / 2 ? ` ± < ${this.number(10 ** -digits, digits)} ${u[2]}` : ` ± ${write(v)}`);
+      const plus = (v, write, u, digits = 2) => (!v ? "" : v * u[1] < 10 ** -digits / 2 ? ` ± < ${this.t(`{0} ${u[2]}`, this.number(10 ** -digits, digits))}` : ` ± ${write(v)}`);
       const length = [v => this.length(v), LENGTHS[this.unit.length], this.unit.length === "km" || this.unit.length === "mi" ? 4 : 2], extent = [v => this.areaText(v), AREAS[this.unit.area], this.unit.area === "km" ? 6 : 2];
       let said;
       if (/^distance/.test(mode)) {

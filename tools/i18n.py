@@ -39,7 +39,7 @@ def squash(text):
 
 # A word is something a person reads: letters, and either a space or a capital first letter, and nothing that looks
 # like code, a selector, a path, an identifier or a format.
-CODEISH = re.compile(r"^[#.\[:@/]|=>|\b(function|return|const|let|var)\b|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
+CODEISH = re.compile(r"^[#.\[:@/]|=>|\b(function|return|const|var)\b|\blet\s+[\[{\w][^=]*=|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
                      r"|^\w+://|\.(js|css|html|json|png|svg|glb|pbf)\b|^[\w\-]+(\s*,\s*[\w\-]+)+$|^\s*$|^[^A-Za-z]*$"
                      r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$"
                      # A run of HTML attributes, as a template's ' translate="no" dir="auto"' (2026-12-21).
@@ -62,7 +62,7 @@ def is_word(text, markup=False):
     # A state and its qualifier — "Started, failing" — is words, though a list of identifiers is written the same way;
     # the capital that begins it is what a list of keys or classes does not have (D-652).
     qualified = re.fullmatch(r"[A-Z][a-z]+(, [a-z]+( [a-z]+)*)+", t) is not None
-    if not markup and not counted and not qualified and CODEISH.search(re.sub(r"\{\d+\}", "", re.sub(r"^\{\d+\}[.:] (?=\{|[A-Z])", "", t)).strip() or t):
+    if not markup and not counted and not qualified and CODEISH.search(re.sub(r"\{\d+\}", "", re.sub(r"^\{\d+\}[.:] (?=\{|[A-Za-z])", "", t)).strip() or t):
         return False
     # Already another language's (the form app's Turkish words sit beside their English keys).
     if re.search(r"[ğışĞİŞ]|\b(ve|bir|için|değil|olarak|önce)\b", t):
@@ -70,7 +70,7 @@ def is_word(text, markup=False):
     if not markup and "//" in t and not re.search(r"https?://", t):
         return False
     # Code the reader mistook for text, where a regular expression or a quote in a comment put it out of step.
-    if not markup and re.search(r"\$\{|\)\s*;|;\s*else\b|\.push\(|\.has\(|^\W*[\)\];,]|\(UX sweep|\bADR-\d+\b.*\bfinding\b|^\"\]|\|\|$", t):
+    if not markup and re.search(r"\$\{|\)\s*;|;\s*else\b|\.push\(|\.has\(|^\W*[\)\];,]|\(UX sweep|^Handoff \d|\bADR-\d+\b.*\bfinding\b|^\"\]|\|\|$", t):
         return False
     # A field and a direction, as an orderByFields clause writes them ("N DESC", "COUNT_KIND ASC"): a query's, never read.
     if re.fullmatch(r"[A-Z_][A-Z0-9_]* (ASC|DESC)", t):

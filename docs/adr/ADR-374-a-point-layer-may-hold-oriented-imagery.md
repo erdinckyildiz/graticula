@@ -111,5 +111,7 @@ ADR-009 (TIFF is read behind our port), ADR-366 (graticula.js), ADR-372 (collabo
 
 ## 10. Conditions
 
-1. The viewer, the settings and the new-item screen pass the interface review (ADR-034).
+1. The viewer, the settings and the new-item screen pass the interface review (ADR-034). **DISCHARGED 2026-12-28** — two rounds: two
+   serious findings (a refused number whose message was off the screen, and Shift+Enter dropping the last point) and the
+   minor ones were repaired, then measured again by the reviewer in English, Turkish and Arabic.
 2. ArcGIS Pro opens an oriented imagery layer of this server and shows its pictures.

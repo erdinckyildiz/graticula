@@ -41,11 +41,11 @@
         <p class="hint" data-scoi="says" role="status" tabindex="-1">Click a place to see the best picture of it.</p>
         <div data-scoi="picture" class="scoi-picture" hidden></div>
         <div data-scoi="look" hidden><div class="row"><button type="button" data-scoi="from">Look from the camera</button></div>
-          <div data-scoi="over" hidden><label class="field" for="scoiShare">Picture over the scene</label><input type="range" id="scoiShare" min="0" max="100" step="5" value="70">
+          <div data-scoi="over" hidden><label class="field" for="scoiShare">Picture over the scene <span data-scoi="share" aria-hidden="true">70%</span></label><input type="range" id="scoiShare" min="0" max="100" step="5" value="70" aria-label="Picture over the scene" aria-valuetext="70%">
             <div class="sc-ends" aria-hidden="true"><span>Scene</span><span>Picture</span></div></div></div>`;
       box.querySelector("#scoiLayer")?.addEventListener("change", e => { this.layer = all[Number(e.target.value)]; const at = this.at; this.clear(); if (at) this.ask(at); });
       box.addEventListener("click", e => { if (e.target.closest("[data-scoi=from]")) this.from(); });
-      box.querySelector("#scoiShare").addEventListener("input", e => { if (this.sheet) { this.sheet.appearance.material.uniforms.color = C.Color.WHITE.withAlpha(Number(e.target.value) / 100); this.view.engine.scene.requestRender(); } });
+      box.querySelector("#scoiShare").addEventListener("input", e => { e.target.setAttribute("aria-valuetext", `${e.target.value}%`); this.part("share").textContent = `${e.target.value}%`; if (this.sheet) { this.sheet.appearance.material.uniforms.color = C.Color.WHITE.withAlpha(Number(e.target.value) / 100); this.view.engine.scene.requestRender(); } });
     }
 
     part(name) { return this.box.querySelector(`[data-scoi="${name}"]`); }
@@ -150,7 +150,7 @@
     /** Looks from where the camera stood, with its picture laid over the scene; pressed again, looks from where it was. */
     async from() {
       const v = this.viewer, button = this.part("from");
-      if (this.sheet) { this.unlay(); this.draw(); if (this.was) this.view.goTo({ camera: this.was }); return; }
+      if (this.sheet) { this.unlay(); this.draw(); if (this.was) this.view.goTo({ camera: this.was }); this.say(t("The scene is back where it was.")); return; }
       if (!v || !v.cam || !v.one.ready || !v.one.element) return;
       const C = S.engine(), scene = this.view.engine.scene, cam = v.cam, ground = await this.ground(cam), corners = this.corners(cam, ground), image = v.one.element;
       if (this.viewer !== v || v.cam !== cam) return;

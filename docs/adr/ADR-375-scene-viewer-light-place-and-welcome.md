@@ -107,5 +107,7 @@ bright pass and the ground test of clamped pictures; both fall back to Cesium's 
 
 ## 10. Conditions
 
-1. The welcome, the Location tool and the style panel pass the interface review (ADR-034).
+1. The welcome, the Location tool and the style panel pass the interface review (ADR-034). **DISCHARGED 2026-12-28** —
+   three serious findings (the scene did not fill its pane, *Copied* was said off the screen, a screen reader's line was
+   printed on the page) and the minor ones were repaired, then measured again by the reviewer.
 2. A scene saved here with glow and with faded markers is opened in ArcGIS's Scene Viewer and looks as it does here.

@@ -233,7 +233,15 @@
       this._abort = null;
     }
     $(sel) { return this.box.querySelector(sel); }
-    say(text) { const s = this.$("[data-says]"); if (s) s.textContent = text; }
+    say(text) {
+      const s = this.$("[data-says]");
+      if (!s) return;
+      s.textContent = text;
+      // A line of a long panel stays at its top for as long as it takes to read, then scrolls with the rest.
+      s.classList.add("held");
+      clearTimeout(this.saidFor);
+      this.saidFor = setTimeout(() => s.classList.remove("held"), 4000);
+    }
     placing() {
       this.stopPlacing();
       this._abort = new AbortController();
@@ -530,9 +538,9 @@
         <div class="row"><button type="button" data-act="play">Play the day</button></div>
         <label class="check"${this.shadowsOnly ? " hidden" : ""}><input type="checkbox" id="dlShadows" ${this.env.lighting.directShadowsEnabled || this.shadowsOnly ? "checked" : ""}> Shadows</label>
         ${this.shadowsOnly ? "" : `<label class="check"><input type="checkbox" id="dlGlow" ${this.env.lighting.glow ? "checked" : ""}> Glow effect</label>
-        <div data-glow ${this.env.lighting.glow ? "" : "hidden"}><label class="field" for="dlGlowBy">Glow</label>
-          <input type="range" id="dlGlowBy" min="0" max="100" step="5" value="${Math.round((this.env.lighting.glow ? this.env.lighting.glow.intensity : 0.5) * 100)}">
-          <div class="sc-ends" aria-hidden="true"><span>Low</span><span>High</span></div></div>
+        <div data-glow ${this.env.lighting.glow ? "" : "hidden"}><label class="field" for="dlGlowBy">Strength of the glow <span data-glow-by aria-hidden="true">${Math.round((this.env.lighting.glow ? this.env.lighting.glow.intensity : 0.5) * 100)}%</span></label>
+          <input type="range" id="dlGlowBy" aria-label="Strength of the glow" aria-valuetext="${Math.round((this.env.lighting.glow ? this.env.lighting.glow.intensity : 0.5) * 100)}%" min="0" max="100" step="5" value="${Math.round((this.env.lighting.glow ? this.env.lighting.glow.intensity : 0.5) * 100)}">
+          <div class="sc-ends" aria-hidden="true"><span>None</span><span>High</span></div></div>
         <p class="hint" data-glow-none ${this.view.glowing ? "hidden" : ""}>Light spreads around surfaces that give light of their own. No layer shown has any: set Glow in a layer’s style.</p>`}
         <p class="said" data-says role="status" aria-live="polite"></p>`;
       if (this.shadowsOnly && !this.env.lighting.directShadowsEnabled) { this.env.lighting.directShadowsEnabled = true; this.env.apply(); }
@@ -542,7 +550,7 @@
       this.$("#dlShadows").addEventListener("change", apply);
       if (!this.shadowsOnly) {
         this.$("#dlGlow").addEventListener("change", () => { this.$("[data-glow]").hidden = !this.$("#dlGlow").checked; this.glow(); });
-        this.$("#dlGlowBy").addEventListener("input", () => this.glow());
+        this.$("#dlGlowBy").addEventListener("input", e => { this.$("[data-glow-by]").textContent = `${e.target.value}%`; e.target.setAttribute("aria-valuetext", `${e.target.value}%`); this.glow(); });
       }
       this.$("[data-act=play]").addEventListener("click", () => this.play());
     }
@@ -696,6 +704,7 @@
     ["mgrs", "MGRS"], ["utm", "UTM"], ["usng", "USNG"], ["basemap", "Basemap"]];
   const KEPT = "graticula-scene-location";
   const copyIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>';
+  const tickIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l5 5L19 7"/></svg>';
 
   /**
    * The place under the pointer, and the one clicked — ADR-375, as ArcGIS's Location tool: its coordinates in the
@@ -713,18 +722,19 @@
       this.feet = kept.feet === true;
       this.box.innerHTML = `<h3>Location</h3>
         <p class="hint" data-hint>Point at a place for its coordinates and elevation. Click it to hold it.</p>
+        <p class="said sc-said" data-says role="status" aria-live="polite"></p>
         <div data-result class="sc-place"></div>
         <div class="sc-place" data-address hidden></div>
         <div data-imagery hidden></div>
         <div class="row"><button type="button" data-act="new" hidden>New location</button></div>
         <label class="field" for="locGo">Go to a point</label>
         <div class="row"><input type="text" id="locGo" dir="ltr" placeholder="39.93, 32.86" autocomplete="off" style="flex:1"><button type="button" data-act="go">Go</button></div>
+        <p class="said bad" id="locGoWhy" role="alert" hidden></p>
         <p class="hint">Latitude then longitude, or a UTM, MGRS or USNG reference. The point is held.</p>
         <details data-settings><summary>Settings</summary>
           <fieldset class="fields"><legend>Coordinates shown</legend>${NOTATIONS.map(([k, label]) => `<label class="check"><input type="checkbox" data-notation="${k}" ${this.notations.includes(k) ? "checked" : ""}> <span>${label}</span></label>`).join("")}</fieldset>
           <label class="field" for="locUnit">Elevation in</label><select id="locUnit"><option value="m">Metres</option><option value="ft"${this.feet ? " selected" : ""}>Feet</option></select>
-        </details>
-        <p class="said" data-says role="status" aria-live="polite"></p>`;
+        </details>`;
       const C = Cs();
       this.handler = new C.ScreenSpaceEventHandler(this.view.engine.scene.canvas);
       this.handler.setInputAction(e => { if (!this.held) this.show(this.view.toMap(e.endPosition)); }, C.ScreenSpaceEventType.MOUSE_MOVE);
@@ -757,7 +767,7 @@
       return NOTATIONS.filter(([k]) => this.notations.includes(k)).map(([k, label]) => [label, all[k] || "—"]);
     }
     row(label, text, plain = true) {
-      return `<div class="sc-row"><span class="sc-label">${label}</span><span class="sc-value"${plain ? ' translate="no" dir="ltr"' : ""}>${esc(text)}</span>${this.held && text !== "—"
+      return `<div class="sc-row"><span class="sc-label">${label}</span><span class="sc-value"${plain ? ' translate="no" dir="ltr"' : ""}>${plain === true ? esc(text).split(", ").map(half => `<span class="sc-half">${half}</span>`).join(", ") : esc(text)}</span>${this.held && text !== "—"
         ? `<button type="button" class="tiny" data-copy="${esc(text)}" aria-label="${esc(T("Copy: {0}", T(label)))}" title="${esc(T("Copy: {0}", T(label)))}">${copyIcon}</button>` : ""}</div>`;
     }
     show(at) {
@@ -811,7 +821,7 @@
       let text = null, failed = false;
       try { text = await this.named(this.locators[0], at); } catch (e) { failed = !/unable|no address|not find/i.test(e.message || ""); }
       if (turn !== this.turn) return;
-      box.innerHTML = (text ? this.row("Address or place", text).replace(' dir="ltr"', ' dir="auto"')
+      box.innerHTML = (text ? this.row("Address or place", text, "name").replace(' dir="ltr"', ' dir="auto"')
         : `<div class="sc-row"><span class="sc-label">Address or place</span><span class="sc-value">${failed ? "The locator did not answer." : "No address was found here."}</span></div>`)
         + (this.locators.length > 1 ? `<button type="button" class="linkish" data-act="more">Show more results</button>` : "");
       this.say(text ? T("The place is held: {0}", text) : "The place is held.");
@@ -830,11 +840,14 @@
       list.focus();
     }
     async copy(button) {
-      try { await navigator.clipboard.writeText(button.dataset.copy); this.say(T("Copied: {0}", `\u2068${button.dataset.copy}\u2069`)); } catch { this.say("The browser did not let this page copy."); }
+      try { await navigator.clipboard.writeText(button.dataset.copy); this.say(T("Copied: {0}", `\u2068${button.dataset.copy}\u2069`)); button.innerHTML = tickIcon; setTimeout(() => { button.innerHTML = copyIcon; }, 2000); } catch { this.say("The browser did not let this page copy."); }
     }
     async go() {
       const p = root.GraticulaCoordinates.parseCoordinate(this.$("#locGo").value);
-      if (!p) { this.say("That is not a point this can read: try 39.93, 32.86."); return; }
+      const box = this.$("#locGo"), why = this.$("#locGoWhy");
+      why.hidden = !!p;
+      why.textContent = p ? "" : "That is not a point this can read: try 39.93, 32.86.";
+      if (p) { box.removeAttribute("aria-invalid"); box.removeAttribute("aria-describedby"); } else { box.setAttribute("aria-invalid", "true"); box.setAttribute("aria-describedby", "locGoWhy"); box.focus(); return; }
       const [latitude, longitude] = p, z = await this.view.groundHeight(longitude, latitude);
       // From no higher than now: somebody already near the ground is not taken away from it.
       const above = Number(this.view.camera && this.view.camera.position && this.view.camera.position.z) - (z || 0);

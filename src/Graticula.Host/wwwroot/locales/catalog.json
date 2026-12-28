@@ -54,7 +54,7 @@
 "console.js:22838"
 ],
 "$feature.{0} * {1}": [
-"scene.js:868"
+"scene.js:872"
 ],
 "' but found": [
 "forms/xlsform-eval.js:285"
@@ -308,12 +308,6 @@
 "form-related.js:74",
 "popup-elements.js:423"
 ],
-"(no number fields)": [
-"scene.js:687"
-],
-"(no text fields)": [
-"scene.js:687"
-],
 "(not on this map)": [
 "experience.js:7238"
 ],
@@ -549,9 +543,6 @@
 "1 is on top": [
 "console.js:41782"
 ],
-"1 layer": [
-"scene.js:1299"
-],
 "1 layer found.": [
 "experience.js:9346"
 ],
@@ -560,6 +551,12 @@
 ],
 "1 layer is on the map and listed under Results.": [
 "experience.js:8672"
+],
+"1 layer, not saved yet.": [
+"scene.js:1314"
+],
+"1 layer.": [
+"scene.js:1313"
 ],
 "1 machine, not serving": [
 "console.js:46181"
@@ -571,16 +568,16 @@
 "assistant-settings.js:132"
 ],
 "1 of them does not say which way the camera looked: its picture opens, but nothing can be marked or measured in it.": [
-"oriented-studio.js:328"
+"oriented-studio.js:337"
 ],
 "1 photograph has no location and is left out.": [
-"oriented-studio.js:330"
+"oriented-studio.js:339"
 ],
 "1 photograph says where it was taken.": [
-"oriented-studio.js:327"
+"oriented-studio.js:336"
 ],
 "1 picture": [
-"oriented-studio.js:399",
+"oriented-studio.js:408",
 "webmap-oriented.js:346",
 "webmap-oriented.js:381"
 ],
@@ -589,10 +586,10 @@
 "webmap-oriented.js:151"
 ],
 "1 picture was refused, and its point was removed.": [
-"oriented-studio.js:400"
+"oriented-studio.js:409"
 ],
 "1 point is left to move.": [
-"oriented-viewer.js:655"
+"oriented-viewer.js:657"
 ],
 "1 polygon": [
 "parcels-studio.js:562",
@@ -739,10 +736,10 @@
 "index.html:4220"
 ],
 "3D analysis": [
-"scene.js:2106"
+"scene.js:2121"
 ],
 "3D lines — pipes, cables, routes": [
-"scene.html:551"
+"scene.html:554"
 ],
 "3D models": [
 "popup-elements-author.js:50"
@@ -751,13 +748,13 @@
 "scene.js:95"
 ],
 "3D objects — glb models placed in the scene": [
-"scene.html:553"
+"scene.html:556"
 ],
 "3D points — trees, lamps, sensors": [
-"scene.html:550"
+"scene.html:553"
 ],
 "3D polygons — areas, roofs": [
-"scene.html:552"
+"scene.html:555"
 ],
 "3D scene; the arrow keys move it, the zoom buttons zoom": [
 "experience.js:2239"
@@ -768,10 +765,10 @@
 "3D tiles layer": [
 "console.js:10318",
 "console.js:36031",
-"scene.js:1395"
+"scene.js:1410"
 ],
 "3D tiles layers": [
-"scene.html:519"
+"scene.html:522"
 ],
 "3D toolbox": [
 "experience-builder.js:95",
@@ -783,7 +780,7 @@
 "3DTiles Service": [
 "console.js:10318",
 "console.js:36007",
-"scene.js:1195"
+"scene.js:1200"
 ],
 "4326 or 3857": [
 "console.js:27249"
@@ -832,7 +829,7 @@
 "experience.js:1282"
 ],
 "A 3D object layer's models are edited in ArcGIS Pro or by uploading a new model in Studio; here its features are edited through the layer it was made from.": [
-"graticula-scene-tools.js:1046"
+"graticula-scene-tools.js:1051"
 ],
 "A 3D scene": [
 "experience.js:1282"
@@ -841,7 +838,7 @@
 "console.js:36487"
 ],
 "A 3D tiles layer": [
-"scene.js:2931"
+"scene.js:2953"
 ],
 "A CIM renderer, a MapLibre style, or an Esri drawingInfo pasted straight from ArcGIS. All three are accepted; CIM is what is stored, the other two are converted on the way in and you are told what the conversion cost.": [
 "console.js:11878"
@@ -995,7 +992,10 @@
 "webmap.js:1457"
 ],
 "A colour for each value": [
-"scene.js:724"
+"scene.js:725"
+],
+"A colour for each value (no text fields)": [
+"scene.js:728"
 ],
 "A colour of its own": [
 "experience-builder.js:1708"
@@ -1615,7 +1615,7 @@
 "experience-builder.js:3061"
 ],
 "A point was refused.": [
-"oriented-studio.js:360"
+"oriented-studio.js:369"
 ],
 "A polygon without a record has no boundary lines or corner points yet. Add parcels makes them.": [
 "parcels-studio.js:394"
@@ -1661,7 +1661,10 @@
 "arcade-featureset.js:76"
 ],
 "A ramp by a number field": [
-"scene.js:723"
+"scene.js:724"
+],
+"A ramp by a number field (no number fields)": [
+"scene.js:728"
 ],
 "A range": [
 "console.js:21236",
@@ -1821,7 +1824,7 @@
 "form-attachments.js:144"
 ],
 "A slide keeps the camera, which layers are on, the basemap and the ground. Click its picture to go there.": [
-"scene.html:602"
+"scene.html:605"
 ],
 "A square's side, or a hexagon's width between flat sides.": [
 "analysis.js:201"
@@ -2111,7 +2114,7 @@
 "AbortError": [
 "console.js:23909",
 "graticula-scene-tools.js:31",
-"scene.js:2598"
+"scene.js:2613"
 ],
 "About": [
 "webmap.js:3788",
@@ -2345,7 +2348,7 @@
 ],
 "Add a feature": [
 "experience.js:10559",
-"graticula-scene-tools.js:1042"
+"graticula-scene-tools.js:1047"
 ],
 "Add a figure": [
 "join-studio.js:211"
@@ -2378,7 +2381,7 @@
 "Add a layer": [
 "experience-builder.js:5404",
 "experience-builder.js:5563",
-"scene.html:511"
+"scene.html:514"
 ],
 "Add a layer or name the scene to save it": [
 "scene.js:117"
@@ -2578,7 +2581,7 @@
 "webmap.html:848"
 ],
 "Add by service address": [
-"scene.html:534"
+"scene.html:537"
 ],
 "Add comment": [
 "console.js:47070"
@@ -2635,7 +2638,7 @@
 "console.js:892"
 ],
 "Add layer": [
-"scene.html:504",
+"scene.html:507",
 "scene.js:241",
 "webmap.html:816"
 ],
@@ -2696,7 +2699,7 @@
 "webmap-trace.js:223"
 ],
 "Add tab": [
-"scene.js:1483"
+"scene.js:1498"
 ],
 "Add text": [
 "webmap-form.js:163"
@@ -2735,7 +2738,7 @@
 "experience.js:9813"
 ],
 "Add to scene": [
-"scene.js:2503"
+"scene.js:2518"
 ],
 "Add to table": [
 "experience-core.js:6528",
@@ -2768,7 +2771,7 @@
 "console.js:34654"
 ],
 "Add your own data in Studio": [
-"scene-welcome.js:46"
+"scene-welcome.js:54"
 ],
 "Add {0}": [
 "console.js:1439",
@@ -2871,11 +2874,11 @@
 "console.js:41671"
 ],
 "Adding {0} of {1}…": [
-"scene.js:2531"
+"scene.js:2546"
 ],
 "Adding {0}…": [
 "form-attachments.js:269",
-"scene.js:1191"
+"scene.js:1196"
 ],
 "Adding, updating and deleting that you turn off are refused to every client, including ArcGIS Pro and Field Maps. Export data decides whether people other than you may take the layer away as a file here; you and administrators always may.": [
 "console.js:11579"
@@ -2906,9 +2909,9 @@
 "experience.js:13511"
 ],
 "Address or place": [
-"graticula-scene-tools.js:810",
-"graticula-scene-tools.js:814",
-"graticula-scene-tools.js:815"
+"graticula-scene-tools.js:812",
+"graticula-scene-tools.js:816",
+"graticula-scene-tools.js:817"
 ],
 "Address point": [
 "locator-studio.js:41"
@@ -2944,7 +2947,7 @@
 ],
 "Adjust": [
 "oriented-viewer.js:336",
-"oriented-viewer.js:934"
+"oriented-viewer.js:936"
 ],
 "Administration": [
 "console.js:35521",
@@ -3056,8 +3059,8 @@
 "index.html:2318"
 ],
 "All levels": [
-"graticula-scene-tools.js:905",
-"graticula-scene-tools.js:941"
+"graticula-scene-tools.js:910",
+"graticula-scene-tools.js:946"
 ],
 "All locators": [
 "locator-studio.js:647"
@@ -3094,8 +3097,8 @@
 "webmap.js:3854"
 ],
 "All phases": [
-"graticula-scene-tools.js:905",
-"graticula-scene-tools.js:942"
+"graticula-scene-tools.js:910",
+"graticula-scene-tools.js:947"
 ],
 "All queries": [
 "experience.js:4335"
@@ -3324,7 +3327,7 @@
 "console.js:33200"
 ],
 "An app of this scene alone, with its tools and slides and nothing that changes it: an item of its own in Content, shared as any item is.": [
-"scene.html:650"
+"scene.html:653"
 ],
 "An area": [
 "experience-builder.js:3066",
@@ -3381,7 +3384,7 @@
 "experience-studio.js:20"
 ],
 "An empty hosted layer of yours, with heights and a": [
-"scene.html:555"
+"scene.html:558"
 ],
 "An empty place was added. Choose a widget in Insert to put in it. Not saved yet.": [
 "experience-builder.js:441"
@@ -3469,10 +3472,10 @@
 "Analysis": [
 "experience-builder.js:91",
 "experience.js:8460",
-"scene.html:618"
+"scene.html:621"
 ],
 "Analysis runs on hosted feature layers from this server. Add one, or a scene layer published from one, on the": [
-"scene.js:1483"
+"scene.js:1498"
 ],
 "Analyze": [
 "app-galleries.js:373",
@@ -3498,7 +3501,7 @@
 "arcade.js:2834"
 ],
 "Angle between the pictures": [
-"oriented-viewer.js:829"
+"oriented-viewer.js:831"
 ],
 "Ankara": [
 "locator-studio.js:22"
@@ -4030,7 +4033,7 @@
 "Aspect": [
 "raster-save.js:12",
 "raster-save.js:89",
-"scene.js:2486"
+"scene.js:2501"
 ],
 "Aspect (compass degrees)": [
 "raster-save.js:12"
@@ -4338,7 +4341,7 @@
 "forms/fill.js:409"
 ],
 "Azimuth": [
-"oriented-viewer.js:810",
+"oriented-viewer.js:812",
 "raster-save.js:16",
 "raster-save.js:177"
 ],
@@ -4437,7 +4440,7 @@
 "console.js:40368"
 ],
 "Backspace": [
-"oriented-viewer.js:682"
+"oriented-viewer.js:684"
 ],
 "Backups": [
 "console.js:3540",
@@ -4548,7 +4551,7 @@
 "Bearer {0}": [
 "oriented-source.js:29",
 "scene-welcome.js:31",
-"scene.js:2785"
+"scene.js:2800"
 ],
 "Bearing": [
 "arcade.js:2838",
@@ -4645,8 +4648,8 @@
 "app-galleries.js:540"
 ],
 "BldgLevel": [
-"graticula-scene-tools.js:940",
-"graticula-scene-tools.js:953"
+"graticula-scene-tools.js:945",
+"graticula-scene-tools.js:958"
 ],
 "Blue": [
 "console.js:42764",
@@ -4738,7 +4741,7 @@
 "experience-builder.js:4341"
 ],
 "Brightness": [
-"oriented-viewer.js:934"
+"oriented-viewer.js:936"
 ],
 "Bring it back": [
 "versions-studio.js:593"
@@ -4805,8 +4808,8 @@
 "console.js:20038"
 ],
 "Building": [
-"graticula-scene-tools.js:906",
-"scene.js:2112",
+"graticula-scene-tools.js:911",
+"scene.js:2127",
 "scene.js:465"
 ],
 "Building explorer": [
@@ -4919,10 +4922,10 @@
 "console.js:35993"
 ],
 "CSV file": [
-"scene.js:1396"
+"scene.js:1411"
 ],
 "CSV files": [
-"scene.html:524"
+"scene.html:527"
 ],
 "CSV or Excel table": [
 "console.js:29716"
@@ -4999,7 +5002,7 @@
 "experience.js:1558"
 ],
 "Camera height above ground (meters)": [
-"oriented-studio.js:292"
+"oriented-studio.js:301"
 ],
 "Camera permission was refused. Type the code instead.": [
 "forms/fill.js:2633",
@@ -5046,7 +5049,7 @@
 "Cancelled.": [
 "console.js:38829",
 "console.js:9884",
-"graticula-scene-tools.js:1066"
+"graticula-scene-tools.js:1071"
 ],
 "Cancelled. Nothing was saved.": [
 "raster-save.js:151"
@@ -5084,11 +5087,11 @@
 "experience.js:10371"
 ],
 "Caption": [
-"scene.js:1850",
+"scene.js:1865",
 "webmap-popup-designer.js:287"
 ],
 "Capture slide": [
-"scene.html:604"
+"scene.html:607"
 ],
 "Card": [
 "experience-builder.js:54",
@@ -5245,7 +5248,7 @@
 "console.js:2618"
 ],
 "Change its attributes, or delete it.": [
-"graticula-scene-tools.js:1116"
+"graticula-scene-tools.js:1121"
 ],
 "Change its questions in the designer; the changes reach the people filling it in when it is published again.": [
 "console.js:37461"
@@ -5891,7 +5894,7 @@
 "forms/fill.js:4437"
 ],
 "Choose photographs whose files say where they were taken: a phone with its location on, a 360 degree camera or a drone writes it. Each becomes a point with its picture attached, private until you share it. For pictures already on a server, publish a layer or a CSV of the camera points and turn oriented imagery on in its Settings.": [
-"oriented-studio.js:292"
+"oriented-studio.js:301"
 ],
 "Choose the date to give every undated image.": [
 "console.js:41859"
@@ -6082,7 +6085,10 @@
 "console.js:41999"
 ],
 "Classes of a number field": [
-"scene.js:723"
+"scene.js:724"
+],
+"Classes of a number field (no number fields)": [
+"scene.js:728"
 ],
 "Classic": [
 "experience-builder.js:3263"
@@ -6202,7 +6208,7 @@
 "experience.js:6088"
 ],
 "Click a feature of the layer.": [
-"graticula-scene-tools.js:1072"
+"graticula-scene-tools.js:1077"
 ],
 "Click a feature of the network on the map. With the keyboard, move the map with the arrow keys and press Enter: the feature at the cross is taken. Escape stops.": [
 "webmap-trace.js:550"
@@ -6230,13 +6236,13 @@
 "webmap-assistant.js:286"
 ],
 "Click in the scene to place it, or type a point. Done when you have enough.": [
-"scene.js:2590"
+"scene.js:2605"
 ],
 "Click its points on the scene, or type them; then press Finish.": [
 "graticula-scene-widgets.js:462"
 ],
 "Click its points, or type them; then press Finish.": [
-"graticula-scene-tools.js:1062"
+"graticula-scene-tools.js:1067"
 ],
 "Click on the map for stop no. {0}, or press Enter on it to use its centre.": [
 "experience.js:12409"
@@ -6304,7 +6310,7 @@
 "graticula-scene-tools.js:308"
 ],
 "Click the corners of the area, or type them; then press Finish.": [
-"scene.js:2590"
+"scene.js:2605"
 ],
 "Click the corners, or type them; then press Finish.": [
 "graticula-scene-tools.js:319"
@@ -6336,16 +6342,16 @@
 "graticula-scene-tools.js:268"
 ],
 "Click two points to put a length on the scene: between buildings, along a wall, up a height. Add as many as you need.": [
-"scene.js:2089"
+"scene.js:2104"
 ],
 "Click where an observer stands, then where they look: what they can see is green, what is hidden is red. Add as many as you need.": [
-"scene.js:2084"
+"scene.js:2099"
 ],
 "Click where the cut goes.": [
 "graticula-scene-tools.js:493"
 ],
 "Click where the feature goes.": [
-"graticula-scene-tools.js:1062"
+"graticula-scene-tools.js:1067"
 ],
 "Click where the observer stands, then each target. A line is green as far as the observer sees and red where something is in the way. The observer's eye is {0} above the point.": [
 "graticula-scene-tools.js:344"
@@ -6412,10 +6418,10 @@
 "arcade.js:3062"
 ],
 "Clip to the current view": [
-"scene.html:594"
+"scene.html:597"
 ],
 "Clipping": [
-"scene.html:592"
+"scene.html:595"
 ],
 "Close": [
 "analysis.js:151",
@@ -6437,8 +6443,8 @@
 ],
 "Close the panel": [
 "dashboard-designer.js:412",
-"scene.html:500",
-"scene.html:678"
+"scene.html:503",
+"scene.html:681"
 ],
 "Close the picture": [
 "oriented-viewer.js:333"
@@ -6764,7 +6770,7 @@
 "arcade.js:3405"
 ],
 "Construction phase": [
-"graticula-scene-tools.js:905"
+"graticula-scene-tools.js:910"
 ],
 "Contact": [
 "collab-studio.js:331",
@@ -6840,7 +6846,7 @@
 "console.js:2488"
 ],
 "Contrast": [
-"oriented-viewer.js:934"
+"oriented-viewer.js:936"
 ],
 "Contributing": [
 "console.js:896"
@@ -6913,7 +6919,7 @@
 "experience.js:3443"
 ],
 "Coordinates shown": [
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "Copied": [
 "console.js:2791"
@@ -6926,7 +6932,7 @@
 ],
 "Copied.": [
 "experience.js:13437",
-"scene.js:2708"
+"scene.js:2723"
 ],
 "Copied: {0}": [
 "experience.js:1595",
@@ -6964,7 +6970,7 @@
 "form-designer.js:1764"
 ],
 "Copy coordinates": [
-"oriented-viewer.js:838"
+"oriented-viewer.js:840"
 ],
 "Copy embed code": [
 "console.js:39637"
@@ -7039,8 +7045,8 @@
 "console.js:33263"
 ],
 "Copy: {0}": [
-"graticula-scene-tools.js:761",
-"graticula-scene-tools.js:828"
+"graticula-scene-tools.js:763",
+"graticula-scene-tools.js:830"
 ],
 "Copying the polygons": [
 "parcels-studio.js:607"
@@ -7214,7 +7220,7 @@
 "webmap.js:4673"
 ],
 "Cover": [
-"scene.js:1850"
+"scene.js:1865"
 ],
 "Covering all three columns would hide the way to the service's other layers behind a sentence about this one: on a three-layer service whose first layer is unstyled, the other two would be unreachable without dismissing a screen that is not about them. What the empty screen exists to withhold is the *claim about this layer's appearance*, which is the picture and the inspector. Which layer you are editing, and what the service's own style is, are not that claim. -->": [
 "console.js:11878"
@@ -7250,10 +7256,10 @@
 "assistant-settings.js:54"
 ],
 "Create a layer to draw in": [
-"scene.html:545"
+"scene.html:548"
 ],
 "Create a web app": [
-"scene.html:651"
+"scene.html:654"
 ],
 "Create an editable layer — define the fields yourself, publish a table this server can reach, or upload a file.": [
 "console.js:29382"
@@ -7262,7 +7268,7 @@
 "console.js:41410"
 ],
 "Create an oriented imagery layer": [
-"oriented-studio.js:289"
+"oriented-studio.js:298"
 ],
 "Create and build": [
 "experience-studio.js:26"
@@ -7271,7 +7277,7 @@
 "dashboard-studio.js:23"
 ],
 "Create and edit": [
-"scene.html:556"
+"scene.html:559"
 ],
 "Create and package": [
 "console.js:6664"
@@ -7354,7 +7360,7 @@
 "form-attachments.js:207"
 ],
 "Create the layer": [
-"oriented-studio.js:290"
+"oriented-studio.js:299"
 ],
 "Create version": [
 "versions-studio.js:401",
@@ -7400,11 +7406,11 @@
 "locator-studio.js:571"
 ],
 "CreatedPhase": [
-"graticula-scene-tools.js:940",
-"graticula-scene-tools.js:954"
+"graticula-scene-tools.js:945",
+"graticula-scene-tools.js:959"
 ],
 "Creating the app…": [
-"scene.js:2677"
+"scene.js:2692"
 ],
 "Creating the collaboration…": [
 "collab-studio.js:605"
@@ -7425,7 +7431,7 @@
 "console.js:40976"
 ],
 "Creating {0}…": [
-"scene.js:1543"
+"scene.js:1558"
 ],
 "Creating…": [
 "console.js:44079",
@@ -7499,10 +7505,10 @@
 ],
 "Cut": [
 "arcade.js:3397",
-"scene.js:2621"
+"scene.js:2636"
 ],
 "Cut {0}, fill {1}.": [
-"scene.js:2606"
+"scene.js:2621"
 ],
 "Cylinder": [
 "scene.js:664"
@@ -7532,7 +7538,7 @@
 "index.html:221"
 ],
 "Darkest class": [
-"scene.js:735"
+"scene.js:739"
 ],
 "Dashboard": [
 "console.js:29382",
@@ -7945,7 +7951,7 @@
 "console.js:33884"
 ],
 "Delete slide {0}": [
-"scene.js:1843"
+"scene.js:1858"
 ],
 "Delete the area {0}": [
 "console.js:6706"
@@ -8283,12 +8289,12 @@
 "collab-studio.js:606"
 ],
 "Description (optional)": [
-"scene.js:1838",
+"scene.js:1853",
 "versions-studio.js:419",
 "webmap-popup-designer.js:339"
 ],
 "Description of slide {0}": [
-"scene.js:1838"
+"scene.js:1853"
 ],
 "Description of the network": [
 "utility-studio.js:1403"
@@ -8354,7 +8360,7 @@
 "forms/fill.js:532"
 ],
 "Dimensions": [
-"scene.js:2088"
+"scene.js:2103"
 ],
 "Direct": [
 "graticula-scene-tools.js:297"
@@ -8460,8 +8466,8 @@
 "locator-studio.js:542"
 ],
 "Disciplines": [
-"graticula-scene-tools.js:905",
-"graticula-scene-tools.js:945"
+"graticula-scene-tools.js:910",
+"graticula-scene-tools.js:950"
 ],
 "Disconnected. Trying again in {0} seconds…": [
 "stream.js:359"
@@ -8678,13 +8684,13 @@
 "webmap.js:3353"
 ],
 "Done: {0} is in Content; it could not be added to the scene. {1}": [
-"scene.js:1521"
+"scene.js:1536"
 ],
 "Done: {0} was added to the map.": [
 "webmap.js:3360"
 ],
 "Done: {0} was added to the scene.": [
-"scene.js:1519"
+"scene.js:1534"
 ],
 "Dots along its bottom": [
 "experience-builder.js:5002"
@@ -8944,7 +8950,7 @@
 "experience.js:4748"
 ],
 "Draw an area on the ground: the volume above and below a flat surface at the average height of its corners — cut, fill and net.": [
-"scene.js:2082"
+"scene.js:2097"
 ],
 "Draw an area on the map": [
 "experience.js:6439"
@@ -8959,7 +8965,7 @@
 "webmap-symbols.js:150"
 ],
 "Draw in the picture. Press twice, or Shift and Enter, at the last point.": [
-"oriented-viewer.js:961"
+"oriented-viewer.js:963"
 ],
 "Draw on the photo": [
 "forms/fill.js:4348",
@@ -9043,10 +9049,10 @@
 "index.html:1880"
 ],
 "Drawing quality": [
-"scene.html:573"
+"scene.html:576"
 ],
 "Drawing quality is {0}.": [
-"scene.js:1730"
+"scene.js:1745"
 ],
 "Drawing the layer again — a large layer takes a few seconds…": [
 "console.js:31600"
@@ -9145,11 +9151,11 @@
 "console.js:27578"
 ],
 "Duplicate": [
-"scene.js:1843",
+"scene.js:1858",
 "webmap-charts.js:87"
 ],
 "Duplicate slide {0}": [
-"scene.js:1843"
+"scene.js:1858"
 ],
 "Duplicate {0}": [
 "form-designer.js:718"
@@ -9305,7 +9311,7 @@
 "webmap-form.js:379"
 ],
 "East": [
-"oriented-viewer.js:897"
+"oriented-viewer.js:899"
 ],
 "East (xmax)": [
 "console.js:6664"
@@ -9661,18 +9667,18 @@
 "experience.js:10391"
 ],
 "Elevation 3D Layer": [
-"scene.js:1598",
-"scene.js:2497",
-"scene.js:2506"
+"scene.js:1613",
+"scene.js:2512",
+"scene.js:2521"
 ],
 "Elevation comes from an image service whose owner marked it as ground (Studio › the service › Settings).": [
-"scene.html:585"
+"scene.html:588"
 ],
 "Elevation gain": [
 "experience.js:10454"
 ],
 "Elevation in": [
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "Elevation loss": [
 "experience.js:10454"
@@ -9715,7 +9721,7 @@
 "console.js:39624"
 ],
 "Embed in a website": [
-"scene.html:656"
+"scene.html:659"
 ],
 "Embedded content": [
 "dashboard-core.js:31",
@@ -10236,7 +10242,7 @@
 "console.js:2101"
 ],
 "Every kind": [
-"scene.html:517"
+"scene.html:520"
 ],
 "Every layer answers in whatever its own table is stored in.": [
 "console.js:24980"
@@ -10251,7 +10257,7 @@
 "console.js:30487"
 ],
 "Every level and phase is shown.": [
-"graticula-scene-tools.js:955"
+"graticula-scene-tools.js:960"
 ],
 "Every line flows as it was drawn": [
 "utility-studio.js:1016"
@@ -10435,7 +10441,7 @@
 "experience-builder.js:6247"
 ],
 "Everything you can read": [
-"scene.html:528"
+"scene.html:531"
 ],
 "Everywhere this service has data": [
 "console.js:20038",
@@ -10718,7 +10724,7 @@
 ],
 "Feature layers": [
 "dashboard-designer.js:1920",
-"scene.html:520"
+"scene.html:523"
 ],
 "Feature layers as copies": [
 "collab-studio.js:36"
@@ -11021,7 +11027,7 @@
 "contingent-studio.js:431"
 ],
 "Fields shown": [
-"scene.js:904"
+"scene.js:908"
 ],
 "Fields that must match": [
 "join-studio.js:147"
@@ -11111,7 +11117,7 @@
 "forms/fill.js:402"
 ],
 "Fill in its attributes and add it.": [
-"graticula-scene-tools.js:1116"
+"graticula-scene-tools.js:1121"
 ],
 "Fill in the new feature, then choose Save.": [
 "experience.js:11240"
@@ -11194,7 +11200,7 @@
 "console.js:37951"
 ],
 "Filtered.": [
-"graticula-scene-tools.js:955"
+"graticula-scene-tools.js:960"
 ],
 "Filtered: {0}": [
 "webmap.js:1376"
@@ -11277,7 +11283,7 @@
 "Finding the address…": [
 "experience.js:8241",
 "experience.js:8357",
-"graticula-scene-tools.js:810"
+"graticula-scene-tools.js:812"
 ],
 "Finding the route…": [
 "experience.js:12282",
@@ -11390,7 +11396,7 @@
 "experience-builder.js:3444"
 ],
 "Flat — no elevation": [
-"scene.html:584"
+"scene.html:587"
 ],
 "Flat — no height": [
 "console.js:40685",
@@ -11503,7 +11509,7 @@
 "experience.js:7625"
 ],
 "Following the pointer.": [
-"graticula-scene-tools.js:793"
+"graticula-scene-tools.js:795"
 ],
 "Follows the server: {0}.": [
 "console.js:22804"
@@ -11568,13 +11574,13 @@
 "console.js:12606"
 ],
 "For the labels.": [
-"scene.js:719"
+"scene.js:720"
 ],
 "For the markers and their labels.": [
-"scene.js:719"
+"scene.js:720"
 ],
 "For the markers.": [
-"scene.js:719"
+"scene.js:720"
 ],
 "For this geometry. Choosing one replaces the selected class's symbol; its colours are edited in the inspector.": [
 "console.js:11878"
@@ -11834,7 +11840,7 @@
 "Function": [
 "arcade.js:837",
 "raster-save.js:462",
-"scene.js:2503"
+"scene.js:2518"
 ],
 "GDAL said:": [
 "console.js:30550"
@@ -11907,10 +11913,10 @@
 "console.js:29716"
 ],
 "GeoJSON file": [
-"scene.js:1396"
+"scene.js:1411"
 ],
 "GeoJSON files": [
-"scene.html:525"
+"scene.html:528"
 ],
 "GeoJSON, CSV, KML, GPX or a zipped shapefile, up to 20 MB. The file is read here and is not uploaded.": [
 "experience.js:8409"
@@ -12129,7 +12135,7 @@
 "parcels-studio.js:593"
 ],
 "Give the scene a title before saving it.": [
-"scene.js:2728"
+"scene.js:2743"
 ],
 "Give the scene layer a title.": [
 "console.js:40718"
@@ -12178,17 +12184,16 @@
 "scene-welcome.js:46"
 ],
 "Global — the whole earth": [
-"scene.html:643"
+"scene.html:646"
 ],
 "Glow": [
-"graticula-scene-tools.js:532",
 "scene.js:680"
 ],
 "Glow effect": [
 "graticula-scene-tools.js:532"
 ],
 "Go": [
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "Go east on {0}": [
 "experience-core.js:3076"
@@ -12235,7 +12240,7 @@
 "oriented-viewer.js:332"
 ],
 "Go to a point": [
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "Go to element {0}": [
 "webmap-popup-designer.js:466"
@@ -12247,7 +12252,7 @@
 "experience.js:464"
 ],
 "Go to {0}": [
-"scene.js:1834"
+"scene.js:1849"
 ],
 "Go west on {0}": [
 "experience-core.js:3076"
@@ -12272,7 +12277,7 @@
 ],
 "Graticula Studio, Content": [
 "dashboard.html:38",
-"scene.html:460",
+"scene.html:463",
 "webmap.html:749"
 ],
 "Graticula cannot show this kind of widget yet{0}{1}a {2}).": [
@@ -12377,7 +12382,7 @@
 "oriented-viewer.js:288"
 ],
 "Ground opacity": [
-"scene.html:587"
+"scene.html:590"
 ],
 "Group": [
 "collab-studio.js:941",
@@ -12416,7 +12421,7 @@
 ],
 "Group name": [
 "console.js:29917",
-"scene.js:1053"
+"scene.js:1057"
 ],
 "Group only": [
 "console.js:28697"
@@ -12444,7 +12449,7 @@
 "scene.js:263"
 ],
 "Group: {0}": [
-"scene.js:2822"
+"scene.js:2837"
 ],
 "GroupBy": [
 "arcade-featureset.js:516",
@@ -12543,9 +12548,6 @@
 ],
 "Haloed marker": [
 "console.js:14860"
-],
-"Handoff 2026-09-04. Two letters on a tinted square, the tint derived from the name so it is the same square every time and on every deployment. -->": [
-"console.js:16650"
 ],
 "Handoff revision 2026-09-04. It was a panel with a raw textarea standing open under a list of layers, which made an expert control — a MapLibre document for the *whole service* — outweigh the layer whose appearance the page is about. It is a footnote to everything above it, so it is written as one, and the document opens only when somebody asks for it.": [
 "console.js:11878"
@@ -12790,7 +12792,7 @@
 "scene.js:680"
 ],
 "High — sharper, heavier": [
-"scene.html:577"
+"scene.html:580"
 ],
 "Highest": [
 "console.js:38182",
@@ -13045,7 +13047,7 @@
 "experience-builder.js:2283"
 ],
 "How slide {0} is shown when played": [
-"scene.js:1843"
+"scene.js:1858"
 ],
 "How steep the ground is, in degrees.": [
 "console.js:42682"
@@ -13212,9 +13214,9 @@
 "experience-builder.js:46"
 ],
 "Image Service": [
-"scene.js:1309",
-"scene.js:1395",
-"scene.js:1597"
+"scene.js:1324",
+"scene.js:1410",
+"scene.js:1612"
 ],
 "Image address": [
 "experience-builder.js:2835"
@@ -13274,7 +13276,7 @@
 "console.js:36030"
 ],
 "Imagery layers": [
-"scene.html:521"
+"scene.html:524"
 ],
 "Imagery uploaded here is kept by this server and goes when the service is removed. Imagery registered from a path on the server stays where it is, and removing the service leaves that file untouched.": [
 "console.js:12697"
@@ -13372,7 +13374,7 @@
 "console.js:43438"
 ],
 "In presentation": [
-"scene.js:1843"
+"scene.js:1858"
 ],
 "In the app, choose to enter a setup key; it is time-based.{0}": [
 "console.js:34654"
@@ -13729,7 +13731,7 @@
 "console.js:41248"
 ],
 "It could not be placed: {0}": [
-"scene.js:2599"
+"scene.js:2614"
 ],
 "It could not be read: {0}.": [
 "dashboard.js:461"
@@ -13822,7 +13824,7 @@
 "experience.js:12393"
 ],
 "It holds": [
-"scene.html:548"
+"scene.html:551"
 ],
 "It holds devices: a switchgear, a pump station.": [
 "utility-studio.js:420"
@@ -14379,7 +14381,7 @@
 "popup-card.js:51"
 ],
 "JavaScript,Map,Mapping Site,Online Map,Ready To Use,Scene": [
-"scene.js:2682"
+"scene.js:2697"
 ],
 "Join features": [
 "analysis.js:26"
@@ -14497,7 +14499,7 @@
 "experience.js:11721"
 ],
 "Keep looking the same way": [
-"oriented-viewer.js:905"
+"oriented-viewer.js:907"
 ],
 "Keep me signed in": [
 "index.html:390"
@@ -14546,7 +14548,7 @@
 "experience-builder.js:3071"
 ],
 "Keep the same tilt": [
-"oriented-viewer.js:905"
+"oriented-viewer.js:907"
 ],
 "Keep the saved form": [
 "webmap-form.js:123"
@@ -14626,7 +14628,7 @@
 "console.js:19705"
 ],
 "Kept for the pictures you open next.": [
-"oriented-viewer.js:934"
+"oriented-viewer.js:936"
 ],
 "Kept for the {0} client that opens it. This server stores the item and its resources; it does not run {1} itself.": [
 "console.js:36494"
@@ -14716,7 +14718,7 @@
 ],
 "Kind of pictures": [
 "oriented-studio.js:204",
-"oriented-studio.js:292"
+"oriented-studio.js:301"
 ],
 "Knowledge graph": [
 "arcade.js:3403"
@@ -14997,10 +14999,10 @@
 "graticula-scene-tools.js:130"
 ],
 "Latitude then longitude, or a UTM, MGRS or USNG reference. The point is held.": [
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "Latitude, longitude": [
-"oriented-viewer.js:823"
+"oriented-viewer.js:825"
 ],
 "Latvian": [
 "console.js:42197"
@@ -15033,16 +15035,16 @@
 "webmap.html:968"
 ],
 "Layer settings and scene tools": [
-"scene.html:687"
+"scene.html:690"
 ],
 "Layer that holds the tasks": [
 "console.js:7022"
 ],
 "Layer to analyze": [
-"scene.html:619"
+"scene.html:622"
 ],
 "Layer view not created": [
-"scene.js:1244"
+"scene.js:1249"
 ],
 "Layer {0} has no object id this server can read its rows in order by.": [
 "collab-studio.js:137"
@@ -15310,7 +15312,7 @@
 "index.html:1593"
 ],
 "Let the camera go below the ground": [
-"scene.html:589"
+"scene.html:592"
 ],
 "Let them search for our members": [
 "index.html:1689",
@@ -15333,7 +15335,7 @@
 ],
 "Letters, digits, _ and -, starting with a letter or digit": [
 "console.js:41416",
-"oriented-studio.js:292"
+"oriented-studio.js:301"
 ],
 "Letters, digits, _ and -, up to 40. A name already in use is refused.": [
 "analysis.js:129"
@@ -15350,11 +15352,11 @@
 "Level": [
 "console.js:20073",
 "console.js:35665",
-"graticula-scene-tools.js:905"
+"graticula-scene-tools.js:910"
 ],
 "Level {0}": [
 "console.js:19802",
-"graticula-scene-tools.js:941"
+"graticula-scene-tools.js:946"
 ],
 "Levels": [
 "console.js:20304",
@@ -15372,13 +15374,13 @@
 "experience.js:5695"
 ],
 "Light & weather": [
-"scene.js:2109"
+"scene.js:2124"
 ],
 "Light from (°)": [
-"scene.js:2503"
+"scene.js:2518"
 ],
 "Light height (°)": [
-"scene.js:2503"
+"scene.js:2518"
 ],
 "Light mode": [
 "console.js:22451"
@@ -15606,14 +15608,14 @@
 "parcels-studio.js:678"
 ],
 "Loading the picture…": [
-"oriented-viewer.js:405"
+"oriented-viewer.js:407"
 ],
 "Loading the questions…": [
 "experience-builder.js:4316"
 ],
 "Loading the scene…": [
 "experience.js:2217",
-"scene.html:480"
+"scene.html:483"
 ],
 "Loading the templates…": [
 "experience-builder.js:4337"
@@ -15625,10 +15627,10 @@
 "versions-studio.js:478"
 ],
 "Loading the video…": [
-"oriented-viewer.js:405"
+"oriented-viewer.js:407"
 ],
 "Loading the video… {0}%": [
-"oriented-viewer.js:408"
+"oriented-viewer.js:410"
 ],
 "Loading the web maps…": [
 "experience-builder.js:2952",
@@ -15652,12 +15654,12 @@
 "scene-welcome.js:46"
 ],
 "Local — a flat area, which can be clipped": [
-"scene.html:644"
+"scene.html:647"
 ],
 "Location": [
 "console.js:27249",
 "form-designer.js:1532",
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "Location and media": [
 "form-designer.js:145",
@@ -15797,12 +15799,10 @@
 "console.js:30812"
 ],
 "Low": [
-"graticula-scene-tools.js:532",
-"scene.js:478",
-"scene.js:680"
+"scene.js:478"
 ],
 "Low — for a slow computer": [
-"scene.html:575"
+"scene.html:578"
 ],
 "Lower": [
 "arcade.js:1514",
@@ -15813,7 +15813,7 @@
 "console.js:41808"
 ],
 "Lower the opacity to see what lies under the surface — pipes, basements, the bottom of a mesh.": [
-"scene.html:590"
+"scene.html:593"
 ],
 "Lower-case letters, digits and underscores, starting with a letter. It names the organization to this server and cannot be changed later.": [
 "console.js:44020"
@@ -16019,7 +16019,7 @@
 "webmap-trace.js:484"
 ],
 "Making the layer…": [
-"oriented-studio.js:352"
+"oriented-studio.js:361"
 ],
 "Making the report…": [
 "experience.js:14212"
@@ -16068,8 +16068,8 @@
 "console.js:23973"
 ],
 "Map Service": [
-"scene.js:1309",
-"scene.js:1396",
+"scene.js:1324",
+"scene.js:1411",
 "webmap.js:2364"
 ],
 "Map Viewer": [
@@ -16106,7 +16106,7 @@
 "Map ground": [
 "form-designer.js:1668",
 "index.html:1867",
-"scene.js:1643"
+"scene.js:1658"
 ],
 "Map ground in System": [
 "console.js:28321"
@@ -16118,14 +16118,14 @@
 ],
 "Map image layer": [
 "console.js:10311",
-"scene.js:1396",
+"scene.js:1411",
 "webmap.js:2370"
 ],
 "Map image layer (by URL)": [
 "console.js:36029"
 ],
 "Map image layers": [
-"scene.html:522"
+"scene.html:525"
 ],
 "Map layers": [
 "experience-builder.js:76",
@@ -16293,7 +16293,7 @@
 "popup-card.js:51"
 ],
 "May be out by": [
-"oriented-viewer.js:825"
+"oriented-viewer.js:827"
 ],
 "Mean": [
 "analysis.js:227",
@@ -16545,7 +16545,7 @@
 ],
 "Metres": [
 "experience-builder.js:5937",
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "Metres per unit": [
 "console.js:40621",
@@ -16734,7 +16734,7 @@
 ],
 "Most common values shown": [
 "scene.js:692",
-"scene.js:774"
+"scene.js:778"
 ],
 "Most frequent words in {0}: {1}": [
 "console.js:38211"
@@ -16796,10 +16796,10 @@
 "experience.js:14781"
 ],
 "Move slide {0} earlier": [
-"scene.js:1843"
+"scene.js:1858"
 ],
 "Move slide {0} later": [
-"scene.js:1843"
+"scene.js:1858"
 ],
 "Move symbol layer {0} down": [
 "webmap-symbols.js:89"
@@ -17026,7 +17026,7 @@
 "app-galleries.js:42"
 ],
 "My favourites": [
-"scene.js:2821"
+"scene.js:2836"
 ],
 "My forms": [
 "app-galleries.js:21"
@@ -17183,7 +17183,7 @@
 "index.html:3156"
 ],
 "Name this scene": [
-"scene.html:638"
+"scene.html:641"
 ],
 "Name this view": [
 "webmap.html:846"
@@ -17195,7 +17195,7 @@
 "index.html:3269"
 ],
 "Name, address, number…": [
-"graticula-scene-tools.js:857"
+"graticula-scene-tools.js:862"
 ],
 "NameID": [
 "console.js:2650"
@@ -17314,7 +17314,7 @@
 "console.js:29917"
 ],
 "Net": [
-"scene.js:2621"
+"scene.js:2636"
 ],
 "Network": [
 "index.html:3999",
@@ -17361,7 +17361,7 @@
 ],
 "New analysis": [
 "graticula-scene-tools.js:344",
-"scene.js:2566"
+"scene.js:2581"
 ],
 "New category": [
 "console.js:17116"
@@ -17451,7 +17451,7 @@
 "raster-save.js:572"
 ],
 "New location": [
-"graticula-scene-tools.js:714"
+"graticula-scene-tools.js:715"
 ],
 "New locator": [
 "locator-studio.js:353"
@@ -17471,7 +17471,7 @@
 "New measurement": [
 "graticula-scene-tools.js:268",
 "graticula-scene-tools.js:308",
-"oriented-viewer.js:946"
+"oriented-viewer.js:948"
 ],
 "New member": [
 "index.html:3151",
@@ -17509,7 +17509,7 @@
 "utility-studio.js:1177"
 ],
 "New scene": [
-"scene.html:477",
+"scene.html:480",
 "scene.js:137"
 ],
 "New service": [
@@ -17632,8 +17632,8 @@
 ],
 "No address was found here.": [
 "experience.js:8248",
-"graticula-scene-tools.js:815",
-"graticula-scene-tools.js:827"
+"graticula-scene-tools.js:817",
+"graticula-scene-tools.js:829"
 ],
 "No addresses match. What you typed is kept as the answer.": [
 "forms/fill.js:2286",
@@ -17680,7 +17680,7 @@
 ],
 "No basemap": [
 "dashboard.js:3422",
-"scene.js:1650",
+"scene.js:1665",
 "webmap.js:524"
 ],
 "No basemaps are available.": [
@@ -17805,7 +17805,7 @@
 "experience.js:10418"
 ],
 "No elevation surface is shared with you yet.": [
-"scene.html:586"
+"scene.html:589"
 ],
 "No elevation surface yet": [
 "experience-builder.js:3902"
@@ -17930,6 +17930,9 @@
 "No group is linked to this workspace here.": [
 "collab-studio.js:127"
 ],
+"No group is mapped, so roles and groups here are set by hand. Add a group to let {0}'s groups decide roles here.": [
+"console.js:2897"
+],
 "No group layers in {0} yet.": [
 "console.js:19523"
 ],
@@ -17965,7 +17968,7 @@
 "webmap-popup-designer.js:364"
 ],
 "No image service of this server is readable here. Publish an elevation model as an image service, and its slope, aspect and hillshade can be added to the scene.": [
-"scene.js:2502"
+"scene.js:2517"
 ],
 "No integer column this server can use as an ArcGIS object id.": [
 "console.js:24054"
@@ -18043,7 +18046,7 @@
 "webmap-trace.js:311"
 ],
 "No layer of this scene takes edits from you.": [
-"graticula-scene-tools.js:1045"
+"graticula-scene-tools.js:1050"
 ],
 "No layer on this map says where it is.": [
 "webmap.js:2321"
@@ -18055,17 +18058,22 @@
 "console.js:22533"
 ],
 "No layer's title has “{0}” in it.": [
-"scene.js:1381"
+"scene.js:1396"
 ],
 "No layers": [
-"locator-studio.js:445",
-"scene.js:1299"
+"locator-studio.js:445"
 ],
 "No layers of this kind are shared with you yet. Publish one in Content, or add one by its address.": [
-"scene.js:1382"
+"scene.js:1397"
 ],
 "No layers were found.": [
 "experience.js:9344"
+],
+"No layers, not saved yet.": [
+"scene.js:1314"
+],
+"No layers.": [
+"scene.js:1313"
 ],
 "No limit": [
 "console.js:12492",
@@ -18193,12 +18201,12 @@
 "form-designer.js:1959"
 ],
 "No picture of this layer shows that place.": [
-"oriented-viewer.js:880",
+"oriented-viewer.js:882",
 "scene-oriented.js:70",
 "webmap-oriented.js:148"
 ],
 "No place is pointed at.": [
-"graticula-scene-tools.js:766"
+"graticula-scene-tools.js:768"
 ],
 "No place uses a connection yet, so members do not see an assistant anywhere.": [
 "assistant-settings.js:361"
@@ -18220,6 +18228,9 @@
 ],
 "No primary is reachable.": [
 "store-ha.js:190"
+],
+"No provider is set, so people sign in with a password on this server only. Add one to let them use their organization's sign-in, a certificate or smart card, or their Windows sign-in.": [
+"console.js:2412"
 ],
 "No query is set up in this widget yet.": [
 "experience.js:4295"
@@ -18309,6 +18320,9 @@
 "No rule has such a name.": [
 "utility-studio.js:1152"
 ],
+"No scene is shared with everyone yet.": [
+"scene-welcome.js:77"
+],
 "No section is chosen for this navigator yet.": [
 "experience.js:3635"
 ],
@@ -18340,7 +18354,7 @@
 "console.js:39647"
 ],
 "No slides yet. Move the camera where you want it and capture one.": [
-"scene.js:1833"
+"scene.js:1848"
 ],
 "No split: one series": [
 "dashboard-designer.js:1738"
@@ -18490,7 +18504,7 @@
 "console.js:38214"
 ],
 "No {0}{1} lie within the current view. Move the view, or clear “Only within the current view”.": [
-"scene.js:1380"
+"scene.js:1395"
 ],
 "NoConstraint": [
 "cim-symbols.js:151",
@@ -18550,10 +18564,10 @@
 "console.js:2266"
 ],
 "Nobody knows which way this camera looked, so a drawing in its picture has no place on the map.": [
-"oriented-viewer.js:956"
+"oriented-viewer.js:958"
 ],
 "Nobody knows which way this camera looked, so nothing can be measured in its picture.": [
-"oriented-viewer.js:942"
+"oriented-viewer.js:944"
 ],
 "Nobody new from {0} joins your groups that admit partner organizations, and nobody of yours joins theirs, until one of you resumes it. Members already in groups stay, with the roles they have. Either organization can resume it.": [
 "console.js:44704"
@@ -18614,7 +18628,7 @@
 "console.js:28850"
 ],
 "None of these photographs says where it was taken.": [
-"oriented-studio.js:327"
+"oriented-studio.js:336"
 ],
 "None of this gallery's basemaps is on this portal, so the organization's basemaps are listed.": [
 "dashboard.js:3413"
@@ -18662,8 +18676,8 @@
 "webmap-charts.js:500"
 ],
 "North": [
-"oriented-viewer.js:894",
-"oriented-viewer.js:897"
+"oriented-viewer.js:896",
+"oriented-viewer.js:899"
 ],
 "North (ymax)": [
 "console.js:6664"
@@ -18708,7 +18722,7 @@
 "console.js:37268"
 ],
 "Not added: {0}.": [
-"scene.js:1279"
+"scene.js:1284"
 ],
 "Not added: {0}{1}": [
 "console.js:41724"
@@ -18826,12 +18840,12 @@
 "console.js:10456"
 ],
 "Not created: a name starts with a letter and holds letters, digits and _.": [
-"scene.js:1539"
+"scene.js:1554"
 ],
 "Not created: {0}": [
 "console.js:40756",
-"scene.js:1582",
-"scene.js:2689"
+"scene.js:1597",
+"scene.js:2704"
 ],
 "Not deleted.": [
 "experience.js:11382",
@@ -18886,7 +18900,7 @@
 "experience-builder.js:6396"
 ],
 "Not filtered: {0}": [
-"graticula-scene-tools.js:955"
+"graticula-scene-tools.js:960"
 ],
 "Not for this service: it holds only tables, which have no geometry and are never drawn.": [
 "console.js:8825"
@@ -18967,7 +18981,7 @@
 "console.js:21086"
 ],
 "Not measured: {0}": [
-"scene.js:2626"
+"scene.js:2641"
 ],
 "Not merged.": [
 "experience.js:10866",
@@ -19042,7 +19056,7 @@
 ],
 "Not rebuilt: {0}": [
 "console.js:36438",
-"scene.js:2208"
+"scene.js:2223"
 ],
 "Not rebuilt: {0}.": [
 "locator-studio.js:759"
@@ -19354,7 +19368,7 @@
 "experience.js:11612"
 ],
 "Nothing has “{0}” in it.": [
-"graticula-scene-tools.js:879"
+"graticula-scene-tools.js:884"
 ],
 "Nothing here has words to translate yet.": [
 "experience-builder.js:6529"
@@ -19609,12 +19623,12 @@
 "arcade.js:3382"
 ],
 "Now move the mark in the second picture to the same place.": [
-"oriented-viewer.js:728",
-"oriented-viewer.js:787"
+"oriented-viewer.js:730",
+"oriented-viewer.js:789"
 ],
 "Now move the points in the second picture to the same places.": [
-"oriented-viewer.js:728",
-"oriented-viewer.js:787"
+"oriented-viewer.js:730",
+"oriented-viewer.js:789"
 ],
 "Now:": [
 "index.html:1454",
@@ -20077,7 +20091,7 @@
 "view.js:783"
 ],
 "One colour": [
-"scene.js:723"
+"scene.js:724"
 ],
 "One database statement": [
 "console.js:12697"
@@ -20172,13 +20186,13 @@
 "forms/fill.js:5928"
 ],
 "One notation is always shown.": [
-"graticula-scene-tools.js:743"
+"graticula-scene-tools.js:745"
 ],
 "One number: a count, a sum or an average": [
 "dashboard-designer.js:221"
 ],
 "One of the points shows no ground.": [
-"oriented-viewer.js:798"
+"oriented-viewer.js:800"
 ],
 "One of this gallery's basemaps is not on this portal, so it is not listed.": [
 "dashboard.js:3406"
@@ -20199,7 +20213,7 @@
 "view.js:834"
 ],
 "One placed.": [
-"scene.js:2607"
+"scene.js:2622"
 ],
 "One point placed.": [
 "graticula-scene-tools.js:164"
@@ -20333,7 +20347,7 @@
 "console.js:17247"
 ],
 "Only my content": [
-"scene.html:529"
+"scene.html:532"
 ],
 "Only of these kinds (none ticked: every kind)": [
 "webmap-popup-designer.js:379"
@@ -20402,7 +20416,7 @@
 "versions-studio.js:149"
 ],
 "Only the scene's owner can add layers to it.": [
-"scene.html:560"
+"scene.html:563"
 ],
 "Only the submissions this form's Inbox gives you, not everyone's. Its owner decides which those are.": [
 "console.js:37713"
@@ -20417,7 +20431,7 @@
 "form-designer.js:1197"
 ],
 "Only what falls in the window is shown. Move either end, or play the window through the whole time.": [
-"graticula-scene-tools.js:975"
+"graticula-scene-tools.js:980"
 ],
 "Only when somebody presses Synchronize": [
 "collab-studio.js:948"
@@ -20432,7 +20446,7 @@
 "webmap-popup-designer.js:377"
 ],
 "Only within the current view": [
-"scene.html:531"
+"scene.html:534"
 ],
 "Only you and an administrator can reach it.": [
 "console.js:9927"
@@ -20515,7 +20529,7 @@
 "console.js:36267"
 ],
 "Open in Graticula": [
-"scene.html:668"
+"scene.html:671"
 ],
 "Open in Map Viewer": [
 "console.js:37777",
@@ -20543,7 +20557,7 @@
 "console.js:34660"
 ],
 "Open it in Content": [
-"scene.js:1519",
+"scene.js:1534",
 "webmap.js:3360"
 ],
 "Open it in a new tab": [
@@ -20562,7 +20576,7 @@
 ],
 "Open its page": [
 "mcp-catalog-studio.js:277",
-"oriented-studio.js:398"
+"oriented-studio.js:407"
 ],
 "Open link": [
 "console.js:36172",
@@ -20725,7 +20739,7 @@
 "forms/fill.js:4586"
 ],
 "Opening {0}…": [
-"scene.js:2396"
+"scene.js:2411"
 ],
 "Opens from": [
 "experience-builder.js:2914"
@@ -20864,13 +20878,13 @@
 "scene-oriented.js:39"
 ],
 "Oriented imagery is off.": [
-"oriented-studio.js:278"
+"oriented-studio.js:287"
 ],
 "Oriented imagery is on. Say below what the pictures are.": [
-"oriented-studio.js:278"
+"oriented-studio.js:287"
 ],
 "Oriented imagery is saved.": [
-"oriented-studio.js:266"
+"oriented-studio.js:275"
 ],
 "Oriented imagery layer": [
 "console.js:29382"
@@ -21184,7 +21198,7 @@
 "experience.js:2600"
 ],
 "Pan with one finger on a touch screen": [
-"scene.html:580"
+"scene.html:583"
 ],
 "Panel width, in percent": [
 "experience-builder.js:4889"
@@ -21196,7 +21210,7 @@
 "experience-builder.js:3350"
 ],
 "Panning with one finger": [
-"scene.js:1745"
+"scene.js:1760"
 ],
 "Pans to it": [
 "experience-builder.js:3444"
@@ -21246,7 +21260,7 @@
 "parcels-studio.js:126"
 ],
 "Part of the drawing shows no ground, so it has no place on the map.": [
-"oriented-viewer.js:971"
+"oriented-viewer.js:973"
 ],
 "Part of the record was refused by the server and it is kept in the Outbox:": [
 "forms/fill.js:7138"
@@ -21317,7 +21331,7 @@
 "console.js:39637"
 ],
 "Paste this into a page on": [
-"scene.html:657"
+"scene.html:660"
 ],
 "Path": [
 "graticula-scene.js:1044",
@@ -21356,7 +21370,7 @@
 "collab-studio.js:390"
 ],
 "Pause the video": [
-"oriented-viewer.js:1021"
+"oriented-viewer.js:1023"
 ],
 "Pause “{0}”": [
 "experience.js:1106"
@@ -21400,7 +21414,7 @@
 ],
 "Perimeter": [
 "graticula-scene-tools.js:331",
-"oriented-viewer.js:814"
+"oriented-viewer.js:816"
 ],
 "Period": [
 "console.js:38193"
@@ -21412,7 +21426,7 @@
 "webmap-charts.js:140"
 ],
 "Phase {0}": [
-"graticula-scene-tools.js:942"
+"graticula-scene-tools.js:947"
 ],
 "Phases": [
 "experience-builder.js:3140"
@@ -21448,7 +21462,7 @@
 "form-designer.js:88"
 ],
 "Photographs": [
-"oriented-studio.js:292"
+"oriented-studio.js:301"
 ],
 "Pick a class to edit its symbol.": [
 "console.js:15812"
@@ -21500,12 +21514,12 @@
 "oriented-viewer.js:332"
 ],
 "Picture {0}": [
-"oriented-viewer.js:497"
+"oriented-viewer.js:499"
 ],
 "Pictures": [
 "oriented-viewer.js:336",
-"oriented-viewer.js:879",
-"oriented-viewer.js:880"
+"oriented-viewer.js:881",
+"oriented-viewer.js:882"
 ],
 "Pie": [
 "console.js:37838",
@@ -21571,7 +21585,7 @@
 "experience.js:3499"
 ],
 "Placed: {0}.": [
-"scene.js:2607"
+"scene.js:2622"
 ],
 "Placement was cancelled.": [
 "graticula-scene-tools.js:31"
@@ -21605,7 +21619,7 @@
 "Play": [
 "experience.js:13846",
 "experience.js:13910",
-"graticula-scene-tools.js:1000"
+"graticula-scene-tools.js:1005"
 ],
 "Play on open": [
 "experience-builder.js:6252"
@@ -21615,7 +21629,7 @@
 "graticula-scene-tools.js:565"
 ],
 "Play the video": [
-"oriented-viewer.js:1021"
+"oriented-viewer.js:1023"
 ],
 "Play “{0}”": [
 "experience.js:1106"
@@ -21624,7 +21638,7 @@
 "graticula-scene-tools.js:572"
 ],
 "Playing.": [
-"graticula-scene-tools.js:1010"
+"graticula-scene-tools.js:1015"
 ],
 "Plays its views by itself": [
 "experience-builder.js:5021"
@@ -21638,8 +21652,8 @@
 "console.js:30949"
 ],
 "Point at a place for its coordinates and elevation. Click it to hold it.": [
-"graticula-scene-tools.js:714",
-"graticula-scene-tools.js:790"
+"graticula-scene-tools.js:715",
+"graticula-scene-tools.js:792"
 ],
 "Point cloud": [
 "scene.js:95"
@@ -21709,7 +21723,7 @@
 "experience.js:11287"
 ],
 "Point {0} of {1}. Move it with the arrow keys, and press Enter to put it down.": [
-"oriented-viewer.js:667"
+"oriented-viewer.js:669"
 ],
 "Point {0} placed.": [
 "webmap.js:5395"
@@ -21718,7 +21732,7 @@
 "forms/fill.js:3958"
 ],
 "Point {0}.": [
-"oriented-viewer.js:645"
+"oriented-viewer.js:647"
 ],
 "PointSymbol3D": [
 "graticula-scene.js:2895",
@@ -21794,10 +21808,10 @@
 ],
 "Pop-up": [
 "oriented-viewer.js:337",
-"oriented-viewer.js:938"
+"oriented-viewer.js:940"
 ],
 "Pop-up title": [
-"scene.js:904"
+"scene.js:908"
 ],
 "Pop-up windows": [
 "experience-builder.js:763"
@@ -21893,10 +21907,10 @@
 "webmap-oriented.js:350"
 ],
 "Press a place in the map that two pictures show, then measure it here.": [
-"oriented-viewer.js:749"
+"oriented-viewer.js:751"
 ],
 "Press a place in the map to see every picture that shows it.": [
-"oriented-viewer.js:879"
+"oriented-viewer.js:881"
 ],
 "Press a place in the map, or move the map and press Enter for the place in its middle.": [
 "webmap-oriented.js:350"
@@ -21905,7 +21919,7 @@
 "oriented-viewer.js:291"
 ],
 "Press at least {0} places.": [
-"oriented-viewer.js:723"
+"oriented-viewer.js:725"
 ],
 "Press it twice to edit what it holds": [
 "experience-builder.js:903"
@@ -21914,7 +21928,7 @@
 "experience-builder.js:949"
 ],
 "Press one that is right already, or Enter to take each with the keyboard.": [
-"oriented-viewer.js:787"
+"oriented-viewer.js:789"
 ],
 "Press the button to follow where you are; press it again to stop.": [
 "experience.js:1975"
@@ -22082,7 +22096,7 @@
 ],
 "Properties": [
 "form-designer.js:1174",
-"scene.html:677",
+"scene.html:680",
 "scene.js:273"
 ],
 "Proportion": [
@@ -22427,7 +22441,7 @@
 "console.js:16821"
 ],
 "Ramp ends at": [
-"scene.js:735"
+"scene.js:739"
 ],
 "Ran an analysis": [
 "assistant-studio.js:184"
@@ -22869,7 +22883,7 @@
 "locator-studio.js:419"
 ],
 "Reading {0} files…": [
-"oriented-studio.js:315"
+"oriented-studio.js:324"
 ],
 "Reading {0}…": [
 "experience.js:9062",
@@ -22909,7 +22923,7 @@
 ],
 "Rebuilding {0}…": [
 "network-studio.js:372",
-"scene.js:2188"
+"scene.js:2203"
 ],
 "Rebuilding…": [
 "console.js:36424",
@@ -23849,6 +23863,9 @@
 "forms/fill.js:420",
 "forms/fill.js:5235"
 ],
+"Required: the layer does not let {0} be empty.": [
+"webmap-form.js:387"
+],
 "Required: {0}": [
 "console.js:2237"
 ],
@@ -23933,7 +23950,7 @@
 "Result": [
 "collab-studio.js:1006",
 "console.js:45147",
-"oriented-viewer.js:792"
+"oriented-viewer.js:794"
 ],
 "Result layer name": [
 "analysis.js:129",
@@ -24164,6 +24181,9 @@
 "Routes this server answers": [
 "console.js:29083"
 ],
+"Routes, service areas and closest facilities over a line layer. ArcGIS clients that may read this item solve on it at its service URL; share it to let others use it.": [
+"console.js:36482"
+],
 "Routes, service areas and closest facilities over the streets of a line layer. Lines that share an end are joined; a street is driven at the speed in its field, or at a speed you give. ArcGIS clients find it as a network analysis service, and it is kept in Content as an item you share like any other.": [
 "network-studio.js:199"
 ],
@@ -24254,7 +24274,7 @@
 ],
 "Runs on": [
 "console.js:35961",
-"scene.js:1505",
+"scene.js:1520",
 "webmap.js:3342"
 ],
 "Runs only while the field is not editable, as the web map specification says; the reader cannot type over it.": [
@@ -24426,7 +24446,7 @@
 "experience.js:2626"
 ],
 "Save to the layer": [
-"oriented-viewer.js:961"
+"oriented-viewer.js:963"
 ],
 "Save trace": [
 "webmap-trace.js:255"
@@ -24474,7 +24494,7 @@
 "raster-save.js:147"
 ],
 "Saved as “{0}”.": [
-"scene.js:2757"
+"scene.js:2772"
 ],
 "Saved as “{0}”{1}.": [
 "webmap.js:4093"
@@ -24726,10 +24746,10 @@
 "collab-studio.js:736"
 ],
 "Say how high the ground is.": [
-"oriented-studio.js:264"
+"oriented-studio.js:273"
 ],
 "Say the address of the elevation service.": [
-"oriented-studio.js:264"
+"oriented-studio.js:273"
 ],
 "Say what the form is for and the assistant writes the questions for you to approve.": [
 "app-galleries.js:545"
@@ -24803,31 +24823,31 @@
 "Scene Service": [
 "console.js:10318",
 "console.js:35996",
-"scene.js:1309"
+"scene.js:1324"
 ],
 "Scene contents": [
-"scene.html:486"
+"scene.html:489"
 ],
 "Scene layer": [
 "console.js:10318",
 "console.js:36031",
-"scene.js:1395"
+"scene.js:1410"
 ],
 "Scene layers": [
-"scene.html:518"
+"scene.html:521"
 ],
 "Scene not found": [
-"scene.js:2850"
+"scene.js:2865"
 ],
 "Scene only": [
-"scene.js:1850"
+"scene.js:1865"
 ],
 "Scene properties": [
-"scene.html:630",
+"scene.html:633",
 "scene.js:125"
 ],
 "Scene type": [
-"scene.html:641"
+"scene.html:644"
 ],
 "Scene · Graticula": [
 "scene.html:9"
@@ -24900,7 +24920,7 @@
 "index.html:796"
 ],
 "Search by title": [
-"scene.html:514"
+"scene.html:517"
 ],
 "Search by title, name, tag, owner or folder…": [
 "index.html:811"
@@ -24941,7 +24961,7 @@
 "experience.js:7870"
 ],
 "Search layers": [
-"scene.html:513",
+"scene.html:516",
 "webmap.html:800"
 ],
 "Search layers…": [
@@ -24957,7 +24977,7 @@
 "index.html:2666"
 ],
 "Search not answered": [
-"graticula-scene-tools.js:875"
+"graticula-scene-tools.js:880"
 ],
 "Search reads the map's feature layers, and this map has none: its layers are all in the basemap, which is drawn, not searched.": [
 "webmap.js:3105"
@@ -25001,8 +25021,8 @@
 ],
 "Search {0}": [
 "dashboard.js:1400",
-"graticula-scene-tools.js:855",
-"scene.js:2426"
+"graticula-scene-tools.js:860",
+"scene.js:2441"
 ],
 "Searchable by them": [
 "console.js:44394"
@@ -25040,7 +25060,7 @@
 ],
 "Second picture": [
 "oriented-viewer.js:332",
-"oriented-viewer.js:948"
+"oriented-viewer.js:950"
 ],
 "Seconds": [
 "experience-builder.js:6213"
@@ -25100,7 +25120,7 @@
 "experience-core.js:5256"
 ],
 "Select a feature": [
-"graticula-scene-tools.js:1042"
+"graticula-scene-tools.js:1047"
 ],
 "Select a record in {0} to change it here.": [
 "experience.js:15532"
@@ -25130,6 +25150,10 @@
 ],
 "Select an option to create a feature layer.": [
 "console.js:29573"
+],
+"Select and copy it: this browser did not let the page copy.": [
+"console.js:33082",
+"console.js:33088"
 ],
 "Select by another layer's shapes": [
 "experience-builder.js:3034",
@@ -25217,7 +25241,7 @@
 "index.html:638"
 ],
 "Selected: copy it with your keyboard.": [
-"scene.js:2711"
+"scene.js:2726"
 ],
 "Selected: {0}": [
 "console.js:10147",
@@ -25304,7 +25328,7 @@
 "console.js:37064"
 ],
 "Sending the pictures: {0} of {1}": [
-"oriented-studio.js:377"
+"oriented-studio.js:386"
 ],
 "Sending your version again…": [
 "forms/fill.js:470",
@@ -25449,7 +25473,7 @@
 "index.html:2935"
 ],
 "Service address": [
-"scene.html:535"
+"scene.html:538"
 ],
 "Service default{0}": [
 "webmap.js:3731"
@@ -25714,7 +25738,7 @@
 ],
 "Shadows": [
 "graticula-scene-tools.js:525",
-"scene.js:2072"
+"scene.js:2087"
 ],
 "Shadows that buildings, meshes and the ground cast at a date and time of day.": [
 "graticula-scene-tools.js:526"
@@ -25726,7 +25750,7 @@
 "webmap.js:5447"
 ],
 "Shape in the picture": [
-"oriented-viewer.js:962"
+"oriented-viewer.js:964"
 ],
 "Shape length": [
 "trace-core.js:98",
@@ -25851,7 +25875,7 @@
 "console.js:39733"
 ],
 "Sharpness": [
-"oriented-viewer.js:934"
+"oriented-viewer.js:936"
 ],
 "Sheet": [
 "console.js:37161",
@@ -25893,7 +25917,7 @@
 "webmap-charts.js:155"
 ],
 "Show a pop-up when a feature is clicked": [
-"scene.js:904",
+"scene.js:908",
 "webmap.js:1616"
 ],
 "Show a search box": [
@@ -25905,10 +25929,10 @@
 "Show all": [
 "console.js:47054",
 "console.js:47247",
-"scene.html:595"
+"scene.html:598"
 ],
 "Show all ({0})": [
-"scene.js:1390"
+"scene.js:1405"
 ],
 "Show all time": [
 "webmap.html:929"
@@ -25983,7 +26007,7 @@
 "versions-studio.js:664"
 ],
 "Show more results": [
-"graticula-scene-tools.js:816"
+"graticula-scene-tools.js:818"
 ],
 "Show my location": [
 "experience.js:7541"
@@ -26078,7 +26102,7 @@
 "webmap-charts.js:155"
 ],
 "Show the ones left out": [
-"oriented-studio.js:330"
+"oriented-studio.js:339"
 ],
 "Show the records where": [
 "experience.js:2994"
@@ -26134,7 +26158,7 @@
 "experience-builder.js:5717"
 ],
 "Show why": [
-"oriented-studio.js:400"
+"oriented-studio.js:409"
 ],
 "Show your location first.": [
 "experience.js:7544",
@@ -26578,26 +26602,26 @@
 "arcade.js:1708"
 ],
 "Slide": [
-"scene.js:1959"
+"scene.js:1974"
 ],
 "Slide {0}": [
 "experience.js:1409",
-"scene.js:1841",
-"scene.js:1864"
+"scene.js:1856",
+"scene.js:1879"
 ],
 "Slide {0} of {1}": [
-"scene.js:2040"
+"scene.js:2055"
 ],
 "Slide {0} of {1}: {2}.": [
-"scene.js:2042"
+"scene.js:2057"
 ],
 "Slider": [
 "dashboard-designer.js:1342",
 "form-designer.js:72"
 ],
 "Slides": [
-"scene.html:491",
-"scene.html:601",
+"scene.html:494",
+"scene.html:604",
 "scene.js:124"
 ],
 "Slides over": [
@@ -26610,23 +26634,23 @@
 "experience-builder.js:5019"
 ],
 "Slope": [
-"oriented-viewer.js:810",
+"oriented-viewer.js:812",
 "raster-save.js:11",
 "raster-save.js:88"
 ],
 "Slope (degrees)": [
 "console.js:42676",
 "raster-save.js:11",
-"scene.js:2484"
+"scene.js:2499"
 ],
 "Slope (percent rise)": [
-"scene.js:2485"
+"scene.js:2500"
 ],
 "Slope, 0° to 45° and steeper": [
 "webmap.js:6397"
 ],
 "Slope, aspect or hillshade of a surface, worked out by the server and draped on the scene as a layer.": [
-"scene.js:2503"
+"scene.js:2518"
 ],
 "Slovak": [
 "console.js:42198"
@@ -26706,7 +26730,7 @@
 "experience-builder.js:3090"
 ],
 "Some directions are from magnetic north and are kept as they are.": [
-"oriented-studio.js:329"
+"oriented-studio.js:338"
 ],
 "Some group changes did not apply — {0}": [
 "console.js:10269"
@@ -26829,8 +26853,8 @@
 "collab-studio.js:1058"
 ],
 "South": [
-"oriented-viewer.js:894",
-"oriented-viewer.js:897"
+"oriented-viewer.js:896",
+"oriented-viewer.js:899"
 ],
 "South (ymin)": [
 "console.js:6664"
@@ -27215,7 +27239,7 @@
 "index.html:1671"
 ],
 "Start a local scene in EPSG:{0}": [
-"scene.js:1229"
+"scene.js:1234"
 ],
 "Start a new form": [
 "forms/fill.html:125",
@@ -27225,7 +27249,7 @@
 "form-designer.js:1678"
 ],
 "Start again": [
-"oriented-viewer.js:961"
+"oriented-viewer.js:963"
 ],
 "Start at {0}": [
 "experience-core.js:3074"
@@ -27246,7 +27270,7 @@
 "console.js:11878"
 ],
 "Start here:": [
-"scene.html:512"
+"scene.html:515"
 ],
 "Start it in Server › Services": [
 "console.js:8175"
@@ -27531,7 +27555,7 @@
 "console.js:41721"
 ],
 "Stopped. {0} has the pictures sent until then.": [
-"oriented-studio.js:398"
+"oriented-studio.js:407"
 ],
 "Stopped: nobody sees it until it is started.": [
 "console.js:28680"
@@ -27627,6 +27651,9 @@
 "network-studio.js:199",
 "network-studio.js:467",
 "webmap.js:4674"
+],
+"Strength of the glow": [
+"graticula-scene-tools.js:532"
 ],
 "Stretch": [
 "console.js:42753"
@@ -27934,7 +27961,7 @@
 "forms/fill.js:471"
 ],
 "Surface": [
-"scene.js:2503"
+"scene.js:2518"
 ],
 "Surface location": [
 "oriented-viewer.js:291"
@@ -28369,8 +28396,8 @@
 ],
 "Terrain": [
 "console.js:42702",
-"scene.js:2087",
-"scene.js:2502"
+"scene.js:2102",
+"scene.js:2517"
 ],
 "Terrestrial360Video": [
 "oriented-studio.js:119"
@@ -28517,11 +28544,11 @@
 "forms/fill.js:6789"
 ],
 "That is not a feature of this layer. Click one, or press Escape.": [
-"graticula-scene-tools.js:1087"
+"graticula-scene-tools.js:1092"
 ],
 "That is not a point this can read: try 39.93, 32.86.": [
 "graticula-scene-tools.js:160",
-"graticula-scene-tools.js:837"
+"graticula-scene-tools.js:841"
 ],
 "That is not the address of a feature layer on this server. It ends in FeatureServer and the layer's number.": [
 "form-designer.js:1478"
@@ -28568,13 +28595,13 @@
 "console.js:2867"
 ],
 "That service is not an elevation surface: {0}.": [
-"scene.js:1715"
+"scene.js:1730"
 ],
 "That session can read and not write": [
 "console.js:35339"
 ],
 "That surface could not be read: {0}": [
-"scene.js:2955"
+"scene.js:2977"
 ],
 "That target is hidden.": [
 "graticula-scene-tools.js:383"
@@ -28740,6 +28767,9 @@
 "The assistant members use in Studio and Map Viewer, and the AI clients that connect over MCP.": [
 "index.html:1444"
 ],
+"The assistant stopped after many steps. Write “go on” to let it continue.": [
+"assistant-studio.js:412"
+],
 "The assistant suggested nothing these fields take. Try again.": [
 "assistant-help.js:395"
 ],
@@ -28786,10 +28816,10 @@
 "webmap-trace.js:214"
 ],
 "The basemap is {0}.": [
-"scene.js:1696"
+"scene.js:1711"
 ],
 "The basemap is {0}. Only the scene's owner can change it.": [
-"scene.js:1679"
+"scene.js:1694"
 ],
 "The bookmark": [
 "webmap.js:6732"
@@ -28807,10 +28837,10 @@
 "webmap.js:6644"
 ],
 "The browser cannot play this video.": [
-"oriented-viewer.js:415"
+"oriented-viewer.js:417"
 ],
 "The browser cannot show this picture.": [
-"oriented-viewer.js:415"
+"oriented-viewer.js:417"
 ],
 "The browser did not allow copying.": [
 "experience.js:1596",
@@ -28819,18 +28849,21 @@
 "The browser did not allow full screen here.": [
 "experience.js:15581"
 ],
+"The browser did not let this page copy.": [
+"graticula-scene-tools.js:835"
+],
 "The browser is already signed in as": [
 "console.js:35339"
 ],
 "The building could not be drawn.": [
-"graticula-scene-tools.js:934",
-"graticula-scene-tools.js:936"
+"graticula-scene-tools.js:939",
+"graticula-scene-tools.js:941"
 ],
 "The building explorer works on a 3D scene with a building layer. Over a web map, the widget says so.": [
 "experience-builder.js:3137"
 ],
 "The building is still loading.": [
-"graticula-scene-tools.js:933"
+"graticula-scene-tools.js:938"
 ],
 "The building layer could not be loaded, so there is nothing to explore.": [
 "experience.js:9959"
@@ -28852,10 +28885,10 @@
 "forms/fill.js:358"
 ],
 "The camera may go below the ground.": [
-"scene.js:1758"
+"scene.js:1773"
 ],
 "The camera stays above the ground.": [
-"scene.js:1758"
+"scene.js:1773"
 ],
 "The cameras of those pictures": [
 "webmap-oriented.js:352"
@@ -28952,6 +28985,9 @@
 "The collaboration with {0} is active again.": [
 "console.js:44722"
 ],
+"The collaboration with {0} is suspended. Resume it to let new members in again.": [
+"console.js:44721"
+],
 "The collaborations could not be read. Try again.": [
 "collab-studio.js:253"
 ],
@@ -29037,10 +29073,10 @@
 "console.js:11878"
 ],
 "The coordinates could not be copied.": [
-"oriented-viewer.js:1052"
+"oriented-viewer.js:1054"
 ],
 "The coordinates were copied.": [
-"oriented-viewer.js:1052"
+"oriented-viewer.js:1054"
 ],
 "The copy has no item.": [
 "collab-studio.js:138"
@@ -29139,14 +29175,14 @@
 "webmap-form.js:759"
 ],
 "The drawing is ready to save.": [
-"oriented-viewer.js:725"
+"oriented-viewer.js:727"
 ],
 "The element gives back *#rrggbb* and nothing else — it cannot express the fourth number a CIMRGBColor carries — so a form built only from colour boxes rebuilds every ramp fully opaque, which is what this one did until 2026-09-04. -->": [
 "console.js:11878"
 ],
 "The elevation layer": [
-"scene.js:2886",
-"scene.js:2887"
+"scene.js:2901",
+"scene.js:2902"
 ],
 "The elevation surface a profile is read from.": [
 "experience-builder.js:3182"
@@ -29251,13 +29287,13 @@
 "experience.js:10853"
 ],
 "The feature was added.": [
-"graticula-scene-tools.js:1141"
+"graticula-scene-tools.js:1146"
 ],
 "The feature was deleted.": [
-"graticula-scene-tools.js:1151"
+"graticula-scene-tools.js:1156"
 ],
 "The feature was saved.": [
-"graticula-scene-tools.js:1141"
+"graticula-scene-tools.js:1146"
 ],
 "The feature's files are listed here when it is edited.": [
 "form-attachments.js:139"
@@ -29372,7 +29408,7 @@
 "index.html:2183"
 ],
 "The first {0} are listed.": [
-"oriented-viewer.js:901"
+"oriented-viewer.js:903"
 ],
 "The first {0} are listed; search to narrow them.": [
 "forms/fill.js:5964"
@@ -29538,14 +29574,14 @@
 "experience.js:686"
 ],
 "The ground is flat.": [
-"scene.js:1707"
+"scene.js:1722"
 ],
 "The ground is {0}.": [
-"scene.js:1712",
-"scene.js:2953"
+"scene.js:1727",
+"scene.js:2975"
 ],
 "The ground is {0}{1}{2}. Only the scene's owner can change it.": [
-"scene.js:1771"
+"scene.js:1786"
 ],
 "The ground of the other pictures of the place": [
 "webmap-oriented.js:352"
@@ -29554,13 +29590,13 @@
 "webmap-oriented.js:352"
 ],
 "The group": [
-"scene.js:1049"
+"scene.js:1053"
 ],
 "The group and the settings are saved.": [
 "collab-studio.js:966"
 ],
 "The group is called {0}.": [
-"scene.js:1010"
+"scene.js:1014"
 ],
 "The group is unlinked.": [
 "collab-studio.js:807"
@@ -29769,7 +29805,7 @@
 "parcels-studio.js:380"
 ],
 "The last point was taken back.": [
-"oriented-viewer.js:682"
+"oriented-viewer.js:684"
 ],
 "The last run {0}{1}: {2}.{3}": [
 "console.js:20057"
@@ -29780,7 +29816,7 @@
 "The layer": [
 "experience.js:13891",
 "scene-tiles.js:16",
-"scene.js:1037"
+"scene.js:1041"
 ],
 "The layer '{0}' here has no GlobalIDs, so its rows cannot be matched.": [
 "collab-studio.js:139"
@@ -29813,8 +29849,11 @@
 "The layer document": [
 "console.js:5971"
 ],
+"The layer does not let {0} be edited, so it is shown read-only and is never calculated.": [
+"webmap-form.js:357"
+],
 "The layer does not say how accurate its cameras are, so how far a figure may be out is not known.": [
-"oriented-viewer.js:950"
+"oriented-viewer.js:952"
 ],
 "The layer has been edited since, so this scene layer is behind it.": [
 "console.js:36392"
@@ -29837,7 +29876,7 @@
 "webmap-charts.js:434"
 ],
 "The layer holds points: the map shows the middle of the shape, and this picture shows the shape.": [
-"oriented-viewer.js:963"
+"oriented-viewer.js:965"
 ],
 "The layer is drawn as published.": [
 "experience.js:9733"
@@ -29858,7 +29897,7 @@
 "console.js:33465"
 ],
 "The layer names no elevation, so the ground is taken to be level.": [
-"oriented-viewer.js:951"
+"oriented-viewer.js:953"
 ],
 "The layer no longer has a field called {0}. Choose another {1} field.": [
 "network-studio.js:105"
@@ -29892,7 +29931,7 @@
 "webmap-trace.js:334"
 ],
 "The layer {0} was made and is in your content; delete it there before trying again under this name.": [
-"oriented-studio.js:386"
+"oriented-studio.js:395"
 ],
 "The layer's address": [
 "tiles-studio.js:70"
@@ -29920,7 +29959,7 @@
 "webmap.js:1455"
 ],
 "The layer's title": [
-"scene.js:904"
+"scene.js:908"
 ],
 "The layers of a network are kept in one coordinate system. '{0}' is in {1}, others are in {2}.": [
 "utility-studio.js:459"
@@ -30000,7 +30039,7 @@
 "forms/fill.js:938"
 ],
 "The list could not be read: {0}": [
-"scene.js:1348"
+"scene.js:1363"
 ],
 "The list {0} is shared by {1} questions; a change here changes all of them.": [
 "form-designer.js:1324"
@@ -30025,7 +30064,7 @@
 "forms/fill.js:1667"
 ],
 "The locator did not answer.": [
-"graticula-scene-tools.js:815"
+"graticula-scene-tools.js:817"
 ],
 "The locator did not answer: {0}.": [
 "locator-studio.js:332"
@@ -30053,10 +30092,10 @@
 "index.html:3833"
 ],
 "The look of {0} was set.": [
-"scene.js:1134"
+"scene.js:1139"
 ],
 "The look of {0} was set. The scene’s glow effect was turned on; it is under Light & weather.": [
-"scene.js:1133"
+"scene.js:1138"
 ],
 "The losses get a badge, because they were a block below the fold.": [
 "console.js:11878"
@@ -30262,7 +30301,7 @@
 "forms/fill.js:5924"
 ],
 "The near distance must be less than the far distance.": [
-"oriented-studio.js:262"
+"oriented-studio.js:271"
 ],
 "The network analysis service ArcGIS clients signed in to this portal use for directions, service areas and the closest facility — what they read as the portal's route, serviceArea and closestFacility utility services. Clients see it only if they may read it. ArcGIS Enterprise has this under Organization › Settings › Utility services › Directions and Routing.": [
 "network-studio.js:520"
@@ -30628,7 +30667,7 @@
 "oriented-source.js:35"
 ],
 "The picture is shown as it was taken.": [
-"oriented-viewer.js:1050"
+"oriented-viewer.js:1052"
 ],
 "The picture is taken the first time the map is opened in the Map Viewer by somebody who can change it, and again whenever it is saved there.": [
 "console.js:6523"
@@ -30640,7 +30679,7 @@
 "console.js:15846"
 ],
 "The picture was refused.": [
-"oriented-studio.js:373"
+"oriented-studio.js:382"
 ],
 "The picture {0} is uploaded and used as the header picture.": [
 "form-designer.js:1929"
@@ -30660,11 +30699,11 @@
 "console.js:42788"
 ],
 "The place is held.": [
-"graticula-scene-tools.js:779",
-"graticula-scene-tools.js:817"
+"graticula-scene-tools.js:781",
+"graticula-scene-tools.js:819"
 ],
 "The place is held: {0}": [
-"graticula-scene-tools.js:817"
+"graticula-scene-tools.js:819"
 ],
 "The place may be too far from a street.": [
 "experience.js:6884"
@@ -30686,7 +30725,7 @@
 "scene.js:501"
 ],
 "The point is back where it was.": [
-"oriented-viewer.js:674"
+"oriented-viewer.js:676"
 ],
 "The polygons of this type without a record": [
 "parcels-studio.js:560"
@@ -30710,7 +30749,7 @@
 "experience.js:2856"
 ],
 "The pop-up of {0} was set.": [
-"scene.js:933"
+"scene.js:937"
 ],
 "The pop-up's elements, shown in this order.": [
 "webmap-popup-designer.js:427"
@@ -31048,50 +31087,56 @@
 "experience-builder.js:3277"
 ],
 "The scene cannot be drawn: {0}.": [
-"scene.js:2807"
+"scene.js:2822"
 ],
 "The scene could not be drawn: {0}": [
 "experience.js:2251"
 ],
 "The scene could not be read: {0}": [
-"scene.js:2852"
+"scene.js:2867"
+],
+"The scene is back where it was.": [
+"scene-oriented.js:153"
 ],
 "The scene is clipped to an area.": [
-"scene.js:1789"
+"scene.js:1804"
 ],
 "The scene is clipped to the current view.": [
-"scene.js:1805"
+"scene.js:1820"
 ],
 "The scene is not clipped.": [
-"scene.js:1789"
+"scene.js:1804"
 ],
 "The scene is seen from the camera, with its picture over it.": [
 "scene-oriented.js:181"
 ],
 "The scene layer": [
-"scene.js:2179",
-"scene.js:2205"
+"scene.js:2194",
+"scene.js:2220"
 ],
 "The scene shows as everyone who opens it is allowed to see it: share it with everyone for a public site.": [
-"scene.html:660"
+"scene.html:663"
 ],
 "The scene shows everything again.": [
-"scene.js:1813"
+"scene.js:1828"
 ],
 "The scene {0} as an app.": [
-"scene.js:2683"
+"scene.js:2698"
 ],
 "The scene's picture was not taken": [
-"scene.js:2787"
+"scene.js:2802"
 ],
 "The scene. Drag to move, right-drag to turn, scroll to zoom.": [
-"scene.html:671"
+"scene.html:674"
 ],
 "The scenes could not be read.": [
 "scene-welcome.js:65"
 ],
 "The scenes you open and save are listed here.": [
 "scene-welcome.js:76"
+],
+"The scene’s glow effect was turned on with it; it is under Light & weather.": [
+"scene.js:680"
 ],
 "The schedule is paused.": [
 "collab-studio.js:824"
@@ -31187,7 +31232,7 @@
 "The server could not be reached.": [
 "forms/fill.js:128",
 "forms/fill.js:287",
-"versions-studio.js:186"
+"oriented-viewer.js:369"
 ],
 "The server could not be reached. Check the connection and try again.": [
 "experience.js:5344"
@@ -31195,7 +31240,7 @@
 "The server could not be reached. Try again.": [
 "collab-studio.js:168",
 "oriented-source.js:35",
-"parcels-studio.js:139"
+"oriented-viewer.js:369"
 ],
 "The server could not be reached. Your answers are saved on this device and will be sent when the connection returns.": [
 "forms/fill.js:288",
@@ -31431,18 +31476,18 @@
 "graticula-scene-tools.js:500"
 ],
 "The slide": [
-"scene.js:1954",
 "scene.js:1969",
-"scene.js:1992"
+"scene.js:1984",
+"scene.js:2007"
 ],
 "The slide could not be captured: {0}": [
-"scene.js:1872"
+"scene.js:1887"
 ],
 "The slides stopped.": [
-"scene.js:2048"
+"scene.js:2063"
 ],
 "The slides were played.": [
-"scene.js:2017"
+"scene.js:2032"
 ],
 "The solid variant, and the comment on that class already said so.": [
 "console.js:11878"
@@ -31721,10 +31766,10 @@
 "webmap-charts.js:426"
 ],
 "The two pictures do not meet at every point. Move the points in the second picture.": [
-"oriented-viewer.js:792"
+"oriented-viewer.js:794"
 ],
 "The two pictures miss each other by": [
-"oriented-viewer.js:829"
+"oriented-viewer.js:831"
 ],
 "The two roles grant the same privileges.": [
 "console.js:16854"
@@ -31937,7 +31982,7 @@
 "stream.js:69"
 ],
 "The {0} could not be set: {1}": [
-"scene.js:1139"
+"scene.js:1144"
 ],
 "The {0} element names {expression/{1}}, which is not an expression of this pop-up.": [
 "webmap.js:1742"
@@ -32082,7 +32127,7 @@
 "console.js:24994"
 ],
 "There is no ground at that place in the picture.": [
-"oriented-viewer.js:643"
+"oriented-viewer.js:645"
 ],
 "There is no group you can join yourself. Its owner allows it in the group's Settings, with": [
 "console.js:570"
@@ -32351,7 +32396,7 @@
 "experience.js:2250"
 ],
 "This browser cannot draw a 3D scene: {0}. The scene itself is unharmed.": [
-"scene.js:2905"
+"scene.js:2927"
 ],
 "This browser cannot draw round pictures.": [
 "oriented-viewer.js:106"
@@ -32385,12 +32430,37 @@
 "forms/fill.js:310",
 "forms/fill.js:5404"
 ],
+"This browser did not let the page copy. Download them, or write them down.": [
+"console.js:34825"
+],
+"This browser did not let the page copy. Type the key from the screen; spaces do not matter.": [
+"console.js:34813"
+],
 "This browser would not copy them; they are selected for you to copy.": [
 "forms/fill.js:480",
 "forms/fill.js:6461"
 ],
+"This browser would not let the page copy it. The {0} is selected: copy it with the keyboard.": [
+"console.js:2055",
+"console.js:44170"
+],
+"This browser would not let the page write to the clipboard. Open the form and copy its address.": [
+"app-galleries.js:489"
+],
+"This browser would not let the page write to the clipboard. The address is beside the button.": [
+"console.js:33044"
+],
+"This browser would not let the page write to the clipboard. The address is selected — copy it with the keyboard.": [
+"console.js:33681"
+],
+"This browser would not let the page write to the clipboard. The code is selected — copy it with the keyboard.": [
+"console.js:39684"
+],
+"This browser would not let the page write to the clipboard. The link is selected — copy it with the keyboard.": [
+"console.js:33053"
+],
 "This building has no disciplines to choose from.": [
-"graticula-scene-tools.js:945"
+"graticula-scene-tools.js:950"
 ],
 "This cannot be changed. To change it, make another group and move the shares.": [
 "console.js:1159"
@@ -32658,10 +32728,10 @@
 "console.js:11878"
 ],
 "This is the first picture.": [
-"oriented-viewer.js:534"
+"oriented-viewer.js:536"
 ],
 "This is the last picture.": [
-"oriented-viewer.js:534"
+"oriented-viewer.js:536"
 ],
 "This is the only time it is shown.": [
 "index.html:4462"
@@ -32706,8 +32776,8 @@
 "webmap-charts.js:418"
 ],
 "This layer": [
-"scene.js:1229",
-"scene.js:1231",
+"scene.js:1234",
+"scene.js:1236",
 "scene.js:333"
 ],
 "This layer also holds tasks for {0}. Its task types and assignees are the same there, and a change here changes them too.": [
@@ -32757,7 +32827,7 @@
 "analysis.js:252"
 ],
 "This layer has no fields to show.": [
-"scene.js:909",
+"scene.js:913",
 "webmap-popup-designer.js:264"
 ],
 "This layer has no fields you can change here.": [
@@ -33033,7 +33103,7 @@
 "experience-builder.js:1854"
 ],
 "This place is held. Click another to hold that one instead.": [
-"graticula-scene-tools.js:777"
+"graticula-scene-tools.js:779"
 ],
 "This pop-up is made of {0} element{1}, written in ArcGIS Map Viewer, shown in this order:": [
 "webmap-popup-panel.js:60"
@@ -33063,16 +33133,16 @@
 "console.js:3318"
 ],
 "This scene does not exist, or it is not shared with you.": [
-"scene.js:2852"
+"scene.js:2867"
 ],
 "This scene has no basemap. Only its owner can change it.": [
-"scene.js:1678"
+"scene.js:1693"
 ],
 "This scene has no building layer.": [
 "experience.js:9946"
 ],
 "This scene has no building scene layer. Add one to explore its levels, phases and disciplines.": [
-"graticula-scene-tools.js:927"
+"graticula-scene-tools.js:932"
 ],
 "This scene has no layers to list.": [
 "graticula-scene-widgets.js:298"
@@ -33083,10 +33153,10 @@
 ],
 "This scene has no slides.": [
 "experience.js:1408",
-"scene.js:1833"
+"scene.js:1848"
 ],
 "This scene's own basemap": [
-"scene.js:1681"
+"scene.js:1696"
 ],
 "This screen group has no screen yet.": [
 "experience.js:380"
@@ -33367,7 +33437,7 @@
 "versions-studio.js:758"
 ],
 "This view cannot be searched as one area, so every layer is listed.": [
-"scene.js:1335"
+"scene.js:1350"
 ],
 "This view is empty. Drag a widget here from Insert, or choose one there.": [
 "experience-builder.js:968"
@@ -33618,7 +33688,7 @@
 "scene.js:409"
 ],
 "Title of slide {0}": [
-"scene.js:1838"
+"scene.js:1853"
 ],
 "Title orientation": [
 "dashboard-designer.js:1439"
@@ -33999,7 +34069,7 @@
 "console.js:21536"
 ],
 "Turn off the oriented imagery of {0}? Its features and pictures stay; what is set here about the cameras is lost.": [
-"oriented-studio.js:277"
+"oriented-studio.js:286"
 ],
 "Turn off two-step sign-in": [
 "console.js:17358"
@@ -34109,7 +34179,7 @@
 "console.js:11878"
 ],
 "Two slides in the presentation are needed to play it": [
-"scene.js:1831"
+"scene.js:1846"
 ],
 "Two-step sign-in": [
 "console.js:17325",
@@ -34150,7 +34220,7 @@
 "graticula-scene-tools.js:130"
 ],
 "Type a service address first.": [
-"scene.js:1304"
+"scene.js:1319"
 ],
 "Type a value, or choose Any.": [
 "contingent-studio.js:350"
@@ -34206,7 +34276,7 @@
 "Type what to look for.": [
 "dashboard.js:3537",
 "experience.js:8126",
-"graticula-scene-tools.js:865"
+"graticula-scene-tools.js:870"
 ],
 "Type what you are looking for: a title, a tag, an owner, or an item id.": [
 "console.js:43431"
@@ -34359,14 +34429,14 @@
 ],
 "Units for areas": [
 "experience-builder.js:3226",
-"oriented-viewer.js:947"
+"oriented-viewer.js:949"
 ],
 "Units for coordinates": [
 "experience-builder.js:3226"
 ],
 "Units for lengths": [
 "experience-builder.js:3226",
-"oriented-viewer.js:947"
+"oriented-viewer.js:949"
 ],
 "Units of a building do. Each parcel then says which floor it is on.": [
 "parcels-studio.js:478"
@@ -34464,7 +34534,7 @@
 "webmap.js:4243"
 ],
 "Untitled layer": [
-"scene.js:1467",
+"scene.js:1482",
 "scene.js:253",
 "scene.js:325"
 ],
@@ -34474,7 +34544,7 @@
 "console.js:6111"
 ],
 "Untitled slide": [
-"scene.js:2038"
+"scene.js:2053"
 ],
 "Up": [
 "dashboard-designer.js:1439",
@@ -34521,7 +34591,7 @@
 "console.js:33465"
 ],
 "Update slide {0} to the current view": [
-"scene.js:1843"
+"scene.js:1858"
 ],
 "Updated": [
 "console.js:36458",
@@ -34778,7 +34848,7 @@
 "console.js:28103"
 ],
 "Used for the photographs that do not say their height; a drone's do.": [
-"oriented-studio.js:292"
+"oriented-studio.js:301"
 ],
 "Used in directions.": [
 "network-studio.js:250"
@@ -35002,20 +35072,20 @@
 "console.js:11878"
 ],
 "Vector Tile Service": [
-"scene.js:1309",
-"scene.js:1396",
+"scene.js:1324",
+"scene.js:1411",
 "webmap.js:2362"
 ],
 "Vector tile layer": [
 "console.js:10312",
-"scene.js:1396",
+"scene.js:1411",
 "webmap.js:2370"
 ],
 "Vector tile layer (by URL)": [
 "console.js:36030"
 ],
 "Vector tile layers": [
-"scene.html:523"
+"scene.html:526"
 ],
 "Vector tiles": [
 "console.js:12697",
@@ -35160,7 +35230,7 @@
 "dashboard-designer.js:460"
 ],
 "ViewingMode-{0}": [
-"scene.js:2749"
+"scene.js:2764"
 ],
 "Viewpoint": [
 "experience.js:1607"
@@ -35174,7 +35244,7 @@
 "experience.js:1054"
 ],
 "Viewshed": [
-"scene.js:2083"
+"scene.js:2098"
 ],
 "Viridis": [
 "console.js:42702"
@@ -35204,7 +35274,7 @@
 ],
 "Volume": [
 "oriented-viewer.js:332",
-"scene.js:2081"
+"scene.js:2096"
 ],
 "Voxels": [
 "scene.js:97"
@@ -35352,7 +35422,7 @@
 ],
 "Web Mapping Application": [
 "console.js:35994",
-"scene.js:2680"
+"scene.js:2695"
 ],
 "Web Mercator": [
 "experience-core.js:1120"
@@ -35369,7 +35439,7 @@
 "experience-builder.js:4594"
 ],
 "Web app": [
-"scene.html:649"
+"scene.html:652"
 ],
 "Web map": [
 "app-launcher.js:216",
@@ -35395,7 +35465,7 @@
 ],
 "WebGL is not available": [
 "graticula-scene.js:1753",
-"scene.js:2905"
+"scene.js:2927"
 ],
 "WebMap": [
 "experience.js:7405"
@@ -35455,8 +35525,8 @@
 "scene-welcome.js:46"
 ],
 "West": [
-"oriented-viewer.js:894",
-"oriented-viewer.js:897"
+"oriented-viewer.js:896",
+"oriented-viewer.js:899"
 ],
 "West (xmin)": [
 "console.js:6664"
@@ -35775,7 +35845,7 @@
 "webmap-trace.js:186"
 ],
 "What to measure": [
-"oriented-viewer.js:946"
+"oriented-viewer.js:948"
 ],
 "What to mend before Apply": [
 "webmap-popup-designer.js:463"
@@ -35847,7 +35917,7 @@
 "experience-builder.js:3344"
 ],
 "When going to a picture nearby": [
-"oriented-viewer.js:905"
+"oriented-viewer.js:907"
 ],
 "When image {0} was taken": [
 "console.js:41799"
@@ -36683,7 +36753,7 @@
 "parcels-studio.js:734"
 ],
 "You can look around this scene, play its slides and use its tools; only its owner can change it.": [
-"scene.js:2864"
+"scene.js:2879"
 ],
 "You can post after you reconcile.": [
 "versions-studio.js:573"
@@ -37117,7 +37187,7 @@
 ],
 "Z factor": [
 "raster-save.js:18",
-"scene.js:2503"
+"scene.js:2518"
 ],
 "Z-values (absolute height)": [
 "console.js:40697"
@@ -37159,7 +37229,7 @@
 "experience.js:8792"
 ],
 "Zoom to all": [
-"scene.html:504",
+"scene.html:507",
 "webmap.html:817"
 ],
 "Zoom to an image": [
@@ -37192,7 +37262,7 @@
 "experience.js:8930"
 ],
 "Zoom with the mouse wheel": [
-"scene.html:579"
+"scene.html:582"
 ],
 "Zoomed in to": [
 "webmap.js:4734"
@@ -37209,7 +37279,7 @@
 "experience.js:2733"
 ],
 "Zooming with the mouse wheel": [
-"scene.js:1745"
+"scene.js:1760"
 ],
 "Zooms to it": [
 "experience-builder.js:3444"
@@ -37408,7 +37478,7 @@
 "dashboard-designer.js:2266"
 ],
 "add a layer from the list, or give the scene a title under Scene.": [
-"scene.html:512"
+"scene.html:515"
 ],
 "add one in the Map Viewer": [
 "console.js:6995"
@@ -37462,7 +37532,7 @@
 "console.js:24621"
 ],
 "an area needs three corners": [
-"graticula-scene-tools.js:1194"
+"graticula-scene-tools.js:1199"
 ],
 "an earlier build of {0}": [
 "console.js:46346"
@@ -37474,7 +37544,7 @@
 "webmap-form.js:467"
 ],
 "an elevation surface": [
-"scene.js:1771"
+"scene.js:1786"
 ],
 "an image uploaded or an export written on one is missing on the others. Set": [
 "console.js:46267"
@@ -37603,7 +37673,7 @@
 "console.js:40210"
 ],
 "as a cover": [
-"scene.js:1992"
+"scene.js:2007"
 ],
 "as a manager": [
 "console.js:32264"
@@ -37624,7 +37694,7 @@
 "console.js:39943"
 ],
 "as the scene only": [
-"scene.js:1992"
+"scene.js:2007"
 ],
 "asking…": [
 "console.js:23439"
@@ -37739,7 +37809,7 @@
 "console.js:2758"
 ],
 "brightness({0}%) contrast({1}%){2}": [
-"oriented-viewer.js:991"
+"oriented-viewer.js:993"
 ],
 "built in": [
 "console.js:3144"
@@ -38023,7 +38093,7 @@
 "console.js:6556"
 ],
 "e.g. street_trees": [
-"scene.html:547"
+"scene.html:550"
 ],
 "e.g. transport, Ankara, 2026": [
 "console.js:10616"
@@ -38161,7 +38231,7 @@
 "console.js:39806"
 ],
 "field, added to the scene with Edit open. Letters, digits and _ in the name.": [
-"scene.html:555"
+"scene.html:558"
 ],
 "field:": [
 "forms/fill.js:6651",
@@ -38324,7 +38394,7 @@
 ],
 "group:{0} AND type:\"Web Map\"": [
 "dashboard.js:3509",
-"scene.js:1630",
+"scene.js:1645",
 "webmap.js:563"
 ],
 "guide {0} added; give it a value": [
@@ -38740,10 +38810,10 @@
 "arcade.js:3425"
 ],
 "it could not be read": [
-"scene.js:2887"
+"scene.js:2902"
 ],
 "it could not be read as one": [
-"scene.js:1715"
+"scene.js:1730"
 ],
 "it evaluates a SQL where clause, which Studio's form engine does not parse": [
 "arcade.js:3435"
@@ -38903,10 +38973,10 @@
 "console.js:37610"
 ],
 "layers of yours": [
-"scene.js:1380"
+"scene.js:1395"
 ],
 "left out of": [
-"scene.js:2001"
+"scene.js:2016"
 ],
 "letters, digits,": [
 "index.html:2963"
@@ -39027,7 +39097,7 @@
 "forms/fill.js:6712"
 ],
 "model:": [
-"scene.js:843"
+"scene.js:847"
 ],
 "more are kept on this device: they are no longer on the server, or their changes are waiting.": [
 "forms/fill.js:5929"
@@ -39820,12 +39890,12 @@
 "console.js:44817"
 ],
 "said bad": [
-"scene.js:1254",
-"scene.js:1278",
-"scene.js:1538"
+"scene.js:1259",
+"scene.js:1283",
+"scene.js:1553"
 ],
 "said warn": [
-"scene.js:1266"
+"scene.js:1271"
 ],
 "sample request": [
 "stream.js:390"
@@ -39841,11 +39911,11 @@
 ],
 "sc-tool sc-analysis": [
 "graticula-scene-tools.js:230",
-"scene.js:2500",
-"scene.js:2565"
+"scene.js:2515",
+"scene.js:2580"
 ],
 "sc-tool sc-rebuild": [
-"scene.js:2172"
+"scene.js:2187"
 ],
 "scheduled backup": [
 "console.js:46142"
@@ -40198,7 +40268,7 @@
 "popup-elements-author.js:171"
 ],
 "the chosen surface": [
-"scene.js:1712"
+"scene.js:1727"
 ],
 "the columns {0}": [
 "form-designer.js:656"
@@ -40319,8 +40389,8 @@
 ],
 "the layer": [
 "console.js:6982",
-"graticula-scene-tools.js:856",
-"scene.js:1133"
+"graticula-scene-tools.js:861",
+"scene.js:1138"
 ],
 "the layer '{0}'": [
 "webmap-form.js:1297"
@@ -40453,21 +40523,21 @@
 "console.js:24864"
 ],
 "the scene alone": [
-"scene.js:2685"
+"scene.js:2700"
 ],
 "the scene layer": [
-"scene.js:2188"
+"scene.js:2203"
 ],
 "the scene service has no layer": [
 "graticula-scene.js:723"
 ],
 "the scene's layers": [
-"graticula-scene-tools.js:856"
+"graticula-scene-tools.js:861"
 ],
 "the server answered {0}": [
 "console.js:41723",
-"scene.js:1551",
-"scene.js:2192"
+"scene.js:1566",
+"scene.js:2207"
 ],
 "the server answered {0}.": [
 "console.js:40121"
@@ -40520,7 +40590,7 @@
 "view.js:542"
 ],
 "the service could not be read": [
-"scene.js:1279"
+"scene.js:1284"
 ],
 "the service the listener knows — FREEPDB1, ORCLPDB1": [
 "console.js:26784"
@@ -40539,7 +40609,7 @@
 "console.js:9331"
 ],
 "the surface": [
-"scene.js:2953"
+"scene.js:2975"
 ],
 "the symbology": [
 "console.js:11078",
@@ -40703,10 +40773,10 @@
 "webmap-table-form.js:82"
 ],
 "this scene layer": [
-"scene.js:1219"
+"scene.js:1224"
 ],
 "this scene's own": [
-"scene.js:1675"
+"scene.js:1690"
 ],
 "this server": [
 "console.js:35609"
@@ -40730,8 +40800,8 @@
 "console.js:45182"
 ],
 "this tool is not in this version of the scene viewer": [
-"scene.js:2410",
-"scene.js:2559"
+"scene.js:2425",
+"scene.js:2574"
 ],
 "this widget": [
 "experience.js:2448"
@@ -40821,8 +40891,8 @@
 "dashboard-designer.js:139"
 ],
 "type:\"Image Service\"": [
-"scene.js:1594",
-"scene.js:2495"
+"scene.js:1609",
+"scene.js:2510"
 ],
 "type:\"Web Map\"": [
 "dashboard-designer.js:140"
@@ -40972,7 +41042,7 @@
 "console.js:22615"
 ],
 "with a caption": [
-"scene.js:1992"
+"scene.js:2007"
 ],
 "with a question for each of the layer's fields": [
 "assistant-studio.js:257"
@@ -41005,7 +41075,7 @@
 "assistant-studio.js:263"
 ],
 "with “{0}” in the title": [
-"scene.js:1380"
+"scene.js:1395"
 ],
 "without a rule": [
 "index.html:2010"
@@ -41504,7 +41574,7 @@
 "webmap.js:4437"
 ],
 "{0} could not be opened: {1}": [
-"scene.js:2462"
+"scene.js:2477"
 ],
 "{0} could not be projected by the server.": [
 "experience.js:9144"
@@ -41570,11 +41640,14 @@
 "{0} does not hold numbers, so every feature counts as nought and the whole layer draws in the first colour. Choose a number, or take this off with — none —.": [
 "console.js:14491"
 ],
+"{0} does not let you search for its members; a group manager adds one by their name.": [
+"console.js:44644"
+],
 "{0} does not say where it is.": [
-"scene.js:1084"
+"scene.js:1088"
 ],
 "{0} does not show this edit until it is rebuilt from its features.": [
-"scene.js:2179"
+"scene.js:2194"
 ],
 "{0} down": [
 "graticula-scene-tools.js:298"
@@ -41586,7 +41659,7 @@
 "form-designer.js:2362"
 ],
 "{0} east of the place": [
-"oriented-viewer.js:881"
+"oriented-viewer.js:883"
 ],
 "{0} empty": [
 "webmap-form.js:1589"
@@ -41705,7 +41778,7 @@
 ],
 "{0} found.": [
 "dashboard.js:3550",
-"graticula-scene-tools.js:879"
+"graticula-scene-tools.js:884"
 ],
 "{0} found{1}": [
 "console.js:43426"
@@ -41715,7 +41788,7 @@
 ],
 "{0} ft": [
 "experience.js:5850",
-"graticula-scene-tools.js:750"
+"graticula-scene-tools.js:752"
 ],
 "{0} ft²": [
 "experience.js:5850"
@@ -41821,10 +41894,10 @@
 "popup-elements-author.js:204"
 ],
 "{0} has no values to class": [
-"scene.js:820"
+"scene.js:824"
 ],
 "{0} has no values to colour by": [
-"scene.js:811"
+"scene.js:815"
 ],
 "{0} has no {1} to set here.": [
 "scene.js:333"
@@ -41947,7 +42020,7 @@
 "assistant-settings.js:862"
 ],
 "{0} is back.": [
-"scene.js:1095"
+"scene.js:1099"
 ],
 "{0} is chosen when the dashboard opens.": [
 "dashboard-designer.js:1233"
@@ -41958,7 +42031,7 @@
 "forms/fill.js:3203"
 ],
 "{0} is closed.": [
-"scene.js:2373"
+"scene.js:2388"
 ],
 "{0} is collapsed to its title.": [
 "experience.js:14718"
@@ -42023,16 +42096,16 @@
 "experience.js:7229"
 ],
 "{0} is in EPSG:{1}, and a 3D layer is drawn in a local scene in its own system.": [
-"scene.js:1229"
+"scene.js:1234"
 ],
 "{0} is in EPSG:{1}, and a 3D layer is drawn only in a local scene in its own system. Make a new local scene for it": [
-"scene.js:1235"
+"scene.js:1240"
 ],
 "{0} is in a coordinate system this page cannot read.": [
 "experience.js:9135"
 ],
 "{0} is in a geographic system (WGS 84), which I3S shows in a global scene only. Make a global scene for it": [
-"scene.js:1219"
+"scene.js:1224"
 ],
 "{0} is in no category now.": [
 "console.js:17022"
@@ -42051,7 +42124,7 @@
 "console.js:46025"
 ],
 "{0} is in {1}.": [
-"scene.js:1037"
+"scene.js:1041"
 ],
 "{0} is inactive: nothing is sent until it is activated again. Events in between are not kept for it.": [
 "console.js:45292"
@@ -42118,10 +42191,10 @@
 "popup-elements.js:450"
 ],
 "{0} is not drawn as the ground: only an image service published as an elevation surface can be one.": [
-"scene.js:2886"
+"scene.js:2901"
 ],
 "{0} is not drawn as the ground: {1}.": [
-"scene.js:2887"
+"scene.js:2902"
 ],
 "{0} is not drawn in Studio yet. Its settings are kept as they came.": [
 "experience-builder.js:3375"
@@ -42190,7 +42263,7 @@
 "utility-studio.js:1319"
 ],
 "{0} is out of {1}.": [
-"scene.js:1042"
+"scene.js:1046"
 ],
 "{0} is packaged again.{1}": [
 "console.js:6759"
@@ -42238,7 +42311,7 @@
 "webmap.js:3352"
 ],
 "{0} is ready.": [
-"oriented-studio.js:398"
+"oriented-studio.js:407"
 ],
 "{0} is ready. If it did not download, use its link under Reports made.": [
 "experience.js:14244"
@@ -42279,6 +42352,9 @@
 "{0} is saved.": [
 "console.js:44093"
 ],
+"{0} is saved. Press Check to see that this server can reach it, then Groups to let its groups decide roles here.": [
+"console.js:3072"
+],
 "{0} is saved. Press Check to see whether this server is set up for it.": [
 "console.js:3071"
 ],
@@ -42304,14 +42380,14 @@
 "webmap.js:2078"
 ],
 "{0} is shown {1} when played.": [
-"scene.js:1992"
+"scene.js:2007"
 ],
 "{0} is shown, but its extent is unknown so the map did not move. Run ANALYZE on the source table and reload.": [
 "console.js:5167"
 ],
 "{0} is shown.": [
 "experience.js:7229",
-"oriented-viewer.js:441"
+"oriented-viewer.js:443"
 ],
 "{0} is still running; it will appear in Content when it is done.": [
 "analysis.js:543"
@@ -42321,6 +42397,9 @@
 ],
 "{0} is styled in this map. Save the map to keep it.": [
 "webmap.js:1932"
+],
+"{0} is suspended. Resume it to let its people back in.": [
+"console.js:44203"
 ],
 "{0} is taken": [
 "console.js:44017"
@@ -42356,7 +42435,7 @@
 "console.js:13555"
 ],
 "{0} is {1} the presentation.": [
-"scene.js:2001"
+"scene.js:2016"
 ],
 "{0} is {1} × {2} pixels, and a marker's picture may be at most {3} on each side. Scale it down first.": [
 "console.js:13581"
@@ -42374,7 +42453,7 @@
 "console.js:6146"
 ],
 "{0} is {1}.": [
-"scene.js:1749"
+"scene.js:1764"
 ],
 "{0} is {1}{2}.": [
 "console.js:10267"
@@ -42430,7 +42509,6 @@
 "console.js:8982"
 ],
 "{0} layers": [
-"scene.js:1299",
 "webmap.js:4220"
 ],
 "{0} layers are not drawn at this scale. {1}": [
@@ -42444,6 +42522,12 @@
 ],
 "{0} layers —": [
 "console.js:23895"
+],
+"{0} layers, not saved yet.": [
+"scene.js:1314"
+],
+"{0} layers.": [
+"scene.js:1313"
 ],
 "{0} layer{1}": [
 "console.js:10409",
@@ -42599,7 +42683,7 @@
 "popup-elements-author.js:236"
 ],
 "{0} needs a local scene in EPSG:{1}.": [
-"scene.js:1231"
+"scene.js:1236"
 ],
 "{0} needs a relationship, and this layer has none.": [
 "popup-elements-author.js:237"
@@ -42617,7 +42701,7 @@
 "console.js:45983"
 ],
 "{0} north of the place": [
-"oriented-viewer.js:881"
+"oriented-viewer.js:883"
 ],
 "{0} not calculated, and {1} shown as a dash:": [
 "dashboard.js:3046",
@@ -42627,7 +42711,7 @@
 "console.js:7607"
 ],
 "{0} now keeps the current view.": [
-"scene.js:1954"
+"scene.js:1969"
 ],
 "{0} now reaches this group's members.": [
 "console.js:32471"
@@ -42651,7 +42735,7 @@
 "console.js:28775"
 ],
 "{0} of them do not say which way the camera looked: their pictures open, but nothing can be marked or measured in them.": [
-"oriented-studio.js:328"
+"oriented-studio.js:337"
 ],
 "{0} of this gallery's basemaps are not on this portal, so they are not listed.": [
 "dashboard.js:3407"
@@ -42785,13 +42869,13 @@
 "console.js:41571"
 ],
 "{0} photographs have no location and are left out.": [
-"oriented-studio.js:330"
+"oriented-studio.js:339"
 ],
 "{0} photographs say where they were taken.": [
-"oriented-studio.js:327"
+"oriented-studio.js:336"
 ],
 "{0} pictures": [
-"oriented-studio.js:399",
+"oriented-studio.js:408",
 "webmap-oriented.js:346",
 "webmap-oriented.js:381"
 ],
@@ -42800,10 +42884,10 @@
 "webmap-oriented.js:151"
 ],
 "{0} pictures show this place. The best one is first.": [
-"oriented-viewer.js:896"
+"oriented-viewer.js:898"
 ],
 "{0} pictures were refused, and their points were removed.": [
-"oriented-studio.js:400"
+"oriented-studio.js:409"
 ],
 "{0} pixel value{1}": [
 "webmap.js:2949"
@@ -42835,7 +42919,7 @@
 "locator-studio.js:435"
 ],
 "{0} points are left to move.": [
-"oriented-viewer.js:655"
+"oriented-viewer.js:657"
 ],
 "{0} points.": [
 "webmap.js:5369"
@@ -43056,7 +43140,7 @@
 "console.js:29069"
 ],
 "{0} south of the place": [
-"oriented-viewer.js:881"
+"oriented-viewer.js:883"
 ],
 "{0} standby": [
 "store-ha.js:237"
@@ -43253,29 +43337,29 @@
 "webmap-form.js:802"
 ],
 "{0} was added but can't be drawn here: this viewer does not draw voxel layers. It stays in the scene for ArcGIS clients that do. Remove it from Layers.": [
-"scene.js:1248"
-],
-"{0} was added but can't be drawn in this scene. Remove it from Layers, or try it in a {1} scene.": [
 "scene.js:1253"
 ],
+"{0} was added but can't be drawn in this scene. Remove it from Layers, or try it in a {1} scene.": [
+"scene.js:1258"
+],
 "{0} was added but can't be drawn: its tiles could not be read. Remove it from Layers.": [
-"scene.js:1252"
+"scene.js:1257"
 ],
 "{0} was added but can't be drawn: its tileset was not accepted. Splats drawn here are glTF with Gaussian splatting, as ArcGIS hosts them. Remove it from Layers.": [
-"scene.js:1250"
+"scene.js:1255"
 ],
 "{0} was added to the map for this visit.": [
 "experience.js:9862",
 "experience.js:9879"
 ],
-"{0} was added — {1}.": [
-"scene.js:1272"
+"{0} was added — {1}": [
+"scene.js:1277"
 ],
 "{0} was added.": [
-"scene.js:1262"
+"scene.js:1267"
 ],
 "{0} was added. It is a layer of the scene: its look and its place are in Layers.": [
-"scene.js:2538"
+"scene.js:2553"
 ],
 "{0} was added.{1}": [
 "form-attachments.js:276"
@@ -43287,7 +43371,7 @@
 "experience.js:8652"
 ],
 "{0} was captured.": [
-"scene.js:1869"
+"scene.js:1884"
 ],
 "{0} was changed to {1}. This box takes {2} to {3}.": [
 "webmap-symbols.js:249"
@@ -43296,7 +43380,7 @@
 "experience.js:3137"
 ],
 "{0} was created.": [
-"scene.js:2686"
+"scene.js:2701"
 ],
 "{0} was deleted and waits in the recycle bin, so clients are offered no routing service. Restore it from the recycle bin, or choose another.": [
 "network-studio.js:542"
@@ -43304,7 +43388,7 @@
 "{0} was deleted.": [
 "form-attachments.js:339",
 "form-designer.js:2103",
-"scene.js:1969"
+"scene.js:1984"
 ],
 "{0} was deleted. The recycle bin keeps it.": [
 "network-studio.js:403"
@@ -43313,10 +43397,10 @@
 "webmap-assistant.js:419"
 ],
 "{0} was made.": [
-"scene.js:1963"
+"scene.js:1978"
 ],
 "{0} was moved {1}.": [
-"scene.js:1068"
+"scene.js:1072"
 ],
 "{0} was not added. Change the placeholders listed under Upload and add it again.": [
 "console.js:40117"
@@ -43342,7 +43426,7 @@
 "console.js:36431"
 ],
 "{0} was rebuilt{1}.": [
-"scene.js:2205"
+"scene.js:2220"
 ],
 "{0} was removed from the form.": [
 "webmap-form.js:791"
@@ -43361,7 +43445,7 @@
 ],
 "{0} was removed.": [
 "console.js:40146",
-"scene.js:1095",
+"scene.js:1099",
 "webmap.js:2259"
 ],
 "{0} was removed. Apply to this map to remove it from the pop-up.": [
@@ -43388,13 +43472,13 @@
 "webmap-popup-panel.js:269"
 ],
 "{0} was ungrouped.": [
-"scene.js:1049"
+"scene.js:1053"
 ],
 "{0} webhook{1}": [
 "console.js:45175"
 ],
 "{0} west of the place": [
-"oriented-viewer.js:881"
+"oriented-viewer.js:883"
 ],
 "{0} widget(s) are not placed by the layout and are drawn after it.": [
 "dashboard-core.js:158"
@@ -43549,13 +43633,13 @@
 "console.js:22326"
 ],
 "{0} — app": [
-"scene.js:2674"
+"scene.js:2689"
 ],
 "{0} — drawn as {1}.": [
 "console.js:24619"
 ],
 "{0} — features": [
-"scene.js:2153"
+"scene.js:2168"
 ],
 "{0} — imported data, attribution is the operator's": [
 "view.js:292"
@@ -43714,6 +43798,141 @@
 ],
 "{0}: ArcGIS Pro reaches it at {1}.": [
 "console.js:26324"
+],
+"{0}: a chart draws at least one series. Choose another field instead.": [
+"dashboard-designer.js:2215"
+],
+"{0}: a colour band needs fixing before it is used.": [
+"dashboard-designer.js:2314"
+],
+"{0}: a data source it reads is paused, so its requests are refused until the pause ends.": [
+"console.js:18030"
+],
+"{0}: a numeric unit code is not read here; give the unit's name, such as '{1}'.": [
+"arcade.js:2526",
+"arcade.js:3315"
+],
+"{0}: categories saved.": [
+"console.js:17022",
+"console.js:17079"
+],
+"{0}: choose at least {1}.": [
+"form-multichoice.js:67"
+],
+"{0}: choose at most {1}.": [
+"form-multichoice.js:65"
+],
+"{0}: configured. Not saved yet.": [
+"dashboard-designer.js:1177"
+],
+"{0}: connection tested": [
+"console.js:27810"
+],
+"{0}: created with {1}'s {2} privilege{3}. Change them here, then give it to members.": [
+"console.js:33311"
+],
+"{0}: created, granting nothing yet": [
+"console.js:33313"
+],
+"{0}: created. You own it.": [
+"console.js:32176"
+],
+"{0}: data changed. Choose a category field: no text field of this layer has between 2 and 25 values. Not saved yet.": [
+"dashboard-designer.js:2029"
+],
+"{0}: data changed. Not saved yet.": [
+"dashboard-designer.js:2030"
+],
+"{0}: every number field of the layer is drawn already.": [
+"dashboard-designer.js:2228"
+],
+"{0}: give a number from {1} to {2}.": [
+"oriented-studio.js:268"
+],
+"{0}: image {1} has no address.": [
+"popup-elements-author.js:222"
+],
+"{0}: median {1}, quartiles {2} and {3}, from {4} to {5}": [
+"chart-core.js:618",
+"webmap-charts.js:465"
+],
+"{0}: no publisher address.": [
+"console.js:26324"
+],
+"{0}: nothing changed.": [
+"dashboard-designer.js:1177"
+],
+"{0}: now shared with {1}": [
+"console.js:34376"
+],
+"{0}: one field needs attention.": [
+"locator-studio.js:511"
+],
+"{0}: photos and files are added in Field Maps; this form does not take them.": [
+"webmap-form.js:1171"
+],
+"{0}: related records are not edited in this form.": [
+"webmap-form.js:1176"
+],
+"{0}: rename or delete": [
+"console.js:41139"
+],
+"{0}: saved.": [
+"console.js:22281",
+"console.js:31436"
+],
+"{0}: saved. {1}": [
+"console.js:22281",
+"console.js:32755"
+],
+"{0}: selection cleared; {1} widget{2} updated.": [
+"dashboard.js:1188"
+],
+"{0}: shared {1} → {2}": [
+"console.js:34283",
+"console.js:34295"
+],
+"{0}: showing what you had typed and not saved. Save applies it; Cancel throws it away.": [
+"console.js:19482"
+],
+"{0}: sprite sheet {1}, {2} icon{3}{4}.": [
+"console.js:32031"
+],
+"{0}: stopped by an administrator. Clients get 503 until {1} started.": [
+"console.js:18032"
+],
+"{0}: stored, and nothing was lost.": [
+"console.js:31881"
+],
+"{0}: stored. {1} thing{2} the ArcGIS face cannot carry — listed below the editor.": [
+"console.js:31882"
+],
+"{0}: the definition describes a {1}, not a {2}.": [
+"arcade.js:2744"
+],
+"{0}: the download failed; {1}.": [
+"dashboard.js:1383"
+],
+"{0}: the layer has no field '{1}'.": [
+"arcade.js:2106"
+],
+"{0}: the layer has no such field.": [
+"webmap-form.js:1144"
+],
+"{0}: the text is not a geometry's JSON.": [
+"arcade.js:2741"
+],
+"{0}: this feature carries no layer description to read '{1}' from.": [
+"arcade.js:2105"
+],
+"{0}: type {1} if you mean {2}.": [
+"number-text.js:72"
+],
+"{0}: what differs": [
+"console.js:21348"
+],
+"{0}: you do not have access to its values.": [
+"dashboard.js:1118"
 ],
 "{0}: {1} Deployment guide §{2}.": [
 "console.js:33145"
@@ -43999,7 +44218,7 @@
 "console.js:6426"
 ],
 "— basemaps in Web Mercator are not drawn in it.": [
-"scene.js:1229"
+"scene.js:1234"
 ],
 "— carries {0}, served flat": [
 "console.js:30104"
@@ -44041,7 +44260,7 @@
 "console.js:20142"
 ],
 "— metres of height per unit of the surface's ground": [
-"scene.js:2503"
+"scene.js:2518"
 ],
 "— no numeric field to classify by ranges —": [
 "console.js:15362"
@@ -44065,7 +44284,7 @@
 "console.js:22419"
 ],
 "— the feature layer behind it": [
-"scene.js:1468"
+"scene.js:1483"
 ],
 "— the grid your data is stored in": [
 "console.js:22323"

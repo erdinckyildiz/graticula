@@ -684,7 +684,7 @@ function scStyleForm(layer) {
     <label class="field" for="cb-${id}">Colour by</label>
     <select data-style="colorBy" id="cb-${id}">${SC_COLOR_BY.map(([v, t]) => {
       const none = v !== "single" && !scColorFieldOptions(layer, v);
-      return `<option value="${v}" ${none ? "disabled" : ""}>${scEscape(t)}${none ? (v === "unique" ? " (no text fields)" : " (no number fields)") : ""}</option>`;
+      return `<option value="${v}" ${none ? "disabled" : ""}>${scEscape(none ? SC_COLOR_NONE[v] : t)}</option>`;
     }).join("")}</select>
     <div data-part="colorField" ${style.colorBy === "single" ? "hidden" : ""}>
       <label class="field" for="cf-${id}">By field</label>
@@ -703,9 +703,10 @@ function scStyleForm(layer) {
       <input type="number" data-style="sizeScale" min="0" step="any" value="${scEscape(style.sizeScale)}" style="width:70px" aria-label="Metres per unit">
     </div>` : ""}
     <div data-part="glow" ${scCanGlow(geometry, style.shape) ? "" : "hidden"}>
-      <label class="field" for="gl-${id}">Glow</label>
-      <input type="range" data-style="glow" id="gl-${id}" min="0" max="${Math.max(100, Math.round(style.glow * 100))}" step="5" value="${Math.round(style.glow * 100)}">
-      <div class="sc-ends" aria-hidden="true"><span>Low</span><span>High</span></div></div>
+      <label class="field" for="gl-${id}">Glow <span data-says="glow" aria-hidden="true">${Math.round(style.glow * 100)}%</span></label>
+      <input type="range" data-style="glow" id="gl-${id}" aria-label="Glow" aria-valuetext="${Math.round(style.glow * 100)}%" min="0" max="${Math.max(100, Math.round(style.glow * 100))}" step="5" value="${Math.round(style.glow * 100)}">
+      <div class="sc-ends" aria-hidden="true"><span>None</span><span>High</span></div>
+      <p class="hint" data-says="glowOn" hidden>The scene’s glow effect was turned on with it; it is under Light & weather.</p></div>
     <div data-part="behind" ${style.shape === "icon" || (layer.labelingInfo || []).length ? "" : "hidden"}>
       <label class="field" for="bh-${id}">Visibility behind objects</label>
       <select data-style="behind" id="bh-${id}"><option value="visible">Always visible</option><option value="adaptive">Faded behind objects</option><option value="hidden">Hidden behind objects</option></select>
@@ -722,6 +723,9 @@ function scBehindSays(layer, shape) {
 /** How a layer is coloured: Scene Viewer's styles that colour by a field, beside one colour (ADR-270 §5.15). */
 const SC_COLOR_BY = [["single", "One colour"], ["ramp", "A ramp by a number field"], ["classes", "Classes of a number field"],
   ["unique", "A colour for each value"]];
+
+/** The same, where the layer has no field for it: whole sentences, so that each is translated as one. */
+const SC_COLOR_NONE = { ramp: "A ramp by a number field (no number fields)", classes: "Classes of a number field (no number fields)", unique: "A colour for each value (no text fields)" };
 
 /** The fields a colouring can use: numbers for a ramp or classes, and text or whole numbers for a colour each. */
 function scColorFieldOptions(layer, colorBy) {
@@ -1130,6 +1134,7 @@ function scApplySoon(layer, detail, what) {
         if (style.glow > 0 && !had && env && !env.lighting.glow && scCanGlow(scGeometry(layer), style.shape)) {
           env.lighting.glow = { intensity: 0.5 };
           env.apply();
+          detail.querySelector("[data-says=glowOn]").hidden = false;
           scSay(`The look of ${layer.title || "the layer"} was set. The scene’s glow effect was turned on; it is under Light & weather.`);
         } else scSay(`The look of ${layer.title || "the layer"} was set.`);
       } else {
@@ -1269,7 +1274,7 @@ async function scAddUrl(url, title, itemId, kind) {
     } else {
       scSaySummary();
       // One sentence, as the map says it (confirming review): what was added, then how many and whether saved.
-      scSay(`${layer.title || "The layer"} was added — ${sc$("status").textContent.replace(/\.$/, "").replace(/^(\d)/, "$1")}.`);
+      scSay(scT("{0} was added — {1}", layer.title || scT("The layer"), scCount()));
     }
     scDrawAddItems();
     // Framed at an angle: a scene seen from straight above looks like a map (design: the point of a scene is height).
@@ -1296,7 +1301,17 @@ function scSaySummary() {
   // A new, empty scene says what to do first (design review: Save was off with no reason given).
   // The Add panel says where to start; the header does not say it again (confirming review).
   if (scState.groundWarning) { scSay(scState.groundWarning, "warn"); return; }
-  scSay(!scState.id && count === 0 ? "" : `${count === 0 ? "No layers" : count === 1 ? "1 layer" : `${count} layers`}${scState.id ? "" : ", not saved yet"}.`);
+  scSay(!scState.id && count === 0 ? "" : scCount());
+}
+
+/** A sentence in the reader's language, for one put together from another. */
+const scT = (key, ...values) => (window.GraticulaI18n ? window.GraticulaI18n.t(key, ...values) : String(key).replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? "")));
+
+/** How many layers the scene has, and whether it is saved, as one sentence. */
+function scCount() {
+  const count = scState.scene.layers.length;
+  return scState.id ? (count === 0 ? scT("No layers.") : count === 1 ? scT("1 layer.") : scT("{0} layers.", count))
+    : count === 0 ? scT("No layers, not saved yet.") : count === 1 ? scT("1 layer, not saved yet.") : scT("{0} layers, not saved yet.", count);
 }
 
 sc$("addUrlButton").addEventListener("click", () => {
@@ -2900,6 +2915,13 @@ async function scStart() {
   });
   try {
     await scState.view.when();
+    // A new scene begins at noon where its camera looks: the hour it is here may be night there (UX review 2026-12-28).
+    if (!scState.id && scState.view.camera) {
+      const at = scState.view.camera.position, day = new Date();
+      day.setUTCHours(12, 0, 0, 0);
+      scState.view.environment.lighting.date = new Date(day.getTime() - Math.round(Number(at.longitude ?? at.x) / 15 || 0) * 3600e3);
+      scState.view.environment.apply();
+    }
   } catch (e) {
     // A browser without WebGL cannot draw a scene at all; said, rather than left on "Loading" (ADR-269).
     scSay(`This browser cannot draw a 3D scene: ${e.message || "WebGL is not available"}. The scene itself is unharmed.`, true);
@@ -2965,6 +2987,8 @@ async function scStart() {
 
   // A new scene with nothing in it starts on the Add tab: there is nothing else to do with it yet (first-run state).
   if (!scState.id && scState.scene.layers.length === 0 && scCanEdit()) scShowTab("add");
+  // Chosen on the welcome, which reloads the page for a scene of the other kind: the focus goes where Begin puts it.
+  if (scQuery.get("begun") && !scState.id) (document.querySelector("#tabs [aria-selected=true]") || sc$("viewDiv")).focus();
   // ADR-375: over it, the welcome — unless the page was opened to begin a scene of a kind, or to add a layer.
   if (scState.id) scweKeep(scState.id);
   else if (!SC_EMBED && !start && scState.scene.layers.length === 0 && !scQuery.get("begun") && !scQuery.get("wkid")) {
