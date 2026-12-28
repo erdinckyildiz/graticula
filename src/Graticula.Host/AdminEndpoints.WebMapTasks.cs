@@ -656,7 +656,7 @@ internal static partial class AdminEndpoints
             foreach (JsonElement layer in Flatten(list))
             {
                 if (layer.TryGetProperty("layerType", out JsonElement kind) && kind.ValueKind == JsonValueKind.String
-                    && kind.GetString() == "ArcGISFeatureLayer"
+                    && kind.GetString() is "ArcGISFeatureLayer" or "OrientedImageryLayer"
                     && layer.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.String)
                 {
                     string? url = layer.TryGetProperty("url", out JsonElement u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;

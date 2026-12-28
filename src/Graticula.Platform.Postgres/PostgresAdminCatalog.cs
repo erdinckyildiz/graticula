@@ -907,6 +907,21 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
     }
 
     /// <inheritdoc/>
+    public async Task<bool> SetOrientedImageryAsync(
+        Guid layerId, string? properties, Guid? imageStore, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            "update layer set oriented_imagery = @properties::jsonb, image_store = @store, updated_at = now() where id = @id");
+
+        command.Parameters.AddWithValue("id", layerId);
+        command.Parameters.AddWithValue("properties", NpgsqlTypes.NpgsqlDbType.Text, (object?)properties ?? DBNull.Value);
+        command.Parameters.AddWithValue(
+            "store", NpgsqlTypes.NpgsqlDbType.Uuid, properties is null || imageStore is null ? DBNull.Value : imageStore.Value);
+
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+    }
+
+    /// <inheritdoc/>
     public async Task<Guid?> CreateEmptyServiceAsync(
         string name, string folder, Guid owner, CancellationToken cancellationToken)
     {

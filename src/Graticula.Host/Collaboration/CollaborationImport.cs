@@ -736,6 +736,20 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
             }
         }
 
+        // ADR-374: a layer of cameras stays one, and stops being one when its source does. Where its pictures are kept is each
+        // server's own: attached ones came with the rows, and a data store is named here by whoever may name one.
+        if (CollabJson.Text(layer, "geometryType") == "esriGeometryPoint")
+        {
+            JsonNode? wanted = CollabJson.Object(layer, "orientedImageryInfo")["orientedImageryProperties"];
+            JsonObject held = await caller.GetAsync(admin + "/oriented-imagery", cancellation).ConfigureAwait(false);
+
+            if (!JsonNode.DeepEquals(wanted, held["properties"]))
+            {
+                await SoftAsync($"Oriented imagery of '{named}'", () => caller.BodyAsync(
+                    "PUT", admin + "/oriented-imagery", new JsonObject { ["properties"] = wanted?.DeepClone() }, cancellation)).ConfigureAwait(false);
+            }
+        }
+
         if (CollabJson.Text(layer, "timeField") is { Length: > 0 } time)
         {
             await SoftAsync($"Time of '{named}'", () => caller.BodyAsync("PUT", admin + "/time-field", new JsonObject { ["field"] = time }, cancellation))

@@ -376,6 +376,12 @@ public sealed class PublishedLayer
     /// </summary>
     public Graticula.Catalog.ContingentValues? ContingentValues { get; init; }
 
+    /// <summary>What the images of this layer of camera points are, as JSON, or null for an ordinary layer — ADR-374.</summary>
+    public string? OrientedImagery { get; init; }
+
+    /// <summary>The registered data store the images are read from, or null when they are addresses or attachments.</summary>
+    public Guid? ImageStore { get; init; }
+
     /// <summary>
     /// Where a registered layer keeps its attachments — ADR-207: <see cref="AttachmentPlaces.Source"/> beside its table
     /// in its own database, <see cref="AttachmentPlaces.Datastore"/> in Graticula's, or null for none. A hosted layer

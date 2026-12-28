@@ -450,6 +450,13 @@ def refusals():
     return [json.loads(f'"{one}"') for one in re.findall(r'^  \["\w+", "((?:[^"\\]|\\.)*)"\],$', listed, re.M)]
 
 
+# What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
+SERVER_SAYS = [
+    "Something with that name or location is already registered here. The database is healthy; it refused a duplicate. Pick another name, or look at what is already published at that address.",
+    "Something with that name or location is already registered here. Pick another name, or look at what is already published at that address.",
+]
+
+
 def extract():
     catalog = {}
     from_pages(catalog)
@@ -458,6 +465,13 @@ def extract():
     from_itself(catalog)
     for text in refusals():
         catalog.setdefault(text, {"console.js"})
+    for name in sorted(os.listdir(WWW)):  # said through t() and never matched against a page's text (i18n.js, compile)
+        if name.endswith(".js") and name != "i18n.js":
+            with open(os.path.join(WWW, name), encoding="utf-8") as f:
+                for text in re.findall(r'[Tt]\("(\{\d\} [a-z]+ \{\d\})"', f.read()):
+                    catalog.setdefault(text, set()).add(name)
+    for text in SERVER_SAYS:
+        catalog.setdefault(text, {"ErrorResponse.cs"})
     os.makedirs(LOCALES, exist_ok=True)
     words = {k: sorted(v) for k, v in sorted(catalog.items())}
     with open(os.path.join(LOCALES, "catalog.json"), "w", encoding="utf-8", newline="\n") as f:

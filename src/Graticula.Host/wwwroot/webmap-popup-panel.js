@@ -92,7 +92,7 @@ function wmppMarkup(layer, k) {
   return `<fieldset class="pp-exprs"><legend>Arcade expressions</legend>
     <p class="lkind">An expression is named in the title or the text as {expression/name}, or shown as a row of the list.</p>
     ${list.length ? `<ul class="pp-list">${list.map((e, i) => `<li${editing === i ? ` class="pp-on"` : ""}>
-        <span class="pp-name"><b>${wmEscape(e.title || e.name)}</b> <code>{expression/${wmEscape(e.name)}}</code>
+        <span class="pp-name"><b translate="no">${wmEscape(e.title || e.name)}</b> <code>{expression/${wmEscape(e.name)}}</code>
           <span class="lkind">${e.returnType === "number" ? "a number" : "text"}</span></span>
         <span class="pp-acts"><button type="button" class="tiny" data-pp-act="edit" data-pp-layer="${k}" data-pp-index="${i}"
             data-focus="ppEdit:${k}:${wmEscape(e.name)}" aria-label="Edit the expression ${wmEscape(e.title || e.name)}">Edit</button>

@@ -2733,7 +2733,7 @@
         const url = layerUrl(op.url, op.layerId);
         let info = null;
         try { info = await layerInfoOf(url); } catch (e) { layers.set(op.id, { op, url, error: e }); continue; }
-        if (!info || !/Feature Layer|Table/i.test(info.type || "Feature Layer") || !info.geometryType) { layers.set(op.id, { op, url, info, skipped: true }); continue; }
+        if (!info || !/Feature Layer|Oriented Imagery Layer|Table/i.test(info.type || "Feature Layer") || !info.geometryType) { layers.set(op.id, { op, url, info, skipped: true }); continue; }
         const drawingInfo = (op.layerDefinition && op.layerDefinition.drawingInfo) || info.drawingInfo;
         const look = rendererStyle(drawingInfo, colours[i % colours.length]);
         const source = new ol.source.Vector();
@@ -3585,7 +3585,7 @@
     panel.innerHTML = `<div class="dbMeasure${bar ? " toolbar" : ""}" role="group" aria-label="Measure">
       ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false"${bar ? ` title="${o[1]}"` : ""}>${face(o[0], o[1])}</button>`).join("")}
       <button type="button" data-measure="clear"${bar ? ' title="Clear"' : ""}>${face("clear", "Clear")}</button></div>
-      <p class="dbMeasureUnit"><label for="${uid}">Unit</label> <select id="${uid}"></select></p>
+      <p class="dbMeasureUnit"><label for="${uid}">Units</label> <select id="${uid}"></select></p>
       <p class="dbMeasureKeys" hidden><button type="button" data-measure-key="add">Add a point at the map's centre</button>
       <button type="button" data-measure-key="finish">Finish</button></p>
       <p class="dbToolNote" role="status" aria-live="polite">${offers.length > 1 ? "Choose Distance or Area, then click on the map; double-click to finish." : offers.length && offers[0][0] === "Polygon" ? "Choose Area, then click on the map; double-click to finish." : offers.length ? "Choose Distance, then click on the map; double-click to finish." : ""}</p>`;
@@ -3896,7 +3896,7 @@
       const url = layerUrl(op.url, op.layerId);
       let info = null;
       try { info = await layerInfoOf(url); } catch { continue; }
-      if (!info || !/Feature Layer/i.test(info.type || "Feature Layer") || !info.geometryType) continue;
+      if (!info || !/Feature Layer|Oriented Imagery Layer/i.test(info.type || "Feature Layer") || !info.geometryType) continue;
       const look = rendererStyle((op.layerDefinition && op.layerDefinition.drawingInfo) || info.drawingInfo, colours[i % colours.length]);
       const source = new ol.source.Vector();
       const layer = new ol.layer.Vector({ source, style: look.style });

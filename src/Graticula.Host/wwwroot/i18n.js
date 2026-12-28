@@ -93,11 +93,14 @@
       var bare = !/[A-Za-z]{2}/.test(key.replace(/\{\d+\}/g, ""));
       var parts = key.split(/(\{\d+\})/);
       var counted = false;
+      // Two values and a small word — "{0} of {1}" — would take apart what people wrote: on the page they are two numbers.
+      var tight = /^\{\d+\} [a-z]+ \{\d+\}$/.test(key);
       var source = "^" + parts.map(function (part, i) {
         var m = /^\{(\d+)\}$/.exec(part);
         // Empty is a value too: English's plural {1} is "" for one ("1 item").
         if (m) {
           order.push(Number(m[1]));
+          if (tight) return "(\\d[\\d.,\\s]*)";
           // A value the translation does not use is English's plural ending ("service{1}"), and an ending is not several
           // words: "A service or layer named 'x' already exists." read "A servis" and lost the rest (ux review 2026-12-27).
           if (i > 0 && /[A-Za-z]$/.test(parts[i - 1]) && !new RegExp("\\{" + m[1] + "[#}]").test(value)) {
@@ -223,6 +226,9 @@
         var m = list[j].re.exec(core);
         // What a plural counts is a number, or a word or two for one ("no", "all of"): not the start of another sentence.
         if (m && list[j].counted && !/\d/.test(m.slice(1).join(" ")) && m.slice(1).some(function (v) { return / \S+ /.test(v); })) continue;
+        // "{0} is {1}." has almost no words of its own, and took "…is already registered here. The database is healthy; …"
+        // apart: the reader got half of each language. Such a pattern is one sentence, so its values do not hold the end of one.
+        if (m && list[j].weight < 8 && m.slice(1).some(function (v) { return /[a-z][.!?] [A-Z]/.test(v); })) continue;
         if (m) { best = list[j]; found = m; }
       }
     }

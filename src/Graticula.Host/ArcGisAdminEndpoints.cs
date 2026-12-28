@@ -363,6 +363,15 @@ internal static partial class ArcGisAdminEndpoints
 
         try
         {
+            // ADR-374: what a layer of camera points says of its images, alone in its request as contingent values are.
+            if (System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject { Count: 1 } one
+                && one.TryGetPropertyValue("orientedImageryInfo", out System.Text.Json.Nodes.JsonNode? imagery))
+            {
+                await OrientedImagery.OrientedImageryEndpoints
+                    .UpdateDefinitionAsync(context, found, imagery, contexts, catalog, audit, cancellation).ConfigureAwait(false);
+                return;
+            }
+
             using JsonDocument document = JsonDocument.Parse(text);
             said = document.RootElement.ValueKind == JsonValueKind.Object
                 ? string.Join(", ", document.RootElement.EnumerateObject().Select(p => p.Name))
@@ -377,7 +386,7 @@ internal static partial class ArcGisAdminEndpoints
         await RefuseAsync(
             context, 400,
             (said.Length == 0 ? "'updateDefinition' must be a JSON object. " : $"'updateDefinition' carries {said}. ")
-            + "A layer's updateDefinition here changes contingentValuesDefinition only; a layer's fields, domains, subtypes "
+            + "A layer's updateDefinition here changes contingentValuesDefinition or orientedImageryInfo, one at a time; a layer's fields, domains, subtypes "
             + "and drawing are changed on its pages in Studio, and the service's properties by the service's updateDefinition. "
             + "Nothing was applied.").ConfigureAwait(false);
     }

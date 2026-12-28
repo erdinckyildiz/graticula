@@ -466,6 +466,7 @@ public static class Program
         // IMapCanvasFactory and receives whatever is registered here, so replacing
         // the implementation is this line and nothing else. A singleton because the
         // factory holds nothing; the canvases it makes are per request and disposed.
+        builder.Services.AddSingleton<Graticula.Coverages.IPictureShrinker, Graticula.Render.Skia.SkiaPictureShrinker>();
         builder.Services.AddSingleton<IMapCanvasFactory>(
             _ => new Graticula.Render.Skia.SkiaMapCanvasFactory());
 
@@ -901,6 +902,8 @@ public static class Program
         // the only place the host names a raster format, which is what makes the
         // adapter's project boundary a boundary rather than a suggestion.
         builder.Services.AddSingleton<ICoverageReaderFactory, TiffCoverageReaderFactory>();
+        builder.Services.AddSingleton<IPhotoReader, TiffPhotoReader>();
+        builder.Services.AddSingleton<OrientedImagery.ImageStores>();
         // D-295: built in the import reader's process, which decodes the whole file, not in this one.
         builder.Services.AddSingleton<ICoveragePyramidBuilder, ReaderPyramidBuilder>();
 
@@ -3615,6 +3618,13 @@ public static class Program
 
             // ADR-312: a layer's contingent values, and every layer's at once — ContingentValueEndpoints.cs.
             ContingentValueEndpoints.Map(app, prefix);
+
+            // ADR-374: an image, a video or a depth picture of an oriented imagery layer's feature.
+            OrientedImagery.OrientedImageryEndpoints.Map(app, prefix, (inner, service, id, stop) => QueryAsync(
+                inner, service, id, inner.RequestServices.GetRequiredService<CatalogFallback>(),
+                inner.RequestServices.GetRequiredService<ServiceContexts>(), inner.RequestServices.GetRequiredService<ILoggerFactory>(),
+                inner.RequestServices.GetRequiredService<HostSettings>(), inner.RequestServices.GetRequiredService<IProjector>(),
+                inner.RequestServices.GetRequiredService<DatumShiftNotices>(), stop));
             app.MapPost($"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/calculate", CalculateAsync)
                 .Governed(SharingGovernedExtensions.ByService);
 
@@ -5027,6 +5037,7 @@ public static class Program
                 ParentId = layer.ParentIndex,
                 CatalogName = layer.Definition.Name,
                 MinScale = layer.VisibleRange.MinScale,
+                OrientedImagery = layer.OrientedImagery is not null,
                 MaxScale = layer.VisibleRange.MaxScale,
 
                 // Where a map of it opens, when its whole extent is outside its range — InitialExtents.
@@ -5559,6 +5570,8 @@ public static class Program
         document = BranchVersioning.ApplyToLayer(context, document, layer);
         // ADR-312: a layer that keeps contingent values says so.
         document = ContingentValueEndpoints.ApplyToLayer(context, document, layer, description);
+        // ADR-374: a layer whose points are cameras says so, and what its images are.
+        document = OrientedImagery.OrientedImageryEndpoints.ApplyToLayer(context, document, layer);
 
         // The service's item and when the layer last changed, as ArcGIS's layer document says them (2026-11-03).
         if (owning is not null)

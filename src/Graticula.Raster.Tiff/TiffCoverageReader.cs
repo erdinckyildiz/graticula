@@ -632,7 +632,7 @@ public sealed class TiffCoverageReader : ICoverageReader
     }
 
     /// <summary>Swallows LibTiff's console chatter.</summary>
-    private sealed class Quiet : TiffErrorHandler
+    internal sealed class Quiet : TiffErrorHandler
     {
         public override void WarningHandler(
             BitMiracle.LibTiff.Classic.Tiff tiff, string method, string format, params object[] args)

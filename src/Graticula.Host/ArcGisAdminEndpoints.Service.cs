@@ -139,7 +139,7 @@ internal static partial class ArcGisAdminEndpoints
             currentVersion = Graticula.Api.ArcGis.FeatureServerMetadataWriter.CurrentVersion,
             id = layer.LayerIndex,
             name = layer.Definition.Name,
-            type = layer.GeometryType is null ? "Table" : "Feature Layer",
+            type = layer.GeometryType is null ? "Table" : layer.OrientedImagery is not null ? Graticula.Api.ArcGis.FeatureServerMetadataWriter.OrientedImageryLayerType : "Feature Layer",
             geometryType = layer.GeometryType is { } shape ? Graticula.Api.ArcGis.MapServerMetadataWriter.GeometryName(shape) : null,
             viewDefinitionQuery = layer.ViewDefinition,
             adminLayerInfo = new

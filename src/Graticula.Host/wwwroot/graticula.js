@@ -168,7 +168,9 @@
     const m = /^\s*\$feature\[\s*["']([^"']+)["']\s*\]\s*$/.exec(text) || /^\s*\$feature\.([A-Za-z_][\w]*)\s*$/.exec(text)
       || /^\s*\[([^\]]+)\]\s*$/.exec(text);
     if (!m) return null;
-    const symbol = one.symbol || {};
+    const given = one.symbol || {}, text3d = (given.symbolLayers || [])[0];
+    // A scene's label symbol keeps its text in a symbol layer: its size in points, its colour in a material.
+    const symbol = !text3d ? given : { color: (text3d.material || {}).color, font: { size: text3d.size || (text3d.font || {}).size }, haloSize: (text3d.halo || {}).size, haloColor: (text3d.halo || {}).color };
     const css = (c, fallback) => (Array.isArray(c) ? SYM().colour(c, fallback) : fallback);
     return {
       minScale: Number(one.minScale) || 0,
@@ -176,6 +178,8 @@
       field: m[1],
       size: Number((symbol.font || {}).size) || 10,
       colour: css(symbol.color, "#1f2933"),
+      // A scene's label: how it is seen behind what stands before it (web scene `occludedVisibility`, ADR-375).
+      behind: ((text3d || {}).occludedVisibility || {}).mode || null,
       halo: Number(symbol.haloSize) > 0 ? css(symbol.haloColor, "#ffffff") : null,
     };
   }

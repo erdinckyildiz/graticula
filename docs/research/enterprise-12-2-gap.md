@@ -87,10 +87,10 @@ Both are band 1.
 | Export Group Content | Missing | — |
 | Map Viewer: forms (basic, choice, attachment elements) | Built 2026-11-22 | The viewer's Forms tool writes `formInfo` and Studio's editor applies it (ADR-313). Graticula's own XLSForm forms are separate (ADR-287) |
 | Map Viewer: symbol layer order and lock, move-along-line animation | Built | ADR-373 |
-| Map Viewer: oriented imagery | Missing | — |
+| Map Viewer: oriented imagery | Built | ADR-374 |
 | Map Viewer: time series | Partly | Time slider (ADR-132) |
 | Scene Viewer: Gaussian splats with profile and line of sight | Have | `scene.js` (ADR-272, ADR-278) |
-| Scene Viewer: glow, Location tool, welcome screen, obscured markers | Missing | — |
+| Scene Viewer: glow, Location tool, welcome screen, obscured markers, oriented imagery | Built | ADR-375 |
 | Workforce retired, in favour of Field Maps Tasks | Have (Tasks) | ADR-286 |
 | AI settings and privileges, Reality Server, Google Photorealistic 3D, cloud data store, Mission, GeoEvent, Illustrator | Not applicable | Esri products or Esri contracts |
 

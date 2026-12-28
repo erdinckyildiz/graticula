@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="webmap-popup.css">
 <link rel="stylesheet" href="webmap-charts.css">
 <link rel="stylesheet" href="webmap-trace.css">
+<link rel="stylesheet" href="oriented-viewer.css">
 <link rel="stylesheet" href="webmap-assistant.css">
 <script src="ol.js"></script>
 
@@ -726,6 +727,7 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11h4v9M10 20V5h4v15M16 20v-6h4v6M3 20h18"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></symbol>
   <symbol id="i-trace" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h10M12 6v9a3 3 0 0 0 3 3h2"/></symbol>
   <symbol id="i-analysis" viewBox="0 0 24 24"><circle cx="8" cy="9" r="4"/><circle cx="15" cy="14" r="5"/><path d="M3 21h18"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"/></symbol>
@@ -928,6 +930,7 @@
         <span class="sr" id="timeAnnounce" role="status" aria-live="polite"></span>
       </section>
       <!-- ADR-130: a layer's features as a table under the map. -->
+      <section id="picturePanel" aria-label="Oriented imagery" hidden></section>
       <section id="tablePanel" aria-labelledby="tableTitle" hidden>
         <div class="tablehead">
           <h2 id="tableTitle" tabindex="-1">Table</h2>
@@ -976,6 +979,8 @@
       <button type="button" id="tool-analysis" data-tool="analysis" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-analysis"/></svg><span class="tl">Analysis</span></button>
       <!-- ADR-370: shown when a layer of the map belongs to a service with a utility or trace network (webmap-trace.js). -->
       <button type="button" id="tool-trace" data-tool="trace" hidden aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-trace"/></svg><span class="tl">Trace</span></button>
+      <!-- ADR-374: shown when a layer of the map holds oriented imagery (webmap-oriented.js). -->
+      <button type="button" id="tool-imagery" data-tool="imagery" hidden aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><span class="tl">Oriented imagery</span></button>
       <!-- ADR-348 §3: the assistant, shown only when the organization has given the map a connection (assistant-studio.js).
            It shares the right panel's place with the tools; webmap-assistant.js keeps the two from being open together. -->
       <button type="button" id="asstOpen" data-tool="assistant" hidden aria-expanded="false" aria-controls="asstPanel"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg><span class="tl">Assistant</span></button>
@@ -1037,6 +1042,12 @@
         <p class="hint" id="azNone" hidden></p>
         <div id="analyzeBody"></div>
         <div class="azfoot" id="analyzeFoot"></div>
+      </section>
+
+      <!-- ADR-374: which pictures are explored; webmap-oriented.js draws it, and oriented-viewer.js the picture beside the map. -->
+      <section class="tabpanel wmoi" id="pane-imagery" hidden>
+        <div id="imageryBody"></div>
+        <p class="said" id="imageryStatus" role="status" aria-live="polite"></p>
       </section>
 
       <!-- ADR-370: traces of a utility or trace network; webmap-trace.js draws the body and the result. -->
@@ -1137,6 +1148,11 @@
 <!-- ADR-370: the Trace tool, after webmap.js, whose helpers it reads. -->
 <script src="trace-core.js" defer></script>
 <script src="webmap-trace.js" defer></script>
+<!-- ADR-374: oriented imagery: the arithmetic, the viewer, and Map Viewer's tool. -->
+<script src="oriented-core.js" defer></script>
+<script src="oriented-source.js" defer></script>
+<script src="oriented-viewer.js" defer></script>
+<script src="webmap-oriented.js" defer></script>
 <script src="studio-menu.js" defer></script>
 <script src="app-launcher.js" defer></script>
 <script src="contingent.js" defer></script>

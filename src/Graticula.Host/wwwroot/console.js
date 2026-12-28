@@ -230,6 +230,7 @@ const ICONS = {
   folder: '<path d="M1.9 4.6h4l1.4 1.7h6.8v7.1H1.9z"/>',
 
   // A picture: a frame with a hill and a sun, for an imagery layer — pixels rather than features.
+  camera: '<path d="M2.2 5.2h2.6l1-1.7h4.4l1 1.7h2.6v7.6H2.2z"/><circle cx="8" cy="8.8" r="2.3"/>',
   imagery: '<rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.1"/>'
          + '<path d="m2.6 11.4 3.6-3.8 2.6 2.6 1.6-1.6 3 3"/><circle cx="10.6" cy="5.8" r="1.2"/>',
 
@@ -7275,6 +7276,7 @@ document.addEventListener("close", event => {
 const WM_KIND = {
   ArcGISFeatureLayer: "Features", ArcGISMapServiceLayer: "Map image", VectorTileLayer: "Vector tiles",
   ArcGISTiledMapServiceLayer: "Tiles", WebTiledLayer: "Tiles", OpenStreetMap: "Tiles", ArcGISImageServiceLayer: "Imagery",
+  OrientedImageryLayer: "Oriented imagery",
 };
 
 /** A web map's terms, categories and favourite (D-305), from its portal document, as a service's are. */
@@ -11580,6 +11582,7 @@ async function drawFeatureFacts(name, folder) {
       : "Only the item's owner or an administrator changes this."}</p>
     ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div><div id="bvsBox" class="ctkbox"></div><div id="untBox" class="ctkbox"></div>` : ""}
     ${pclOffered(st) ? `<div id="pclBox" class="ctkbox"></div>` : ""}
+    ${st.manages && cameraLayers().length ? `<div id="oistBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
       serviceTables.length && serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group"))
@@ -11631,6 +11634,8 @@ async function drawFeatureFacts(name, folder) {
   if ($("untBox") && typeof window.untDraw === "function") window.untDraw($("untBox"), { name, folder });
   // ADR-371: whether it has a parcel fabric, drawn by parcels-studio.js.
   if ($("pclBox") && typeof window.pclDraw === "function") window.pclDraw($("pclBox"), { name, folder });
+  // ADR-374: whether a layer of points holds cameras, and what its pictures are; drawn by oriented-studio.js.
+  if ($("oistBox") && typeof window.oistDraw === "function") window.oistDraw($("oistBox"), cameraLayers());
 
   fillLayerStewardship();
 }
@@ -11644,6 +11649,9 @@ function ctkOffered(st) {
   return !!st?.manages && !serviceItem?.isView && entries.length > 0
     && entries.every(one => layerNamed(one.name || "").hosted);
 }
+
+/** The layers that may hold cameras (ADR-374): points, registered ones too, since nothing is written into their table. */
+const cameraLayers = () => serviceLayers.filter(one => one.geometryType === "esriGeometryPoint");
 
 /** The parcel fabric is offered on a service without layers too: its layers are made with it (ADR-371 §5.8). */
 function pclOffered(st) {
@@ -29309,6 +29317,9 @@ function openAddItem() {
   $("addItem").showModal();
 }
 
+/** Back to the first screen, for a screen another script draws. */
+function oistBack() { itemStep = "item"; drawAddItem(); }
+
 /** Draws whichever screen `itemStep` names, with the footer that screen needs. */
 function drawAddItem() {
   // <b>Wide only where a table needs it.</b> The reading screen lists five columns against
@@ -29325,6 +29336,11 @@ function drawAddItem() {
   else if (itemStep === "document") drawDocumentForm();
   else if (itemStep === "form") drawFormUpload();
   else if (itemStep === "toolbox") drawToolboxForm();
+  else if (itemStep === "photographs") {
+    const photographs = handedImages;
+    handedFile = handedImages = null;
+    window.oistNew(photographs);
+  }
   else drawRouteForm(itemStep);
 
   nameTheScreen();
@@ -29368,7 +29384,7 @@ function drawItemKinds() {
       ${icon("upload")}
       <p>Drag and drop files here</p>
       <!-- A framed button, not a ghost: borderless on the tinted drop zone it read as a caption (UX sweep 2026-10-19). -->
-      <button type="button" id="fromDevice" autofocus>${icon("device")} Your device</button>
+      <button type="button" id="fromDevice" autofocus>${icon("device")} <span>Your device</span></button>
       <span class="val">A zipped shapefile, a zipped File Geodatabase, a GeoPackage, KML or KMZ, a GeoJSON
         FeatureCollection, a CSV or Excel table with coordinates, or a GeoTIFF — or all the tiles of one image. A PDF,
         a Word or PowerPoint file, a picture, or a scene layer package (.slpk) or 3D Tiles archive (.3tz) is kept as
@@ -29385,6 +29401,11 @@ function drawItemKinds() {
         <span class="glyph">${icon("imagery")}</span>
         <span><b>Imagery layer</b>
           <span>Publish an orthophoto, a satellite image or an elevation model from a GeoTIFF, JPEG 2000, NetCDF or HDF.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindPhotographs">
+        <span class="glyph">${icon("camera")}</span>
+        <span><b>Oriented imagery layer</b>
+          <span>Put photographs, 360 degree pictures or drone images on the map where they were taken, and measure in them.</span></span>
       </button>
       <button type="button" class="newtile" id="kindDocument">
         <span class="glyph">${icon("document")}</span>
@@ -29470,6 +29491,10 @@ function drawItemKinds() {
     itemStep = "imagery";
     drawAddItem();
   });
+  $("kindPhotographs").addEventListener("click", () => {
+    itemStep = "photographs";
+    drawAddItem();
+  });
 }
 
 /**
@@ -29496,6 +29521,14 @@ function takeFile(files) {
   if (tiffs.length && others.length) {
     refuse(`${others[0].name}${others.length > 1 ? ` and ${others.length - 1} more` : ""} ${others.length > 1 ? "are not GeoTIFFs" : "is not a GeoTIFF"}. `
       + "Drop GeoTIFFs together to make one imagery layer, or drop one other file on its own.");
+    return;
+  }
+  // ADR-374: several photographs are the pictures of one layer.
+  if (others.length > 1 && others.every(f => /\.jpe?g$/i.test(f.name || ""))) {
+    handedFile = null;
+    handedImages = others;
+    itemStep = "photographs";
+    drawAddItem();
     return;
   }
   if (others.length > 1) {

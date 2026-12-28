@@ -1593,6 +1593,9 @@ def a_serving_assembly_that_reaches_for_the_network():
         # with no collaboration joined, nothing is sent. WebhookTargets' handler refuses a private, loopback or link-local
         # address unless Graticula:CollaborationAllowPrivate is set.
         "src/Graticula.Host/Collaboration/CollaborationChannel.cs",
+        # ADR-374: pictures of an oriented imagery layer, from a store in a bucket that an administrator registered or an
+        # address a layer names. Refused for a private address unless Graticula:WebhooksAllowPrivate is set.
+        "src/Graticula.Host/OrientedImagery/ImageStores.cs",
         # ADR-352, owner decision 2026-12-14: **the one connection nobody configured.** Ten minutes after start and then
         # weekly, a random id and the version to graticula.com, on by default, off with GRATICULA_TELEMETRY=off and off
         # wherever CI is set; the log says which at every start. It reverses Q-15's "telemetry is none" for a default

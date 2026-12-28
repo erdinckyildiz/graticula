@@ -609,7 +609,7 @@ function wmDrawBaseMapChoices() {
     && !wmGallery.some(e => wmBaseMapKey(e.baseMap) === groundKey);
 
   select.innerHTML = [
-    ...wmGallery.map(e => `<option value="gallery:${wmEscape(e.id)}">${wmEscape(e.title)}</option>`),
+    ...wmGallery.map(e => `<option translate="no" value="gallery:${wmEscape(e.id)}">${wmEscape(e.title)}</option>`),
     groundOffered || which === "ground" ? `<option value="ground">This server's map ground</option>` : "",
     `<option value="osm">OpenStreetMap</option>`,
     `<option value="none">None</option>`,
@@ -821,6 +821,8 @@ function wmNewId() {
 function wmKind(layer) {
   switch (layer.layerType) {
     case "ArcGISFeatureLayer": return layer.url ? "feature" : null;
+    // ADR-374: a layer of cameras is a layer of points; webmap-oriented.js opens what they saw.
+    case "OrientedImageryLayer": return layer.url ? "feature" : null;
     case "ArcGISMapServiceLayer": return layer.url ? "image" : null;
     // ADR-123: an image service, drawn the way a map image is and asked for its pixel values.
     case "ArcGISImageServiceLayer": return layer.url ? "imagery" : null;
@@ -1129,6 +1131,7 @@ async function wmLoadLayer(layer) {
     wmApply(layer, index);
     run.status = "ok";
     if (typeof wmtrSeen === "function") wmtrSeen();
+    if (typeof wmoiSeen === "function") wmoiSeen();
     // Its service's credits in the map's own attribution, as ArcGIS's Map Viewer shows an item's — they were read only
     // when the map was printed (ux review, 2026-10-13). Escaped: OpenLayers draws an attribution as HTML.
     const credit = run.info && run.info.copyrightText;
@@ -1362,7 +1365,7 @@ function wmDrawLayerRows() {
           data-focus="vis:${k}" aria-label="Show ${wmEscape(title)}" ${on ? "checked" : ""}>
         ${wmSwatchMarkup(run)}
         <button type="button" class="lname" data-act="select" data-layer="${k}" data-focus="sel:${k}"
-          aria-pressed="${mine ? "true" : "false"}"><span class="ltitle">${wmEscape(title)}</span>
+          aria-pressed="${mine ? "true" : "false"}"><span class="ltitle" translate="no">${wmEscape(title)}</span>
           <span class="lkind">${wmEscape(kind ? WM_KIND_LABEL[kind] : layer.layerType || "Unknown")}</span></button>
         <button type="button" class="lmore" data-act="menu" data-layer="${k}" data-focus="menu:${k}"
           aria-expanded="${menu ? "true" : "false"}" aria-controls="menu-${k}" aria-label="Actions for ${wmEscape(title)}">&hellip;</button>
@@ -1658,7 +1661,7 @@ function wmPopupPanel(layer, run, key, title) {
         const at = shown.get(e.name);
         const visible = !!(at && at.visible !== false);
         return `<tr><td><input type="checkbox" data-pop-field="${wmEscape(e.name)}"${visible ? " checked" : ""}
-            aria-label="Show the expression ${wmEscape(e.title)}"></td><td>${wmEscape(e.title)}<br><span class="lkind">Arcade expression</span></td>
+            aria-label="Show the expression ${wmEscape(e.title)}"></td><td translate="no">${wmEscape(e.title)}<br><span class="lkind">Arcade expression</span></td>
           <td><input type="text" data-pop-label="${wmEscape(e.name)}" value="${wmEscape((at && at.label) || e.title)}"
             aria-label="Label of the expression ${wmEscape(e.title)}">${(() => {
               const control = wmFormatControl(e, at && at.format);
@@ -1686,7 +1689,7 @@ function wmPopupPanel(layer, run, key, title) {
  */
 function wmDefaultPopups() {
   for (const layer of wmState.doc.operationalLayers || []) {
-    if (layer.layerType !== "ArcGISFeatureLayer" || layer.popupInfo || layer.popupEnabled === false) continue;
+    if (!["ArcGISFeatureLayer", "OrientedImageryLayer"].includes(layer.layerType) || layer.popupInfo || layer.popupEnabled === false) continue;
     const run = wmRuntime.get(layer);
     const info = run && run.info;
     const fields = wmUserFields(info);
@@ -2248,6 +2251,7 @@ function wmLayerOnClick(event) {
       if (wmTable.layer === layer) wmCloseTable();
       if (typeof wmchLayerGone === "function") wmchLayerGone(layer);
       if (typeof wmtrSeen === "function") wmtrSeen();
+    if (typeof wmoiSeen === "function") wmoiSeen();
       wmDrawTime();
       wmDrawLayerList();
       // Said in the header, with what is left: it went on counting the removed layers (ADR-079's review, 2026-10-14),
@@ -2674,7 +2678,7 @@ async function wmAddService(name, type, onlyLayer = null) {
       if (onlyLayer !== null && String(one.id) !== String(onlyLayer)) continue;
       entries.push({
         id: wmNewId(),
-        layerType: "ArcGISFeatureLayer",
+        ...(one.type === "Oriented Imagery Layer" ? { layerType: "OrientedImageryLayer" } : { layerType: "ArcGISFeatureLayer" }),
         url: `${url}/${one.id}`,
         title: layers.length === 1 ? name.split("/").pop() : `${one.name}`,
         // A network's dirty areas and subnetwork lines say so: they are drawn when they are asked for (ADR-370 §5.10).
@@ -2874,17 +2878,17 @@ async function wmIdentify(coordinate) {
   const pixelSections = pixelFound.map(({ layer, value, error, fn, className }) => {
     if (error) {
       failed++;
-      return { layer, html: `<h3>${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>` };
+      return { layer, html: `<h3 translate="no">${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>` };
     }
     if (value === null || value === undefined || value === "" || value === "NoData") return { layer, html: "" };
     valued++;
-    return { layer, html: `<h3>${wmEscape(layer.title)}</h3>${wmPixelMarkup(layer, value, fn, className)}` };
+    return { layer, html: `<h3 translate="no">${wmEscape(layer.title)}</h3>${wmPixelMarkup(layer, value, fn, className)}` };
   });
   const featureSections = answers.map(({ layer, payload, error }) => {
     const info = (wmRuntime.get(layer) || {}).info;
     if (error) {
       failed++;
-      return `<h3>${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>`;
+      return `<h3 translate="no">${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>`;
     }
 
     const features = (payload && payload.features) || [];
@@ -2893,15 +2897,15 @@ async function wmIdentify(coordinate) {
     count += features.length;
     wmHighlight.getSource().addFeatures(WM_ESRI.readFeatures(payload, { featureProjection: WM_MERCATOR }));
 
-    return `<h3>${wmEscape(layer.title)} <span class="lkind">${features.length}${payload.exceededTransferLimit ? "+" : ""}</span></h3>`
+    return `<h3><span translate="no">${wmEscape(layer.title)}</span> <span class="lkind">${features.length}${payload.exceededTransferLimit ? "+" : ""}</span></h3>`
       + features.map(f => {
         const key = wmRemember(layer, f);
         // Each record is headed by its name when the map's pop-up gives it no title of its own (UX sweep round 2, m3).
         const named = count > 1 && !(layer.popupInfo && layer.popupInfo.title)
-          ? `<h4 class="ptitle">${wmEscape(wmFeatureTitle(wmIdentified.get(key)))}</h4>` : "";
+          ? `<h4 class="ptitle" translate="no">${wmEscape(wmFeatureTitle(wmIdentified.get(key)))}</h4>` : "";
         const body = wmPopupMarkup(layer, f.attributes, info, f, key);
         const waits = typeof wmpaWaiting !== "undefined" && wmpaWaiting.has(key);
-        return `<div class="feat" data-feat="${wmEscape(key)}">${named}<div class="pbody" data-pbody="${wmEscape(key)}" aria-busy="${waits}">${body}</div>${wmEditable(layer)
+        return `<div class="feat" data-feat="${wmEscape(key)}">${typeof wmoiIs === "function" && wmoiIs(layer) ? `<div class="row featacts"><button type="button" class="tiny primary" data-oi-show="${wmEscape(key)}">Open the picture</button></div>` : ""}${named}<div class="pbody" data-pbody="${wmEscape(key)}" aria-busy="${waits}">${body}</div>${wmEditable(layer)
           ? `<div class="row featacts"><button type="button" class="tiny" data-edit="${wmEscape(key)}"
               aria-label="Edit ${wmEscape(wmFeatureName(wmIdentified.get(key)))}">Edit</button>${wmEditable(layer, "Delete")
               ? `<button type="button" class="tiny danger" data-delete="${wmEscape(key)}"
@@ -3052,6 +3056,8 @@ document.addEventListener("keydown", event => {
 /** Asks what is at a point, as a click does — unless the map is measuring, drawing or holding an unsaved edit. */
 function wmIdentifyAt(coordinate) {
   if (wmMeasuring || wmAdding.draw) return;
+  // ADR-374: while pictures are explored a press asks for the picture of that place.
+  if (typeof wmoiPick === "function" && wmoiPick(coordinate)) return;
   // ADR-370: a place chosen for a trace is not a question about what is there.
   if (typeof wmtrPick === "function" && wmtrPick(coordinate)) return;
   // ADR-348 §3: a point marked for the assistant is not a question about what is there.
@@ -3133,7 +3139,7 @@ wm$("searchForm").addEventListener("submit", async event => {
   for (const answer of answers) {
     if (answer.skipped || !answer.payload && !answer.error) continue;
     if (answer.error) {
-      blocks.push(`<li class="group">${wmEscape(answer.layer.title)}</li><li class="said bad">${wmEscape(answer.error)}</li>`);
+      blocks.push(`<li class="group"><span translate="no">${wmEscape(answer.layer.title)}</span></li><li class="said bad">${wmEscape(answer.error)}</li>`);
       continue;
     }
 
@@ -3141,7 +3147,7 @@ wm$("searchForm").addEventListener("submit", async event => {
     if (!features.length) continue;
 
     const labelField = answer.info.displayField || answer.fields[0];
-    blocks.push(`<li class="group">${wmEscape(answer.layer.title)}</li>`
+    blocks.push(`<li class="group"><span translate="no">${wmEscape(answer.layer.title)}</span></li>`
       + features.map(feature => {
         const at = wmSearchHits.push({ feature, layer: answer.layer }) - 1;
         const label = feature.get(labelField) ?? answer.fields.map(f => feature.get(f)).find(Boolean) ?? `#${feature.getId()}`;
@@ -3173,7 +3179,7 @@ wm$("searchResults").addEventListener("click", event => {
   delete attributes[hit.feature.getGeometryName()];
 
   const card = wm$("identify");
-  card.innerHTML = `<div class="top"><b>${wmEscape(hit.layer.title)}</b>
+  card.innerHTML = `<div class="top"><b translate="no">${wmEscape(hit.layer.title)}</b>
     <button class="tiny" data-close aria-label="Close">&times;</button></div>
     <table class="feature">${wmAttributeRows(attributes, info)}</table>`;
   card.hidden = false;
@@ -3318,7 +3324,7 @@ function wmDrawAnalysis() {
   none.hidden = true;
   wm$("azPick").hidden = false;
   const was = pick.value;
-  pick.innerHTML = layers.map(layer => `<option value="${wmEscape(layer.url)}">${wmEscape(layer.title || "Untitled layer")}</option>`).join("");
+  pick.innerHTML = layers.map(layer => `<option value="${wmEscape(layer.url)}"${layer.title ? ' translate="no"' : ""}>${wmEscape(layer.title || "Untitled layer")}</option>`).join("");
   if (layers.some(layer => layer.url === was)) pick.value = was;
   if (pick.value !== was || !wm$("azName")) wmOpenAnalysis();
 }
@@ -3426,8 +3432,13 @@ function wmOpenSheet(open) {
   wmResized();
 }
 
+/** Whether the reader has touched the map since it last moved; the moveend below reads it (ADR-119). */
+let wmMovedByHand = false;
+
 /** The map is told its size changed, after the grid has given a column to a panel or taken one back. */
 function wmResized() {
+  // The page changed the map's frame, not the reader the map's view (ADR-119): the move that follows is no change.
+  wmMovedByHand = false;
   requestAnimationFrame(() => wmMap.updateSize());
 }
 
@@ -3495,10 +3506,10 @@ document.addEventListener("keydown", event => {
 // ADR-367: Charts writes the layer's charts; its panel and the chart under the map are webmap-charts.js's.
 const WM_LAYER_TOOLS = ["properties", "style", "filter", "popup", "form", "labels", "charts"];
 // ADR-370: Trace is offered when a layer's service has a network; its panel is webmap-trace.js's.
-const WM_MAP_TOOLS = ["search", "measure", "analysis", "trace"];
+const WM_MAP_TOOLS = ["search", "measure", "analysis", "trace", "imagery"];
 const WM_TOOL_NAMES = {
   properties: "Properties", style: "Styles", filter: "Filter", popup: "Pop-ups", form: "Forms", labels: "Labels", charts: "Charts",
-  search: "Search", measure: "Measure", analysis: "Analysis", trace: "Trace",
+  search: "Search", measure: "Measure", analysis: "Analysis", trace: "Trace", imagery: "Oriented imagery",
 };
 
 function wmSelectedLayer() {
@@ -3563,6 +3574,7 @@ function wmOpenTool(tool, focus = false) {
   if (tool !== "measure") wmStopMeasuring();
   if (tool === "search") wmDrawSearchState();
   if (tool === "analysis") wmDrawAnalysis();
+  if (tool === "imagery") wmoiOpened();
   if (typeof wmtrLeft === "function") { if (tool === "trace") wmtrOpened(); else wmtrLeft(); }
 
   wmDrawLayerList();
@@ -3580,6 +3592,7 @@ function wmCloseTool() {
   }
   if (wmSide.tool === "trace") wmtrLeft();
   wmSide.tool = null;
+  if (typeof wmoiLeft === "function") wmoiLeft();
   document.body.classList.remove("ropen", "rform");
   wm$("side").hidden = true;
   wmDrawSide();
@@ -4154,6 +4167,7 @@ wm$("mapDelete").addEventListener("click", async () => {
 /** Draws a document: basemap, layers, view. */
 async function wmOpen(doc) {
   if (typeof wmchLayerGone === "function") wmchLayerGone(null);
+  if (typeof wmoiForget === "function") wmoiForget();
   if (typeof wmtrForget === "function") { wmtrForget(); wm$("tool-trace").hidden = true; }
   wmState.doc = doc && typeof doc === "object" ? doc : wmEmptyDocument();
   const lifted = wmLiftGroups(wmState.doc);
@@ -4985,7 +4999,6 @@ async function wmTakeThumbnail(id) {
 
 // ADR-119: a view the reader moved is a change — the saved view and the picture come from it — but a view the page
 // moved itself (opening, zooming to a layer) is not.
-let wmMovedByHand = false;
 for (const kind of ["pointerdown", "wheel", "keydown"]) {
   wmMap.getViewport().addEventListener(kind, () => { wmMovedByHand = true; }, { passive: true });
 }
@@ -6131,7 +6144,8 @@ const WM_TIME_UNITS = [
 /** The `time` a layer is asked with: the window, for a layer that has time; nothing otherwise. */
 function wmTimeParam(layer) {
   const info = (wmRuntime.get(layer) || {}).info;
-  if (!wmTime.span || !info || !info.timeInfo) return {};
+  // Over all of the time nothing is asked, or a feature without a date would be missing from "All time".
+  if (!wmTime.span || !info || !info.timeInfo || wmTimeWhole()) return {};
   return { time: `${Math.round(wmTimeAt(wmTime.start))},${Math.round(wmTimeAt(wmTime.end))}` };
 }
 
@@ -6186,7 +6200,10 @@ function wmDrawTime() {
     return;
   }
 
-  const first = !wmTime.span;
+  // Another layer with time may widen the span. A window over all of it stays over all of it, and a narrower one keeps
+  // its moments: read as stops of the new span, it hid whatever the later layer had before or after the first one's.
+  const first = !wmTime.span, whole = !first && wmTimeWhole(), held = first || whole ? null : [wmTimeAt(wmTime.start), wmTimeAt(wmTime.end)];
+  const toStop = ms => Math.max(0, Math.min(wmTime.stops, Math.round((ms - low) / wmTime.unit)));
   wmTime.span = [low, high];
   // The unit that cuts the span into no more than about two hundred stops.
   const [unit] = WM_TIME_UNITS.find(([ms]) => (high - low) / ms <= 200) || WM_TIME_UNITS[WM_TIME_UNITS.length - 1];
@@ -6197,11 +6214,11 @@ function wmDrawTime() {
   if (first) {
     // The window the map was saved with, or the whole span.
     const saved = (((wmState.doc.widgets || {}).timeSlider || {}).properties || {}).currentTimeExtent;
-    const toStop = ms => Math.max(0, Math.min(wmTime.stops, Math.round((ms - low) / unit)));
     [wmTime.start, wmTime.end] = Array.isArray(saved) && saved.every(Number.isFinite)
       ? [toStop(saved[0]), Math.max(toStop(saved[0]), toStop(saved[1]))]
       : [0, wmTime.stops];
-  }
+  } else if (whole) [wmTime.start, wmTime.end] = [0, wmTime.stops];
+  else [wmTime.start, wmTime.end] = [toStop(held[0]), Math.max(toStop(held[0]), toStop(held[1]))];
   wm$("timeFirst").textContent = wmTimeSaid(low);
   wm$("timeLast").textContent = wmTimeSaid(high);
   bar.hidden = false;
@@ -6244,6 +6261,7 @@ function wmApplyTime() {
       if (source && source.refresh) source.refresh();
     }
     if (typeof wmchRefresh === "function") for (const layer of wmTimeLayers()) wmchRefresh(layer);
+    if (typeof wmoiRefresh === "function") wmoiRefresh();
     if (wmTable.layer && wmTimeLayers().includes(wmTable.layer)) {
       wmTable.page = 0;
       wmLoadTable();

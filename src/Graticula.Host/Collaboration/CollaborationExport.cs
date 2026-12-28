@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Graticula.Api.ArcGis;
 using Graticula.Host.Mcp;
 
 namespace Graticula.Host.Collaboration;
@@ -34,7 +35,8 @@ internal sealed class CollaborationExport(CollaborationCaller caller)
     /// <summary>What a layer's document says of its making; the rest is worked out again by the server that has the copy.</summary>
     private static readonly string[] LayerFields =
         ["id", "name", "type", "geometryType", "hasZ", "hasM", "fields", "minScale", "maxScale", "relationships", "timeInfo",
-         "globalIdField", "objectIdField", "editFieldsInfo", "sourceSpatialReference", "hasAttachments", "description"];
+         "globalIdField", "objectIdField", "editFieldsInfo", "sourceSpatialReference", "hasAttachments", "description",
+         "orientedImageryInfo"];
 
     /// <summary>Hashes a document, whatever order its reader wrote it in.</summary>
     internal static string Hash(JsonNode? node) =>
@@ -84,7 +86,7 @@ internal sealed class CollaborationExport(CollaborationCaller caller)
 
         // Group layers and the layers a network or a parcel fabric adds over the service draw nothing of their own.
         return (service, [.. CollabJson.Objects(all, "layers").Concat(CollabJson.Objects(all, "tables"))
-            .Where(l => CollabJson.Text(l, "type") is "Feature Layer" or "Table").Select(l => CollabJson.Copy(l))]);
+            .Where(l => CollabJson.Text(l, "type") is "Feature Layer" or FeatureServerMetadataWriter.OrientedImageryLayerType or "Table").Select(l => CollabJson.Copy(l))]);
     }
 
     /// <summary>

@@ -2822,7 +2822,7 @@ internal static partial class PortalEndpoints
 
         static bool Feature(JsonElement l) =>
             l.TryGetProperty("layerType", out JsonElement t) && t.ValueKind == JsonValueKind.String
-                ? t.GetString() == "ArcGISFeatureLayer"
+                ? t.GetString() is "ArcGISFeatureLayer" or "OrientedImageryLayer"
                 : l.TryGetProperty("url", out JsonElement u) && u.ValueKind == JsonValueKind.String
                     && u.GetString()!.Contains("/FeatureServer", StringComparison.OrdinalIgnoreCase);
     }

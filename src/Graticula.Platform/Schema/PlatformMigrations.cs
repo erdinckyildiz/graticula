@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(161);
+    public static SchemaVersion ComponentSchemaVersion => new(163);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -190,7 +190,25 @@ public static class PlatformMigrations
         AServiceMayBeANetworkV160,
         AServiceMayBeAParcelFabricV161,
         DeploymentsCollaborateV162,
+        ALayerMayHoldOrientedImageryV163,
     ]);
+
+    /// <summary>
+    /// A layer of camera points may hold oriented imagery — ADR-374: what its images are, and the registered data store they
+    /// are read from.
+    /// </summary>
+    /// <remarks>
+    /// <b>Expand</b>: null for every layer before this, and a node older than this serves the layer as a feature layer.
+    /// The data store is not a foreign key inside the document: a store that is gone leaves images that do not open, not a
+    /// layer that cannot be read.
+    /// </remarks>
+    private static Migration ALayerMayHoldOrientedImageryV163 => Migration.Expand(
+        new SchemaVersion(163),
+        "A layer of camera points may hold oriented imagery (ADR-374).",
+
+        "alter table layer add column if not exists oriented_imagery jsonb",
+
+        "alter table layer add column if not exists image_store uuid");
 
     /// <summary>
     /// Deployments collaborate — ADR-372: a collaboration, who takes part, its workspaces and the group each side links, the

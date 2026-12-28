@@ -170,7 +170,7 @@ public sealed class PortalContentAddsAreStudiosImportTests
         Assert.True(PortalEndpoints.TryReadLayerDesign(
             Json("""
                 {"name":"points","type":"Feature Layer","geometryType":"esriGeometryPoint","objectIdField":"OBJECTID",
-                 "hasAttachments":false,"hasZ":true,"extent":{"xmin":0,"ymin":0,"xmax":1,"ymax":1,"spatialReference":{"wkid":4326}},
+                 "hasAttachments":true,"hasZ":true,"extent":{"xmin":0,"ymin":0,"xmax":1,"ymax":1,"spatialReference":{"wkid":4326}},
                  "fields":[{"name":"OBJECTID","type":"esriFieldTypeOID"},{"name":"label","type":"esriFieldTypeString","length":64,"domain":null}]}
                 """),
             string.Empty, "svc", null, out HostedDataEndpoints.LayerDesign? design, out string? error), error);
@@ -199,7 +199,6 @@ public sealed class PortalContentAddsAreStudiosImportTests
 
     [Theory]
     [InlineData("""{"name":"a","geometryType":"esriGeometryPoint","drawingInfo":{"renderer":{}}}""", "drawingInfo")]
-    [InlineData("""{"name":"a","geometryType":"esriGeometryPoint","hasAttachments":true}""", "attachments")]
     [InlineData("""{"name":"a","geometryType":"esriGeometryPoint","templates":[]}""", "templates")]
     [InlineData("""{"name":"a","geometryType":"esriGeometryEnvelope"}""", "esriGeometryEnvelope")]
     [InlineData("""{"geometryType":"esriGeometryPoint"}""", "name")]

@@ -529,12 +529,21 @@
         <input type="range" id="dlTime" min="0" max="1439" step="5" value="${minutes}">
         <div class="row"><button type="button" data-act="play">Play the day</button></div>
         <label class="check"${this.shadowsOnly ? " hidden" : ""}><input type="checkbox" id="dlShadows" ${this.env.lighting.directShadowsEnabled || this.shadowsOnly ? "checked" : ""}> Shadows</label>
+        ${this.shadowsOnly ? "" : `<label class="check"><input type="checkbox" id="dlGlow" ${this.env.lighting.glow ? "checked" : ""}> Glow effect</label>
+        <div data-glow ${this.env.lighting.glow ? "" : "hidden"}><label class="field" for="dlGlowBy">Glow</label>
+          <input type="range" id="dlGlowBy" min="0" max="100" step="5" value="${Math.round((this.env.lighting.glow ? this.env.lighting.glow.intensity : 0.5) * 100)}">
+          <div class="sc-ends" aria-hidden="true"><span>Low</span><span>High</span></div></div>
+        <p class="hint" data-glow-none ${this.view.glowing ? "hidden" : ""}>Light spreads around surfaces that give light of their own. No layer shown has any: set Glow in a layer’s style.</p>`}
         <p class="said" data-says role="status" aria-live="polite"></p>`;
       if (this.shadowsOnly && !this.env.lighting.directShadowsEnabled) { this.env.lighting.directShadowsEnabled = true; this.env.apply(); }
       const apply = () => this.apply();
       this.$("#dlDate").addEventListener("change", apply);
       this.$("#dlTime").addEventListener("input", apply);
       this.$("#dlShadows").addEventListener("change", apply);
+      if (!this.shadowsOnly) {
+        this.$("#dlGlow").addEventListener("change", () => { this.$("[data-glow]").hidden = !this.$("#dlGlow").checked; this.glow(); });
+        this.$("#dlGlowBy").addEventListener("input", () => this.glow());
+      }
       this.$("[data-act=play]").addEventListener("click", () => this.play());
     }
     apply() {
@@ -545,6 +554,11 @@
       this.env.lighting.directShadowsEnabled = this.$("#dlShadows").checked;
       this.env.lighting.displayUTCOffset = this.offset;
       this.env.apply();
+    }
+    glow() {
+      this.env.lighting.glow = this.$("#dlGlow").checked ? { intensity: Number(this.$("#dlGlowBy").value) / 100 } : null;
+      this.env.apply();
+      this.$("[data-glow-none]").hidden = !!this.view.glowing;
     }
     play() {
       const button = this.$("[data-act=play]");
@@ -671,81 +685,164 @@
 
   // --------------------------------------------------------------------------------------------- location
 
-  /** UTM coordinates of a point (WGS 84), as zone, hemisphere, easting and northing in metres. */
-  function utm(lon, lat) {
-    const zone = Math.floor((lon + 180) / 6) + 1;
-    const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996;
-    const e2 = f * (2 - f), ep2 = e2 / (1 - e2);
-    const phi = (lat * Math.PI) / 180, lambda = (lon * Math.PI) / 180, lambda0 = (((zone - 1) * 6 - 180 + 3) * Math.PI) / 180;
-    const N = a / Math.sqrt(1 - e2 * Math.sin(phi) ** 2), T = Math.tan(phi) ** 2, Cc = ep2 * Math.cos(phi) ** 2, A = Math.cos(phi) * (lambda - lambda0);
-    const M = a * ((1 - e2 / 4 - (3 * e2 ** 2) / 64 - (5 * e2 ** 3) / 256) * phi - ((3 * e2) / 8 + (3 * e2 ** 2) / 32 + (45 * e2 ** 3) / 1024) * Math.sin(2 * phi)
-      + ((15 * e2 ** 2) / 256 + (45 * e2 ** 3) / 1024) * Math.sin(4 * phi) - ((35 * e2 ** 3) / 3072) * Math.sin(6 * phi));
-    const easting = k0 * N * (A + ((1 - T + Cc) * A ** 3) / 6 + ((5 - 18 * T + T ** 2 + 72 * Cc - 58 * ep2) * A ** 5) / 120) + 500000;
-    let northing = k0 * (M + N * Math.tan(phi) * (A ** 2 / 2 + ((5 - T + 9 * Cc + 4 * Cc ** 2) * A ** 4) / 24 + ((61 - 58 * T + T ** 2 + 600 * Cc - 330 * ep2) * A ** 6) / 720));
-    if (lat < 0) northing += 10000000;
-    return { zone, hemisphere: lat < 0 ? "S" : "N", easting, northing };
-  }
-  function dms(v, pos, neg) {
-    const s = v < 0 ? neg : pos;
-    v = Math.abs(v);
-    const d = Math.floor(v), m = Math.floor((v - d) * 60), sec = ((v - d) * 60 - m) * 60;
-    return `${d}° ${pad(m)}′ ${sec.toFixed(2).padStart(5, "0")}″ ${s}`;
-  }
-  /** "lat, lon" in decimal degrees, or two DMS values, read into [lon, lat]; null when it is neither. */
+  /** A typed point, in any notation coordinates.js reads, as [lon, lat]; null when it is none. */
   function parsePoint(text) {
-    const t = String(text).trim();
-    const dd = /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/.exec(t);
-    if (dd) { const lat = Number(dd[1]), lon = Number(dd[2]); return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lon, lat] : null; }
-    const parts = [...t.matchAll(/(\d+(?:\.\d+)?)\s*°\s*(?:(\d+(?:\.\d+)?)\s*['′]\s*)?(?:(\d+(?:\.\d+)?)\s*["″]\s*)?([NSEW])/gi)];
-    if (parts.length === 2) {
-      const val = p => (Number(p[1]) + Number(p[2] || 0) / 60 + Number(p[3] || 0) / 3600) * (/[SW]/i.test(p[4]) ? -1 : 1);
-      const lat = parts.find(p => /[NS]/i.test(p[4])), lon = parts.find(p => /[EW]/i.test(p[4]));
-      return lat && lon ? [val(lon), val(lat)] : null;
-    }
-    return null;
+    const p = root.GraticulaCoordinates.parseCoordinate(text);
+    return p && [p[1], p[0]];
   }
 
-  /** Where the pointer is, and where was clicked, in four systems; and going to a point typed in. */
+  /** The notations a place is written in, and whether the elevation is in feet: the reader's own, kept in the browser. */
+  const NOTATIONS = [["dd", "Decimal degrees"], ["ddm", "Degrees and minutes"], ["dms", "Degrees, minutes and seconds"], ["xy", "Longitude, latitude"],
+    ["mgrs", "MGRS"], ["utm", "UTM"], ["usng", "USNG"], ["basemap", "Basemap"]];
+  const KEPT = "graticula-scene-location";
+  const copyIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>';
+
+  /**
+   * The place under the pointer, and the one clicked — ADR-375, as ArcGIS's Location tool: its coordinates in the
+   * notations the reader chooses, its elevation, its address from the organisation's locators, and the picture of it from
+   * a layer of oriented imagery. `options.geocoders()` answers `[{ name, url }]` and `options.ask(url)` a service's JSON;
+   * `options.imagery` is scene-oriented.js's reader of pictures. A caller that gives none of them has the coordinates.
+   */
   class LocationTool extends Tool {
     constructor(o) {
       super(o, "location");
+      const kept = (() => { try { return JSON.parse(localStorage.getItem(KEPT)) || {}; } catch { return {}; } })();
+      const known = NOTATIONS.map(([k]) => k);
+      this.notations = (Array.isArray(kept.notations) ? kept.notations : ["dd", "dms", "utm", "basemap"]).filter(k => known.includes(k));
+      if (!this.notations.length) this.notations = ["dd"];
+      this.feet = kept.feet === true;
       this.box.innerHTML = `<h3>Location</h3>
-        <p class="hint">The point under the pointer in decimal degrees, degrees-minutes-seconds, Web Mercator and UTM. Click to hold a point; the pointer is followed again with the button.</p>
-        <dl data-result></dl>
-        <div class="row"><button type="button" data-act="follow" hidden>Follow the pointer</button></div>
+        <p class="hint" data-hint>Point at a place for its coordinates and elevation. Click it to hold it.</p>
+        <div data-result class="sc-place"></div>
+        <div class="sc-place" data-address hidden></div>
+        <div data-imagery hidden></div>
+        <div class="row"><button type="button" data-act="new" hidden>New location</button></div>
         <label class="field" for="locGo">Go to a point</label>
         <div class="row"><input type="text" id="locGo" dir="ltr" placeholder="39.93, 32.86" autocomplete="off" style="flex:1"><button type="button" data-act="go">Go</button></div>
-        <p class="hint">Latitude then longitude, as decimals or as degrees, minutes and seconds with N, S, E or W.</p>
+        <p class="hint">Latitude then longitude, or a UTM, MGRS or USNG reference. The point is held.</p>
+        <details data-settings><summary>Settings</summary>
+          <fieldset class="fields"><legend>Coordinates shown</legend>${NOTATIONS.map(([k, label]) => `<label class="check"><input type="checkbox" data-notation="${k}" ${this.notations.includes(k) ? "checked" : ""}> <span>${label}</span></label>`).join("")}</fieldset>
+          <label class="field" for="locUnit">Elevation in</label><select id="locUnit"><option value="m">Metres</option><option value="ft"${this.feet ? " selected" : ""}>Feet</option></select>
+        </details>
         <p class="said" data-says role="status" aria-live="polite"></p>`;
       const C = Cs();
       this.handler = new C.ScreenSpaceEventHandler(this.view.engine.scene.canvas);
-      this.handler.setInputAction(e => this.show(e.endPosition, false), C.ScreenSpaceEventType.MOUSE_MOVE);
-      this.clickHandle = this.view.on("click", e => this.show({ x: e.x, y: e.y }, true));
+      this.handler.setInputAction(e => { if (!this.held) this.show(this.view.toMap(e.endPosition)); }, C.ScreenSpaceEventType.MOUSE_MOVE);
+      this.clickHandle = this.view.on("click", e => { e.stopPropagation(); const at = this.view.toMap({ x: e.x, y: e.y }); if (at) this.hold(at); });
       this.$("[data-act=go]").addEventListener("click", () => this.go());
-      this.$("[data-act=follow]").addEventListener("click", () => { this.held = false; this.$("[data-act=follow]").hidden = true; this.say("Following the pointer."); });
+      this.$("[data-act=new]").addEventListener("click", () => this.fresh());
       this.$("#locGo").addEventListener("keydown", e => { if (e.key === "Enter") this.go(); });
+      this.box.addEventListener("click", e => { const b = e.target.closest("[data-copy]"); if (b) this.copy(b); const more = e.target.closest("[data-act=more]"); if (more) this.others(more); });
+      this.$("[data-settings]").addEventListener("change", () => this.set());
+      if (o.imagery && o.imagery.layers().length) { this.$("[data-imagery]").hidden = false; o.imagery.start(this.$("[data-imagery]"), text => this.say(text)); }
+      this.show(null);
     }
-    show(position, clicked) {
-      if (this.held && !clicked) return;
-      const at = this.view.toMap(position);
-      if (!at) return;
-      if (clicked) { this.held = true; this.$("[data-act=follow]").hidden = false; }
-      const u = utm(at.longitude, at.latitude);
-      const [mx, my] = S.mercator(at.longitude, at.latitude);
-      this.$("[data-result]").innerHTML = `<dt>Degrees</dt><dd><span dir="ltr">${at.latitude.toFixed(6)}, ${at.longitude.toFixed(6)}</span></dd>
-        <dt>DMS</dt><dd><span dir="ltr">${esc(dms(at.latitude, "N", "S"))}<br>${esc(dms(at.longitude, "E", "W"))}</span></dd>
-        <dt>Web Mercator</dt><dd><span dir="ltr">${num(mx, 1)}, ${num(my, 1)}</span></dd>
-        <dt>UTM</dt><dd><span dir="ltr">${u.zone}${u.hemisphere} ${num(u.easting, 0)} E ${num(u.northing, 0)} N</span></dd>
-        <dt>Height</dt><dd><span dir="ltr">${esc(length(at.z))}</span></dd>`;
-      if (clicked) this.say("The clicked point is held.");
+    set() {
+      const chosen = [...this.box.querySelectorAll("[data-notation]:checked")].map(b => b.dataset.notation);
+      // One is always shown: the last box that was on stays on.
+      if (!chosen.length) { this.box.querySelector(`[data-notation="${this.notations[0]}"]`).checked = true; this.notations = [this.notations[0]]; this.say("One notation is always shown."); } else this.notations = chosen;
+      this.feet = this.$("#locUnit").value === "ft";
+      try { localStorage.setItem(KEPT, JSON.stringify({ notations: this.notations, feet: this.feet })); } catch { /* private mode: for this visit */ }
+      this.show(this.at);
     }
-    go() {
-      const p = parsePoint(this.$("#locGo").value);
+    height(z) {
+      if (!Number.isFinite(z)) return "—";
+      return this.feet ? T("{0} ft", num(z / 0.3048, 1)) : T("{0} m", num(z, 1));
+    }
+    /** Every notation of a place that is chosen, as `[name, text]`. */
+    written(at) {
+      const all = root.GraticulaCoordinates.coordinateFormats(at.latitude, at.longitude), [mx, my] = S.mercator(at.longitude, at.latitude);
+      // The scene's basemaps are Web Mercator's: metres, east and north.
+      all.basemap = Math.abs(at.latitude) < 85.06 ? `${mx.toFixed(1)}, ${my.toFixed(1)}` : "";
+      return NOTATIONS.filter(([k]) => this.notations.includes(k)).map(([k, label]) => [label, all[k] || "—"]);
+    }
+    row(label, text, plain = true) {
+      return `<div class="sc-row"><span class="sc-label">${label}</span><span class="sc-value"${plain ? ' translate="no" dir="ltr"' : ""}>${esc(text)}</span>${this.held && text !== "—"
+        ? `<button type="button" class="tiny" data-copy="${esc(text)}" aria-label="${esc(T("Copy: {0}", T(label)))}" title="${esc(T("Copy: {0}", T(label)))}">${copyIcon}</button>` : ""}</div>`;
+    }
+    show(at) {
+      this.at = at;
+      this.$("[data-result]").innerHTML = at ? this.written(at).map(([label, text]) => this.row(label, text)).join("") + this.row("Elevation", this.height(at.z))
+        : `<p class="hint">No place is pointed at.</p>`;
+    }
+    /** Holds a place: marks it, and looks up its address and its picture. */
+    async hold(at) {
+      this.held = true;
+      const turn = this.turn = (this.turn || 0) + 1, C = Cs();
+      this.show(at);
+      this.source.entities.removeAll();
+      this.source.entities.add({ position: at.cartesian || C.Cartesian3.fromDegrees(at.longitude, at.latitude, at.z || 0),
+        point: { pixelSize: 12, color: C.Color.fromCssColorString("#d0021b"), outlineColor: C.Color.WHITE, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+      this.view.engine.scene.requestRender();
+      this.$("[data-hint]").textContent = "This place is held. Click another to hold that one instead.";
+      this.$("[data-act=new]").hidden = false;
+      this.say("The place is held.");
+      if (this.options.imagery) this.options.imagery.ask(at);
+      await this.address(at, turn);
+    }
+    /** Follows the pointer again. */
+    fresh() {
+      this.held = false;
+      this.turn = (this.turn || 0) + 1;
+      this.source.entities.removeAll();
+      this.view.engine.scene.requestRender();
+      this.$("[data-address]").hidden = true;
+      this.$("[data-hint]").textContent = "Point at a place for its coordinates and elevation. Click it to hold it.";
+      if (this.options.imagery) this.options.imagery.clear();
+      this.show(null);
+      this.say("Following the pointer.");
+      const settings = this.$("[data-settings] summary");
+      this.$("[data-act=new]").hidden = true;
+      if (document.activeElement === document.body) (this.$("#locGo") || settings).focus();
+    }
+    /** What a locator says is at a place: its address, or null when it says nothing. */
+    async named(locator, at) {
+      const said = await this.options.ask(`${locator.url}/reverseGeocode?${new URLSearchParams({ f: "json", outSR: "4326", location: JSON.stringify({ x: at.longitude, y: at.latitude, spatialReference: { wkid: 4326 } }) })}`);
+      const a = said && said.address;
+      return (a && (a.LongLabel || a.Match_addr || a.Address)) || null;
+    }
+    async address(at, turn) {
+      if (!this.options.geocoders) return;
+      const box = this.$("[data-address]");
+      if (!this.locators) this.locators = await this.options.geocoders().catch(() => []);
+      if (turn !== this.turn || !this.locators.length) return;
+      box.hidden = false;
+      box.innerHTML = this.row("Address or place", T("Finding the address…"), false).replace(/<button[\s\S]*<\/button>/, "");
+      let text = null, failed = false;
+      try { text = await this.named(this.locators[0], at); } catch (e) { failed = !/unable|no address|not find/i.test(e.message || ""); }
+      if (turn !== this.turn) return;
+      box.innerHTML = (text ? this.row("Address or place", text).replace(' dir="ltr"', ' dir="auto"')
+        : `<div class="sc-row"><span class="sc-label">Address or place</span><span class="sc-value">${failed ? "The locator did not answer." : "No address was found here."}</span></div>`)
+        + (this.locators.length > 1 ? `<button type="button" class="linkish" data-act="more">Show more results</button>` : "");
+      this.say(text ? T("The place is held: {0}", text) : "The place is held.");
+    }
+    /** What the organisation's other locators say of the place. */
+    async others(button) {
+      const at = this.at, turn = this.turn;
+      button.disabled = true;
+      const found = await Promise.all(this.locators.slice(1).map(async l => ({ l, text: await this.named(l, at).catch(() => null) })));
+      if (turn !== this.turn) return;
+      const list = document.createElement("div");
+      list.tabIndex = -1;
+      list.innerHTML = found.map(({ l, text }) => `<div class="sc-row"><span class="sc-label" translate="no">${esc(l.name)}</span><span class="sc-value"${text ? ' translate="no" dir="auto"' : ""}>${text ? esc(text) : "No address was found here."}</span>${text
+        ? `<button type="button" class="tiny" data-copy="${esc(text)}" aria-label="${esc(T("Copy: {0}", l.name))}" title="${esc(T("Copy: {0}", l.name))}">${copyIcon}</button>` : ""}</div>`).join("");
+      button.replaceWith(list);
+      list.focus();
+    }
+    async copy(button) {
+      try { await navigator.clipboard.writeText(button.dataset.copy); this.say(T("Copied: {0}", `\u2068${button.dataset.copy}\u2069`)); } catch { this.say("The browser did not let this page copy."); }
+    }
+    async go() {
+      const p = root.GraticulaCoordinates.parseCoordinate(this.$("#locGo").value);
       if (!p) { this.say("That is not a point this can read: try 39.93, 32.86."); return; }
-      this.view.goTo({ x: p[0], y: p[1], spatialReference: { wkid: 4326 } }, { height: 1500 });
-      this.say(`Going to ${p[1].toFixed(5)}, ${p[0].toFixed(5)}.`);
+      const [latitude, longitude] = p, z = await this.view.groundHeight(longitude, latitude);
+      // From no higher than now: somebody already near the ground is not taken away from it.
+      const above = Number(this.view.camera && this.view.camera.position && this.view.camera.position.z) - (z || 0);
+      this.view.goTo({ x: longitude, y: latitude, spatialReference: { wkid: 4326 } }, { height: above > 0 ? Math.min(1500, Math.max(50, above)) : 1500 });
+      this.hold({ latitude, longitude, z });
     }
-    destroy() { this.handler.destroy(); this.clickHandle.remove(); super.destroy(); }
+    clear() { super.clear(); if (this.options && this.options.imagery) this.options.imagery.clear(); }
+    destroy() { this.handler.destroy(); this.clickHandle.remove(); if (this.options.imagery) this.options.imagery.end(); super.destroy(); }
   }
 
   // --------------------------------------------------------------------------------------------- search
@@ -1254,5 +1351,4 @@
   S.analysisFromJSON = analysisFromJSON;
   S.sketch = sketch;
   S.parsePoint = parsePoint;
-  S.utm = utm;
 })(typeof window !== "undefined" ? window : globalThis);

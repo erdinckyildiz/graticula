@@ -383,6 +383,12 @@ internal static partial class AdminEndpoints
                 {
                     await catalog.SetContingentValuesAsync(address.Id, contingent, cancellation).ConfigureAwait(false);
                 }
+
+                // ADR-374: a view of camera points shows the same images.
+                if (layer.OrientedImagery is not null)
+                {
+                    await catalog.SetOrientedImageryAsync(address.Id, layer.OrientedImagery, layer.ImageStore, cancellation).ConfigureAwait(false);
+                }
             }
 
             PublishedService view = (await published.FindServiceAsync(source.Folder, viewName, cancellation).ConfigureAwait(false))!;

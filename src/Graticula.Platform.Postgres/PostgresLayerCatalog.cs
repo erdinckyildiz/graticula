@@ -190,7 +190,11 @@ public sealed class PostgresLayerCatalog
         s.branch_versioned_at as service_branch_versioned_at,
 
         -- ADR-312, migration 146: its field groups and contingent values, or null. On the end, read by name.
-        l.contingent_values::text as contingent_values
+        l.contingent_values::text as contingent_values,
+
+        -- ADR-374, migration 163: what its images are, and where they are read from. On the end, read by name.
+        l.oriented_imagery::text as oriented_imagery,
+        l.image_store
         """;
 
     /// <summary>The joins a layer read needs: a layer, its source, its service.</summary>
@@ -628,6 +632,10 @@ public sealed class PostgresLayerCatalog
 
             // ADR-312: kept whole; what a client is served is narrowed against the columns where it is served.
             ContingentValues = ContingentValueJson.Read(Nullable(reader, "contingent_values")),
+
+            // ADR-374.
+            OrientedImagery = Nullable(reader, "oriented_imagery"),
+            ImageStore = reader.IsDBNull(reader.GetOrdinal("image_store")) ? null : reader.GetGuid(reader.GetOrdinal("image_store")),
 
             // ADR-207.
             AttachmentsIn = Nullable(reader, "attachments_in"),

@@ -171,6 +171,8 @@ internal static class SecurityHeaders
         // address of that file. A blob: address names bytes this page already holds; admitting it lets nothing leave
         // the page that could not already.
         + $"connect-src 'self' blob: https://tile.openstreetmap.org{extra}; "
+        // <b>blob:, since ADR-374.</b> An oriented imagery layer's video is played from bytes the page already holds.
+        + "media-src 'self' blob:; "
         // <b>'self', since 2026-12-16 — ADR-359.</b> Studio's own typeface, IBM Plex, is served from /studio/fonts/.
         + "font-src 'self'; "
         // <b>'self' beside blob:, since ADR-366.</b> CesiumJS decodes tiles and geometry in web workers it loads from

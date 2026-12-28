@@ -859,6 +859,15 @@ public interface IAdminCatalog
         Graticula.Catalog.ContingentValues? values,
         CancellationToken cancellationToken);
 
+    /// <summary>Makes a layer an oriented imagery layer, changes what it says of its images, or makes it ordinary again — ADR-374.</summary>
+    /// <param name="layerId">The layer.</param>
+    /// <param name="properties">ArcGIS's <c>orientedImageryProperties</c>, checked by the caller, or null.</param>
+    /// <param name="imageStore">The registered data store its images are read from, or null.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Whether a layer was updated.</returns>
+    Task<bool> SetOrientedImageryAsync(
+        Guid layerId, string? properties, Guid? imageStore, CancellationToken cancellationToken);
+
     /// <summary>
     /// Creates a feature service with no layers, and its item — ADR-257 §11: the portal's <c>createService</c>, which
     /// ArcGIS clients fill afterwards with <c>addToDefinition</c>.
