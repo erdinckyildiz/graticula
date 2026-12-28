@@ -35,9 +35,19 @@ internal static partial class SpatialUnits
     /// <returns>It.</returns>
     public static async Task<SpatialUnit> OfAsync(NpgsqlDataSource db, int srid, CancellationToken cancellation)
     {
+        return Read(await DefinitionOfAsync(db, srid, cancellation).ConfigureAwait(false));
+    }
+
+    /// <summary>The definition of a coordinate system, or null when the database has none.</summary>
+    /// <param name="db">The database.</param>
+    /// <param name="srid">Its number.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <returns>Its WKT.</returns>
+    public static async Task<string?> DefinitionOfAsync(NpgsqlDataSource db, int srid, CancellationToken cancellation)
+    {
         await using NpgsqlCommand command = db.CreateCommand("select srtext from spatial_ref_sys where srid = @srid");
         command.Parameters.AddWithValue("srid", srid);
-        return Read(await command.ExecuteScalarAsync(cancellation).ConfigureAwait(false) as string);
+        return await command.ExecuteScalarAsync(cancellation).ConfigureAwait(false) as string;
     }
 
     /// <summary>The unit a definition gives its horizontal coordinates.</summary>

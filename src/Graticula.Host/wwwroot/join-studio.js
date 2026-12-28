@@ -59,7 +59,7 @@ async function joinOpen() {
   try {
     const [layers, items] = await Promise.all([api("/admin/layers?mine=true"), api("/content/items")]);
     const views = new Set((items?.items || []).filter(i => i.isView).map(i => String(i.name).toLowerCase()));
-    joinLayers = (layers?.layers || []).filter(l => l.hosted && l.manages && l.service
+    joinLayers = (layers?.layers || []).filter(l => l.hosted && l.manages && l.service && l.keptByServer !== "work"
       && !views.has(`${l.folder ? `${l.folder}/` : ""}${l.service}`.toLowerCase()))
       .sort((a, b) => a.service.localeCompare(b.service) || a.layerIndex - b.layerIndex);
     joinState = { own, layer: own[0].id, mine: null, theirs: null, target: null, on: [], figures: [], shown: new Map(), order: "", direction: "desc", filter: "" };

@@ -8927,12 +8927,12 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 }
 
 /* ADR-369: the Versions switch and dialog (versions-studio.js). One width whatever step it is on. */
-/* The network of a service — ADR-370, utility-studio.js. */
-#untHead { margin-top: 32px; }
-#untDialog { width: min(820px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
+/* The network of a service — ADR-370, utility-studio.js — and its parcels — ADR-371, parcels-studio.js. */
+#untHead, #pclHead { margin-top: 32px; }
+:is(#untDialog, #pclDialog) { width: min(820px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
 /* The set-up of a large network has hundreds of asset types and thousands of rules: it takes the width there is. */
 #untDialog.wide { width: min(1080px, calc(100vw - 32px)); }
-#untTitle { overflow-wrap: anywhere; }
+#untTitle, #pclTitle { overflow-wrap: anywhere; }
 .untcount { color: var(--muted); font-weight: 400; margin-inline-start: 12px; }
 .untjump { display: flex; flex-wrap: wrap; gap: 0 var(--gap-4); margin-bottom: var(--gap-3); }
 @media (min-width: 720px) {
@@ -8945,28 +8945,28 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .untjump .untcount { margin-inline-start: 4px; }
 .untsteps { margin: 0 0 var(--gap-3); padding-inline-start: 20px; overflow-wrap: anywhere; }
 .untsteps li { margin-bottom: 4px; }
-#untDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
+:is(#untDialog, #pclDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
 .untlabel { display: none; }
-#untBody { position: relative; }
-#untDialog .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
-#untDialog .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
-#untDialog .dialogfoot .fill:empty { display: none; }
-#untActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-2); }
-#untDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
-#untDialog h4 { margin: var(--gap-5) 0 var(--gap-2); }
-#untDialog h5 { margin: var(--gap-4) 0 var(--gap-1); font-size: var(--t-body, 1rem); }
-#untDialog p { margin: 0 0 var(--gap-2); }
-#untDialog .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); min-width: 0; }
-#untDialog .stacked > label { overflow-wrap: anywhere; }
-#untDialog :is(input[type=text], input[type=number], input[type=search], input[type=file], select) { width: 100%; min-width: 0; font: inherit; }
-#untDialog label.check { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
-#untDialog label.check > input { flex: none; margin-top: 3px; }
-#untDialog .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin: var(--gap-2) 0; }
-#untDialog a.btn { margin: 0; }
-#untDialog fieldset { border: 1px solid var(--rule); border-radius: var(--round-lg); margin: 0 0 var(--gap-3); padding: var(--gap-2) var(--gap-3); min-width: 0; }
-#untDialog summary { cursor: pointer; min-height: 24px; padding: 4px 0; overflow-wrap: anywhere; }
-#untDialog details { border: 1px solid var(--rule); border-radius: var(--round-lg); padding: 2px var(--gap-3); margin-bottom: var(--gap-2); }
-#untDialog details > div { padding: var(--gap-2) 0; }
+#untBody, #pclBody { position: relative; }
+:is(#untDialog, #pclDialog) .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+:is(#untDialog, #pclDialog) .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog) .dialogfoot .fill:empty { display: none; }
+#untActions, #pclActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-2); }
+:is(#untDialog, #pclDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
+:is(#untDialog, #pclDialog) h4 { margin: var(--gap-5) 0 var(--gap-2); }
+:is(#untDialog, #pclDialog) h5 { margin: var(--gap-4) 0 var(--gap-1); font-size: var(--t-body, 1rem); }
+:is(#untDialog, #pclDialog) p { margin: 0 0 var(--gap-2); }
+:is(#untDialog, #pclDialog) .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); min-width: 0; }
+:is(#untDialog, #pclDialog) .stacked > label { overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog) :is(input[type=text], input[type=number], input[type=search], input[type=file], select) { width: 100%; min-width: 0; font: inherit; }
+:is(#untDialog, #pclDialog) label.check { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog) label.check > input { flex: none; margin-top: 3px; }
+:is(#untDialog, #pclDialog) .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin: var(--gap-2) 0; }
+:is(#untDialog, #pclDialog) a.btn { margin: 0; }
+:is(#untDialog, #pclDialog) fieldset { border: 1px solid var(--rule); border-radius: var(--round-lg); margin: 0 0 var(--gap-3); padding: var(--gap-2) var(--gap-3); min-width: 0; }
+:is(#untDialog, #pclDialog) summary { cursor: pointer; min-height: 24px; padding: 4px 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog) details { border: 1px solid var(--rule); border-radius: var(--round-lg); padding: 2px var(--gap-3); margin-bottom: var(--gap-2); }
+:is(#untDialog, #pclDialog) details > div { padding: var(--gap-2) 0; }
 .untfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--gap-2) var(--gap-4); margin: 0 0 var(--gap-3); }
 .untfacts dt { color: var(--muted); font-size: var(--t-small); }
 .untfacts dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
@@ -8974,11 +8974,11 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .untlist li { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--gap-3); padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 .untlist li > :first-child { min-width: 0; }
 .untlist li > a, .untlist li > button { flex: none; max-width: 45%; }
-.untlist li > a { padding: 2px 0; }
+.untlist li > a { padding: 2px 0; min-height: 24px; }
 .unthid { color: var(--muted); font-size: var(--t-small); }
 .untkinds b { overflow-wrap: anywhere; }
 .untkinds [role=group] > div:first-child { margin-bottom: 4px; }
-#untDialog .untkinds details { border-width: 0 0 1px; border-radius: 0; padding: 2px 0; margin: 0; }
+:is(#untDialog, #pclDialog) .untkinds details { border-width: 0 0 1px; border-radius: 0; padding: 2px 0; margin: 0; }
 .untpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--gap-3); align-items: start; }
 .untrows li { display: flex; flex-wrap: wrap; align-items: end; gap: 0 var(--gap-3); padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); }
 .untrows li > .stacked { flex: 1 1 150px; }
@@ -8987,21 +8987,28 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .untform { margin-top: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); padding: var(--gap-3); }
 .untmay { max-height: 260px; overflow-y: auto; }
 .untwarn { border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); padding: var(--gap-3); }
-#untDialog table { width: 100%; border-collapse: collapse; margin: 0 0 var(--gap-3); }
-#untDialog caption { text-align: start; padding: var(--gap-2) 0; }
-#untDialog caption button { margin-inline-start: var(--gap-2); }
-#untDialog th, #untDialog td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-#untDialog thead th { color: var(--muted); font-size: var(--t-small); }
-#untDialog tbody th { font-weight: 600; }
+:is(#untDialog, #pclDialog) table { width: 100%; border-collapse: collapse; margin: 0 0 var(--gap-3); }
+:is(#untDialog, #pclDialog) caption { text-align: start; padding: var(--gap-2) 0; }
+:is(#untDialog, #pclDialog) caption button { margin-inline-start: var(--gap-2); }
+:is(#untDialog, #pclDialog) th, :is(#untDialog, #pclDialog) td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog) thead th { color: var(--muted); font-size: var(--t-small); }
+:is(#untDialog, #pclDialog) tbody th { font-weight: 600; }
 @media (max-width: 560px) {
   .untlabel { display: inline; color: var(--muted); }
-  #untDialog .dialoghead { padding-inline: var(--gap-5); }
+  :is(#untDialog, #pclDialog) .dialoghead { padding-inline: var(--gap-5); }
   .untlist li { flex-direction: column; gap: 4px; }
   .untlist li > a, .untlist li > button { max-width: none; }
-  #untDialog thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #untDialog tbody tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); padding: 6px 0; }
-  #untDialog tbody :is(th, td) { border: 0; padding-block: 2px; padding-inline: 0 8px; background: none; }
+  :is(#untDialog, #pclDialog) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(#untDialog, #pclDialog) tbody tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); padding: 6px 0; }
+  :is(#untDialog, #pclDialog) tbody :is(th, td) { border: 0; padding-block: 2px; padding-inline: 0 8px; background: none; }
 }
+.pclacts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; max-width: 45%; }
+.pclacts a { min-height: 24px; }
+#pclBar { width: 100%; }
+#pclLoading > .untwarn, #pclFailed, #pclMercator { margin-bottom: var(--gap-4); }
+#pclBox { margin-bottom: 32px; }
+#pclBody caption + thead th:not(:first-child), #pclBody tbody td { font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { #pclDialog tbody th { grid-column: 1 / -1; } .pclacts { align-items: flex-start; max-width: none; } }
 
 #bvsHead { margin-top: 32px; }
 .ctkbox #bvsSettingSays:empty { display: none; }

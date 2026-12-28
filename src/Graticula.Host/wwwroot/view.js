@@ -992,7 +992,7 @@ function loadMap(document_) {
       WEB_MERCATOR)
     : null;
 
-  const all = (document_.layers || []).filter(l => !/(Group|Network) Layer$/.test(l.type || "")).length;
+  const all = (document_.layers || []).filter(l => !/(Group|Network|Parcel) Layer$/.test(l.type || "")).length;
 
   $("facts").innerHTML =
     `<span><b>${mapVisible.length}</b> of ${all} sublayer${all === 1 ? "" : "s"} `
@@ -1461,7 +1461,7 @@ async function refused(status, error) {
     return;
   }
 
-  const drawable = (document_.layers || []).filter(l => !/(Group|Network) Layer$/.test(l.type || ""));
+  const drawable = (document_.layers || []).filter(l => !/(Group|Network|Parcel) Layer$/.test(l.type || ""));
 
   if (!drawable.length) {
     problem("Nothing to draw.", FACE === "MapServer"

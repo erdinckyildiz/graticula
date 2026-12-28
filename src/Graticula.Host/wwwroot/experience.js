@@ -9072,7 +9072,7 @@
     const addService = async (url, fallbackTitle, from = null) => {
       let info;
       try { info = await Dash.api(url, { f: "json" }); } catch { sayNo(t("{0} could not be read.", name(fallbackTitle || url))); return; }
-      const layers = (info && Array.isArray(info.layers) ? info.layers : []).filter(l => l && !(Array.isArray(l.subLayerIds) && l.subLayerIds.length)).slice(0, 10);
+      const layers = (info && Array.isArray(info.layers) ? info.layers : []).filter(l => l && !/(Group|Network|Parcel) Layer$/.test(l.type || "") && !(Array.isArray(l.subLayerIds) && l.subLayerIds.length)).slice(0, 10);
       if (!layers.length) { sayNo(t("{0} has no layers to add.", name(fallbackTitle || url))); return; }
       let n = 0;
       for (const l of layers) n += await addLayer(`${url}/${l.id}`, l.name, from);

@@ -8456,6 +8456,17 @@ function drawItemLayer() {
   };
 }
 
+/** Reads the open service again after a dialog gave it layers, and stays on the tab that is shown (ADR-370, ADR-371). */
+async function serviceLayersMade() {
+  const tab = serviceTab, open = serviceOpen?.qualified;
+  if (!open) return;
+  // Which layers are hosted is known from the listing, and what Settings offers depends on it.
+  try { known = (await api("/admin/layers")).layers; } catch { /* What was known is shown until the next reading. */ }
+  if (serviceOpen?.qualified !== open) return;
+  await showService(open);
+  if (serviceOpen?.qualified === open && serviceTab !== tab) showServiceTab(tab);
+}
+
 function showServiceTab(which) {
   if (surfaceOfPath() !== "studio") return;
 
@@ -8865,7 +8876,7 @@ function drawServiceLayers(layers, qualified) {
   // entry keeps it as `name` (the address, as before) and the label as `shown`, which the places that name a layer to
   // a person use.
   // A network's own entry is about the service and holds no features: the Network page is its place (ADR-370).
-  serviceLayers = (layers || []).filter(one => !/ Network Layer$/.test(one.type || "")).map(one =>
+  serviceLayers = (layers || []).filter(one => !/^Parcel Layer$| Network Layer$/.test(one.type || "")).map(one =>
     one.catalogName && one.catalogName !== one.name ? { ...one, shown: one.name, name: one.catalogName } : one);
 
   // <b>What depends on knowing the layers is drawn again once they are known</b> — the Tile layer section and
@@ -9333,7 +9344,8 @@ async function drawServiceDetails(qualified, knownKind) {
       ...(serviceDoc?.hasBranchVersionedData && signedInAs
         ? [["Versions", `<button type="button" class="linkbtn" data-bvs-open>Open versions</button>`]] : []),
       // ADR-370: whoever may read the service may see its network's state, and trace it.
-      ...(serviceDoc?.controllerDatasetLayers ? [[serviceDoc.controllerDatasetLayers.utilityNetworkLayerId === undefined ? "Trace network" : "Utility network",
+      ...(serviceDoc?.controllerDatasetLayers?.parcelLayerId !== undefined
+        ? [["Parcel fabric", `<button type="button" class="linkbtn" data-pcl-open>Open parcels</button>`]] : serviceDoc?.controllerDatasetLayers ? [[serviceDoc.controllerDatasetLayers.utilityNetworkLayerId === undefined ? "Trace network" : "Utility network",
         `<button type="button" class="linkbtn" data-unt-open>Open network</button>`]] : []),
       // ADR-135: what it has been asked, so its owner sees whether anybody uses it.
       // ADR-260: the name stays the service's address, and is said where the title has replaced it in the head.
@@ -11552,6 +11564,7 @@ async function drawFeatureFacts(name, folder) {
         + "you and administrators always may."
       : "Only the item's owner or an administrator changes this."}</p>
     ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div><div id="bvsBox" class="ctkbox"></div><div id="untBox" class="ctkbox"></div>` : ""}
+    ${pclOffered(st) ? `<div id="pclBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
       serviceTables.length && serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group"))
@@ -11601,6 +11614,8 @@ async function drawFeatureFacts(name, folder) {
   if ($("bvsBox") && typeof window.bvsDraw === "function") window.bvsDraw($("bvsBox"), { name, folder });
   // ADR-370: whether the service has a utility or trace network, drawn by utility-studio.js.
   if ($("untBox") && typeof window.untDraw === "function") window.untDraw($("untBox"), { name, folder });
+  // ADR-371: whether it has a parcel fabric, drawn by parcels-studio.js.
+  if ($("pclBox") && typeof window.pclDraw === "function") window.pclDraw($("pclBox"), { name, folder });
 
   fillLayerStewardship();
 }
@@ -11613,6 +11628,11 @@ function ctkOffered(st) {
   const entries = serviceDataEntries();
   return !!st?.manages && !serviceItem?.isView && entries.length > 0
     && entries.every(one => layerNamed(one.name || "").hosted);
+}
+
+/** The parcel fabric is offered on a service without layers too: its layers are made with it (ADR-371 §5.8). */
+function pclOffered(st) {
+  return ctkOffered(st) || (!!st?.manages && !serviceItem?.isView && serviceDataEntries().length === 0);
 }
 
 function drawServiceSettings(name, folder) {

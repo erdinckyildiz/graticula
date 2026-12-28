@@ -574,6 +574,7 @@
       const button = document.querySelector("#untBox [data-unt-open]");
       button.textContent = there ? "Open network" : "Set up a network";
       button.hidden = false;
+      if (Date.now() < untRefocus && document.activeElement === document.body) button.focus();
       // `?network=open` is Map Viewer's link to this dialog: opened once, and not again when the tab is drawn again.
       if (untAsked) { untAsked = false; if (!$("untDialog").open) untOpen(button); }
     } catch (e) {
@@ -597,6 +598,8 @@
   /** What the dialog shows: the service, its layers and their fields, the network, and the set-up being edited. */
   let unt = null;
   let untReturn = null;
+  /** Until when the way in takes the focus as the page is drawn again, which happens more than once. */
+  let untRefocus = 0;
   /** What is under way, by service, with the sentence that says so. It goes on when the dialog is closed. */
   const untWorks = new Map();
   const untKey = s => `${s.folder}/${s.name}`;
@@ -1377,6 +1380,7 @@
     }
     if (!await untDo(button, before ? "Saving the set-up…" : "Setting up the network…", () => untApi(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ definition: untSend(d, unt.fields) }) }), () => (before ? "The set-up is saved." : "The network is set up."))) return;
     unt.docs.clear();
+    if (unt) unt.made = true;
     untReadState();
     await untMain(before ? "Saved. Turn the network on to use the change." : "The network is set up. Turn it on to use it.", "untOn");
   }
@@ -1544,10 +1548,13 @@
     $("untDialog")?.addEventListener("close", () => {
       const going = untWork();
       if (going) { if ($("untState")) $("untState").textContent = going; toast(`${unt.title}: ${going} You can go on working; it does not stop.`, "info"); }
+      const made = unt?.made;
       unt = untDue = null;
       untPressed = false;
       if (untReturn?.isConnected) untReturn.focus(); else document.querySelector("[data-unt-open]")?.focus();
       untReturn = null;
+      // The page behind shows the layers there were: it is read again, and its button takes the focus when it is drawn.
+      if (made && typeof serviceLayersMade === "function") { untRefocus = Date.now() + 8000; serviceLayersMade(); }
     });
   });
 

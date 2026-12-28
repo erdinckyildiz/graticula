@@ -105,11 +105,11 @@ internal sealed partial class ParcelFabrics
 
         foreach (int id in fabric.Definition.FeatureLayers.Distinct())
         {
-            await foreach (UtilityNetworks.Row row in rows.RowsAsync(fabric.Layer(id), [ParcelField.RetiredByRecord], cancellation).ConfigureAwait(false))
+            await foreach (UtilityNetworks.Row row in rows.RowsAsync(fabric.Layer(id), [ParcelField.RetiredByRecord, ParcelField.IsRetired], cancellation).ConfigureAwait(false))
             {
                 if (row.GlobalId is { } global)
                 {
-                    read.Put(new ParcelRow(id, row.ObjectId, global, row.Geometry, [new(ParcelField.RetiredByRecord, row[ParcelField.RetiredByRecord])]));
+                    read.Put(new ParcelRow(id, row.ObjectId, global, row.Geometry, [new(ParcelField.RetiredByRecord, RetiredIn(row))]));
                 }
             }
         }
@@ -118,6 +118,14 @@ internal sealed partial class ParcelFabrics
     }
 
     /// <summary>The fabric's marks as its layers are now, from the last reading where nothing was written since.</summary>
+    /// <summary>
+    /// What retired a feature, for the rules: its record, or its own id in place of one where only <c>IsRetired</c> says so — an
+    /// edit through the feature service sets the flag by itself, and a historic parcel is not held against the current ones.
+    /// </summary>
+    private static object? RetiredIn(UtilityNetworks.Row row) => row[ParcelField.RetiredByRecord]
+        ?? (row[ParcelField.IsRetired] is { } flag and not DBNull && Convert.ToInt32(flag, System.Globalization.CultureInfo.InvariantCulture) == 1
+            ? row.GlobalId : null);
+
     private async Task<ParcelSnapshot> PresentAsync(FabricInVersion fabric, bool again, CancellationToken cancellation)
     {
         (Guid, Guid) key = (fabric.Service.Id, fabric.VersionId);
@@ -174,18 +182,19 @@ internal sealed partial class ParcelFabrics
             IReadOnlyList<ParcelDirty> dirty = before.Changed(now);
             ParcelDirty[] picked = [.. dirty.Where(d => area is not { } a || BoxesOf(d).Any(b => a.Intersects(new Envelope(b.XMin, b.YMin, b.XMax, b.YMax))))];
             HashSet<(int Layer, Guid Id)> tested = [];
-            Dictionary<(ParcelRule, int, Guid, int, Envelope), ParcelFault> faults = [];
+            Dictionary<(ParcelRule, int, Guid, int, Guid?, Envelope), ParcelFault> faults = [];
 
             foreach (ParcelDirty[] some in Parts(picked))
             {
                 foreach (ParcelFault fault in await CheckAsync(fabric, some, tested, cancellation).ConfigureAwait(false))
                 {
-                    faults.TryAdd((fault.Rule, fault.Row.LayerId, fault.Row.Id, fault.Other, fault.Shape.Envelope), fault);
+                    faults.TryAdd((fault.Rule, fault.Row.LayerId, fault.Row.Id, fault.Other, fault.With?.Id, fault.Shape.Envelope), fault);
 
                     if (faults.Count > MostErrors)
                     {
                         throw new UtilityRefusedException(409,
-                            $"There are more than {MostErrors:N0} errors, and none was written. The first: {fault.Message} Build the parcels first, or validate a smaller area.");
+                            $"There are more than {MostErrors:N0} errors, and none was written. The first: {fault.Message} {(fault.Rule is ParcelRule.AreaNoOverlap
+                                ? "Check whether the same parcels are there twice, or validate a smaller area." : "Build the parcels first, or validate a smaller area.")}");
                     }
                 }
             }
@@ -243,12 +252,12 @@ internal sealed partial class ParcelFabrics
         {
             List<ParcelRow> found = [];
 
-            await foreach (UtilityNetworks.Row row in rows.RowsAsync(fabric.Layer(layer), [ParcelField.RetiredByRecord, ParcelField.IsSeed], cancellation, box: box).ConfigureAwait(false))
+            await foreach (UtilityNetworks.Row row in rows.RowsAsync(fabric.Layer(layer), [ParcelField.RetiredByRecord, ParcelField.IsRetired, ParcelField.IsSeed], cancellation, box: box).ConfigureAwait(false))
             {
                 if (row.GlobalId is { } id && row.Geometry is { IsEmpty: false })
                 {
                     ParcelRow one = new(layer, row.ObjectId, id, row.Geometry,
-                        [new(ParcelField.RetiredByRecord, row[ParcelField.RetiredByRecord]), new(ParcelField.IsSeed, row[ParcelField.IsSeed])]);
+                        [new(ParcelField.RetiredByRecord, RetiredIn(row)), new(ParcelField.IsSeed, row[ParcelField.IsSeed])]);
 
                     if (one.IsCurrent)
                     {
@@ -417,7 +426,7 @@ internal sealed partial class ParcelFabrics
 
     // ------------------------------------------------------------------------------------------------ errors and dirty areas
 
-    private static readonly string[] ErrorFields = ["originguid", "origin", "destination", "ruletype", "isexception"];
+    private static readonly string[] ErrorFields = ["originguid", "origin", "destination", "destinationobjectid", "ruletype", "isexception"];
 
     /// <summary>Takes away the errors that were asked about again and are not there any more, and writes the new ones.</summary>
     private async Task<(int Errors, int Cleaned)> WriteFaultsAsync(
@@ -437,7 +446,7 @@ internal sealed partial class ParcelFabrics
         foreach (int id in (int[])[it.PointErrorsLayerId, it.LineErrorsLayerId, it.PolygonErrorsLayerId])
         {
             edits[id] = ([], [], []);
-            Dictionary<(int, int, Guid, int), List<(long ObjectId, Envelope At, bool Exception)>> there = [];
+            Dictionary<(int, int, Guid, int, long), List<(long ObjectId, Envelope At, bool Exception)>> there = [];
 
             await foreach (UtilityNetworks.Row row in rows.RowsAsync(fabric.Layer(id), ErrorFields, cancellation).ConfigureAwait(false))
             {
@@ -445,7 +454,8 @@ internal sealed partial class ParcelFabrics
 
                 if (settled((layer, origin)))
                 {
-                    (int, int, Guid, int) key = (UtilityNetworks.Whole(row["ruletype"]), layer, origin, UtilityNetworks.Whole(row["destination"]));
+                    (int, int, Guid, int, long) key = (UtilityNetworks.Whole(row["ruletype"]), layer, origin, UtilityNetworks.Whole(row["destination"]),
+                        UtilityNetworks.Whole(row["destinationobjectid"]));
 
                     if (!there.TryGetValue(key, out List<(long, Envelope, bool)>? here))
                     {
@@ -461,7 +471,7 @@ internal sealed partial class ParcelFabrics
                 Envelope at = fault.Shape.Envelope;
 
                 // An error that is where it was is the same one, and stays an exception if somebody made it one.
-                if (there.TryGetValue(((int)fault.Rule, fault.Row.LayerId, fault.Row.Id, fault.Other), out List<(long ObjectId, Envelope At, bool Exception)>? here)
+                if (there.TryGetValue(((int)fault.Rule, fault.Row.LayerId, fault.Row.Id, fault.Other, fault.With?.ObjectId ?? 0), out List<(long ObjectId, Envelope At, bool Exception)>? here)
                     && here.FindIndex(h => Math.Abs(h.At.MinX - at.MinX) <= same && Math.Abs(h.At.MinY - at.MinY) <= same
                         && Math.Abs(h.At.MaxX - at.MaxX) <= same && Math.Abs(h.At.MaxY - at.MaxY) <= same) is >= 0 and int kept)
                 {
@@ -474,7 +484,8 @@ internal sealed partial class ParcelFabrics
                 edits[id].Adds.Add(new FeatureAdd(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
                 {
                     [GlobalIds.Column] = Guid.NewGuid(), ["originobjectclassname"] = fabric.Layer(fault.Row.LayerId).DisplayName, ["originobjectid"] = fault.Row.ObjectId,
-                    ["destinationobjectclassname"] = fault.Other == 0 ? null : fabric.Layer(fault.Other).DisplayName, ["destinationobjectid"] = null,
+                    ["destinationobjectclassname"] = fault.With is { } with ? fabric.Layer(with.LayerId).DisplayName : fault.Other == 0 ? null : fabric.Layer(fault.Other).DisplayName,
+                    ["destinationobjectid"] = fault.With?.ObjectId, ["destinationguid"] = fault.With?.Id,
                     ["ruletype"] = (int)fault.Rule, ["ruledescription"] = fault.Message, ["isexception"] = 0, ["origin"] = fault.Row.LayerId,
                     ["originguid"] = fault.Row.Id, ["destination"] = fault.Other,
                 }, fault.Shape is LineString line ? new MultiLineString([line]) : fault.Shape));

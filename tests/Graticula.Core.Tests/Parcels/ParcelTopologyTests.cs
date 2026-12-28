@@ -82,6 +82,30 @@ public sealed class ParcelTopologyTests
     }
 
     [Fact]
+    public void Parcels_that_cover_the_same_ground_are_a_fault_of_the_smaller_one()
+    {
+        ParcelRow big = Put(Lots, Shape(0, 0, 0, 30, 50, 30, 50, 0, 0, 0)), beside = Put(Lots, Shape(50, 0, 50, 30, 80, 30, 80, 0, 50, 0));
+        Assert.False(Faults().ContainsKey(ParcelRule.AreaNoOverlap));
+
+        // One inside another, one half over two, and one there twice.
+        ParcelRow inside = Put(Lots, Shape(10, 10, 10, 20, 20, 20, 20, 10, 10, 10)), over = Put(Lots, Shape(45, 5, 45, 15, 55, 15, 55, 5, 45, 5));
+        ParcelRow twin = Put(Lots, Shape(200, 0, 200, 10, 210, 10, 210, 0, 200, 0)), other = Put(Lots, Shape(200, 0, 200, 10, 210, 10, 210, 0, 200, 0));
+        ParcelFault[] all = [.. ParcelTopology.Check(_sheet, null).Where(f => f.Rule == ParcelRule.AreaNoOverlap)];
+        Assert.Equal(4, all.Length);
+        ParcelFault Of(ParcelRow row, ParcelRow with) => Assert.Single(all, f => f.Row == row && f.With == with);
+        Assert.Equal((10d, 10d, 20d, 20d), ParcelMeasures.Box(Of(inside, big).Shape));
+        Assert.Equal((45d, 5d, 50d, 15d), ParcelMeasures.Box(Of(over, big).Shape));
+        Assert.Equal((50d, 5d, 55d, 15d), ParcelMeasures.Box(Of(over, beside).Shape));
+        Assert.Single(all, f => (f.Row, f.With) == (twin, other) || (f.Row, f.With) == (other, twin));
+
+        // Only of what is asked about; a historic parcel and a seed cover nothing.
+        Assert.Equal(2, Faults(new HashSet<(int, Guid)> { (Lots, over.Id), (Lots, big.Id) })[ParcelRule.AreaNoOverlap]);
+        inside[ParcelField.RetiredByRecord] = _record;
+        over[ParcelField.IsSeed] = 1;
+        Assert.Equal(1, Faults()[ParcelRule.AreaNoOverlap]);
+    }
+
+    [Fact]
     public void What_changed_since_it_was_validated_is_dirty_and_undone_it_is_not()
     {
         ParcelRow line = Line(0, 0, 10, 0), other = Line(0, 0, 0, 10);

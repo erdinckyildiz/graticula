@@ -10,6 +10,9 @@ namespace Graticula.Parcels;
 /// <summary>The rules a parcel fabric keeps, by the number ArcGIS's public enumeration of topology rules gives each — ADR-371 §5.5.</summary>
 public enum ParcelRule
 {
+    /// <summary>Two parcels of a type do not cover the same ground.</summary>
+    AreaNoOverlap = 3,
+
     /// <summary>A line of a parcel type lies on the boundary of a parcel of the type.</summary>
     LineCoveredByAreaBoundary = 10,
 
@@ -37,11 +40,13 @@ public enum ParcelRule
 /// <param name="Row">The feature.</param>
 /// <param name="Other">The layer of the features it should have agreed with; 0 for the feature's own.</param>
 /// <param name="Shape">Where.</param>
-public sealed record ParcelFault(ParcelRule Rule, ParcelRow Row, int Other, Geometry Shape)
+/// <param name="With">The other feature, where there is one.</param>
+public sealed record ParcelFault(ParcelRule Rule, ParcelRow Row, int Other, Geometry Shape, ParcelRow? With = null)
 {
     /// <summary>The rule in words, as ArcGIS puts it.</summary>
     public string Message => Rule switch
     {
+        ParcelRule.AreaNoOverlap => "Parcels must not overlap.",
         ParcelRule.LineCoveredByAreaBoundary => "Lines must be covered by boundary.",
         ParcelRule.LineNoDangles => "Boundary lines must not have dangles.",
         ParcelRule.PointDisjoint => "Points must be disjoint.",
@@ -386,6 +391,57 @@ public static class ParcelTopology
                 all.Add(new ParcelFault(ParcelRule.AreaBoundaryCoveredByLine, parcel.Key, type.LineLayerId, Lines(plane, bare)));
             }
         }
+
+        if (!type.Strata)
+        {
+            Overlaps(plane, rings, asked, all);
+        }
+    }
+
+    /// <summary>
+    /// The ground that two parcels of a type cover both. One fault for each pair, on the smaller parcel: an edit of either is at its
+    /// boundary, so that the fault is asked about again whichever of them is corrected.
+    /// </summary>
+    private static void Overlaps(ParcelPlane plane, (ParcelRow Parcel, LinearRing Ring)[] rings, Func<ParcelRow, bool> asked, List<ParcelFault> all)
+    {
+        (ParcelRow Parcel, int[] Halves)[] parcels =
+            [.. rings.Select((r, i) => (r.Parcel, i)).Where(r => !r.Parcel.IsSeed).GroupBy(r => r.Parcel, r => r.i).Select(g => (g.Key, (int[])[.. g.SelectMany(r => plane.Paths[r])]))];
+        Dictionary<(int, int), HashSet<int>> shared = [];
+        int[][] covers = plane.Covers([.. parcels.Select(p => p.Halves)]);
+
+        for (int face = 0; face < covers.Length; face++)
+        {
+            for (int a = 0; a < covers[face].Length; a++)
+            {
+                for (int b = a + 1; b < covers[face].Length; b++)
+                {
+                    if (!shared.TryGetValue((covers[face][a], covers[face][b]), out HashSet<int>? faces))
+                    {
+                        shared[(covers[face][a], covers[face][b])] = faces = [];
+                    }
+
+                    faces.Add(face);
+                }
+            }
+        }
+
+        foreach (((int a, int b), HashSet<int> faces) in shared)
+        {
+            (ParcelRow one, ParcelRow other) = (parcels[a].Parcel, parcels[b].Parcel);
+            int order = Size(one).CompareTo(Size(other));
+
+            if (order > 0 || (order == 0 && one.Id.CompareTo(other.Id) > 0))
+            {
+                (one, other) = (other, one);
+            }
+
+            if (asked(one) && plane.Assemble(faces) is { } shape)
+            {
+                all.Add(new ParcelFault(ParcelRule.AreaNoOverlap, one, 0, shape, other));
+            }
+        }
+
+        static double Size(ParcelRow parcel) => ParcelMeasures.Box(parcel.Shape) is { } box ? (box.XMax - box.XMin) * (box.YMax - box.YMin) : 0;
     }
 
     private static int[] Nodes(ParcelPlane plane, int[] halves) => halves.Length == 0 ? [] : [plane.From(halves[0]), .. halves.Select(plane.To)];

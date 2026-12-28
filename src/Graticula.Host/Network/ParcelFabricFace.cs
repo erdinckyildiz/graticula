@@ -145,7 +145,7 @@ internal static class ParcelFabricFace
         void Rule(ParcelRule rule, int origin, int destination) => rules.Add(new JsonObject
         {
             ["ruleId"] = rules.Count + 1, ["name"] = new ParcelFault(rule, null!, 0, null!).Message, ["topologyRuleType"] = "esriTRT" + rule,
-            ["originClassId"] = origin, ["destinationClassId"] = destination, ["allOriginSubtypes"] = true, ["allDestinationSubtypes"] = true, ["readOnlyParcelRule"] = true,
+            ["originClassId"] = origin, ["destinationClassId"] = destination, ["allOriginSubtypes"] = true, ["allDestinationSubtypes"] = true, ["readOnlyParcelRule"] = rule is not ParcelRule.AreaNoOverlap,
         });
 
         Rule(ParcelRule.PointDisjoint, it.PointsLayerId, it.PointsLayerId);
@@ -159,6 +159,11 @@ internal static class ParcelFabricFace
             Rule(ParcelRule.LineNoSelfIntersect, type.LineLayerId, type.LineLayerId);
             Rule(ParcelRule.LineCoveredByAreaBoundary, type.LineLayerId, type.PolygonLayerId);
             Rule(ParcelRule.AreaBoundaryCoveredByLine, type.PolygonLayerId, type.LineLayerId);
+
+            if (!type.Strata)
+            {
+                Rule(ParcelRule.AreaNoOverlap, type.PolygonLayerId, type.PolygonLayerId);
+            }
         }
 
         return new JsonObject

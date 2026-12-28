@@ -2622,7 +2622,7 @@ async function wmAddService(name, type, onlyLayer = null) {
 
   if (type === "FeatureServer") {
     const document_ = await wmFetch(`${url}?f=json`);
-    const layers = (document_.layers || []).filter(l => l.type !== "Group Layer" && (l.subLayerIds || []).length === 0);
+    const layers = (document_.layers || []).filter(l => !/(Group|Network|Parcel) Layer$/.test(l.type || "") && (l.subLayerIds || []).length === 0);
 
     // <b>A table is never drawn (ADR-213)</b>: a service of tables alone, or a link naming one of its tables, has
     // nothing for a map. Said, rather than falling through to the next face, which drew an empty map image.

@@ -57,6 +57,9 @@ internal sealed class ParcelLoad(int polygonLayerId, string record)
     /// <summary>Why it failed.</summary>
     public string? Message { get; set; }
 
+    /// <summary>When it ended, or null while it goes on.</summary>
+    public DateTimeOffset? EndedAt { get; set; }
+
     /// <summary>Whether it goes on.</summary>
     public bool Running => Status is "copying" or "building" or "undoing";
 
@@ -80,7 +83,7 @@ internal sealed class ParcelLoad(int polygonLayerId, string record)
     public JsonObject Say() => new()
     {
         ["status"] = Status, ["polygonLayerId"] = PolygonLayerId, ["record"] = Record, ["recordId"] = RecordId.ToString("D", CultureInfo.InvariantCulture),
-        ["total"] = Total, ["done"] = Done, ["skipped"] = Skipped, ["message"] = Message,
+        ["total"] = Total, ["done"] = Done, ["skipped"] = Skipped, ["message"] = Message, ["endedAt"] = EndedAt?.ToUnixTimeMilliseconds(),
     };
 }
 
@@ -97,6 +100,16 @@ internal sealed partial class ParcelFabrics
     /// <param name="serviceId">The service.</param>
     /// <returns>It, or null.</returns>
     public ParcelLoad? LoadOf(Guid serviceId) => _loads.GetValueOrDefault(serviceId);
+
+    /// <summary>Forgets a service's last load, unless it goes on.</summary>
+    /// <param name="serviceId">The service.</param>
+    public void ForgetLoad(Guid serviceId)
+    {
+        if (_loads.TryGetValue(serviceId, out ParcelLoad? last) && !last.Running)
+        {
+            _loads.TryRemove(new KeyValuePair<Guid, ParcelLoad>(serviceId, last));
+        }
+    }
 
     /// <summary>How many parcels of a kind there are, and how many of them no record made.</summary>
     /// <param name="fabric">The fabric.</param>
@@ -141,6 +154,7 @@ internal sealed partial class ParcelFabrics
         try
         {
             await CopyAsync(fabric, load, CancellationToken.None).ConfigureAwait(false);
+            load.EndedAt = clock.GetUtcNow();
             load.Status = "done";
         }
 #pragma warning disable CA1031 // whatever stops a load, what it did is taken back and the reason is said
@@ -171,6 +185,7 @@ internal sealed partial class ParcelFabrics
 
             load.Message = (stopped ? null : e is UtilityRefusedException or ParcelException ? e.Message : "The server could not finish it. The reason is in its log.") + left;
             load.Message = load.Message.Length == 0 ? null : load.Message;
+            load.EndedAt = clock.GetUtcNow();
             load.Status = stopped ? "stopped" : "failed";
         }
     }

@@ -10379,10 +10379,11 @@ internal static partial class AdminEndpoints
             await catalog.ListLayersAsync(cancellation).ConfigureAwait(false);
 
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+        HashSet<(string?, string, string)> names = NamesByService(layers);
 
         await Results.Json(new
         {
-            layers = layers.Select(l => LayerRow(l, current, settings)),
+            layers = layers.Select(l => LayerRow(l, current, settings, names)),
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
@@ -10433,12 +10434,16 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        await Results.Json(LayerRow(layer, context.Features.Get<RequestPrincipal>()!, settings))
+        await Results.Json(LayerRow(layer, context.Features.Get<RequestPrincipal>()!, settings, NamesByService(layers)))
             .ExecuteAsync(context).ConfigureAwait(false);
     }
 
+    /// <summary>Which layer names each service has, in lower case.</summary>
+    private static HashSet<(string?, string, string)> NamesByService(IReadOnlyList<AdminLayer> layers) =>
+        [.. layers.Where(l => l.Hosted).Select(l => (l.Folder, l.Service, l.Name.ToLowerInvariant()))];
+
     /// <summary>How the admin API describes one layer, in the listing and on its own.</summary>
-    private static object LayerRow(AdminLayer l, RequestPrincipal current, HostSettings settings) => new
+    private static object LayerRow(AdminLayer l, RequestPrincipal current, HostSettings settings, HashSet<(string?, string, string)> names) => new
     {
         l.Id,
         l.Name,
@@ -10517,6 +10522,9 @@ internal static partial class AdminEndpoints
         geometryType = l.GeometryType is { } g && Enum.TryParse(g, out GeometryKind declared) && Enum.IsDefined(declared)
             ? ArcGisGeometryWriter.TypeName(declared)
             : null,
+
+        // ADR-371: 'work' or 'records' for a layer that a parcel fabric or a network made for itself, so that no list offers it as data.
+        keptByServer = l.Hosted ? Network.ParcelFabricEndpoints.KeptByServer(l.Name, n => names.Contains((l.Folder, l.Service, n.ToLowerInvariant()))) : null,
     };
 
     /// <remarks>

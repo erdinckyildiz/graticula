@@ -165,7 +165,8 @@ internal static partial class ParcelFabricEndpoints
 
         foreach (PublishedLayer layer in service.LayersAndTables.Where(l => !l.IsTable && found?.Definition.Types.All(t => t.PolygonLayerId != l.LayerIndex) != false))
         {
-            if (Unfit(layer, polygon: true, srid) is null && !IsPart(found?.Definition, layer.LayerIndex))
+            if (Unfit(layer, polygon: true, srid) is null && !IsPart(found?.Definition, layer.LayerIndex)
+                && KeptByServer(layer.Definition.Name, n => service.LayersAndTables.Any(l => l.Definition.Name.Equals(n, StringComparison.OrdinalIgnoreCase))) is null)
             {
                 (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
 
@@ -209,6 +210,23 @@ internal static partial class ParcelFabricEndpoints
 
     private static bool IsPart(ParcelDefinition? it, int layer) => it is not null
         && it.FeatureLayers.Concat(it.WrittenByServer).Concat([it.RecordsLayerId, it.AdjustmentPointsLayerId, it.AdjustmentLinesLayerId, it.AdjustmentVectorsLayerId]).Contains(layer);
+
+    private static readonly string[] Worked =
+        ["Dirty_Areas", "Point_Errors", "Line_Errors", "Polygon_Errors", "Adjustment_Points", "Adjustment_Lines", "Adjustment_Vectors", "Associations", "Subnetworks", "Rules"];
+
+    /// <summary>
+    /// What a layer is to the parcel fabric or the network of its service, when the server made it for itself: <c>work</c> for edits to
+    /// validate, errors and the like, <c>records</c> for the plans of a fabric; null for a layer that is somebody's data. It is told by
+    /// the name that a set-up finds the layer by again, so it holds after the fabric or the network was removed.
+    /// </summary>
+    /// <param name="name">The layer's own name, which is not the title that people see.</param>
+    /// <param name="beside">Whether its service has a layer of a name.</param>
+    /// <returns>It.</returns>
+    internal static string? KeptByServer(string name, Func<string, bool> beside)
+    {
+        bool Of(string end) => name.EndsWith("_" + end, StringComparison.OrdinalIgnoreCase) && beside(name[..^end.Length] + Worked[0]);
+        return Array.Exists(Worked, Of) ? "work" : Of("Records") ? "records" : null;
+    }
 
     /// <summary>The one coordinate system of a service's layers, or null where there is none or more than one.</summary>
     private static int? SridOf(PublishedService service, ParcelDefinition? it)
@@ -273,7 +291,13 @@ internal static partial class ParcelFabricEndpoints
             return;
         }
 
-        SpatialUnit unit = await UnitOfAsync(context, srid!.Value, cancellation).ConfigureAwait(false);
+        if (await SpatialUnits.DefinitionOfAsync(context.RequestServices.GetRequiredKeyedService<NpgsqlDataSource>(Program.DatastorePool), srid!.Value, cancellation).ConfigureAwait(false) is null)
+        {
+            await RefuseAsync(context, 400, $"The server does not know the coordinate system {srid}. Check the number.").ConfigureAwait(false);
+            return;
+        }
+
+        SpatialUnit unit = await UnitOfAsync(context, srid.Value, cancellation).ConfigureAwait(false);
 
         if (unit.Name == "degrees")
         {
@@ -747,11 +771,20 @@ internal static partial class ParcelFabricEndpoints
     }
 
     private static async Task StopLoadAsync(
-        HttpContext context, string name, string? folder, PostgresLayerCatalog layers, ParcelFabrics fabrics, CancellationToken cancellation)
+        HttpContext context, string name, string? folder, bool? dismiss, PostgresLayerCatalog layers, ParcelFabrics fabrics, CancellationToken cancellation)
     {
         if (await OwnedAsync(context, name, folder, "stop loading parcels into", layers, cancellation).ConfigureAwait(false) is { } service)
         {
-            fabrics.LoadOf(service.Id)?.Stop();
+            // One that has ended is not stopped; what it left to say can be put away.
+            if (dismiss is true)
+            {
+                fabrics.ForgetLoad(service.Id);
+            }
+            else
+            {
+                fabrics.LoadOf(service.Id)?.Stop();
+            }
+
             await Results.Json(fabrics.LoadOf(service.Id)?.Say() ?? new JsonObject()).ExecuteAsync(context).ConfigureAwait(false);
         }
     }

@@ -3965,6 +3965,16 @@
 </dialog>
 
 <!-- ADR-369: a service's branch versions; versions-studio.js draws the list, a new version and one version's page here. -->
+<!-- ADR-371: the parcel fabric of a hosted service, drawn by parcels-studio.js. -->
+<dialog id="pclDialog" aria-labelledby="pclTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="pclTitle" tabindex="-1">Parcels</h3>
+    <button class="tiny ghost" id="pclClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="pclBody"></div>
+  <footer class="dialogfoot" role="none" id="pclFoot"></footer>
+</dialog>
+
 <!-- ADR-370: the network of a hosted service, drawn by utility-studio.js. -->
 <dialog id="untDialog" aria-labelledby="untTitle">
   <header class="dialoghead" role="none">
@@ -4518,6 +4528,7 @@
 <script src="versions-studio.js" defer></script>
 <script src="trace-core.js" defer></script>
 <script src="utility-studio.js" defer></script>
+<script src="parcels-studio.js" defer></script>
 <script src="mcp-settings.js" defer></script>
 <script src="mcp-catalog-studio.js" defer></script>
 <script src="assistant-studio.js" defer></script>

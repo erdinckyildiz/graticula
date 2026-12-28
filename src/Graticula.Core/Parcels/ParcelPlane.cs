@@ -31,6 +31,8 @@ public sealed class ParcelPlane
     private int[] _next = [];
     private int[] _face = [];
     private readonly List<(double Area, int First)> _faces = [];
+
+    private ILookup<int, int>? _borders;
     private List<int>[] _around = [];
 
     private ParcelPlane(double tolerance, double ox, double oy)
@@ -499,10 +501,23 @@ public sealed class ParcelPlane
     public MultiPolygon? Assemble(Func<int, bool> chosen)
     {
         ArgumentNullException.ThrowIfNull(chosen);
-        bool[] take = [.. Enumerable.Range(0, _faces.Count).Select(chosen)];
-        bool Is(int face) => face >= 0 && take[face];
-        bool Bounds(int h) => Is(_face[h]) && !Is(_face[h ^ 1]);
-        HashSet<int> left = [.. Enumerable.Range(0, _next.Length).Where(Bounds)];
+        HashSet<int> take = [.. Enumerable.Range(0, _faces.Count).Where(chosen)];
+        return Assemble(take, [.. Enumerable.Range(0, _next.Length).Where(h => take.Contains(_face[h]) && !take.Contains(_face[h ^ 1]))]);
+    }
+
+    /// <summary>The shape of a few faces together, without looking at the others.</summary>
+    /// <param name="faces">Them.</param>
+    /// <returns>Their shape, or null when there is none.</returns>
+    public MultiPolygon? Assemble(IReadOnlySet<int> faces)
+    {
+        ArgumentNullException.ThrowIfNull(faces);
+        _borders ??= Enumerable.Range(0, _face.Length).ToLookup(h => _face[h]);
+        return Assemble(faces, [.. faces.SelectMany(f => _borders[f]).Where(h => !faces.Contains(_face[h ^ 1]))]);
+    }
+
+    private MultiPolygon? Assemble(IReadOnlySet<int> take, HashSet<int> left)
+    {
+        bool Bounds(int h) => take.Contains(_face[h]) && !take.Contains(_face[h ^ 1]);
         List<(List<int> Halves, double Area)> rings = [];
 
         foreach (int first in left.Order().ToArray())
@@ -610,18 +625,38 @@ public sealed class ParcelPlane
     /// <summary>The faces inside a shape whose boundary was laid in the plane.</summary>
     /// <param name="halves">Its boundary: every ring's halves.</param>
     /// <returns>For each face, whether it is inside.</returns>
-    public bool[] Inside(IEnumerable<int> halves)
-    {
-        ArgumentNullException.ThrowIfNull(halves);
-        Dictionary<int, int> times = [];
+    public bool[] Inside(IEnumerable<int> halves) => [.. Covers([halves]).Select(c => c.Length > 0)];
 
-        foreach (int h in halves)
+    /// <summary>Which shapes each face is inside of, when their boundaries were laid in the plane.</summary>
+    /// <param name="shapes">The boundary of each: every ring's halves.</param>
+    /// <returns>For each face, the shapes by their place in the list, in order.</returns>
+    public int[][] Covers(IReadOnlyList<IEnumerable<int>> shapes)
+    {
+        ArgumentNullException.ThrowIfNull(shapes);
+
+        // Crossing an edge of a boundary goes in or out; an edge that is run along twice, as at a hole's bridge, does neither.
+        Dictionary<int, List<int>> turns = [];
+
+        for (int s = 0; s < shapes.Count; s++)
         {
-            times[h >> 1] = times.GetValueOrDefault(h >> 1) + 1;
+            foreach (int h in shapes[s])
+            {
+                if (!turns.TryGetValue(h >> 1, out List<int>? there))
+                {
+                    turns[h >> 1] = there = [];
+                }
+
+                if (!there.Remove(s))
+                {
+                    there.Add(s);
+                }
+            }
         }
 
-        // Crossing an edge of the boundary goes in or out; an edge that is run along twice, as at a hole's bridge, does neither.
-        bool?[] known = new bool?[_faces.Count];
+        int[] Across(int[] from, int h) => turns.TryGetValue(h >> 1, out List<int>? there) && there.Count > 0
+            ? [.. from.Except(there).Concat(there.Except(from)).Order()] : from;
+
+        int[]?[] known = new int[]?[_faces.Count];
         List<int>[] borders = [.. _faces.Select(_ => new List<int>())];
         Queue<int> next = new();
 
@@ -637,7 +672,7 @@ public sealed class ParcelPlane
         {
             if (_face[h] == Outside && _face[h ^ 1] >= 0 && known[_face[h ^ 1]] is null)
             {
-                known[_face[h ^ 1]] = times.GetValueOrDefault(h >> 1) % 2 == 1;
+                known[_face[h ^ 1]] = Across([], h);
                 next.Enqueue(_face[h ^ 1]);
             }
         }
@@ -650,13 +685,13 @@ public sealed class ParcelPlane
 
                 if (beyond >= 0 && known[beyond] is null)
                 {
-                    known[beyond] = known[face]!.Value != (times.GetValueOrDefault(h >> 1) % 2 == 1);
+                    known[beyond] = Across(known[face]!, h);
                     next.Enqueue(beyond);
                 }
             }
         }
 
-        return [.. known.Select(k => k ?? false)];
+        return [.. known.Select(k => k ?? [])];
     }
 
     /// <summary>The face a point is in.</summary>
