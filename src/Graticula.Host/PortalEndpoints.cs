@@ -2925,6 +2925,7 @@ internal static partial class PortalEndpoints
 
         static string? ServiceOf(string url)
         {
+            url = ArcGisAddresses.Hosted(url);
             int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
             int end = url.IndexOf("/FeatureServer", StringComparison.OrdinalIgnoreCase);
             return at >= 0 && end > at ? url[(at + "/rest/services/".Length)..end] : null;
@@ -3297,6 +3298,16 @@ internal static partial class PortalEndpoints
         ];
     }
 
+    /// <summary>
+    /// A service's folder and name in an item's address: its own, or for ArcGIS Pro and a hosted service with versions the
+    /// one Pro looks for versions on (ADR-369 §5.11).
+    /// </summary>
+    private static string NamedFor(HttpContext context, PublishedService service, string face) =>
+        service.BranchVersionedAt is not null && (face is "FeatureServer" or "MapServer")
+        && string.Equals(service.Folder, Graticula.Api.ArcGis.FeatureServerMetadataWriter.HostedFolder, StringComparison.OrdinalIgnoreCase)
+        && IsArcGisPro(context.Request.Headers.UserAgent.ToString())
+            ? $"{ArcGisAddresses.VersionedFolder}/{service.Name}" : service.QualifiedName;
+
     private static string PrimaryFace(PublishedService service) =>
         string.Equals(service.Kind, "VectorTileServer", StringComparison.OrdinalIgnoreCase) ? "VectorTileServer" : "FeatureServer";
 
@@ -3385,7 +3396,7 @@ internal static partial class PortalEndpoints
             // always carries the array, which a client walks without asking whether it is there.
             categories = Annotations(context).CategoriesOf(service.Id),
             licenseInfo = Annotations(context).LicenseOf(service.Id),
-            url = $"{Origin(context)}/rest/services/{service.QualifiedName}/{face}",
+            url = $"{Origin(context)}/rest/services/{NamedFor(context, service, face)}/{face}",
 
             // Relative to the item's `info/`, as a portal's is — V-50; null when there is nothing to draw.
             thumbnail = Pictured(service) is null ? null : $"thumbnail/{ThumbnailFile}",

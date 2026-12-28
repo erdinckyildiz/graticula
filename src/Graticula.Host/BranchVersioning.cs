@@ -35,6 +35,7 @@ internal static class BranchVersioning
     public const int LockSeconds = 3600;
 
     private const string BoundKey = "gis-branch-version";
+    private const string SavedKey = "gis-branch-version-saved";
 
     /// <summary>What reads or writes the default version's tables themselves, and so cannot be asked of another version.</summary>
     private static readonly HashSet<string> DefaultOnly = new(StringComparer.OrdinalIgnoreCase)
@@ -180,8 +181,20 @@ internal static class BranchVersioning
 
         string? asked = await AskedAsync(context, "gdbVersion", cancellation).ConfigureAwait(false);
 
+        // <b>ArcGIS Pro sends both on every read</b>: the version, and the moment its document gave as last changed. At or
+        // after that moment the version is what it is now, so the moment is taken out and the tables themselves answer.
+        DateTimeOffset? moment = asked is not null && long.TryParse(
+            await AskedAsync(context, "historicMoment", cancellation).ConfigureAwait(false), NumberStyles.None, CultureInfo.InvariantCulture, out long ms)
+            && ms <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()
+                ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null;
+
         if (IsDefault(asked))
         {
+            if (moment is { } then && then.ToUnixTimeMilliseconds() >= DefaultModified(service).ToUnixTimeMilliseconds())
+            {
+                WithoutMoment(context);
+            }
+
             return service;
         }
 
@@ -209,30 +222,90 @@ internal static class BranchVersioning
                 .ConfigureAwait(false);
         }
 
+        LayerConnections connections = context.RequestServices.GetRequiredService<LayerConnections>();
+        bool saved = false;
+
         if (await AskedAsync(context, "historicMoment", cancellation).ConfigureAwait(false) is not null)
         {
-            return await RefuseAsync(400,
-                "historicMoment reads the default version. Send it without gdbVersion, or gdbVersion without it.").ConfigureAwait(false);
+            if (moment is { } then && then.ToUnixTimeMilliseconds() < version.Modified.ToUnixTimeMilliseconds()
+                && await SessionBeganAsync(context, connections, service, version, cancellation).ConfigureAwait(false) is { } began)
+            {
+                // Somebody else has it open for editing: a reader from before keeps the version as it was saved.
+                saved = then < began;
+            }
+            else if (moment is null || moment.Value.ToUnixTimeMilliseconds() < version.Common.ToUnixTimeMilliseconds())
+            {
+                return await RefuseAsync(400,
+                    $"'historicMoment' must be milliseconds since 1970-01-01 UTC, and not before {version.Common.ToUnixTimeMilliseconds()}, when "
+                    + $"'{version.QualifiedName}' last took the default version's changes. Read its document again, or send no historicMoment.").ConfigureAwait(false);
+            }
+
+            WithoutMoment(context);
         }
 
-        LayerConnections connections = context.RequestServices.GetRequiredService<LayerConnections>();
         int? only = within.Length > 0 && int.TryParse(within[0], NumberStyles.None, CultureInfo.InvariantCulture, out int number) ? number : null;
 
         foreach (PublishedLayer layer in service.LayersAndTables.Where(l => only is null || l.LayerIndex == only))
         {
-            await connections.BranchesFor(layer).EnsureAsync(layer.Definition, version.Id, version.Common, cancellation).ConfigureAwait(false);
+            await connections.BranchesFor(layer).EnsureAsync(layer.Definition, version.Id, version.Common, cancellation, saved).ConfigureAwait(false);
         }
 
         context.Items[BoundKey] = version;
-        return service.InVersion(l => In(l, version.Id));
+        context.Items[SavedKey] = saved;
+        return service.InVersion(l => In(l, version.Id, saved));
+    }
+
+    /// <summary>When the session that is editing a version began, or null when nobody is.</summary>
+    private static async Task<DateTimeOffset?> SessionBeganAsync(
+        HttpContext context, LayerConnections connections, PublishedService service, BranchVersion version, CancellationToken cancellation)
+    {
+        DateTimeOffset now = context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+
+        if (!(await context.RequestServices.GetRequiredService<IBranchVersionStore>().LocksAsync(service.Id, cancellation).ConfigureAwait(false))
+                .Any(l => l.VersionId == version.Id && l.Writes && l.Stands(now)))
+        {
+            return null;
+        }
+
+        PublishedLayer first = service.LayersAndTables[0];
+        await connections.BranchesFor(first).EnsureAsync(first.Definition, version.Id, version.Common, cancellation).ConfigureAwait(false);
+        return await connections.BranchesFor(first).SessionBeganAsync(first.Definition, version.Id, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>When the default version last changed: its layers' data, or the day versions were turned on.</summary>
+    /// <param name="service">The service, which keeps versions.</param>
+    /// <returns>The moment, rounded up to the millisecond that a client can send back.</returns>
+    public static DateTimeOffset DefaultModified(PublishedService service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        DateTimeOffset began = service.BranchVersionedAt ?? DateTimeOffset.UnixEpoch;
+        DateTimeOffset latest = service.LayersAndTables.Max(l => l.DataChangedAt) is { } changed && changed > began ? changed : began;
+
+        // An edit is stamped inside the millisecond that rounding down would name, and would be missing at that moment.
+        return DateTimeOffset.FromUnixTimeMilliseconds(latest.AddTicks(TimeSpan.TicksPerMillisecond - 1).ToUnixTimeMilliseconds());
+    }
+
+    /// <summary>Takes <c>historicMoment</c> out of a request, so every reader of its parameters sees none.</summary>
+    private static void WithoutMoment(HttpContext context)
+    {
+        context.Request.Query = new QueryCollection(context.Request.Query
+            .Where(p => !p.Key.Equals("historicMoment", StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase));
+
+        if (context.Request.HasFormContentType)
+        {
+            context.Request.Form = new FormCollection(context.Request.Form
+                .Where(p => !p.Key.Equals("historicMoment", StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase),
+                context.Request.Form.Files);
+        }
     }
 
     /// <summary>A layer as a version has it.</summary>
     /// <param name="layer">The default version's.</param>
     /// <param name="version">The version.</param>
+    /// <param name="saved">Whether as it was when the edit session that is open in it began.</param>
     /// <returns>The version's.</returns>
-    public static PublishedLayer In(PublishedLayer layer, Guid version) =>
-        layer.InVersion(version, PostGisBranchVersions.In(layer.Definition, version));
+    public static PublishedLayer In(PublishedLayer layer, Guid version, bool saved = false) =>
+        layer.InVersion(version, PostGisBranchVersions.In(layer.Definition, version, saved));
 
     /// <summary>Another layer of the same service in the version the request reads, for a relationship's other side.</summary>
     /// <param name="context">The request.</param>
@@ -248,9 +321,10 @@ internal static class BranchVersioning
             return other;
         }
 
+        bool saved = context.Items.TryGetValue(SavedKey, out object? as_) && as_ is true;
         await context.RequestServices.GetRequiredService<LayerConnections>().BranchesFor(other)
-            .EnsureAsync(other.Definition, version.Id, version.Common, cancellation).ConfigureAwait(false);
-        return In(other, version.Id);
+            .EnsureAsync(other.Definition, version.Id, version.Common, cancellation, saved).ConfigureAwait(false);
+        return In(other, version.Id, saved);
     }
 
     /// <summary>What follows FeatureServer or MapServer in the path, or null when it is neither's.</summary>
@@ -296,8 +370,12 @@ internal static class BranchVersioning
         Guid versionId = version?.Id ?? layer.ServiceId;
         Guid? session = Guid.TryParse(await AskedAsync(context, "sessionID", cancellation).ConfigureAwait(false), out Guid sent) ? sent : null;
         DateTimeOffset now = context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+
+        // A session that has reconciled and not posted keeps others out, and not the person it is: ArcGIS Pro's own edits
+        // name no session, and a post looks for itself at what the default version changed since.
         BranchLock? writer = (await store.LocksAsync(layer.ServiceId, cancellation).ConfigureAwait(false))
-            .FirstOrDefault(l => l.VersionId == versionId && l.Stands(now) && (l.Writes || l.CanPost));
+            .FirstOrDefault(l => l.VersionId == versionId && l.Stands(now)
+                && (l.Writes || (l.CanPost && (l.Principal != current.Principal.Id || l.Session == session))));
 
         if (writer is not null && writer.Session != session)
         {
@@ -311,7 +389,10 @@ internal static class BranchVersioning
 
         if (version is not null)
         {
-            await store.ModifiedAsync(version.Id, now, cancellation).ConfigureAwait(false);
+            // The datastore's clock, as the moments a client gets back from its edits and sessions are.
+            await store.ModifiedAsync(version.Id,
+                await context.RequestServices.GetRequiredService<LayerConnections>().DatabaseNowAsync(layer, cancellation).ConfigureAwait(false),
+                cancellation).ConfigureAwait(false);
         }
 
         return null;

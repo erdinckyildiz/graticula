@@ -1,3 +1,4 @@
+using System;
 using Microsoft.AspNetCore.Http;
 
 namespace Graticula.Host;
@@ -27,6 +28,41 @@ namespace Graticula.Host;
 /// </remarks>
 internal static class ArcGisAddresses
 {
+    /// <summary>
+    /// The folder a hosted service is also answered in, for ArcGIS Pro and its versions — ADR-369 §5.11.
+    /// </summary>
+    /// <remarks>
+    /// Pro never looks for versions on a service whose folder is <c>hosted</c>, in any letter case: no hosted service of
+    /// ArcGIS has them. In any other folder it does (measured with Pro 3.7, 2026-12-28).
+    /// </remarks>
+    internal const string VersionedFolder = "hosted-versioned";
+
+    /// <summary>Where a request keeps the path it was asked at, when it is answered at another.</summary>
+    private const string AskedKey = "gis-asked-path";
+
+    /// <summary>The path the client asked, for an answer that names another address beside it.</summary>
+    /// <param name="context">The request.</param>
+    /// <returns>It.</returns>
+    internal static string Asked(HttpContext context) =>
+        context.Items.TryGetValue(AskedKey, out object? asked) && asked is string path ? path : context.Request.Path.Value ?? string.Empty;
+
+    /// <summary>Keeps the path a request was asked at.</summary>
+    /// <param name="context">The request, before its path is rewritten.</param>
+    internal static void Keep(HttpContext context) => context.Items[AskedKey] = context.Request.Path.Value;
+
+    private const string Services = "/rest/services/";
+
+    /// <summary>An address on this server by the folder the service is in: <see cref="VersionedFolder"/> read as <c>hosted</c>.</summary>
+    /// <param name="address">A path or a URL.</param>
+    /// <returns>It, unchanged when it does not name that folder.</returns>
+    internal static string Hosted(string address)
+    {
+        const string Versioned = Services + VersionedFolder + "/";
+        int at = address.IndexOf(Versioned, StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? address
+            : address[..at] + Services + Graticula.Api.ArcGis.FeatureServerMetadataWriter.HostedFolder + "/" + address[(at + Versioned.Length)..];
+    }
+
     internal enum Outcome
     {
         /// <summary>Not one of these addresses; the path goes on as it came.</summary>

@@ -1704,6 +1704,7 @@ public static class Program
                 RewritePortalAddresses(context);
             }
 
+            ArcGisAddresses.Keep(context);
             ArcGisAddresses.Mapping mapped = ArcGisAddresses.Map(context.Request.Path, publishing);
             switch (mapped.Outcome)
             {
@@ -1720,6 +1721,9 @@ public static class Program
                     context.Request.Path = mapped.Path;
                     break;
             }
+
+            // A hosted service with versions, at the address ArcGIS Pro looks for versions on (ADR-369 §5.11).
+            context.Request.Path = new PathString(ArcGisAddresses.Hosted(context.Request.Path.Value ?? string.Empty));
 
             await next(context).ConfigureAwait(false);
         });

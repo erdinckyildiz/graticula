@@ -76,8 +76,6 @@ internal static partial class VersionManagementEndpoints
 
     private static async Task<JsonNode> ReconcileAsync(Call call, Target target)
     {
-        RequireNamed(target, "reconcile");
-        RequireEditor(call, target);
         BranchLock held = await HeldAsync(call, target, writes: true).ConfigureAwait(false);
 
         if ((await call.LocksAsync().ConfigureAwait(false))
@@ -112,7 +110,7 @@ internal static partial class VersionManagementEndpoints
                 ? version with { Evaluated = call.Now }
                 : version with
                 {
-                    Evaluated = call.Now, Reconciled = call.Now, Modified = call.Now, Common = moment, Previous = version.Common,
+                    Evaluated = call.Now, Reconciled = call.Now, Modified = moment, Common = moment, Previous = version.Common,
                 },
             call.Cancellation).ConfigureAwait(false);
         await call.Store.TouchAsync(target.Id, held.Session, writes: true, canPost: !aborted && !posted, call.Cancellation).ConfigureAwait(false);
@@ -178,7 +176,7 @@ internal static partial class VersionManagementEndpoints
     {
         RequireNamed(target, "post");
         RequireEditor(call, target);
-        BranchLock held = await HeldAsync(call, target, writes: true).ConfigureAwait(false);
+        BranchLock held = await HeldAsync(call, target, writes: false).ConfigureAwait(false);
 
         if (!held.CanPost)
         {
@@ -191,8 +189,6 @@ internal static partial class VersionManagementEndpoints
 
     private static async Task<JsonNode> PartialPostAsync(Call call, Target target)
     {
-        RequireNamed(target, "partialPost");
-        RequireEditor(call, target);
         BranchLock held = await HeldAsync(call, target, writes: true).ConfigureAwait(false);
         await RequireDefaultFreeAsync(call, held).ConfigureAwait(false);
         Dictionary<int, IReadOnlyList<long>> rows = await RowsAsync(call).ConfigureAwait(false)
@@ -228,10 +224,10 @@ internal static partial class VersionManagementEndpoints
         DateTimeOffset moment = await call.Data.PostAsync(
             call.Layers, target.Id, new BranchPost(call.Caller.QualifiedName, rows), await StampsAsync(call).ConfigureAwait(false), call.Cancellation)
             .ConfigureAwait(false);
-        await call.Store.SaveAsync(target.Version! with { Common = moment, Modified = call.Now }, call.Cancellation).ConfigureAwait(false);
+        await call.Store.SaveAsync(target.Version! with { Common = moment, Modified = moment }, call.Cancellation).ConfigureAwait(false);
 
         // Posted: the version is open to others again.
-        await call.Store.TouchAsync(target.Id, held.Session, writes: true, canPost: false, call.Cancellation).ConfigureAwait(false);
+        await call.Store.TouchAsync(target.Id, held.Session, writes: held.Writes, canPost: false, call.Cancellation).ConfigureAwait(false);
         await PostedAsync(call, changes, rows).ConfigureAwait(false);
         await AuditAsync(call, partial ? "partialPost" : "post", target).ConfigureAwait(false);
         JsonObject answer = Done(moment);

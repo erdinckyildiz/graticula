@@ -396,11 +396,22 @@
             <span><span>Changed:</span> <bdi>${h(bvsWhen(v.modifiedDate))}</bdi></span>
             ${held ? `<span><span>Being edited by:</span> <bdi translate="no">${h(held.lockOwner)}</bdi></span>` : ""}</span>
           ${v.description ? `<span class="bvsmeta" translate="no"><bdi>${h(v.description)}</bdi></span>` : ""}</li>`;
-      }).join("")}</ul>`}`;
+      }).join("")}</ul>`}
+      ${bvsForPro(state)}`;
     $("bvsActions").innerHTML = state.edits ? `<button type="button" class="primary" id="bvsNew">Create version</button>` : "";
     bvsSay(say);
     const back = focus && [...document.querySelectorAll("[data-bvs-version]")].find(b => bvsSame(b.dataset.bvsVersion, focus));
     (back || $("bvsTitle")).focus();
+  }
+
+  /** The address Pro looks for versions on: it does not on one in the hosted folder (ADR-369 §5.11). */
+  function bvsForPro(s) {
+    if (s.folder.toLowerCase() !== "hosted") return "";
+    const url = `${location.origin}/arcgis/rest/services/hosted-versioned/${encodeURIComponent(s.name)}/FeatureServer`;
+    return `<h3 class="bvspro" id="bvsProHead">In ArcGIS Pro</h3>
+      <p class="hint">Add the service from the portal, or by this address. At its other address, ArcGIS Pro shows only the default version.</p>
+      <p class="bvsaddress"><bdi dir="ltr" translate="no">${h(url)}</bdi>
+        <button type="button" class="tiny" data-copy="${h(url)}" aria-label="Copy the address for ArcGIS Pro">Copy</button></p>`;
   }
 
   const bvsForm = (v, prefix) => {

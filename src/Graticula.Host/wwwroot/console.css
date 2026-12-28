@@ -8947,6 +8947,9 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .bvslist, .bvsconflicts { list-style: none; margin: 0; padding: 0; }
 .bvslist li { padding: var(--gap-3) 0; border-top: 1px solid var(--rule); }
 .bvslist li:first-child { border-top: 0; }
+.bvspro { margin: var(--gap-4) 0 var(--gap-1); font-size: var(--t-body); }
+.bvsaddress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin: 0; overflow-wrap: anywhere; }
+.bvsaddress bdi { min-width: 0; font-family: var(--mono, monospace); font-size: var(--t-small); }
 #bvsDialog .bvsname { margin: 0; font-size: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; }
 .bvsmeta { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); font-size: var(--t-small); overflow-wrap: anywhere; }
 .bvsheld { padding: var(--gap-3); margin-bottom: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); }

@@ -78,6 +78,7 @@ internal static class MapAreaPackaging
                 url = url[..query];
             }
 
+            url = ArcGisAddresses.Hosted(url);
             int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
             int end = url.IndexOf("/FeatureServer", StringComparison.OrdinalIgnoreCase);
 
@@ -174,6 +175,7 @@ internal static class MapAreaPackaging
             url = url[..query];
         }
 
+        url = ArcGisAddresses.Hosted(url);
         int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
         int end = url.IndexOf("/VectorTileServer", StringComparison.OrdinalIgnoreCase);
 

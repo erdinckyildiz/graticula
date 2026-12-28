@@ -125,9 +125,17 @@ internal static partial class VersionManagementEndpoints
         Of("/startEditing", OnlyPost, (call, target) => StartAsync(call, target, writes: true));
         Of("/stopReading", OnlyPost, StopReadingAsync);
         Of("/stopEditing", OnlyPost, StopEditingAsync);
-        Of("/reconcile", OnlyPost, ReconcileAsync);
+        Of("/reconcile", OnlyPost, async (call, target) =>
+        {
+            RequireNamed(target, "reconcile");
+            return await MergingAsync(call, target, () => ReconcileAsync(call, target)).ConfigureAwait(false);
+        });
         Of("/post", OnlyPost, PostAsync);
-        Of("/partialPost", OnlyPost, PartialPostAsync);
+        Of("/partialPost", OnlyPost, async (call, target) =>
+        {
+            RequireNamed(target, "partialPost");
+            return await MergingAsync(call, target, () => PartialPostAsync(call, target)).ConfigureAwait(false);
+        });
         Of("/conflicts", OnlyPost, ConflictsAsync);
         Of("/inspectConflicts", OnlyPost, InspectAsync);
         Of("/differences", OnlyPost, DifferencesAsync);
@@ -324,6 +332,42 @@ internal static partial class VersionManagementEndpoints
                 : $"This session is not reading '{target.Name}'. Call startReading first.");
     }
 
+    /// <summary>
+    /// Runs a merge for a session that did not call startEditing, as ArcGIS Pro's Reconcile Versions tool does not: the
+    /// version is taken for writing if nobody else has it open, and given back after. A reconcile leaves the session the
+    /// right to post, and with it the version closed to others.
+    /// </summary>
+    private static async Task<JsonNode> MergingAsync(Call call, Target target, Func<Task<JsonNode>> does)
+    {
+        RequireEditor(call, target);
+        Guid session = await SessionAsync(call).ConfigureAwait(false);
+        BranchLock? had = (await call.LocksAsync().ConfigureAwait(false))
+            .FirstOrDefault(l => l.VersionId == target.Id && l.Session == session && l.Principal == call.Caller.Principal.Id && l.Stands(call.Now));
+
+        if (had is { Writes: true })
+        {
+            return await does().ConfigureAwait(false);
+        }
+
+        await StartAsync(call, target, writes: true).ConfigureAwait(false);
+
+        try
+        {
+            return await does().ConfigureAwait(false);
+        }
+        finally
+        {
+            await call.Data.CloseSessionAsync(call.Layers, target.Id, save: true, CancellationToken.None).ConfigureAwait(false);
+            await call.Store.TouchAsync(target.Id, session, writes: false, null, CancellationToken.None).ConfigureAwait(false);
+
+            if (had is null && !(await call.Store.LocksAsync(call.Service.Id, CancellationToken.None).ConfigureAwait(false))
+                    .Any(l => l.VersionId == target.Id && l.Session == session && l.CanPost))
+            {
+                await call.Store.ReleaseAsync(target.Id, session, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>Has every table of the service know the version, which a layer added since it was made does not.</summary>
     private static async Task PrepareAsync(Call call, Target target)
     {
@@ -371,7 +415,7 @@ internal static partial class VersionManagementEndpoints
 
         Guid job = Guid.NewGuid();
         Jobs[job] = (call.Service.Id, call.Now, status);
-        string path = call.Context.Request.Path.Value!;
+        string path = ArcGisAddresses.Asked(call.Context);
         const string Face = "/VersionManagementServer";
         string root = path[..(path.IndexOf(Face, StringComparison.OrdinalIgnoreCase) + Face.Length)];
         return new JsonObject { ["statusUrl"] = $"{TileFaces.Origin(call.Context)}{root}/jobs/{job:D}" };
@@ -422,24 +466,20 @@ internal static partial class VersionManagementEndpoints
         ["access"] = v.Access,
     };
 
-    private static JsonObject DefaultInfo(PublishedService service)
+    private static JsonObject DefaultInfo(PublishedService service) => new()
     {
-        DateTimeOffset? changed = service.LayersAndTables.Max(l => l.DataChangedAt);
-        return new JsonObject
-        {
-            ["versionName"] = BranchVersioning.DefaultName,
-            ["versionGuid"] = Braced(service.Id),
-            ["versionId"] = 0,
-            ["description"] = string.Empty,
-            ["creationDate"] = Ms(service.BranchVersionedAt),
-            ["modifiedDate"] = Ms(changed > service.BranchVersionedAt ? changed : service.BranchVersionedAt),
-            ["reconcileDate"] = null,
-            ["evaluationDate"] = null,
-            ["previousAncestorDate"] = null,
-            ["commonAncestorDate"] = null,
-            ["access"] = BranchAccess.Public,
-        };
-    }
+        ["versionName"] = BranchVersioning.DefaultName,
+        ["versionGuid"] = Braced(service.Id),
+        ["versionId"] = 0,
+        ["description"] = string.Empty,
+        ["creationDate"] = Ms(service.BranchVersionedAt),
+        ["modifiedDate"] = Ms(BranchVersioning.DefaultModified(service)),
+        ["reconcileDate"] = null,
+        ["evaluationDate"] = null,
+        ["previousAncestorDate"] = null,
+        ["commonAncestorDate"] = null,
+        ["access"] = BranchAccess.Public,
+    };
 
     private static async Task<List<BranchVersion>> SeenAsync(Call call, bool hidden) =>
         [.. (await call.Store.ListAsync(call.Service.Id, call.Cancellation).ConfigureAwait(false))
@@ -661,7 +701,7 @@ internal static partial class VersionManagementEndpoints
         List<BranchLayer> layers = call.Layers;
         DateTimeOffset common = await call.Data.CreateAsync(layers, id, from, call.Cancellation).ConfigureAwait(false);
         BranchVersion version = new(
-            id, 0, call.Service.Id, call.Caller.Principal.Id, owner, name, description, access, call.Now, call.Now, common, null, null, null);
+            id, 0, call.Service.Id, call.Caller.Principal.Id, owner, name, description, access, call.Now, common > call.Now ? common : call.Now, common, null, null, null);
 
         if (!await call.Store.AddAsync(version, call.Cancellation).ConfigureAwait(false))
         {
@@ -755,7 +795,8 @@ internal static partial class VersionManagementEndpoints
                     : throw new VersionRefusedException(400, BadParameter, $"There is no member '{owner.Trim()}'.");
         }
 
-        if (!await call.Store.SaveAsync(version with { Modified = call.Now }, call.Cancellation).ConfigureAwait(false))
+        // Its name is not its content: a program that is reading it keeps the moment it reads at.
+        if (!await call.Store.SaveAsync(version, call.Cancellation).ConfigureAwait(false))
         {
             throw new VersionRefusedException(409, BadParameter, $"'{version.OwnerName}' already has a version called '{version.Name}'.");
         }
@@ -843,7 +884,7 @@ internal static partial class VersionManagementEndpoints
 
         if (target.Version is { } version && save)
         {
-            await call.Store.SaveAsync(version with { Modified = call.Now }, call.Cancellation).ConfigureAwait(false);
+            await call.Store.SaveAsync(version with { Modified = moment }, call.Cancellation).ConfigureAwait(false);
         }
 
         await call.Store.TouchAsync(target.Id, held.Session, writes: false, canPost: false, call.Cancellation).ConfigureAwait(false);

@@ -31,6 +31,15 @@ public sealed class ArcGisAddressesTests
         Assert.Equal(Outcome.ServerPage, Map("/arcgis/", publishing).Outcome);
     }
 
+    [Theory]
+    [InlineData("/rest/services/hosted-versioned/roads/FeatureServer/0", "/rest/services/hosted/roads/FeatureServer/0")]
+    [InlineData("https://x.example/arcgis/rest/services/Hosted-Versioned/roads/VersionManagementServer",
+        "https://x.example/arcgis/rest/services/hosted/roads/VersionManagementServer")]
+    [InlineData("/rest/services/hosted/roads/FeatureServer", "/rest/services/hosted/roads/FeatureServer")]
+    [InlineData("/rest/services/hosted-versionedx/roads", "/rest/services/hosted-versionedx/roads")]
+    public void The_folder_Pro_finds_versions_in_is_the_hosted_one(string asked, string served) =>
+        Assert.Equal(served, ArcGisAddresses.Hosted(asked));
+
     [Fact]
     public void Pros_admin_address_exists_only_while_Pro_may_publish()
     {

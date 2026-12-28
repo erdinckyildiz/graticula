@@ -1640,7 +1640,8 @@ internal static partial class AdminEndpoints
     private static bool Reserved(string name) =>
         name.Equals("hosted", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Utilities", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("System", StringComparison.OrdinalIgnoreCase);
+        || name.Equals("System", StringComparison.OrdinalIgnoreCase)
+        || name.Equals(ArcGisAddresses.VersionedFolder, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Makes a folder, so a publish can name it.

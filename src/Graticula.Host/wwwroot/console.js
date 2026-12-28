@@ -6446,7 +6446,9 @@ function serviceOfLayerUrl(url) {
   let path = address.pathname;
   try { path = decodeURIComponent(path); } catch { /* compared as written */ }
   const match = /\/rest\/services\/(.+?)\/(FeatureServer|MapServer|VectorTileServer|ImageServer)(\/|$)/.exec(path);
-  return match ? match[1] : null;
+
+  // ArcGIS Pro has a hosted service with versions under another folder name (ADR-369 §5.11).
+  return match ? match[1].replace(/^hosted-versioned\//i, "hosted/") : null;
 }
 
 /** Which of the web map item's two tabs is showing — Overview, or Settings for whoever manages it. */

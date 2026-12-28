@@ -701,6 +701,7 @@ internal static partial class AdminEndpoints
             return (null, "it is another server's layer, and only a hosted layer of this server can be given task fields here.");
         }
 
+        url = ArcGisAddresses.Hosted(url);
         int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
         string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
         int face = Array.IndexOf(path, "FeatureServer");

@@ -52,23 +52,25 @@ public sealed class PostGisBranchVersions
     /// <summary>The view a version of a table is read through.</summary>
     /// <param name="table">The default version's table.</param>
     /// <param name="version">The version.</param>
+    /// <param name="saved">Whether it is the version as it was when the edit session that is open in it began.</param>
     /// <returns>Its name.</returns>
-    public static string ViewName(string table, Guid version)
+    public static string ViewName(string table, Guid version, bool saved = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(table);
         string stem = table.Length > 40 ? table[..40] : table;
-        return $"{stem}__v{version.ToString("N")[..16]}";
+        return $"{stem}__{(saved ? 's' : 'v')}{version.ToString("N")[..16]}";
     }
 
     /// <summary>A layer's definition in a version: the same columns, read from the version's view.</summary>
     /// <param name="table">The default version's.</param>
     /// <param name="version">The version.</param>
+    /// <param name="saved">Whether it is the version as it was when the edit session that is open in it began.</param>
     /// <returns>The version's.</returns>
-    public static LayerDefinition In(LayerDefinition table, Guid version)
+    public static LayerDefinition In(LayerDefinition table, Guid version, bool saved = false)
     {
         ArgumentNullException.ThrowIfNull(table);
         return new LayerDefinition(
-            table.Name, table.SchemaName, ViewName(table.TableName, version), table.GeometryColumn, table.Srid,
+            table.Name, table.SchemaName, ViewName(table.TableName, version, saved), table.GeometryColumn, table.Srid,
             table.IdentityColumn, table.IntegerIdentityColumn, table.IsHosted);
     }
 
@@ -81,8 +83,8 @@ public sealed class PostGisBranchVersions
 
     private static string History(LayerDefinition t) => Beside(t, PostGisFeatureHistory.Suffix);
 
-    private static string View(LayerDefinition t, Guid version) =>
-        $"{LayerDefinition.Quote(t.SchemaName)}.{LayerDefinition.Quote(ViewName(t.TableName, version))}";
+    private static string View(LayerDefinition t, Guid version, bool saved = false) =>
+        $"{LayerDefinition.Quote(t.SchemaName)}.{LayerDefinition.Quote(ViewName(t.TableName, version, saved))}";
 
     private static string Id(LayerDefinition t) => LayerDefinition.Quote(t.IntegerIdentityColumn!);
 
@@ -286,9 +288,13 @@ public sealed class PostGisBranchVersions
 
     private static async Task MakeViewAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, LayerDefinition t, Guid version, DateTimeOffset moment,
-        IReadOnlyList<Column> columns, CancellationToken cancellation)
+        IReadOnlyList<Column> columns, CancellationToken cancellation, bool saved = false)
     {
-        string view = View(t, version);
+        string view = View(t, version, saved);
+
+        // A session keeps what its edits replace, so each feature has one row that stood when it began.
+        string standing = saved
+            ? $"b.at <= (select h.session_at from {Companion(t)} h where h.version = '{version:D}'::uuid and h.kind = 'head')" : "b.live";
         string at = Moment(moment);
         string v = $"'{version:D}'::uuid";
         string List(string row) => string.Join(", ", columns.Select(c => $"{row}.{LayerDefinition.Quote(c.Name)}"));
@@ -300,7 +306,7 @@ public sealed class PostGisBranchVersions
             : c.Name == t.GeometryColumn ? $"{row}.geom::{c.Type}"
             : $"p.{LayerDefinition.Quote(c.Name)}"));
         string Untouched(string id) =>
-            $"not exists (select 1 from {Companion(t)} b where b.version = {v} and b.live and b.kind <> 'head' and b.objectid = {id})";
+            $"not exists (select 1 from {Companion(t)} b where b.version = {v} and {standing} and b.kind <> 'head' and b.objectid = {id})";
 
         if (columns.First(c => c.Name == t.IntegerIdentityColumn).Type is var type and not "bigint")
         {
@@ -321,8 +327,14 @@ public sealed class PostGisBranchVersions
              where h.gdb_from_date <= {at} and h.gdb_to_date > {at} and {Untouched("h.objectid")}
              union all
              select {Kept("b")}, b.xmin from {Companion(t)} b, lateral {Rebuilt(t, "b")} p
-             where b.version = {v} and b.live and b.kind in ('insert', 'update')
+             where b.version = {v} and {standing} and b.kind in ('insert', 'update')
              """, cancellation).ConfigureAwait(false);
+
+        if (saved)
+        {
+            await RunAsync(connection, transaction, $"comment on view {view} is '{Signature(columns, moment)}'", cancellation).ConfigureAwait(false);
+            return;
+        }
 
         foreach (Column column in columns.Where(c => c.Default is not null))
         {
@@ -344,14 +356,16 @@ public sealed class PostGisBranchVersions
     /// <param name="version">The version.</param>
     /// <param name="moment">The version's moment, for a table that has joined the service since it was made.</param>
     /// <param name="cancellation">Cancellation.</param>
+    /// <param name="saved">Whether to make the view of what was saved before the open session, as well.</param>
     /// <returns>When it can be read.</returns>
     /// <remarks>Three small questions when all is well. It is what brings the views back after a field was added or the service restored.</remarks>
-    public async Task EnsureAsync(LayerDefinition layer, Guid version, DateTimeOffset moment, CancellationToken cancellation)
+    public async Task EnsureAsync(LayerDefinition layer, Guid version, DateTimeOffset moment, CancellationToken cancellation, bool saved = false)
     {
         ArgumentNullException.ThrowIfNull(layer);
         await using NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellation).ConfigureAwait(false);
 
-        if (await StandsAsync(connection, null, layer, version, cancellation).ConfigureAwait(false))
+        if (await StandsAsync(connection, null, layer, version, false, cancellation).ConfigureAwait(false)
+            && (!saved || await StandsAsync(connection, null, layer, version, true, cancellation).ConfigureAwait(false)))
         {
             return;
         }
@@ -367,7 +381,7 @@ public sealed class PostGisBranchVersions
         await RunAsync(connection, transaction, $"select pg_advisory_xact_lock(hashtextextended('{Literal(layer.QuotedTable)}', 369))", cancellation)
             .ConfigureAwait(false);
 
-        if (!await StandsAsync(connection, transaction, layer, version, cancellation).ConfigureAwait(false))
+        if (!await StandsAsync(connection, transaction, layer, version, false, cancellation).ConfigureAwait(false))
         {
             await PrepareAsync(connection, transaction, layer, cancellation).ConfigureAwait(false);
             await HeadAsync(connection, transaction, layer, version, moment, cancellation).ConfigureAwait(false);
@@ -376,7 +390,29 @@ public sealed class PostGisBranchVersions
                 await ColumnsAsync(connection, transaction, layer, cancellation).ConfigureAwait(false), cancellation).ConfigureAwait(false);
         }
 
+        if (saved && !await StandsAsync(connection, transaction, layer, version, true, cancellation).ConfigureAwait(false))
+        {
+            BranchMoments stands = (await MomentsAsync(connection, transaction, layer, version, cancellation).ConfigureAwait(false))!;
+            await MakeViewAsync(connection, transaction, layer, version, stands.Common,
+                await ColumnsAsync(connection, transaction, layer, cancellation).ConfigureAwait(false), cancellation, saved: true).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>When the edit session that is open in a version began, in a table it has been read in.</summary>
+    /// <param name="layer">The default version's table.</param>
+    /// <param name="version">The version.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <returns>The moment, or null when no session is open.</returns>
+    public async Task<DateTimeOffset?> SessionBeganAsync(LayerDefinition layer, Guid version, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            $"select session_at from {Companion(layer)} where version = @v and kind = 'head'");
+        command.Parameters.AddWithValue("v", version);
+        return await command.ExecuteScalarAsync(cancellation).ConfigureAwait(false) is DateTime began
+            ? new DateTimeOffset(DateTime.SpecifyKind(began, DateTimeKind.Utc)) : null;
     }
 
     private static async Task HeadAsync(
@@ -390,13 +426,13 @@ public sealed class PostGisBranchVersions
     }
 
     private static async Task<bool> StandsAsync(
-        NpgsqlConnection connection, NpgsqlTransaction? transaction, LayerDefinition t, Guid version, CancellationToken cancellation)
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, LayerDefinition t, Guid version, bool saved, CancellationToken cancellation)
     {
         string? comment;
 
         await using (NpgsqlCommand made = new("select obj_description(to_regclass(@view), 'pg_class')", connection, transaction))
         {
-            made.Parameters.AddWithValue("view", View(t, version));
+            made.Parameters.AddWithValue("view", View(t, version, saved));
             comment = await made.ExecuteScalarAsync(cancellation).ConfigureAwait(false) as string;
         }
 
@@ -1066,7 +1102,8 @@ public sealed class PostGisBranchVersions
 
         foreach (BranchLayer layer in layers)
         {
-            await RunAsync(connection, transaction, $"drop view if exists {View(layer.Table, version)}", cancellation).ConfigureAwait(false);
+            await RunAsync(connection, transaction,
+                $"drop view if exists {View(layer.Table, version)}, {View(layer.Table, version, saved: true)}", cancellation).ConfigureAwait(false);
             await using NpgsqlCommand kept = new("select to_regclass(@c) is not null", connection, transaction);
             kept.Parameters.AddWithValue("c", Companion(layer.Table));
 

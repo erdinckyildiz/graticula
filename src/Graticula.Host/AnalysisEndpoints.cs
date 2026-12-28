@@ -1431,6 +1431,7 @@ internal static partial class AnalysisEndpoints
             url = sent.Trim();
         }
 
+        url = ArcGisAddresses.Hosted(url);
         int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
         string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
         int face = Array.FindIndex(path, p => p is "FeatureServer" or "MapServer");
@@ -1522,6 +1523,7 @@ internal static partial class AnalysisEndpoints
         }
         else if (named["serviceURL"]?.GetValue<string>() is { Length: > 0 } url)
         {
+            url = ArcGisAddresses.Hosted(url);
             int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
             string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
             int face = Array.IndexOf(path, "FeatureServer");

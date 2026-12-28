@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
-| **Confidence** | `HIGH` on what a version holds and how it is merged (measured, §4) · `MEDIUM` on the choices of §5.9, which are ours, and on ArcGIS Pro, which has not yet been driven against it (condition 1) |
+| **Confidence** | `HIGH` on what a version holds and how it is merged (measured, §4) · `MEDIUM` on the choices of §5.9, which are ours |
 | **Decided** | 2026-12-27, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
 | **Supersedes** | — |
 | **Superseded by** | — |
@@ -68,6 +68,14 @@ What the feature does was checked against a running server on the same day, with
 four access levels, locks taken, replaced, expired and ended, a field added and deleted with versions standing, related
 records, the recycle bin in both directions, a member removed, and every face that takes `gdbVersion`.
 
+**ArcGIS Pro 3.7, driven through arcpy on 2026-12-28**, with Esri's own public branch-versioned sample service as the
+control: list, create, change version, insert, update, delete, reconcile, abort on a conflict, post, rename and delete all
+do what they say, and the default version shows the posted edits. What Pro sends, read off the wire, set three rules
+here: it looks for no versions on a service in a folder called `hosted` (§5.11); it puts `historicMoment` beside
+`gdbVersion` on every read (§5.12); and its *Reconcile Versions* tool calls neither `startEditing` nor `stopEditing` (§5.6).
+An `arcpy.da.Editor` over a feature service sends each edit at once and without a session, so discarding it undoes nothing
+on this server: there is nothing in the requests that says so.
+
 ## 5. Decision
 
 1. **Versions belong to a hosted feature service**, turned on and off by whoever manages it (Studio, or
@@ -90,7 +98,9 @@ records, the recycle bin in both directions, a member removed, and every face th
 5. **Post** needs a reconcile in the same session, and is refused when the default changed one of the version's features
    since, or while somebody else edits the default. `partialPost` reconciles by itself and stops at a conflict.
 6. **Locks** are ArcGIS's: many readers, one writer, and after a reconcile nobody else until the post. An edit in a version
-   without a session is accepted when nobody holds it, as ArcGIS accepts it.
+   without a session is accepted when nobody holds it, as ArcGIS accepts it. A `reconcile` or `partialPost` from a session
+   that is not editing takes the version for its own length, and a reconcile leaves that session the right to post. Until
+   it posts, the version is closed to others and not to the same person's own edits.
 7. **Attachments** are kept as features are: a version shows the default version's with its own added, replaced and removed
    ones over them, in `{table}__batt`. A new one takes its id from the default's own sequence, so it keeps the id when it is
    posted. A session undoes them with its other edits, and they count against the layer's quota. On a service with versions
@@ -106,18 +116,29 @@ records, the recycle bin in both directions, a member removed, and every face th
    (d) an expired session's edits are kept as if saved; a session that is ended or replaced loses what it had not saved;
    (e) stopping an edit session on the default version has nothing to undo;
    (f) with `async` the work is done before the answer, and the job is found completed;
-   (g) `historicMoment` with a named version is refused;
+   (g) §5.12's answer to a moment that nothing was kept for;
    (h) a layer added later appears in an older version, as it is in the default;
    (i) conflicts and differences are answered whole for at most 10,000 features of a layer;
    (j) §5.4's standing conflicts;
    (k) a feature whose attachments alone changed is listed as an updated feature, and its post raises the feature's event;
    (l) an attachment changed in both versions is no conflict: the version's is the one posted;
-   (m) the `VersionManagementServer` document says `userMayEdit`, which ArcGIS's does not have.
+   (m) the `VersionManagementServer` document says `userMayEdit`, which ArcGIS's does not have;
+   (n) §5.11's second address, and its name.
 10. **Studio** has the switch under Settings › Feature layer and a *Versions* dialog, opened from there and from the service's
     page by whoever is signed in: what versions there are, a new one, and one version's changes, reconcile, conflicts, post,
     name, access and owner. The dialog uses the same operations as ArcGIS Pro. It never takes over a session that the same
     person has open in another program. Taking the default's side of one conflict can be undone while the page is open;
     doing so for all of them, or deleting a feature here too, asks first.
+
+11. **A hosted service is also answered in the folder `hosted-versioned`**, because ArcGIS Pro never asks a service in
+    `hosted` for versions. It is the same service, rewritten before routing, and the name is reserved. The portal gives Pro
+    that address in the item of a service with versions, everybody else the service's own, and the *Versions* dialog
+    shows it to copy. Whatever reads a service's name out of a URL reads both.
+12. **`historicMoment` beside `gdbVersion`.** At or after the version's last change it is the version as it is now. While
+    somebody has the version open for editing, a moment from before their session reads what was saved then, through a
+    second view. Any other moment since the version last took the default's changes reads it as it is now, since nothing
+    older is kept; an earlier one is refused. `modifiedDate` is therefore the datastore's own clock, and renaming a version
+    does not move it.
 
 ## 6. Consequences
 
@@ -127,7 +148,7 @@ branch versions have a base here.
 **Negative.** §3's costs. A service with versions cannot turn its history off.
 
 **State.** In the catalogue: `service.branch_versioned_at`, `branch_version` and `branch_version_lock` (migration 159). In the
-datastore: a companion table for each layer, two more once an attachment is changed in a version, and a view for each version of a layer. Node-local: the finished answers of
+datastore: a companion table for each layer, two more once an attachment is changed in a version, and a view for each version of a layer, two while somebody reads it from before an open edit session. Node-local: the finished answers of
 `async` operations, for an hour; behind several nodes a client that asks another node for its job is told there is none.
 
 ## 7. Assumptions this decision rests on
@@ -147,3 +168,5 @@ ADR-078 (history), ADR-113 (views), ADR-203 (recycle bin), ADR-311 (change track
 ## 10. Conditions
 
 1. ArcGIS Pro opens a service with versions, changes version, edits, reconciles, reviews a conflict and posts.
+   *(PARTLY DISCHARGED 2026-12-28: all of it with Pro 3.7's own tools, §4, but its Conflicts view, which has no tool to
+   call and needs somebody at the application.)*
