@@ -103,6 +103,7 @@ async function wmFetch(url, options = {}) {
     const failure = new Error(
       (envelope && envelope.message) || `${response.status} ${response.statusText || ""}`.trim());
     failure.status = (envelope && Number(envelope.code)) || response.status;
+    failure.body = body;
     throw failure;
   }
 
@@ -1086,6 +1087,7 @@ async function wmLoadLayer(layer) {
   }
 
   if (!layer.title) layer.title = run.info.name || run.info.mapName || "Layer";
+  if (kind === "feature") await wmAskExtent(layer, run);
 
   const index = wmLayers().indexOf(layer);
   run.ol = wmBuildLayer(layer, run, Math.max(index, 0));
@@ -1094,6 +1096,7 @@ async function wmLoadLayer(layer) {
     wmMap.addLayer(run.ol);
     wmApply(layer, index);
     run.status = "ok";
+    if (typeof wmtrSeen === "function") wmtrSeen();
     // Its service's credits in the map's own attribution, as ArcGIS's Map Viewer shows an item's — they were read only
     // when the map was printed (ux review, 2026-10-13). Escaped: OpenLayers draws an attribution as HTML.
     const credit = run.info && run.info.copyrightText;
@@ -1117,6 +1120,7 @@ async function wmLoadLayer(layer) {
 function wmExtentOf(layer) {
   const run = wmRuntime.get(layer);
   const info = run && run.info;
+  if (run && run.box) return run.box;
   const box = info && (info.extent || info.fullExtent || info.initialExtent);
 
   if (!box || !Number.isFinite(box.xmin)) return null;
@@ -1132,6 +1136,20 @@ function wmExtentOf(layer) {
   } catch {
     return null;
   }
+}
+
+/**
+ * A layer's box asked of its server in Web Mercator, when its document gives it in a reference this page cannot move —
+ * a state plane, a national grid. Without it the map opened on the whole earth and the layer could not be zoomed to.
+ */
+async function wmAskExtent(layer, run) {
+  const box = run.info && run.info.extent, reference = (box && box.spatialReference) || {};
+  const wkid = reference.latestWkid || reference.wkid;
+  if (!box || !wkid || wkid === 102100 || ol.proj.get(`EPSG:${wkid}`)) return;
+  try {
+    const { extent } = await wmFetch(`${layer.url}/query?` + wmParams({ where: "1=1", returnExtentOnly: true, outSR: 102100, f: "json" }));
+    if (extent && Number.isFinite(extent.xmin)) run.box = [extent.xmin, extent.ymin, extent.xmax, extent.ymax];
+  } catch { /* the layer is drawn without a frame of its own */ }
 }
 
 function wmRemoveFromMap(layer) {
@@ -2172,6 +2190,7 @@ function wmLayerOnClick(event) {
       wmMarkDirty();
       if (wmTable.layer === layer) wmCloseTable();
       if (typeof wmchLayerGone === "function") wmchLayerGone(layer);
+      if (typeof wmtrSeen === "function") wmtrSeen();
       wmDrawTime();
       wmDrawLayerList();
       // Said in the header, with what is left: it went on counting the removed layers (ADR-079's review, 2026-10-14),
@@ -2975,6 +2994,8 @@ document.addEventListener("keydown", event => {
 /** Asks what is at a point, as a click does — unless the map is measuring, drawing or holding an unsaved edit. */
 function wmIdentifyAt(coordinate) {
   if (wmMeasuring || wmAdding.draw) return;
+  // ADR-370: a place chosen for a trace is not a question about what is there.
+  if (typeof wmtrPick === "function" && wmtrPick(coordinate)) return;
   // ADR-348 §3: a point marked for the assistant is not a question about what is there.
   if (typeof wmaMarking === "function" && wmaMarking()) return;
   // The click that placed a new point arrives here too, a moment after the form it opened (design review 2026-10-01).
@@ -3413,10 +3434,11 @@ document.addEventListener("keydown", event => {
 // ADR-313: Forms writes the layer's formInfo; its panel and actions are webmap-form.js's.
 // ADR-367: Charts writes the layer's charts; its panel and the chart under the map are webmap-charts.js's.
 const WM_LAYER_TOOLS = ["properties", "style", "filter", "popup", "form", "labels", "charts"];
-const WM_MAP_TOOLS = ["search", "measure", "analysis"];
+// ADR-370: Trace is offered when a layer's service has a network; its panel is webmap-trace.js's.
+const WM_MAP_TOOLS = ["search", "measure", "analysis", "trace"];
 const WM_TOOL_NAMES = {
   properties: "Properties", style: "Styles", filter: "Filter", popup: "Pop-ups", form: "Forms", labels: "Labels", charts: "Charts",
-  search: "Search", measure: "Measure", analysis: "Analysis",
+  search: "Search", measure: "Measure", analysis: "Analysis", trace: "Trace",
 };
 
 function wmSelectedLayer() {
@@ -3481,6 +3503,7 @@ function wmOpenTool(tool, focus = false) {
   if (tool !== "measure") wmStopMeasuring();
   if (tool === "search") wmDrawSearchState();
   if (tool === "analysis") wmDrawAnalysis();
+  if (typeof wmtrLeft === "function") { if (tool === "trace") wmtrOpened(); else wmtrLeft(); }
 
   wmDrawLayerList();
   wmResized();
@@ -3495,6 +3518,7 @@ function wmCloseTool() {
     wmFormTookLeft = false;
     if (!WM_PHONE.matches) wmOpenSheet(true);
   }
+  if (wmSide.tool === "trace") wmtrLeft();
   wmSide.tool = null;
   document.body.classList.remove("ropen", "rform");
   wm$("side").hidden = true;
@@ -4057,6 +4081,7 @@ wm$("mapDelete").addEventListener("click", async () => {
 /** Draws a document: basemap, layers, view. */
 async function wmOpen(doc) {
   if (typeof wmchLayerGone === "function") wmchLayerGone(null);
+  if (typeof wmtrForget === "function") { wmtrForget(); wm$("tool-trace").hidden = true; }
   wmState.doc = doc && typeof doc === "object" ? doc : wmEmptyDocument();
   const lifted = wmLiftGroups(wmState.doc);
   wmState.liftedGroups = lifted.count;
