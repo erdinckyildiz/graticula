@@ -625,7 +625,10 @@
   /** Says something of a service whose dialog is closed. The sentence is translated by itself: behind a name it would be read as another. */
   function untTell(state, say, ok) {
     const i18n = root.GraticulaI18n;
-    toast(`${state.title}: ${(typeof i18n?.translate === "function" && i18n.translate(say)) || say}`, ok);
+    const all = `${state.title}: ${(typeof i18n?.translate === "function" && i18n.translate(say)) || say}`;
+    toast(all, ok);
+    // Behind another service's dialog a toast is not read out: it is said in the dialog too, unless work there is being said.
+    if (unt && $("untDialog")?.open && !untWork()) untSay(all, !ok);
   }
 
   /**
