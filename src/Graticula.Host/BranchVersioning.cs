@@ -46,7 +46,7 @@ internal static class BranchVersioning
     /// <summary>The faces whose requests may name a version.</summary>
     private static readonly HashSet<string> Faces = new(StringComparer.OrdinalIgnoreCase)
     {
-        "FeatureServer", "MapServer", "UtilityNetworkServer", "TraceNetworkServer",
+        "FeatureServer", "MapServer", "UtilityNetworkServer", "TraceNetworkServer", "ParcelFabricServer", "ValidationServer",
     };
 
     /// <summary>Whether a version's name is the default version's: none, <c>sde.DEFAULT</c> or <c>DEFAULT</c>, in any case.</summary>

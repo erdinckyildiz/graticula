@@ -713,6 +713,7 @@ internal static partial class VersionManagementEndpoints
 
         // ADR-370 §5.3: a network is validated in each version, and the new one begins with what the default's was.
         await Networks(call).BeginAsync(call.Service.Id, id, call.Cancellation).ConfigureAwait(false);
+        await Fabrics(call).BeginAsync(call.Service.Id, id, call.Cancellation).ConfigureAwait(false);
         await AuditAsync(call, "create", new Target(version, id, version.QualifiedName), new { access }).ConfigureAwait(false);
         return new JsonObject { ["versionInfo"] = Info(version), ["success"] = true };
     }
@@ -720,17 +721,20 @@ internal static partial class VersionManagementEndpoints
     private static Graticula.Host.Network.UtilityNetworks Networks(Call call) =>
         call.Context.RequestServices.GetRequiredService<Graticula.Host.Network.UtilityNetworks>();
 
-    /// <summary>Tells a network that a version took rows of another, which were validated where they came from (ADR-370 §5.3).</summary>
+    private static Graticula.Host.Network.ParcelFabrics Fabrics(Call call) =>
+        call.Context.RequestServices.GetRequiredService<Graticula.Host.Network.ParcelFabrics>();
+
+    /// <summary>Tells a network or a parcel fabric that a version took rows of another, which were validated where they came from (ADR-370 §5.3).</summary>
     private static async Task AdoptAsync(Call call, Guid into, Guid from)
     {
         Graticula.Host.Network.UtilityNetworks networks = Networks(call);
+        PublishedService service = into == call.Service.Id ? call.Service : call.Service.InVersion(l => BranchVersioning.In(l, into));
 
-        if (await networks.FindAsync(call.Service.Id, call.Cancellation).ConfigureAwait(false) is null)
+        if (await Fabrics(call).OfAsync(service, call.Cancellation).ConfigureAwait(false) is { } fabric)
         {
+            await Fabrics(call).AdoptAsync(fabric, from, call.Cancellation).ConfigureAwait(false);
             return;
         }
-
-        PublishedService service = into == call.Service.Id ? call.Service : call.Service.InVersion(l => BranchVersioning.In(l, into));
 
         if (await networks.OfAsync(service, call.Cancellation).ConfigureAwait(false) is { } network)
         {
@@ -777,6 +781,7 @@ internal static partial class VersionManagementEndpoints
         await call.Store.DeleteAsync(target.Id, call.Cancellation).ConfigureAwait(false);
         await call.Data.DeleteAsync(call.Layers, target.Id, CancellationToken.None).ConfigureAwait(false);
         await Networks(call).Store.DeleteTopologyAsync(call.Service.Id, target.Id, CancellationToken.None).ConfigureAwait(false);
+        await Fabrics(call).EndAsync(call.Service.Id, target.Id).ConfigureAwait(false);
         await AuditAsync(call, "delete", target).ConfigureAwait(false);
         return Done();
     }

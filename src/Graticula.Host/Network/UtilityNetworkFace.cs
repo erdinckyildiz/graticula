@@ -34,7 +34,7 @@ internal static class UtilityNetworkFace
     private static Task<(UtilityDefinition Definition, DateTimeOffset ChangedAt)?> FindAsync(HttpContext context, Guid service) =>
         context.RequestServices.GetRequiredService<UtilityNetworks>().FindAsync(service, context.RequestAborted);
 
-    private static JsonObject? Node(HttpContext context, object document) => document as JsonObject
+    internal static JsonObject? Node(HttpContext context, object document) => document as JsonObject
         ?? JsonSerializer.SerializeToNode(document, document.GetType(),
             context.RequestServices.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions) as JsonObject;
 
@@ -157,13 +157,19 @@ internal static class UtilityNetworkFace
                 new { error = new { code = 400, message, details = Array.Empty<string>() } }, statusCode: StatusCodes.Status400BadRequest)
             .ExecuteAsync(context);
 
-        if (await FindAsync(context, service.Id).ConfigureAwait(false) is not { } network)
+        (UtilityDefinition Definition, DateTimeOffset ChangedAt)? network = await FindAsync(context, service.Id).ConfigureAwait(false);
+        (Graticula.Parcels.ParcelDefinition Definition, DateTimeOffset ChangedAt)? fabric =
+            network is null ? await context.RequestServices.GetRequiredService<ParcelFabrics>().FindAsync(service.Id, cancellation).ConfigureAwait(false) : null;
+
+        if (network is null && fabric is null)
         {
-            await RefuseAsync($"'{service.QualifiedName}' has no utility or trace network, and data elements are answered for one that has.").ConfigureAwait(false);
+            await RefuseAsync($"'{service.QualifiedName}' has no utility network, trace network or parcel fabric, and data elements are answered for one that has.")
+                .ConfigureAwait(false);
             return;
         }
 
-        int[] all = [.. service.LayersAndTables.Select(l => l.LayerIndex), UtilityNetworks.NetworkLayerId];
+        int own = network is null ? ParcelFabrics.FabricLayerId : UtilityNetworks.NetworkLayerId;
+        int[] all = [.. service.LayersAndTables.Select(l => l.LayerIndex), own];
         int[] asked = all;
 
         if (await BranchVersioning.AskedAsync(context, "layers", cancellation).ConfigureAwait(false) is { } said)
@@ -184,11 +190,12 @@ internal static class UtilityNetworkFace
 
         foreach (int id in asked.Distinct())
         {
-            JsonObject element = id == UtilityNetworks.NetworkLayerId
-                ? ArcGisDataElement.Write(network.Definition, id, network.ChangedAt)
-                : await ElementAsync(context, service, service.LayerOrTable(id)!, network, cancellation).ConfigureAwait(false);
+            JsonObject element = id == own
+                ? network is { } n ? ArcGisDataElement.Write(n.Definition, id, n.ChangedAt) : ParcelFabricFace.Element(service, fabric!.Value.Definition, id, fabric.Value.ChangedAt)
+                : await ElementAsync(context, service, service.LayerOrTable(id)!, network?.Definition.SourceOfLayer(id)?.GroupField,
+                    network is { } its ? MembershipOf(its.Definition, id) : ParcelFabricFace.MembershipOf(fabric!.Value.Definition, id), cancellation).ConfigureAwait(false);
 
-            if (id == UtilityNetworks.NetworkLayerId || !service.LayerOrTable(id)!.IsTable)
+            if (id == own || !service.LayerOrTable(id)!.IsTable)
             {
                 element["extent"] = extent?.DeepClone();
                 element["spatialReference"] = extent?["spatialReference"]?.DeepClone();
@@ -200,12 +207,15 @@ internal static class UtilityNetworkFace
         await Results.Json(new JsonObject { ["layerDataElements"] = answer }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
+    private static JsonObject? MembershipOf(UtilityDefinition it, int layer) => it.SourceOfLayer(layer) is null ? null : new JsonObject
+    {
+        ["type"] = it.Trace ? "esriTraceNetworkMembership" : "esriUtilityNetworkMembership", ["utilityNetworkName"] = it.Name,
+    };
+
     private static async Task<JsonObject> ElementAsync(
-        HttpContext context, PublishedService service, PublishedLayer layer, (UtilityDefinition Definition, DateTimeOffset ChangedAt) network,
-        CancellationToken cancellation)
+        HttpContext context, PublishedService service, PublishedLayer layer, string? subtype, JsonObject? membership, CancellationToken cancellation)
     {
         (_, LayerDescription described) = await context.RequestServices.GetRequiredService<ServiceContexts>().GetAsync(layer, cancellation).ConfigureAwait(false);
-        NetworkSource? source = network.Definition.SourceOfLayer(layer.LayerIndex);
         JsonArray fields = [];
 
         foreach (FieldDescription field in described.Fields)
@@ -227,12 +237,9 @@ internal static class UtilityNetworkFace
             ["layerId"] = layer.LayerIndex, ["datasetType"] = layer.IsTable ? "esriDTTable" : "esriDTFeatureClass", ["name"] = layer.Definition.Name,
             ["aliasName"] = layer.DisplayName, ["hasOID"] = layer.Definition.HasIntegerIdentity, ["oidFieldName"] = layer.Definition.IntegerIdentityColumn,
             ["hasGlobalID"] = hasGlobalIds, ["globalIdFieldName"] = GlobalIds.FieldOf(described.Fields) ?? string.Empty,
-            ["fields"] = new JsonObject { ["fieldArray"] = fields }, ["subtypeFieldName"] = source?.GroupField ?? string.Empty,
+            ["fields"] = new JsonObject { ["fieldArray"] = fields }, ["subtypeFieldName"] = subtype ?? string.Empty,
             ["changeTracked"] = service.ChangeTracking,
-            ["controllerMemberships"] = source is null ? new JsonArray() : new JsonArray((JsonNode)new JsonObject
-            {
-                ["type"] = network.Definition.Trace ? "esriTraceNetworkMembership" : "esriUtilityNetworkMembership", ["utilityNetworkName"] = network.Definition.Name,
-            }),
+            ["controllerMemberships"] = membership is null ? new JsonArray() : new JsonArray((JsonNode)membership),
         };
 
         if (!layer.IsTable)

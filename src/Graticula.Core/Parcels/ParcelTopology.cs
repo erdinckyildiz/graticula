@@ -70,6 +70,12 @@ public sealed class ParcelSnapshot
     /// <summary>How many features it has.</summary>
     public int Count => _marks.Count;
 
+    /// <summary>Whether a feature is among them.</summary>
+    /// <param name="layerId">Its layer.</param>
+    /// <param name="id">Its global id.</param>
+    /// <returns>Whether it is.</returns>
+    public bool Has(int layerId, Guid id) => _marks.ContainsKey((layerId, id));
+
     /// <summary>Marks a feature, when it is current and has a shape.</summary>
     /// <param name="row">The feature.</param>
     public void Put(ParcelRow row)

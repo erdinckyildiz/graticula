@@ -362,6 +362,25 @@ public sealed class ParcelEditorTests
     }
 
     [Fact]
+    public void A_corner_that_moves_on_the_side_of_a_neighbour_takes_the_side_with_it()
+    {
+        ParcelRow whole = Lot(0, 0, 10, 20, "Whole"), upper = Lot(10, 10, 20, 20, "Upper"), lower = Lot(10, 0, 20, 10, "Lower");
+        Assert.Equal(200, Area(whole), 6);
+        Move(10, 10, 11, 10);
+        Assert.Equal(210, Area(whole), 6);
+        Assert.Equal(400, Area(whole) + Area(upper) + Area(lower), 6);
+        Move(10, 20, 10, 21);
+        Assert.Equal(410, Area(whole) + Area(upper) + Area(lower), 6);
+
+        void Move(double x, double y, double toX, double toY)
+        {
+            Guid at = Now(Points).Single(p => ((Point)p.Shape!).X == x && ((Point)p.Shape!).Y == y).Id;
+            Guid to = Put(Points, new Point(toX, toY), (ParcelField.CreatedByRecord, _first)).Id;
+            _edit.MergePoints([at, to], to, to, false);
+        }
+    }
+
+    [Fact]
     public void Merged_points_take_away_the_lines_between_them_when_allowed()
     {
         ParcelRow a = Lot(0, 0, 10, 10, "A");

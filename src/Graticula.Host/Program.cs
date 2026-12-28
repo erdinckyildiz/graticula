@@ -616,6 +616,9 @@ public static class Program
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IUtilityNetworkStore>(services =>
             new PostgresUtilityNetworkStore(services.GetRequiredService<NpgsqlDataSource>()));
         builder.Services.AddSingleton<Graticula.Host.Network.UtilityNetworks>();
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IParcelFabricStore>(services =>
+            new PostgresParcelFabricStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.ParcelFabrics>();
         builder.Services.AddSingleton<Graticula.Host.Network.NetworkGraphs>();
         builder.Services.AddSingleton(services => ToolSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddHostedService(services =>
@@ -3548,6 +3551,7 @@ public static class Program
 
             // ADR-370: the utility or trace network of a hosted service that has one.
             Graticula.Host.Network.UtilityNetworkEndpoints.Map(app, prefix);
+            Graticula.Host.Network.ParcelFabricEndpoints.Map(app, prefix);
 
             app.MapPost(
                 $"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/applyEdits",
@@ -3658,6 +3662,7 @@ public static class Program
         OfflineReplicaEndpoints.MapAdmin(app);
         VersionManagementEndpoints.MapAdmin(app);
         Graticula.Host.Network.UtilityNetworkEndpoints.MapAdmin(app);
+        Graticula.Host.Network.ParcelFabricEndpoints.MapAdmin(app);
 
         // ADR-107: a layer taken away as a GeoPackage, a zipped shapefile or an Excel workbook.
         LayerExportEndpoints.Map(app);
@@ -5083,6 +5088,9 @@ public static class Program
         // ADR-370: a service with a network names it.
         document = await Graticula.Host.Network.UtilityNetworkFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
 
+        // ADR-371: and one with a parcel fabric names that.
+        document = await Graticula.Host.Network.ParcelFabricFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
         // ADR-312: a service with a layer that serves contingent values says the one format they are answered in, so
         // Field Maps does not ask for protobuf (D-474).
         document = ContingentValueEndpoints.ApplyToService(context, document, paired);
@@ -5345,6 +5353,12 @@ public static class Program
             layers.Add(network);
         }
 
+        if (await Graticula.Host.Network.ParcelFabricFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } fabric)
+        {
+            layers.Add(fabric);
+        }
+
         object document = new
         {
             layers = layers.OrderBy(Index).ToArray(),
@@ -5574,6 +5588,17 @@ public static class Program
             await (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept)
                     ? Results.Content(RestDirectory.Document(context.Request.Path, $"{owning.Name} - {network["name"]}", network), "text/html; charset=utf-8")
                     : Results.Json(network))
+                .ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
+
+        if (layerId == Graticula.Host.Network.ParcelFabrics.FabricLayerId
+            && await Graticula.Host.Network.ParcelFabricFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } fabric)
+        {
+            await (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept)
+                    ? Results.Content(RestDirectory.Document(context.Request.Path, $"{owning.Name} - {fabric["name"]}", fabric), "text/html; charset=utf-8")
+                    : Results.Json(fabric))
                 .ExecuteAsync(context).ConfigureAwait(false);
             return;
         }
@@ -6658,6 +6683,12 @@ public static class Program
         // ADR-370 §5.6: a network's own layers are the server's to write, and an association's type may come in words.
         (string? notTheirs, adds, updates) = await Graticula.Host.Network.UtilityNetworkFace.EditsAsync(context, layer, adds, updates).ConfigureAwait(false);
 
+        if (notTheirs is null)
+        {
+            // ADR-371 §5.6: and so are those of a parcel fabric.
+            (notTheirs, adds, updates) = await Graticula.Host.Network.ParcelFabricFace.EditsAsync(context, layer, adds, updates, deletes).ConfigureAwait(false);
+        }
+
         if (notTheirs is not null)
         {
             await RefuseRequest(notTheirs).ConfigureAwait(false);
@@ -7658,6 +7689,7 @@ public static class Program
 
         // ADR-370 §5.3: a network's dirty areas are what is dirty now, not what was when somebody last looked.
         await Graticula.Host.Network.UtilityNetworkFace.ShowAsync(context, layer, cancellation).ConfigureAwait(false);
+        await Graticula.Host.Network.ParcelFabricFace.ShowAsync(context, layer, cancellation).ConfigureAwait(false);
 
         // <b>The override record used to be written here, and only here.</b> ADR-018
         // condition 3 asks that reading under <c>admin:viewAllContent</c> leaves a record. This

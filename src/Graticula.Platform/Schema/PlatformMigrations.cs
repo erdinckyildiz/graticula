@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(160);
+    public static SchemaVersion ComponentSchemaVersion => new(161);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -188,7 +188,65 @@ public static class PlatformMigrations
         AViewMayJoinAnotherLayerV158,
         AServiceMayKeepBranchVersionsV159,
         AServiceMayBeANetworkV160,
+        AServiceMayBeAParcelFabricV161,
     ]);
+
+    /// <summary>
+    /// A hosted feature service may be a parcel fabric — ADR-371: which of its layers is what, and what the features of each
+    /// version were when its topology was last validated.
+    /// </summary>
+    /// <remarks>
+    /// Kept as a network's is (V160): one compressed body a version, the default under the service's own id, all of it gone with
+    /// the service. <b>Expand</b>: a node older than this serves the layers, and has no fabric of them.
+    /// </remarks>
+    private static Migration AServiceMayBeAParcelFabricV161 => Migration.Expand(
+        new SchemaVersion(161),
+        "A hosted feature service may be a parcel fabric, for ParcelFabricServer and ValidationServer (ADR-371).",
+
+        """
+        create table if not exists parcel_fabric (
+            service_id uuid        not null primary key references service (id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition jsonb       not null,
+            changed_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table parcel_fabric enable row level security",
+
+        "alter table parcel_fabric force row level security",
+
+        "drop policy if exists tenant_floor on parcel_fabric",
+
+        """
+        create policy tenant_floor on parcel_fabric
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists parcel_topology (
+            service_id   uuid        not null references parcel_fabric (service_id) on delete cascade,
+            version_id   uuid        not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            body         bytea       not null,
+            validated_at timestamptz not null default now(),
+            stamp        uuid        not null,
+            primary key (service_id, version_id)
+        )
+        """,
+
+        "alter table parcel_topology enable row level security",
+
+        "alter table parcel_topology force row level security",
+
+        "drop policy if exists tenant_floor on parcel_topology",
+
+        """
+        create policy tenant_floor on parcel_topology
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// A hosted feature service may be a utility or a trace network — ADR-370: its description, what each version was when

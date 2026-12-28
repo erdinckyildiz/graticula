@@ -187,6 +187,12 @@ internal static partial class UtilityNetworkEndpoints
         // What the server makes itself is made once; a changed description needs none of it again.
         bool makes = Wanted(service, definition).Any(w => w.LayerId is null);
 
+        if (before is null && await Service<ParcelFabrics>(context).FindAsync(service.Id, cancellation).ConfigureAwait(false) is not null)
+        {
+            await SayAsync(context, 409, "This service has a parcel fabric. A network is set up in a service of its own.").ConfigureAwait(false);
+            return;
+        }
+
         if ((before is null || makes ? Refusal(service) : null) is { } refusal)
         {
             await SayAsync(context, 409, refusal).ConfigureAwait(false);

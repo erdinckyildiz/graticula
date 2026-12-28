@@ -40,7 +40,7 @@ internal sealed partial class ServiceUsageCounter : BackgroundService
     private static readonly HashSet<string> Faces = new(StringComparer.OrdinalIgnoreCase)
     {
         "FeatureServer", "MapServer", "ImageServer", "VectorTileServer", "VersionManagementServer", "UtilityNetworkServer",
-        "TraceNetworkServer",
+        "TraceNetworkServer", "ParcelFabricServer", "ValidationServer",
     };
 
     private readonly IServiceUsageStore _store;

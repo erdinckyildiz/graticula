@@ -785,8 +785,9 @@ public sealed partial class ParcelEditor
     /// <summary>Makes parcels of seeds and the lines around them, and the lines and corners that parcels lack.</summary>
     /// <param name="record">The record whose parcels are built; null for those in an extent, whatever their record.</param>
     /// <param name="extent">The extent.</param>
+    /// <param name="only">Only these parcels, of those; null for all of them.</param>
     /// <returns>How many parcels were built.</returns>
-    public int Build(Guid? record, (double XMin, double YMin, double XMax, double YMax)? extent = null)
+    public int Build(Guid? record, (double XMin, double YMin, double XMax, double YMax)? extent = null, IReadOnlySet<Guid>? only = null)
     {
         if (record is { } id)
         {
@@ -794,7 +795,7 @@ public sealed partial class ParcelEditor
             Touch(id);
         }
 
-        bool Mine(ParcelRow p) => p.IsCurrent && (record is null || p.IdIn(ParcelField.CreatedByRecord) == record)
+        bool Mine(ParcelRow p) => p.IsCurrent && only?.Contains(p.Id) != false && (record is null || p.IdIn(ParcelField.CreatedByRecord) == record)
             && (extent is not { } e || (ParcelMeasures.Box(p.Shape) is { } b && b.XMin <= e.XMax && b.XMax >= e.XMin && b.YMin <= e.YMax && b.YMax >= e.YMin));
 
         int count = Fabric.Types.Sum(t => sheet.Of(t.PolygonLayerId).Count(Mine));
@@ -842,6 +843,12 @@ public sealed partial class ParcelEditor
                     }
                 }
             }
+        }
+
+        // Beside parcels that were named, lines are here whose ends lie past what was read; what they lack is not known.
+        if (only is not null)
+        {
+            return built;
         }
 
         // A line has a corner at each end, whether or not it bounds a parcel yet.
@@ -1447,6 +1454,28 @@ public sealed partial class ParcelEditor
 
         List<ParcelRow> moved = [];
         List<((double, double), (double, double))> inner = [];
+        PassedPlaces passed = new([.. there.Values.SelectMany(v => v).Select(v => v.From)], Near);
+
+        // Where a corner lies on the side of a parcel that has no corner of its own there, as beside a neighbour that was
+        // divided, the side gets one: it is held or taken along there, and no gap opens between the two.
+        (double X, double Y)[] Through((double X, double Y)[] places)
+        {
+            List<(double X, double Y)> all = [places[0]];
+
+            for (int i = 1; i < places.Length; i++)
+            {
+                (double X, double Y)[] on = passed.On(places[i - 1], places[i]);
+
+                if (on.Append(places[i - 1]).Append(places[i]).Any(p => At(p.X, p.Y) is { } to && to != p))
+                {
+                    all.AddRange(on);
+                }
+
+                all.Add(places[i]);
+            }
+
+            return [.. all];
+        }
 
         foreach (ParcelRow line in Fabric.Types.Select(t => t.LineLayerId).Append(Fabric.ConnectionsLayerId).Distinct().SelectMany(sheet.Of).Where(l => l.IsCurrent))
         {
@@ -1455,7 +1484,7 @@ public sealed partial class ParcelEditor
                 continue;
             }
 
-            (double X, double Y)[] was = ParcelMeasures.Places(run);
+            (double X, double Y)[] was = Through(ParcelMeasures.Places(run));
             (double X, double Y)?[] to = [.. was.Select(p => At(p.X, p.Y))];
             (double X, double Y)[] now = [.. was.Select((p, i) => to[i] ?? p)];
 
@@ -1520,7 +1549,7 @@ public sealed partial class ParcelEditor
             {
                 List<(double X, double Y)> places = [];
 
-                foreach ((double x, double y) in ParcelMeasures.Places(ring.Coordinates))
+                foreach ((double x, double y) in Through(ParcelMeasures.Places(ring.Coordinates)))
                 {
                     (double X, double Y)? to = At(x, y);
                     any |= to is { } t && t != (x, y);
@@ -1550,5 +1579,72 @@ public sealed partial class ParcelEditor
         return [.. moved];
 
         static XySequence Sequence(IReadOnlyList<(double X, double Y)> places) => XySequence.Wrap([.. places.SelectMany(p => (double[])[p.X, p.Y])]);
+    }
+
+    /// <summary>Places, found by the straight line that passes through them.</summary>
+    private sealed class PassedPlaces
+    {
+        private readonly Dictionary<(long, long), List<(double X, double Y)>> _cells = [];
+        private readonly double _cell, _near, _x, _y;
+
+        public PassedPlaces((double X, double Y)[] all, double near)
+        {
+            _near = near;
+
+            if (all.Length == 0)
+            {
+                _cell = 1;
+                return;
+            }
+
+            (_x, _y) = (all.Min(p => p.X), all.Min(p => p.Y));
+            _cell = Math.Max(Math.Max(all.Max(p => p.X) - _x, all.Max(p => p.Y) - _y) / Math.Sqrt(all.Length), near * 4);
+
+            foreach ((double X, double Y) place in all)
+            {
+                (long, long) key = (Cell(place.X - _x), Cell(place.Y - _y));
+
+                if (!_cells.TryGetValue(key, out List<(double, double)>? there))
+                {
+                    _cells[key] = there = [];
+                }
+
+                there.Add(place);
+            }
+        }
+
+        private long Cell(double along) => (long)Math.Floor(along / _cell);
+
+        /// <summary>The places between two others, in the order they are passed.</summary>
+        public (double X, double Y)[] On((double X, double Y) a, (double X, double Y) b)
+        {
+            (double dx, double dy) = (b.X - a.X, b.Y - a.Y);
+            double length = Math.Sqrt((dx * dx) + (dy * dy));
+
+            if (length <= _near * 2 || _cells.Count == 0)
+            {
+                return [];
+            }
+
+            List<(double Along, (double X, double Y) Place)> found = [];
+
+            for (long i = Cell(Math.Min(a.X, b.X) - _near - _x); i <= Cell(Math.Max(a.X, b.X) + _near - _x); i++)
+            {
+                for (long j = Cell(Math.Min(a.Y, b.Y) - _near - _y); j <= Cell(Math.Max(a.Y, b.Y) + _near - _y); j++)
+                {
+                    foreach ((double X, double Y) p in _cells.TryGetValue((i, j), out List<(double X, double Y)>? all) ? all : [])
+                    {
+                        double along = (((p.X - a.X) * dx) + ((p.Y - a.Y) * dy)) / length, off = Math.Abs(((p.X - a.X) * dy) - ((p.Y - a.Y) * dx)) / length;
+
+                        if (off <= _near && along > _near && along < length - _near && found.All(f => Math.Abs(f.Along - along) > _near))
+                        {
+                            found.Add((along, p));
+                        }
+                    }
+                }
+            }
+
+            return [.. found.OrderBy(f => f.Along).Select(f => f.Place)];
+        }
     }
 }

@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using static Graticula.Host.Network.ExtensionCalls;
 
 namespace Graticula.Host.Network;
 
@@ -37,14 +38,6 @@ internal static partial class UtilityNetworkEndpoints
 
     // The codes ArcGIS answers these with; what it has no code of its own for is E_FAIL, as there.
     private const int NoStart = -2147208614;
-    private const int Missing = -2147208597;
-    private const int Failed = -2147467259;
-
-    private const int MostJobs = 50;
-    private const int MostEdits = 2_000;
-
-    private static readonly string[] GetOrPost = ["GET", "POST"];
-    private static readonly string[] OnlyPost = ["POST"];
 
     private static readonly string[] Moments =
     [
@@ -52,60 +45,12 @@ internal static partial class UtilityNetworkEndpoints
         "definitionModification", "updateIsConnected", "indexUpdate",
     ];
 
-    /// <summary>What an asynchronous operation answered, and the files of exports: this process's, for an hour.</summary>
-    private static readonly ConcurrentDictionary<Guid, (Guid Service, DateTimeOffset At, JsonObject Status)> Jobs = new();
-
     /// <summary>The request, its network and what every operation asks of them.</summary>
     private sealed record Call(HttpContext Context, RequestPrincipal Caller, UtilityNetworks Networks, NetworkInVersion Network, CancellationToken Cancellation)
+        : ExtensionCall(Context, Caller, Network.Service, Network.Definition.Trace ? Trace : Utility, Cancellation)
     {
-        public PublishedService Service => Network.Service;
-
         public UtilityDefinition Definition => Network.Definition;
 
-        public string Face => Definition.Trace ? Trace : Utility;
-
-        public DateTimeOffset Now { get; } = Context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
-
-        /// <summary>What the layers' shapes are kept in, one for all of them.</summary>
-        public int Srid => Service.LayersAndTables.First(l => !l.IsTable).Definition.Srid;
-
-        public Task<string?> AskedAsync(string name) => BranchVersioning.AskedAsync(Context, name, Cancellation);
-
-        public async Task<string> NeededAsync(string name) => await AskedAsync(name).ConfigureAwait(false)
-            ?? throw new NetworkCallException(400, Missing, $"'{name}' is required.");
-
-        public async Task<bool> YesAsync(string name, bool otherwise = false) =>
-            await AskedAsync(name).ConfigureAwait(false) is { } said ? said.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) : otherwise;
-
-        public async Task<int?> WholeAsync(string name) => await AskedAsync(name).ConfigureAwait(false) is not { } said ? null
-            : int.TryParse(said, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n
-            : throw new NetworkCallException(400, Failed, $"'{name}' is a whole number.");
-
-        public async Task<JsonElement?> JsonAsync(string name)
-        {
-            if (await AskedAsync(name).ConfigureAwait(false) is not { } said || said.Trim() is "null" or "{}" or "[]")
-            {
-                return null;
-            }
-
-            try
-            {
-                using JsonDocument read = JsonDocument.Parse(said);
-                return read.RootElement.Clone();
-            }
-            catch (JsonException)
-            {
-                throw new NetworkCallException(400, Failed, $"'{name}' is not JSON.");
-            }
-        }
-    }
-
-    /// <summary>An operation that is not carried out: its sentence, and the code ArcGIS answers it with.</summary>
-    private sealed class NetworkCallException(int status, int code, string message) : Exception(message)
-    {
-        public int Status { get; } = status;
-
-        public int Code { get; } = code;
     }
 
     /// <summary>Maps the routes under one prefix.</summary>
@@ -156,7 +101,7 @@ internal static partial class UtilityNetworkEndpoints
                         AnswerAsync(context, serviceName, face, call => Task.FromResult(
                             Jobs.TryGetValue(jobId, out (Guid Service, DateTimeOffset At, JsonObject Status) job) && job.Service == call.Service.Id
                                 ? job.Status.DeepClone()
-                                : throw new NetworkCallException(404, Failed, "There is no such job or file. Both are kept for an hour.")),
+                                : throw new ExtensionCallException(404, Failed, "There is no such job or file. Both are kept for an hour.")),
                             cancellation))
                 .Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
         }
@@ -185,14 +130,14 @@ internal static partial class UtilityNetworkEndpoints
 
             if (await networks.OfAsync(service, cancellation).ConfigureAwait(false) is not { } network || (network.Definition.Trace ? Trace : Utility) != face)
             {
-                throw new NetworkCallException(404, Failed,
+                throw new ExtensionCallException(404, Failed,
                     $"'{service.QualifiedName}' has no {(face == Trace ? "trace" : "utility")} network. Its owner sets one up in Studio.");
             }
 
             network = network with { VersionModified = BranchVersioning.Bound(context)?.Modified };
             answer = await does(new Call(context, context.Features.Get<RequestPrincipal>()!, networks, network, cancellation)).ConfigureAwait(false);
         }
-        catch (NetworkCallException refused)
+        catch (ExtensionCallException refused)
         {
             status = refused.Status;
             answer = Failure(refused.Status, refused.Code, refused.Message);
@@ -224,50 +169,25 @@ internal static partial class UtilityNetworkEndpoints
         await Results.Json(answer, statusCode: status).ExecuteAsync(context).ConfigureAwait(false);
     }
 
-    private static JsonObject Failure(int status, int extended, string message) => new()
-    {
-        ["success"] = false,
-        ["error"] = new JsonObject
-        {
-            ["code"] = status, ["extendedCode"] = extended, ["message"] = message, ["details"] = new JsonArray(),
-        },
-    };
-
-    private static JsonObject Done(DateTimeOffset? moment = null)
-    {
-        JsonObject done = [];
-
-        if (moment is { } at)
-        {
-            done["moment"] = at.ToUnixTimeMilliseconds();
-        }
-
-        done["success"] = true;
-        return done;
-    }
-
     /// <summary>Whether the caller may write in the version: the ground validating and subnetworks stand on.</summary>
     private static async Task RequireEditorAsync(Call call)
     {
         if (call.Caller.Principal.IsAnonymous)
         {
-            throw new NetworkCallException(401, Failed, "Sign in to change a network.");
+            throw new ExtensionCallException(401, Failed, "Sign in to change a network.");
         }
 
         if (!call.Service.LayersAndTables.Any(l => Authorize.EditRightOf(call.Caller, l) != LayerAccess.EditRight.None))
         {
-            throw new NetworkCallException(403, Failed,
+            throw new ExtensionCallException(403, Failed,
                 $"You may read '{call.Service.QualifiedName}' but not edit it, so you may trace its network and not change it.");
         }
 
         if (await BranchVersioning.EditRefusalAsync(call.Context, call.Service.LayersAndTables[0], call.Cancellation).ConfigureAwait(false) is { } refused)
         {
-            throw new NetworkCallException(refused.Status, Failed, refused.Message);
+            throw new ExtensionCallException(refused.Status, Failed, refused.Message);
         }
     }
-
-    private static bool Owns(Call call) => !call.Caller.Principal.IsAnonymous
-        && (call.Service.LayersAndTables[0].Owner == call.Caller.Principal.Id || call.Caller.Authorization.Allows(Privilege.AdminManageAllContent));
 
     /// <summary>The network's owner, in the default version: who enables a topology and disables it.</summary>
     private static async Task RequireOwnerAsync(Call call, string what)
@@ -276,12 +196,12 @@ internal static partial class UtilityNetworkEndpoints
 
         if (!Owns(call))
         {
-            throw new NetworkCallException(403, Failed, $"Only the service's owner or an administrator {what}.");
+            throw new ExtensionCallException(403, Failed, $"Only the service's owner or an administrator {what}.");
         }
 
         if (!call.Network.IsDefault)
         {
-            throw new NetworkCallException(400, Failed, $"The network of a version is changed in the default version: send no gdbVersion.");
+            throw new ExtensionCallException(400, Failed, $"The network of a version is changed in the default version: send no gdbVersion.");
         }
     }
 
@@ -298,122 +218,17 @@ internal static partial class UtilityNetworkEndpoints
 
         if (!long.TryParse(said, NumberStyles.None, CultureInfo.InvariantCulture, out long moment))
         {
-            throw new NetworkCallException(400, Failed, "'moment' is milliseconds since 1970-01-01 UTC.");
+            throw new ExtensionCallException(400, Failed, "'moment' is milliseconds since 1970-01-01 UTC.");
         }
 
         long built = validated.BuiltAt.ToUnixTimeMilliseconds();
 
         if (moment < 100_000_000_000 ? moment < built / 1000 : moment < built)
         {
-            throw new NetworkCallException(400, Failed,
+            throw new ExtensionCallException(400, Failed,
                 $"The network was validated at {built}, and what it was before is not kept. Send no 'moment', or one from then on.");
         }
     }
-
-    /// <summary>An answer now, or the address where it is, as the request asks.</summary>
-    private static async Task<JsonNode> LaterAsync(Call call, Func<Call, Task<JsonObject>> does)
-    {
-        JsonObject answer = await does(call).ConfigureAwait(false);
-
-        if (!await call.YesAsync("async").ConfigureAwait(false))
-        {
-            return answer;
-        }
-
-        JsonObject status = new()
-        {
-            ["status"] = "Completed", ["submissionTime"] = call.Now.ToUnixTimeMilliseconds(),
-            ["lastUpdatedTime"] = call.Context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().ToUnixTimeMilliseconds(),
-        };
-
-        foreach ((string name, JsonNode? value) in answer)
-        {
-            status[name] = value?.DeepClone();
-        }
-
-        return new JsonObject { ["statusUrl"] = Keep(call, status) };
-    }
-
-    private static string Keep(Call call, JsonObject what)
-    {
-        foreach ((Guid old, _) in Jobs.Where(j => call.Now - j.Value.At > TimeSpan.FromHours(1))
-            .Concat(Jobs.OrderByDescending(j => j.Value.At).Skip(MostJobs - 1)).ToArray())
-        {
-            Jobs.TryRemove(old, out _);
-        }
-
-        Guid job = Guid.NewGuid();
-        Jobs[job] = (call.Service.Id, call.Now, what);
-        string path = ArcGisAddresses.Asked(call.Context), face = "/" + call.Face;
-        return $"{TileFaces.Origin(call.Context)}{path[..(path.IndexOf(face, StringComparison.OrdinalIgnoreCase) + face.Length)]}/jobs/{job:D}";
-    }
-
-    /// <summary>What the operation writes, answered beside it.</summary>
-    private static EditNotes Notes(Call call, int? outSr) => new(async (layer, ids) =>
-    {
-        (IFeatureSource source, LayerDescription described) = await call.Context.RequestServices.GetRequiredService<ServiceContexts>()
-            .GetAsync(layer, call.Cancellation).ConfigureAwait(false);
-        FeatureServerQueryWriter writer = new(layer.Definition, 0, described.Fields);
-        Dictionary<long, JsonNode> found = [];
-
-        foreach (long[] some in ids.Chunk(1000))
-        {
-            using MemoryStream buffer = new();
-
-            await using (Utf8JsonWriter json = new(buffer))
-            {
-                await writer.WriteAsync(json, source, new FeatureQuery(
-                    some.Length, fields: [.. described.Fields.Select(f => f.Name)], includeGeometry: !layer.IsTable, identities: some,
-                    outSrid: layer.IsTable ? null : outSr ?? layer.PublishedSrid)
-                {
-                    KeepOrdinates = described.StoredOrdinates,
-                }, layer.GeometryType, call.Cancellation).ConfigureAwait(false);
-            }
-
-            foreach (JsonNode? feature in JsonNode.Parse(buffer.ToArray())!["features"]!.AsArray())
-            {
-                found[feature!["attributes"]![layer.Definition.IntegerIdentityColumn!]!.GetValue<long>()] = feature.DeepClone();
-            }
-        }
-
-        return found;
-    }, MostEdits);
-
-    private static void Say(JsonObject answer, EditNotes notes, int srid)
-    {
-        answer["exceededTransferLimit"] = notes.Exceeded;
-        answer["serviceEdits"] = notes.Answer();
-        answer["spatialReference"] = Reference(srid);
-    }
-
-    private static JsonObject Reference(int srid) => new() { ["wkid"] = srid == 3857 ? 102100 : srid, ["latestWkid"] = srid };
-
-    private static async Task<int?> OutSrAsync(Call call)
-    {
-        if (await call.AskedAsync("outSR").ConfigureAwait(false) is not { } sent)
-        {
-            return null;
-        }
-
-        try
-        {
-            if (!int.TryParse(sent, NumberStyles.None, CultureInfo.InvariantCulture, out int wkid))
-            {
-                using JsonDocument read = JsonDocument.Parse(sent);
-                wkid = WkidOf(read.RootElement) ?? throw new JsonException();
-            }
-
-            return ArcGisGeometryReader.Canonical(wkid);
-        }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
-        {
-            throw new NetworkCallException(400, Failed, "'outSR' must be a well-known id, or {\"wkid\": id}.");
-        }
-    }
-
-    private static int? WkidOf(JsonElement reference) => reference.ValueKind != JsonValueKind.Object ? null
-        : reference.TryGetProperty("latestWkid", out JsonElement latest) && latest.ValueKind == JsonValueKind.Number ? latest.GetInt32()
-        : reference.TryGetProperty("wkid", out JsonElement wkid) && wkid.ValueKind == JsonValueKind.Number ? wkid.GetInt32() : null;
 
     // ------------------------------------------------------------------------------------------------ what there is
 
@@ -467,7 +282,7 @@ internal static partial class UtilityNetworkEndpoints
 
         if (wanted.FirstOrDefault(w => !w.Equals("all", StringComparison.OrdinalIgnoreCase) && !Moments.Contains(w, StringComparer.OrdinalIgnoreCase)) is { } odd)
         {
-            throw new NetworkCallException(400, Failed, $"'{odd}' is not a moment. They are {string.Join(", ", Moments)} and all.");
+            throw new ExtensionCallException(400, Failed, $"'{odd}' is not a moment. They are {string.Join(", ", Moments)} and all.");
         }
 
         IReadOnlyList<UtilityMoment> moments = await call.Networks.Store.MomentsAsync(call.Service.Id, call.Network.VersionId, call.Cancellation).ConfigureAwait(false);
@@ -512,14 +327,14 @@ internal static partial class UtilityNetworkEndpoints
 
         if (type is not ("normal" or "rebuild" or "forceRebuild"))
         {
-            throw new NetworkCallException(400, Failed, $"'validationType' is normal, rebuild or forceRebuild, not '{type}'.");
+            throw new ExtensionCallException(400, Failed, $"'validationType' is normal, rebuild or forceRebuild, not '{type}'.");
         }
 
         (double XMin, double YMin, double XMax, double YMax)? area = await call.JsonAsync("validateArea").ConfigureAwait(false) is { } box
             ? await ExtentAsync(call, box, "validateArea").ConfigureAwait(false) : null;
         HashSet<Guid>? set = await call.JsonAsync("validationSet").ConfigureAwait(false) is { ValueKind: JsonValueKind.Array } sets
             ? [.. sets.EnumerateArray().SelectMany(s => s.TryGetProperty("globalIds", out JsonElement ids) && ids.ValueKind == JsonValueKind.Array ? ids.EnumerateArray() : default)
-                .Select(id => Guid.TryParse(id.ToString(), out Guid one) ? one : throw new NetworkCallException(400, Failed, $"'{id}' in 'validationSet' is not a GUID."))] : null;
+                .Select(id => Guid.TryParse(id.ToString(), out Guid one) ? one : throw new ExtensionCallException(400, Failed, $"'{id}' in 'validationSet' is not a GUID."))] : null;
 
         bool Chosen(DirtyElement d) => (set?.Contains(d.GlobalId) ?? false)
             || (area is { } a && (Touches(d.Before) || Touches(d.After) || (d.Before?.Box() is null && d.After?.Box() is null)));
@@ -588,7 +403,7 @@ internal static partial class UtilityNetworkEndpoints
         };
     }
 
-    private static Guid IdOf(string said) => Guid.TryParse(said, out Guid id) ? id : throw new NetworkCallException(400, Failed, $"'{said}' is not a GUID.");
+    private static Guid IdOf(string said) => Guid.TryParse(said, out Guid id) ? id : throw new ExtensionCallException(400, Failed, $"'{said}' is not a GUID.");
 
     private static async Task<JsonNode> CreateConfigurationAsync(Call call)
     {
@@ -603,7 +418,7 @@ internal static partial class UtilityNetworkEndpoints
         await RequireEditorAsync(call).ConfigureAwait(false);
         Guid id = IdOf(await call.NeededAsync("globalId").ConfigureAwait(false));
         TraceConfigurationRecord there = (await call.Networks.Store.ConfigurationsAsync(call.Service.Id, call.Cancellation).ConfigureAwait(false)).FirstOrDefault(c => c.Id == id)
-            ?? throw new NetworkCallException(404, Failed, $"There is no trace configuration {GlobalIds.Braced(id)}.");
+            ?? throw new ExtensionCallException(404, Failed, $"There is no trace configuration {GlobalIds.Braced(id)}.");
         RequireTheirs(call, there);
         await SaveConfigurationAsync(call, there, first: false).ConfigureAwait(false);
         return Done();
@@ -613,7 +428,7 @@ internal static partial class UtilityNetworkEndpoints
     {
         if (!Owns(call) && one.Creator != call.Caller.Principal.Name)
         {
-            throw new NetworkCallException(403, Failed, $"Only {one.Creator}, the service's owner or an administrator changes '{one.Name}'.");
+            throw new ExtensionCallException(403, Failed, $"Only {one.Creator}, the service's owner or an administrator changes '{one.Name}'.");
         }
     }
 
@@ -625,20 +440,20 @@ internal static partial class UtilityNetworkEndpoints
 
         if (first && configuration is null)
         {
-            throw new NetworkCallException(400, Missing, "A required parameter is missing: 'traceConfiguration'.");
+            throw new ExtensionCallException(400, Missing, "A required parameter is missing: 'traceConfiguration'.");
         }
 
         if (name is not null)
         {
             record = record with
             {
-                Name = name.Trim() is { Length: > 0 and <= 128 } said ? said : throw new NetworkCallException(400, Failed, "'name' has 1 to 128 characters."),
+                Name = name.Trim() is { Length: > 0 and <= 128 } said ? said : throw new ExtensionCallException(400, Failed, "'name' has 1 to 128 characters."),
             };
         }
 
         if (await call.AskedAsync("description").ConfigureAwait(false) is { } description)
         {
-            record = record with { Description = description.Length <= 2000 ? description : throw new NetworkCallException(400, Failed, "'description' has at most 2,000 characters.") };
+            record = record with { Description = description.Length <= 2000 ? description : throw new ExtensionCallException(400, Failed, "'description' has at most 2,000 characters.") };
         }
 
         if (type is not null || configuration is not null)
@@ -672,7 +487,7 @@ internal static partial class UtilityNetworkEndpoints
 
         if (!await call.Networks.Store.SaveConfigurationAsync(call.Service.Id, record, call.Cancellation).ConfigureAwait(false))
         {
-            throw new NetworkCallException(409, Failed, $"Another trace configuration is called '{record.Name}'.");
+            throw new ExtensionCallException(409, Failed, $"Another trace configuration is called '{record.Name}'.");
         }
 
         await AuditAsync(call, first ? "traceConfiguration.create" : "traceConfiguration.alter", new { record.Name }).ConfigureAwait(false);
@@ -688,7 +503,7 @@ internal static partial class UtilityNetworkEndpoints
 
         if (there.Length < ids.Distinct().Count())
         {
-            throw new NetworkCallException(404, Failed, $"There is no trace configuration {GlobalIds.Braced(ids.First(i => there.All(t => t.Id != i)))}. Nothing was deleted.");
+            throw new ExtensionCallException(404, Failed, $"There is no trace configuration {GlobalIds.Braced(ids.First(i => there.All(t => t.Id != i)))}. Nothing was deleted.");
         }
 
         foreach (TraceConfigurationRecord one in there)

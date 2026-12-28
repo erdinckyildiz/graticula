@@ -12,6 +12,7 @@ using Graticula.Geometries;
 using Graticula.Network.Utility;
 using Graticula.Platform.Catalog;
 using Microsoft.Extensions.DependencyInjection;
+using static Graticula.Host.Network.ExtensionCalls;
 
 namespace Graticula.Host.Network;
 
@@ -71,7 +72,7 @@ internal static partial class UtilityNetworkEndpoints
 
                 if (ResultNames.FirstOrDefault(n => n.Equals(type, StringComparison.OrdinalIgnoreCase)) is not { } known)
                 {
-                    throw new NetworkCallException(400, Failed, type is "circuits" or "relatedRecords"
+                    throw new ExtensionCallException(400, Failed, type is "circuits" or "relatedRecords"
                         ? $"The result type '{type}' is not offered: {(type == "circuits" ? "circuits are a telecom network's" : "ask queryRelatedRecords for the features of the result")}."
                         : $"'{type}' is not a result type. They are {string.Join(", ", ResultNames)}.");
                 }
@@ -103,7 +104,7 @@ internal static partial class UtilityNetworkEndpoints
         {
             Guid id = IdOf(named);
             TraceConfigurationRecord kept = (await call.Networks.Store.ConfigurationsAsync(call.Service.Id, call.Cancellation).ConfigureAwait(false)).FirstOrDefault(c => c.Id == id)
-                ?? throw new NetworkCallException(404, Failed, $"There is no trace configuration {GlobalIds.Braced(id)}.");
+                ?? throw new ExtensionCallException(404, Failed, $"There is no trace configuration {GlobalIds.Braced(id)}.");
             using JsonDocument how = JsonDocument.Parse(kept.Configuration);
             using JsonDocument forms = JsonDocument.Parse(kept.ResultTypes ?? "[]");
             (configuration, type) = (how.RootElement.Clone(), kept.TraceType);
@@ -120,7 +121,7 @@ internal static partial class UtilityNetworkEndpoints
 
         if (call.Definition.Trace && kind is not (TraceType.Connected or TraceType.Upstream or TraceType.Downstream or TraceType.ShortestPath or TraceType.Path))
         {
-            throw new NetworkCallException(400, Failed, $"A trace network has no subnetworks, so it has no {Said(kind)} trace. It has connected, upstream, downstream, shortestPath and path.");
+            throw new ExtensionCallException(400, Failed, $"A trace network has no subnetworks, so it has no {Said(kind)} trace. It has connected, upstream, downstream, shortestPath and path.");
         }
 
         Dictionary<string, List<TraceLocation>> at = Locations(await call.JsonAsync("traceLocations").ConfigureAwait(false));
@@ -196,17 +197,17 @@ internal static partial class UtilityNetworkEndpoints
 
             if (kind is not ("startingPoint" or "stoppingPoint" or "barrier"))
             {
-                throw new NetworkCallException(400, Failed, "Each of 'traceLocations' has a traceLocationType: startingPoint, stoppingPoint or barrier.");
+                throw new ExtensionCallException(400, Failed, "Each of 'traceLocations' has a traceLocationType: startingPoint, stoppingPoint or barrier.");
             }
 
             Guid id = one.TryGetProperty("globalId", out JsonElement g) && Guid.TryParse(g.ToString(), out Guid read) ? read
-                : throw new NetworkCallException(400, Failed, "Each of 'traceLocations' has the globalId of a feature.");
+                : throw new ExtensionCallException(400, Failed, "Each of 'traceLocations' has the globalId of a feature.");
             int terminal = one.TryGetProperty("terminalId", out JsonElement n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out int number) ? Math.Max(0, number) : 0;
             double? along = one.TryGetProperty("percentAlong", out JsonElement p) && p.ValueKind == JsonValueKind.Number ? p.GetDouble() : null;
 
             if (along is < 0 or > 1)
             {
-                throw new NetworkCallException(400, Failed, "'percentAlong' is between 0 and 1.");
+                throw new ExtensionCallException(400, Failed, "'percentAlong' is between 0 and 1.");
             }
 
             all[kind == "barrier" && Flag(one, "isFilterBarrier") ? "filter" : kind].Add(new TraceLocation(id, terminal, along));
@@ -298,11 +299,11 @@ internal static partial class UtilityNetworkEndpoints
         string tierName = await call.NeededAsync("tierName").ConfigureAwait(false);
         string name = await call.NeededAsync("subnetworkName").ConfigureAwait(false);
         bool acknowledged = await call.YesAsync("exportAcknowledgement").ConfigureAwait(false);
-        NetworkTier tier = call.Definition.Tier(domain, tierName) ?? throw new NetworkCallException(400, Failed, $"The network has no tier '{tierName}' in '{domain}'.");
+        NetworkTier tier = call.Definition.Tier(domain, tierName) ?? throw new ExtensionCallException(400, Failed, $"The network has no tier '{tierName}' in '{domain}'.");
 
         if (acknowledged && !call.Network.IsDefault)
         {
-            throw new NetworkCallException(400, Failed, "An export is acknowledged in the default version. Send no gdbVersion, or exportAcknowledgement false.");
+            throw new ExtensionCallException(400, Failed, "An export is acknowledged in the default version. Send no gdbVersion, or exportAcknowledgement false.");
         }
 
         ValidatedNetwork validated = await call.Networks.EnabledAsync(call.Network, call.Cancellation).ConfigureAwait(false);
@@ -312,7 +313,7 @@ internal static partial class UtilityNetworkEndpoints
 
         if (mine.Length == 0)
         {
-            throw new NetworkCallException(404, Failed, $"The tier '{tier.Name}' has no subnetwork '{name}'.");
+            throw new ExtensionCallException(404, Failed, $"The tier '{tier.Name}' has no subnetwork '{name}'.");
         }
 
         bool gone = mine.All(r => r.IsDeleted);
@@ -321,7 +322,7 @@ internal static partial class UtilityNetworkEndpoints
         // Taking note of a subnetwork that is not up to date would take note of what it is no longer.
         if (acknowledged && state != 0)
         {
-            throw new NetworkCallException(409, Failed, $"'{name}' is {(state == 2 ? "invalid" : "dirty")}. Update it, then export it with its acknowledgement.");
+            throw new ExtensionCallException(409, Failed, $"'{name}' is {(state == 2 ? "invalid" : "dirty")}. Update it, then export it with its acknowledgement.");
         }
 
         JsonObject answer = Done(call.Now);
@@ -339,7 +340,7 @@ internal static partial class UtilityNetworkEndpoints
 
             if (found.Inconsistent.Count > 0)
             {
-                throw new NetworkCallException(409, Failed, $"The subnetwork has {found.Inconsistent.Count} features that are edited or in error. Validate the network first.");
+                throw new ExtensionCallException(409, Failed, $"The subnetwork has {found.Inconsistent.Count} features that are edited or in error. Validate the network first.");
             }
 
             IReadOnlyList<ResultType> results = await call.JsonAsync("resultTypes").ConfigureAwait(false) is { } sent
@@ -466,7 +467,7 @@ internal static partial class UtilityNetworkEndpoints
             {
                 foreach (string name in result.Attributes.Where(a => call.Definition.Attribute(a) is null))
                 {
-                    throw new NetworkCallException(400, Failed, $"The network has no attribute '{name}'.");
+                    throw new ExtensionCallException(400, Failed, $"The network has no attribute '{name}'.");
                 }
 
                 switch (result.Type)
@@ -781,14 +782,14 @@ internal static partial class UtilityNetworkEndpoints
             {
                 if (call.Network.Layer(call.Definition.Source(source.Key)?.LayerId) is not { } layer)
                 {
-                    throw new NetworkCallException(400, Failed, $"'resultTypeFields' names network source {source.Key}, which the network does not have.");
+                    throw new ExtensionCallException(400, Failed, $"'resultTypeFields' names network source {source.Key}, which the network does not have.");
                 }
 
                 IReadOnlyDictionary<string, FieldDescription> known = await FieldsAsync(source.Key).ConfigureAwait(false);
 
                 if (source.FirstOrDefault(f => !known.ContainsKey(f.Field)) is { Field: not null } odd)
                 {
-                    throw new NetworkCallException(400, Failed, $"'{NameOf(source.Key)}' has no field '{odd.Field}'.");
+                    throw new ExtensionCallException(400, Failed, $"'{NameOf(source.Key)}' has no field '{odd.Field}'.");
                 }
 
                 long[] ids = [.. all.Select(e => _net.Elements[e.Element]).Where(e => e.SourceId == source.Key).Select(e => e.ObjectId).Distinct()];

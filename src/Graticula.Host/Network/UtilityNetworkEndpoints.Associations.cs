@@ -9,6 +9,7 @@ using Graticula.Features;
 using Graticula.Geometries;
 using Graticula.Network.Utility;
 using Microsoft.Extensions.DependencyInjection;
+using static Graticula.Host.Network.ExtensionCalls;
 
 namespace Graticula.Host.Network;
 
@@ -26,21 +27,21 @@ internal static partial class UtilityNetworkEndpoints
         return names.Length == 0 ? null : new HashSet<AssociationKind>(names.Select(n =>
             n.Equals("connectivity", StringComparison.OrdinalIgnoreCase) ? AssociationKind.JunctionJunctionConnectivity
             : Enum.TryParse(n, true, out AssociationKind kind) && !int.TryParse(n, out _) ? kind
-            : throw new NetworkCallException(400, Failed, $"'{n}' is not a type of association. They are {string.Join(", ", Enum.GetValues<AssociationKind>().Select(Kind))}.")));
+            : throw new ExtensionCallException(400, Failed, $"'{n}' is not a type of association. They are {string.Join(", ", Enum.GetValues<AssociationKind>().Select(Kind))}.")));
     }
 
     private static IReadOnlyList<(Guid Id, int Terminal)> ElementsOf(JsonElement? sent, bool needed)
     {
         if (sent is not { ValueKind: JsonValueKind.Array } list || list.GetArrayLength() == 0)
         {
-            return needed ? throw new NetworkCallException(400, Missing, "'elements' is required: an array of {\"networkSourceId\", \"globalId\"}.") : [];
+            return needed ? throw new ExtensionCallException(400, Missing, "'elements' is required: an array of {\"networkSourceId\", \"globalId\"}.") : [];
         }
 
         return
         [
             .. list.EnumerateArray().Select(e => (
                 e.ValueKind == JsonValueKind.Object && e.TryGetProperty("globalId", out JsonElement id) && Guid.TryParse(id.ToString(), out Guid read) ? read
-                    : throw new NetworkCallException(400, Failed, "Each of 'elements' has a globalId."),
+                    : throw new ExtensionCallException(400, Failed, "Each of 'elements' has a globalId."),
                 e.TryGetProperty("terminalId", out JsonElement t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt32(out int terminal) && terminal > 0 ? terminal : 0)),
         ];
     }
@@ -125,7 +126,7 @@ internal static partial class UtilityNetworkEndpoints
         {
             if (!among.Contains(value, StringComparer.Ordinal))
             {
-                throw new NetworkCallException(400, Failed, $"'{name}' is {string.Join(", ", among[..^1])} or {among[^1]}, not '{value}'.");
+                throw new ExtensionCallException(400, Failed, $"'{name}' is {string.Join(", ", among[..^1])} or {among[^1]}, not '{value}'.");
             }
         }
 
@@ -214,8 +215,8 @@ internal static partial class UtilityNetworkEndpoints
 
     private static async Task<int> MostAsync(Call call)
     {
-        int most = await call.WholeAsync("maxGeometryCount").ConfigureAwait(false) ?? throw new NetworkCallException(400, Missing, "'maxGeometryCount' is required.");
-        return most > 0 ? Math.Min(most, MostGeometries) : throw new NetworkCallException(400, Failed, "'maxGeometryCount' is at least 1.");
+        int most = await call.WholeAsync("maxGeometryCount").ConfigureAwait(false) ?? throw new ExtensionCallException(400, Missing, "'maxGeometryCount' is required.");
+        return most > 0 ? Math.Min(most, MostGeometries) : throw new ExtensionCallException(400, Failed, "'maxGeometryCount' is at least 1.");
     }
 
     /// <summary>The kinds of association a request turns on one by one.</summary>
@@ -249,7 +250,7 @@ internal static partial class UtilityNetworkEndpoints
         int most = await MostAsync(call).ConfigureAwait(false);
         Func<AssociationKind, bool> wanted = await WantedAsync(call).ConfigureAwait(false);
         (double XMin, double YMin, double XMax, double YMax) within = await ExtentAsync(
-            call, await call.JsonAsync("extent").ConfigureAwait(false) ?? throw new NetworkCallException(400, Missing, "'extent' is required."), "extent").ConfigureAwait(false);
+            call, await call.JsonAsync("extent").ConfigureAwait(false) ?? throw new ExtensionCallException(400, Missing, "'extent' is required."), "extent").ConfigureAwait(false);
         int outSr = await OutSrAsync(call).ConfigureAwait(false) ?? call.Srid;
         Web web = new((await call.Networks.PresentAsync(call.Network, call.Cancellation).ConfigureAwait(false)).Snapshot);
         List<UtilityAssociation> all = [];
@@ -291,7 +292,7 @@ internal static partial class UtilityNetworkEndpoints
 
         if (await call.JsonAsync("objects").ConfigureAwait(false) is not { ValueKind: JsonValueKind.Array } objects)
         {
-            throw new NetworkCallException(400, Missing, "'objects' is required: an array of {\"sourceId\", \"globalIds\"}.");
+            throw new ExtensionCallException(400, Missing, "'objects' is required: an array of {\"sourceId\", \"globalIds\"}.");
         }
 
         Guid[] ids = [.. objects.EnumerateArray().SelectMany(o => o.ValueKind == JsonValueKind.Object && o.TryGetProperty("globalIds", out JsonElement list)
@@ -341,33 +342,6 @@ internal static partial class UtilityNetworkEndpoints
         };
     }
 
-    /// <summary>An envelope a request sends, in the network's own coordinates.</summary>
-    private static async Task<(double XMin, double YMin, double XMax, double YMax)> ExtentAsync(Call call, JsonElement sent, string name)
-    {
-        double[] box;
-
-        try
-        {
-            box = [.. ((string[])["xmin", "ymin", "xmax", "ymax"]).Select(n => sent.GetProperty(n).GetDouble())];
-        }
-        catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or FormatException)
-        {
-            throw new NetworkCallException(400, Failed, $"'{name}' is an envelope: xmin, ymin, xmax, ymax and a spatialReference.");
-        }
-
-        if (sent.TryGetProperty("spatialReference", out JsonElement reference) && WkidOf(reference) is { } wkid && ArcGisGeometryReader.Canonical(wkid) is var from && from != call.Srid)
-        {
-            // The sides are bent by the projection, so points along them are taken and not only the corners.
-            Geometry[] rim = [.. Enumerable.Range(0, 9).SelectMany(i => Enumerable.Range(0, 9).Where(j => i % 8 == 0 || j % 8 == 0)
-                .Select(j => (Geometry)new Point(box[0] + ((box[2] - box[0]) * i / 8), box[1] + ((box[3] - box[1]) * j / 8))))];
-            Point[] there = [.. (await call.Context.RequestServices.GetRequiredService<IProjector>().ProjectAsync(rim, from, call.Srid, call.Cancellation).ConfigureAwait(false))
-                .Projected.OfType<Point>()];
-            return (there.Min(p => p.X), there.Min(p => p.Y), there.Max(p => p.X), there.Max(p => p.Y));
-        }
-
-        return (box[0], box[1], box[2], box[3]);
-    }
-
     // ------------------------------------------------------------------------------------------------ subnetworks
 
     private static async Task<JsonObject> UpdateSubnetworkAsync(Call call)
@@ -379,7 +353,7 @@ internal static partial class UtilityNetworkEndpoints
 
         if (only is null && !all)
         {
-            throw new NetworkCallException(400, Missing, "Name a 'subnetworkName', or send allSubnetworksInTier true.");
+            throw new ExtensionCallException(400, Missing, "Name a 'subnetworkName', or send allSubnetworksInTier true.");
         }
 
         (DateTimeOffset moment, int updated, IReadOnlyList<(string Name, string Message)> failures) = await call.Networks.UpdateAsync(
@@ -405,9 +379,9 @@ internal static partial class UtilityNetworkEndpoints
     private static async Task<JsonNode> EnableControllerAsync(Call call)
     {
         await RequireEditorAsync(call).ConfigureAwait(false);
-        int source = await call.WholeAsync("networkSourceId").ConfigureAwait(false) ?? throw new NetworkCallException(400, Missing, "'networkSourceId' is required.");
+        int source = await call.WholeAsync("networkSourceId").ConfigureAwait(false) ?? throw new ExtensionCallException(400, Missing, "'networkSourceId' is required.");
         Guid feature = IdOf(await call.NeededAsync("featureGlobalId").ConfigureAwait(false));
-        int terminal = await call.WholeAsync("terminalId").ConfigureAwait(false) ?? throw new NetworkCallException(400, Missing, "'terminalId' is required.");
+        int terminal = await call.WholeAsync("terminalId").ConfigureAwait(false) ?? throw new ExtensionCallException(400, Missing, "'terminalId' is required.");
         string controller = await call.NeededAsync("subnetworkControllerName").ConfigureAwait(false), tier = await call.NeededAsync("tierName").ConfigureAwait(false);
         string? subnetwork = await call.AskedAsync("subnetworkName").ConfigureAwait(false), description = await call.AskedAsync("description").ConfigureAwait(false),
             said = await call.AskedAsync("notes").ConfigureAwait(false);
@@ -425,7 +399,7 @@ internal static partial class UtilityNetworkEndpoints
     {
         await RequireEditorAsync(call).ConfigureAwait(false);
         Guid feature = IdOf(await call.NeededAsync("featureGlobalId").ConfigureAwait(false));
-        int terminal = await call.WholeAsync("terminalId").ConfigureAwait(false) ?? throw new NetworkCallException(400, Missing, "'terminalId' is required.");
+        int terminal = await call.WholeAsync("terminalId").ConfigureAwait(false) ?? throw new ExtensionCallException(400, Missing, "'terminalId' is required.");
         int? outSr = await OutSrAsync(call).ConfigureAwait(false);
         EditNotes notes = Notes(call, outSr);
         DateTimeOffset moment = await call.Networks.NotingAsync(notes, () => call.Networks.UncontrolAsync(call.Network, feature, terminal, call.Cancellation)).ConfigureAwait(false);

@@ -672,6 +672,15 @@ public sealed partial class ParcelEditor(ParcelSheet sheet)
 
     // ------------------------------------------------------------------------------------------------ records
 
+    /// <summary>Asks for a record to be counted and drawn again.</summary>
+    /// <param name="id">The record.</param>
+    /// <param name="otherwise">The shape it has where its parcels are too many to join.</param>
+    public void Recount(Guid id, Geometry otherwise)
+    {
+        Record(id).Shape = otherwise;
+        Touch(id);
+    }
+
     /// <summary>Makes a record's shape and counts again from the parcels it has, all of which are in the sheet.</summary>
     /// <param name="id">The record.</param>
     /// <param name="most">The most parcels whose shapes are joined; past them the record keeps the shape it has.</param>

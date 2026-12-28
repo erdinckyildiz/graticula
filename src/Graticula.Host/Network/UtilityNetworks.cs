@@ -106,6 +106,7 @@ internal sealed partial class UtilityNetworks(
     private readonly ConcurrentDictionary<(Guid Service, Guid Version), (string Stamp, DateTimeOffset ReadAt, Guid Against, PresentNetwork Present, long Used)> _present = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _gates = new();
     private readonly ConcurrentDictionary<(Guid Service, Guid Version), string> _shown = new();
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _drawing = new();
     private readonly AsyncLocal<EditNotes?> _notes = new();
     private long _uses;
 
@@ -390,6 +391,11 @@ internal sealed partial class UtilityNetworks(
         public object? this[string? name] => name is not null && columns.TryGetValue(name, out int at) ? feature[at] : null;
     }
 
+    /// <summary>An expression of ours, read against a layer's fields.</summary>
+    internal static ParsedWhere Where(LayerDescription described, string where) =>
+        WhereClause.TryParse(where, [.. described.Fields.Select(f => f.Name)], Graticula.Catalog.LayerDefinition.Quote, out ParsedWhere read, out string? wrong,
+            described.Fields.ToDictionary(f => f.Name, f => f.Type)) ? read : throw new InvalidOperationException($"'{where}' could not be asked: {wrong}");
+
     /// <summary>A layer's rows, in the order of their object ids.</summary>
     /// <param name="layer">The layer.</param>
     /// <param name="wanted">The columns; those it does not have are passed over.</param>
@@ -397,19 +403,28 @@ internal sealed partial class UtilityNetworks(
     /// <param name="only">Only these object ids, or null for all.</param>
     /// <param name="shapes">Whether their shapes are read.</param>
     /// <param name="srid">What the shapes are answered in, or null for what they are kept in.</param>
+    /// <param name="box">Only those whose box meets this one, in what they are kept in; null for all.</param>
+    /// <param name="where">Only those that answer this expression; null for all.</param>
     /// <returns>Them.</returns>
     public async IAsyncEnumerable<Row> RowsAsync(
         PublishedLayer layer, IEnumerable<string?> wanted, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation,
-        IReadOnlyList<long>? only = null, bool shapes = true, int? srid = null)
+        IReadOnlyList<long>? only = null, bool shapes = true, int? srid = null, Envelope? box = null, string? where = null)
     {
         ArgumentNullException.ThrowIfNull(layer);
         (IFeatureSource source, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
         string globalId = GlobalIds.FieldOf(described.Fields)
-            ?? throw new UtilityRefusedException(409, $"Layer '{layer.DisplayName}' has no GlobalID field, which a network's layers have.");
+            ?? throw new UtilityRefusedException(409, $"Layer '{layer.DisplayName}' has no GlobalID field, which its layers here need.");
         HashSet<string> asked = new(wanted.OfType<string>(), StringComparer.OrdinalIgnoreCase) { globalId };
         string[] fields = [.. described.Fields.Select(f => f.Name).Where(asked.Contains)];
         string identity = layer.Definition.IdentityColumn;
         Dictionary<string, int>? columns = null;
+        ParsedWhere? parsed = null;
+
+        if (where is not null)
+        {
+            parsed = Where(described, where);
+        }
+
         const int Chunk = 5_000;
         int page = only is null ? FeatureQuery.MaximumLimit : Chunk;
 
@@ -426,7 +441,8 @@ internal sealed partial class UtilityNetworks(
 
             await foreach (Feature feature in source.ReadAsync(
                 new FeatureQuery(page, fields: fields, offset: only is null ? offset : 0, includeGeometry: shapes && !layer.IsTable,
-                    orderBy: [new Graticula.Features.SortKey(identity, false)], identities: these, outSrid: srid) { KeepOrdinates = GeometryOrdinates.Z }, cancellation).ConfigureAwait(false))
+                    orderBy: [new Graticula.Features.SortKey(identity, false)], identities: these, outSrid: srid,
+                    boundingBox: box, where: parsed) { KeepOrdinates = GeometryOrdinates.Z }, cancellation).ConfigureAwait(false))
             {
                 count++;
 
@@ -826,7 +842,9 @@ internal sealed partial class UtilityNetworks(
             }
         }
 
-        string shown = $"{validated?.Stamp}|{wanted.Count}|{wanted.Keys.Aggregate(0L, (sum, k) => unchecked(sum + k.GetHashCode()))}";
+        double wide = Math.Max(network.Definition.Tolerance * 10, 1e-9);
+        Dictionary<(Guid, int, int), MultiPolygon?> areas = wanted.ToDictionary(w => w.Key, w => Around(wide, w.Value.Before, w.Value.After));
+        string shown = $"{validated?.Stamp}|{wanted.Count}|{areas.Aggregate(0L, (sum, a) => unchecked(sum + HashCode.Combine(a.Key, a.Value?.Envelope)))}";
         (Guid, Guid) key = (network.Service.Id, network.VersionId);
 
         if (_shown.TryGetValue(key, out string? last) && last == shown)
@@ -834,21 +852,49 @@ internal sealed partial class UtilityNetworks(
             return present?.Dirty.Count ?? 0;
         }
 
+        // Two maps that ask at once would each write what is dirty.
+        SemaphoreSlim gate = _drawing.GetOrAdd(network.Service.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellation).ConfigureAwait(false);
+
+        try
+        {
+            if (!_shown.TryGetValue(key, out last) || last != shown)
+            {
+                await DrawAsync(layer, wanted, areas, wide, cancellation).ConfigureAwait(false);
+                _shown[key] = shown;
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        return present?.Dirty.Count ?? 0;
+    }
+
+    private async Task DrawAsync(
+        PublishedLayer layer, Dictionary<(Guid Id, int Status, int Error), (int Source, string Message, UtilityElement? Before, UtilityElement? After)> wanted,
+        Dictionary<(Guid, int, int), MultiPolygon?> areas, double wide, CancellationToken cancellation)
+    {
+        // An area is the same one while it is about the same edit and where it was: a line that is moved twice has another.
+        bool There((Guid, int, int) one, Envelope at) => areas.TryGetValue(one, out MultiPolygon? area) && (area?.Envelope ?? Envelope.Empty) is var b
+            && b.IsEmpty == at.IsEmpty && (b.IsEmpty || (Math.Abs(b.MinX - at.MinX) < wide / 10 && Math.Abs(b.MinY - at.MinY) < wide / 10
+                && Math.Abs(b.MaxX - at.MaxX) < wide / 10 && Math.Abs(b.MaxY - at.MaxY) < wide / 10));
+
         List<long> gone = [];
         HashSet<(Guid, int, int)> there = [];
 
-        await foreach (Row row in RowsAsync(layer, ["guid", "status", "errorcode"], cancellation, shapes: false).ConfigureAwait(false))
+        await foreach (Row row in RowsAsync(layer, ["guid", "status", "errorcode"], cancellation).ConfigureAwait(false))
         {
             (Guid, int, int) one = (AsGuid(row["guid"]) ?? Guid.Empty, Whole(row["status"]), Whole(row["errorcode"]));
 
-            if (!wanted.ContainsKey(one) || !there.Add(one))
+            if (!There(one, row.Geometry?.Envelope ?? Envelope.Empty) || !there.Add(one))
             {
                 gone.Add(row.ObjectId);
             }
         }
 
         DateTimeOffset now = clock.GetUtcNow();
-        double wide = Math.Max(network.Definition.Tolerance * 10, 1e-9);
         List<FeatureAdd> adds =
         [
             .. wanted.Where(w => !there.Contains(w.Key)).Select(w => new FeatureAdd(
@@ -857,12 +903,10 @@ internal sealed partial class UtilityNetworks(
                     ["guid"] = w.Key.Id, ["status"] = w.Key.Status, ["sourceid"] = w.Value.Source, ["errorcode"] = w.Key.Error,
                     ["errormessage"] = w.Value.Message, ["isretired"] = 0, ["creationdate"] = now,
                 },
-                Around(wide, w.Value.Before, w.Value.After))),
+                areas[w.Key])),
         ];
 
         await WriteAsync(layer, adds, [], gone, cancellation).ConfigureAwait(false);
-        _shown[key] = shown;
-        return present?.Dirty.Count ?? 0;
     }
 
     private static MultiPolygon? Around(double wide, UtilityElement? before, UtilityElement? after)

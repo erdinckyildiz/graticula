@@ -185,6 +185,9 @@ internal static class MapServerEndpoints
         // ADR-370: so does one with a network, and it lists the network's own layer.
         document = await Graticula.Host.Network.UtilityNetworkFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
 
+        // ADR-371: and one with a parcel fabric.
+        document = await Graticula.Host.Network.ParcelFabricFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
         if (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept))
         {
             string path = context.Request.Path;

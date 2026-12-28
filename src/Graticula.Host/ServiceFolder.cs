@@ -73,7 +73,9 @@ internal static class ServiceFolder
         || segment.Equals("MapServer", StringComparison.OrdinalIgnoreCase)
         || segment.Equals("VersionManagementServer", StringComparison.OrdinalIgnoreCase)
         || segment.Equals("UtilityNetworkServer", StringComparison.OrdinalIgnoreCase)
-        || segment.Equals("TraceNetworkServer", StringComparison.OrdinalIgnoreCase);
+        || segment.Equals("TraceNetworkServer", StringComparison.OrdinalIgnoreCase)
+        || segment.Equals("ParcelFabricServer", StringComparison.OrdinalIgnoreCase)
+        || segment.Equals("ValidationServer", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Sends the caller to the same service at its real URL.</summary>
     /// <remarks>See the layer overload for why this answers a question. D-204.</remarks>
