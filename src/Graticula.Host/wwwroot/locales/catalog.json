@@ -107,7 +107,7 @@
 "console.js:30629"
 ],
 "'{0}' cannot take the role it was given, which needs {1}.": [
-"utility-studio.js:431"
+"utility-studio.js:461"
 ],
 "'{0}' does not hold a date, so it cannot be compared with a date.": [
 "console.js:40750"
@@ -116,13 +116,13 @@
 "versions-studio.js:137"
 ],
 "'{0}' has no field called '{1}'.": [
-"utility-studio.js:430"
+"utility-studio.js:460"
 ],
 "'{0}' holds a date and '{1}' is not one.": [
 "console.js:40764"
 ],
 "'{0}' is being edited by '{1}'.": [
-"utility-studio.js:432",
+"utility-studio.js:462",
 "versions-studio.js:134"
 ],
 "'{0}' is chosen for two roles; a field fills one.": [
@@ -205,7 +205,7 @@
 "console.js:29847"
 ],
 "(layer {0})": [
-"utility-studio.js:1360"
+"utility-studio.js:1401"
 ],
 "(locator, shared with {0})": [
 "locator-studio.js:922"
@@ -250,8 +250,8 @@
 "assistant-studio.js:611"
 ],
 "(new tab)": [
-"utility-studio.js:737",
-"utility-studio.js:756",
+"utility-studio.js:774",
+"utility-studio.js:793",
 "webmap.html:1010"
 ],
 "(no address yet)": [
@@ -301,7 +301,7 @@
 "(pointer: coarse)": [
 "experience.js:10126",
 "experience.js:11121",
-"webmap-trace.js:547"
+"webmap-trace.js:550"
 ],
 "(prefers-color-scheme: dark)": [
 "forms/fill.js:7250"
@@ -486,7 +486,7 @@
 "experience.js:8921"
 ],
 "1 flows as the line was drawn, 2 against it. Any other value is unknown.": [
-"utility-studio.js:967"
+"utility-studio.js:1004"
 ],
 "1 form": [
 "app-galleries.js:55"
@@ -498,7 +498,7 @@
 "console.js:18659"
 ],
 "1 is nearest to where the flow begins.": [
-"utility-studio.js:1049"
+"utility-studio.js:1086"
 ],
 "1 is not reviewed yet.": [
 "versions-studio.js:660"
@@ -553,7 +553,7 @@
 "console.js:39893"
 ],
 "1 subnetwork must be updated.": [
-"utility-studio.js:734"
+"utility-studio.js:771"
 ],
 "1 suggestion below the field.": [
 "experience.js:12148",
@@ -922,7 +922,7 @@
 "versions-studio.js:566"
 ],
 "A connectivity association does not say which terminal it is on.": [
-"utility-studio.js:428"
+"utility-studio.js:458"
 ],
 "A coordinate, such as 39.92, 32.85, or a name to look up in {0}.": [
 "experience.js:11845"
@@ -959,7 +959,7 @@
 "console.js:40772"
 ],
 "A device with sides that differ has terminals: the high side and the low side of a transformer. A line then says which one it is on.": [
-"utility-studio.js:1003"
+"utility-studio.js:1040"
 ],
 "A dictionary key was expected": [
 "arcade.js:555"
@@ -1168,7 +1168,7 @@
 "console.js:7409"
 ],
 "A layer that is left out takes no part in the network.": [
-"utility-studio.js:1357"
+"utility-studio.js:1398"
 ],
 "A layer's": [
 "console.js:11559",
@@ -1308,10 +1308,10 @@
 "console.js:26772"
 ],
 "A network is kept in a hosted feature service. This one shows registered data.": [
-"utility-studio.js:416"
+"utility-studio.js:446"
 ],
 "A network knows what is connected to what in this service's layers, so that you can ask what feeds a place, what loses its supply when a switch opens, or which valves shut off a pipe. ArcGIS Pro and Map Viewer's Trace tool work with it.": [
-"utility-studio.js:524"
+"utility-studio.js:554"
 ],
 "A network service already has that name. Choose another.": [
 "network-studio.js:95"
@@ -1463,7 +1463,7 @@
 "experience-builder.js:2811"
 ],
 "A place where lines meet or end: a joint, a tap.": [
-"utility-studio.js:391"
+"utility-studio.js:418"
 ],
 "A point": [
 "experience-builder.js:3066",
@@ -1590,16 +1590,16 @@
 "console.js:33214"
 ],
 "A row of a table that carries others, such as a rack.": [
-"utility-studio.js:399"
+"utility-studio.js:426"
 ],
 "A row of a table that carries others, such as one duct of a bank.": [
-"utility-studio.js:400"
+"utility-studio.js:427"
 ],
 "A row of a table that joins two others, such as a strand.": [
-"utility-studio.js:398"
+"utility-studio.js:425"
 ],
 "A row of a table that takes part, such as a port.": [
-"utility-studio.js:397"
+"utility-studio.js:424"
 ],
 "A row of pages": [
 "experience-builder.js:2911"
@@ -1720,7 +1720,7 @@
 "console.js:11835"
 ],
 "A subnetwork stops where": [
-"utility-studio.js:1048"
+"utility-studio.js:1085"
 ],
 "A subtype is a kind of feature, such as a main and a lateral pipe in one layer, recorded as a whole-number code in one column. An editing client offers one template per subtype. Each subtype can give new features their starting values, and can allow a narrower list or range in a column.": [
 "console.js:21255"
@@ -1754,7 +1754,7 @@
 "arcade.js:114"
 ],
 "A terminal configuration has at least one terminal.": [
-"utility-studio.js:300"
+"utility-studio.js:327"
 ],
 "A text element holds at most 1,000 characters; “{0}…” has {1}.": [
 "form-info.js:626"
@@ -1775,7 +1775,7 @@
 "console.js:12654"
 ],
 "A tier is a level of the network, such as medium voltage. A subnetwork is everything one controller feeds in that tier.": [
-"utility-studio.js:1043"
+"utility-studio.js:1080"
 ],
 "A tile service in the basemap gallery.": [
 "console.js:28355"
@@ -1797,7 +1797,7 @@
 "experience-builder.js:5480"
 ],
 "A trace that meets an edit which is not validated stops with an error, or leaves the edit out.": [
-"utility-studio.js:726"
+"utility-studio.js:763"
 ],
 "A unique-value renderer is the list of a field's distinct values and a class-breaks renderer is a set of bounds computed from its distribution. This form knew how to draw a class and not how to find one: it made one class whose value was the empty string, or one bound of zero and an \"Add a class\" button that added one to it. The values were always a query away and nothing asked. -->": [
 "console.js:11835"
@@ -1830,7 +1830,7 @@
 "experience-builder.js:2964"
 ],
 "A view has no network of its own. Set it up on the service the view shows.": [
-"utility-studio.js:415"
+"utility-studio.js:445"
 ],
 "A view is a second layer over": [
 "console.js:40699"
@@ -1971,7 +1971,7 @@
 "webmap.js:3354"
 ],
 "About {0} metres.": [
-"utility-studio.js:909"
+"utility-studio.js:946"
 ],
 "Above": [
 "dashboard-designer.js:663",
@@ -2212,13 +2212,13 @@
 "console.js:32175"
 ],
 "Add a network attribute": [
-"utility-studio.js:1027"
+"utility-studio.js:1064"
 ],
 "Add a page": [
 "experience-builder.js:764"
 ],
 "Add a path": [
-"utility-studio.js:1012"
+"utility-studio.js:1049"
 ],
 "Add a photo": [
 "console.js:17567",
@@ -2250,7 +2250,7 @@
 "form-designer.js:1062"
 ],
 "Add a rule": [
-"utility-studio.js:1097"
+"utility-studio.js:1134"
 ],
 "Add a screen": [
 "experience-builder.js:4899"
@@ -2284,19 +2284,19 @@
 "console.js:39982"
 ],
 "Add a terminal": [
-"utility-studio.js:1007"
+"utility-studio.js:1044"
 ],
 "Add a terminal configuration": [
-"utility-studio.js:1003"
+"utility-studio.js:1040"
 ],
 "Add a tier": [
-"utility-studio.js:1043"
+"utility-studio.js:1080"
 ],
 "Add a tool": [
 "experience-builder.js:5273"
 ],
 "Add a total": [
-"utility-studio.js:1048",
+"utility-studio.js:1085",
 "webmap-trace.js:212"
 ],
 "Add a value": [
@@ -2478,7 +2478,7 @@
 "webmap-form.js:186"
 ],
 "Add rule": [
-"utility-studio.js:1128"
+"utility-studio.js:1165"
 ],
 "Add somebody": [
 "console.js:32182"
@@ -2636,7 +2636,7 @@
 ],
 "Adding stopped.": [
 "webmap-trace.js:115",
-"webmap-trace.js:547"
+"webmap-trace.js:550"
 ],
 "Adding stopped; nothing was added.": [
 "webmap.js:3005",
@@ -2801,8 +2801,8 @@
 "console.js:45288"
 ],
 "All features": [
-"utility-studio.js:1125",
-"utility-studio.js:984"
+"utility-studio.js:1021",
+"utility-studio.js:1162"
 ],
 "All groups": [
 "console.js:569",
@@ -2864,7 +2864,7 @@
 "experience.js:3063"
 ],
 "All rules": [
-"utility-studio.js:1094"
+"utility-studio.js:1131"
 ],
 "All sections are collapsed.": [
 "experience.js:931"
@@ -2876,7 +2876,7 @@
 "experience.js:7871"
 ],
 "All terminals joined": [
-"utility-studio.js:1019"
+"utility-studio.js:1056"
 ],
 "All three are {0}'s own; the server's own warnings are its system administrator's, because they are about every organization on it.": [
 "console.js:35551"
@@ -3005,7 +3005,7 @@
 "console.js:36420"
 ],
 "An ArcGIS utility network describes itself in JSON. Its features come first: publish them in this service, with their GlobalIDs and their asset group and asset type fields.": [
-"utility-studio.js:1349"
+"utility-studio.js:1390"
 ],
 "An Arcade element": [
 "popup-arcade.js:131",
@@ -3098,7 +3098,7 @@
 "arcade.js:1138"
 ],
 "An association of the feature names another that is not in the network.": [
-"utility-studio.js:426"
+"utility-studio.js:456"
 ],
 "An earlier version was put back from this page": [
 "console.js:20498"
@@ -3228,7 +3228,7 @@
 "console.js:11835"
 ],
 "And then": [
-"utility-studio.js:1057"
+"utility-studio.js:1094"
 ],
 "And {0} more.": [
 "console.js:2293",
@@ -3249,7 +3249,7 @@
 "index.html:1126"
 ],
 "Another junction or device is in the same place, so a line there cannot tell which it meets.": [
-"utility-studio.js:421"
+"utility-studio.js:451"
 ],
 "Another layer or table in this service is already called {0}.": [
 "console.js:24304"
@@ -3732,40 +3732,40 @@
 "webmap.js:6335"
 ],
 "Assembly": [
-"utility-studio.js:393"
+"utility-studio.js:420"
 ],
 "Asset group": [
-"webmap-trace.js:461"
+"webmap-trace.js:464"
 ],
 "Asset group field": [
-"utility-studio.js:962"
+"utility-studio.js:999"
 ],
 "Asset group name": [
-"utility-studio.js:986"
+"utility-studio.js:1023"
 ],
 "Asset group {0}, type {1} is not one that the network knows.": [
-"utility-studio.js:419"
+"utility-studio.js:449"
 ],
 "Asset type": [
-"webmap-trace.js:461"
+"webmap-trace.js:464"
 ],
 "Asset type field": [
-"utility-studio.js:963"
+"utility-studio.js:1000"
 ],
 "Asset type name": [
-"utility-studio.js:987"
+"utility-studio.js:1024"
 ],
 "Asset types": [
-"utility-studio.js:969"
+"utility-studio.js:1006"
 ],
 "Asset types that may be its controllers": [
-"utility-studio.js:1048"
+"utility-studio.js:1085"
 ],
 "Asset types that use it: {0}. They will have one terminal. Rules that name its terminals: {1}. They are removed too.": [
-"utility-studio.js:1203"
+"utility-studio.js:1240"
 ],
 "Asset types: {0}": [
-"utility-studio.js:1472"
+"utility-studio.js:1513"
 ],
 "Assignees": [
 "console.js:6971",
@@ -3783,7 +3783,7 @@
 "assistant-studio.js:863"
 ],
 "Association role": [
-"utility-studio.js:989"
+"utility-studio.js:1026"
 ],
 "At": [
 "index.html:1258"
@@ -3966,7 +3966,7 @@
 "console.js:2644"
 ],
 "Attributes": [
-"utility-studio.js:928",
+"utility-studio.js:965",
 "view.html:374"
 ],
 "Attributes (JSON)": [
@@ -4741,7 +4741,7 @@
 "index.html:837"
 ],
 "Carries": [
-"utility-studio.js:1114"
+"utility-studio.js:1151"
 ],
 "Cat": [
 "dashboard-designer.js:1435"
@@ -4782,7 +4782,7 @@
 "Category": [
 "chart-core.js:915",
 "dashboard.js:2438",
-"utility-studio.js:1284"
+"utility-studio.js:1325"
 ],
 "Category axis": [
 "dashboard-designer.js:1404"
@@ -4925,8 +4925,8 @@
 "dashboard-designer.js:1929"
 ],
 "Change the set-up": [
-"utility-studio.js:742",
-"utility-studio.js:925"
+"utility-studio.js:779",
+"utility-studio.js:962"
 ],
 "Change them in System": [
 "console.js:16371"
@@ -5301,7 +5301,7 @@
 "experience-builder.js:6145"
 ],
 "Choose a layer for at least one kind of line.": [
-"utility-studio.js:1402"
+"utility-studio.js:1443"
 ],
 "Choose a layer or table": [
 "join-studio.js:107"
@@ -5434,10 +5434,10 @@
 "forms/fill.js:3284"
 ],
 "Choose an asset type": [
-"utility-studio.js:1124"
+"utility-studio.js:1161"
 ],
 "Choose an asset type for each side.": [
-"utility-studio.js:1137"
+"utility-studio.js:1174"
 ],
 "Choose an attribute": [
 "webmap-trace.js:207",
@@ -5496,9 +5496,9 @@
 "experience.js:2139"
 ],
 "Choose one": [
-"utility-studio.js:1054",
-"utility-studio.js:1062",
-"utility-studio.js:1078"
+"utility-studio.js:1091",
+"utility-studio.js:1099",
+"utility-studio.js:1115"
 ],
 "Choose one of the listed values.": [
 "experience-core.js:3586"
@@ -5529,10 +5529,10 @@
 "join-studio.js:134"
 ],
 "Choose the file here.": [
-"utility-studio.js:1349"
+"utility-studio.js:1390"
 ],
 "Choose the file with the description first.": [
-"utility-studio.js:1398"
+"utility-studio.js:1439"
 ],
 "Choose the form whose colours to copy.": [
 "form-designer.js:1838"
@@ -5553,7 +5553,7 @@
 "experience.js:10248"
 ],
 "Choose the network attribute of the total, or remove the total.": [
-"utility-studio.js:320"
+"utility-studio.js:347"
 ],
 "Choose the rest.": [
 "mcp-catalog-studio.js:151"
@@ -5571,7 +5571,7 @@
 "console.js:42767"
 ],
 "Choose what the condition reads, or remove the condition.": [
-"utility-studio.js:314"
+"utility-studio.js:341"
 ],
 "Choose what to publish": [
 "console.js:30415"
@@ -5800,7 +5800,7 @@
 "graticula-scene-tools.js:975"
 ],
 "Click a feature of the network on the map. With the keyboard, move the map with the arrow keys and press Enter: the feature at the cross is taken. Escape stops.": [
-"webmap-trace.js:547"
+"webmap-trace.js:550"
 ],
 "Click a feature on the map, or pan the map until it is under the centre and press Enter on the map.": [
 "experience.js:11748"
@@ -6225,7 +6225,7 @@
 "Comparison": [
 "console.js:38672",
 "experience-builder.js:5734",
-"utility-studio.js:1055"
+"utility-studio.js:1092"
 ],
 "Comparison of condition {0}": [
 "form-designer.js:1596"
@@ -6332,13 +6332,13 @@
 "experience-builder.js:3030"
 ],
 "Container": [
-"utility-studio.js:995"
+"utility-studio.js:1032"
 ],
 "Container (holds others)": [
-"utility-studio.js:989"
+"utility-studio.js:1026"
 ],
 "Containment: one holds the other": [
-"utility-studio.js:406"
+"utility-studio.js:433"
 ],
 "Contains": [
 "analysis.js:53",
@@ -6401,16 +6401,16 @@
 "webmap-trace.js:244"
 ],
 "Controllers": [
-"utility-studio.js:770"
+"utility-studio.js:807"
 ],
 "Controllers are sinks, the flow ends there:": [
-"utility-studio.js:1070"
+"utility-studio.js:1107"
 ],
 "Controllers are sinks: the flow ends there, as in a sewer": [
-"utility-studio.js:1070"
+"utility-studio.js:1107"
 ],
 "Controllers:": [
-"utility-studio.js:773"
+"utility-studio.js:810"
 ],
 "Conversation": [
 "index.html:256",
@@ -6589,10 +6589,10 @@
 "webmap-assistant.js:324"
 ],
 "Correct the features below, or add the rule that is missing in the set-up. Then validate again.": [
-"utility-studio.js:726"
+"utility-studio.js:763"
 ],
 "Correct the features below, then validate again.": [
-"utility-studio.js:726"
+"utility-studio.js:763"
 ],
 "Cos": [
 "arcade.js:1312",
@@ -7481,7 +7481,7 @@
 "console.js:32606"
 ],
 "Delete the saved trace “{0}”? Everyone who uses this network loses it.": [
-"webmap-trace.js:573"
+"webmap-trace.js:576"
 ],
 "Delete the style “{0}”? Maps using it get nothing at its address.": [
 "console.js:31884"
@@ -7629,7 +7629,7 @@
 "experience.js:6274"
 ],
 "Deleted: {0}.": [
-"webmap-trace.js:525"
+"webmap-trace.js:528"
 ],
 "Delete…": [
 "app-galleries.js:444",
@@ -7647,7 +7647,7 @@
 "console.js:6580"
 ],
 "Deleting the trace…": [
-"webmap-trace.js:520"
+"webmap-trace.js:523"
 ],
 "Deleting the version…": [
 "versions-studio.js:836"
@@ -7755,7 +7755,7 @@
 "scene.js:1778"
 ],
 "Description of the network": [
-"utility-studio.js:1349"
+"utility-studio.js:1390"
 ],
 "Design": [
 "app-galleries.js:372",
@@ -7783,13 +7783,13 @@
 "forms/fill.js:314"
 ],
 "Device": [
-"utility-studio.js:390"
+"utility-studio.js:417"
 ],
 "Devices that may be closed": [
 "webmap-trace.js:192"
 ],
 "Devices with terminals, containers, subnetworks and rules: electricity, gas, water.": [
-"utility-studio.js:931"
+"utility-studio.js:968"
 ],
 "Diamond": [
 "scene.js:636"
@@ -7810,7 +7810,7 @@
 ],
 "Difference": [
 "arcade.js:3397",
-"utility-studio.js:411"
+"utility-studio.js:441"
 ],
 "Dil": [
 "forms/fill.js:532"
@@ -7979,10 +7979,19 @@
 "experience.js:4389"
 ],
 "Distance at which two ends count as connected": [
-"utility-studio.js:908"
+"utility-studio.js:945"
 ],
-"Distance at which two ends count as connected ({0})": [
-"utility-studio.js:908"
+"Distance at which two ends count as connected (US survey feet)": [
+"utility-studio.js:437"
+],
+"Distance at which two ends count as connected (degrees)": [
+"utility-studio.js:437"
+],
+"Distance at which two ends count as connected (feet)": [
+"utility-studio.js:436"
+],
+"Distance at which two ends count as connected (metres)": [
+"utility-studio.js:436"
 ],
 "Distance from the start {0}, elevation {1}": [
 "experience.js:10445"
@@ -8081,8 +8090,8 @@
 "arcade.js:3390"
 ],
 "Domain network": [
-"utility-studio.js:1050",
-"utility-studio.js:964"
+"utility-studio.js:1001",
+"utility-studio.js:1087"
 ],
 "DomainCode": [
 "arcade.js:2131",
@@ -8724,7 +8733,7 @@
 "console.js:6649"
 ],
 "Edge-junction-edge: two lines meet": [
-"utility-studio.js:404"
+"utility-studio.js:431"
 ],
 "Edit": [
 "app-galleries.js:375",
@@ -9006,7 +9015,7 @@
 "versions-studio.js:848"
 ],
 "Edits to validate (dirty areas)": [
-"utility-studio.js:731"
+"utility-studio.js:768"
 ],
 "Edit…": [
 "console.js:26133",
@@ -9278,8 +9287,8 @@
 "experience.js:8590"
 ],
 "Enter a distance above zero.": [
-"utility-studio.js:1399",
-"utility-studio.js:289"
+"utility-studio.js:1440",
+"utility-studio.js:316"
 ],
 "Enter a distance greater than 0.": [
 "experience-builder.js:3780",
@@ -9474,8 +9483,8 @@
 "webmap-form.js:870"
 ],
 "Errors": [
-"utility-studio.js:731",
-"utility-studio.js:740"
+"utility-studio.js:768",
+"utility-studio.js:777"
 ],
 "Errors and above": [
 "console.js:35594"
@@ -9512,7 +9521,7 @@
 "index.html:2001"
 ],
 "Every asset group and asset type found in the layer.": [
-"utility-studio.js:969"
+"utility-studio.js:1006"
 ],
 "Every catalog includes this tool.": [
 "mcp-catalog-studio.js:383"
@@ -9615,7 +9624,7 @@
 "graticula-scene-tools.js:858"
 ],
 "Every line flows as it was drawn": [
-"utility-studio.js:967"
+"utility-studio.js:1004"
 ],
 "Every locator is in the list.": [
 "locator-order.js:129"
@@ -9708,7 +9717,7 @@
 "console.js:7002"
 ],
 "Every terminal": [
-"utility-studio.js:1126"
+"utility-studio.js:1163"
 ],
 "Every tool of this server is chosen.": [
 "experience-builder.js:5275"
@@ -10287,20 +10296,20 @@
 "form-designer.js:1279"
 ],
 "Field of the flow direction": [
-"utility-studio.js:967"
+"utility-studio.js:1004"
 ],
 "Field of the joined layer": [
 "join-studio.js:187",
 "join-studio.js:229"
 ],
 "Field of the terminal at its end": [
-"utility-studio.js:966"
+"utility-studio.js:1003"
 ],
 "Field of the terminal at its start": [
-"utility-studio.js:965"
+"utility-studio.js:1002"
 ],
 "Field of the terminal path": [
-"utility-studio.js:968"
+"utility-studio.js:1005"
 ],
 "Field of this layer": [
 "join-studio.js:187"
@@ -10323,7 +10332,7 @@
 "console.js:22319"
 ],
 "Fields and asset types": [
-"utility-studio.js:957"
+"utility-studio.js:994"
 ],
 "Fields of the same name become one; the others are kept apart.": [
 "analysis.js:262"
@@ -10554,10 +10563,10 @@
 "console.js:29329"
 ],
 "Find an asset type": [
-"utility-studio.js:970"
+"utility-studio.js:1007"
 ],
 "Find by name": [
-"utility-studio.js:1094"
+"utility-studio.js:1131"
 ],
 "Find centroids": [
 "analysis.js:31"
@@ -10636,7 +10645,7 @@
 "experience.js:6229"
 ],
 "First line": [
-"utility-studio.js:1111"
+"utility-studio.js:1148"
 ],
 "First part {0}%, second part {1}%": [
 "experience.js:607"
@@ -11310,10 +11319,10 @@
 "experience-builder.js:6345"
 ],
 "Give a layer the role Device first.": [
-"utility-studio.js:1066"
+"utility-studio.js:1103"
 ],
 "Give at least one layer of lines the role Line.": [
-"utility-studio.js:290"
+"utility-studio.js:317"
 ],
 "Give at least one range: from, to, class.": [
 "raster-save.js:67"
@@ -11337,7 +11346,7 @@
 "mcp-catalog-studio.js:218"
 ],
 "Give the condition a value, or remove the condition.": [
-"utility-studio.js:317"
+"utility-studio.js:344"
 ],
 "Give the connection a name, such as Claude or Our Ollama.": [
 "assistant-settings.js:212"
@@ -11413,7 +11422,7 @@
 "console.js:44851"
 ],
 "Global ID": [
-"webmap-trace.js:461"
+"webmap-trace.js:464"
 ],
 "Global — the whole earth": [
 "scene.html:612"
@@ -11777,10 +11786,10 @@
 "dashboard-core.js:1779"
 ],
 "Has edits to validate": [
-"utility-studio.js:723"
+"utility-studio.js:760"
 ],
 "Has errors": [
-"utility-studio.js:723"
+"utility-studio.js:760"
 ],
 "Has never signed in": [
 "console.js:16621"
@@ -12054,7 +12063,7 @@
 "console.js:2823"
 ],
 "Holds": [
-"utility-studio.js:1113"
+"utility-studio.js:1150"
 ],
 "Hole in the middle, percent": [
 "webmap-charts.js:150"
@@ -12322,7 +12331,7 @@
 "view.js:1413"
 ],
 "If the network already exists in ArcGIS, import its description instead: it brings the terminals, tiers and rules along.": [
-"utility-studio.js:712"
+"utility-studio.js:749"
 ],
 "If the organization requires a second factor, they will be asked to set one up the next time they sign in.": [
 "console.js:17362"
@@ -12452,18 +12461,18 @@
 "experience-builder.js:2986"
 ],
 "Import": [
-"utility-studio.js:1365"
+"utility-studio.js:1406"
 ],
 "Import and publish": [
 "console.js:29210"
 ],
 "Import from ArcGIS": [
-"utility-studio.js:1348",
-"utility-studio.js:715",
-"utility-studio.js:744"
+"utility-studio.js:1389",
+"utility-studio.js:752",
+"utility-studio.js:781"
 ],
 "Importing the network…": [
-"utility-studio.js:1403"
+"utility-studio.js:1444"
 ],
 "In ArcGIS Pro": [
 "versions-studio.js:411"
@@ -12543,7 +12552,7 @@
 "experience.js:12540"
 ],
 "In the units of the layers' coordinate system.": [
-"utility-studio.js:909"
+"utility-studio.js:946"
 ],
 "In this map area:": [
 "experience.js:6805"
@@ -12774,10 +12783,10 @@
 "experience-builder.js:5894"
 ],
 "Is carried": [
-"utility-studio.js:1114"
+"utility-studio.js:1151"
 ],
 "Is held": [
-"utility-studio.js:1113"
+"utility-studio.js:1150"
 ],
 "Is on": [
 "experience-builder.js:5894"
@@ -12823,19 +12832,19 @@
 "dashboard-designer.js:913"
 ],
 "It cannot take part in this kind of network.": [
-"utility-studio.js:953"
+"utility-studio.js:990"
 ],
 "It carries administrative privileges, which every lower user type withholds: a member with a lower type keeps the role and those privileges do nothing.": [
 "console.js:3332"
 ],
 "It carries others: a duct, a trench.": [
-"utility-studio.js:395"
+"utility-studio.js:422"
 ],
 "It carries others: a pole, a manhole.": [
-"utility-studio.js:394"
+"utility-studio.js:421"
 ],
 "It carries the flow: a cable, a pipe.": [
-"utility-studio.js:392"
+"utility-studio.js:419"
 ],
 "It changes every 30 seconds; use the one showing now.": [
 "console.js:17293",
@@ -12938,7 +12947,7 @@
 "scene.html:517"
 ],
 "It holds devices: a switchgear, a pump station.": [
-"utility-studio.js:393"
+"utility-studio.js:420"
 ],
 "It holds no layers, so no data goes with it.": [
 "console.js:33656"
@@ -12947,7 +12956,7 @@
 "console.js:33813"
 ],
 "It holds others: a substation.": [
-"utility-studio.js:396"
+"utility-studio.js:423"
 ],
 "It is Server Manager's *minimum instances*, which sits on the Pooling page, and Parameters is where that page's settings went. It acts at once rather than with Save, as Stop does: the server answers with a limit it may refuse, and a refusal named after somebody has pressed Save for five other boxes is a refusal nobody connects to this one. Above the boxes, so the one button that is not Save is never read as Save's neighbour. Filled by loadServicePin. -->": [
 "console.js:12654"
@@ -13067,7 +13076,7 @@
 "dashboard-designer.js:2305"
 ],
 "It says which terminals of a device are joined, when that can change.": [
-"utility-studio.js:968"
+"utility-studio.js:1005"
 ],
 "It scrolls in": [
 "experience-builder.js:4877"
@@ -13301,10 +13310,10 @@
 "experience-builder.js:2893"
 ],
 "Its owner or an administrator can set one up.": [
-"utility-studio.js:712"
+"utility-studio.js:749"
 ],
 "Its owner or an administrator can turn it on.": [
-"utility-studio.js:739"
+"utility-studio.js:776"
 ],
 "Its packages are deleted and their replicas unregistered. A device that downloaded it keeps its copy and cannot sync it again.": [
 "console.js:6733"
@@ -13457,7 +13466,7 @@
 ],
 "Joined": [
 "index.html:2671",
-"utility-studio.js:1013"
+"utility-studio.js:1050"
 ],
 "Joined to:": [
 "join-studio.js:334"
@@ -13475,16 +13484,16 @@
 "forms/xlsform-eval.js:680"
 ],
 "Junction": [
-"utility-studio.js:391"
+"utility-studio.js:418"
 ],
 "Junction without a shape": [
-"utility-studio.js:397"
+"utility-studio.js:424"
 ],
 "Junction-edge: a line ends at a point": [
-"utility-studio.js:404"
+"utility-studio.js:431"
 ],
 "Junction-junction: two points are joined without a line": [
-"utility-studio.js:405"
+"utility-studio.js:432"
 ],
 "June": [
 "popup-card.js:51"
@@ -13743,7 +13752,7 @@
 "webmap.html:761"
 ],
 "Kind of network": [
-"utility-studio.js:931"
+"utility-studio.js:968"
 ],
 "Knowledge graph": [
 "arcade.js:3403"
@@ -13955,7 +13964,7 @@
 "console.js:38454"
 ],
 "Last updated": [
-"utility-studio.js:770"
+"utility-studio.js:807"
 ],
 "Last used": [
 "console.js:1806",
@@ -13965,7 +13974,7 @@
 "console.js:10429"
 ],
 "Last validated": [
-"utility-studio.js:727"
+"utility-studio.js:764"
 ],
 "Last week": [
 "dashboard-designer.js:1489",
@@ -14092,7 +14101,7 @@
 "experience-builder.js:5614"
 ],
 "Layers that leave the network: {0}. Rules removed with them: {1}. Their features stay.": [
-"utility-studio.js:1325"
+"utility-studio.js:1366"
 ],
 "Layers to edit": [
 "experience-builder.js:3193",
@@ -14141,7 +14150,7 @@
 "console.js:5841"
 ],
 "Leave": [
-"utility-studio.js:1413"
+"utility-studio.js:1454"
 ],
 "Leave '{0}'? You stop reading what is shared with it": [
 "console.js:32321"
@@ -14188,7 +14197,7 @@
 "network-studio.js:199"
 ],
 "Leave out": [
-"utility-studio.js:1361"
+"utility-studio.js:1402"
 ],
 "Leave the coordinate system empty: it is read from a GeoJSON file, which is always WGS 84, and from a shapefile's": [
 "console.js:29646",
@@ -14208,7 +14217,7 @@
 "console.js:943"
 ],
 "Leave without saving?": [
-"utility-studio.js:1413"
+"utility-studio.js:1454"
 ],
 "Leave {0}": [
 "experience-core.js:3374"
@@ -14404,7 +14413,7 @@
 "experience.js:5694"
 ],
 "Line without a shape": [
-"utility-studio.js:398"
+"utility-studio.js:425"
 ],
 "Line {0} chosen. Choose the next, or Finish.": [
 "experience.js:10221"
@@ -14430,7 +14439,7 @@
 "console.js:14711"
 ],
 "Lines and junctions with a direction: rivers, railways.": [
-"utility-studio.js:931"
+"utility-studio.js:968"
 ],
 "Link": [
 "console.js:39553",
@@ -14548,8 +14557,8 @@
 "webmap.html:730"
 ],
 "Loading the network…": [
-"utility-studio.js:1419",
-"utility-studio.js:587"
+"utility-studio.js:1460",
+"utility-studio.js:617"
 ],
 "Loading the questions…": [
 "experience-builder.js:4316"
@@ -14901,7 +14910,7 @@
 "console.js:36323"
 ],
 "Making the controller…": [
-"webmap-trace.js:481"
+"webmap-trace.js:484"
 ],
 "Making the report…": [
 "experience.js:14212"
@@ -15382,7 +15391,7 @@
 "scene.js:95"
 ],
 "Mesh: two places may be joined in more than one way": [
-"utility-studio.js:1051"
+"utility-studio.js:1088"
 ],
 "MeshSymbol3D": [
 "graticula-scene.js:292"
@@ -15855,7 +15864,7 @@
 "dashboard-core.js:1802"
 ],
 "Must be updated": [
-"utility-studio.js:774"
+"utility-studio.js:811"
 ],
 "Must not be below where it starts from, {0}.": [
 "dashboard-core.js:1806"
@@ -15943,19 +15952,19 @@
 "console.js:41951"
 ],
 "Name every network attribute.": [
-"utility-studio.js:291"
+"utility-studio.js:318"
 ],
 "Name every path.": [
-"utility-studio.js:304"
+"utility-studio.js:331"
 ],
 "Name every terminal configuration.": [
-"utility-studio.js:291"
+"utility-studio.js:318"
 ],
 "Name every terminal.": [
-"utility-studio.js:302"
+"utility-studio.js:329"
 ],
 "Name every tier.": [
-"utility-studio.js:291"
+"utility-studio.js:318"
 ],
 "Name for the new layer:": [
 "experience.js:8550"
@@ -15994,7 +16003,7 @@
 "experience-builder.js:5267"
 ],
 "Name the network.": [
-"utility-studio.js:288"
+"utility-studio.js:315"
 ],
 "Name the new style first, as in dark or print.": [
 "console.js:31861"
@@ -16003,10 +16012,10 @@
 "console.js:30107"
 ],
 "Name the subnetwork.": [
-"webmap-trace.js:481"
+"webmap-trace.js:484"
 ],
 "Name the trace.": [
-"webmap-trace.js:508"
+"webmap-trace.js:511"
 ],
 "Name the {0} group, or remove this row.": [
 "console.js:2882"
@@ -16164,19 +16173,19 @@
 "console.js:35962"
 ],
 "Network attribute": [
-"utility-studio.js:1062"
+"utility-studio.js:1099"
 ],
 "Network attribute or category": [
-"utility-studio.js:1053"
+"utility-studio.js:1090"
 ],
 "Network attributes": [
-"utility-studio.js:1027"
+"utility-studio.js:1064"
 ],
 "Network categories": [
-"utility-studio.js:990"
+"utility-studio.js:1027"
 ],
 "Network categories are names of yours, with commas between them. Isolation and tiers can stop at a category, for example Shut-off valve.": [
-"utility-studio.js:969"
+"utility-studio.js:1006"
 ],
 "Network service:": [
 "network-studio.js:520"
@@ -16332,7 +16341,7 @@
 "index.html:2799"
 ],
 "New rule": [
-"utility-studio.js:1128"
+"utility-studio.js:1165"
 ],
 "New scene": [
 "scene.html:446",
@@ -16466,8 +16475,8 @@
 "console.js:3086"
 ],
 "No asset type has such a name.": [
-"utility-studio.js:1472",
-"utility-studio.js:982"
+"utility-studio.js:1019",
+"utility-studio.js:1513"
 ],
 "No attachments.": [
 "popup-elements.js:406"
@@ -16538,7 +16547,7 @@
 "contingent-studio.js:257"
 ],
 "No controller": [
-"utility-studio.js:774"
+"utility-studio.js:811"
 ],
 "No dashboard is among your favorites. Add one from a card's menu.": [
 "app-galleries.js:36"
@@ -16794,10 +16803,10 @@
 "forms/fill.js:4905"
 ],
 "No layer gives {0} a value. Choose its field on at least one layer, or remove the network attribute.": [
-"utility-studio.js:308"
+"utility-studio.js:335"
 ],
 "No layer has such an asset type": [
-"utility-studio.js:1124"
+"utility-studio.js:1161"
 ],
 "No layer here has time, so {0} has nothing to show.": [
 "experience.js:13829"
@@ -16936,7 +16945,7 @@
 "forms/fill.js:4184"
 ],
 "No network": [
-"utility-studio.js:543"
+"utility-studio.js:573"
 ],
 "No network analysis service is published yet: Content › New item › Network analysis service makes one.": [
 "network-studio.js:546"
@@ -17069,16 +17078,16 @@
 "dashboard.js:1341"
 ],
 "No rule allows the association between {0} and {1}.": [
-"utility-studio.js:427"
+"utility-studio.js:457"
 ],
 "No rule connects two lines where only lines meet: {0}.": [
-"utility-studio.js:425"
+"utility-studio.js:455"
 ],
 "No rule connects {0} to {1}.": [
-"utility-studio.js:424"
+"utility-studio.js:454"
 ],
 "No rule has such a name.": [
-"utility-studio.js:1103"
+"utility-studio.js:1140"
 ],
 "No section is chosen for this navigator yet.": [
 "experience.js:3635"
@@ -17274,7 +17283,7 @@
 "console.js:44108"
 ],
 "Nobody can trace it until it is turned on again. The subnetworks and associations stay.": [
-"utility-studio.js:803"
+"utility-studio.js:840"
 ],
 "Nobody else has shared anything with the organization yet. What you share appears on their Home.": [
 "console.js:43136"
@@ -17659,7 +17668,7 @@
 "index.html:3225"
 ],
 "Not in the network": [
-"utility-studio.js:955"
+"utility-studio.js:992"
 ],
 "Not in the next": [
 "experience.js:12540"
@@ -17737,7 +17746,7 @@
 "console.js:2693"
 ],
 "Not on this layer": [
-"utility-studio.js:1033"
+"utility-studio.js:1070"
 ],
 "Not one of this question’s choices:": [
 "forms/fill.js:335",
@@ -17994,7 +18003,7 @@
 "console.js:47077"
 ],
 "Not valid": [
-"utility-studio.js:774"
+"utility-studio.js:811"
 ],
 "Not written: {0}": [
 "experience-builder.js:5849",
@@ -18049,7 +18058,7 @@
 "console.js:5883"
 ],
 "Nothing can be traced until the network is turned on. Turning it on reads every feature and finds what is connected.": [
-"utility-studio.js:725"
+"utility-studio.js:762"
 ],
 "Nothing changed.": [
 "console.js:10760"
@@ -18322,7 +18331,7 @@
 "experience-builder.js:5351"
 ],
 "Nothing: they meet directly": [
-"utility-studio.js:1124"
+"utility-studio.js:1161"
 ],
 "Nov": [
 "forms/xlsform-eval.js:680"
@@ -18411,10 +18420,10 @@
 "graticula-scene.js:294"
 ],
 "Object ID": [
-"webmap-trace.js:461"
+"webmap-trace.js:464"
 ],
 "Object ID {0}": [
-"utility-studio.js:755",
+"utility-studio.js:792",
 "webmap-trace.js:198",
 "webmap-trace.js:266"
 ],
@@ -18815,7 +18824,7 @@
 ],
 "One feature found.": [
 "experience.js:2055",
-"webmap-trace.js:439"
+"webmap-trace.js:442"
 ],
 "One feature is copied.": [
 "experience.js:10812"
@@ -18857,7 +18866,7 @@
 "console.js:2591"
 ],
 "One layer is chosen twice. Each takes part once.": [
-"utility-studio.js:1401"
+"utility-studio.js:1442"
 ],
 "One line under the title: what somebody reads while deciding whether to share into this group.": [
 "console.js:1155"
@@ -18945,7 +18954,7 @@
 "experience.js:10693"
 ],
 "One terminal": [
-"utility-studio.js:977"
+"utility-studio.js:1014"
 ],
 "One thing needs": [
 "form-designer.js:1998"
@@ -19258,8 +19267,8 @@
 ],
 "Open network": [
 "console.js:9337",
-"utility-studio.js:545",
-"utility-studio.js:557"
+"utility-studio.js:575",
+"utility-studio.js:587"
 ],
 "Open now": [
 "forms/fill.js:312",
@@ -19297,7 +19306,7 @@
 "webmap.html:1010"
 ],
 "Open the rules": [
-"utility-studio.js:733"
+"utility-studio.js:770"
 ],
 "Open the submission sent {0}": [
 "console.js:38942"
@@ -19549,7 +19558,7 @@
 "versions-studio.js:150"
 ],
 "Others may connect along it, not only at its ends": [
-"utility-studio.js:991"
+"utility-studio.js:1028"
 ],
 "Otherwise the reader presses Apply.": [
 "experience-builder.js:6342"
@@ -19853,7 +19862,7 @@
 "dashboard-designer.js:498"
 ],
 "Parts of the set-up": [
-"utility-studio.js:929"
+"utility-studio.js:966"
 ],
 "Parts shown": [
 "experience-builder.js:3293"
@@ -19896,13 +19905,13 @@
 "Path": [
 "graticula-scene.js:1036",
 "graticula-scene.js:294",
-"utility-studio.js:1013"
+"utility-studio.js:1050"
 ],
 "Path of a device that names none": [
-"utility-studio.js:1019"
+"utility-studio.js:1056"
 ],
 "Paths": [
-"utility-studio.js:1012"
+"utility-studio.js:1049"
 ],
 "Pattern": [
 "experience-builder.js:3171"
@@ -20907,7 +20916,7 @@
 "raster-save.js:24"
 ],
 "Rank": [
-"utility-studio.js:1049"
+"utility-studio.js:1086"
 ],
 "Ranking": [
 "form-designer.js:67"
@@ -21027,8 +21036,8 @@
 "store-ha.js:144"
 ],
 "Read:": [
-"utility-studio.js:1354",
-"utility-studio.js:1356"
+"utility-studio.js:1395",
+"utility-studio.js:1397"
 ],
 "Readable by anyone with the address, signed in or not, yours included.": [
 "console.js:5823"
@@ -21804,7 +21813,7 @@
 "console.js:16607"
 ],
 "Remove network": [
-"utility-studio.js:819"
+"utility-studio.js:856"
 ],
 "Remove organization": [
 "index.html:2234"
@@ -21862,13 +21871,13 @@
 "experience.js:10571"
 ],
 "Remove the network": [
-"utility-studio.js:742"
+"utility-studio.js:779"
 ],
 "Remove the network attribute?": [
-"utility-studio.js:1208"
+"utility-studio.js:1245"
 ],
 "Remove the network?": [
-"utility-studio.js:819"
+"utility-studio.js:856"
 ],
 "Remove the report template {0}? Reports already downloaded are not affected.": [
 "console.js:40070"
@@ -21883,7 +21892,7 @@
 "console.js:39981"
 ],
 "Remove the terminal configuration?": [
-"utility-studio.js:1202"
+"utility-studio.js:1239"
 ],
 "Remove their second factor…": [
 "console.js:17370"
@@ -21911,7 +21920,7 @@
 "console.js:16607"
 ],
 "Remove this network attribute": [
-"utility-studio.js:1035"
+"utility-studio.js:1072"
 ],
 "Remove this page": [
 "experience-builder.js:1520"
@@ -21930,10 +21939,10 @@
 "experience-builder.js:4895"
 ],
 "Remove this terminal configuration": [
-"utility-studio.js:1020"
+"utility-studio.js:1057"
 ],
 "Remove this tier": [
-"utility-studio.js:1067"
+"utility-studio.js:1104"
 ],
 "Remove this view": [
 "experience-builder.js:1465"
@@ -22029,18 +22038,18 @@
 "experience.js:9019"
 ],
 "Removed.": [
-"utility-studio.js:1226"
+"utility-studio.js:1263"
 ],
 "Removed. {0} signs in with their password and can set up a new second factor.": [
 "console.js:17482"
 ],
 "Removed: {0}.": [
 "console.js:31648",
-"utility-studio.js:1226",
+"utility-studio.js:1263",
 "webmap-charts.js:265"
 ],
 "Removed: {0}. Rules removed with it: {1}.": [
-"utility-studio.js:1226"
+"utility-studio.js:1263"
 ],
 "Removes every feature and attachment of {0}.": [
 "console.js:4236"
@@ -22066,7 +22075,7 @@
 "index.html:3283"
 ],
 "Removing the network…": [
-"utility-studio.js:820"
+"utility-studio.js:857"
 ],
 "Removing the task settings…": [
 "console.js:7227"
@@ -22558,19 +22567,19 @@
 "console.js:9327"
 ],
 "Rules": [
-"utility-studio.js:1092",
-"utility-studio.js:743",
-"utility-studio.js:928"
+"utility-studio.js:1129",
+"utility-studio.js:780",
+"utility-studio.js:965"
 ],
 "Rules (optional)": [
-"utility-studio.js:1349"
+"utility-studio.js:1390"
 ],
 "Rules removed, because they named terminals this asset type no longer has: {0}.": [
-"utility-studio.js:1303"
+"utility-studio.js:1344"
 ],
 "Rules: {0}": [
-"utility-studio.js:1104",
-"utility-studio.js:1356"
+"utility-studio.js:1141",
+"utility-studio.js:1397"
 ],
 "Run": [
 "analysis.js:153",
@@ -22749,14 +22758,14 @@
 "index.html:1832"
 ],
 "Save the answer of a query of the network's rules table in the same way. Without it, everything may connect.": [
-"utility-studio.js:1349"
+"utility-studio.js:1390"
 ],
 "Save the page as a file.": [
-"utility-studio.js:1349"
+"utility-studio.js:1390"
 ],
 "Save the set-up": [
-"utility-studio.js:1325",
-"utility-studio.js:942"
+"utility-studio.js:1366",
+"utility-studio.js:979"
 ],
 "Save theme": [
 "index.html:1427"
@@ -22777,7 +22786,7 @@
 "webmap-form.js:1278"
 ],
 "Save with fewer layers?": [
-"utility-studio.js:1325"
+"utility-studio.js:1366"
 ],
 "Save your own copy of this map; it starts private.": [
 "webmap.js:196"
@@ -22944,7 +22953,7 @@
 "console.js:42275"
 ],
 "Saved. Turn the network on to use the change.": [
-"utility-studio.js:1331"
+"utility-studio.js:1372"
 ],
 "Saved. WMS now answers as an INSPIRE View service, and WFS as a Download service.": [
 "console.js:42276"
@@ -22996,7 +23005,7 @@
 "Saved: {0}": [
 "console.js:34710",
 "webmap-charts.js:612",
-"webmap-trace.js:468"
+"webmap-trace.js:471"
 ],
 "Saved: {0} field {1}, {2} contingent {3}.": [
 "contingent-studio.js:600"
@@ -23011,10 +23020,10 @@
 "console.js:42343"
 ],
 "Saved: {0}. It is listed under What to find for everyone who can see this network.": [
-"webmap-trace.js:516"
+"webmap-trace.js:519"
 ],
 "Saving a change turns the network off. Turn it on again to use the new set-up.": [
-"utility-studio.js:931"
+"utility-studio.js:968"
 ],
 "Saving a new map…": [
 "webmap.js:4013"
@@ -23042,13 +23051,13 @@
 "webmap.js:6612"
 ],
 "Saving the set-up…": [
-"utility-studio.js:1328"
+"utility-studio.js:1369"
 ],
 "Saving the tasks…": [
 "console.js:7227"
 ],
 "Saving the trace…": [
-"webmap-trace.js:511"
+"webmap-trace.js:514"
 ],
 "Saving this map replaces its group layers with the layers inside them.": [
 "webmap.js:1315"
@@ -23065,7 +23074,7 @@
 "app-galleries.js:545"
 ],
 "Say which of its layers are lines and devices, and what may connect to what. The features stay where they are. The server adds a few layers of its own to the service, for associations, subnetworks and errors.": [
-"utility-studio.js:712"
+"utility-studio.js:749"
 ],
 "Sayfa": [
 "forms/fill.js:4731"
@@ -23348,10 +23357,10 @@
 "Second": [
 "arcade.js:1891",
 "arcade.js:3382",
-"utility-studio.js:1112"
+"utility-studio.js:1149"
 ],
 "Second line": [
-"utility-studio.js:1111"
+"utility-studio.js:1148"
 ],
 "Second map or scene": [
 "experience-builder.js:2954"
@@ -23892,15 +23901,15 @@
 "console.js:40631"
 ],
 "Set up": [
-"utility-studio.js:715"
+"utility-studio.js:752"
 ],
 "Set up a network": [
-"utility-studio.js:524",
-"utility-studio.js:545",
-"utility-studio.js:925"
+"utility-studio.js:554",
+"utility-studio.js:575",
+"utility-studio.js:962"
 ],
 "Set up the network": [
-"utility-studio.js:942"
+"utility-studio.js:979"
 ],
 "Set up two-step sign-in": [
 "console.js:17293",
@@ -23921,13 +23930,13 @@
 "index.html:462"
 ],
 "Set-up": [
-"utility-studio.js:742"
+"utility-studio.js:779"
 ],
 "SetGeometry": [
 "arcade.js:3402"
 ],
 "Setting up the network…": [
-"utility-studio.js:1328"
+"utility-studio.js:1369"
 ],
 "Settings": [
 "app-galleries.js:443",
@@ -24250,7 +24259,7 @@
 ],
 "Show on the map": [
 "assistant-studio.js:804",
-"utility-studio.js:756"
+"utility-studio.js:793"
 ],
 "Show only the chosen time on open": [
 "experience-builder.js:6255"
@@ -24597,7 +24606,7 @@
 "forms/fill.js:5193"
 ],
 "Sign in to the ArcGIS server and open this address in the browser, with the number of the network's layer:": [
-"utility-studio.js:1349"
+"utility-studio.js:1390"
 ],
 "Sign in to {0}": [
 "console.js:43800"
@@ -24990,7 +24999,7 @@
 "console.js:39512"
 ],
 "Something flows through it, and it may open, close or feed: a switch, a valve, a transformer.": [
-"utility-studio.js:390"
+"utility-studio.js:417"
 ],
 "Something is missing from it; it is": [
 "console.js:40135"
@@ -25386,7 +25395,7 @@
 ],
 "Status:": [
 "change-tracking-studio.js:116",
-"utility-studio.js:524",
+"utility-studio.js:554",
 "versions-studio.js:207"
 ],
 "Stay on this page": [
@@ -25517,7 +25526,7 @@
 "webmap-trace.js:244"
 ],
 "Stop using {0} as a controller? Subnetwork {1} loses it for everyone.": [
-"webmap-trace.js:566"
+"webmap-trace.js:569"
 ],
 "Stop {0}": [
 "console.js:18097",
@@ -25664,7 +25673,7 @@
 "experience.js:5695"
 ],
 "Structural attachment: one carries the other": [
-"utility-studio.js:406"
+"utility-studio.js:433"
 ],
 "Structure": [
 "form-designer.js:145",
@@ -25672,22 +25681,22 @@
 "form-designer.js:95"
 ],
 "Structure (carries others)": [
-"utility-studio.js:989"
+"utility-studio.js:1026"
 ],
 "Structure area": [
-"utility-studio.js:396"
+"utility-studio.js:423"
 ],
 "Structure line": [
-"utility-studio.js:395"
+"utility-studio.js:422"
 ],
 "Structure line without a shape": [
-"utility-studio.js:400"
+"utility-studio.js:427"
 ],
 "Structure point": [
-"utility-studio.js:394"
+"utility-studio.js:421"
 ],
 "Structure without a shape": [
-"utility-studio.js:399"
+"utility-studio.js:426"
 ],
 "Studio": [
 "console.js:3541",
@@ -25812,7 +25821,7 @@
 "forms/fill.js:7325"
 ],
 "Subnetwork": [
-"utility-studio.js:770",
+"utility-studio.js:807",
 "webmap-trace.js:20"
 ],
 "Subnetwork controller": [
@@ -25823,10 +25832,10 @@
 "webmap-trace.js:266"
 ],
 "Subnetwork line": [
-"utility-studio.js:401"
+"utility-studio.js:428"
 ],
 "Subnetworks": [
-"utility-studio.js:741"
+"utility-studio.js:778"
 ],
 "Subtitle": [
 "webmap-charts.js:159"
@@ -26162,7 +26171,7 @@
 "store-ha.js:41"
 ],
 "Taking the controller away…": [
-"webmap-trace.js:491"
+"webmap-trace.js:494"
 ],
 "Taking the default's side…": [
 "versions-studio.js:712"
@@ -26188,7 +26197,7 @@
 "experience.js:6087"
 ],
 "Tap a feature of the network on the map. Press Stop adding when you have all of them.": [
-"webmap-trace.js:547"
+"webmap-trace.js:550"
 ],
 "Tap a feature on the map. Tap Stop to cancel.": [
 "experience.js:12707"
@@ -26310,21 +26319,21 @@
 "experience-builder.js:4387"
 ],
 "Terminal": [
-"utility-studio.js:1009",
-"utility-studio.js:1126",
+"utility-studio.js:1046",
+"utility-studio.js:1163",
 "webmap-trace.js:200"
 ],
 "Terminal configuration": [
-"utility-studio.js:988"
+"utility-studio.js:1025"
 ],
 "Terminal configurations": [
-"utility-studio.js:1003"
+"utility-studio.js:1040"
 ],
 "Terminals": [
-"utility-studio.js:927"
+"utility-studio.js:964"
 ],
 "Terminals: {0}": [
-"utility-studio.js:1005"
+"utility-studio.js:1042"
 ],
 "Terms of use": [
 "console.js:10458",
@@ -26909,7 +26918,7 @@
 "console.js:46993"
 ],
 "The condition names a network attribute that does not exist. Choose another, or remove the condition.": [
-"utility-studio.js:316"
+"utility-studio.js:343"
 ],
 "The connection": [
 "assistant-settings.js:860",
@@ -26992,7 +27001,7 @@
 "experience-builder.js:4300"
 ],
 "The description was read. Check which layer is which.": [
-"utility-studio.js:1393"
+"utility-studio.js:1434"
 ],
 "The destination is set on the map.": [
 "experience.js:12003"
@@ -27115,7 +27124,7 @@
 "arcade.js:1168"
 ],
 "The feature has no shape, so nothing can connect to it.": [
-"utility-studio.js:420"
+"utility-studio.js:450"
 ],
 "The feature is added to {0}.": [
 "experience.js:11646"
@@ -27170,13 +27179,13 @@
 "webmap-popup-elements.js:249"
 ],
 "The file does not describe a utility network. Save what queryDataElements answers for the network's layer.": [
-"utility-studio.js:1381"
+"utility-studio.js:1422"
 ],
 "The file has no columns besides its geometry.": [
 "console.js:4304"
 ],
 "The file has no rows of a rules table.": [
-"utility-studio.js:1381"
+"utility-studio.js:1422"
 ],
 "The file is larger than this server takes ({0}).": [
 "console.js:36578"
@@ -27260,7 +27269,7 @@
 "experience.js:9598"
 ],
 "The flow passes only from an upstream terminal to the others": [
-"utility-studio.js:1008"
+"utility-studio.js:1045"
 ],
 "The fly controller works on a 3D scene. Over a web map, the widget says so.": [
 "experience-builder.js:3124"
@@ -27470,7 +27479,7 @@
 "experience.js:9902"
 ],
 "The import replaces the set-up this service has now and turns the network off. Its subnetworks and associations stay.": [
-"utility-studio.js:1364"
+"utility-studio.js:1405"
 ],
 "The inspector's list is for editing and this one is for reading: no boxes, no remove button, and it says what the picture is showing rather than what can be changed about it. -->": [
 "console.js:11835"
@@ -27658,7 +27667,7 @@
 "scene.js:852"
 ],
 "The layers of a network are kept in one coordinate system. '{0}' is in {1}, others are in {2}.": [
-"utility-studio.js:429"
+"utility-studio.js:459"
 ],
 "The layers of “{0}” were changed. Not saved yet.": [
 "experience-builder.js:6424"
@@ -27700,7 +27709,7 @@
 "experience.js:10842"
 ],
 "The line has no shape, so it connects nothing.": [
-"utility-studio.js:422"
+"utility-studio.js:452"
 ],
 "The line is outside the elevation surface, so it has no profile.": [
 "experience.js:10315"
@@ -27709,7 +27718,7 @@
 "network-studio.js:180"
 ],
 "The line meets a device with {0} terminals, and it does not say which one it is on.": [
-"utility-studio.js:423"
+"utility-studio.js:453"
 ],
 "The lines do not meet; the profile joins them in a straight line ({0}).": [
 "experience.js:10328"
@@ -27982,28 +27991,38 @@
 "network-studio.js:520"
 ],
 "The network could not be read.": [
-"utility-studio.js:675"
+"utility-studio.js:712"
 ],
 "The network has no tiers, so it has no subnetworks. Add a tier in the set-up to follow what one source feeds.": [
-"utility-studio.js:762"
+"utility-studio.js:799"
 ],
 "The network is off.": [
-"utility-studio.js:804"
+"utility-studio.js:841"
 ],
 "The network is on, and there are no errors.": [
-"utility-studio.js:796"
+"utility-studio.js:833"
 ],
 "The network is on, but it was not validated: {0}": [
-"utility-studio.js:794"
+"utility-studio.js:830",
+"utility-studio.js:831"
+],
+"The network is on.": [
+"utility-studio.js:830"
 ],
 "The network is on. It has 1 error: it is listed here.": [
-"utility-studio.js:796"
+"utility-studio.js:833"
 ],
 "The network is on. It has {0} errors: they are listed here.": [
-"utility-studio.js:796"
+"utility-studio.js:833"
+],
+"The network is set up.": [
+"utility-studio.js:1369"
 ],
 "The network is set up. Turn it on to use it.": [
-"utility-studio.js:1331"
+"utility-studio.js:1372"
+],
+"The network is validated.": [
+"utility-studio.js:822"
 ],
 "The network service could not be read: {0}": [
 "network-studio.js:458"
@@ -28011,14 +28030,17 @@
 "The network services could not be read: {0}": [
 "network-studio.js:515"
 ],
+"The network was imported.": [
+"utility-studio.js:1445"
+],
 "The network was imported. Turn it on to use it.": [
-"utility-studio.js:1407"
+"utility-studio.js:1448"
 ],
 "The network was removed.": [
-"utility-studio.js:820"
+"utility-studio.js:857"
 ],
 "The network's own layers are added to the service, which its versions do not allow. Turn versions off, set up the network, and turn them on again.": [
-"utility-studio.js:418"
+"utility-studio.js:448"
 ],
 "The new form waits until you start it.": [
 "forms/fill.js:7318",
@@ -28606,10 +28628,10 @@
 "dashboard-core.js:484"
 ],
 "The rule was added.": [
-"utility-studio.js:1156"
+"utility-studio.js:1193"
 ],
 "The rules were read.": [
-"utility-studio.js:1393"
+"utility-studio.js:1434"
 ],
 "The same as Contributor for a service account.": [
 "console.js:1930"
@@ -28763,7 +28785,7 @@
 "experience.js:5344"
 ],
 "The server could not be reached. Try again.": [
-"utility-studio.js:444",
+"utility-studio.js:474",
 "webmap.js:98"
 ],
 "The server could not be reached. Your answers are saved on this device and will be sent when the connection returns.": [
@@ -28851,7 +28873,7 @@
 "console.js:30257"
 ],
 "The server writes it.": [
-"utility-studio.js:401"
+"utility-studio.js:428"
 ],
 "The server's address up to and including its version, such as http://localhost:11434/v1 for Ollama. Azure OpenAI and vLLM work this way too. An address inside your network works only if the server's administrator has allowed it.": [
 "index.html:1487"
@@ -28902,7 +28924,7 @@
 "versions-studio.js:260"
 ],
 "The service has no layers yet. Add the lines and devices first.": [
-"utility-studio.js:417"
+"utility-studio.js:447"
 ],
 "The service has {0} versions. They are deleted, with every edit in them that was not posted. This cannot be undone.": [
 "versions-studio.js:261"
@@ -28937,8 +28959,11 @@
 "The session was ended.": [
 "versions-studio.js:856"
 ],
+"The set-up is saved.": [
+"utility-studio.js:1369"
+],
 "The set-up, the saved traces and what was validated are lost. The features stay, and so do the layers that the server added. This cannot be undone.": [
-"utility-studio.js:819"
+"utility-studio.js:856"
 ],
 "The shape differs.": [
 "versions-studio.js:616"
@@ -29022,7 +29047,7 @@
 "experience-builder.js:3212"
 ],
 "The starting points, the barriers and the result were cleared.": [
-"webmap-trace.js:540"
+"webmap-trace.js:543"
 ],
 "The statistics could not be read: {0}": [
 "experience.js:2929"
@@ -29083,10 +29108,12 @@
 "console.js:39259"
 ],
 "The subnetwork was updated.": [
-"utility-studio.js:814"
+"utility-studio.js:850",
+"utility-studio.js:851"
 ],
 "The subnetworks were updated.": [
-"utility-studio.js:814"
+"utility-studio.js:850",
+"utility-studio.js:851"
 ],
 "The summary already shows “{0}”.": [
 "experience-builder.js:5492"
@@ -29219,13 +29246,13 @@
 "experience-builder.js:4300"
 ],
 "The trace found nothing.": [
-"webmap-trace.js:439"
+"webmap-trace.js:442"
 ],
 "The trace met edits that are not validated, or errors, so the result might be wrong. To trace all the same, untick “Stop at them” in Options.": [
-"webmap-trace.js:443"
+"webmap-trace.js:446"
 ],
 "The trace met edits that are not validated, or errors, so the result might be wrong. Validate the network, or untick “Stop at them” in Options.": [
-"webmap-trace.js:443"
+"webmap-trace.js:446"
 ],
 "The track has one point.": [
 "experience.js:7715"
@@ -29562,7 +29589,7 @@
 "versions-studio.js:390"
 ],
 "There are none yet. In Map Viewer, open Trace, add the device where the flow begins, and make it a subnetwork controller.": [
-"utility-studio.js:763"
+"utility-studio.js:800"
 ],
 "There is already a folder called {0}.": [
 "console.js:31184"
@@ -29642,7 +29669,7 @@
 "dashboard-designer.js:655"
 ],
 "There is such a rule already.": [
-"utility-studio.js:1152"
+"utility-studio.js:1189"
 ],
 "These are private to their owners. You can see them because you are an administrator, and every listing that includes them is recorded against your name.": [
 "console.js:5814"
@@ -30576,7 +30603,7 @@
 "console.js:18895"
 ],
 "This service has no network.": [
-"utility-studio.js:711"
+"utility-studio.js:748"
 ],
 "This service holds a coverage": [
 "console.js:12654"
@@ -30801,7 +30828,7 @@
 "experience-builder.js:4876"
 ],
 "Through": [
-"utility-studio.js:1111"
+"utility-studio.js:1148"
 ],
 "Thu": [
 "forms/xlsform-eval.js:681"
@@ -30847,12 +30874,12 @@
 "webmap-trace.js:248"
 ],
 "Tiers": [
-"utility-studio.js:1043",
-"utility-studio.js:743",
-"utility-studio.js:928"
+"utility-studio.js:1080",
+"utility-studio.js:780",
+"utility-studio.js:965"
 ],
 "Tiers that use it: {0}. Their conditions and totals that read it are removed too.": [
-"utility-studio.js:1208"
+"utility-studio.js:1245"
 ],
 "Tile layer": [
 "console.js:11749",
@@ -31121,7 +31148,7 @@
 "console.js:38454"
 ],
 "Totals of each subnetwork": [
-"utility-studio.js:1048"
+"utility-studio.js:1085"
 ],
 "Touch them": [
 "experience-builder.js:3031"
@@ -31143,18 +31170,18 @@
 ],
 "Trace network": [
 "console.js:9336",
-"utility-studio.js:509",
-"utility-studio.js:728"
+"utility-studio.js:539",
+"utility-studio.js:765"
 ],
 "TraceNetworkServer": [
-"utility-studio.js:437",
+"utility-studio.js:467",
 "webmap-trace.js:70"
 ],
 "Traces": [
 "webmap-trace.js:187"
 ],
 "Tracing…": [
-"webmap-trace.js:419"
+"webmap-trace.js:422"
 ],
 "Track": [
 "experience.js:7571",
@@ -31365,7 +31392,7 @@
 "experience-core.js:3375"
 ],
 "Turn the network off?": [
-"utility-studio.js:803"
+"utility-studio.js:840"
 ],
 "Turn the protection off first.": [
 "console.js:1240"
@@ -31392,10 +31419,10 @@
 "console.js:20720"
 ],
 "Turning the network off…": [
-"utility-studio.js:804"
+"utility-studio.js:841"
 ],
 "Turning the network on. A large one takes a few minutes…": [
-"utility-studio.js:790"
+"utility-studio.js:827"
 ],
 "Turning versions off…": [
 "versions-studio.js:267"
@@ -31419,7 +31446,7 @@
 "console.js:24821"
 ],
 "Two have the same name. Give each its own.": [
-"utility-studio.js:297"
+"utility-studio.js:324"
 ],
 "Two hundred and fifty-six rows down one page is not a list anybody reads; it is a page anybody scrolls past. Map Viewer's own categories panel is a bounded, scrolling list with a search over it, and for the same reason: past a couple of dozen classes the way to reach one is to name it, not to hunt for it. -->": [
 "console.js:11835"
@@ -31548,8 +31575,7 @@
 ],
 "US survey feet": [
 "dashboard.js:3568",
-"experience-builder.js:2987",
-"utility-studio.js:408"
+"experience-builder.js:2987"
 ],
 "Unapplied changes": [
 "webmap-popup-designer.js:131"
@@ -31788,7 +31814,7 @@
 ],
 "Up to date": [
 "store-ha.js:119",
-"utility-studio.js:774"
+"utility-studio.js:811"
 ],
 "Up to date with your changes.": [
 "form-designer.js:2002"
@@ -31802,7 +31828,7 @@
 "console.js:24821"
 ],
 "Update all in this tier": [
-"utility-studio.js:770"
+"utility-studio.js:807"
 ],
 "Update and add": [
 "console.js:4228"
@@ -31830,16 +31856,16 @@
 "webmap.js:2412"
 ],
 "Updated:": [
-"utility-studio.js:773"
+"utility-studio.js:810"
 ],
 "Updating and adding the features…": [
 "console.js:33485"
 ],
 "Updating the subnetworks…": [
-"utility-studio.js:810"
+"utility-studio.js:847"
 ],
 "Updating the subnetwork…": [
-"utility-studio.js:810"
+"utility-studio.js:847"
 ],
 "Upgrade one machine at a time: put it under Maintenance here, install the new build and restart its server, then press Start on its row.": [
 "console.js:46263"
@@ -31914,7 +31940,7 @@
 "arcade.js:3412"
 ],
 "Upstream": [
-"utility-studio.js:1010",
+"utility-studio.js:1047",
 "webmap-trace.js:22"
 ],
 "Uptime": [
@@ -32124,8 +32150,8 @@
 ],
 "Utility network": [
 "console.js:9336",
-"utility-studio.js:509",
-"utility-studio.js:728"
+"utility-studio.js:539",
+"utility-studio.js:765"
 ],
 "Utility network associations": [
 "popup-elements-author.js:53",
@@ -32140,7 +32166,7 @@
 "console.js:7851"
 ],
 "UtilityNetworkServer": [
-"utility-studio.js:437",
+"utility-studio.js:467",
 "webmap-trace.js:70"
 ],
 "VTPK (ArcGIS vector tile package)": [
@@ -32151,7 +32177,7 @@
 ],
 "Validate": [
 "console.js:40317",
-"utility-studio.js:735"
+"utility-studio.js:772"
 ],
 "Validate before you need it.": [
 "index.html:1281"
@@ -32163,22 +32189,22 @@
 "console.js:40317"
 ],
 "Validated": [
-"utility-studio.js:723"
+"utility-studio.js:760"
 ],
 "Validated, but edits made meanwhile are left.": [
-"utility-studio.js:262"
+"utility-studio.js:289"
 ],
 "Validated. 1 error is left: it is listed here.": [
-"utility-studio.js:261"
+"utility-studio.js:288"
 ],
 "Validated. There are no errors.": [
-"utility-studio.js:262"
+"utility-studio.js:289"
 ],
 "Validated. {0} errors are left: they are listed here.": [
-"utility-studio.js:261"
+"utility-studio.js:288"
 ],
 "Validating the network…": [
-"utility-studio.js:785"
+"utility-studio.js:822"
 ],
 "Validation": [
 "form-designer.js:1279",
@@ -32240,7 +32266,7 @@
 "console.js:27914"
 ],
 "Values a trace can read on its way: whether a switch is open, the voltage, the load. A length is always there.": [
-"utility-studio.js:1027"
+"utility-studio.js:1064"
 ],
 "Values of": [
 "console.js:21185"
@@ -32491,7 +32517,7 @@
 "console.js:31487"
 ],
 "Wait until this is over: {0}": [
-"utility-studio.js:1439"
+"utility-studio.js:1480"
 ],
 "Waiting": [
 "console.js:44333"
@@ -32841,7 +32867,7 @@
 "console.js:10587"
 ],
 "What may connect to what. Where there is no rule of a kind, everything of that kind may connect. Two features that no rule allows are an error when the network is validated.": [
-"utility-studio.js:1092"
+"utility-studio.js:1129"
 ],
 "What members may do with items shared into it": [
 "index.html:2370"
@@ -32931,7 +32957,7 @@
 "experience-builder.js:5919"
 ],
 "What the rule is about": [
-"utility-studio.js:1128"
+"utility-studio.js:1165"
 ],
 "What the scene is for, which layers it draws and where its data comes from.": [
 "console.js:36479"
@@ -33180,7 +33206,7 @@
 "console.js:36481"
 ],
 "Which asset types hold or carry others is set under Fields and asset types, as Association role.": [
-"utility-studio.js:1129"
+"utility-studio.js:1166"
 ],
 "Which column identifies a feature for the life of the layer. This server will not make one up: a row number is not stable, and a side table would drift on the first edit.": [
 "console.js:29769"
@@ -33204,7 +33230,7 @@
 "index.html:3730"
 ],
 "Which layer is which": [
-"utility-studio.js:1357"
+"utility-studio.js:1398"
 ],
 "Which layer, in the column where everything else about appearance is chosen.": [
 "console.js:11835"
@@ -33235,7 +33261,7 @@
 "console.js:36483"
 ],
 "Which terminals are joined inside the device. Without paths, all of them are.": [
-"utility-studio.js:1012"
+"utility-studio.js:1049"
 ],
 "Which way the ground faces. Flat ground has no direction and is left transparent.": [
 "console.js:42612"
@@ -33438,7 +33464,7 @@
 "experience-builder.js:3236"
 ],
 "With none chosen, any device may be.": [
-"utility-studio.js:1065"
+"utility-studio.js:1102"
 ],
 "With shapes": [
 "assistant-studio.js:43"
@@ -33496,7 +33522,7 @@
 "experience-builder.js:2897"
 ],
 "Without the two fields, all features of the layer are of one asset type.": [
-"utility-studio.js:969"
+"utility-studio.js:1006"
 ],
 "Word (.docx)": [
 "experience.js:14122"
@@ -33855,7 +33881,7 @@
 "forms/fill.js:3666"
 ],
 "You can view and trace the network. To validate it, you need edit access to the service.": [
-"utility-studio.js:739"
+"utility-studio.js:776"
 ],
 "You can view the versions. To make or edit one, you need edit access to the service.": [
 "versions-studio.js:389"
@@ -34031,7 +34057,7 @@
 "forms/fill.js:5978"
 ],
 "Your changes to the set-up are lost.": [
-"utility-studio.js:1413"
+"utility-studio.js:1454"
 ],
 "Your changes were sent.": [
 "forms/fill.js:486",
@@ -35101,7 +35127,7 @@
 ],
 "does not include": [
 "form-designer.js:437",
-"utility-studio.js:410"
+"utility-studio.js:440"
 ],
 "does the same, and tells another administrator reading this page that the machine is out for work, not by accident.": [
 "console.js:46169"
@@ -35207,7 +35233,7 @@
 "console.js:11835"
 ],
 "errorcode = 0": [
-"webmap-trace.js:503"
+"webmap-trace.js:506"
 ],
 "event:": [
 "graticula-scene.js:136",
@@ -35632,10 +35658,10 @@
 "console.js:37367"
 ],
 "includes any of": [
-"utility-studio.js:410"
+"utility-studio.js:440"
 ],
 "includes none of": [
-"utility-studio.js:410"
+"utility-studio.js:440"
 ],
 "indexed-repeat() takes a question and pairs of repeat and index": [
 "forms/xlsform-eval.js:454"
@@ -35720,12 +35746,12 @@
 "is at least": [
 "console.js:38638",
 "experience-builder.js:5699",
-"utility-studio.js:409"
+"utility-studio.js:439"
 ],
 "is at most": [
 "console.js:38638",
 "experience-builder.js:5699",
-"utility-studio.js:409"
+"utility-studio.js:439"
 ],
 "is before": [
 "experience-core.js:2581"
@@ -35745,7 +35771,7 @@
 "console.js:27694"
 ],
 "is greater than": [
-"utility-studio.js:409",
+"utility-studio.js:439",
 "webmap-trace.js:28"
 ],
 "is in": [
@@ -35761,7 +35787,7 @@
 "console.js:30085"
 ],
 "is less than": [
-"utility-studio.js:409",
+"utility-studio.js:439",
 "webmap-trace.js:28"
 ],
 "is made for you; there is no geometry, so it is never drawn and has no coordinate system or tiles.": [
@@ -38689,7 +38715,7 @@
 ],
 "{0} features found.": [
 "experience.js:2055",
-"webmap-trace.js:439"
+"webmap-trace.js:442"
 ],
 "{0} features of {1} selected.": [
 "experience.js:13100"
@@ -39084,7 +39110,10 @@
 "assistant-settings.js:128"
 ],
 "{0} is in the network again, with what was set before. Rules: {1}.": [
-"utility-studio.js:1271"
+"utility-studio.js:1311"
+],
+"{0} is in the network again. Rules: {1}. Rules removed, because they named terminals that were removed meanwhile: {2}.": [
+"utility-studio.js:1310"
 ],
 "{0} is in the recycle bin.": [
 "console.js:36841",
@@ -39122,10 +39151,10 @@
 "form-related.js:165"
 ],
 "{0} is no longer a controller. Update the subnetwork next.": [
-"webmap-trace.js:495"
+"webmap-trace.js:498"
 ],
 "{0} is no longer a controller. Validate the network, then update the subnetwork.": [
-"webmap-trace.js:495"
+"webmap-trace.js:498"
 ],
 "{0} is no longer kept warm; it cools after a quiet spell like any other.": [
 "console.js:22859"
@@ -39188,10 +39217,10 @@
 "console.js:33094"
 ],
 "{0} is now a controller of {1}. Update the subnetwork next.": [
-"webmap-trace.js:487"
+"webmap-trace.js:490"
 ],
 "{0} is now a controller of {1}. Validate the network, then update the subnetwork.": [
-"webmap-trace.js:487"
+"webmap-trace.js:490"
 ],
 "{0} is now a {1}": [
 "console.js:32496"
@@ -39224,10 +39253,10 @@
 "console.js:2109"
 ],
 "{0} is out of the network.": [
-"utility-studio.js:1270"
+"utility-studio.js:1307"
 ],
 "{0} is out of the network. Rules removed with it: {1}.": [
-"utility-studio.js:1270"
+"utility-studio.js:1307"
 ],
 "{0} is out of {1}.": [
 "scene.js:990"
@@ -39957,7 +39986,7 @@
 "console.js:8941"
 ],
 "{0} rules were added.": [
-"utility-studio.js:1156"
+"utility-studio.js:1193"
 ],
 "{0} s": [
 "backups-restore.js:55",
@@ -40071,10 +40100,11 @@
 "console.js:37720"
 ],
 "{0} subnetworks must be updated.": [
-"utility-studio.js:734"
+"utility-studio.js:771"
 ],
 "{0} subnetworks were not updated. {1}: {2}": [
-"utility-studio.js:814"
+"utility-studio.js:850",
+"utility-studio.js:851"
 ],
 "{0} suggestions below the field.": [
 "experience.js:12148",
@@ -40697,7 +40727,7 @@
 "console.js:33075"
 ],
 "{0}: {1} You can go on working; it does not stop.": [
-"utility-studio.js:1496"
+"utility-studio.js:1537"
 ],
 "{0}: {1} icon{2}, {3} × {4} px": [
 "console.js:8623"

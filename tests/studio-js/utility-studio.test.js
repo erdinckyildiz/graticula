@@ -236,3 +236,59 @@ test("a layer the server made for a network of the service is known by its name,
   for (const n of ["power_Dirty_Areas", "power_Associations", "Power_Rules", "power_Subnet_Lines", "power_Subnet_Lines_2"]) assert.ok(U.untOwn("power", n), n);
   for (const n of ["Rules", "power_lines", "power_Rules_old", "water_Rules"]) assert.ok(!U.untOwn("power", n), n);
 });
+
+test("a name another attribute has takes nothing from that one, and is corrected without a trace", () => {
+  const d = withTier(), [a, b] = d.attributes.map(x => x.name), before = JSON.stringify(d.tiers);
+  for (const typed of [b, ""]) U.untRename(d, 0, typed);
+  U.untRename(d, 0, b);
+  assert.equal(JSON.stringify(d.tiers), before);
+  assert.notEqual(U.untWrong(d), null);
+  U.untRename(d, 0, a);
+  assert.equal(JSON.stringify(d.tiers), before);
+  assert.equal(U.untWrong(d), null);
+});
+
+test("two attributes that change places take their conditions along", () => {
+  const d = withTier(), [a, b] = d.attributes.map(x => x.name);
+  U.untRename(d, 0, b);
+  U.untRename(d, 1, a);
+  assert.deepEqual(howOf(d).conditionBarriers.slice(0, 2).map(c => [c.name, c.value]), [[b, 1], [a, b]]);
+  assert.equal(howOf(d).propagators[0].networkAttributeName, b);
+  assert.equal(howOf(d).functions[0].networkAttributeName, a);
+  assert.equal(U.untWrong(d), null);
+});
+
+test("taking away an attribute that has another's name leaves the other's conditions", () => {
+  const d = withTier(), b = d.attributes[1].name;
+  U.untRename(d, 0, b);
+  U.untTakeAttribute(d, 0);
+  assert.deepEqual(howOf(d).functions.map(f => f.networkAttributeName), [b]);
+  assert.equal(d.attributes.length, 1);
+});
+
+test("a layer comes back without the rules for terminals that were removed meanwhile", () => {
+  const d = withTier();
+  d.terminalConfigurations = [{ id: 2, name: "Two", terminals: [{ id: 1, name: "A" }, { id: 2, name: "B" }], paths: [] }];
+  const device = d.sources.find(s => s.layerId === 0);
+  for (const g of device.groups) for (const t of g.types) t.terminalConfigurationId = 2;
+  for (const r of d.rules) for (const s of [r.from, r.to, r.via]) if (s?.sourceId === device.sourceId) s.terminal = 2;
+  const rules = d.rules.length;
+  U.untPut(d, 0, "", []);
+  assert.deepEqual(U.untTakeSet(d, 0), { kinds: 0, rules: 0 });
+  const back = U.untPut(d, 0, "device", []);
+  assert.ok(back.groups.every(g => g.types.every(t => !t.terminalConfigurationId)));
+  assert.ok(U.untLost(d, 0) > 0);
+  assert.equal(d.rules.length + U.untLost(d, 0), rules);
+});
+
+test("the structure network that left with its last layer comes back as it was", () => {
+  const d = U.untNew("N", false);
+  U.untPut(d, 0, "structureJunction", []);
+  const domain = d.domainNetworks.find(x => x.structure);
+  Object.assign(domain, { alias: "Poles" });
+  const was = { ...domain };
+  U.untPut(d, 0, "", []);
+  assert.equal(d.domainNetworks.some(x => x.structure), false);
+  U.untPut(d, 0, "structureJunction", []);
+  assert.deepEqual(d.domainNetworks.find(x => x.structure), was);
+});

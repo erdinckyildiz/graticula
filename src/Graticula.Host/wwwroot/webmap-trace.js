@@ -390,7 +390,10 @@ function wmtrUnfinished() {
   if (!open) return false;
   if (!wmtr.more) { wmtr.more = true; wmtrDraw(); }
   wmtrSay(wmtrT(open.say, open.n), true);
-  wmtrFocus(open.focus);
+  const field = wm$("traceBody").querySelector(`[data-focus="${open.focus}"]`);
+  field?.setAttribute("aria-invalid", "true");
+  field?.setAttribute("aria-describedby", "traceStatus");
+  field?.focus();
   return true;
 }
 

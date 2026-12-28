@@ -10,8 +10,7 @@
 .wmtr .tiny { min-height: 24px; }
 .wmtr button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 @media (forced-colors: active) { .wmtr button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
-/* While places are added on a phone, the way to stop is beside Run: the button in the list goes under the foot. */
-@media (min-width: 761px) { #traceStop { display: none; } }
+/* While places are added, the way to stop is beside Run: the button in the list goes out of view behind the places. */
 .wmtr [aria-disabled="true"] { opacity: .6; cursor: progress; }
 .wmtr-places, .wmtr-kinds { list-style: none; margin: 0 0 8px; padding: 0; }
 .wmtr-places > li { padding: 8px 0; border-bottom: 1px solid var(--rule); }

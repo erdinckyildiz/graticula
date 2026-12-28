@@ -37,8 +37,8 @@
     sources: [], attributes: [], terminalConfigurations: [], tiers: [], rules: [] });
 
   const untNext = (all, least) => Math.max(least - 1, ...all) + 1;
-  /** A small number as people write it: 0.00000001, and not 1e-8. */
-  const untPlain = v => (Number.isFinite(Number(v)) && String(v ?? "") !== "" ? Number(v).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }) : String(v ?? ""));
+  /** A small number as a number field takes it: 0.00000001, not 1e-8, and with a dot in every language. i18n.js writes "en-US" in the reader's own style, and leaves "en-GB" alone. */
+  const untPlain = v => (Number.isFinite(Number(v)) && String(v ?? "") !== "" ? Number(v).toLocaleString("en-GB", { useGrouping: false, maximumFractionDigits: 20 }) : String(v ?? ""));
   const untSame = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
 
   /**
@@ -59,6 +59,9 @@
     return [...(untKept.get(def) || [])].filter(([id, k]) => k.last && !def.sources.some(s => s.layerId === id)).map(([layerId, k]) => ({ layerId, rules: k.rules.length }));
   }
 
+  /** How many rules did not come back with a layer, because they named terminals that were gone. */
+  const untLost = (def, layerId) => untKept.get(def)?.get(layerId)?.lost || 0;
+
   /** Puts a layer that left back: its kinds, what the attributes read from it, and the rules whose other sides are there. */
   function untBringBack(def, layerId) {
     const kept = untKept.get(def)?.get(layerId);
@@ -74,6 +77,10 @@
     }
     kept.last = null;
     kept.fields = kept.rules = [];
+    // A set of terminals may have been removed while the layer was away.
+    const sets = new Set(untList(def.terminalConfigurations).map(c => c.id));
+    for (const { of } of untKindsOf(one)) if (of.terminalConfigurationId && !sets.has(of.terminalConfigurationId)) of.terminalConfigurationId = 0;
+    kept.lost = untFitRules(def);
     return one;
   }
 
@@ -124,13 +131,17 @@
   }
 
   /** Keeps the structure network in step with whether any layer is a structure, and every layer in a domain it may be in. */
+  /** The structure network of a description that has none now, for when a structure layer comes back. */
+  const untStructures = new WeakMap();
   function untDomains(def) {
     const needs = def.sources.some(s => untIsStructure(s.usage));
     let structure = def.domainNetworks.find(d => d.structure);
     if (needs && !structure) {
-      structure = { id: untNext(def.domainNetworks.map(d => d.id), 1), name: "Structure", structure: true, sink: false };
+      structure = untStructures.get(def) || { id: 0, name: "Structure", structure: true, sink: false };
+      if (!structure.id || def.domainNetworks.some(d => d.id === structure.id)) structure.id = untNext(def.domainNetworks.map(d => d.id), 1);
       def.domainNetworks.push(structure);
     } else if (!needs && structure && !def.sources.some(s => s.domainNetworkId === structure.id)) {
+      untStructures.set(def, structure);
       def.domainNetworks = def.domainNetworks.filter(d => d !== structure);
     }
     const flows = def.domainNetworks.filter(d => !d.structure);
@@ -229,20 +240,36 @@
 
   /** Gives an attribute a new name everywhere: a tier that named the old one would stop at nothing. */
   function untRename(def, i, name) {
-    const a = def.attributes[i], old = a.name || untOld.get(a);
-    if (String(name || "").trim() && old && old !== name) for (const { x, key } of untNaming(def, old)) x[key] = name;
-    // A name that is being replaced is empty for a while; what named it before is found by that.
-    if (a.name) untOld.set(a, a.name);
+    const a = def.attributes[i];
+    if (!untOld.has(a)) untOld.set(a, a.name || "");
     a.name = name;
+    untFollow(def);
   }
+  /** The name by which the tiers know an attribute, while its own is empty or another's. */
   const untOld = new WeakMap();
+  const untKnown = a => (untOld.has(a) ? untOld.get(a) : a.name);
+  /**
+   * Makes the tiers follow the new names, all at once: two attributes may have changed places. A name that is empty, or that
+   * another attribute has or is still known by, is waited out; what names that other one must not be taken from it.
+   */
+  function untFollow(def) {
+    const all = untList(def.attributes);
+    let going = all.filter(a => untKnown(a) !== a.name && String(a.name || "").trim() && !all.some(o => o !== a && untSame(o.name, a.name)));
+    for (let n = -1; n !== going.length;) {
+      n = going.length;
+      going = going.filter(a => !all.some(o => o !== a && !going.includes(o) && untSame(untKnown(o), a.name)));
+    }
+    const moves = going.map(a => [a, untNaming(def, untKnown(a))]);
+    for (const [a, named] of moves) { for (const { x, key } of named) x[key] = a.name; untOld.set(a, a.name); }
+  }
 
   /** Takes an attribute away with the conditions and totals that name it: how many tiers that touches. `dry` only counts. */
   function untTakeAttribute(def, i, dry) {
-    const name = def.attributes[i].name, named = untNaming(def, name), tiers = new Set(named.map(n => n.tier)).size;
+    const named = untNaming(def, untKnown(def.attributes[i])), tiers = new Set(named.map(n => n.tier)).size;
     if (dry) return tiers;
     for (const { list, x } of named) if (list?.includes(x)) list.splice(list.indexOf(x), 1);
     def.attributes.splice(i, 1);
+    untFollow(def);
     return tiers;
   }
 
@@ -378,7 +405,7 @@
     return [...all.values()].sort((a, b) => a.tier.localeCompare(b.tier) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
 
-  const pure = { untOwn, untRoles, untNew, untPut, untKinds, untKindName, untKindsOf, untSend, untWrong, untElement, untRuleRows, untSources, untGuess, untSubnetworks, untMatches, untFitRules, untTakeSet, untGone, untRename, untTakeAttribute, untPlain, untValueNames, untValidated };
+  const pure = { untOwn, untRoles, untNew, untPut, untKinds, untKindName, untKindsOf, untSend, untWrong, untElement, untRuleRows, untSources, untGuess, untSubnetworks, untMatches, untFitRules, untTakeSet, untGone, untLost, untRename, untTakeAttribute, untPlain, untValueNames, untValidated };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
   root.GraticulaUtility = pure;
 
@@ -405,7 +432,10 @@
     junctionJunction: "Junction-junction: two points are joined without a line",
     containment: "Containment: one holds the other", attachment: "Structural attachment: one carries the other",
   };
-  const UNT_UNITS = { metres: "metres", feet: "feet", usFeet: "US survey feet", degrees: "degrees" };
+  const UNT_DISTANCES = {
+    metres: "Distance at which two ends count as connected (metres)", feet: "Distance at which two ends count as connected (feet)",
+    usFeet: "Distance at which two ends count as connected (US survey feet)", degrees: "Distance at which two ends count as connected (degrees)",
+  };
   const UNT_OPERATORS = { equal: "is", notEqual: "is not", greaterThan: "is greater than", greaterThanEqual: "is at least", lessThan: "is less than", lessThanEqual: "is at most",
     includesTheValues: "includes", doesNotIncludeTheValues: "does not include", includesAny: "includes any of", doesNotIncludeAny: "includes none of" };
   const UNT_FUNCTIONS = { add: "Sum", average: "Average", count: "Count", min: "Minimum", max: "Maximum", subtract: "Difference" };
@@ -592,8 +622,17 @@
     await untMain();
   }
 
-  /** Runs one piece of work: a second press does nothing, the pressed button keeps the focus, and a refusal is said. */
-  async function untDo(button, saying, work) {
+  /** Says something of a service whose dialog is closed. The sentence is translated by itself: behind a name it would be read as another. */
+  function untTell(state, say, ok) {
+    const i18n = root.GraticulaI18n;
+    toast(`${state.title}: ${(typeof i18n?.translate === "function" && i18n.translate(say)) || say}`, ok);
+  }
+
+  /**
+   * Runs one piece of work: a second press does nothing, the pressed button keeps the focus, and a refusal is said. `over`
+   * says that it is done where the dialog was closed meanwhile. `work` is given the service: `unt` may be another by then.
+   */
+  async function untDo(button, saying, work, over = null) {
     if (untWork()) return false;
     const state = unt, key = untKey(state);
     // The dialog may have been closed meanwhile, and opened again on the same service: what happened is said there.
@@ -602,9 +641,13 @@
     button?.setAttribute("aria-disabled", "true");
     untMark();
     if (saying) untSay(saying);
-    try { await work(); return here(); } catch (e) {
+    try {
+      await work(state);
+      if (!here() && over) { const [say, bad] = [over()].flat(); untTell(state, say, !bad); }
+      return here();
+    } catch (e) {
       if (here()) untSay(e.message || String(e), true);
-      else if (saying) toast(`${state.title}: ${e.message || e}`);
+      else if (saying) untTell(state, String(e.message || e), false);
       return false;
     } finally {
       untWorks.delete(key);
@@ -779,18 +822,18 @@
   const untAfter = state => ({ say: untValidated(state.errors.length, state.dirty), focus: state.errors.length ? "untErrorsHead" : "untValidate" });
 
   /** Validates everything: the extent is the whole of any reference system a layer may be in. */
-  const untValidateAll = () => untAsk(`${untFace(unt)}/validateNetworkTopology`, {});
+  const untValidateAll = state => untAsk(`${untFace(state)}/validateNetworkTopology`, {});
 
   async function untValidate(button) {
-    if (await untDo(button, "Validating the network…", untValidateAll)) await untMain(untAfter);
+    if (await untDo(button, "Validating the network…", untValidateAll, () => "The network is validated.")) await untMain(untAfter);
   }
 
   async function untOn(button) {
     let wrong = null;
-    if (!await untDo(button, "Turning the network on. A large one takes a few minutes…", async () => {
-      await untAsk(`${untFace(unt)}/enableTopology`, {});
-      try { await untValidateAll(); } catch (e) { wrong = e.message || String(e); }
-    })) return;
+    if (!await untDo(button, "Turning the network on. A large one takes a few minutes…", async state => {
+      await untAsk(`${untFace(state)}/enableTopology`, {});
+      try { await untValidateAll(state); } catch (e) { wrong = e.message || String(e); }
+    }, () => (wrong ? [`The network is on, but it was not validated: ${wrong}`, true] : "The network is on."))) return;
     await untMain(wrong ? `The network is on, but it was not validated: ${wrong}` : state => {
       const n = state.errors.length;
       return { say: n === 1 ? "The network is on. It has 1 error: it is listed here." : n > 1 ? `The network is on. It has ${num(n)} errors: they are listed here.` : "The network is on, and there are no errors.",
@@ -801,7 +844,7 @@
   async function untOff(button) {
     const state = unt;
     if (!await askServerConfirm({ title: "Turn the network off?", body: "Nobody can trace it until it is turned on again. The subnetworks and associations stay.", action: "Turn off", danger: false }) || unt !== state) return;
-    if (await untDo(button, "Turning the network off…", () => untAsk(`${untFace(unt)}/disableTopology`, {}))) await untMain("The network is off.", "untOn");
+    if (await untDo(button, "Turning the network off…", at => untAsk(`${untFace(at)}/disableTopology`, {}), () => "The network is off.")) await untMain("The network is off.", "untOn");
   }
 
   async function untUpdate(button, one, tier) {
@@ -810,14 +853,14 @@
     if (!await untDo(button, one ? "Updating the subnetwork…" : "Updating the subnetworks…", async () => {
       const got = await untAsk(`${untFace(unt)}/updateSubnetwork`, { domainNetworkName: t.domain, tierName: t.name, ...(one ? { subnetworkName: one.name } : { allSubnetworksInTier: "true", continueOnFailure: "true" }) });
       failed = untList(got.failures);
-    })) return;
+    }, () => (failed.length ? [`${num(failed.length)} subnetworks were not updated. ${failed[0].subnetworkName}: ${failed[0].message}`, true] : one ? "The subnetwork was updated." : "The subnetworks were updated."))) return;
     await untMain(failed.length ? `${num(failed.length)} subnetworks were not updated. ${failed[0].subnetworkName}: ${failed[0].message}` : one ? "The subnetwork was updated." : "The subnetworks were updated.", "untSubsHead", failed.length > 0);
   }
 
   async function untRemove(button) {
     const state = unt;
     if (!await askServerConfirm({ title: "Remove the network?", body: "The set-up, the saved traces and what was validated are lost. The features stay, and so do the layers that the server added. This cannot be undone.", action: "Remove network" }) || unt !== state) return;
-    if (await untDo(button, "Removing the network…", () => untApi(untAdmin(unt), { method: "DELETE" }))) { untReadState(); await untMain("The network was removed."); }
+    if (await untDo(button, "Removing the network…", at => untApi(untAdmin(at), { method: "DELETE" }), () => "The network was removed.")) { untReadState(); await untMain("The network was removed."); }
   }
 
   // ------------------------------------------------------------------------------------------------- the set-up's form
@@ -904,8 +947,8 @@
 
   /** The distance at which two ends are one place, in the unit of the layers' coordinate system. */
   function untTolerance(path, value) {
-    const unit = unt.unit, word = UNT_UNITS[unit?.name], size = Number(value) * (unit?.metres || 0);
-    return untField(word ? `Distance at which two ends count as connected (${word})` : "Distance at which two ends count as connected", path, untPlain(value), { type: "number", extra: `min="0" step="any"`,
+    const unit = unt.unit, word = UNT_DISTANCES[unit?.name], size = Number(value) * (unit?.metres || 0);
+    return untField(word || "Distance at which two ends count as connected", path, untPlain(value), { type: "number", extra: `min="0" step="any"`,
       hint: unit?.name === "degrees" && size > 0 ? `About ${untShort(size)} metres.` : word ? "" : "In the units of the layers' coordinate system." });
   }
   const untShort = v => Number(v.toPrecision(2)).toLocaleString(undefined, { maximumFractionDigits: 6 });
@@ -1268,7 +1311,11 @@
         if (source && (!unt.docs.get(id).kindsRead || !untKindsOf(source).some(k => k.name))) await untReadKinds(source);
         if (unt !== state || unt.draft !== d) return;
         if (!source && there) untSay(change ? `${name} is out of the network. Rules removed with it: ${num(-change)}.` : `${name} is out of the network.`);
-        else if (source && !there && change > 0) untSay(`${name} is in the network again, with what was set before. Rules: ${num(change)}.`);
+        else if (source && !there) {
+          const lost = untLost(d, id);
+          if (lost) untSay(`${name} is in the network again. Rules: ${num(change)}. Rules removed, because they named terminals that were removed meanwhile: ${num(lost)}.`);
+          else if (change > 0) untSay(`${name} is in the network again, with what was set before. Rules: ${num(change)}.`);
+        }
       } catch (e) { untSay(e.message || String(e), true); }
       if (unt === state && unt.draft === d) untSoon();
     } else if (t.dataset.kinds !== undefined) {
@@ -1325,7 +1372,7 @@
       if (!await askServerConfirm({ title: "Save with fewer layers?", body: `Layers that leave the network: ${names}. Rules removed with them: ${num(rules)}. Their features stay.`, action: "Save the set-up" })) return;
       if (unt !== state || unt.draft !== d) return;
     }
-    if (!await untDo(button, before ? "Saving the set-up…" : "Setting up the network…", () => untApi(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ definition: untSend(d, unt.fields) }) }))) return;
+    if (!await untDo(button, before ? "Saving the set-up…" : "Setting up the network…", () => untApi(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ definition: untSend(d, unt.fields) }) }), () => (before ? "The set-up is saved." : "The network is set up."))) return;
     unt.docs.clear();
     untReadState();
     await untMain(before ? "Saved. Turn the network on to use the change." : "The network is set up. Turn it on to use it.", "untOn");
@@ -1401,7 +1448,7 @@
     if (twice !== undefined) { untSay("One layer is chosen twice. Each takes part once.", true); $(`unt-map-${[...f.map].filter(([, v]) => v === twice)[1][0]}`)?.focus(); return; }
     if (!untSources(f.element).some(s => untIsEdge(s.usage) && f.map.has(s.layerId))) { untSay("Choose a layer for at least one kind of line.", true); $("unt-map").focus(); return; }
     if (!await untDo(button, "Importing the network…", () => untApi(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dataElement: f.element, rules: f.rules || undefined, layers: Object.fromEntries(f.map), tolerance: Number(untFileTolerance()) }) }))) return;
+      body: JSON.stringify({ dataElement: f.element, rules: f.rules || undefined, layers: Object.fromEntries(f.map), tolerance: Number(untFileTolerance()) }) }), () => "The network was imported.")) return;
     unt.docs.clear();
     untReadState();
     await untMain("The network was imported. Turn it on to use it.", "untOn");
