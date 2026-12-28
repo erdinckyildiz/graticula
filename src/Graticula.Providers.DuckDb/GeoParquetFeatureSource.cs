@@ -1213,6 +1213,7 @@ public sealed class GeoParquetFeatureSource
             return geometry;
         }
 
+        geometry = await WideFilters.WithinAsync(geometry, from, _layer.Srid, this, cancellationToken).ConfigureAwait(false);
         (IReadOnlyList<Geometry> projected, _) = await _projector
             .ProjectAsync([geometry], from, _layer.Srid, cancellationToken)
             .ConfigureAwait(false);

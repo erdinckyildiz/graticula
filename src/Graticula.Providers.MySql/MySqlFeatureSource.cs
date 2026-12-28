@@ -1262,6 +1262,7 @@ public sealed class MySqlFeatureSource : IFeatureSource, IFeatureSummaries, IFea
             return geometry;
         }
 
+        geometry = await WideFilters.WithinAsync(geometry, from, _layer.Srid, this, cancellationToken).ConfigureAwait(false);
         (IReadOnlyList<Geometry> projected, _) = await _projector.ProjectAsync([geometry], from, _layer.Srid, cancellationToken).ConfigureAwait(false);
         return projected[0];
     }

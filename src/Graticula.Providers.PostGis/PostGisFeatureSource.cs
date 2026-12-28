@@ -613,7 +613,14 @@ public sealed class PostGisFeatureSource
         // one and the faces build their queries without asking.
         bool spatial = !_layer.IsTable;
 
-        if (spatial && query.BoundingBox is not null)
+        if (spatial && query.BoundingBox is { } wide && Graticula.Features.WideFilters.IsWide(wide, FilterSrid(query), _layer.Srid))
+        {
+            // <b>The other way round for a box the layer's projection cannot hold</b>: see WideFilters. It reads every row,
+            // and nearly every row is in such a box.
+            clauses.Add($"st_transform({LayerDefinition.Quote(Geometry)}, {Literal(FilterSrid(query))}) "
+                + $"&& st_makeenvelope(@minx, @miny, @maxx, @maxy, {Literal(FilterSrid(query))})");
+        }
+        else if (spatial && query.BoundingBox is not null)
         {
             // && is the index-backed bounding-box overlap operator. This is the
             // pushdown: the index answers it, and rows that fail never leave the
@@ -692,6 +699,13 @@ public sealed class PostGisFeatureSource
         // The reference stamped on is the caller's, and ToLayerReference brings it
         // the rest of the way when the two differ.
         string filter = FilterReference(query);
+
+        if (spatial.Distance <= 0 && Graticula.Features.WideFilters.IsWide(spatial.Geometry.Envelope, FilterSrid(query), _layer.Srid))
+        {
+            // The features are moved to a filter the layer's projection cannot hold: see WideFilters.
+            column = $"st_transform({column}, {Literal(FilterSrid(query))})";
+            filter = $"st_setsrid(st_geomfromwkb(@filter), {Literal(FilterSrid(query))})";
+        }
 
         if (spatial.Distance > 0)
         {
