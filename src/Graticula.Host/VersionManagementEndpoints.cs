@@ -710,8 +710,33 @@ internal static partial class VersionManagementEndpoints
         }
 
         version = (await call.Store.ListAsync(call.Service.Id, call.Cancellation).ConfigureAwait(false)).First(v => v.Id == id);
+
+        // ADR-370 §5.3: a network is validated in each version, and the new one begins with what the default's was.
+        await Networks(call).BeginAsync(call.Service.Id, id, call.Cancellation).ConfigureAwait(false);
         await AuditAsync(call, "create", new Target(version, id, version.QualifiedName), new { access }).ConfigureAwait(false);
         return new JsonObject { ["versionInfo"] = Info(version), ["success"] = true };
+    }
+
+    private static Graticula.Host.Network.UtilityNetworks Networks(Call call) =>
+        call.Context.RequestServices.GetRequiredService<Graticula.Host.Network.UtilityNetworks>();
+
+    /// <summary>Tells a network that a version took rows of another, which were validated where they came from (ADR-370 §5.3).</summary>
+    private static async Task AdoptAsync(Call call, Guid into, Guid from)
+    {
+        Graticula.Host.Network.UtilityNetworks networks = Networks(call);
+
+        if (await networks.FindAsync(call.Service.Id, call.Cancellation).ConfigureAwait(false) is null)
+        {
+            return;
+        }
+
+        PublishedService service = into == call.Service.Id ? call.Service : call.Service.InVersion(l => BranchVersioning.In(l, into));
+
+        if (await networks.OfAsync(service, call.Cancellation).ConfigureAwait(false) is { } network)
+        {
+            networks.Reread(network);
+            await networks.AdoptAsync(network, from, call.Cancellation).ConfigureAwait(false);
+        }
     }
 
     private static async Task<Target> ByNameAsync(Call call)
@@ -751,6 +776,7 @@ internal static partial class VersionManagementEndpoints
         // The row first: with it gone nobody can open the version, and what is left beside the tables is only space.
         await call.Store.DeleteAsync(target.Id, call.Cancellation).ConfigureAwait(false);
         await call.Data.DeleteAsync(call.Layers, target.Id, CancellationToken.None).ConfigureAwait(false);
+        await Networks(call).Store.DeleteTopologyAsync(call.Service.Id, target.Id, CancellationToken.None).ConfigureAwait(false);
         await AuditAsync(call, "delete", target).ConfigureAwait(false);
         return Done();
     }

@@ -331,6 +331,9 @@ public sealed record UtilityDefinition
     /// <summary>The layer that holds dirty areas and errors.</summary>
     public int? DirtyAreasLayerId { get; init; }
 
+    /// <summary>The layer that shows the rules, which the server writes from <see cref="Rules"/>.</summary>
+    public int? RulesLayerId { get; init; }
+
     /// <summary>A class, or null.</summary>
     /// <param name="sourceId">Its number.</param>
     /// <returns>It.</returns>

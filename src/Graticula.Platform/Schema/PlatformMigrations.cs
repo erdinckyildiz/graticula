@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(159);
+    public static SchemaVersion ComponentSchemaVersion => new(160);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -187,7 +187,125 @@ public static class PlatformMigrations
         GraticulaFormsSignsInV157,
         AViewMayJoinAnotherLayerV158,
         AServiceMayKeepBranchVersionsV159,
+        AServiceMayBeANetworkV160,
     ]);
+
+    /// <summary>
+    /// A hosted feature service may be a utility or a trace network — ADR-370: its description, what each version was when
+    /// it was last validated, what was done to it, and the traces kept by name.
+    /// </summary>
+    /// <remarks>
+    /// <b>The topology is one compressed body a version</b>, not rows: it is read whole, held in memory and written whole, and
+    /// the features themselves stay where they are. The version is not referred to, because the default has no row; it is written
+    /// as the service's own id, as its lock is. All of it goes with the service. <b>Expand</b>: a node older than this serves the
+    /// layers, and has no network of them.
+    /// </remarks>
+    private static Migration AServiceMayBeANetworkV160 => Migration.Expand(
+        new SchemaVersion(160),
+        "A hosted feature service may be a utility or a trace network, for UtilityNetworkServer and TraceNetworkServer (ADR-370).",
+
+        """
+        create table if not exists utility_network (
+            service_id uuid        not null primary key references service (id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition jsonb       not null,
+            changed_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table utility_network enable row level security",
+
+        "alter table utility_network force row level security",
+
+        "drop policy if exists tenant_floor on utility_network",
+
+        """
+        create policy tenant_floor on utility_network
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists utility_topology (
+            service_id uuid        not null references utility_network (service_id) on delete cascade,
+            version_id uuid        not null,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            body       bytea       not null,
+            built_at   timestamptz not null default now(),
+            stamp      uuid        not null,
+            errors     jsonb       null,
+            primary key (service_id, version_id)
+        )
+        """,
+
+        "alter table utility_topology enable row level security",
+
+        "alter table utility_topology force row level security",
+
+        "drop policy if exists tenant_floor on utility_topology",
+
+        """
+        create policy tenant_floor on utility_topology
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists utility_moment (
+            service_id   uuid        not null references utility_network (service_id) on delete cascade,
+            version_id   uuid        not null,
+            moment       text        not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            at           timestamptz not null default now(),
+            milliseconds bigint      not null default 0,
+            primary key (service_id, version_id, moment)
+        )
+        """,
+
+        "alter table utility_moment enable row level security",
+
+        "alter table utility_moment force row level security",
+
+        "drop policy if exists tenant_floor on utility_moment",
+
+        """
+        create policy tenant_floor on utility_moment
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists trace_configuration (
+            id              uuid        not null primary key,
+            service_id      uuid        not null references utility_network (service_id) on delete cascade,
+            tenant_id       uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name            text        not null,
+            description     text        not null default '',
+            trace_type      text        not null,
+            configuration   jsonb       not null,
+            result_types    jsonb       null,
+            starting_points text        not null default 'many',
+            tags            text[]      not null default '{}',
+            creator         text        not null default '',
+            created_at      timestamptz not null default now(),
+            constraint trace_configuration_name_shape check (length(name) between 1 and 128),
+            constraint trace_configuration_starts_known check (starting_points in ('none', 'one', 'many'))
+        )
+        """,
+
+        "create unique index if not exists trace_configuration_name on trace_configuration (service_id, lower(name))",
+
+        "alter table trace_configuration enable row level security",
+
+        "alter table trace_configuration force row level security",
+
+        "drop policy if exists tenant_floor on trace_configuration",
+
+        """
+        create policy tenant_floor on trace_configuration
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// A hosted feature service may keep branch versions: when it began, each version, and who holds which — ADR-369.

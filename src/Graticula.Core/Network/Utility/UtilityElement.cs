@@ -45,6 +45,12 @@ public sealed class UtilityElement
     /// <summary>The attributes' values, in the definition's order; NaN where there is none.</summary>
     public double[] Values { get; init; } = [];
 
+    /// <summary>
+    /// The subnetwork the feature's own field names, or null. <b>Not kept in the topology and not compared</b>: the server
+    /// writes it when it updates a subnetwork, which changes nothing about how the feature is connected.
+    /// </summary>
+    public string? Subnetwork { get; init; }
+
     /// <summary>How many vertices it has.</summary>
     public int Count => Coordinates.Length / 3;
 
@@ -140,7 +146,11 @@ public enum AssociationKind
 /// <param name="ContentVisible">Whether a map shows the content.</param>
 public readonly record struct UtilityAssociation(
     Guid GlobalId, AssociationKind Kind, int FromSource, Guid FromId, int FromTerminal, int ToSource, Guid ToId, int ToTerminal,
-    double PercentAlong, bool ContentVisible);
+    double PercentAlong, bool ContentVisible)
+{
+    /// <summary>Its row in the associations table.</summary>
+    public long ObjectId { get; init; }
+}
 
 /// <summary>What a network looked like when it was last validated: every feature's record and every association — ADR-370 §5.3.</summary>
 public sealed class UtilitySnapshot
@@ -160,7 +170,9 @@ public sealed class UtilitySnapshot
         using MemoryStream made = new();
 
         using (BrotliStream pressed = new(made, CompressionLevel.Fastest, leaveOpen: true))
-        using (BinaryWriter to = new(pressed))
+        // Gathered first: the compressor makes a block of whatever it is handed, and a number at a time is ten times slower.
+        using (BufferedStream gathered = new(pressed, 1 << 16))
+        using (BinaryWriter to = new(gathered))
         {
             to.Write(Format);
             to.Write(Elements.Count);
@@ -195,6 +207,7 @@ public sealed class UtilitySnapshot
                 to.Write7BitEncodedInt(a.ToTerminal);
                 to.Write(a.PercentAlong);
                 to.Write(a.ContentVisible);
+                to.Write(a.ObjectId);
             }
         }
 
@@ -246,7 +259,10 @@ public sealed class UtilitySnapshot
             Guid id = new(from.ReadBytes(16));
             associations[id] = new UtilityAssociation(
                 id, (AssociationKind)from.ReadByte(), from.Read7BitEncodedInt(), new Guid(from.ReadBytes(16)), from.Read7BitEncodedInt(),
-                from.Read7BitEncodedInt(), new Guid(from.ReadBytes(16)), from.Read7BitEncodedInt(), from.ReadDouble(), from.ReadBoolean());
+                from.Read7BitEncodedInt(), new Guid(from.ReadBytes(16)), from.Read7BitEncodedInt(), from.ReadDouble(), from.ReadBoolean())
+            {
+                ObjectId = from.ReadInt64(),
+            };
         }
 
         return new UtilitySnapshot { Elements = elements, Associations = associations };

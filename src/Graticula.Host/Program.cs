@@ -611,6 +611,11 @@ public static class Program
         // ADR-369: the versions of branch-versioned services, and their locks.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IBranchVersionStore>(services =>
             new PostgresBranchVersionStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-370: utility and trace networks of hosted services, and their graphs, kept in memory.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IUtilityNetworkStore>(services =>
+            new PostgresUtilityNetworkStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.UtilityNetworks>();
         builder.Services.AddSingleton<Graticula.Host.Network.NetworkGraphs>();
         builder.Services.AddSingleton(services => ToolSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddHostedService(services =>
@@ -3541,6 +3546,9 @@ public static class Program
             // ADR-369: VersionManagementServer, on a service its owner has versions turned on for.
             VersionManagementEndpoints.Map(app, prefix);
 
+            // ADR-370: the utility or trace network of a hosted service that has one.
+            Graticula.Host.Network.UtilityNetworkEndpoints.Map(app, prefix);
+
             app.MapPost(
                 $"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/applyEdits",
                 ApplyEditsAsync)
@@ -3579,6 +3587,8 @@ public static class Program
             app.MapMethods($"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/validateSQL", ["GET", "POST"], ValidateSqlAsync)
                 .Governed(SharingGovernedExtensions.ByService);
             app.MapMethods($"{prefix}/{{serviceName}}/FeatureServer/queryDomains", ["GET", "POST"], QueryDomainsAsync)
+                .Governed(SharingGovernedExtensions.ByService);
+            app.MapMethods($"{prefix}/{{serviceName}}/FeatureServer/queryDataElements", ["GET", "POST"], QueryDataElementsAsync)
                 .Governed(SharingGovernedExtensions.ByService);
 
             // ADR-312: a layer's contingent values, and every layer's at once — ContingentValueEndpoints.cs.
@@ -3647,6 +3657,7 @@ public static class Program
         ArcGisAppendEndpoints.Map(app);
         OfflineReplicaEndpoints.MapAdmin(app);
         VersionManagementEndpoints.MapAdmin(app);
+        Graticula.Host.Network.UtilityNetworkEndpoints.MapAdmin(app);
 
         // ADR-107: a layer taken away as a GeoPackage, a zipped shapefile or an Excel workbook.
         LayerExportEndpoints.Map(app);
@@ -5069,6 +5080,9 @@ public static class Program
         // ADR-369: a branch-versioned service says so.
         document = BranchVersioning.ApplyToService(context, document, service);
 
+        // ADR-370: a service with a network names it.
+        document = await Graticula.Host.Network.UtilityNetworkFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
         // ADR-312: a service with a layer that serves contingent values says the one format they are answered in, so
         // Field Maps does not ask for protobuf (D-474).
         document = ContingentValueEndpoints.ApplyToService(context, document, paired);
@@ -5325,6 +5339,12 @@ public static class Program
                 group, serviceCapabilities));
         }
 
+        if (await Graticula.Host.Network.UtilityNetworkFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } network)
+        {
+            layers.Add(network);
+        }
+
         object document = new
         {
             layers = layers.OrderBy(Index).ToArray(),
@@ -5544,6 +5564,17 @@ public static class Program
 
         if (owning is null)
         {
+            return;
+        }
+
+        if (layerId == Graticula.Host.Network.UtilityNetworks.NetworkLayerId
+            && await Graticula.Host.Network.UtilityNetworkFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } network)
+        {
+            await (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept)
+                    ? Results.Content(RestDirectory.Document(context.Request.Path, $"{owning.Name} - {network["name"]}", network), "text/html; charset=utf-8")
+                    : Results.Json(network))
+                .ExecuteAsync(context).ConfigureAwait(false);
             return;
         }
 
@@ -6128,6 +6159,18 @@ public static class Program
     /// <summary>
     /// <c>queryDomains</c>: the domains of the named layers — or of every layer — once each by name.
     /// </summary>
+    /// <summary>What a network and its layers are, as ArcGIS Pro and field apps read it before they open one — ADR-370 §5.6.</summary>
+    private static async Task QueryDataElementsAsync(
+        HttpContext context, string serviceName, CatalogFallback catalog, ServiceContexts contexts, HostSettings settings, IProjector projector,
+        CancellationToken cancellation)
+    {
+        if (await ServiceLookup.FeatureServiceAsync(context, catalog, serviceName, cancellation).ConfigureAwait(false) is { } service)
+        {
+            await Graticula.Host.Network.UtilityNetworkFace.DataElementsAsync(
+                context, service, () => ServiceDocumentAsync(context, service, contexts, settings, projector, cancellation), cancellation).ConfigureAwait(false);
+        }
+    }
+
     private static async Task QueryDomainsAsync(
         HttpContext context,
         string serviceName,
@@ -6444,10 +6487,10 @@ public static class Program
                         ? part.GetRawText()
                         : null;
 
-                entries.Add((layerId, Part("adds"), Part("updates"), Part("deletes")));
+                entries.Add((layerId, Part("adds"), Part("updates"), Graticula.Host.Network.UtilityNetworkFace.Deletes(entry)));
             }
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException)
         {
             await Results.Json(
                 new
@@ -6611,6 +6654,15 @@ public static class Program
         Task RefuseRequest(string message) =>
             Results.Json(new { error = new { code = 400, message, details = Array.Empty<string>() } }, statusCode: StatusCodes.Status400BadRequest)
                 .ExecuteAsync(context);
+
+        // ADR-370 §5.6: a network's own layers are the server's to write, and an association's type may come in words.
+        (string? notTheirs, adds, updates) = await Graticula.Host.Network.UtilityNetworkFace.EditsAsync(context, layer, adds, updates).ConfigureAwait(false);
+
+        if (notTheirs is not null)
+        {
+            await RefuseRequest(notTheirs).ConfigureAwait(false);
+            return null;
+        }
 
         // ADR-300 §5.5: read before anything is resolved, so a malformed one refuses the request and nothing else is asked.
         Dictionary<string, long?>? expectedDates = null;
@@ -7603,6 +7655,9 @@ public static class Program
         {
             return;
         }
+
+        // ADR-370 §5.3: a network's dirty areas are what is dirty now, not what was when somebody last looked.
+        await Graticula.Host.Network.UtilityNetworkFace.ShowAsync(context, layer, cancellation).ConfigureAwait(false);
 
         // <b>The override record used to be written here, and only here.</b> ADR-018
         // condition 3 asks that reading under <c>admin:viewAllContent</c> leaves a record. This

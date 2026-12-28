@@ -43,6 +43,12 @@ internal static class BranchVersioning
         "createReplica", "synchronizeReplica", "unRegisterReplica", "extractChanges", "append",
     };
 
+    /// <summary>The faces whose requests may name a version.</summary>
+    private static readonly HashSet<string> Faces = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "FeatureServer", "MapServer", "UtilityNetworkServer", "TraceNetworkServer",
+    };
+
     /// <summary>Whether a version's name is the default version's: none, <c>sde.DEFAULT</c> or <c>DEFAULT</c>, in any case.</summary>
     /// <param name="name">What was sent.</param>
     /// <returns>True when it is.</returns>
@@ -255,6 +261,39 @@ internal static class BranchVersioning
         return service.InVersion(l => In(l, version.Id, saved));
     }
 
+    /// <summary>
+    /// The whole service in the version a request reads, for a request that named one of its layers; null when it is read as it
+    /// was saved, or at a moment.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="service">The service, as the catalogue has it.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <returns>It.</returns>
+    public static async Task<PublishedService?> WholeAsync(HttpContext context, PublishedService service, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(service);
+
+        if (Bound(context) is not { } version)
+        {
+            return await AskedAsync(context, "historicMoment", cancellation).ConfigureAwait(false) is null ? service : null;
+        }
+
+        if (context.Items.TryGetValue(SavedKey, out object? as_) && as_ is true)
+        {
+            return null;
+        }
+
+        LayerConnections connections = context.RequestServices.GetRequiredService<LayerConnections>();
+
+        foreach (PublishedLayer layer in service.LayersAndTables)
+        {
+            await connections.BranchesFor(layer).EnsureAsync(layer.Definition, version.Id, version.Common, cancellation).ConfigureAwait(false);
+        }
+
+        return service.InVersion(l => In(l, version.Id));
+    }
+
     /// <summary>When the session that is editing a version began, or null when nobody is.</summary>
     private static async Task<DateTimeOffset?> SessionBeganAsync(
         HttpContext context, LayerConnections connections, PublishedService service, BranchVersion version, CancellationToken cancellation)
@@ -327,12 +366,11 @@ internal static class BranchVersioning
         return In(other, version.Id, saved);
     }
 
-    /// <summary>What follows FeatureServer or MapServer in the path, or null when it is neither's.</summary>
+    /// <summary>What follows FeatureServer, MapServer or a network's face in the path, or null when it is neither's.</summary>
     private static string[]? Face(HttpContext context)
     {
         string[] parts = (context.Request.Path.Value ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries);
-        int at = Array.FindIndex(parts, p => p.Equals("FeatureServer", StringComparison.OrdinalIgnoreCase)
-            || p.Equals("MapServer", StringComparison.OrdinalIgnoreCase));
+        int at = Array.FindIndex(parts, Faces.Contains);
         return at < 0 ? null : parts[(at + 1)..];
     }
 

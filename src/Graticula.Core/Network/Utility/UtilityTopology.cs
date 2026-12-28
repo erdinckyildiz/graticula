@@ -735,12 +735,7 @@ public sealed class UtilityTopology
         (int, int, int) a = (r.From.SourceId, r.From.Group, r.From.Type), b = (r.To.SourceId, r.To.Group, r.To.Type);
         bool edge = Definition.Source(r.To.SourceId)?.IsEdge == true;
 
-        // Through a named junction each line's own rule with it decides; only a rule without one is about lines meeting alone.
-        if (r is { Kind: NetworkRuleType.EdgeJunctionEdge, Via: not null })
-        {
-            yield break;
-        }
-
+        // Two lines that a rule joins through a junction may meet without one too: ArcGIS finds nothing wrong with them.
         if (r.Kind is NetworkRuleType.Containment or NetworkRuleType.Attachment or NetworkRuleType.EdgeJunctionEdge)
         {
             yield return new RuleKey(r.Kind, a, 0, b, 0);

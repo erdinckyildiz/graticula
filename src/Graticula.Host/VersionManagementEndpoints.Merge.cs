@@ -115,9 +115,15 @@ internal static partial class VersionManagementEndpoints
             call.Cancellation).ConfigureAwait(false);
         await call.Store.TouchAsync(target.Id, held.Session, writes: true, canPost: !aborted && !posted, call.Cancellation).ConfigureAwait(false);
 
+        if (!aborted)
+        {
+            await AdoptAsync(call, target.Id, call.Service.Id).ConfigureAwait(false);
+        }
+
         if (posted)
         {
             await PostedAsync(call, changes, null).ConfigureAwait(false);
+            await AdoptAsync(call, call.Service.Id, target.Id).ConfigureAwait(false);
         }
 
         await AuditAsync(call, posted ? "reconcileAndPost" : "reconcile", target,
@@ -229,6 +235,7 @@ internal static partial class VersionManagementEndpoints
         // Posted: the version is open to others again.
         await call.Store.TouchAsync(target.Id, held.Session, writes: held.Writes, canPost: false, call.Cancellation).ConfigureAwait(false);
         await PostedAsync(call, changes, rows).ConfigureAwait(false);
+        await AdoptAsync(call, call.Service.Id, target.Id).ConfigureAwait(false);
         await AuditAsync(call, partial ? "partialPost" : "post", target).ConfigureAwait(false);
         JsonObject answer = Done(moment);
 

@@ -127,6 +127,13 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["PortalEndpoints.ProReferencePublish.ProJobs"] = "at most MostHeld (256), each dropped after an hour; the oldest goes first when full",
 
         // ADR-010 §3, 2026-09-29: the per-layer counters a service's quota is summed from, and what each quota evicted.
+        ["UtilityNetworkEndpoints.Jobs"] = "at most fifty finished answers and export files of a network's operations, each for an hour (ADR-370); the oldest goes when a fifty-first is kept",
+        ["UtilityNetworkFace.Kinds"] = "a fixed table, the seven words ArcGIS has for a type of association; nothing is added to it",
+        ["UtilityNetworks._known"] = "one per service asked whether it has a network, so the catalogue bounds it; read again after five seconds",
+        ["UtilityNetworks._held"] = "at most MostHeld (8) graphs, the ones used last (ADR-370 §3)",
+        ["UtilityNetworks._present"] = "at most MostHeld (8) readings of the layers, the ones used last",
+        ["UtilityNetworks._gates"] = "one per service whose network was changed since the process started, so the catalogue bounds it",
+        ["UtilityNetworks._shown"] = "one short text per version whose dirty areas were looked at, so the versions bound it; removed when the network is changed or removed",
         ["VersionManagementEndpoints.Jobs"] = "at most fifty finished answers of version operations asked for with async, each for an hour (ADR-369); the oldest goes when a fifty-first is kept",
         ["FileSystemTileCache._layerBytes"] = "one per layer with a tile in the cache, so the catalogue bounds it; removed when the layer is purged",
         ["FileSystemTileCache._purgedAt"] = "one per layer whose last purge could not move its directory aside, so the catalogue bounds it; removed when a later purge of that layer succeeds",

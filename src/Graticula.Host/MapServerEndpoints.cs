@@ -182,6 +182,9 @@ internal static class MapServerEndpoints
         // ADR-369: a branch-versioned service says so, and names its extension.
         document = BranchVersioning.ApplyToService(context, document, service);
 
+        // ADR-370: so does one with a network, and it lists the network's own layer.
+        document = await Graticula.Host.Network.UtilityNetworkFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
         if (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept))
         {
             string path = context.Request.Path;
