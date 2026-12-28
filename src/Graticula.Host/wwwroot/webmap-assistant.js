@@ -450,7 +450,7 @@
 
   /** The map was changed in its item, not in this page: the page offers to read it again. */
   function wmaOfferReload(why) {
-    const lost = wmState.dirty ? " Changes you have not saved in this page will be lost." : "";
+    const lost = wmState.dirty || wmsyPending().length ? " Changes you have not saved in this page will be lost." : "";
     wmaSayMap(`${why} This page still shows the map as it was.${lost}`, { label: "Reload the map", go: () => location.reload() });
   }
 

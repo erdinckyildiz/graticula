@@ -718,7 +718,7 @@
     }
   }
 
-  const api = { isCim, inner, layersOf, rgba, hex, fromHex, colourOf, colourOfLayer, paint, tint, resize, measure, placeAt, distances, moved, phase, look, travelled, moves,
+  const api = { isCim, draws: l => DRAWN.test((l || {}).type || ""), inner, layersOf, rgba, hex, fromHex, colourOf, colourOfLayer, paint, tint, resize, measure, placeAt, distances, moved, phase, look, travelled, moves,
     animationsOf, reorder, PRESETS, SHAPES, kindOf, newLayer, along, travel, swell, stroke, fill, marker, flat, beside, styles, animate, playControl, swatch, drawSwatch };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaCim = api;

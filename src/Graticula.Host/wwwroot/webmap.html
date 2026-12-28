@@ -322,14 +322,19 @@
   /* ADR-373: a symbol's layers, the top one first. */
   .symlayers { margin-top: 10px; }
   .symlayers select[id^="symPreset"] { flex: 1 1 10rem; width: auto; min-width: 0; }
-  .sympreview { width: 64px; height: 26px; flex: none; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .sympreview { width: 64px; height: 26px; flex: none; border: 1px solid var(--rule); border-radius: 3px; background: #dfe4e9; }
   .symlist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
   .symlayer { border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; }
   .symlayer.off .row, .symlayer.off .symname { color: var(--muted); }
   .symhead { display: flex; align-items: center; gap: 6px; }
   .symhead .symname { flex: 1; font-weight: 600; font-size: 13px; }
   .symhead button.tiny { min-width: 28px; min-height: 28px; padding: 0; font-size: 14px; }
-  .symhead > input { width: 18px; height: 18px; margin: 3px; flex: none; }
+  .symhead > input { width: 24px; height: 24px; margin: 0; flex: none; }
+  .symhead > img { width: 28px; height: 18px; flex: none; background: #dfe4e9; border: 1px solid var(--rule); border-radius: 2px; }
+  /* What applies the style stays in sight, however many symbol layers there are. */
+  .styapply { position: sticky; bottom: -18px; z-index: 1; margin: 10px 0 0; padding: 8px 0 14px; background: var(--surface); border-top: 1px solid var(--rule); }
+  .styapply button { min-height: 32px; }
+  .lstyle :is(button, input, select) { scroll-margin-block: 24px 64px; }
   .symlist + .row button.tiny { min-height: 26px; }
   .symlayer .row { align-items: end; gap: 6px 10px; }
   .symlayer .row:empty { display: none; }
@@ -340,7 +345,7 @@
   .symlayer label.check, .symlayers > label.check { margin: 6px 0 0; font-size: 13px; }
   .symlayers > label.check { align-items: flex-start; }
   .symlist + .row { margin-top: 8px; }
-  @media (max-width: 600px) { .symlayers > label.check { align-items: center; } .symhead > input { width: 24px; height: 24px; } }
+  @media (max-width: 600px) { .symlayers > label.check { align-items: center; } .lstyle :is(button, input, select) { scroll-margin-block: 24px 132px; } }
   @media (max-width: 600px) { .lstyle select, .lstyle input:not([type="checkbox"]), .lstyle button { min-height: 44px; } }
   #layerList > li { border: 1px solid var(--rule); border-radius: 4px; padding: 7px 9px; margin-bottom: 7px; }
   #layerList > li.off { background: var(--surface-2); }

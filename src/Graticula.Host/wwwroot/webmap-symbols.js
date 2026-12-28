@@ -9,7 +9,7 @@
 */
 "use strict";
 
-const WMSY_NAMES = { CIMSolidStroke: "Line", CIMSolidFill: "Fill", CIMHatchFill: "Hatching", CIMVectorMarker: "Mark", CIMPictureMarker: "Picture" };
+const WMSY_NAMES = { CIMSolidStroke: "Line", CIMSolidFill: "Fill", CIMHatchFill: "Hatching", CIMVectorMarker: "Marker", CIMPictureMarker: "Picture" };
 
 const WMSY_SHAPES = { circle: "Circle", arrow: "Arrow", square: "Square", diamond: "Diamond", triangle: "Triangle" };
 
@@ -24,10 +24,13 @@ function wmsyDraftOf(renderer) {
     : renderer.type === "classBreaks" ? ((renderer.classBreakInfos || [])[0] || {}).symbol : renderer.symbol;
   if (!GraticulaCim.isCim(symbol)) return {};
   const known = GraticulaCim.colourOf(symbol);
-  const sizes = GraticulaCim.layersOf(symbol).map(l => Number(l.size ?? l.width) || 0);
-  return { symbol: JSON.parse(JSON.stringify(symbol)), preset: "own",
+  // The width or size another symbol would be made from: the line the presets build on, or a point's own mark.
+  const parts = GraticulaCim.layersOf(symbol), point = symbol.symbol && /Point/.test(symbol.symbol.type);
+  const base = parts.find(l => !l.colorLocked && (point ? l.size : l.type === "CIMSolidStroke")) || parts.find(l => (point ? l.size : l.width));
+  const size = base && Number(point ? base.size : base.width);
+  return { symbol: JSON.parse(JSON.stringify(symbol)), custom: JSON.parse(JSON.stringify(symbol)), preset: "own",
     across: !!(renderer.symbolLayerDrawing && renderer.symbolLayerDrawing.useSymbolLayerDrawing),
-    ...(renderer.type === "simple" ? { colour: known ? GraticulaCim.hex(known) : undefined, size: Math.max(0, ...sizes) || undefined } : {}) };
+    ...(renderer.type === "simple" ? { colour: known ? GraticulaCim.hex(known) : undefined, size: size || undefined } : {}) };
 }
 
 /** The panel's draft as it stands: what the map has, with what was changed since. */
@@ -52,6 +55,15 @@ function wmsyShape(part) {
 
 const wmsyOption = (value, label, chosen) => `<option value="${wmEscape(value)}"${value === chosen ? " selected" : ""}>${wmEscape(label)}</option>`;
 
+const wmsyT = (key, ...values) => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(key, ...values)
+  : String(key).replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? "")));
+
+/** A symbol layer alone, small, so that one marker is told from another; grey where the classes give the colour. */
+function wmsySwatch(part, byClass) {
+  const alone = { type: "CIMSymbolReference", symbol: { type: /Marker$/.test(part.type) ? "CIMPointSymbol" : /Stroke$/.test(part.type) ? "CIMLineSymbol" : "CIMPolygonSymbol", symbolLayers: [{ ...JSON.parse(JSON.stringify(part)), enable: true }] } };
+  return GraticulaCim.swatch(byClass && !part.colorLocked ? GraticulaCim.tint(alone, [120, 128, 136]) : alone, 28, 18);
+}
+
 /** One symbol layer: its name and place, then what it looks like. */
 function wmsyLayerMarkup(part, i, count, k, geometry, byClass) {
   const n = i + 1;
@@ -65,10 +77,14 @@ function wmsyLayerMarkup(part, i, count, k, geometry, byClass) {
   const button = (act, sign, says, off) => `<button type="button" class="tiny" data-act="sym${act}" data-at="${i}" data-layer="${k}"
     data-focus="sym${act}:${k}:${i}" aria-label="${says}" title="${says}"${off ? " disabled" : ""}>${sign}</button>`;
 
-  return `<li class="symlayer${part.enable === false ? " off" : ""}">
+  const name = WMSY_NAMES[part.type] || "Another kind of layer", drawn = GraticulaCim.draws(part);
+  const looks = drawn && wmsySwatch(part, byClass);
+
+  return `<li><div class="symlayer${part.enable === false ? " off" : ""}" role="group" aria-label="${wmEscape(wmsyT("Symbol layer {0}: {1}", n, wmsyT(name)))}">
     <div class="symhead">
-      <input type="checkbox" aria-label="Draw symbol layer ${n}" ${at("on", part.enable === false ? "" : " checked")}>
-      <span class="symname">${wmEscape(WMSY_NAMES[part.type] || "Another kind of layer")}</span>
+      ${drawn ? `<input type="checkbox" aria-label="Draw symbol layer ${n}" ${at("on", part.enable === false ? "" : " checked")}>` : ""}
+      <img alt="" data-sym-look="${i}"${looks ? ` src="${looks}"` : " hidden"}>
+      <label class="symname"${drawn ? ` for="sym-${i}-on-${k}"` : ""}><span>${n}.</span> <span>${wmEscape(name)}</span></label>
       ${button("Up", "&uarr;", `Move symbol layer ${n} up`, i === 0)}
       ${button("Down", "&darr;", `Move symbol layer ${n} down`, i === count - 1)}
       ${button("Remove", "&times;", `Remove symbol layer ${n}`, count === 1)}
@@ -94,7 +110,8 @@ function wmsyLayerMarkup(part, i, count, k, geometry, byClass) {
         ? `<label class="symfield"><span>Seconds a round</span><input type="number" min="0.5" max="120" step="0.5" ${at("seconds")} value="${wmsyRound((move.animatedSymbolProperties || {}).duration ?? 3)}"></label>` : ""}
     </div>
     ${colour ? `<label class="check"><input type="checkbox" ${at("lock", part.colorLocked ? " checked" : "")}> Keep this layer's color</label>` : ""}
-  </li>`;
+    ${drawn ? "" : `<p class="lkind">Kept in the map, but not drawn here.</p>`}
+  </div></li>`;
 }
 
 /** The section of the Style panel, empty for a style that has no symbol of its own. */
@@ -114,10 +131,11 @@ function wmsyMarkup(layer, k, draft, geometry) {
       <select id="symPreset-${k}" data-sym="preset" data-layer="${k}" data-focus="symPreset:${k}">
         ${wmsyOption("", "Plain", chosen)}
         ${Object.entries(GraticulaCim.PRESETS[kind]).map(([name, one]) => wmsyOption(name, one.label, chosen)).join("")}
-        ${chosen === "own" ? wmsyOption("own", "As it is in this map", chosen) : ""}
+        ${chosen === "own" || draft.custom ? wmsyOption("own", "Custom", chosen) : ""}
       </select>
       ${shown ? `<img class="sympreview" alt="" src="${shown}">` : ""}
     </div>
+    ${symbol && parts.every(p => p.enable === false || !GraticulaCim.draws(p)) ? `<p class="lkind">No symbol layer is drawn, so this layer shows nothing on the map.</p>` : ""}
     ${symbol ? `<p class="lkind" id="symNote-${k}"><span>Symbol layers, the top one first.</span>${
       byClass ? " <span>Each class colors the layers that do not keep their own.</span>" : ""}</p>
     <ol class="symlist" aria-describedby="symNote-${k}">${parts.map((part, i) => wmsyLayerMarkup(part, i, parts.length, k, geometry, byClass)).join("")}</ol>
@@ -147,13 +165,71 @@ function wmsyPut(renderer, draft) {
   return renderer;
 }
 
-/** Keeps a change of the draft and draws the panel again. */
+/** The layers with a style that was chosen and not applied. */
+const wmsyPending = () => wmLayers().filter(layer => (wmRuntime.get(layer) || {}).stylePending);
+
+/** Keeps a change of the draft and draws the panel again: for a change of which boxes there are. */
 function wmsyKeep(layer, change) {
   const run = wmRuntime.get(layer);
   if (!run) return;
   run.styleDraft = { ...(run.styleDraft || {}), ...change };
+  run.stylePending = true;
   wmDrawLayerList();
+  wmDrawSaved();
 }
+
+/**
+ * Keeps a change of a number or a colour and shows it in the panel that is there. <b>Not by drawing the panel again</b>:
+ * the change is said when the box is left, and what it was left for — the button under the pointer, the next box of the
+ * Tab — was gone before the press or the focus reached it.
+ */
+function wmsyTouch(layer, change) {
+  const run = wmRuntime.get(layer), k = layer.id;
+  if (!run) return;
+  run.styleDraft = { ...(run.styleDraft || {}), ...change };
+  run.stylePending = true;
+  wmDrawSaved();
+  const panel = wm$(`sty-${k}`);
+  if (!panel) return;
+  panel.querySelector("[data-sym-note]").hidden = true;
+  panel.querySelector("[data-sym-pending]").hidden = false;
+  panel.querySelector('[data-act="styleApply"]').classList.add("primary");
+  panel.querySelector('[data-act="styleDiscard"]').hidden = false;
+
+  const draft = wmsyDraft(layer);
+  if (!draft.symbol) return;
+  const preset = wm$(`symPreset-${k}`), preview = panel.querySelector(".sympreview"), look = GraticulaCim.swatch(draft.symbol, 64, 26);
+  if (preset) {
+    if (draft.preset === "own" && !preset.querySelector('option[value="own"]')) preset.insertAdjacentHTML("beforeend", wmsyOption("own", "Custom", ""));
+    for (const one of preset.options) one.defaultSelected = one.value === draft.preset;
+    preset.value = draft.preset;
+  }
+  if (preview && look) preview.src = look;
+  GraticulaCim.layersOf(draft.symbol).forEach((part, i) => {
+    const picture = panel.querySelector(`[data-sym-look="${i}"]`), src = GraticulaCim.draws(part) && wmsySwatch(part, draft.how !== "single");
+    if (picture) { picture.hidden = !src; if (src) picture.src = src; }
+    const colour = panel.querySelector(`[data-sym="colour"][data-at="${i}"]`), known = GraticulaCim.colourOfLayer(part);
+    if (colour && known) colour.value = colour.defaultValue = GraticulaCim.hex(known);
+  });
+}
+
+/** Leaves the draft: the panel shows the style the map has. */
+function wmsyDiscard(layer) {
+  const run = wmRuntime.get(layer);
+  if (!run) return;
+  run.styleDraft = null;
+  run.stylePending = false;
+  run.styleError = null;
+  wmForgetEdits(wm$(`sty-${layer.id}`));
+  wmDrawLayerList();
+  wmDrawSaved();
+  wm$(`styHow-${layer.id}`)?.focus();
+  wmSayIn("layersStatus", "The change was discarded. The panel shows the style the map has.");
+}
+
+/** What each of the panel's own boxes is in the draft. */
+const WMSY_BOXES = { Colour: "colour", Size: "size", Field: "field", Classes: "classes", Method: "method", Ramp: "ramp", Min: "minSize", Max: "maxSize",
+  Radius: "radius", Weight: "field" };
 
 const wmsyTimes = duration => ({ type: "CIMAnimatedSymbolProperties", playAnimation: true, duration, repeatType: "Loop", repeatDelay: 0,
   randomizeStartTime: false, startTimeOffset: 0, easing: "Linear" });
@@ -165,20 +241,35 @@ function wmsyBase(k, draft, kind) {
   return { colour, size };
 }
 
+/** Brings a number inside its box's bounds and writes it there; an empty box gets back what it had. The number. */
+function wmsyHeld(t) {
+  if (t.type !== "number") return 0;
+  const typed = t.value === "" ? NaN : Number(t.value);
+  const kept = Number.isFinite(typed) ? Math.min(Number(t.max), Math.max(Number(t.min), typed)) : Number(t.defaultValue);
+  if (Number.isFinite(typed) && kept !== typed) wmSayIn("layersStatus", `${typed} was changed to ${kept}. This box takes ${t.min} to ${t.max}.`);
+  t.value = t.defaultValue = String(kept);
+  return kept;
+}
+
 /** A change in the section; true when it was this section's. */
 function wmsyOnChange(event) {
   const t = event.target;
-  const k = t.dataset.layer || (/^sty(?:Colour|Size)-(.+)$/.exec(t.id || "") || [])[1];
+  const own = /^sty([A-Z][a-z]+)-(.+)$/.exec(t.id || "") || [];
+  const k = t.dataset.layer || (WMSY_BOXES[own[1]] && own[2]);
   const layer = k && wmLayerById(k);
   const run = layer && wmRuntime.get(layer);
   if (!run) return false;
 
-  // The panel's own colour and size are those of the whole symbol: a layer that keeps its colour keeps it.
-  if (/^sty(Colour|Size)-/.test(t.id || "")) {
+  // The panel's own boxes. Its colour is that of the whole symbol: a layer that keeps its colour keeps it.
+  if (WMSY_BOXES[own[1]]) {
     const draft = wmsyDraft(layer);
-    if (!draft.symbol || draft.how !== "single") return false;
-    if (t.id.startsWith("styColour-")) wmsyKeep(layer, { colour: t.value, symbol: GraticulaCim.tint(draft.symbol, t.value) });
-    else if (Number(t.value) > 0) wmsyKeep(layer, { size: Number(t.value), symbol: GraticulaCim.resize(draft.symbol, Number(t.value)) });
+    wmsyHeld(t);
+    const change = { [WMSY_BOXES[own[1]]]: t.type === "number" ? Number(t.value) : t.value };
+    if (own[1] === "Colour" && draft.symbol && draft.how === "single") {
+      change.symbol = GraticulaCim.tint(draft.symbol, t.value);
+      if (draft.preset === "own") change.custom = change.symbol;
+    }
+    wmsyTouch(layer, change);
     return true;
   }
 
@@ -190,7 +281,7 @@ function wmsyOnChange(event) {
   if (what === "preset") {
     const { colour, size } = wmsyBase(k, draft, kind);
     const make = GraticulaCim.PRESETS[kind][t.value];
-    if (t.value === "own") return true;
+    if (t.value === "own") { if (draft.custom) wmsyKeep(layer, { preset: "own", symbol: JSON.parse(JSON.stringify(draft.custom)) }); return true; }
     wmsyKeep(layer, { colour, size, preset: t.value, symbol: make ? make.make(GraticulaCim.fromHex(colour), size) : null, across: make ? draft.across : false });
     return true;
   }
@@ -199,16 +290,13 @@ function wmsyOnChange(event) {
   const symbol = JSON.parse(JSON.stringify(draft.symbol || {}));
   const part = GraticulaCim.layersOf(symbol)[Number(t.dataset.at)];
   if (!part) return true;
-  const number = Number(t.value);
-  // A number outside the box's bounds is brought inside them, and an empty one leaves the layer as it was.
-  const held = () => Math.min(Number(t.max), Math.max(Number(t.min), number));
-  const isNumber = t.value !== "" && Number.isFinite(number);
+  const number = wmsyHeld(t);
 
   if (what === "on") part.enable = t.checked;
   else if (what === "lock") part.colorLocked = t.checked;
   else if (what === "colour") GraticulaCim.paint(part, GraticulaCim.fromHex(t.value));
-  else if (what === "width" || what === "size" || what === "separation" || what === "rotation") { if (isNumber) part[what] = held(); }
-  else if (what === "step") { if (isNumber) part.markerPlacement.placementTemplate = [held()]; }
+  else if (what === "width" || what === "size" || what === "separation" || what === "rotation") part[what] = number;
+  else if (what === "step") part.markerPlacement.placementTemplate = [number];
   else if (what === "shape") {
     if (GraticulaCim.SHAPES[t.value]) {
       const colour = GraticulaCim.colourOfLayer(part) || [31, 95, 168, 1];
@@ -222,12 +310,13 @@ function wmsyOnChange(event) {
       if (!part.markerPlacement) part.markerPlacement = GraticulaCim.along(40);
     } else if (t.value === "swell") part.animations = GraticulaCim.swell(3, 2);
     else if (t.value === "turn") part.animations = [{ type: "CIMSymbolAnimationRotation", toRotation: 360, clockwise: true, animatedSymbolProperties: wmsyTimes(4) }];
-  } else if (what === "speed") { if (isNumber) part.animations[0].speed = held(); }
+  } else if (what === "speed") part.animations[0].speed = number;
   else if (what === "seconds") {
-    if (isNumber) for (const one of part.animations) one.animatedSymbolProperties = { ...wmsyTimes(3), ...(one.animatedSymbolProperties || {}), duration: held() };
+    for (const one of part.animations) one.animatedSymbolProperties = { ...wmsyTimes(3), ...(one.animatedSymbolProperties || {}), duration: number };
   }
 
-  wmsyKeep(layer, { symbol });
+  const change = { symbol, preset: "own", custom: symbol };
+  if (t.type === "number" || t.type === "color") wmsyTouch(layer, change); else wmsyKeep(layer, change);
   return true;
 }
 
@@ -262,7 +351,7 @@ function wmsyOnClick(button, layer) {
     says = "A symbol layer was added on top.";
   }
 
-  wmsyKeep(layer, { symbol });
+  wmsyKeep(layer, { symbol, preset: "own", custom: symbol });
   wm$("layerTool").querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
   wmSayIn("layersStatus", says);
   return true;

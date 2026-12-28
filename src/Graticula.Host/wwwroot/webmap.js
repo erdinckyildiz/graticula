@@ -170,7 +170,8 @@ function wmMarkDirty() {
 function wmDrawSaved() {
   const saved = wm$("saved");
   // D-604 (UX review of 2026-12-11): an unapplied pop-up draft is a change too — the header does not say *Saved* over it.
-  const pending = typeof wmpdAnyDirty === "function" && wmpdAnyDirty();
+  const style = typeof wmsyPending === "function" && wmsyPending().length > 0;
+  const pending = (typeof wmpdAnyDirty === "function" && wmpdAnyDirty()) || style;
   saved.textContent = !wmState.id
     ? "Not saved"
     : wmState.dirty || pending ? "Unsaved changes" : "Saved";
@@ -190,7 +191,7 @@ function wmDrawSaved() {
   const copy = !!wmState.id && !wmState.meta.manages;
   head.hidden = !!wmMaySave();
   head.textContent = copy ? "Save a copy" : "Save";
-  const idle = !!wmState.id && !wmState.dirty && !copy;
+  const idle = !!wmState.id && !wmState.dirty && !style && !copy;
   head.setAttribute("aria-disabled", String(idle));
   head.title = idle ? "Nothing has changed since it was saved." : copy
     ? "Save your own copy of this map; it starts private."
@@ -204,7 +205,7 @@ function wmDrawSaved() {
 // right to create content — can switch layers off and move the view as much as they like; asking them
 // to confirm losing changes they had no way to keep would be a question with one answer.
 window.addEventListener("beforeunload", event => {
-  if (!wmState.dirty || wmMaySave()) return undefined;
+  if ((!wmState.dirty && !(typeof wmsyPending === "function" && wmsyPending().length)) || wmMaySave()) return undefined;
   event.preventDefault();
   event.returnValue = "";
   return "";
@@ -1442,9 +1443,10 @@ function wmStyleMarkup(layer, run, key, title) {
   const option = (value, label, chosen) => `<option value="${wmEscape(value)}"${value === chosen ? " selected" : ""}>${wmEscape(label)}</option>`;
 
   return `<div class="lstyle" id="sty-${k}">
-    <p class="lsnote">${own
+    <p class="lsnote" data-sym-note${run.stylePending ? " hidden" : ""}>${own
       ? (wmState.dirty ? "Styled in this map — not saved yet. Save the map to keep it." : "Styled in this map.")
       : "Drawn in the layer's own style, as every map draws it."}</p>
+    <p class="lsnote" data-sym-pending${run.stylePending ? "" : " hidden"}>Not applied yet. The map still shows the earlier style.</p>
     <label class="lkind" for="styHow-${k}">Style</label>
     <select id="styHow-${k}" data-style-how="${k}" data-focus="styHow:${k}">
       ${option("default", "The layer's own style", how)}
@@ -1457,9 +1459,9 @@ function wmStyleMarkup(layer, run, key, title) {
     ${how === "single" ? `<div class="row">
       <label class="lkind" for="styColour-${k}">Color</label>
       <input type="color" id="styColour-${k}" value="${wmEscape(draft.colour || "#1f5fa8")}">
-      <label class="lkind" for="stySize-${k}">${/point/i.test(geometry) ? "Size" : "Width"}</label>
+      ${draft.symbol ? "" : `<label class="lkind" for="stySize-${k}">${/point/i.test(geometry) ? "Size (pt)" : "Width (pt)"}</label>
       <input type="number" id="stySize-${k}" min="0.5" max="40" step="0.5" style="width:5em"
-        value="${wmEscape(String(draft.size || (/point/i.test(geometry) ? 8 : 1.5)))}">
+        value="${wmEscape(String(draft.size || (/point/i.test(geometry) ? 8 : 1.5)))}">`}
     </div>` : ""}
     ${how === "unique" ? `<div class="row">
       <label class="lkind" for="styField-${k}">Field</label>
@@ -1503,8 +1505,9 @@ function wmStyleMarkup(layer, run, key, title) {
     </div>
     <p class="lsnote">Hot where points are dense. A heat map shows density, so you can't click it for one point.</p>` : ""}
     ${wmsyMarkup(layer, k, draft, geometry)}
-    <div class="row">
-      <button class="tiny" data-act="styleApply" data-layer="${k}" data-focus="styleApply:${k}">Apply to this map</button>
+    <div class="row styapply">
+      <button class="${run.stylePending ? "primary" : ""}" data-act="styleApply" data-layer="${k}" data-focus="styleApply:${k}">Apply to this map</button>
+      <button data-act="styleDiscard" data-layer="${k}" data-focus="styleDiscard:${k}" data-focus-fallback="styHow:${k}"${run.stylePending ? "" : " hidden"}>Discard</button>
     </div>
     ${own ? wmStyleLegend(layer) : ""}
     ${wmMe.privileges.has("content:publishFeatures") && own && !["size", "heat"].includes(how)
@@ -1832,8 +1835,16 @@ function wmRestyle(layer) {
 async function wmApplyStyle(layer) {
   const run = wmRuntime.get(layer);
   const k = layer.id;
-  const how = (wm$(`styHow-${k}`) || {}).value || "default";
   const geometry = (run.info && run.info.geometryType) || "";
+  // A draft of a layer whose panel is not open is applied from the panel it would have (Save applies every draft).
+  let panel = wm$(`sty-${k}`);
+  if (!panel) {
+    const made = document.createElement("div");
+    made.innerHTML = wmStyleMarkup(layer, run, k, layer.title || "");
+    panel = made.firstElementChild;
+  }
+  const box = id => panel.querySelector(`#${CSS.escape(`${id}-${k}`)}`);
+  const how = (box("styHow") || {}).value || "default";
   run.styleError = null;
 
   if (!layer.layerDefinition || typeof layer.layerDefinition !== "object") layer.layerDefinition = {};
@@ -1843,14 +1854,14 @@ async function wmApplyStyle(layer) {
     if (how === "default") {
       delete layer.layerDefinition.drawingInfo;
     } else if (how === "single") {
-      const colour = wm$(`styColour-${k}`).value;
-      const size = Number(wm$(`stySize-${k}`).value) || 1;
+      const colour = box("styColour").value;
+      const size = Number((box("stySize") || {}).value) || layered.size || 1;
       run.styleDraft = { ...(run.styleDraft || {}), how, colour, size };
       layer.layerDefinition.drawingInfo = { renderer: wmsyPut({ type: "simple", symbol: wmSimpleSymbol(geometry, colour, size) }, layered) };
     } else if (how === "heat") {
       // ADR-121: ArcGIS's heatmap renderer, as Map Viewer writes one.
-      const radius = Math.max(2, Math.min(60, Number(wm$(`styRadius-${k}`).value) || 24));
-      const field = wm$(`styWeight-${k}`).value;
+      const radius = Math.max(2, Math.min(60, Number(box("styRadius").value) || 24));
+      const field = box("styWeight").value;
       run.styleDraft = { ...(run.styleDraft || {}), how, radius, field };
       layer.layerDefinition.drawingInfo = { renderer: {
         type: "heatmap", blurRadius: radius, ...(field ? { field } : {}), maxPixelIntensity: 100, minPixelIntensity: 0,
@@ -1858,10 +1869,10 @@ async function wmApplyStyle(layer) {
       } };
     } else if (how === "size") {
       // ADR-121: one symbol whose size follows a number, the range read from the layer's own statistics.
-      const field = wm$(`styField-${k}`).value;
-      const colour = wm$(`styColour-${k}`).value;
-      const minSize = Math.max(1, Number(wm$(`styMin-${k}`).value) || 6);
-      const maxSize = Math.max(minSize + 1, Number(wm$(`styMax-${k}`).value) || 30);
+      const field = box("styField").value;
+      const colour = box("styColour").value;
+      const minSize = Math.max(1, Number(box("styMin").value) || 6);
+      const maxSize = Math.max(minSize + 1, Number(box("styMax").value) || 30);
       const stats = await wmFetch(`${layer.url}/query?` + wmParams({
         where: "1=1", returnGeometry: false, f: "json",
         outStatistics: JSON.stringify([
@@ -1878,7 +1889,7 @@ async function wmApplyStyle(layer) {
         visualVariables: [{ type: "sizeInfo", field, minDataValue: lo, maxDataValue: hi, minSize, maxSize }],
       } };
     } else {
-      const field = wm$(`styField-${k}`).value;
+      const field = box("styField").value;
       const base = wmSimpleSymbol(geometry, "#888888", /point/i.test(geometry) ? 8 : 1);
       let definition;
 
@@ -1886,9 +1897,9 @@ async function wmApplyStyle(layer) {
         run.styleDraft = { ...(run.styleDraft || {}), how, field };
         definition = { type: "uniqueValueDef", uniqueValueFields: [field], baseSymbol: base };
       } else {
-        const classes = Math.min(9, Math.max(2, Number(wm$(`styClasses-${k}`).value) || 5));
-        const method = wm$(`styMethod-${k}`).value;
-        const rampName = wm$(`styRamp-${k}`).value;
+        const classes = Math.min(9, Math.max(2, Number(box("styClasses").value) || 5));
+        const method = box("styMethod").value;
+        const rampName = box("styRamp").value;
         const ramp = WM_RAMPS[rampName] || WM_RAMPS.reds;
         run.styleDraft = { ...(run.styleDraft || {}), how, field, classes, method, ramp: rampName };
         definition = {
@@ -1909,6 +1920,7 @@ async function wmApplyStyle(layer) {
     return;
   }
 
+  run.stylePending = false;
   wmRestyle(layer);
   wmMarkDirty();
   wmDrawLayerList();
@@ -1945,6 +1957,7 @@ async function wmSaveStyleAsDefault(layer) {
   run.info = await wmFetch(`${wmProbeUrl(layer)}?f=json`).catch(() => run.info);
   run.styleError = null;
   run.styleDraft = { how: "default" };
+  run.stylePending = false;
   wmRestyle(layer);
   wmMarkDirty();
   wmDrawLayerList();
@@ -2069,7 +2082,9 @@ function wmLayerOnChange(event) {
     const run = layer && wmRuntime.get(layer);
     if (run) {
       run.styleDraft = { ...(run.styleDraft || {}), how: t.value };
+      run.stylePending = true;
       wmDrawLayerList();
+      wmDrawSaved();
     }
     return;
   }
@@ -2187,6 +2202,7 @@ function wmLayerOnClick(event) {
       if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("style", layer.id)) break;
       wmSide.layer = layer.id; wmOpenTool("style"); break;
     case "styleApply": wmApplyStyle(layer); break;
+    case "styleDiscard": wmsyDiscard(layer); break;
     case "table":
       if (!wmMayLeaveTable()) break;
       wmTable.layer === layer ? wmCloseTable() : wmOpenTable(layer);
@@ -3994,6 +4010,19 @@ async function wmSave(asNew, invoker = null) {
     wm$("mapTitle").focus();
     wm$("mapTitle").select();
     return;
+  }
+
+  // A style chosen and not applied is part of what the reader is saving: it was thrown away under the word *Saved*.
+  for (const layer of wmsyPending()) {
+    await wmApplyStyle(layer);
+    if ((wmRuntime.get(layer) || {}).styleError) {
+      const why = `Not saved: the style of ${layer.title} could not be applied. Change it or discard it, then save again.`;
+      wmSayIn("mapStatus", why, true);
+      wmSay(why, true);
+      wmSide.layer = layer.id;
+      wmOpenTool("style");
+      return;
+    }
   }
 
   const creating = asNew || !wmState.id;

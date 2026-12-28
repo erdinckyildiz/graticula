@@ -92,4 +92,7 @@ ADR-033 (CIM is what is stored), ADR-099 (picture marks), ADR-366 (graticula.js)
 
 ## 10. Conditions
 
-1. The Style panel's symbol layers pass the interface review (ADR-034).
+1. The Style panel's symbol layers pass the interface review (ADR-034). *(Reviewed 2026-12-28: two critical and six serious
+   findings, all repaired and measured again the same day — a number box no longer redraws the panel under the pointer, the
+   symbol's own width box is gone where each layer has one, a style that was chosen and not applied is applied by Save, and
+   every symbol layer has a number, a picture and a group name. A second look is taken with oriented imagery's review.)*

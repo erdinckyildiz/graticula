@@ -801,6 +801,7 @@ fieldset.ddClause > legend { font-size: 12.5px; padding: 0 4px; color: var(--mut
 /* A map's own buttons on a touch screen, in a dashboard as in an experience (ux round 86). */
 /* ADR-373: stops and starts what moves on a map. */
 .cimplay { bottom: .5em; inset-inline-start: .5em; }
-.cimplay button { min-width: 32px; min-height: 32px; display: grid; place-items: center; }
-@media (pointer: coarse), (max-width: 599px) { .cimplay button { min-width: 44px; min-height: 44px; } }
+.cimplay.ol-control button { width: 32px; height: 32px; display: grid; place-items: center; }
+.cimplay.ol-control button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse), (max-width: 599px) { .cimplay.ol-control button { width: 44px; height: 44px; } }
 @media (pointer: coarse) { .ol-zoom button, .ol-attribution button { min-width: 44px; min-height: 44px; } }
