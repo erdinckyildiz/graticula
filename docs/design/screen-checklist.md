@@ -196,12 +196,13 @@
 
 ### collaborations — Collaborations
 *Pattern:* Catalog
-- **The reader's question:** Which organizations is a collaboration active with?
+- **The reader's question:** Which organizations is a collaboration active with, and is what they share up to date?
 - **Shown first:** Organization name, direction and status.
 - **On request:** Invitation options, scope, and the consequences of ending a collaboration.
 - **Main action:** Open the collaboration.
 - **Rules:**
   - Show the organization and the direction of the collaboration in the row.
+  - Between two servers (ADR-372): a workspace says its group, its access and its last success, and a failed synchronization says why.
   - In the create-invitation, accept and end dialogs, state the target organization and the effect on content.
 
 ### webhooks — Webhooks

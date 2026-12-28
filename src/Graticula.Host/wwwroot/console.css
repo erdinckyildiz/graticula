@@ -378,6 +378,9 @@ header {
   position: sticky; top: 0; z-index: 900;
 }
 
+/* What is focused or scrolled to is not left under that bar. */
+html { scroll-padding-top: 72px; }
+
 header .right { margin-inline-start: auto; display: flex; align-items: center; gap: var(--gap-3); }
 
 /*
@@ -4212,6 +4215,10 @@ label.overridden input { background: var(--surface-2); cursor: not-allowed; }
   .composer .composerbody { flex: none; max-height: 70vh; }
   #pubSummary .composerbody.pubcanvas { height: 320px; max-height: none; }
 }
+/* ADR-373: stops and starts what moves on a map. */
+.cimplay { bottom: .5em; inset-inline-start: .5em; }
+.cimplay button { min-width: 32px; min-height: 32px; display: grid; place-items: center; }
+@media (pointer: coarse), (max-width: 599px) { .cimplay button { min-width: 44px; min-height: 44px; } }
 #pubMap .ol-zoom button { width: 28px; height: 28px; font-size: 18px; line-height: 1; }
 .pubmenu { min-width: 28px; min-height: 28px; }
 .pubopenwhy { align-self: center; color: var(--muted); font-size: var(--t-small); }
@@ -5063,7 +5070,7 @@ h4.spaced { margin-top: 24px; }
           -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
           mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
   .view.withside.on { display: block; }
-  .view.withside > nav.subpages { position: static; flex-direction: row; overflow-x: auto;
+  .view.withside > nav.subpages { position: static; flex-direction: row; flex-wrap: wrap;
                                   margin-bottom: var(--gap-4); border-bottom: 1px solid var(--rule); }
   .view.withside > nav.subpages a { white-space: nowrap; border-inline-start: 0; border-bottom: 2px solid transparent;
                                     border-radius: 0; }
@@ -7303,6 +7310,8 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
     flex-wrap: nowrap; min-height: 36px; margin: calc(-1 * var(--gap-6)) calc(-1 * clamp(var(--gap-5), 3vw, 44px)) var(--gap-5);
     padding: 0 20px; gap: var(--gap-3); border-width: 0 0 1px; border-radius: 0; font-size: 13px;
   }
+  /* As wide as the page's own margin, which is 10 pixels from 760 down. */
+  @media (max-width: 760px) { main#app > .factornotice#factorNotice { margin-inline: -10px; } }
   /* It wraps: kept on one line, German made the whole page 1181 px wide at 1024 (ux review 2026-12-27). */
   #factorNotice > p { flex: 0 1 auto; min-width: 0; padding-block: 6px; }
   #factorNotice > a, #factorNotice > button { flex: none; min-width: 24px; }
@@ -8929,7 +8938,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 /* ADR-369: the Versions switch and dialog (versions-studio.js). One width whatever step it is on. */
 /* The network of a service — ADR-370, utility-studio.js — and its parcels — ADR-371, parcels-studio.js. */
 #untHead, #pclHead { margin-top: 32px; }
-:is(#untDialog, #pclDialog) { width: min(820px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
+:is(#untDialog, #pclDialog, #clbDialog) { width: min(820px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
 /* The set-up of a large network has hundreds of asset types and thousands of rules: it takes the width there is. */
 #untDialog.wide { width: min(1080px, calc(100vw - 32px)); }
 #untTitle, #pclTitle { overflow-wrap: anywhere; }
@@ -8945,28 +8954,28 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .untjump .untcount { margin-inline-start: 4px; }
 .untsteps { margin: 0 0 var(--gap-3); padding-inline-start: 20px; overflow-wrap: anywhere; }
 .untsteps li { margin-bottom: 4px; }
-:is(#untDialog, #pclDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
+:is(#untDialog, #pclDialog, #clbDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
 .untlabel { display: none; }
 #untBody, #pclBody { position: relative; }
-:is(#untDialog, #pclDialog) .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
-:is(#untDialog, #pclDialog) .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
-:is(#untDialog, #pclDialog) .dialogfoot .fill:empty { display: none; }
+:is(#untDialog, #pclDialog, #clbDialog) .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+:is(#untDialog, #pclDialog, #clbDialog) .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #clbDialog) .dialogfoot .fill:empty { display: none; }
 #untActions, #pclActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-2); }
-:is(#untDialog, #pclDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
-:is(#untDialog, #pclDialog) h4 { margin: var(--gap-5) 0 var(--gap-2); }
-:is(#untDialog, #pclDialog) h5 { margin: var(--gap-4) 0 var(--gap-1); font-size: var(--t-body, 1rem); }
-:is(#untDialog, #pclDialog) p { margin: 0 0 var(--gap-2); }
-:is(#untDialog, #pclDialog) .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); min-width: 0; }
-:is(#untDialog, #pclDialog) .stacked > label { overflow-wrap: anywhere; }
-:is(#untDialog, #pclDialog) :is(input[type=text], input[type=number], input[type=search], input[type=file], select) { width: 100%; min-width: 0; font: inherit; }
-:is(#untDialog, #pclDialog) label.check { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
-:is(#untDialog, #pclDialog) label.check > input { flex: none; margin-top: 3px; }
-:is(#untDialog, #pclDialog) .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin: var(--gap-2) 0; }
-:is(#untDialog, #pclDialog) a.btn { margin: 0; }
-:is(#untDialog, #pclDialog) fieldset { border: 1px solid var(--rule); border-radius: var(--round-lg); margin: 0 0 var(--gap-3); padding: var(--gap-2) var(--gap-3); min-width: 0; }
-:is(#untDialog, #pclDialog) summary { cursor: pointer; min-height: 24px; padding: 4px 0; overflow-wrap: anywhere; }
-:is(#untDialog, #pclDialog) details { border: 1px solid var(--rule); border-radius: var(--round-lg); padding: 2px var(--gap-3); margin-bottom: var(--gap-2); }
-:is(#untDialog, #pclDialog) details > div { padding: var(--gap-2) 0; }
+:is(#untDialog, #pclDialog, #clbDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
+:is(#untDialog, #pclDialog, #clbDialog) h4 { margin: var(--gap-5) 0 var(--gap-2); }
+:is(#untDialog, #pclDialog, #clbDialog) h5 { margin: var(--gap-4) 0 var(--gap-1); font-size: var(--t-body, 1rem); }
+:is(#untDialog, #pclDialog, #clbDialog) p { margin: 0 0 var(--gap-2); }
+:is(#untDialog, #pclDialog, #clbDialog) .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); min-width: 0; }
+:is(#untDialog, #pclDialog, #clbDialog) .stacked > label { overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #clbDialog) :is(input[type=text], input[type=number], input[type=search], input[type=file], select) { width: 100%; min-width: 0; font: inherit; }
+:is(#untDialog, #pclDialog, #clbDialog) label.check { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #clbDialog) label.check > input { flex: none; margin-top: 3px; }
+:is(#untDialog, #pclDialog, #clbDialog) .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin: var(--gap-2) 0; }
+:is(#untDialog, #pclDialog, #clbDialog) a.btn { margin: 0; }
+:is(#untDialog, #pclDialog, #clbDialog) fieldset { border: 1px solid var(--rule); border-radius: var(--round-lg); margin: 0 0 var(--gap-3); padding: var(--gap-2) var(--gap-3); min-width: 0; }
+:is(#untDialog, #pclDialog, #clbDialog) summary { cursor: pointer; min-height: 24px; padding: 4px 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #clbDialog) details { border: 1px solid var(--rule); border-radius: var(--round-lg); padding: 2px var(--gap-3); margin-bottom: var(--gap-2); }
+:is(#untDialog, #pclDialog, #clbDialog) details > div { padding: var(--gap-2) 0; }
 .untfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--gap-2) var(--gap-4); margin: 0 0 var(--gap-3); }
 .untfacts dt { color: var(--muted); font-size: var(--t-small); }
 .untfacts dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
@@ -8978,7 +8987,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .unthid { color: var(--muted); font-size: var(--t-small); }
 .untkinds b { overflow-wrap: anywhere; }
 .untkinds [role=group] > div:first-child { margin-bottom: 4px; }
-:is(#untDialog, #pclDialog) .untkinds details { border-width: 0 0 1px; border-radius: 0; padding: 2px 0; margin: 0; }
+:is(#untDialog, #pclDialog, #clbDialog) .untkinds details { border-width: 0 0 1px; border-radius: 0; padding: 2px 0; margin: 0; }
 .untpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--gap-3); align-items: start; }
 .untrows li { display: flex; flex-wrap: wrap; align-items: end; gap: 0 var(--gap-3); padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); }
 .untrows li > .stacked { flex: 1 1 150px; }
@@ -8987,20 +8996,20 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .untform { margin-top: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); padding: var(--gap-3); }
 .untmay { max-height: 260px; overflow-y: auto; }
 .untwarn { border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); padding: var(--gap-3); }
-:is(#untDialog, #pclDialog) table { width: 100%; border-collapse: collapse; margin: 0 0 var(--gap-3); }
-:is(#untDialog, #pclDialog) caption { text-align: start; padding: var(--gap-2) 0; }
-:is(#untDialog, #pclDialog) caption button { margin-inline-start: var(--gap-2); }
-:is(#untDialog, #pclDialog) th, :is(#untDialog, #pclDialog) td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-:is(#untDialog, #pclDialog) thead th { color: var(--muted); font-size: var(--t-small); }
-:is(#untDialog, #pclDialog) tbody th { font-weight: 600; }
+:is(#untDialog, #pclDialog, #clbDialog) table { width: 100%; border-collapse: collapse; margin: 0 0 var(--gap-3); }
+:is(#untDialog, #pclDialog, #clbDialog) caption { text-align: start; padding: var(--gap-2) 0; }
+:is(#untDialog, #pclDialog, #clbDialog) caption button { margin-inline-start: var(--gap-2); }
+:is(#untDialog, #pclDialog, #clbDialog) th, :is(#untDialog, #pclDialog, #clbDialog) td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #clbDialog) thead th { color: var(--muted); font-size: var(--t-small); }
+:is(#untDialog, #pclDialog, #clbDialog) tbody th { font-weight: 600; }
 @media (max-width: 560px) {
   .untlabel { display: inline; color: var(--muted); }
-  :is(#untDialog, #pclDialog) .dialoghead { padding-inline: var(--gap-5); }
+  :is(#untDialog, #pclDialog, #clbDialog) .dialoghead { padding-inline: var(--gap-5); }
   .untlist li { flex-direction: column; gap: 4px; }
   .untlist li > a, .untlist li > button { max-width: none; }
-  :is(#untDialog, #pclDialog) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  :is(#untDialog, #pclDialog) tbody tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); padding: 6px 0; }
-  :is(#untDialog, #pclDialog) tbody :is(th, td) { border: 0; padding-block: 2px; padding-inline: 0 8px; background: none; }
+  :is(#untDialog, #pclDialog, #clbDialog) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(#untDialog, #pclDialog, #clbDialog) tbody tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); padding: 6px 0; }
+  :is(#untDialog, #pclDialog, #clbDialog) tbody :is(th, td) { border: 0; padding-block: 2px; padding-inline: 0 8px; background: none; }
 }
 .pclacts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; max-width: 45%; }
 .pclacts a { min-height: 24px; }
@@ -9008,7 +9017,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #pclLoading > .untwarn, #pclFailed, #pclMercator { margin-bottom: var(--gap-4); }
 #pclBox { margin-bottom: 32px; }
 #pclBody caption + thead th:not(:first-child), #pclBody tbody td { font-variant-numeric: tabular-nums; }
-@media (max-width: 560px) { #pclDialog tbody th { grid-column: 1 / -1; } .pclacts { align-items: flex-start; max-width: none; } }
+@media (max-width: 560px) { :is(#pclDialog, #clbDialog) tbody th { grid-column: 1 / -1; } .pclacts { align-items: flex-start; max-width: none; } }
 
 #bvsHead { margin-top: 32px; }
 .ctkbox #bvsSettingSays:empty { display: none; }
@@ -9776,3 +9785,52 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 /* Its own direction against the page's: end is then the page's start, and no side is named. */
 :root[dir="rtl"] [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc):dir(ltr),
 :root:not([dir="rtl"]) [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc):dir(rtl) { text-align: end; }
+
+/* Distributed collaborations — ADR-372, collab-studio.js. */
+#clbBody { position: relative; }
+#clbDialog:not(.clbwide) { width: min(640px, calc(100vw - 32px)); }
+#clbDialogTitle, #clbTitle, .clbspace h4 { overflow-wrap: anywhere; }
+#clbActions, .clbacts { display: flex; flex-wrap: wrap; gap: var(--gap-2); align-items: center; }
+#clbActions { justify-content: flex-end; }
+/* It keeps its height, so that a line arriving does not push the focused control out of view, and it stays under the header,
+   so that what an action far down the page came to is read where the reader is. */
+#clbPageSays { min-height: calc(1.5em + 14px); position: sticky; top: 58px; z-index: 5; margin-block: 0 var(--gap-2);
+  border: 1px solid transparent; border-radius: var(--round-lg); padding: 6px var(--gap-3); }
+#clbPageSays:not(:empty) { background: var(--surface); border-color: var(--rule); }
+#clbHome .pill { white-space: normal; }
+.clbwhen { white-space: nowrap; }
+.clbwhy { color: var(--muted); }
+html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
+@media (max-width: 760px) { html:has(#view-collaborations.on) { scroll-padding-top: 140px; } }
+#clbDialog tbody th { white-space: normal; }
+#clbDialog .clbruns thead th { white-space: nowrap; }
+#clbHome > .pagehead.sub { margin-top: 0; }
+.clbback { margin: 0 0 var(--gap-3); }
+.clbpart { margin-top: var(--gap-5); }
+.clbhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-2); margin-bottom: var(--gap-2); }
+.clbhead :is(h3, h4) { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.clbspace { margin: 0 0 var(--gap-3); }
+.clbspace > p { margin: 0 0 var(--gap-2); overflow-wrap: anywhere; }
+.clbfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--gap-2) var(--gap-4); margin: 0 0 var(--gap-3); }
+.clbfacts dt { color: var(--muted); font-size: var(--t-small); }
+.clbfacts dd { margin: 0; overflow-wrap: anywhere; }
+.clbnext { margin-bottom: var(--gap-3); }
+.clbnext h3 { margin: 0 0 var(--gap-2); }
+.clbnext p { margin: 0 0 var(--gap-2); }
+.clbnext p:last-child { margin-bottom: 0; }
+.clbkeep { margin: 0; padding-inline-start: 20px; }
+.clbtable :is(td, code) { overflow-wrap: anywhere; }
+#view-collaborations .clbtable td.pcacts { min-width: 170px; }
+.clbfind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin-bottom: var(--gap-2); }
+.clbtwo { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--gap-3); }
+.clbsched { margin-inline-start: 24px; }
+.clbunder { display: block; margin: 0; }
+#clbDialog label.check > span { min-width: 0; }
+#clbDialog :is(input[type=email], input[type=url], input[type=datetime-local]) { width: 100%; min-width: 0; font: inherit; }
+#clbDialog .clbruns summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gap-3); }
+.clbruns summary .rowmeta { margin: 0; }
+@media (max-width: 720px) {
+  #clbPageSays { top: 56px; }
+  #view-collaborations .clbtable td.pcacts { min-width: 0; position: static; box-shadow: none; }
+  #view-collaborations .pagehead.sub .clbacts { width: 100%; }
+}

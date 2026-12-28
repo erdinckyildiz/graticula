@@ -151,6 +151,17 @@ internal sealed class Authentication
     private readonly BasicCredentials? _basic;
 
     /// <summary>
+    /// The key in <c>HttpContext.Items</c> under which a request this server makes of itself carries its member (ADR-372).
+    /// </summary>
+    internal const string ActingKey = "graticula.acting";
+
+    /// <summary>
+    /// The key that says a request is a collaboration's synchronisation writing its own copies, which what the copy offers
+    /// its readers does not limit (ADR-372 §5.6). Server-side state, as <see cref="ActingKey"/> is.
+    /// </summary>
+    internal const string SynchronisingKey = "graticula.synchronising";
+
+    /// <summary>
     /// Resolves the principal and what it may do, defaulting to anonymous.
     /// </summary>
     /// <remarks>
@@ -165,6 +176,13 @@ internal sealed class Authentication
         HttpContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        // Work this server does by itself, as the member who set it up — ADR-372 §5.6. Items are server-side state: no
+        // header, query or body sets this.
+        if (context.Items.TryGetValue(ActingKey, out object? acting) && acting is RequestPrincipal member)
+        {
+            return member;
+        }
 
         // <b>An unreachable store yields anonymous, not an error.</b> ADR-017 §6
         // requires a minimal admin surface to answer during a datastore outage,

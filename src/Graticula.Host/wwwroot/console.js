@@ -55,6 +55,9 @@ const stewarded = layer => !!layer && (layer.hosted || STEWARDED_KINDS.has(layer
 
 // ------------------------------------------------------------------ plumbing
 
+/** The line under an item page's title: each fact is an element of its own, so each is translated as itself. */
+const subtitleOf = facts => facts.filter(Boolean).map(f => `<span>${h(f)}</span>`).join(" · ");
+
 function toast(message, ok = false) {
   const t = $("toast");
   t.textContent = message;
@@ -4481,10 +4484,11 @@ function drawOrgNav(view, screen) {
     side.setAttribute("aria-label", "Settings");
     strip.after(side);
   }
-  // Collaborations (ADR-219) are between organizations, so only where there are several, and only their administrator's.
+  // Collaborations are the administrator's: with organizations on other servers (ADR-372), and where this server holds
+  // several, between them (ADR-219).
   // A member who administers nothing here has General alone.
   side.innerHTML = ORG_SETTINGS.filter(([name]) => (name === "general" || orgAdminReader())
-    && !(name === "collaborations" && !isOrgAdministrator())
+    && !(name === "collaborations" && !mayCollaborate())
     // Webhooks only for whoever the portal's webhooks API answers (ADR-266 §7).
     && !(name === "webhooks" && !mayManageWebhooks())
     // AI assistants only for whoever the assistant's and MCP's settings answer, as their cards on General were.
@@ -4626,7 +4630,10 @@ function openScreen(surface, screen, folder) {
     // ADR-322 §5.8: the routing service the portal names, beside the geometry service (network-studio.js).
     if (typeof netLoadChoice === "function") section("routing service", netLoadChoice);
   }
-  if (screen === "collaborations") loadPartnerships();
+  if (screen === "collaborations") {
+    if (typeof clbLoad === "function" && mayCollaborate()) { section("collaborations", clbLoad, "clbHome"); if (isOrgAdministrator()) loadPartnerships(); }
+    else { $("pcHome").hidden = false; loadPartnerships(); }
+  }
   if (screen === "webhooks") section("webhooks", loadOrgWebhooks);
   if (screen === "backups") section("backups", loadBackups, "bkRows");
   if (screen === "machines") section("machines", loadMachines, "mcRows");
@@ -4698,6 +4705,7 @@ function loadGraticula() {
     });
     graticulaLoading = (async () => {
       if (!(await loadOpenLayers())) throw new Error("The map library (ol.js) could not be loaded from this server.");
+      if (!window.GraticulaCim) await script("cim-symbols.js");
       if (!window.GraticulaEsriSymbols) await script("esri-symbols.js");
       if (!window.GraticulaVectorTiles) await script("vector-tiles.js");
       if (!window.GraticulaPopupCard) await script("popup-card.js");
@@ -5126,7 +5134,11 @@ async function show(name, doc) {
     ? `${location.origin}/rest/services/${place.service}`
     : serviceRoot(layerNamed(name));
 
-  const tiled = await offersTiles(root);
+  // <b>From the features where the symbol is more than a tile style can say</b> (ADR-373): the tiles would draw the line
+  // without its marks, and this preview is where a style is checked.
+  const drawn = doc?.drawingInfo?.renderer;
+  const richer = window.GraticulaEsriSymbols.whole(drawn) !== drawn;
+  const tiled = !richer && await offersTiles(root);
 
   const same = shown.has(name) || shown.has(tileKey(name));
   clearMap();
@@ -5786,7 +5798,8 @@ function drawMyContentList() {
     .filter(i => !needle || [i.name, bareOf(i), i.title, i.kind, i.description, i.owner, i.folder,
       // A document's file name and address: a network service's name is in both (design review 2026-12-08).
       i.doc ? i.doc.fileName : "", i.doc ? i.doc.url : "",
-      i.scope === "mine" ? myFolders.find(f => f.id === i.contentFolder)?.title : "", ...(i.tags || [])]
+      i.scope === "mine" ? myFolders.find(f => f.id === i.contentFolder)?.title : "", ...(i.tags || []),
+      ...(typeof clbFrom === "function" ? clbFrom(itemIdOf(i)) : [])]
       .some(v => (v || "").toLowerCase().includes(needle)))
     .sort(order);
 
@@ -5919,7 +5932,7 @@ function drawMyContentList() {
             i.owner && i.scope !== "mine" ? `<span title="Owner">${h(i.owner)}</span>` : "",
             i.kind === "ImageServer" ? "" : `<span>${num(i.layers)} layer${i.layers === 1 ? "" : "s"}</span>`,
             `<span title="Service folder">${i.folder ? `service folder ${h(i.folder)}` : "service root"}</span>`,
-            folderNote(i).replace(/^ · /, ""),
+            folderNote(i),
             (i.throughGroups || []).length > 0 ? `<span>via ${i.throughGroups.map(h).join(", ")}</span>` : "",
             contentSort === "leastUsed" || contentIdle
               ? `<span><span class="count">${Number((i.usage || {}).requests30 || 0).toLocaleString()}</span> request${
@@ -5947,7 +5960,7 @@ function drawMyContentList() {
                 i.name.split("/").map(encodeURIComponent).join("/")}" title="${h(i.name)}">${h(titleOfItem(i))}</a>
                 <span class="svctype type">${h(itemTypeName(i.kind))}</span></div>
               ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
-              <div class="svcmeta">${facts}</div>
+              <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
             </td>
             <td class="acts">${rowMenu(i, {
               open: stopped ? "" : `/studio/webmap.html?service=${encodeURIComponent(i.name)}`,
@@ -6492,12 +6505,12 @@ async function showWebMapItem(id) {
   if (mapOpen !== map) return;
   $("mapCrumb").innerHTML = contentCrumb(map, map.title);
   $("mapTitle").innerHTML = nameWithBreaks(map.title);
-  $("mapSub").textContent = [
+  $("mapSub").innerHTML = subtitleOf([
     "Web map",
     layers.length || !basemap.length ? plural(layers.length, "layer") : "",
     basemap.length ? plural(basemap.length, "basemap layer") : "",
-    map.owner ? `owner ${map.owner}` : "",
-  ].filter(Boolean).join(" · ");
+    map.owner ? `Owner: ${map.owner}` : "",
+  ]);
 
   // ADR-119: the picture the Map Viewer took when the map was saved, in the head card as a layer's is.
   // ADR-360: until then, its first layer of this server's, said as what it is.
@@ -6561,6 +6574,7 @@ async function showWebMapItem(id) {
       <dt>Sharing</dt><dd>${map.manages
         ? `<button type="button" class="pillbtn" data-map-share-pill title="Set who can open this map">${pill(map.sharing)}</button>`
         : pill(map.sharing)}</dd>
+      ${typeof clbFacts === "function" ? clbFacts(bareId(map.id)) : ""}
       <dt>Layers</dt><dd>${basemap.length
         ? `${num(basemap.length)} in the basemap, ${num(layers.length)} on top`
         : num(layers.length)}</dd>
@@ -7642,7 +7656,7 @@ function mapRow(i) {
   const facts = [
     pill(i.sharing),
     i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
-    folderNote(i).replace(/^ · /, ""),
+    folderNote(i),
     contentSort === "leastUsed" ? "<span>Not counted (map)</span>" : "",
     `<span title="Modified">${day(i.updated)}</span>`,
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
@@ -7659,7 +7673,7 @@ function mapRow(i) {
       <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}">${h(i.name)}</a>
         <span class="svctype type">Web map</span></div>
       ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
-      <div class="svcmeta">${facts}</div>
+      <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
     </td>
     <td class="acts">${rowMenu(i, {
       open,
@@ -9356,7 +9370,8 @@ async function drawServiceDetails(qualified, knownKind) {
     ];
 
     $("svcFacts").innerHTML = rows.map(([label, value]) =>
-      `<dt${label === "Usage" ? ' data-fact="usage"' : ""}>${label}</dt><dd>${value}</dd>`).join("") + address;
+      `<dt${label === "Usage" ? ' data-fact="usage"' : ""}>${label}</dt><dd>${value}</dd>`).join("")
+      + (typeof clbFacts === "function" ? clbFacts(itemIdOf(item)) : "") + address;
     drawImageFacts();
 
     // <b>Sharing, state, owner — the handoff's three, and the strip's whole job.</b> It held a
@@ -10385,13 +10400,13 @@ function drawServiceHead(item) {
   const sub = $("serviceSub");
 
   if (sub) {
-    sub.textContent = [
+    sub.innerHTML = subtitleOf([
       itemTypeName(item.kind) + (item.isView ? " (view)" : ""),
       imagery ? "" : serviceCounted()
         ? layersAndTablesSaid(serviceCounted().layers, serviceCounted().tables)
         : `${num(item.layers || 0)} layer${(item.layers || 0) === 1 ? "" : "s"}`,
-      item.owner ? `owner ${item.owner}` : "",
-    ].filter(Boolean).join(" · ");
+      item.owner ? `Owner: ${item.owner}` : "",
+    ]);
   }
 
   // <b>And then the cover is read, not only shown.</b> A blank white rectangle where a map
@@ -28887,7 +28902,7 @@ function drawStyleOrigins(r) {
   $("styleOriginsSave").disabled = false;
   drawGeneralBar();
   $("styleOriginsSource").textContent = (origins.length
-    ? `${origins.length} allowed${r.changedAt ? `, set on ${day(r.changedAt)}` : ""}. `
+    ? r.changedAt ? `${origins.length} allowed, set on ${day(r.changedAt)}. ` : `${origins.length} allowed. `
     : "None allowed. ")
     + `Up to ${r.most || 50}. Every page of this console allows the same origins, so its maps draw those styles too.`;
 }
@@ -29011,12 +29026,14 @@ async function loadOperations() {
   const datastore = health.datastore;
 
   if ($("datastoreMetrics")) {
-    const readable = datastore && !datastore.error;
+    const readable = datastore && !datastore.error && !datastore.measuring;
     const owners = readable ? datastore.owners || [] : [];
     const shown = owners.slice(0, 5);
 
     $("datastoreMetrics").innerHTML = !datastore
       ? metric("Hosted data", "—", "not measured while the platform store is unreachable")
+      : datastore.measuring
+        ? metric("Hosted data", "—", "being measured; read again in a moment")
       : datastore.error
         ? metric("Hosted data", "unreadable", datastore.error)
         : metric("Hosted data", bytes(datastore.hostedBytes))
@@ -35368,10 +35385,11 @@ async function start() {
     clearHealthOnAvatar();
   }
 
-  await Promise.all([
-    healthIsMine ? section("health", refreshHealth) : Promise.resolve(),
-    may("admin:viewAllContent") ? section("layers", loadLayers) : Promise.resolve(),
-  ]);
+  // <b>Not waited for.</b> The health is a dot in the corner, and no page is held back for it: one slow measurement
+  // behind it left every screen blank for 13 seconds (2026-12-28).
+  if (healthIsMine) section("health", refreshHealth);
+
+  if (may("admin:viewAllContent")) await section("layers", loadLayers);
 
   // <b>The address is read after the listing, not before.</b> A link straight to
   // #/layer/tr_ilce/limits has to open that layer's page on load — that is what
@@ -36094,7 +36112,7 @@ function docRow(i) {
   const facts = [
     pill(i.sharing),
     i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
-    folderNote(i).replace(/^ · /, ""),
+    folderNote(i),
     // ADR-264: a link says where it points; an app or a file says its size.
     d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : d.kind === "locator" || docIsNet(d) ? "" : `<span title="File">${h(fileSize(d.size))}</span>`,
     `<span title="Modified">${day(i.updated)}</span>`,
@@ -36112,7 +36130,7 @@ function docRow(i) {
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">${h(DOC_KINDS[d.kind] || d.type || "Document")}</span></div>
       ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
-      <div class="svcmeta">${facts}</div>
+      <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
     </td>
     <td class="acts"><details class="menu">
       <summary title="More" aria-label="More actions for ${h(i.name)}">⋯</summary>
@@ -36174,8 +36192,7 @@ async function showDocumentItem(id) {
     for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
   }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
-  $("docSub").textContent = [kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
-    .filter(Boolean).join(" · ");
+  $("docSub").innerHTML = subtitleOf([kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `Owner: ${doc.owner}` : ""]);
   // D-321: a picture is its own thumbnail, as Portal shows one; a file of another kind keeps its kind's tile. Read with the
   // session's credential through the preview queue, and only below a size a thumbnail is worth fetching whole.
   // A picture its owner gave it comes first (D-321, as Portal's *Edit thumbnail*); its address carries the item's time, so a
@@ -36422,6 +36439,7 @@ function drawDocSide() {
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
         : pill(doc.sharing)}${(doc.groups || []).length ? ` <span class="hint">${h(doc.groups.join(", "))}</span>` : ""}</dd>
+      ${typeof clbFacts === "function" ? clbFacts(bareId(doc.id)) : ""}
       ${folder ? `<dt>Folder</dt><dd>${h(folder)}</dd>` : ""}
       <dt>Created</dt><dd>${h(day(doc.created))}</dd>
       <dt>Updated</dt><dd>${h(day(doc.modified))}</dd>
@@ -41039,11 +41057,11 @@ document.addEventListener("change", e => {
 // ---------------------------------------------------------------- content folders (ADR-114)
 
 
-/** " · in folder X" for an item of the caller's that is in one. */
+/** "in folder X" for an item of the caller's that is in one, as one fact of its row. */
 function folderNote(i) {
   if (i.scope !== "mine" || !i.contentFolder) return "";
   const f = myFolders.find(one => one.id === i.contentFolder);
-  return f ? ` · in folder ${h(f.title)}` : "";
+  return f ? `<span>in folder ${h(f.title)}</span>` : "";
 }
 
 /**
@@ -43691,6 +43709,9 @@ const isSystemAdministrator = () => !!whoNow?.systemAdministrator;
 const isOrgAdministrator = () => isMultiTenant() && !whoNow?.outsider
   && (whoNow?.roles || []).includes("administrator");
 
+/** Whether the reader may make and change collaborations with other servers (ADR-372): this organization's administrator. */
+const mayCollaborate = () => !whoNow?.outsider && (whoNow?.roles || []).includes("administrator");
+
 /**
  * Whether the reader is a member of another organization here (ADR-204 §5c): they hold no privilege in it and own nothing
  * in it, so nothing that makes, owns or files content is offered to them — every such request is refused.
@@ -44433,8 +44454,7 @@ async function loadPartnerships() {
     lists.removeAttribute("aria-busy");
     lists.innerHTML = `<div class="panel pad settingcard"><p>${isMultiTenant()
       ? "Partnered collaborations are made and changed by this organization's administrator."
-      : "This server holds one organization, so there is no other to partner with. Collaborations appear here once the "
-        + "system administrator adds a second organization."}</p></div>`;
+      : "Collaborations are made and changed by an administrator."}</p></div>`;
     return;
   }
 

@@ -822,6 +822,12 @@ adding members to a group. A group limited to partners takes a partner's member 
 active; ending it removes each organisation's members from the other's groups limited to partners, and makes its
 managers plain members in groups open to any organisation. At most 20 at a time.
 
+Two **servers** collaborate too ([ADR-372](adr/ADR-372-deployments-may-collaborate.md)): Organization › Settings ›
+Collaborations. The guest opens every connection, to the host's https address, so only the host needs to be reachable.
+The two clocks must be within five minutes. A host on a private network address is refused unless the guest sets
+`Graticula:CollaborationAllowPrivate` to `true`; `Graticula:CollaborationCertificateAuthority` names a PEM file of the
+authorities it trusts beside the machine's own, for a host whose certificate a company authority signed.
+
 An item may also be shared with **all organizations on this server**
 ([ADR-220](adr/ADR-220-an-item-may-be-shared-with-every-organisation.md)): every organisation's signed-in members read
 it, at its own organisation's host, and nobody anonymous does. Sharing at that level takes

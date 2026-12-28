@@ -7650,13 +7650,13 @@ internal static partial class AdminEndpoints
         {
             try
             {
-                DatastoreUsageHold.Reading reading = await datastoreUsage
+                DatastoreUsageHold.Reading? reading = await datastoreUsage
                     .ReadAsync(catalog.DatastoreUsageAsync, cancellation)
                     .ConfigureAwait(false);
 
                 const int Listed = 20;
 
-                health["datastore"] = new
+                health["datastore"] = reading is null ? new { measuring = true } : new
                 {
                     databaseBytes = reading.Usage.DatabaseBytes,
                     hostedBytes = reading.Usage.HostedBytes,

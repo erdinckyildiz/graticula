@@ -1094,6 +1094,16 @@ public static class Program
         // D-405: map areas refreshed on the schedule they name, once per site.
         builder.Services.AddHostedService<MapAreaRefreshScheduler>();
 
+        // ADR-372: collaborations between deployments — both sides' work, the guest's client and its schedule.
+        builder.Services.AddSingleton(services => new Collaboration.CollaborationStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Collaboration.CollaborationSignatures>();
+        builder.Services.AddSingleton<Collaboration.CollaborationClient>();
+        builder.Services.AddSingleton<Collaboration.CollaborationWork>();
+        builder.Services.AddSingleton<Collaboration.CollaborationInvitations>();
+        builder.Services.AddSingleton<Collaboration.CollaborationSync>();
+        builder.Services.AddSingleton<Collaboration.CollaborationScheduler>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<Collaboration.CollaborationScheduler>());
+
         builder.Services.AddSingleton<ISetupStore>(services =>
             new PostgresSetupStore(services.GetRequiredService<NpgsqlDataSource>()));
 
@@ -1915,6 +1925,14 @@ public static class Program
         // ADR-204: the request's tenant, from its host name — before the request log below, which records the request
         // under it, and before anything reads the catalogue. A value set by an inner middleware never reaches an outer one.
         app.Use((context, next) => TenantRouting.ResolveAsync(context, () => next(context)));
+
+        // ADR-372 §5.8: a service another organisation reads by the address it was given. Before the request log, which would
+        // otherwise write the address's key, and before authentication, whose answer it is.
+        app.Use((context, next) => Collaboration.CollaborationReferences.InvokeAsync(context, () => next(context)));
+
+        // The organization has to be known before a key is looked up, and routing ran before that: such a request is routed
+        // again, to the service its key names. A request that has its endpoint already passes through.
+        app.UseRouting();
 
         // D-261: a read under /rest/services resolves its service once, however many places ask (CatalogReadScope).
         app.Use(async (context, next) =>
@@ -7303,7 +7321,8 @@ public static class Program
         IReadOnlyList<string> needed,
         IReadOnlyList<string>? ceiling)
     {
-        if (ceiling is null)
+        // A one-way copy offers only reading, and the synchronisation that keeps it writes it all the same (ADR-372 §5.6).
+        if (ceiling is null || context.Items.ContainsKey(Authentication.SynchronisingKey))
         {
             return false;
         }

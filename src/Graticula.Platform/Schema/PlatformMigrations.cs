@@ -189,7 +189,252 @@ public static class PlatformMigrations
         AServiceMayKeepBranchVersionsV159,
         AServiceMayBeANetworkV160,
         AServiceMayBeAParcelFabricV161,
+        DeploymentsCollaborateV162,
     ]);
+
+    /// <summary>
+    /// Deployments collaborate — ADR-372: a collaboration, who takes part, its workspaces and the group each side links, the
+    /// invitations, what was sent and received, each synchronisation, and the keys of services shown without signing in.
+    /// </summary>
+    /// <remarks>
+    /// <b>One set of tables for both sides</b>: a host and a guest hold the same rows about the same collaboration, and
+    /// <c>hosting</c> says which this deployment is. A participant's secret is sealed (ADR-020) and never the shared key's
+    /// parts in the open. <b>Expand</b>: a node older than this has no collaboration to serve.
+    /// </remarks>
+    private static Migration DeploymentsCollaborateV162 => Migration.Expand(
+        new SchemaVersion(162),
+        "Deployments may collaborate, sending and receiving a group's items (ADR-372).",
+
+        """
+        create table if not exists collaboration (
+            id          uuid not null primary key,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name        text not null,
+            description text not null default '',
+            hosting     boolean not null,
+            state       text not null check (state in ('active', 'pending', 'ended')),
+            host_portal text not null,
+            host_url    text not null,
+            host_name   text not null default '',
+            config      jsonb not null default '{}'::jsonb,
+            created_by  text not null,
+            created_at  timestamptz not null default now(),
+            changed_at  timestamptz not null default now()
+        )
+        """,
+
+        "alter table collaboration enable row level security",
+
+        "alter table collaboration force row level security",
+
+        "drop policy if exists tenant_floor on collaboration",
+
+        """
+        create policy tenant_floor on collaboration
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_participant (
+            collaboration_id uuid not null references collaboration (id) on delete cascade,
+            portal     text not null,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            hosting    boolean not null,
+            status     text not null,
+            url        text not null,
+            name       text not null default '',
+            config     jsonb not null default '{}'::jsonb,
+            secret     bytea,
+            key_version integer,
+            seen_at    timestamptz,
+            created_at timestamptz not null default now(),
+            changed_at timestamptz not null default now(),
+            primary key (collaboration_id, portal)
+        )
+        """,
+
+        "alter table collaboration_participant enable row level security",
+
+        "alter table collaboration_participant force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_participant",
+
+        """
+        create policy tenant_floor on collaboration_participant
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_workspace (
+            id         uuid not null primary key,
+            collaboration_id uuid not null references collaboration (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name       text not null,
+            description text not null default '',
+            config     jsonb not null default '{}'::jsonb,
+            asked_at   timestamptz,
+            created_at timestamptz not null default now(),
+            changed_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table collaboration_workspace enable row level security",
+
+        "alter table collaboration_workspace force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_workspace",
+
+        """
+        create policy tenant_floor on collaboration_workspace
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_link (
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            portal     text not null,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            access     text not null check (access in ('send', 'receive', 'sendAndReceive')),
+            group_id   uuid references sharing_group (id) on delete set null,
+            linked     boolean not null default false,
+            config     jsonb not null default '{}'::jsonb,
+            acts_as    text,
+            origin     text,
+            ran_at     timestamptz,
+            primary key (workspace_id, portal)
+        )
+        """,
+
+        "alter table collaboration_link enable row level security",
+
+        "alter table collaboration_link force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_link",
+
+        """
+        create policy tenant_floor on collaboration_link
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create unique index if not exists collaboration_link_group on collaboration_link (group_id) where group_id is not null",
+
+        """
+        create table if not exists collaboration_invitation (
+            id         uuid not null primary key,
+            collaboration_id uuid not null references collaboration (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            guest_url  text not null,
+            guest_portal text,
+            status     text not null,
+            body       jsonb not null,
+            secret     bytea not null,
+            key_version integer not null,
+            created_at timestamptz not null default now(),
+            changed_at timestamptz not null default now(),
+            expires_at timestamptz not null
+        )
+        """,
+
+        "alter table collaboration_invitation enable row level security",
+
+        "alter table collaboration_invitation force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_invitation",
+
+        """
+        create policy tenant_floor on collaboration_invitation
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_item (
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            peer       text not null,
+            local_item uuid not null,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            peer_item  text not null default '',
+            received   boolean not null,
+            form       text not null check (form in ('item', 'copy', 'reference')),
+            two_way    boolean not null default false,
+            title      text not null default '',
+            kind       text not null default '',
+            source_portal text not null default '',
+            source_name text not null default '',
+            state      jsonb not null default '{}'::jsonb,
+            synced_at  timestamptz not null default now(),
+            primary key (workspace_id, peer, local_item)
+        )
+        """,
+
+        "alter table collaboration_item enable row level security",
+
+        "alter table collaboration_item force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_item",
+
+        """
+        create policy tenant_floor on collaboration_item
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists collaboration_item_local on collaboration_item (local_item)",
+
+        """
+        create table if not exists collaboration_sync (
+            id         uuid not null primary key,
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            peer       text not null,
+            kind       text not null,
+            status     text not null,
+            started_at timestamptz not null default now(),
+            ended_at   timestamptz,
+            detail     jsonb not null default '{}'::jsonb
+        )
+        """,
+
+        "alter table collaboration_sync enable row level security",
+
+        "alter table collaboration_sync force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_sync",
+
+        """
+        create policy tenant_floor on collaboration_sync
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists collaboration_sync_recent on collaboration_sync (workspace_id, started_at desc)",
+
+        """
+        create table if not exists collaboration_reference (
+            key_hash   bytea not null primary key,
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            peer       text not null,
+            service    text not null,
+            created_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table collaboration_reference enable row level security",
+
+        "alter table collaboration_reference force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_reference",
+
+        """
+        create policy tenant_floor on collaboration_reference
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// A hosted feature service may be a parcel fabric — ADR-371: which of its layers is what, and what the features of each

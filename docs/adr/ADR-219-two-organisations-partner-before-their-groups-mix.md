@@ -104,7 +104,7 @@ changes and when candidates are listed, never on a request that reads data.
    administrator's. The system administrator does not partner organisations; each organisation does.
 8. **Not built**: collaboration coordinators (§3); the per-member *join external groups* privilege (Alternative C,
    ADR-204 §5e item 17.2); an e-mail with the invitation; a CSV of invitations; ArcGIS Online's *distributed*
-   collaboration with ArcGIS Enterprise. A partnership is between organisations of one deployment.
+   collaboration with ArcGIS Enterprise. A partnership is between organisations of one deployment. *(Two deployments collaborate since 2026-12-28, [ADR-372](ADR-372-deployments-may-collaborate.md).)*
 
 ## Conditions
 

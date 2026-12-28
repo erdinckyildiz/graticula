@@ -27,6 +27,9 @@ LANGUAGES = ["tr", "de", "es", "hi", "ar"]
 # forms/api.js runs on another site's page, which loads no locale: its few words are for that site's developer.
 SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js", "api.js"}
 SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
+# Names of the CIM's own, which a symbol's document carries and no reader sees (ADR-373).
+CIM_NAMES = {"JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "SegmentMidpoint", "WithFullGap", "WithHalfGap",
+             "FaceNearPlane", "Scale+Transparency", "cimplay ol-unselectable ol-control"}
 ATTRIBUTES = ("title", "placeholder", "aria-label", "alt", "aria-roledescription", "label")
 
 
@@ -48,14 +51,14 @@ def is_word(text, markup=False):
     so the guards against JavaScript the reader mistook for words are not applied to it — they refused a page's
     "(UTC);" and its "). Only a member…" after a <span>, and left both in English (2026-12-13)."""
     t = squash(text)
-    if len(t) < 2 or len(t) > 1500:
+    if len(t) < 2 or len(t) > 1500 or t in CIM_NAMES:
         return False
     # Judged without its values: "On, offering {0} tools.{1}" ends in a brace only because a value ends it, and was
     # refused as code until 2026-12-13.
     # A number beside a word in lower case — "{0} places" — is a count a reader sees, and was left in English.
     # So is the count as a sentence ("{0} categories.", "{0} saved."), 2026-12-27. A word between two values stays out
     # ("{0} by {1}"): as a pattern it would match titles people wrote, and translate the middle of them.
-    counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\}|\.)?", t) is not None
+    counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\})?\.?", t) is not None
     # A state and its qualifier — "Started, failing" — is words, though a list of identifiers is written the same way;
     # the capital that begins it is what a list of keys or classes does not have (D-652).
     qualified = re.fullmatch(r"[A-Z][a-z]+(, [a-z]+( [a-z]+)*)+", t) is not None

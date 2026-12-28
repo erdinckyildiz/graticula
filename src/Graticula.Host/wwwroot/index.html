@@ -1638,9 +1638,16 @@
     The lists are drawn by `loadPartnerships` into #pcLists: invitations to us first, because they wait on us.
   -->
   <section class="view" id="view-collaborations">
-    <div class="pagehead">
+    <div class="pagehead"><div><h1>Collaborations</h1></div></div>
+
+    <!-- Distributed collaborations (ADR-372), with organizations on other servers: drawn by collab-studio.js. -->
+    <p class="hint" id="clbPageSays" role="status" aria-live="polite"></p>
+    <div id="clbHome"></div>
+
+    <div id="pcHome" hidden>
+    <div class="pagehead sub">
       <div>
-        <h1>Partnered collaborations</h1>
+        <h2>Partnered collaborations</h2>
         <p id="pcLede">Partner with another organization on this server so that your groups and theirs can take each
           other's members. Each organization keeps its own members and content, and each decides whether the other may
           search for its members.</p>
@@ -1656,6 +1663,7 @@
     <div id="pcLists" aria-busy="true"><p class="hint">Reading this organization's collaborations&hellip;</p></div>
 
     <p class="hint settingcard" id="pcNote" hidden></p>
+    </div>
 
     <!-- Start a collaboration: ArcGIS Online's dialog name. One organization at a time; no CSV (ADR-219 §5.8). -->
     <dialog id="pcDialog" class="formdialog" aria-labelledby="pcDialogTitle">
@@ -3975,6 +3983,16 @@
   <footer class="dialogfoot" role="none" id="pclFoot"></footer>
 </dialog>
 
+<!-- ADR-372: every form of a distributed collaboration, drawn by collab-studio.js. -->
+<dialog id="clbDialog" aria-labelledby="clbDialogTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="clbDialogTitle" tabindex="-1">Collaboration</h3>
+    <button class="tiny ghost" id="clbDialogClose" type="button" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="clbBody"></div>
+  <footer class="dialogfoot" role="none"><p class="hint fill" id="clbSays" role="status" aria-live="polite"></p><span id="clbActions"></span></footer>
+</dialog>
+
 <!-- ADR-370: the network of a hosted service, drawn by utility-studio.js. -->
 <dialog id="untDialog" aria-labelledby="untTitle">
   <header class="dialoghead" role="none">
@@ -4529,6 +4547,7 @@
 <script src="trace-core.js" defer></script>
 <script src="utility-studio.js" defer></script>
 <script src="parcels-studio.js" defer></script>
+<script src="collab-studio.js" defer></script>
 <script src="mcp-settings.js" defer></script>
 <script src="mcp-catalog-studio.js" defer></script>
 <script src="assistant-studio.js" defer></script>
