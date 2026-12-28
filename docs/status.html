@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>3a64ca43</code> · 2026-12-28 15:45</p>
+<p class="stamp">Generated from commit <code>a2d25060</code> · 2026-12-28 21:43</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">344</div><div class="kpi-l">ADRs</div><div class="kpi-n">102 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">886/958</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">60 live · 12 deferred with their decision</div></div>
+<div class="kpi "><div class="kpi-v">345</div><div class="kpi-l">ADRs</div><div class="kpi-n">102 accepted outright</div></div>
+<div class="kpi good"><div class="kpi-v">886/959</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">61 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">101 items</span></div><p><b>60 ADR conditions</b> outstanding across 42 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">102 items</span></div><p><b>61 ADR conditions</b> outstanding across 43 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -173,6 +173,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-370 · A hosted service may be a utility </div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-371 · A hosted service may be a parcel f</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-372 · Two deployments may share a group&#x27;</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-373 · A map&#x27;s symbols may have several l</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>Review gates (§66)</h2>
@@ -535,6 +536,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">370</td><td>A hosted service may be a utility network or a trace network</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on what a trace answers (compared answer by answer, §4) · MEDIUM on the choices of…</td><td class="num">1/2</td></tr>
 <tr><td class="id">371</td><td>A hosted service may be a parcel fabric</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the format, the limits and the rules (read from a fabric that ArcGIS Pro made,…</td><td class="num">1/2</td></tr>
 <tr><td class="id">372</td><td>Two deployments may share a group&#x27;s items and keep them the same</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the operations and their answers (Esri documents them) and on the synchronisation…</td><td class="num">1/2</td></tr>
+<tr><td class="id">373</td><td>A map&#x27;s symbols may have several layers, in an order, and may move</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">0/1</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -766,6 +768,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>a2d25060</code><time>2026-12-28</time><span>Two deployments collaborate: groups linked across servers keep their items the same (ADR-372)</span></li>
 <li><code>3a64ca43</code><time>2026-12-28</time><span>Studio sets up a parcel fabric, fills it from polygons and shows its errors; overlapping parcels are found (ADR-371)</span></li>
 <li><code>2761ad0e</code><time>2026-12-28</time><span>A hosted service serves a parcel fabric: ParcelFabricServer, its set-up, its load, and its face to ArcGIS Pro (ADR-371)</span></li>
 <li><code>a8eaba7d</code><time>2026-12-28</time><span>The parcel fabric&#x27;s engine: building, dividing, merging, history, least squares and topology (ADR-371, first part)</span></li>
@@ -779,7 +782,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>f57a67d2</code><time>2026-12-28</time><span>The utility network&#x27;s graph and trace engine, compared trace by trace with ArcGIS&#x27;s own answers</span></li>
 <li><code>df8ce189</code><time>2026-12-28</time><span>ArcGIS Pro works in a hosted service&#x27;s versions: its own address, a moment beside a version, a merge without startEditing (ADR-369)</span></li>
 <li><code>e078cdff</code><time>2026-12-27</time><span>Studio has a Versions dialog, and a version keeps its own attachments (ADR-369)</span></li>
-<li><code>ea3a547d</code><time>2026-12-27</time><span>A hosted service keeps branch versions: VersionManagementServer, gdbVersion, reconcile, post and conflicts (ADR-369)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

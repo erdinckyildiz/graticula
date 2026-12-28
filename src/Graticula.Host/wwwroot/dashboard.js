@@ -1072,8 +1072,10 @@
       await redrawTargets(id);
     }
     const names = sources.map(id => { const w = D.sourceOf(state.model, id); return w ? (D.stripTags(w.caption) || w.name || D.typeName(w.type)) : id; });
-    say(`${names.length === 1 ? `The selection in ${names[0]} was` : `The selections in ${names.join(", ")} were`} cleared${
-      sources.some(id => defaults[id]) ? " back to their defaults" : ""}.`);
+    const held = sources.some(id => defaults[id]), listed = names.join(", ");
+    say(names.length === 1
+      ? held ? `The selection in ${listed} is back to its default.` : `The selection in ${listed} was cleared.`
+      : held ? `The selections in ${listed} are back to their defaults.` : `The selections in ${listed} were cleared.`);
     const again = frame && frame.querySelector(".dbFilterNote:not([hidden]) button");
     if (again) again.focus({ preventScroll: true });
   }
@@ -2002,7 +2004,7 @@
    * class's label, which names it where the symbol's colour alone would (ux round 92, finding 10); null for none.
    */
   function rowSymbol(info, row) {
-    const r = info && info.drawingInfo && info.drawingInfo.renderer;
+    const r = SYM.whole(info && info.drawingInfo && info.drawingInfo.renderer);
     if (!r) return null;
     const other = r.defaultSymbol ? { symbol: r.defaultSymbol, label: String(r.defaultLabel || "") } : null;
     // A simple renderer has no classes: its label is the layer's name, which names no category (ux round 93).
@@ -2708,6 +2710,7 @@
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
         for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
       }
+      if (window.GraticulaCim) window.GraticulaCim.playControl(ol, map);
       const layers = new Map();
       const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
       const ops = operationalLayers(webmap).filter(l => l.url && l.visibility !== false);

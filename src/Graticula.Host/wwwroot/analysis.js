@@ -64,7 +64,7 @@
   const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
   const unitLabel = u => u === "NauticalMiles" ? "Nautical miles"
     : u.replace(/^Square(\w)/, "Square $1").toLowerCase().replace(/^./, c => c.toUpperCase());
-  const kindOf = geometryType => /Point/.test(geometryType || "") ? "points"
+  const kindOf = geometryType => /point/i.test(geometryType || "") ? "points"
     : /Polyline/.test(geometryType || "") ? "lines" : "polygons";
   const checkedTool = () => TOOLS.find(t => t.task === $("azTool")?.value);
 

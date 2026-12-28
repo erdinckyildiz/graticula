@@ -413,6 +413,15 @@ public static partial class CimStyle
 
                 return layer;
 
+            // <b>A mark along a line, or inside an area, is not in the style.</b> A `circle` layer over lines draws one at
+            // every vertex, which is not where the symbol puts its marks and has nothing to do with them (ADR-373).
+            case CimMarker when Along(projection.Classes[0].Symbol):
+                losses.Add(
+                    "The marks along the line, or inside the area, are not in the style: a `circle` layer would draw one "
+                    + "at every vertex. The rest of the symbol is.");
+
+                return null;
+
             case CimMarker:
                 layer["type"] = "circle";
                 layer["paint"] = new JsonObject
@@ -439,6 +448,13 @@ public static partial class CimStyle
                 return null;
         }
     }
+
+    /// <summary>Whether a symbol is a line's or an area's, and draws one beside its marks.</summary>
+    private static bool Along(CimSymbol symbol) =>
+        symbol.Document?["type"] is JsonValue type
+        && type.TryGetValue(out string? kind)
+        && kind is "CIMLineSymbol" or "CIMPolygonSymbol"
+        && symbol.Paints.Any(paint => paint is CimStroke or CimFill);
 
     /// <summary>A picture marker's level, as a `symbol` layer drawing an icon from the sprite sheet.</summary>
     /// <remarks>

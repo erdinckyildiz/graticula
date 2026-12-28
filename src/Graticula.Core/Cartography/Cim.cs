@@ -1436,7 +1436,7 @@ public static class Cim
                 + "`CIMSolidFill`, `CIMSolidStroke`, `CIMVectorMarker` and `CIMPictureMarker`.");
         }
 
-        return new CimSymbol(paints);
+        return new CimSymbol(paints) { Document = symbol };
     }
 
     /// <summary>A <c>CIMPictureMarker</c>, with its picture read and bounded.</summary>
@@ -1601,6 +1601,13 @@ public static class Cim
     /// <returns>The colour, opaque grey when it cannot be read.</returns>
     private static Rgba Colour(JsonNode? node, string where, List<string> notDrawn)
     {
+        // A web map writes a CIM colour as an array, its alpha 0 to 255 as its other channels are (ADR-373).
+        if (node is JsonArray && Numbers(node) is { Length: >= 3 } plain)
+        {
+            return new Rgba(
+                Channel(plain[0]), Channel(plain[1]), Channel(plain[2]), plain.Length > 3 ? Channel(plain[3]) : (byte)255);
+        }
+
         if (node is not JsonObject colour)
         {
             return new Rgba(136, 136, 136, 255);
@@ -2100,7 +2107,11 @@ public sealed record CimClass(
 /// with no test able to notice.
 /// </remarks>
 /// <param name="Paints">Bottom first, so a casing precedes the line that sits on it.</param>
-public sealed record CimSymbol(IReadOnlyList<CimPaint> Paints);
+public sealed record CimSymbol(IReadOnlyList<CimPaint> Paints)
+{
+    /// <summary>The symbol as it is stored, with what this server does not paint — ADR-373.</summary>
+    public JsonObject? Document { get; init; }
+}
 
 /// <summary>One layer of a symbol.</summary>
 public abstract record CimPaint;

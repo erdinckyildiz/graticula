@@ -86,7 +86,8 @@ Both are band 1.
 | Collaboration workspaces | Built 2026-12-28 | Between Graticula deployments (ADR-372). Not with a portal of ArcGIS, whose exchange is not published. Organisations of one deployment partner (ADR-219) |
 | Export Group Content | Missing | — |
 | Map Viewer: forms (basic, choice, attachment elements) | Built 2026-11-22 | The viewer's Forms tool writes `formInfo` and Studio's editor applies it (ADR-313). Graticula's own XLSForm forms are separate (ADR-287) |
-| Map Viewer: symbol layer order and lock, move-along-line animation, oriented imagery | Missing | — |
+| Map Viewer: symbol layer order and lock, move-along-line animation | Built | ADR-373 |
+| Map Viewer: oriented imagery | Missing | — |
 | Map Viewer: time series | Partly | Time slider (ADR-132) |
 | Scene Viewer: Gaussian splats with profile and line of sight | Have | `scene.js` (ADR-272, ADR-278) |
 | Scene Viewer: glow, Location tool, welcome screen, obscured markers | Missing | — |

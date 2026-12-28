@@ -406,6 +406,9 @@ const wmMap = new ol.Map({
   ]),
 });
 
+// ADR-373: the button that stops and starts the symbols that move, there only while some do.
+GraticulaCim.playControl(ol, wmMap);
+
 /** The map's box, clamped to the world, as a query's envelope. */
 function wmQueryBox(extent) {
   return [
@@ -940,6 +943,9 @@ function wmBuildLayer(layer, run, index) {
     run.ownStyle = renderer.own;
     // Drawn in the one colour: the swatch is that style's — a translucent fill inside its outline — not a solid square.
     run.swatchPlain = renderer.plain ? colour : null;
+    // A layer drawn with one symbol of several layers is listed by that symbol (ADR-373).
+    const one = GraticulaEsriSymbols.whole(info && info.drawingInfo && info.drawingInfo.renderer);
+    run.swatchDrawn = one && one.type === "simple" && GraticulaCim.isCim(one.symbol) ? GraticulaCim.swatch(one.symbol, 14, 14) : null;
 
     const idField = (run.info && run.info.objectIdField) || "objectid";
     const label = wmLabelOf(layer);
@@ -1279,6 +1285,7 @@ function wmSwatchMarkup(run) {
       .then(blob => { if (blob) { run.thumbUrl = URL.createObjectURL(blob); wmDrawLayerList(); } })
       .catch(() => { /* the slot stays plain */ });
   }
+  if (run && run.swatchDrawn) return `<img class="swatch drawn" alt="" aria-hidden="true" src="${run.swatchDrawn}">`;
   if (run && run.swatchPlain) return `<span class="swatch" aria-hidden="true" style="${wmEscape(GraticulaEsriSymbols.plainSwatchCss(run.swatchPlain))}"></span>`;
   const colours = (run && run.swatches) || [];
   if (!colours.length) return `<span class="swatch none" aria-hidden="true"></span>`;
@@ -1444,15 +1451,15 @@ function wmStyleMarkup(layer, run, key, title) {
       ${option("single", "One color", how)}
       ${texts.length ? option("unique", "A color per value", how) : ""}
       ${numbers.length ? option("breaks", "Counts and amounts (color)", how) : ""}
-      ${numbers.length && /Point/.test(geometry) ? option("size", "Counts and amounts (size)", how) : ""}
-      ${/Point/.test(geometry) ? option("heat", "Heat map", how) : ""}
+      ${numbers.length && /point/i.test(geometry) ? option("size", "Counts and amounts (size)", how) : ""}
+      ${/point/i.test(geometry) ? option("heat", "Heat map", how) : ""}
     </select>
     ${how === "single" ? `<div class="row">
       <label class="lkind" for="styColour-${k}">Color</label>
       <input type="color" id="styColour-${k}" value="${wmEscape(draft.colour || "#1f5fa8")}">
-      <label class="lkind" for="stySize-${k}">${/Point/.test(geometry) ? "Size" : "Width"}</label>
+      <label class="lkind" for="stySize-${k}">${/point/i.test(geometry) ? "Size" : "Width"}</label>
       <input type="number" id="stySize-${k}" min="0.5" max="40" step="0.5" style="width:5em"
-        value="${wmEscape(String(draft.size || (/Point/.test(geometry) ? 8 : 1.5)))}">
+        value="${wmEscape(String(draft.size || (/point/i.test(geometry) ? 8 : 1.5)))}">
     </div>` : ""}
     ${how === "unique" ? `<div class="row">
       <label class="lkind" for="styField-${k}">Field</label>
@@ -1495,6 +1502,7 @@ function wmStyleMarkup(layer, run, key, title) {
       <select id="styWeight-${k}">${option("", "Every point the same", draft.field || "")}${numbers.map(f => option(f.name, f.alias || f.name, draft.field)).join("")}</select>
     </div>
     <p class="lsnote">Hot where points are dense. A heat map shows density, so you can't click it for one point.</p>` : ""}
+    ${wmsyMarkup(layer, k, draft, geometry)}
     <div class="row">
       <button class="tiny" data-act="styleApply" data-layer="${k}" data-focus="styleApply:${k}">Apply to this map</button>
     </div>
@@ -1502,7 +1510,8 @@ function wmStyleMarkup(layer, run, key, title) {
     ${wmMe.privileges.has("content:publishFeatures") && own && !["size", "heat"].includes(how)
       ? `<div class="lsdefault">
           <button class="tiny" data-act="styleDefault" data-layer="${k}" data-focus="styleDefault:${k}">Make default everywhere…</button>
-          <p class="lkind">Changes ${wmEscape(title)} in every map that has not styled it itself.</p>
+          <p class="lkind"><span>Changes ${wmEscape(title)} in every map that has not styled it itself.</span>${
+            wmsyFits(how) && draft.symbol ? " <span>Apps that draw only simple symbols show the top line, fill or mark of it.</span>" : ""}</p>
         </div>` : ""}
     ${run.styleError ? `<p class="lerr" role="alert">${wmEscape(run.styleError)}</p>` : ""}
   </div>`;
@@ -1529,13 +1538,15 @@ function wmDraftFromRenderer(layer) {
     return { how: "size", field: sizeInfo.field, minSize: sizeInfo.minSize, maxSize: sizeInfo.maxSize,
       colour: hex((renderer.symbol || {}).color) };
   }
+  const layered = wmsyDraftOf(renderer);
+  if (renderer.type === "simple" && layered.symbol) return { how: "single", ...layered };
   if (renderer.type === "simple") {
     const symbol = renderer.symbol || {};
     return { how: "single", colour: hex(symbol.color), size: symbol.size || symbol.width || (symbol.outline || {}).width };
   }
-  if (renderer.type === "uniqueValue") return { how: "unique", field: renderer.field1 };
+  if (renderer.type === "uniqueValue") return { how: "unique", field: renderer.field1, ...layered };
   if (renderer.type === "classBreaks") {
-    return { how: "breaks", field: renderer.field, classes: (renderer.classBreakInfos || []).length || 5 };
+    return { how: "breaks", field: renderer.field, classes: (renderer.classBreakInfos || []).length || 5, ...layered };
   }
   return { how: "default" };
 }
@@ -1567,8 +1578,9 @@ function wmStyleLegend(layer) {
     : renderer.type === "classBreaks" ? (renderer.classBreakInfos || []) : [];
   if (!rows.length) return "";
   const shown = rows.slice(0, 8);
-  return `<ul class="lslegend">${shown.map(row => `<li><span class="swatch" aria-hidden="true"
-      style="background:${wmEscape(wmSymbolColour(row.symbol) || "transparent")}"></span>${wmEscape(String(row.label ?? row.value ?? ""))}</li>`).join("")}
+  const swatch = symbol => (GraticulaCim.isCim(symbol) ? `<img class="swatch drawn" alt="" src="${GraticulaCim.swatch(symbol)}">`
+    : `<span class="swatch" aria-hidden="true" style="background:${wmEscape(wmSymbolColour(symbol) || "transparent")}"></span>`);
+  return `<ul class="lslegend">${shown.map(row => `<li>${swatch(row.symbol)}${wmEscape(String(row.label ?? row.value ?? ""))}</li>`).join("")}
     ${rows.length > shown.length ? `<li class="lkind">and ${rows.length - shown.length} more</li>` : ""}</ul>`;
 }
 
@@ -1791,7 +1803,7 @@ const WM_RAMPS = {
 /** One symbol of a colour, in the shape the layer's geometry takes. */
 function wmSimpleSymbol(geometry, hex, size) {
   const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-  if (/Point/.test(geometry)) {
+  if (/point/i.test(geometry)) {
     return { type: "esriSMS", style: "esriSMSCircle", color: [...rgb, 255], size,
       outline: { type: "esriSLS", style: "esriSLSSolid", color: [255, 255, 255, 255], width: 0.75 } };
   }
@@ -1825,6 +1837,7 @@ async function wmApplyStyle(layer) {
   run.styleError = null;
 
   if (!layer.layerDefinition || typeof layer.layerDefinition !== "object") layer.layerDefinition = {};
+  const layered = wmsyDraft(layer);
 
   try {
     if (how === "default") {
@@ -1833,7 +1846,7 @@ async function wmApplyStyle(layer) {
       const colour = wm$(`styColour-${k}`).value;
       const size = Number(wm$(`stySize-${k}`).value) || 1;
       run.styleDraft = { ...(run.styleDraft || {}), how, colour, size };
-      layer.layerDefinition.drawingInfo = { renderer: { type: "simple", symbol: wmSimpleSymbol(geometry, colour, size) } };
+      layer.layerDefinition.drawingInfo = { renderer: wmsyPut({ type: "simple", symbol: wmSimpleSymbol(geometry, colour, size) }, layered) };
     } else if (how === "heat") {
       // ADR-121: ArcGIS's heatmap renderer, as Map Viewer writes one.
       const radius = Math.max(2, Math.min(60, Number(wm$(`styRadius-${k}`).value) || 24));
@@ -1866,7 +1879,7 @@ async function wmApplyStyle(layer) {
       } };
     } else {
       const field = wm$(`styField-${k}`).value;
-      const base = wmSimpleSymbol(geometry, "#888888", /Point/.test(geometry) ? 8 : 1);
+      const base = wmSimpleSymbol(geometry, "#888888", /point/i.test(geometry) ? 8 : 1);
       let definition;
 
       if (how === "unique") {
@@ -1887,7 +1900,7 @@ async function wmApplyStyle(layer) {
 
       const renderer = await wmFetch(`${layer.url}/generateRenderer?` + wmParams({
         classificationDef: JSON.stringify(definition), f: "json" }));
-      layer.layerDefinition.drawingInfo = { renderer };
+      layer.layerDefinition.drawingInfo = { renderer: wmsyPut(renderer, layered) };
     }
   } catch (e) {
     run.styleError = `Not applied: ${e.message || e}`;
@@ -2004,6 +2017,7 @@ async function wmSetFilter(layer, expression) {
 }
 
 function wmLayerOnChange(event) {
+  if (wmsyOnChange(event)) return;
   const t = event.target;
 
   // ADR-136: an imagery layer shown through a raster function — the Web Map's own `renderingRule`.
@@ -2147,6 +2161,8 @@ function wmLayerOnClick(event) {
 
   // A menu's action other than moving closes the menu (ADR-259).
   if (["zoom", "table", "addFeature", "remove"].includes(t.dataset.act)) wmMenuOpen = null;
+
+  if (wmsyOnClick(t, layer)) return;
 
   switch (t.dataset.act) {
     case "select": wmSelectLayer(layer, `sel:${layer.id}`); break;
@@ -4405,7 +4421,7 @@ wmStart().catch(e => wmSay(`The map could not start: ${e.message || e}`, true)).
 
 /** Where ArcGIS puts a label, by the geometry the layer holds. */
 function wmLabelPlacement(geometryType) {
-  return /Point/.test(geometryType || "") ? "esriServerPointLabelPlacementAboveRight"
+  return /point/i.test(geometryType || "") ? "esriServerPointLabelPlacementAboveRight"
     : /Polyline/.test(geometryType || "") ? "esriServerLinePlacementAboveAlong"
     : "esriServerPolygonPlacementAlwaysHorizontal";
 }
@@ -6326,8 +6342,8 @@ const WM_PRINT_DPI = 150;
 /** The legend rows of one layer: one per class, each with its label and colour, or one for a single symbol. */
 function wmLegendRows(layer) {
   const run = wmRuntime.get(layer) || {};
-  const renderer = ((layer.layerDefinition || {}).drawingInfo || {}).renderer
-    || (((run.info || {}).drawingInfo || {}).renderer);
+  const renderer = GraticulaEsriSymbols.whole(((layer.layerDefinition || {}).drawingInfo || {}).renderer
+    || (((run.info || {}).drawingInfo || {}).renderer));
   // An image is listed by what it is drawn through (ADR-136), its function's ends as its classes.
   if (wmKind(layer) === "imagery") {
     const fn = wmShownFunction(layer, run.info);
@@ -6337,19 +6353,26 @@ function wmLegendRows(layer) {
       : [{ label: "", colour: "#9aa5a0", shape: "area" }];
   }
   const geometry = String((run.info || {}).geometryType || "");
-  const shape = /Point/.test(geometry) ? "point" : /Polyline/.test(geometry) ? "line" : "area";
+  const shape = /point/i.test(geometry) ? "point" : /Polyline/.test(geometry) ? "line" : "area";
   if (!renderer || renderer.type === "simple") {
-    return [{ label: "", colour: (renderer && wmSymbolColour(renderer.symbol)) || (run.swatches || [])[0], shape }];
+    return [{ label: "", colour: (renderer && wmSymbolColour(renderer.symbol)) || (run.swatches || [])[0], shape: renderer && GraticulaCim.isCim(renderer.symbol) ? renderer.symbol : shape }];
   }
   if (renderer.type === "heatmap") return [{ label: "Density, low to high", colour: null, shape: "heat" }];
   const classes = renderer.type === "uniqueValue" ? renderer.uniqueValueInfos || []
     : renderer.type === "classBreaks" ? renderer.classBreakInfos || [] : [];
-  return classes.map(entry => ({ label: String(entry.label ?? entry.value ?? ""), colour: wmSymbolColour(entry.symbol), shape }));
+  return classes.map(entry => ({ label: String(entry.label ?? entry.value ?? ""), colour: wmSymbolColour(entry.symbol),
+    shape: GraticulaCim.isCim(entry.symbol) ? entry.symbol : shape }));
 }
 
 /** Draws a legend swatch: a circle for points, a stroke for lines, a filled and outlined square for areas. */
 function wmDrawSwatch(c, shape, colour, x, y) {
   c.save();
+  if (GraticulaCim.isCim(shape)) {
+    c.translate(x, y);
+    GraticulaCim.drawSwatch(c, shape, 22, 22);
+    c.restore();
+    return;
+  }
   c.fillStyle = colour || "#cccccc";
   c.strokeStyle = "#576a66";
   c.lineWidth = 1.5;

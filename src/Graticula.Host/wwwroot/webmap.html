@@ -319,7 +319,29 @@
   .lstyle label.check { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
   .lstyle label.lkind { display: block; margin-top: 6px; }
   .lslegend li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
-  @media (max-width: 600px) { .lstyle select, .lstyle input, .lstyle button { min-height: 44px; } }
+  /* ADR-373: a symbol's layers, the top one first. */
+  .symlayers { margin-top: 10px; }
+  .symlayers select[id^="symPreset"] { flex: 1 1 10rem; width: auto; min-width: 0; }
+  .sympreview { width: 64px; height: 26px; flex: none; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .symlist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+  .symlayer { border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; }
+  .symlayer.off .row, .symlayer.off .symname { color: var(--muted); }
+  .symhead { display: flex; align-items: center; gap: 6px; }
+  .symhead .symname { flex: 1; font-weight: 600; font-size: 13px; }
+  .symhead button.tiny { min-width: 28px; min-height: 28px; padding: 0; font-size: 14px; }
+  .symhead > input { width: 18px; height: 18px; margin: 3px; flex: none; }
+  .symlist + .row button.tiny { min-height: 26px; }
+  .symlayer .row { align-items: end; gap: 6px 10px; }
+  .symlayer .row:empty { display: none; }
+  .symfield { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+  .symfield input[type="number"] { width: 5.2em; }
+  .symfield input[type="color"] { width: 44px; height: 30px; padding: 2px; }
+  .symfield select { width: auto; }
+  .symlayer label.check, .symlayers > label.check { margin: 6px 0 0; font-size: 13px; }
+  .symlayers > label.check { align-items: flex-start; }
+  .symlist + .row { margin-top: 8px; }
+  @media (max-width: 600px) { .symlayers > label.check { align-items: center; } .symhead > input { width: 24px; height: 24px; } }
+  @media (max-width: 600px) { .lstyle select, .lstyle input:not([type="checkbox"]), .lstyle button { min-height: 44px; } }
   #layerList > li { border: 1px solid var(--rule); border-radius: 4px; padding: 7px 9px; margin-bottom: 7px; }
   #layerList > li.off { background: var(--surface-2); }
   .lhead { display: flex; align-items: flex-start; gap: 7px; }
@@ -365,6 +387,8 @@
   .lctl [data-act="remove"] { margin-inline-start: auto; }
   .lctl [data-act="pixels"][aria-pressed="true"] { font-weight: 600; }
   img.swatch { object-fit: cover; }
+  img.swatch.drawn { box-shadow: none; object-fit: contain; }
+  .lslegend img.swatch.drawn { width: 28px; height: 18px; margin-top: 0; }
   table.pixel td { text-align: end; font-variant-numeric: tabular-nums; }
   .lctl input[type="range"] { width: 90px; }
   .lfilter { margin-block: 7px 0; margin-inline: 22px 0; }
@@ -585,13 +609,20 @@
 
   /* The map's own buttons, at least 40 px whatever the width (UX sweep M2: they were 19 by 19). */
   /* At the start of the line in either direction: in Arabic the pop-up docks at the left and covered them (ux round 92, 2D 4). */
-  .ol-zoom { top: 12px; inset-inline-start: 12px; left: auto; right: auto; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+  .ol-zoom { top: 12px; left: auto; right: auto; inset-inline-start: 12px; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
              border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
   .ol-zoom button { width: 40px; height: 40px; margin: 0; font-size: 22px; font-weight: 400; line-height: 1;
                     border-radius: 0; background: var(--surface); color: var(--ink); }
   .ol-zoom button + button { border-top: 1px solid var(--rule); }
   .ol-zoom button:hover, .ol-zoom button:focus { background: var(--surface-2); color: var(--ink); outline: 0; }
   .ol-zoom button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* ADR-373: stops and starts what moves, under the zoom buttons. */
+  .cimplay { top: 102px; inset-inline-start: 12px; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+             border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
+  .cimplay button { width: 40px; height: 40px; margin: 0; display: grid; place-items: center; border-radius: 0;
+                    background: var(--surface); color: var(--ink); }
+  .cimplay button:hover, .cimplay button:focus { background: var(--surface-2); color: var(--ink); outline: 0; }
+  .cimplay button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .ol-control button { min-width: 28px; min-height: 28px; }
   .ol-attribution { background: var(--veil); color: var(--muted); }
   .ol-attribution a { color: var(--accent-ink); }
@@ -667,7 +698,9 @@
     /* Touch targets of at least 44 px where a finger is the pointer (WCAG 2.5.5). */
     button.tiny, #identify [data-close], .ol-zoom button, #headSave, #studio {
       min-height: 44px; min-width: 44px; }
-    .ol-zoom button { width: 44px; }
+    .ol-zoom button, .cimplay button { width: 44px; height: 44px; }
+    .cimplay { top: 110px; }
+    .symhead button.tiny { min-width: 44px; }
     .lctl input[type="range"] { min-height: 44px; }
     /* Add's controls outrank button.tiny by their id: 24 px on the first-run path (ADR-259's re-check, 2026-11-04). */
     #addList .addone, #addFind .segs button, #addFind .chips button { min-height: 44px; }
@@ -1086,12 +1119,15 @@
 <script src="number-text.js" defer></script>
 <script src="arcade-featureset.js" defer></script>
 <script src="form-info.js" defer></script>
+<script src="cim-symbols.js" defer></script>
 <script src="esri-symbols.js" defer></script>
 <script src="vector-tiles.js" defer></script>
 <script src="graticula.js" defer></script>
 <script src="popup-card.js" defer></script>
 <script src="chart-core.js" defer></script>
 <script src="webmap.js" defer></script>
+<!-- ADR-373: the Style panel's symbol layers. -->
+<script src="webmap-symbols.js" defer></script>
 <script src="webmap-charts.js" defer></script>
 <!-- ADR-370: the Trace tool, after webmap.js, whose helpers it reads. -->
 <script src="trace-core.js" defer></script>
