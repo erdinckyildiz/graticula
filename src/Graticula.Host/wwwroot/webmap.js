@@ -92,7 +92,12 @@ async function wmFetch(url, options = {}) {
   const own = wmOwnOrigin(url);
   if (wmToken && own) headers.Authorization = "Bearer " + wmToken;
 
-  const response = await fetch(url, own ? { ...options, headers } : { ...options, headers, credentials: "omit" });
+  let response;
+  try { response = await fetch(url, own ? { ...options, headers } : { ...options, headers, credentials: "omit" }); } catch (e) {
+    // The browser's own words for no answer are "Failed to fetch", in English and about nothing. It stays a TypeError, which callers look for.
+    if (e instanceof TypeError) throw new TypeError("The server could not be reached. Try again.", { cause: e });
+    throw e;
+  }
   const text = await response.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { /* not JSON */ }

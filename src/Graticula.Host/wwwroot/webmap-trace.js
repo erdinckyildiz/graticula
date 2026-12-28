@@ -46,7 +46,9 @@ const wmtrMarks = (line, point) => [
     image: new ol.style.Circle({ radius: point, fill: new ol.style.Fill({ color: "#d63384" }), stroke: point > 3 ? new ol.style.Stroke({ color: "#ffffff", width: 1.5 }) : undefined }) }),
 ];
 const wmtrNear = wmtrMarks(5, 6), wmtrFar = wmtrMarks(3, 2.5);
-const wmtrFound = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 950, style: (f, resolution) => (resolution > 2.5 ? wmtrFar : wmtrNear) });
+/** Few places are the whole answer, so they are drawn large from anywhere. */
+const WMTR_MANY = 200;
+const wmtrFound = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 950, style: (f, resolution) => (resolution > 2.5 && wmtr.crowded ? wmtrFar : wmtrNear) });
 wmMap.addLayer(wmtrFound);
 wmMap.addLayer(wmtrPlaces);
 
@@ -199,7 +201,7 @@ function wmtrDraw() {
       ${feeds ? wmtrController(p, i) : ""}</li>`;
   }).join("");
   const places = (kind, title, add, none) => `<section class="wmtr-group"><h3>${title}</h3>${rows(kind) ? `<ul class="wmtr-places">${rows(kind)}</ul>` : `<p class="hint">${none}</p>`}
-    <button type="button" data-wmtr="pick" data-kind="${kind}" data-focus="wmtr-pick-${kind}" aria-pressed="${wmtr.picking === kind}">${add}</button></section>`;
+    <button type="button" data-wmtr="pick" data-kind="${kind}" data-focus="wmtr-pick-${kind}" aria-pressed="${wmtr.picking === kind}">${wmtr.picking === kind ? "Stop adding" : add}</button></section>`;
 
   const line = (set, i, inner, what) => `<div class="wmtr-line" role="group" aria-label="${what} ${i + 1}">${inner}<button type="button" class="tiny" data-wmtr="${set}-drop" data-at="${i}" data-focus="wmtr-${set}-drop-${i}" data-focus-fallback="wmtr-${set}-add">Remove</button></div>`;
   const conditions = c.conditions.map((x, i) => line("condition", i, `<select aria-label="Attribute" data-wmtr-list="conditions" data-at="${i}" data-part="name" data-focus="wmtr-cn-${i}">${options([["", "Choose an attribute"], ...net.attributes.map(a => [a, a, true])], x.name)}</select>
@@ -213,7 +215,7 @@ function wmtrDraw() {
     <h4>Stop the trace where</h4>${conditions}<button type="button" class="tiny" data-wmtr="condition-add" data-focus="wmtr-condition-add">Add a condition</button>
     ${check("pastStart", "Go on past a barrier at a starting point", c.pastStart)}
     <h4>Work out over the result</h4>${functions}<button type="button" class="tiny" data-wmtr="function-add" data-focus="wmtr-function-add">Add a total</button>
-    <h4>Edits that are not validated</h4>${check("consistent", "Do not trace through them", c.consistent)}
+    <h4>Edits that are not validated</h4>${check("consistent", "Stop at them (validate consistency)", c.consistent)}
     ${wmtr.edit ? wmtrSaveForm() : ""}</details>`;
   const mine = named && wmtr.edit && (wmtr.manage || named.creator === wmMe.name) ? `<button type="button" class="tiny danger" data-wmtr="forget" data-focus="wmtr-forget" data-focus-fallback="wmtr-type">Delete this saved trace</button>` : "";
 
@@ -222,6 +224,7 @@ function wmtrDraw() {
     ${places("barrier", "Barriers", "Add barriers", "None. A trace stops at a barrier.")}
     ${more}`);
   wm$("traceRun").setAttribute("aria-disabled", String(wmtr.busy));
+  wm$("traceStop").hidden = !wmtr.picking;
   wm$("traceClear").hidden = !wmtr.places.length && !wmtr.result;
   wmtrDrawResult();
 }
@@ -342,7 +345,7 @@ async function wmtrPlace(coordinate) {
   wmtrPlaces.getSource().addFeature(mark);
   wmtrStale();
   wmtrDraw();
-  wmtrSay(kind === "barrier" ? wmtrT("Barrier added: {0}.", name) : wmtrT("Starting point added: {0}.", name));
+  wmtrSay(kind === "barrier" ? wmtrT("Barrier added: {0}. Choose another, or stop adding.", name) : wmtrT("Starting point added: {0}. Choose another, or stop adding.", name));
   if (place.controls && wmtr.edit) { await wmtrReadController(place); wmtrDraw(); }
 }
 
@@ -381,19 +384,34 @@ function wmtrLacksCategory() {
   field?.focus();
 }
 
+/** Says and shows what is not finished among the conditions and totals; true when something is. A trace without it would answer another question. */
+function wmtrUnfinished() {
+  const open = WMTR.unfinished(wmtr.choice);
+  if (!open) return false;
+  if (!wmtr.more) { wmtr.more = true; wmtrDraw(); }
+  wmtrSay(wmtrT(open.say, open.n), true);
+  wmtrFocus(open.focus);
+  return true;
+}
+
+/** Whether a name is typed; where it is not, says so at the field. */
+function wmtrNamed(id, say) {
+  const field = wm$(id);
+  if (field.value.trim()) return true;
+  wmtrSay(wmtrT(say), true);
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", "traceStatus");
+  field.focus();
+  return false;
+}
+
 async function wmtrRun() {
   if (wmtr.busy || !wmtr.net || !wmtr.net.read) return;
   const net = wmtr.net, c = wmtr.choice, named = wmtr.saved.find(s => c.type === `saved:${s.globalId}`);
   const lacks = named ? (named.minNumStartingPoints === "none" ? null : WMTR.missing({ type: named.traceType }, wmtr.places)) : WMTR.missing(c, wmtr.places);
   if (lacks) { wmtrSay(wmtrT(lacks), true); wmtrFocus("wmtr-pick-startingPoint"); return; }
   if (!named && c.type === "isolation" && !c.category) { wmtrLacksCategory(); return; }
-  const open = named ? null : WMTR.unfinished(c);
-  if (open) {
-    if (!wmtr.more) { wmtr.more = true; wmtrDraw(); }
-    wmtrSay(wmtrT(open.say, open.n), true);
-    wmtrFocus(open.focus);
-    return;
-  }
+  if (!named && wmtrUnfinished()) return;
   wmtr.busy = true;
   wmtr.picking = null;
   wmtrStale();
@@ -414,6 +432,7 @@ async function wmtrRun() {
     if (shapes.line && (shapes.line.paths || []).length) features.push(new ol.Feature(WM_ESRI.readGeometry({ paths: shapes.line.paths.map(p => p.map(v => [v[0], v[1]])) })));
     if (shapes.polygon && (shapes.polygon.rings || []).length) features.push(new ol.Feature(WM_ESRI.readGeometry({ rings: shapes.polygon.rings.map(p => p.map(v => [v[0], v[1]])) })));
     if (shapes.point && (shapes.point.points || []).length) features.push(new ol.Feature(new ol.geom.MultiPoint(shapes.point.points.map(v => [v[0], v[1]]))));
+    wmtr.crowded = said.total > WMTR_MANY;
     wmtrFound.getSource().addFeatures(features);
     wmtr.result = { total: said.total, sources: said.sources.map(s => ({ ...s, layer: net.read.sources.get(s.source).layer })), elements: got.elements || [], drawn: features.length > 0,
       controllers: feeds, functions: got.globalFunctionResults || [], warnings: got.warnings || [] };
@@ -421,7 +440,7 @@ async function wmtrRun() {
   } catch (e) {
     if (net !== wmtr.net) return;
     const met = ((((e.body || {}).traceResults || {}).failureNetworkFeatures) || []).length;
-    wmtrSay(met ? wmtr.edit ? wmtrT("The trace met edits that are not validated, or errors, so the result might be wrong. Validate the network, or allow them in Options.") : wmtrT("The trace met edits that are not validated, or errors, so the result might be wrong. To trace all the same, allow them in Options.") : e.message || String(e), true, !!met);
+    wmtrSay(met ? wmtr.edit ? wmtrT("The trace met edits that are not validated, or errors, so the result might be wrong. Validate the network, or untick “Stop at them” in Options.") : wmtrT("The trace met edits that are not validated, or errors, so the result might be wrong. To trace all the same, untick “Stop at them” in Options.") : e.message || String(e), true, !!met);
   } finally {
     wmtr.busy = false;
     if (net === wmtr.net) wmtrDraw();
@@ -459,9 +478,8 @@ async function wmtrChange(saying, work) {
   try { await work(); } catch (e) { wmtrSay(e.message || String(e), true); } finally { wmtr.busy = false; wmtrDraw(); }
 }
 
-const wmtrControl = (place, at) => wmtrChange("Making the controller…", async () => {
+const wmtrControl = (place, at) => !wmtr.busy && wmtrNamed("wmtr-cname", "Name the subnetwork.") && wmtrChange("Making the controller…", async () => {
   const name = wm$("wmtr-cname").value.trim(), tier = wm$("wmtr-ctier").value;
-  if (!name) { wm$("wmtr-cname").focus(); throw new Error(wmtrT("Name the subnetwork.")); }
   await wmtrPost(`${wmtr.net.server}/enableSubnetworkController`, { networkSourceId: place.source, featureGlobalId: place.globalId, terminalId: place.terminal || 1, subnetworkControllerName: name, subnetworkName: name, tierName: tier });
   wmtr.controlling = null;
   await wmtrReadController(place);
@@ -486,10 +504,11 @@ async function wmtrUnvalidated() {
   } catch { return true; }
 }
 
-const wmtrSave = () => wmtrChange("Saving the trace…", async () => {
-  const name = wm$("wmtr-sname").value.trim();
-  if (!name) { wm$("wmtr-sname").focus(); throw new Error(wmtrT("Name the trace.")); }
-  if (wmtr.choice.type === "isolation" && !wmtr.choice.category) { setTimeout(wmtrLacksCategory, 0); return; }
+const wmtrSave = () => {
+  if (wmtr.busy || !wmtrNamed("wmtr-sname", "Name the trace.")) return;
+  if (wmtr.choice.type === "isolation" && !wmtr.choice.category) wmtrLacksCategory(); else if (!wmtrUnfinished()) wmtrSaveAs(wm$("wmtr-sname").value.trim());
+};
+const wmtrSaveAs = name => wmtrChange("Saving the trace…", async () => {
   await wmtrPost(`${wmtr.net.server}/traceConfigurations/create`, { name, description: wm$("wmtr-sabout").value.trim(), traceType: wmtr.choice.type,
     traceConfiguration: JSON.stringify(WMTR.configuration(wmtr.net.read, wmtr.choice)), resultTypes: JSON.stringify([{ type: "elements" }, { type: "aggregatedGeometry" }]) });
   wmtr.saved = (await wmtrPost(`${wmtr.net.server}/traceConfigurations/query`, {})).traceConfigurations || [];
@@ -513,6 +532,7 @@ wm$("pane-trace").addEventListener("click", event => {
   if (!button) return;
   const act = button.dataset.wmtr, at = Number(button.dataset.at), place = wmtr.places[at], c = wmtr.choice;
   if (act === "again") wmtrUse(wmtr.net);
+  else if (act === "stop") wmtrStop();
   else if (act === "run") wmtrRun();
   else if (act === "clear") {
     wmtrForget();
@@ -524,7 +544,7 @@ wm$("pane-trace").addEventListener("click", event => {
     wmtr.picking = wmtr.picking === kind ? null : kind;
     if (wmtr.picking && typeof wmCloseIdentify === "function" && !wm$("identify").hidden) wmCloseIdentify();
     wmtrDraw();
-    wmtrSay(!wmtr.picking ? wmtrT("Adding stopped.") : wmtrT("Click a feature of the network on the map. With the keyboard, move the map with the arrow keys and press Enter: the feature at the cross is taken. Escape stops."));
+    wmtrSay(!wmtr.picking ? wmtrT("Adding stopped.") : matchMedia("(pointer: coarse)").matches ? wmtrT("Tap a feature of the network on the map. Press Stop adding when you have all of them.") : wmtrT("Click a feature of the network on the map. With the keyboard, move the map with the arrow keys and press Enter: the feature at the cross is taken. Escape stops."));
     // The text above takes room from the panel, and on a phone the button that was pressed went under it.
     wm$("traceBody").querySelector(`[data-focus="wmtr-pick-${kind}"]`)?.scrollIntoView({ block: "nearest" });
     // Pressed with the keyboard: the next keys are for the map.
@@ -576,6 +596,17 @@ for (const end of ["pointerup", "pointercancel"]) document.addEventListener(end,
 
 wm$("pane-trace").addEventListener("toggle", event => { if (event.target.id === "wmtrMore") wmtr.more = event.target.open; }, true);
 
+wm$("pane-trace").addEventListener("input", event => {
+  const t = event.target;
+  if (t.getAttribute("aria-invalid")) { t.removeAttribute("aria-invalid"); wmtrSay(""); }
+});
+
 wm$("pane-trace").addEventListener("keydown", event => {
+  // Enter in the last thing to type does what the form's own button does.
+  if (event.key === "Enter" && !event.isComposing && event.target.matches("#wmtr-cname, #wmtr-sname, #wmtr-sabout")) {
+    event.preventDefault();
+    event.target.closest(".wmtr-form").querySelector(".primary").click();
+    return;
+  }
   if (event.key === "Escape" && wmtrStop()) event.preventDefault();
 });

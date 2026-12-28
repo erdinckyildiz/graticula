@@ -8945,6 +8945,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .untjump .untcount { margin-inline-start: 4px; }
 .untsteps { margin: 0 0 var(--gap-3); padding-inline-start: 20px; overflow-wrap: anywhere; }
 .untsteps li { margin-bottom: 4px; }
+#untDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
 .untlabel { display: none; }
 #untBody { position: relative; }
 #untDialog .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
@@ -8976,7 +8977,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .untlist li > a { padding: 2px 0; }
 .unthid { color: var(--muted); font-size: var(--t-small); }
 .untkinds b { overflow-wrap: anywhere; }
-.untkinds li[role=group] > div:first-child { margin-bottom: 4px; }
+.untkinds [role=group] > div:first-child { margin-bottom: 4px; }
 #untDialog .untkinds details { border-width: 0 0 1px; border-radius: 0; padding: 2px 0; margin: 0; }
 .untpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--gap-3); align-items: start; }
 .untrows li { display: flex; flex-wrap: wrap; align-items: end; gap: 0 var(--gap-3); padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); }

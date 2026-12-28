@@ -37,27 +37,77 @@
     sources: [], attributes: [], terminalConfigurations: [], tiers: [], rules: [] });
 
   const untNext = (all, least) => Math.max(least - 1, ...all) + 1;
+  /** A small number as people write it: 0.00000001, and not 1e-8. */
+  const untPlain = v => (Number.isFinite(Number(v)) && String(v ?? "") !== "" ? Number(v).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }) : String(v ?? ""));
   const untSame = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+
+  /**
+   * What a description lost when a layer left it, or changed its role: by layer, its last state, its state in each role, and the
+   * rules. Stepping through the roles with an arrow key passes "Not in the network", and must cost nothing (ux 2026-12-28, C1).
+   */
+  const untKept = new WeakMap();
+  function untKeptOf(def, layerId) {
+    if (!untKept.has(def)) untKept.set(def, new Map());
+    const all = untKept.get(def);
+    if (!all.has(layerId)) all.set(layerId, { roles: new Map(), last: null, fields: [], rules: [] });
+    return all.get(layerId);
+  }
+  const untSidesOf = r => [r.from, r.to, r.via].filter(Boolean).map(s => s.sourceId);
+
+  /** The layers a description had and has no more, each with how many rules went with it. */
+  function untGone(def) {
+    return [...(untKept.get(def) || [])].filter(([id, k]) => k.last && !def.sources.some(s => s.layerId === id)).map(([layerId, k]) => ({ layerId, rules: k.rules.length }));
+  }
+
+  /** Puts a layer that left back: its kinds, what the attributes read from it, and the rules whose other sides are there. */
+  function untBringBack(def, layerId) {
+    const kept = untKept.get(def)?.get(layerId);
+    if (!kept?.last) return null;
+    const one = { ...kept.last };
+    def.sources.push(one);
+    for (const { id, field } of kept.fields) { const a = def.attributes.find(x => x.id === id); if (a) a.fields = [...untList(a.fields).filter(f => f.sourceId !== one.sourceId), field]; }
+    const sources = new Map(def.sources.map(s => [s.sourceId, s]));
+    for (const r of kept.rules) {
+      const lacks = untSidesOf(r).find(id => !sources.has(id));
+      if (lacks === undefined) def.rules.push(r);
+      else for (const other of untKept.get(def).values()) if (other !== kept && other.last?.sourceId === lacks) { other.rules.push(r); break; }
+    }
+    kept.last = null;
+    kept.fields = kept.rules = [];
+    return one;
+  }
 
   /** Gives a layer a role, or takes it out of the network. `fields` are the layer's, for the ones a network's layers usually have. */
   function untPut(def, layerId, usage, fields) {
-    const at = def.sources.findIndex(s => s.layerId === layerId), was = def.sources[at];
+    const at = def.sources.findIndex(s => s.layerId === layerId);
+    let was = def.sources[at];
+    def.rules = untList(def.rules);
     if (!usage) {
       if (!was) return null;
+      const kept = untKeptOf(def, layerId);
+      if (was.usage) kept.roles.set(`${def.trace}/${was.usage}`, { ...was });
       def.sources.splice(at, 1);
+      kept.last = was;
+      kept.fields = def.attributes.flatMap(a => untList(a.fields).filter(f => f.sourceId === was.sourceId).map(field => ({ id: a.id, field })));
+      kept.rules = def.rules.filter(r => untSidesOf(r).includes(was.sourceId));
       for (const a of def.attributes) a.fields = untList(a.fields).filter(f => f.sourceId !== was.sourceId);
-      def.rules = untList(def.rules).filter(r => ![r.from, r.to, r.via].some(s => s && s.sourceId === was.sourceId));
+      def.rules = def.rules.filter(r => !untSidesOf(r).includes(was.sourceId));
       untDomains(def);
       return null;
     }
+    was ||= untBringBack(def, layerId);
     const has = name => untList(fields).find(f => untSame(f.name, name))?.name;
-    const one = was || { sourceId: untNext(def.sources.map(s => s.sourceId), 3), layerId, groups: [{ code: 0, name: "", types: [{ code: 0, name: "", categories: [], role: "none" }] }] };
+    const taken = [...def.sources, ...[...(untKept.get(def)?.values() || [])].map(k => k.last).filter(Boolean)].map(s => s.sourceId);
+    const one = was || { sourceId: untNext(taken, 3), layerId, groups: [{ code: 0, name: "", types: [{ code: 0, name: "", categories: [], role: "none" }] }] };
     if (!was) {
       def.sources.push(one);
       if (has("assetgroup")) one.groupField = has("assetgroup");
       if (has("assettype")) one.typeField = has("assettype");
     }
     if (one.usage !== usage) {
+      const kept = untKeptOf(def, layerId);
+      if (one.usage) kept.roles.set(`${def.trace}/${one.usage}`, { ...one });
+      const before = kept.roles.get(`${def.trace}/${usage}`);
       one.usage = usage;
       delete one.pathField; delete one.fromTerminalField; delete one.toTerminalField; delete one.flowField;
       if ((usage === "device" || usage === "junctionObject") && has("terminalconfiguration")) one.pathField = has("terminalconfiguration");
@@ -66,6 +116,8 @@
       if (untIsStructure(usage) || def.trace) delete one.subnetworkField; else one.subnetworkField = "subnetworkname";
       if (!def.trace) one.connectedField = "isconnected"; else delete one.connectedField;
       one.domainNetworkId = 0;
+      // What was chosen for this role before is chosen again.
+      if (before) for (const k of ["pathField", "fromTerminalField", "toTerminalField", "flowField", "subnetworkField", "connectedField", "domainNetworkId"]) if (before[k] !== undefined) one[k] = before[k]; else delete one[k];
     }
     untDomains(def);
     return one;
@@ -156,6 +208,44 @@
     return { kinds: kinds.length, rules: untFitRules(d) };
   }
 
+  /** Everything in the tiers that names a network attribute: `x[key]` is the name, `list` and `x` where it is kept. */
+  function untNaming(def, name) {
+    const found = [];
+    const walk = (at, tier) => {
+      if (Array.isArray(at)) {
+        for (const x of at) {
+          if (x && typeof x === "object" && untSame(x.networkAttributeName, name)) found.push({ tier, list: at, x, key: "networkAttributeName" });
+          else if (x && typeof x === "object" && "operator" in x && x.type !== "category") {
+            if (untSame(x.name, name)) found.push({ tier, list: at, x, key: "name" });
+            if (x.isSpecificValue === false && untSame(x.value, name)) found.push({ tier, list: at, x, key: "value" });
+          }
+        }
+      } else if (at && typeof at === "object" && untSame(at.networkAttributeName, name)) found.push({ tier, list: null, x: at, key: "networkAttributeName" });
+      if (at && typeof at === "object") for (const v of Object.values(at)) if (v && typeof v === "object") walk(v, tier);
+    };
+    if (name) for (const t of untList(def.tiers)) walk(t.subnetworkDefinition, t);
+    return found;
+  }
+
+  /** Gives an attribute a new name everywhere: a tier that named the old one would stop at nothing. */
+  function untRename(def, i, name) {
+    const a = def.attributes[i], old = a.name || untOld.get(a);
+    if (String(name || "").trim() && old && old !== name) for (const { x, key } of untNaming(def, old)) x[key] = name;
+    // A name that is being replaced is empty for a while; what named it before is found by that.
+    if (a.name) untOld.set(a, a.name);
+    a.name = name;
+  }
+  const untOld = new WeakMap();
+
+  /** Takes an attribute away with the conditions and totals that name it: how many tiers that touches. `dry` only counts. */
+  function untTakeAttribute(def, i, dry) {
+    const name = def.attributes[i].name, named = untNaming(def, name), tiers = new Set(named.map(n => n.tier)).size;
+    if (dry) return tiers;
+    for (const { list, x } of named) if (list?.includes(x)) list.splice(list.indexOf(x), 1);
+    def.attributes.splice(i, 1);
+    return tiers;
+  }
+
   /** The values an attribute's fields name, by value: what "is 1" means to people. `docs` are the layers' documents. */
   function untValueNames(def, name, fields) {
     const a = untList(def.attributes).find(x => untSame(x.name, name)), values = new Map();
@@ -179,7 +269,7 @@
     const it = JSON.parse(JSON.stringify(def));
     const int = (source, name) => /Integer/.test(untList(fields.get(source?.layerId)).find(f => untSame(f.name, name))?.type || "");
     if (it.trace) { it.tiers = []; it.terminalConfigurations = []; it.rules = []; }
-    it.attributes = untList(it.attributes).filter(a => (a.usage && a.usage !== "none") || untList(a.fields).length > 0);
+    it.attributes = untList(it.attributes);
     for (const a of it.attributes) {
       if (untList(a.fields).length && (!a.usage || a.usage === "none")) {
         const known = a.fields.every(f => fields.has(it.sources.find(s => s.sourceId === f.sourceId)?.layerId));
@@ -189,24 +279,17 @@
     const configurations = new Set(untList(it.terminalConfigurations).map(c => c.id));
     for (const s of it.sources) for (const g of untList(s.groups)) for (const t of untList(g.types)) if (t.terminalConfigurationId && !configurations.has(t.terminalConfigurationId)) t.terminalConfigurationId = 0;
     it.rules = untList(it.rules).filter(r => [r.from, r.to, r.via].every(s => !s || untHas(it, s)));
-    for (const t of it.tiers) {
-      const said = t.subnetworkDefinition, how = said?.traceConfiguration;
-      if (how) {
-        how.conditionBarriers = untList(how.conditionBarriers).filter(c => c.name && String(c.value ?? "") !== "");
-        how.functions = untList(how.functions).filter(f => f.functionType && f.networkAttributeName);
-      }
-    }
     return it;
   }
 
-  /** What is wrong with a description before it is sent: where, and the sentence; null when nothing is. */
-  function untWrong(def) {
+  /** What is wrong with a description before it is sent: where, and the sentence; null when nothing is. `saved` is the one the server has. */
+  function untWrong(def, saved = null) {
     const twice = all => { const seen = new Set(); for (const [key, name] of all) { const k = String(name || "").trim().toLowerCase(); if (seen.has(k)) return key; seen.add(k); } return null; };
     if (!String(def.name || "").trim()) return { at: "name", say: "Name the network." };
     if (!(Number(def.tolerance) > 0)) return { at: "tolerance", say: "Enter a distance above zero." };
     if (!def.sources.some(s => untIsEdge(s.usage))) return { at: "roles", say: "Give at least one layer of lines the role Line." };
-    if (def.trace) return null;
     for (const [part, word] of [["terminalConfigurations", "Name every terminal configuration."], ["attributes", "Name every network attribute."], ["tiers", "Name every tier."]]) {
+      if (def.trace && part !== "attributes") continue;
       const all = untList(def[part]).map((x, i) => [`${part}.${i}.name`, x.name]);
       const empty = all.find(([, n]) => !String(n || "").trim());
       if (empty) return { at: empty[0], say: word };
@@ -219,6 +302,23 @@
       if (empty >= 0) return { at: `terminalConfigurations.${i}.terminals.${empty}.name`, say: "Name every terminal." };
       const path = untList(c.paths).findIndex(p => !String(p.name || "").trim());
       if (path >= 0) return { at: `terminalConfigurations.${i}.paths.${path}.name`, say: "Name every path." };
+    }
+    // An imported network may have an attribute that no layer gives a value; one made here that has none was not finished.
+    const bare = untList(def.attributes).find(a => (!a.usage || a.usage === "none") && !untList(a.fields).length && !untList(saved?.attributes).some(x => x.id === a.id && !untList(x.fields).length));
+    if (bare && def.sources.length) return { at: `attribute-${bare.id}-${def.sources.find(s => s.usage !== "subnetLine").sourceId}`, say: `No layer gives ${bare.name} a value. Choose its field on at least one layer, or remove the network attribute.`, open: `attribute-${bare.id}` };
+    if (def.trace) return null;
+    const known = name => untList(def.attributes).some(a => untSame(a.name, name));
+    for (const [i, t] of untList(def.tiers).entries()) {
+      const how = t.subnetworkDefinition?.traceConfiguration, q = `tiers.${i}.subnetworkDefinition.traceConfiguration`;
+      for (const [j, c] of untList(how?.conditionBarriers).entries()) {
+        if (c.type === "category" ? !c.value : !c.name) return { at: `tiers.${i}.what.${j}`, say: "Choose what the condition reads, or remove the condition." };
+        if (c.type === "category") continue;
+        if (!known(c.name)) return { at: `tiers.${i}.what.${j}`, say: "The condition names a network attribute that does not exist. Choose another, or remove the condition." };
+        if (c.isSpecificValue !== false && String(c.value ?? "") === "") return { at: `${q}.conditionBarriers.${j}.value`, say: "Give the condition a value, or remove the condition." };
+      }
+      for (const [j, f] of untList(how?.functions).entries()) {
+        if (!f.networkAttributeName || !known(f.networkAttributeName)) return { at: `${q}.functions.${j}.networkAttributeName`, say: "Choose the network attribute of the total, or remove the total." };
+      }
     }
     return null;
   }
@@ -278,7 +378,7 @@
     return [...all.values()].sort((a, b) => a.tier.localeCompare(b.tier) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
 
-  const pure = { untOwn, untRoles, untNew, untPut, untKinds, untKindName, untKindsOf, untSend, untWrong, untElement, untRuleRows, untSources, untGuess, untSubnetworks, untMatches, untFitRules, untTakeSet, untValueNames, untValidated };
+  const pure = { untOwn, untRoles, untNew, untPut, untKinds, untKindName, untKindsOf, untSend, untWrong, untElement, untRuleRows, untSources, untGuess, untSubnetworks, untMatches, untFitRules, untTakeSet, untGone, untRename, untTakeAttribute, untPlain, untValueNames, untValidated };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
   root.GraticulaUtility = pure;
 
@@ -338,14 +438,16 @@
   const untAdmin = s => `/admin/services/${encodeURIComponent(s.name)}/network?folder=${encodeURIComponent(s.folder)}`;
   const untWhen = ms => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Never");
 
-  async function untAsk(url, form) {
-    let answer;
-    try {
-      answer = await api(url, form && { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...form, f: "json" }) });
-    } catch (e) {
-      if (!e.status && e instanceof TypeError) throw new Error("The server could not be reached.");
+  /** A request whose failure is a sentence, also when there was no answer at all. */
+  async function untApi(url, options) {
+    try { return await api(url, options); } catch (e) {
+      if (!e.status && e instanceof TypeError) throw new Error("The server could not be reached. Try again.");
       throw e;
     }
+  }
+
+  async function untAsk(url, form) {
+    const answer = await untApi(url, form && { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...form, f: "json" }) });
     if (answer?.error) throw new Error(answer.error.message || "The server refused it.");
     return answer;
   }
@@ -362,10 +464,13 @@
   }
 
   /** A line in a live region that is already on the page, emptied first so the same sentence twice is said twice. */
-  let untSaying = 0;
+  let untSaying = 0, untCounting = 0;
+  /** Says a count when the typing that changed it has stopped. */
+  const untSayLater = message => { clearTimeout(untCounting); untCounting = setTimeout(() => untSay(message), 700); };
   function untSay(message, bad = false) {
     const line = $("untSays");
     clearTimeout(untSaying);
+    clearTimeout(untCounting);
     if (!line) return;
     line.textContent = "";
     line.classList.toggle("bad-inline", !!bad);
@@ -382,7 +487,7 @@
     if (!untPressed) setTimeout(untFlush, 0);
   }
   function untFlush() {
-    if (!untDue || untPressed || untBusy) return;
+    if (!untDue || untPressed || untWork()) return;
     if (untDue !== unt?.draft || unt.page !== "setup") { untDue = null; return; }
     // The press may have opened or closed a part, which is heard of only after this.
     for (const x of [...document.querySelectorAll("#untBody [data-unt-details]")].filter(x => x.open !== unt.open.has(x.dataset.untDetails))) untOpened(x);
@@ -462,7 +567,16 @@
   /** What the dialog shows: the service, its layers and their fields, the network, and the set-up being edited. */
   let unt = null;
   let untReturn = null;
-  let untBusy = false;
+  /** What is under way, by service, with the sentence that says so. It goes on when the dialog is closed. */
+  const untWorks = new Map();
+  const untKey = s => `${s.folder}/${s.name}`;
+  const untWork = () => (unt ? untWorks.get(untKey(unt)) : undefined);
+  const UNT_ACTS = "#untValidate, #untOn, #untOff, #untRemove, #untChange, #untSetUp, #untImport, #untSave, #untTake, #untBack, #untRules, #untSubs [data-unt-update], #untSubs [data-unt-all]";
+  /** Shows on every button that changes the network whether one of them may be pressed now. */
+  function untMark() {
+    const busy = !!untWork();
+    for (const b of $("untDialog").querySelectorAll(UNT_ACTS)) if (busy) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
+  }
 
   async function untOpen(from) {
     const item = untItem();
@@ -480,15 +594,25 @@
 
   /** Runs one piece of work: a second press does nothing, the pressed button keeps the focus, and a refusal is said. */
   async function untDo(button, saying, work) {
-    if (untBusy) return false;
-    untBusy = true;
-    const state = unt;
+    if (untWork()) return false;
+    const state = unt, key = untKey(state);
+    // The dialog may have been closed meanwhile, and opened again on the same service: what happened is said there.
+    const here = () => unt === state || (!!unt && untKey(unt) === key && unt.page === "main");
+    untWorks.set(key, saying || "Loading…");
     button?.setAttribute("aria-disabled", "true");
+    untMark();
     if (saying) untSay(saying);
-    try { await work(); return unt === state; } catch (e) {
-      if (unt === state) untSay(e.message || String(e), true);
+    try { await work(); return here(); } catch (e) {
+      if (here()) untSay(e.message || String(e), true);
+      else if (saying) toast(`${state.title}: ${e.message || e}`);
       return false;
-    } finally { untBusy = false; button?.removeAttribute("aria-disabled"); setTimeout(untFlush, 0); }
+    } finally {
+      untWorks.delete(key);
+      button?.removeAttribute("aria-disabled");
+      untMark();
+      if (!unt) untReadState();
+      setTimeout(untFlush, 0);
+    }
   }
 
   /**
@@ -554,6 +678,9 @@
       $("untAgain").focus();
       return;
     }
+    // Work that was begun before the dialog was closed is still under way.
+    const going = untWork();
+    if (going) { untMark(); if (!say) say = going; }
     if (typeof say === "function") ({ say, focus = focus, bad = false } = say(state));
     untSay(say, bad);
     ((focus && $(focus)) || $("untTitle")).focus();
@@ -596,13 +723,14 @@
     const state = !s.on ? "Off" : s.dirty > 0 ? "Has edits to validate" : errors > 0 ? "Has errors" : "Validated";
     const stale = s.on && !s.trace ? s.subs.filter(x => x.dirty > 0).length : 0;
     const say = !s.on ? "Nothing can be traced until the network is turned on. Turning it on reads every feature and finds what is connected."
-      : s.dirty > 0 ? "A trace that meets an edit which is not validated stops with an error, or leaves the edit out." : errors > 0 && s.edits ? "Correct the features below, then validate again." : "";
+      : s.dirty > 0 ? "A trace that meets an edit which is not validated stops with an error, or leaves the edit out." : errors > 0 && s.edits ? s.trace ? "Correct the features below, then validate again." : "Correct the features below, or add the rule that is missing in the set-up. Then validate again." : "";
     $("untBody").innerHTML = `
       <dl class="untfacts"><div><dt>Kind</dt><dd>${s.trace ? "Trace network" : "Utility network"}</dd></div>
         <div><dt>State</dt><dd>${state}</dd></div>
         <div><dt>Last validated</dt><dd>${s.on && validated ? `<bdi>${h(untWhen(validated))}</bdi>` : "—"}</dd></div>
         ${s.on ? `<div><dt>Edits to validate (dirty areas)</dt><dd>${num(s.dirty)}</dd></div><div><dt>Errors</dt><dd>${num(errors)}</dd></div>` : ""}</dl>
       ${say ? `<p class="hint">${say}</p>` : ""}
+      ${s.on && errors > 0 && s.definition && !s.trace ? `<p><button type="button" class="linkbtn" id="untRules">Open the rules</button></p>` : ""}
       ${stale > 0 ? `<p class="hint">${stale === 1 ? "1 subnetwork must be updated." : `${num(stale)} subnetworks must be updated.`}</p>` : ""}
       <div class="row">${s.on ? (s.edits ? `<button type="button" id="untValidate">Validate</button>` : "")
         : s.owns ? `<button type="button" class="primary" id="untOn">Turn on</button>` : ""}
@@ -643,7 +771,7 @@
         <thead><tr><th scope="col">Subnetwork</th><th scope="col">Controllers</th><th scope="col">Last updated</th><th scope="col">State</th></tr></thead><tbody>${here.map(x => {
           const i = s.subs.indexOf(x);
           return `<tr><th scope="row" tabindex="-1" id="untS${i}"><bdi translate="no">${h(x.name)}</bdi></th><td><span class="untlabel" aria-hidden="true">Controllers:</span> <bdi translate="no">${h(x.controllers.join(", ")) || "—"}</bdi></td><td><span class="untlabel" aria-hidden="true">Updated:</span> <bdi>${h(untWhen(x.updated))}</bdi></td>
-            <td><span>${x.dirty === 2 ? "Not valid" : x.dirty ? "Must be updated" : "Up to date"}</span>${x.dirty && s.edits && s.on ? ` <button type="button" class="tiny" data-unt-update="${i}" id="untUp${i}">Update<span class="sr-only"> <bdi translate="no">${h(x.name)}</bdi></span></button>` : ""}</td></tr>`;
+            <td><span>${x.dirty === 2 ? "Not valid" : x.dirty ? "Must be updated" : x.controllers.length ? "Up to date" : "No controller"}</span>${x.dirty && s.edits && s.on ? ` <button type="button" class="tiny" data-unt-update="${i}" id="untUp${i}">Update<span class="sr-only"> <bdi translate="no">${h(x.name)}</bdi></span></button>` : ""}</td></tr>`;
         }).join("")}</tbody></table>`;
     }).join("") + (s.subs.length > s.subsShown ? `<button type="button" class="tiny" id="untMoreSubs">Show more</button>` : "");
   }
@@ -689,7 +817,7 @@
   async function untRemove(button) {
     const state = unt;
     if (!await askServerConfirm({ title: "Remove the network?", body: "The set-up, the saved traces and what was validated are lost. The features stay, and so do the layers that the server added. This cannot be undone.", action: "Remove network" }) || unt !== state) return;
-    if (await untDo(button, "Removing the network…", () => api(untAdmin(unt), { method: "DELETE" }))) { untReadState(); await untMain("The network was removed."); }
+    if (await untDo(button, "Removing the network…", () => untApi(untAdmin(unt), { method: "DELETE" }))) { untReadState(); await untMain("The network was removed."); }
   }
 
   // ------------------------------------------------------------------------------------------------- the set-up's form
@@ -734,6 +862,13 @@
     return names;
   }
 
+  /** The set-up, opened at its rules: where an error says that one is missing. */
+  async function untRules(button) {
+    await untSetUp(button);
+    if (unt?.page === "setup") untJump("unt-rules");
+  }
+  function untJump(id) { const at = $(id); at.scrollIntoView({ block: "start" }); at.focus({ preventScroll: true }); }
+
   async function untSetUp(button) {
     const state = unt;
     const draft = state.definition ? JSON.parse(JSON.stringify(state.definition)) : untNew(state.title, false, state.unit?.tolerance);
@@ -746,6 +881,7 @@
       state.rules = { kind: "", find: "", shown: UNT_FEW, add: null };
       untSay("");
       untDrawSetup();
+      $("untBody").scrollTop = 0;
       $("untTitle").focus();
     }
   }
@@ -769,7 +905,7 @@
   /** The distance at which two ends are one place, in the unit of the layers' coordinate system. */
   function untTolerance(path, value) {
     const unit = unt.unit, word = UNT_UNITS[unit?.name], size = Number(value) * (unit?.metres || 0);
-    return untField(word ? `Distance at which two ends count as connected (${word})` : "Distance at which two ends count as connected", path, value, { type: "number", extra: `min="0" step="any"`,
+    return untField(word ? `Distance at which two ends count as connected (${word})` : "Distance at which two ends count as connected", path, untPlain(value), { type: "number", extra: `min="0" step="any"`,
       hint: unit?.name === "degrees" && size > 0 ? `About ${untShort(size)} metres.` : word ? "" : "In the units of the layers' coordinate system." });
   }
   const untShort = v => Number(v.toPrecision(2)).toLocaleString(undefined, { maximumFractionDigits: 6 });
@@ -854,7 +990,7 @@
           ${untField("Network categories", `${p}.categories`, untList(k.of.categories).join(", "), { data: `data-as="list"` })}</div>
           ${s.usage === "line" ? untCheck("Others may connect along it, not only at its ends", `${p}.connectsAnywhere`, k.of.connectsAnywhere) : ""}`;
         const word = `<b${k.name ? ` translate="no"` : ""}>${h(name)}</b>`;
-        if (many.length === 1) return `<li role="group" aria-labelledby="unt-kind-${i}-${g}-${t}"><div id="unt-kind-${i}-${g}-${t}">${word}</div>${fields()}</li>`;
+        if (many.length === 1) return `<li><div role="group" aria-labelledby="unt-kind-${i}-${g}-${t}"><div id="unt-kind-${i}-${g}-${t}">${word}</div>${fields()}</div></li>`;
         const set = untIsJunction(s.usage) && d.terminalConfigurations.find(c => c.id > 0 && c.id === k.of.terminalConfigurationId);
         const about = [set ? `<bdi translate="no">${h(set.name || "—")}</bdi>` : "", role && k.of.role === "container" ? "<span>Container</span>" : role && k.of.role === "structure" ? "<span>Structure</span>" : "",
           untList(k.of.categories).length ? `<bdi translate="no">${h(k.of.categories.join(", "))}</bdi>` : ""].filter(Boolean).join(" · ");
@@ -964,6 +1100,7 @@
   function untDrawRuleList(d) {
     const r = unt.rules, name = untSideNames(d), words = x => [name(x.from), name(x.to)].join(" – ");
     const all = d.rules.map((x, i) => [x, i]).filter(([x]) => (!r.kind || x.kind === r.kind) && (!r.find || untMatches(`${words(x)} ${x.via ? name(x.via) : ""}`, r.find))), here = all.length > UNT_PAGE ? all.slice(0, r.shown) : all;
+    if (!all.length && r.find) return `<p class="hint">No rule has such a name.</p>`;
     return `<p class="hint">Rules: ${num(all.length)}</p>
       <ul class="untlist">${here.map(([x, i], n) => `<li id="unt-r${n}" tabindex="-1"><span><span class="hint">${UNT_RULES[x.kind]}</span><br><bdi translate="no">${h(words(x))}</bdi>${x.via ? `<br><span class="hint">through <bdi translate="no">${h(name(x.via))}</bdi></span>` : ""}</span>${untDrop("rule", i, words(x), "rules")}</li>`).join("")}</ul>
       ${all.length > here.length ? `<button type="button" class="tiny" id="unt-more-rules">Show more</button>` : ""}`;
@@ -1066,12 +1203,16 @@
         body: `Asset types that use it: ${num(uses.kinds)}. They will have one terminal. Rules that name its terminals: ${num(uses.rules)}. They are removed too.`, action: "Remove" })) return;
       if (unt !== state || unt.draft !== d) return;
       untTakeSet(d, i);
+    } else if (what === "attribute") {
+      const uses = untTakeAttribute(d, i, true);
+      if (uses && !await askServerConfirm({ title: "Remove the network attribute?", body: `Tiers that use it: ${num(uses)}. Their conditions and totals that read it are removed too.`, action: "Remove" })) return;
+      if (unt !== state || unt.draft !== d) return;
+      untTakeAttribute(d, i);
     } else if (what === "terminal") {
       const [t] = d.terminalConfigurations[i].terminals.splice(j, 1);
       for (const p of untList(d.terminalConfigurations[i].paths)) if (p.pairs) p.pairs = p.pairs.filter(x => !x.includes(t.id));
       d.rules = d.rules.filter(r => ![r.from, r.to, r.via].some(s => s && s.terminal === t.id && t.id > 1));
     } else if (what === "path") d.terminalConfigurations[i].paths.splice(j, 1);
-    else if (what === "attribute") d.attributes.splice(i, 1);
     else if (what === "tier") d.tiers.splice(i, 1);
     else if (what === "barrier") untHow(d.tiers[i]).conditionBarriers.splice(j, 1);
     else if (what === "total") untHow(d.tiers[i]).functions.splice(j, 1);
@@ -1121,8 +1262,13 @@
       try {
         await untLayerDoc(id);
         if (unt !== state || unt.draft !== d) return;
-        const source = untPut(d, id, role, untFieldsOf(id));
-        if (source && !unt.docs.get(id).kindsRead) await untReadKinds(source);
+        const rules = d.rules.length, there = d.sources.some(s => s.layerId === id), source = untPut(d, id, role, untFieldsOf(id));
+        const change = d.rules.length - rules, name = unt.layers.find(l => l.id === id)?.name || "";
+        // Its kinds are read where it has none yet: one that was in the network before came back with its own.
+        if (source && (!unt.docs.get(id).kindsRead || !untKindsOf(source).some(k => k.name))) await untReadKinds(source);
+        if (unt !== state || unt.draft !== d) return;
+        if (!source && there) untSay(change ? `${name} is out of the network. Rules removed with it: ${num(-change)}.` : `${name} is out of the network.`);
+        else if (source && !there && change > 0) untSay(`${name} is in the network again, with what was set before. Rules: ${num(change)}.`);
       } catch (e) { untSay(e.message || String(e), true); }
       if (unt === state && unt.draft === d) untSoon();
     } else if (t.dataset.kinds !== undefined) {
@@ -1152,7 +1298,8 @@
     else if (t.dataset.untSide !== undefined) { unt.rules.add.sides[Number(t.dataset.untSide)] = t.value; unt.rules.add.terminals[Number(t.dataset.untSide)] = ""; untSoon(); }
     else if (t.dataset.untSideTerminal !== undefined) unt.rules.add.terminals[Number(t.dataset.untSideTerminal)] = t.value;
     else if (t.dataset.untPath) {
-      untPutAt(t.dataset.untPath, untRead(t));
+      const named = /^attributes\.(\d+)\.name$/.exec(t.dataset.untPath);
+      if (named) untRename(d, Number(named[1]), untRead(t)); else untPutAt(t.dataset.untPath, untRead(t));
       if (/terminalConfigurationId$/.test(t.dataset.untPath)) { const gone = untFitRules(d); if (gone) untSay(`Rules removed, because they named terminals this asset type no longer has: ${num(gone)}.`); }
       // What another part of the form shows by this name, or by this choice, follows it when the control is left.
       if (/\.name$|\.categories$|\.role$|^tolerance$|terminalConfigurationId$/.test(t.dataset.untPath) || t.dataset.redraw !== undefined) untSoon();
@@ -1160,10 +1307,11 @@
   }
 
   async function untSave(button) {
-    const d = unt.draft, wrong = untWrong(d);
+    const d = unt.draft, state = unt, wrong = untWrong(d, unt.definition);
     if (wrong) {
       const part = wrong.at.split("."), of = part[0] === "terminalConfigurations" ? d.terminalConfigurations[part[1]] : part[0] === "attributes" ? d.attributes[part[1]] : part[0] === "tiers" ? d.tiers[part[1]] : null;
       if (of) unt.open.add(part[0] === "tiers" ? `tier-${of.id}-${of.domainNetworkId}` : part[0] === "attributes" ? `attribute-${of.id}` : `set-${of.id}`);
+      if (wrong.open) unt.open.add(wrong.open);
       if (/^terminal-add-/.test(wrong.at)) unt.open.add(`set-${d.terminalConfigurations[Number(wrong.at.slice(13))].id}`);
       untDrawSetup(untId(wrong.at));
       const field = $(untId(wrong.at));
@@ -1171,8 +1319,13 @@
       untSay(wrong.say, true);
       return;
     }
-    const before = !!unt.definition;
-    if (!await untDo(button, before ? "Saving the set-up…" : "Setting up the network…", () => api(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ definition: untSend(d, unt.fields) }) }))) return;
+    const before = !!unt.definition, out = untGone(d).filter(g => state.definition?.sources.some(s => s.layerId === g.layerId)), rules = out.reduce((n, g) => n + g.rules, 0);
+    if (out.length) {
+      const names = out.map(g => unt.layers.find(l => l.id === g.layerId)?.name || String(g.layerId)).join(", ");
+      if (!await askServerConfirm({ title: "Save with fewer layers?", body: `Layers that leave the network: ${names}. Rules removed with them: ${num(rules)}. Their features stay.`, action: "Save the set-up" })) return;
+      if (unt !== state || unt.draft !== d) return;
+    }
+    if (!await untDo(button, before ? "Saving the set-up…" : "Setting up the network…", () => untApi(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ definition: untSend(d, unt.fields) }) }))) return;
     unt.docs.clear();
     untReadState();
     await untMain(before ? "Saved. Turn the network on to use the change." : "The network is set up. Turn it on to use it.", "untOn");
@@ -1247,7 +1400,7 @@
     const used = [...f.map.values()], twice = used.find((v, i) => used.indexOf(v) !== i);
     if (twice !== undefined) { untSay("One layer is chosen twice. Each takes part once.", true); $(`unt-map-${[...f.map].filter(([, v]) => v === twice)[1][0]}`)?.focus(); return; }
     if (!untSources(f.element).some(s => untIsEdge(s.usage) && f.map.has(s.layerId))) { untSay("Choose a layer for at least one kind of line.", true); $("unt-map").focus(); return; }
-    if (!await untDo(button, "Importing the network…", () => api(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" },
+    if (!await untDo(button, "Importing the network…", () => untApi(untAdmin(unt), { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dataElement: f.element, rules: f.rules || undefined, layers: Object.fromEntries(f.map), tolerance: Number(untFileTolerance()) }) }))) return;
     unt.docs.clear();
     untReadState();
@@ -1261,7 +1414,7 @@
 
   async function untBack() {
     const state = unt;
-    if (untBusy || !await untMayLeave() || unt !== state) return;
+    if (untWork() || !await untMayLeave() || unt !== state) return;
     const from = state.page;
     $("untBody").innerHTML = `<p class="hint">Loading the network…</p>`;
     $("untActions").innerHTML = "";
@@ -1282,14 +1435,15 @@
     if (!t) return;
     if (t.dataset.untOpen !== undefined) { untOpen(t); return; }
     if (t.id === "untClose") { untClose(); return; }
-    if (!unt || !t.closest("#untDialog") || t.getAttribute("aria-disabled") === "true" || untBusy) return;
+    if (!unt || !t.closest("#untDialog") || (t.getAttribute("aria-disabled") === "true" && !untWork())) return;
+    if (untWork()) { untSay(`Wait until this is over: ${untWork()}`.trim()); return; }
     if (t.dataset.untUpdate) { untUpdate(t, unt.subs[+t.dataset.untUpdate]); return; }
     if (t.dataset.untAll) { untUpdate(t, null, unt.net.tiers[+t.dataset.untAll]); return; }
     if (t.dataset.untAdd) { untAdd(t.dataset.untAdd, t.dataset.i); return; }
     if (t.dataset.untDrop) { untDropped(t); return; }
-    if (t.dataset.untJump) { const at = $(t.dataset.untJump); at.scrollIntoView({ block: "start" }); at.focus({ preventScroll: true }); return; }
+    if (t.dataset.untJump) { untJump(t.dataset.untJump); return; }
     ({
-      untSetUp, untChange: untSetUp, untImport, untSave, untTake, untBack, untValidate, untOn, untOff, untRemove, untAgain: () => untMain(),
+      untSetUp, untChange: untSetUp, untRules, untImport, untSave, untTake, untBack, untValidate, untOn, untOff, untRemove, untAgain: () => untMain(),
       untMoreErrors: () => untDo(t, "", async () => { const state = unt, first = unt.shown; unt.shown += UNT_PAGE; await untNumbers(state); if (unt !== state || !$("untErrors")) return; untDrawErrors(); $(`untE${first}`)?.focus(); }),
       untMoreSubs: () => { const there = new Set([...document.querySelectorAll('[id^="untS"][scope]')].map(x => x.id)); unt.subsShown += UNT_PAGE; untDrawSubs();
         ([...document.querySelectorAll('[id^="untS"][scope]')].find(x => !there.has(x.id)) || $("untSubsHead")).focus(); },
@@ -1314,10 +1468,13 @@
       const i = Number(t.dataset.untFind), s = unt.draft.sources[i];
       unt.finds.set(s.sourceId, t.value);
       $(`unt-kinds-${i}`).innerHTML = untDrawKinds(s, i, unt.draft);
+      const n = document.querySelectorAll(`#unt-kinds-${i} > ul > li`).length;
+      untSayLater(n ? `Asset types: ${num(n)}` : "No asset type has such a name.");
     } else if (unt?.draft && t.id === "unt-rule-find") {
       unt.rules.find = t.value.trim();
       unt.rules.shown = UNT_FEW;
       $("unt-rule-list").innerHTML = untDrawRuleList(unt.draft);
+      untSayLater($("unt-rule-list").querySelector("p.hint").textContent);
     }
     if (!t.getAttribute("aria-invalid")) return;
     t.removeAttribute("aria-invalid");
@@ -1335,6 +1492,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     $("untDialog")?.addEventListener("cancel", event => { if (unt?.touched) { event.preventDefault(); untClose(); } });
     $("untDialog")?.addEventListener("close", () => {
+      const going = untWork();
+      if (going) { if ($("untState")) $("untState").textContent = going; toast(`${unt.title}: ${going} You can go on working; it does not stop.`, "info"); }
       unt = untDue = null;
       untPressed = false;
       if (untReturn?.isConnected) untReturn.focus(); else document.querySelector("[data-unt-open]")?.focus();
