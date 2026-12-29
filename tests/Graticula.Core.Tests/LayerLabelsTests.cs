@@ -105,4 +105,95 @@ public sealed class LayerLabelsTests
     [InlineData("""[{"labelExpression":"[name]","symbol":{"font":{"size":-1}}}]""")]
     public void Labels_that_are_not_labels_are_refused(string labels) =>
         Assert.Throws<SymbologyException>(() => Store(labels));
+
+    private static Drawn Draw(Graticula.Geometries.Geometry shape, GeometryKind kind, string symbol)
+    {
+        string stored = SymbologyConversion.Read(
+            $$"""{"renderer":{"type":"simple","symbol":{{symbol}}},"labelingInfo":[{"labelExpression":"[name]"}]}""", kind, Columns).Canonical;
+        Drawn canvas = new(200, 200);
+        MapRenderer renderer = new(canvas, new PixelTransform(new Envelope(0, 0, 100, 100), 200, 200), geographic: false);
+        MapRenderer.Pass pass = renderer.Begin(SymbologyPlan.Compile(stored));
+        pass.Draw(new Feature("1", shape, new FeatureSchema(["name", "pop"]), ["Ada", 5]));
+        renderer.FinishLabels();
+        return canvas;
+    }
+
+    /// <summary>ADR-392: only an area's name was drawn.</summary>
+    [Fact]
+    public void A_point_s_and_a_line_s_name_are_drawn()
+    {
+        const string Line = """{"type":"esriSLS","style":"esriSLSSolid","color":[0,0,0,255],"width":1}""";
+        (string text, double x, double _) = Assert.Single(Draw(new Point(50, 50), GeometryKind.Point, """{"type":"esriSMS","size":8,"color":[1,2,3,255]}""").Names);
+        Assert.Equal(("Ada", 100.0), (text, x));
+
+        // 100 long: halfway is the corner's far side, not the middle vertex.
+        (_, x, double y) = Assert.Single(Draw(
+            new LineString(XySequence.Wrap([10, 10, 30, 10, 30, 90])), GeometryKind.LineString, Line).Names);
+        Assert.Equal((60.0, 120.0), (x, y));
+    }
+
+    /// <summary>ADR-392: the outline was a `line` layer over a point, which draws nothing.</summary>
+    [Fact]
+    public void A_marker_s_outline_is_the_circle_s_own()
+    {
+        const string Ringed =
+            """{"type":"esriSMS","style":"esriSMSCircle","color":[1,2,3,255],"size":9,"outline":{"type":"esriSLS","style":"esriSLSSolid","color":[200,0,0,128],"width":1.5}}""";
+        MapSymbol.Marker marker = Assert.Single(Draw(new Point(50, 50), GeometryKind.Point, Ringed).Markers);
+        Assert.Equal((2.0, (byte)200, (byte)128), (marker.OutlineWidth, marker.OutlineColour.R, marker.OutlineColour.A));
+
+        string stored = SymbologyConversion.Read($$"""{"renderer":{"type":"simple","symbol":{{Ringed}} } }""", GeometryKind.Point, Columns).Canonical;
+        JsonObject style = SymbologyConversion.ToStyle(stored, "towns", GeometryKind.Point).Style;
+        JsonObject one = Assert.IsType<JsonObject>(Assert.Single(style["layers"]!.AsArray()));
+        Assert.Equal("circle", (string?)one["type"]);
+
+        // And the style read back keeps it.
+        JsonNode back = SymbologyConversion.ToDrawingInfo(
+            SymbologyConversion.Read(style.ToJsonString(), GeometryKind.Point, Columns).Canonical, "towns", GeometryKind.Point).DrawingInfo;
+        Assert.Equal(1.5, (double)back["renderer"]!["symbol"]!["outline"]!["width"]!);
+    }
+
+    private sealed class Drawn(int width, int height) : IMapCanvas
+    {
+        public System.Collections.Generic.List<(string Text, double X, double Y)> Names { get; } = [];
+
+        public System.Collections.Generic.List<MapSymbol.Marker> Markers { get; } = [];
+
+        public int Width => width;
+
+        public int Height => height;
+
+        public void Clear(Rgba colour)
+        {
+        }
+
+        public void FillArea(PixelPath path, MapSymbol.Area symbol)
+        {
+        }
+
+        public void StrokeLine(PixelPath path, MapSymbol.Stroke symbol)
+        {
+        }
+
+        public void DrawMarker(double x, double y, MapSymbol.Marker symbol) => Markers.Add(symbol);
+
+        public void DrawPicture(double x, double y, MapSymbol.Picture symbol)
+        {
+        }
+
+        public PixelBox MeasureLabel(string text, MapSymbol.Label symbol, double x, double y) =>
+            new(x, y, x, y);
+
+        public void DrawLabel(string text, MapSymbol.Label symbol, double x, double y) => Names.Add((text, x, y));
+
+        public void DrawImage(
+            System.ReadOnlySpan<Rgba> pixels, int imageWidth, int imageHeight, PixelBox destination)
+        {
+        }
+
+        public byte[] Encode(MapImageFormat format, int quality) => [];
+
+        public void Dispose()
+        {
+        }
+    }
 }
