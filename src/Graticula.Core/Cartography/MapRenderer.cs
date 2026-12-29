@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Graticula.Features;
 using Graticula.Geometries;
 
@@ -494,7 +495,7 @@ public sealed class MapRenderer
             return false;
         }
 
-        if (GeometryMeasures.LabelPoint(geometry) is not { } anchor)
+        if (Anchor(geometry) is not { } anchor)
         {
             return false;
         }
@@ -503,6 +504,33 @@ public sealed class MapRenderer
             content, symbol, _transform.X(anchor.X), _transform.Y(anchor.Y) - (text.Rise * symbol.Size)));
 
         return true;
+    }
+
+    /// <summary>
+    /// Where a feature's name goes: at a point, halfway along the longest line, inside the largest area — ADR-392.
+    /// </summary>
+    /// <remarks>
+    /// Only the area had a place until 2026-12-29, so a point's or a line's name was read from the style and never drawn.
+    /// </remarks>
+    private static Graticula.Geometries.Point? Anchor(Geometry geometry)
+    {
+        switch (geometry)
+        {
+            case Graticula.Geometries.Point point:
+                return point;
+
+            case MultiPoint { Parts: [{ } first, ..] }:
+                return first;
+
+            case LineString line:
+                return GeometryMeasures.Halfway(line);
+
+            case MultiLineString { Parts.Count: > 0 } lines:
+                return GeometryMeasures.Halfway(lines.Parts.MaxBy(GeometryMeasures.Length)!);
+
+            default:
+                return GeometryMeasures.LabelPoint(geometry);
+        }
     }
 
     private bool Markers(Geometry geometry, MapSymbol.Marker symbol)

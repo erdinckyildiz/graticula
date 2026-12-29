@@ -490,7 +490,7 @@ public sealed class SymbologyPlan
                     paint["circle-radius"] is { } radius
                         ? StyleExpression.Compile(radius)
                         : Constant(5),
-                    StyleExpression.Compile(paint["circle-stroke-color"]),
+                    Opacity(paint, "circle-stroke-color", "circle-stroke-opacity"),
                     paint["circle-stroke-width"] is { } stroke
                         ? StyleExpression.Compile(stroke)
                         : Constant(0))
