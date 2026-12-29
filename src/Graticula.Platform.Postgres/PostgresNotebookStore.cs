@@ -137,6 +137,32 @@ public sealed class PostgresNotebookStore : INotebookStore
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<NotebookSession>> OpenAllAsync(Guid owner, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            $"select {Columns} {From} where s.principal_id = @owner and s.state <> 'ended' order by s.created_at");
+        command.Parameters.AddWithValue("owner", owner);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        List<NotebookSession> open = [];
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            open.Add(Read(reader));
+        }
+
+        return open;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> WaitsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        // The session's id is its job's.
+        await using NpgsqlCommand command = _dataSource.CreateCommand("select exists (select 1 from job where id = @id and status = 'queued')");
+        command.Parameters.AddWithValue("id", id);
+        return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<NotebookSession>> RunsAsync(string? item, Guid? task, int most, CancellationToken cancellationToken)
     {
         await using NpgsqlCommand command = _dataSource.CreateCommand(

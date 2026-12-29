@@ -19,6 +19,7 @@
   const state = {
     item: null, doc: null, me: null, manages: false, about: null, dirty: false, saving: false, overwrite: false,
     session: null, version: 0, sequences: new Map(), states: new Map(), chosen: null, editing: null, trusted: false, gone: [], polling: 0,
+    wrote: false, misses: 0, out: false, ranAny: false, failed: null, left: null,
   };
   const views = new Map();  // a cell's id → its elements
 
@@ -38,7 +39,11 @@
   function add(box, ...kids) { box.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return box; }
   const theirs = text => el("bdi", { translate: "no" }, text);
 
-  const say = (text, bad = false) => { const p = $("nbSays"); p.textContent = text; p.hidden = !text; p.classList.toggle("bad", bad); };
+  /** What stands under the bar; a way on, a link or a button, may follow the words. */
+  const say = (text, bad = false, ...ways) => { const p = $("nbSays"); p.textContent = text; for (const w of ways.filter(Boolean)) p.append(" ", w); p.hidden = !text; p.classList.toggle("bad", bad); };
+  const signInLink = () => el("a", { href: "/rest/login?return=%2Fstudio%2Fnotebooks", target: "_blank", rel: "opener" }, "Sign in in a new tab");
+  /** What failed, in its own words — or, when the sign-in is what ended, how to go on without losing the page. */
+  const went = (words, e, again) => (state.out ? say(again, true, signInLink()) : say(t(words, String(e.message).replace(/\.+$/, "")), true));
   const heard = text => { const p = $("nbHeard"); p.textContent = ""; setTimeout(() => { p.textContent = text; }, 40); };
 
   const ICONS = {
@@ -65,6 +70,8 @@
 
   /** A request of this server's: its answer, or an Error in the server's words. */
   async function api(url, { method, json, form, blob } = {}) {
+    // Signed in again in another tab: this one takes that sign-in up before it asks anything more.
+    if (state.out) { state.out = false; await exchangeSession(); }
     const headers = { Accept: "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) };
     let body;
     if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
@@ -74,7 +81,11 @@
     catch { throw new Error("the server did not answer"); }
     if (blob && r.ok) return r.blob();
     const said = await r.json().catch(() => null);
-    if (!r.ok || (said && said.error)) throw Object.assign(new Error((said && said.error && said.error.message) || `${r.status} ${r.statusText}`.trim()), { status: said?.error?.code || r.status });
+    if (!r.ok || (said && said.error)) {
+      const status = said?.error?.code || r.status;
+      if ([401, 498, 499].includes(status) && state.me && state.me.authenticated) state.out = true;
+      throw Object.assign(new Error((said && said.error && said.error.message) || `${r.status} ${r.statusText}`.trim()), { status });
+    }
     return said;
   }
   const fetchBytes = async url => (await api(url, { blob: true })).arrayBuffer();
@@ -86,14 +97,19 @@
   const clock = ms => new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
   const lasted = s => (s < 10 ? t("{0} s", new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(s)) : s < 90 ? t("{0} s", Math.round(s)) : t("{0} min", Math.round(s / 60)));
 
-  function touched() {
+  /** The notebook differs from the one that is kept; `wrote` when it is the reader's own doing and not a cell's answer. */
+  function touched(wrote = true) {
+    const first = wrote && !state.wrote && !state.manages;
     state.dirty = true;
+    state.wrote = state.wrote || wrote;
     state.overwrite = false;
     drawSaved();
+    if (first) heard($("nbSaved").textContent);
   }
+  const signedIn = () => !!(state.me && state.me.authenticated);
   function drawSaved() {
-    $("nbSaved").textContent = !state.manages ? "" : state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved";
-    $("nbSaved").classList.toggle("dirty", state.dirty && state.manages);
+    $("nbSaved").textContent = !state.manages ? (!state.wrote ? "" : signedIn() ? t("Your changes are not kept. Save a copy to keep them.") : t("Your changes are not kept. Download the notebook to keep them.")) : state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved";
+    $("nbSaved").classList.toggle("dirty", state.manages ? state.dirty : state.wrote);
   }
 
   // ------------------------------------------------------------------------------------------------- a dialog
@@ -112,9 +128,30 @@
       // Whoever closed it may have put the focus in a new cell since: only a lost focus goes back.
       if (lost && back && back.isConnected) back.focus();
     });
+    // Enter in a field is its form's own button, as everywhere else.
+    box.addEventListener("keydown", e => {
+      if (e.key !== "Enter" || e.isComposing || !e.target.matches('input:not([type="checkbox"], [type="search"])')) return;
+      const go = e.target.closest(".nbTaskForm")?.querySelector("button.primary") || box.querySelector("footer button.primary");
+      if (go && !go.disabled && !go.hidden) { e.preventDefault(); go.click(); }
+    });
     document.body.append(box);
     box.showModal();
     return box;
+  }
+  /** What is wrong with a field stands beside it: a low window's dialog foot is out of sight. */
+  function wrong(input, words) {
+    well(input);
+    const why = el("p.bad.nbWhyNot", { id: `${input.id}Why` }, words);
+    input.after(why);
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", why.id);
+    input.addEventListener("input", () => well(input), { once: true });
+    input.focus();
+  }
+  function well(input) {
+    $(`${input.id}Why`)?.remove();
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
   }
   /** A question with one way on: true when it is taken. */
   const ask = (title, words, yes, danger = false) => new Promise(done => {
@@ -122,7 +159,8 @@
     const box = dialog(title, words.map(w => el("p", {}, w)), [el("button", { type: "button", onclick: () => box.close() }, "Cancel"),
       el(`button.${danger ? "nbDanger" : "primary"}`, { type: "button", onclick: () => { answer = true; box.close(); } }, yes)]);
     box.addEventListener("close", () => done(answer));
-    box.querySelector("footer button:last-child").focus();
+    // Each of these questions is before something that cannot be taken back.
+    box.querySelector("footer button").focus();
   });
 
   // ------------------------------------------------------------------------------------------------- the cells
@@ -162,13 +200,14 @@
     const v = {
       gutter: el("div.nbGutter"), work: el("div.nbWork"), out: el("div.nbOut"), mark: el("p.nbMark", { hidden: true }),
     };
-    v.box = el(`div.nbCell.${code ? "code" : "text"}`, { role: "group", tabindex: "-1", "data-id": c.id }, v.gutter, el("div.nbBody", {}, v.mark, v.work, code ? v.out : null));
+    v.skipped = el("p.nbMark", { hidden: true }, "Not run: a cell before it did not finish.");
+    v.box = el(`div.nbCell.${code ? "code" : "text"}`, { role: "group", tabindex: "-1", "data-id": c.id }, v.gutter, el("div.nbBody", {}, v.mark, v.work, code ? [v.skipped, v.out] : null));
     views.set(c.id, v);
     v.box.addEventListener("focusin", () => choose(c.id));
     v.box.addEventListener("mousedown", () => choose(c.id));
     v.box.addEventListener("keydown", e => cellKey(e, c));
     if (code) {
-      v.run = el("button.nbRun", { type: "button", "aria-label": "Run this cell", title: "Run this cell", onclick: () => runCells([c.id]) }, icon("run"));
+      v.run = el("button.nbRun", { type: "button", "aria-label": "Run this cell", title: "Run this cell", onclick: () => (state.states.get(c.id) === "running" ? stop() : runCells([c.id])) }, icon("run"));
       v.count = el("span.nbCount");
       add(v.gutter, v.run, v.count);
       v.edit = editor(c, v);
@@ -196,7 +235,11 @@
     const now = state.states.get(c.id);
     v.box.classList.toggle("running", now === "running");
     v.box.classList.toggle("queued", now === "queued");
-    v.box.classList.toggle("failed", now === "error" || (!now && c.outputs.some(o => o.output_type === "error")));
+    v.box.classList.toggle("failed", now === "error" || (!now && c.outputs.some(o => o.output_type === "error" && o.ename !== "Stopped")));
+    v.skipped.hidden = now !== "skipped";
+    // The cell that runs is stopped where it was started: on a phone the toolbar may be far from it.
+    const label = now === "running" ? "Stop this cell" : "Run this cell";
+    if (v.run.getAttribute("aria-label") !== label) { v.run.setAttribute("aria-label", label); v.run.title = label; v.run.replaceChildren(icon(now === "running" ? "stop" : "run")); }
     v.count.replaceChildren(now === "running" ? el("span", { class: "nbSpin", role: "img", "aria-label": "Running" }) : now === "queued" ? el("span", { title: "Waiting", role: "img", "aria-label": "Waiting" }, "…")
       : c.count === null ? "" : el("bdi", { translate: "no", title: t("Run as number {0}", c.count) }, `[${c.count}]`));
   }
@@ -253,7 +296,14 @@
     const { area, put } = e, from = area.selectionStart, to = area.selectionEnd;
     if (event.isComposing) return;
     if (names.open && namesKey(event)) return;
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (c.type !== "code") { endText(c); } focusCell(c.id); return; }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (c.type !== "code") endText(c);
+      focusCell(c.id);
+      leave(c);
+      return;
+    }
     if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault();
       const next = N.indent(area.value, from, to, event.shiftKey);
@@ -266,7 +316,7 @@
       return;
     }
     if (event.key === " " && event.ctrlKey && c.type === "code") { event.preventDefault(); openNames(c, e); return; }
-    if (event.key === "/" && (event.ctrlKey || event.metaKey) && c.type === "code") {
+    if ((event.key === "/" || event.code === "Slash" && event.key !== "7" && !event.shiftKey) && (event.ctrlKey || event.metaKey) && c.type === "code") {
       event.preventDefault();
       const start = area.value.lastIndexOf("\n", from - 1) + 1, stop = area.value.indexOf("\n", to) < 0 ? area.value.length : area.value.indexOf("\n", to);
       const lines = area.value.slice(start, stop).split("\n"), off = lines.every(l => !l.trim() || /^\s*#/.test(l));
@@ -275,29 +325,56 @@
     }
   }
 
+  /**
+   * Tab after Escape goes on from the cell: its button and its field, which come after the cell itself, are passed over
+   * until the focus is elsewhere. Without this Tab would lead into the field that was just left.
+   */
+  function leave(c) {
+    const v = views.get(c.id), over = [v.run, v.edit && v.edit.area].filter(Boolean);
+    if (c.type !== "code") return;
+    for (const x of over) x.tabIndex = -1;
+    const back = e => { if (e.target === v.box) return; document.removeEventListener("focusin", back); for (const x of over) x.removeAttribute("tabindex"); };
+    document.addEventListener("focusin", back);
+  }
+
   // ---------- the names a cell may go on with
 
   const names = { open: false, list: null, at: 0, all: [], from: 0, to: 0, e: null };
   async function openNames(c, e) {
     const area = e.area, at = area.selectionStart, code = area.value;
-    if (!state.session || state.session.state !== "ready") { heard(t("Run the notebook first: names are offered from what it has run.")); return; }
+    if (!state.session || state.session.state !== "ready") { note(e, t("Run the notebook first: names are offered from what it has run.")); return; }
     let got = null;
     try { got = await api(`${HERE}/session/complete`, { json: { code, at } }); } catch { /* nothing is offered */ }
     if (area.value !== code || area.selectionStart !== at || document.activeElement !== area) return;
-    if (!got || !got.names.length) { heard(t("No names to offer.")); return; }
+    if (!got || !got.names.length) { note(e, t("No names to offer.")); return; }
     if (got.names.length === 1) { e.put(got.names[0], got.from, at); return; }
     shutNames();
     names.list = el("ul.nbNames", { role: "listbox", id: "nbNames", "aria-label": "Names", translate: "no" }, got.names.map((n, i) =>
       el("li", { role: "option", id: `nbName${i}`, onmousedown: ev => { ev.preventDefault(); names.at = i; takeName(); } }, n)));
     Object.assign(names, { open: true, all: got.names, at: 0, from: got.from, to: at, e });
-    const before = code.slice(0, got.from), line = before.split("\n").length, column = before.length - before.lastIndexOf("\n") - 1;
-    names.list.style.insetBlockStart = `${line * parseFloat(getComputedStyle(area).lineHeight) + 12}px`;
-    names.list.style.setProperty("--column", column);
-    e.box.append(names.list);
+    under(e, names.list, got.from);
     area.setAttribute("aria-controls", "nbNames");
     area.setAttribute("aria-autocomplete", "list");
     showName();
     heard(t("{0} names. The arrows choose, Enter writes.", got.names.length));
+  }
+  /** A box under a place in the code. */
+  function under(e, box, at) {
+    const before = e.area.value.slice(0, at), line = before.split("\n").length, column = before.length - before.lastIndexOf("\n") - 1;
+    box.style.insetBlockStart = `${line * parseFloat(getComputedStyle(e.area).lineHeight) + 12}px`;
+    box.style.setProperty("--column", column);
+    e.box.append(box);
+  }
+  /** Why no names are offered, where they would have been. */
+  function note(e, text) {
+    e.box.querySelector(".nbNote")?.remove();
+    const p = el("p.nbNames.nbNote", { dir: "auto", "aria-hidden": "true" }, text);
+    under(e, p, e.area.selectionStart);
+    heard(text);
+    const gone = () => { p.remove(); e.area.removeEventListener("keydown", gone); e.area.removeEventListener("blur", gone); };
+    e.area.addEventListener("keydown", gone);
+    e.area.addEventListener("blur", gone);
+    setTimeout(gone, 4000);
   }
   function showName() {
     [...names.list.children].forEach((li, i) => li.setAttribute("aria-selected", i === names.at ? "true" : "false"));
@@ -352,8 +429,8 @@
   const endText = c => drawText(c, false);
 
   /** A wide table scrolls in a box of its own, which the keyboard reaches. */
-  function wrap(table) {
-    const box = el("div.nbWide", { tabindex: "0", role: "region", "aria-label": "Table" });
+  function wrap(table, name = "Table") {
+    const box = el("div.nbWide", { tabindex: "0", role: "region", "aria-label": name });
     table.replaceWith(box);
     box.append(table);
   }
@@ -362,28 +439,30 @@
 
   function drawOutputs(c) {
     const v = views.get(c.id);
-    const mark = JSON.stringify(c.outputs);
+    const mark = JSON.stringify([c.outputs, c.count]);
     if (v.drawn === mark) return;
     v.drawn = mark;
-    v.out.replaceChildren(...outputsOf(c.outputs));
+    v.out.replaceChildren(...outputsOf(c.outputs, c.count));
     v.out.hidden = !c.outputs.length;
   }
 
-  function outputsOf(outputs) {
+  /** `number`: the one the reader sees beside the cell, which tells its outputs' regions from the others'. */
+  function outputsOf(outputs, number = null) {
+    const named = label => (number ? t("{0}, cell {1}", t(label), `[${number}]`) : label);
     return outputs.map(o => {
-      if (o.output_type === "stream") return el(`pre.nbPrinted${o.name === "stderr" ? ".err" : ""}`, { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": o.name === "stderr" ? "Warnings" : "Printed" }, N.plain(N.textOf(o.text)));
+      if (o.output_type === "stream") return el(`pre.nbPrinted${o.name === "stderr" ? ".err" : ""}`, { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": named(o.name === "stderr" ? "Warnings" : "Printed") }, N.plain(N.textOf(o.text)));
       if (o.output_type === "error") {
         const trace = N.plain((o.traceback || []).join("\n")).trim(), short = o.evalue ? `${o.ename}: ${N.plain(o.evalue)}` : String(o.ename || "");
         // What ended the cell first; where it happened under it. A refusal in a sentence has no other place.
-        return el("div.nbError", { role: "group", "aria-label": "Error" }, el("p", { translate: "no", dir: "auto" }, o.ename === "Stopped" || o.ename === "Not run" || trace === N.plain(o.evalue) ? el("span", { translate: "yes" }, trace) : short),
+        return el(`div.nbError${o.ename === "Stopped" ? ".stopped" : ""}`, { role: "group", "aria-label": named(o.ename === "Stopped" ? "Stopped" : "Error") }, el("p", { translate: "no", dir: "auto" }, o.ename === "Stopped" || o.ename === "Not run" || trace === N.plain(o.evalue) ? el("span", { translate: "yes" }, trace) : short),
           trace && trace !== short && trace !== N.plain(o.evalue) && o.ename !== "Stopped" && o.ename !== "Not run" ? el("details", { open: trace.split("\n").length < 12 }, el("summary", {}, "Where it happened"), el("pre", { translate: "no", dir: "ltr" }, trace)) : null);
       }
       const s = N.shown(o);
       if (!s) return null;
-      if (s.form === N.MAP) return mapOutput(s.value);
+      if (s.form === N.MAP) return mapOutput(s.value, named("Map"));
       if (s.form === "text/html" || s.form === "text/markdown") {
-        const box = el("div.nbHtml", { translate: "no", html: N.safe(s.form === "text/html" ? s.value : N.markdown(s.value), D.sanitizeHtml) });
-        for (const table of box.querySelectorAll("table")) wrap(table);
+        const box = el("div.nbHtml", { translate: "no", dir: s.form === "text/html" ? "ltr" : "auto", html: N.safe(s.form === "text/html" ? s.value : N.markdown(s.value), D.sanitizeHtml) });
+        for (const table of box.querySelectorAll("table")) wrap(table, named("Table"));
         return box;
       }
       if (/^image\//.test(s.form)) {
@@ -392,13 +471,13 @@
         const alt = o.metadata && typeof o.metadata.alt === "string" ? o.metadata.alt : null;
         return el("img.nbPicture", { src: data, alt: alt || "Picture drawn by this cell" });
       }
-      return el("pre.nbValue", { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": "Value" }, s.form === "application/json" ? JSON.stringify(s.value, null, 2) : N.plain(s.value));
+      return el("pre.nbValue", { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": named("Value") }, s.form === "application/json" ? JSON.stringify(s.value, null, 2) : N.plain(s.value));
     }).filter(Boolean);
   }
 
   /** `graticula.map(…)`: the layers by their addresses, read as the reader, and the shapes the cell gave. */
-  function mapOutput(m) {
-    const target = el("div.nbMap", { role: "region", "aria-label": "Map", tabindex: "0" });
+  function mapOutput(m, name) {
+    const target = el("div.nbMap", { role: "region", "aria-label": name, tabindex: "0" });
     target.style.blockSize = `${Math.max(160, Math.min(900, Number(m.height) || 420))}px`;
     const says = el("p.nbMapSays", { role: "status" }), box = el("div", {}, target, says);
     const start = () => {
@@ -455,24 +534,26 @@
     const bar = $("nbTools");
     if (!bar.firstChild) {
       const button = (id, label, mark, act, words = true) => el("button", { type: "button", id, "aria-label": words ? null : label, title: words ? null : label, onclick: act }, icon(mark), words ? el("span", {}, label) : null);
-      add(bar,
+      add(bar, el("div.nbRow", {},
         el("span.nbGroup", {}, button("nbAddCode", "Code", "plus", () => insert("code")), button("nbAddText", "Text", "plus", () => insert("markdown")), button("nbAddData", "Data", "data", dataDialog)),
-        el("span.nbGroup", {}, button("nbUp", "Move the cell up", "up", () => shift(-1), false), button("nbDown", "Move the cell down", "down", () => shift(1), false), button("nbDelete", "Delete the cell", "bin", removeCell, false), menu("nbCellMenu", "Cell", cellMenu)),
+        el("span.nbGroup", {}, button("nbUp", "Move the cell up", "up", () => shift(-1), false), button("nbDown", "Move the cell down", "down", () => shift(1), false), button("nbDelete", "Delete the cell", "bin", removeCell, false), menu("nbCellMenu", "Cell", cellMenu))),
+        el("div.nbRow.nbRunRow", {},
         el("span.nbGroup", {}, button("nbRunAll", "Run all", "run", () => runCells(state.doc.cells.filter(c => c.type === "code").map(c => c.id))), button("nbStop", "Stop", "stop", stop), menu("nbPython", "Python", pythonMenu)),
-        el("p.nbPythonSays", { id: "nbPythonSays" }));
+        el("p.nbPythonSays", { id: "nbPythonSays" })));
+      if (!mayRun()) $("nbPython").parentNode.hidden = true;
     }
     const c = cellOf(state.chosen), i = c ? placeOf(c.id) : 0, off = (id, no) => { $(id).disabled = no; };
     off("nbUp", !c || i === 1); off("nbDown", !c || i === state.doc.cells.length); off("nbDelete", !c);
     off("nbRunAll", !mayRun() || !state.doc.cells.some(x => x.type === "code")); off("nbStop", !busy());
     for (const v of views.values()) if (v.count) v.run.disabled = !mayRun();
-    const s = state.session;
-    $("nbPythonSays").textContent = !state.about ? "" : !mayRun() ? "" : !s ? "Python is not running" : s.state === "starting" ? "Python is starting…" : s.state === "ended" ? "Python has stopped" : busy() ? "Python is running a cell" : "Python is ready";
-    $("nbPythonSays").dataset.state = !s || s.state === "ended" ? "off" : s.state === "starting" || busy() ? "busy" : "on";
+    const s = state.session, lost = state.misses > 1, waits = s && s.state === "starting" && s.waits && Date.now() - s.started > 3000;
+    $("nbPythonSays").textContent = !state.about ? "" : !mayRun() ? "" : lost ? "The server does not answer" : waits ? "Waiting: the server has no room for another notebook yet" : !s ? "Python is not running" : s.state === "starting" ? "Python is starting…" : s.state === "ended" ? "Python has stopped" : busy() ? "Python is running a cell" : "Python is ready";
+    $("nbPythonSays").dataset.state = lost || !s || s.state === "ended" ? "off" : s.state === "starting" || busy() ? "busy" : "on";
   }
 
   /** A button and the list under it: arrows go through it, Escape leaves it. */
   function menu(id, label, items) {
-    const list = el("div.nbMenuList", { role: "menu", "aria-labelledby": id, hidden: true });
+    const list = el("div.nbMenuList", { role: "menu", "aria-labelledby": id, tabindex: "-1", hidden: true });
     const button = el("button", { type: "button", id, "aria-haspopup": "menu", "aria-expanded": "false" }, el("span", {}, label), el("span.nbCaret", { "aria-hidden": "true" }, "▾"));
     const box = el("span.nbMenu", {}, button, list);
     const shut = back => { list.hidden = true; button.setAttribute("aria-expanded", "false"); if (back) button.focus(); };
@@ -487,14 +568,14 @@
       list.style.translate = `${Math.max(4 - r.left, over)}px 0`;
       list.style.maxBlockSize = `${Math.max(150, innerHeight - r.top - 8)}px`;
       const on = [...list.querySelectorAll("button:not(:disabled)")];
-      on[last ? on.length - 1 : 0]?.focus();
+      (on[last ? on.length - 1 : 0] || list).focus();
     };
     button.addEventListener("click", () => (list.hidden ? open() : shut()));
     button.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp"); } });
     list.addEventListener("keydown", e => {
       const on = [...list.querySelectorAll("button:not(:disabled)")], i = on.indexOf(document.activeElement);
       const to = { ArrowDown: (i + 1) % on.length, ArrowUp: (i - 1 + on.length) % on.length, Home: 0, End: on.length - 1 }[e.key];
-      if (to !== undefined) { e.preventDefault(); on[to].focus(); }
+      if (to !== undefined) { e.preventDefault(); on[to]?.focus(); }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(true); }
       if (e.key === "Tab") shut();
     });
@@ -601,14 +682,16 @@
     }
     // One key alone acts only while the cell itself has the focus, not a field or a button in it.
     if (event.target !== views.get(c.id).box || keys || event.altKey) return;
-    const twice = last.key === event.key && Date.now() - last.at < 800;
-    last = { key: twice ? "" : event.key, at: Date.now() };
+    // Another alphabet's keyboard gives its own letters: then the key's place on the board is what counts.
+    const key = event.key.length > 1 ? event.key : /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : /^Key[A-Z]$/.test(event.code) ? event.code.slice(3).toLowerCase() : event.key;
+    const twice = last.key === key && Date.now() - last.at < 800;
+    last = { key: twice ? "" : key, at: Date.now() };
     const go = by => { const to = state.doc.cells[placeOf(c.id) - 1 + by]; if (to) focusCell(to.id); };
     const act = {
       Enter: () => (c.type === "code" ? focusCell(c.id, true) : startText(c)), ArrowUp: () => go(-1), ArrowDown: () => go(1), k: () => go(-1), j: () => go(1),
       a: () => insert("code", "", placeOf(c.id) > 1 ? state.doc.cells[placeOf(c.id) - 2].id : null), b: () => insert("code", "", c.id), z: bringBack,
       d: () => { if (twice) removeCell(); }, m: () => (c.type === "code" ? cellMenu()[1][1]() : null), y: () => (c.type !== "code" ? cellMenu()[1][1]() : null),
-    }[event.key];
+    }[key];
     if (act) { event.preventDefault(); act(); }
   }
 
@@ -626,7 +709,7 @@
   async function trust() {
     if (state.trusted) return true;
     state.trusted = await ask("Run this notebook as you?", [
-      t("{0} wrote it, and its cells run with what you may do: they can read what you can read, and change and publish as you.", state.item.owner),
+      t("Another member wrote it, and its cells run with what you may do: they can read what you can read, and change and publish as you."),
       t("Read its code first. This is asked once each time you open it."),
     ], "Run it");
     return state.trusted;
@@ -641,6 +724,8 @@
     if (!(await trust())) return;
     const cells = ids.map(cellOf).filter(c => c && c.source.trim());
     if (!cells.length) return;
+    state.failed = null;
+    for (const c of state.doc.cells) if (state.states.get(c.id) === "skipped") { state.states.delete(c.id); drawState(c); }
     for (const c of cells) { state.states.set(c.id, "queued"); state.sequences.set(c.id, Infinity); drawState(c); }
     drawTools();
     try {
@@ -659,28 +744,51 @@
     } catch (e) {
       for (const c of cells) { state.states.delete(c.id); state.sequences.delete(c.id); drawState(c); }
       drawTools();
-      say(t("The cells were not run: {0}", e.message), true);
+      went("The cells were not run: {0}", e, t("You are no longer signed in. Sign in in another tab, then run the cells again."));
+      if (e.full) await openDialog(t("Run the cells again."));
     }
+  }
+  /** As many run as one member may have: which they are, and a way to end one. `then` is what to do when there is room. */
+  async function openDialog(then) {
+    let about;
+    try { about = await api("/content/notebooks"); } catch { return; }
+    if (about.open.length < about.perMember) return;
+    say("");
+    const list = el("ul.nbOpen"), box = dialog("Too many notebooks are running", [el("p", {}, t("You have {0} running, which is as many as one member may. Shut one down to go on.", about.open.length)), list],
+      el("button", { type: "button", onclick: () => box.close() }, "Close"));
+    const draw = () => list.replaceChildren(...about.open.map(o => el("li", {},
+      el("span", {}, o.title ? el("a", { href: `/studio/notebook.html?id=${encodeURIComponent(o.item)}`, target: "_blank", rel: "opener", translate: "no", dir: "auto" }, o.title) : el("span", {}, "A notebook that is no longer shared with you"), o.run ? [" ", el("span.nbChip", {}, "Whole run")] : null),
+      el("button", { type: "button", "aria-label": o.title ? t("Shut down {0}", o.title) : null, onclick: async () => {
+        try { await api(`/content/notebooks/${o.item}/${o.run ? `runs/${o.run}` : "session"}`, { method: "DELETE" }); }
+        catch (e) { box.says(t("It could not be stopped: {0}", e.message), true); return; }
+        about.open = about.open.filter(x => x !== o);
+        draw();
+        box.says(`${t("There is room now.")} ${then}`);
+        box.querySelector("footer button").focus();
+      } }, "Shut down"))));
+    draw();
   }
   async function start() {
     if (state.session && state.session.state !== "ended") return;
     state.session = { state: "starting" };
     drawTools();
-    try { state.session = (await api(`${HERE}/session`, { method: "POST" })).session; } catch (e) { state.session = null; throw e; }
+    heard(t("Python is starting…"));
+    try { state.session = (await api(`${HERE}/session`, { method: "POST" })).session; } catch (e) { state.session = null; e.full = e.status === 409; throw e; }
     state.version = 0;
     state.sequences = new Map([...state.sequences].map(([k]) => [k, 0]));
   }
 
   async function stop() {
-    try { await api(`${HERE}/session/stop`, { method: "POST" }); heard(t("Stopping…")); poll(true); } catch (e) { say(t("It could not be stopped: {0}", e.message), true); }
+    try { await api(`${HERE}/session/stop`, { method: "POST" }); say(""); heard(t("Stopping…")); poll(true); } catch (e) { say(t("It could not be stopped: {0}", e.message), true); }
   }
   async function shutDown() {
+    if (state.ranAny && !(await ask("Shut Python down?", [t("What the cells have named is forgotten. The cells and what is under them stay.")], "Shut down"))) return;
     try { await api(`${HERE}/session`, { method: "DELETE" }); } catch (e) { say(t("It could not be stopped: {0}", e.message), true); return; }
     ended(null);
     heard(t("Python has stopped"));
   }
   async function restart(all) {
-    if (state.session && state.session.state !== "ended"
+    if (state.session && state.session.state !== "ended" && state.ranAny
       && !(await ask("Restart Python?", [t("What the cells have named is forgotten. The cells and what is under them stay.")], all ? "Restart and run all" : "Restart"))) return;
     try {
       if (state.session) await api(`${HERE}/session`, { method: "DELETE" });
@@ -692,6 +800,8 @@
   /** Python is gone: what waited does not run, and why is said when nobody asked for it. */
   function ended(why) {
     state.session = null;
+    state.ranAny = false;
+    state.misses = 0;
     state.version = 0;
     state.sequences.clear();
     state.states.clear();
@@ -708,11 +818,22 @@
     const asked = state.session.id;
     let got;
     try { got = await api(`${HERE}/session/cells?after=${state.version}${asked ? `&session=${asked}` : ""}`); }
-    catch (e) { if (e.status === 401 || e.status === 403) { ended(t("You are no longer signed in. Sign in again to go on.")); return; } state.polling = setTimeout(() => poll(true), 3000); return; }
+    catch (e) {
+      if (state.out) { ended(null); say(t("You are no longer signed in. Sign in in another tab, then run the cells again."), true, signInLink()); return; }
+      if (e.status === 403) { ended(e.message); return; }
+      state.misses++;
+      // Once may be a moment; twice is told, and Python is no longer shown as if it went on.
+      if (state.misses === 2) { say(t("The server does not answer. Trying again…"), true); drawTools(); }
+      state.polling = setTimeout(() => poll(true), 3000);
+      return;
+    }
+    if (state.misses > 1) say("");
+    state.misses = 0;
     if (!state.session || state.session.id !== asked) return;
     take(got.cells);
     state.version = got.version;
     if (!got.session || got.session.state === "ended") { ended(got.session ? got.session.why : null); return; }
+    if (state.session.state === "starting" && got.session.state === "ready") heard(t("Python is ready"));
     state.session = got.session;
     drawTools();
     poll();
@@ -721,22 +842,27 @@
   /** What the server says of the cells, put in the notebook. A cell sent twice answers with its last sending. */
   function take(cells) {
     const was = busy();
-    let failed = null;
     for (const a of cells) {
       const c = cellOf(a.cell);
       if (!c || c.type !== "code" || a.sequence < (state.sequences.get(c.id) || 0)) continue;
       state.sequences.set(c.id, a.sequence);
       const before = state.states.get(c.id);
       if (a.state === "queued" || a.state === "running") state.states.set(c.id, a.state);
-      else if (a.state === "skipped") { state.states.delete(c.id); drawState(c); continue; }
-      else { state.states.set(c.id, a.state === "ok" ? "" : "error"); if (a.state !== "ok" && before) failed = c; }
+      else if (a.state === "skipped") { state.states.set(c.id, "skipped"); drawState(c); continue; }
+      else { state.states.set(c.id, a.state === "ok" ? "" : a.state === "stopped" ? "stopped" : "error"); state.ranAny = true; if (a.state !== "ok" && before) state.failed = c.id; }
       if (a.state === "queued") { drawState(c); continue; }
       const outputs = joined(a.outputs);
-      if (JSON.stringify([c.outputs, c.count]) !== JSON.stringify([outputs, a.count])) { c.outputs = outputs; c.count = a.count; touched(); }
+      if (JSON.stringify([c.outputs, c.count]) !== JSON.stringify([outputs, a.count])) { c.outputs = outputs; c.count = a.count; touched(false); }
       drawOutputs(c);
       drawState(c);
     }
-    if (was && !busy()) heard(!failed ? t("Finished.") : failed.outputs.some(o => o.output_type === "error" && o.ename === "Stopped") ? t("Cell {0} was stopped.", placeOf(failed.id)) : t("Cell {0} failed.", placeOf(failed.id)));
+    if (!was || busy()) return;
+    const failed = cellOf(state.failed), stopped = failed && state.states.get(failed.id) === "stopped", number = failed && `[${failed.count}]`;
+    if (!failed) heard(t("Finished."));
+    else if (![...state.states.values()].includes("skipped")) heard(stopped ? t("Cell {0} was stopped.", number) : t("Cell {0} failed.", number));
+    // It may be far from where the reader looks: said in sight, with the way to it.
+    else say(stopped ? t("Cell {0} was stopped. The cells after it were not run.", number) : t("Cell {0} failed. The cells after it were not run.", number), !stopped,
+      el("button", { type: "button", onclick: () => focusCell(failed.id) }, "Go to the cell"));
   }
   /** Printed text comes in pieces; the file keeps it as one. */
   function joined(outputs) {
@@ -776,11 +902,11 @@
       await api(`${root(state.item.owner)}/items/${ITEM_ID}/update`, { form: filed(text) });
       state.item = { ...state.item, modified: (await api(`/sharing/rest/content/items/${ITEM_ID}?f=json`)).modified };
       state.overwrite = false;
-      state.dirty = JSON.stringify(N.write(state.doc)) !== text;
+      state.dirty = state.wrote = JSON.stringify(N.write(state.doc)) !== text;
       say("");
       heard(t("Saved"));
     } catch (e) {
-      say(t("Not saved: {0}. Your changes are still here; try Save again.", String(e.message).replace(/\.+$/, "")), true);
+      went("Not saved: {0}. Your changes are still here; try Save again.", e, t("Not saved: you are no longer signed in. Sign in in another tab, then press Save again."));
     } finally {
       state.saving = false;
       drawSaved();
@@ -792,14 +918,18 @@
     const box = dialog("Save a copy", [el("p", {}, "The copy is yours: only you see it until you share it."), el("div.nbField", {}, el("label", { for: "nbCopyName" }, "Title"), name)],
       [el("button", { type: "button", onclick: () => box.close() }, "Cancel"), el("button.primary", { type: "button", onclick: async event => {
         const title = name.value.trim(), button = event.currentTarget;
-        if (!title) { name.setAttribute("aria-invalid", "true"); box.says("Give the copy a title.", true); name.focus(); return; }
+        if (!title) { wrong(name, "Give the copy a title."); return; }
         button.disabled = true;
         box.says("Saving…");
         try {
           const made = await api(`${root(state.me.name)}/addItem`, { form: filed(JSON.stringify(N.write(state.doc)), { type: "Notebook", title, typeKeywords: "Notebook, Python" }) });
-          state.dirty = false;
+          state.dirty = state.wrote = false;
           location.assign(`/studio/notebook.html?id=${encodeURIComponent(made.id)}`);
-        } catch (e) { box.says(t("The copy was not made: {0}", e.message), true); button.disabled = false; }
+        } catch (e) {
+          if (state.out) { box.says(t("The copy was not made: you are no longer signed in. Sign in in another tab, then press Save the copy again."), true); box.querySelector(".nbDialogSays").append(" ", signInLink()); }
+          else box.says(t("The copy was not made: {0}", e.message), true);
+          button.disabled = false;
+        }
       } }, "Save the copy")]);
     name.select();
   }
@@ -848,8 +978,7 @@
       const values = {};
       for (const { p, input } of inputs) {
         const v = p.kind === "yes" ? input.checked : p.kind === "number" ? (input.value.trim() === "" ? NaN : Number(input.value)) : input.value;
-        if (p.kind === "number" && !Number.isFinite(v)) { input.setAttribute("aria-invalid", "true"); input.focus(); throw new Error(t("{0} needs a number.", p.name)); }
-        input.removeAttribute("aria-invalid");
+        if (p.kind === "number" && !Number.isFinite(v)) { wrong(input, t("{0} needs a number.", p.name)); return null; }
         if (v !== p.value) values[p.name] = v;
       }
       return values;
@@ -861,20 +990,21 @@
     const values = valueFields(), keep = el("input", { type: "checkbox", id: "nbKeep" }), rows = el("div.nbRunRows"), shown = el("div", { hidden: true });
     const form = el("div", {}, el("p", {}, "A whole run starts Python anew, runs every cell in order and stops at the first that fails. It goes on when you close this page."),
       state.dirty ? el("p.nbWarn", {}, state.manages ? "It runs the notebook as it was last saved, without your unsaved changes." : "It runs the notebook as its owner saved it, without your changes.") : null,
-      mayRun() ? values.box : null, mayRun() && state.manages ? el("div.nbCheck", {}, keep, el("label", { for: "nbKeep" }, "Write what the cells answer into the notebook")) : null);
+      mayRun() ? values.box : null, mayRun() && state.manages ? el("div.nbCheck", {}, keep, el("label", { for: "nbKeep" }, "Write what the cells answer into the notebook")) : null,
+      !mayRun() && state.about.why ? el("p.nbHint", { id: "nbRunsWhy" }, state.about.why) : null);
     const go = el("button.primary", { type: "button", onclick: async () => {
-      let parameters;
-      try { parameters = values.read(); } catch (e) { box.says(e.message, true); return; }
-      if (!(await trust())) return;
+      const parameters = values.read();
+      if (!parameters || !(await trust())) return;
       go.disabled = true;
-      try { await api(`${HERE}/runs`, { json: { parameters, keep: keep.checked } }); box.says("The run has started."); } catch (e) { box.says(t("It was not run: {0}", e.message), true); }
+      try { await api(`${HERE}/runs`, { json: { parameters, keep: keep.checked } }); begun = true; box.says("The run has started."); }
+      catch (e) { box.says(t("It was not run: {0}", e.message), true); if (e.status === 409) await openDialog(t("Run it whole again.")); }
       go.disabled = false;
       read();
     } }, "Run it whole");
-    if (!mayRun()) go.disabled = true;
+    if (!mayRun()) { go.disabled = true; go.setAttribute("aria-describedby", "nbRunsWhy"); }
     const list = el("div", {}, form, el("h3", {}, "Whole runs"), rows);
     const box = dialog("Whole runs", [list, shown], [el("button", { type: "button", onclick: () => box.close() }, "Close"), go], { wide: true });
-    let timer = 0, mark = "";
+    let timer = 0, mark = "", begun = false;
     const read = async () => {
       clearTimeout(timer);
       if (!box.isConnected) return;
@@ -883,13 +1013,13 @@
       if (runs.some(r => r.state !== "ended")) timer = setTimeout(read, 1500);
       const next = JSON.stringify(runs);
       if (next === mark) return;
-      if (mark && !runs.some(r => r.state !== "ended")) box.says("");
+      if (mark && !runs.some(r => r.state !== "ended")) { box.says(!begun || !runs[0] ? "" : runs[0].failed ? "The run failed." : "The run has finished.", begun && !!runs[0]?.failed); begun = false; }
       mark = next;
       const at = rows.contains(document.activeElement) ? document.activeElement.dataset.key : null;
       rows.replaceChildren(runs.length ? el("table.nbTable", {}, el("thead", {}, el("tr", {}, ["Started", "By", "State", "Took", ""].map(w => el("th", { scope: "col" }, w || el("span.vh", {}, "Actions"))))),
         el("tbody", {}, runs.map(r => el("tr", {}, el("td", {}, clock(r.started), r.task ? [" ", el("span.nbChip", {}, "Scheduled")] : null), el("td", {}, theirs(r.by)),
           el("td", {}, el("span.nbRunState", { "data-state": r.state === "ended" ? (r.failed ? "bad" : "good") : "now" }, runState(r)), r.why ? el("span.nbWhy", {}, r.why) : null), el("td", {}, r.ended ? lasted((r.ended - r.started) / 1000) : ""),
-          el("td.nbRowActs", {}, r.state === "ended" ? el("button", { type: "button", "data-key": "o" + r.id, onclick: () => open(r) }, "Open") : el("button", { type: "button", "data-key": "s" + r.id, onclick: async () => { try { await api(`${HERE}/runs/${r.id}`, { method: "DELETE" }); } catch (e) { box.says(e.message, true); } read(); } }, "Stop"))))))
+          el("td.nbActsCell", {}, el("div.nbRowActs", {}, r.state === "ended" ? el("button", { type: "button", "data-key": "o" + r.id, onclick: () => open(r) }, "Open") : el("button", { type: "button", "data-key": "s" + r.id, onclick: async () => { try { await api(`${HERE}/runs/${r.id}`, { method: "DELETE" }); } catch (e) { box.says(e.message, true); } read(); } }, "Stop")))))))
         : el("p.nbHint", {}, "It has not been run whole yet."));
       if (at) (rows.querySelector(`[data-key="${at}"]`) || rows.querySelector(`[data-key="o${at.slice(1)}"]`))?.focus();
     };
@@ -900,7 +1030,7 @@
         const given = r.parameters && Object.keys(r.parameters).length ? el("dl.nbGiven", { translate: "no" }, Object.entries(r.parameters).map(([k, v]) => [el("dt", {}, k), el("dd", {}, String(v))])) : null;
         const back = el("button", { type: "button", onclick: () => { shown.hidden = true; shown.replaceChildren(); list.hidden = false; go.hidden = false; rows.querySelector(`[data-key="o${r.id}"]`)?.focus(); } }, "Back to the runs");
         shown.replaceChildren(back, el("h3", {}, clock(r.started)), r.why ? el("p.nbWarn", {}, r.why) : "", given || "",
-          ...got.cells.filter(c => c.cell !== "given-parameters").map(c => el("div.nbRunCell", {}, el("pre.nbRunCode", { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": "Code", html: N.painted(c.code) }), c.state === "skipped" ? el("p.nbHint", {}, "Not run.") : outputsOf(c.outputs))));
+          ...got.cells.filter(c => c.cell !== "given-parameters").map(c => el("div.nbRunCell", {}, c.state !== "skipped" && c.count ? el("p.nbCount", {}, el("bdi", { translate: "no", title: t("Run as number {0}", c.count) }, `[${c.count}]`)) : null, el("pre.nbRunCode", { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": "Code", html: N.painted(c.code) }), c.state === "skipped" ? el("p.nbHint", {}, "Not run.") : outputsOf(c.outputs, c.count))));
         list.hidden = true;
         go.hidden = true;
         shown.hidden = false;
@@ -961,21 +1091,31 @@
         boxes.weekday.hidden = every.value !== "week"; boxes.day.hidden = every.value !== "month"; boxes.time.hidden = every.value === "hour" || every.value === "same"; boxes.minute.hidden = every.value !== "hour";
         const m = /^(\d\d):(\d\d)/.exec(time.value), d = new Date();
         if (m) d.setUTCHours(Number(m[1]), Number(m[2]), 0, 0);
-        local.textContent = !m || boxes.time.hidden ? "" : t("{0} UTC is {1} where you are.", `${m[1]}:${m[2]}`, new Intl.DateTimeFormat(locale(), { timeStyle: "short" }).format(d));
+        local.textContent = !m || boxes.time.hidden ? "" : t("{0} UTC is {1} where you are.", `${m[1]}:${m[2]}`, near(d, d.getDate() !== d.getUTCDate()));
       };
-      for (const i of [every, time]) i.addEventListener("input", show);
+      // Near midnight the reader's day is another than UTC's: then it is named, or the wrong morning is looked at.
+      const near = (d, other) => {
+        const clockOnly = new Intl.DateTimeFormat(locale(), { timeStyle: "short" }).format(d);
+        if (!other) return clockOnly;
+        const later = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) > Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+        if (every.value === "week") {
+          const at = (DAYS.findIndex(x => x[0] === weekday.value) + (later ? 1 : 6)) % 7;
+          return `${t(DAYS[at][1])} ${clockOnly}`;
+        }
+        return later ? t("{0} (the day after)", clockOnly) : t("{0} (the day before)", clockOnly);
+      };
+      for (const i of [every, time, weekday]) i.addEventListener("input", show);
       const keepButton = el("button.primary", { type: "button", onclick: async () => {
-        const bad = (input, words) => { input.setAttribute("aria-invalid", "true"); input.focus(); box.says(words, true); };
-        for (const i of [title, time, minute, day, most]) i.removeAttribute("aria-invalid");
+        const bad = wrong;
+        for (const i of [title, time, minute, day, most]) well(i);
         if (!title.value.trim()) return bad(title, "Give the schedule a title.");
         const m = /^(\d\d):(\d\d)/.exec(time.value), whole = (i, low, high) => /^\d+$/.test(i.value) && Number(i.value) >= low && Number(i.value) <= high;
         if (!boxes.time.hidden && !m) return bad(time, "Give the time.");
         if (!boxes.minute.hidden && !whole(minute, 0, 59)) return bad(minute, "The minute is a number from 0 to 59.");
         if (!boxes.day.hidden && !whole(day, 1, 28)) return bad(day, "The day is a number from 1 to 28, which every month has.");
         if (most.value && !whole(most, 1, 1e6)) return bad(most, "How many times is a whole number, or empty for no end.");
-        let given;
-        try { given = values.read(); } catch (e) { box.says(e.message, true); return undefined; }
-        if (!(await trust())) return undefined;
+        const given = values.read();
+        if (!given || !(await trust())) return undefined;
         const c = every.value === "same" ? k.cronSchedule : N.fieldsOf({ every: every.value, hour: m ? Number(m[1]) : 0, minute: every.value === "hour" ? Number(minute.value) : m ? Number(m[2]) : 0, weekday: weekday.value, day: Number(day.value) });
         keepButton.disabled = true;
         const done = await act(k ? `tasks/${k.id}/update` : "createTask", { type: "ExecuteNotebook", item: ITEM_ID, title: title.value.trim(), ...c, maxOccurrences: most.value, parameters: JSON.stringify({ notebookParameters: given, saveInstances: keep.checked }) }, k ? "Changed." : "It is scheduled.");
@@ -998,43 +1138,56 @@
 
   async function open() {
     if (!token) await exchangeSession();
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) { say("This address names no notebook.", true); return; }
+    const none = text => {
+      say("");
+      $("nbTitle").hidden = true;
+      $("nbCells").replaceChildren(el("div.nbNone", {}, el("h1", {}, "No notebook is open"), el("p", {}, text), el("p", {}, el("a", { href: "/studio/notebooks" }, "Go to your notebooks"))));
+      heard(text);
+    };
     try { state.me = await api("/rest/whoami"); } catch { state.me = null; }
-    const signedIn = !!(state.me && state.me.authenticated);
-    $("nbSignIn").hidden = signedIn;
+    const known = signedIn();
+    $("nbSignIn").hidden = known;
+    $("nbSignIn").href = `/rest/login?return=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) { none(t("This address names no notebook.")); return; }
     try {
       const [item, data] = await Promise.all([api(`/sharing/rest/content/items/${ITEM_ID}?f=json`), api(`/sharing/rest/content/items/${ITEM_ID}/data?f=json`)]);
-      if (item.type !== "Notebook") { say("This item is not a notebook.", true); return; }
+      if (item.type !== "Notebook") { none(t("This item is not a notebook.")); return; }
       state.item = item;
       const got = N.read(data);
-      if (got.why) { say(got.why === "old" ? "This notebook is of a format before 4. Open and save it in Jupyter, which brings it up to date." : "This item holds no notebook.", true); return; }
+      if (got.why) { none(got.why === "old" ? t("This notebook is of a format before 4. Open and save it in Jupyter, which brings it up to date.") : t("This item holds no notebook.")); return; }
       state.doc = got;
     } catch (e) {
-      say(signedIn || (e.status !== 401 && e.status !== 403 && e.status !== 404 && e.status !== 400) ? t("The notebook could not be opened: {0}", e.message) : "Sign in to open this notebook, or ask its owner to share it.", true);
+      none(known || (e.status !== 401 && e.status !== 403 && e.status !== 404 && e.status !== 400) ? t("The notebook could not be opened: {0}", e.message) : t("Sign in to open this notebook, or ask its owner to share it."));
       return;
     }
-    const mine = signedIn && state.item.owner === state.me.name;
+    const mine = known && state.item.owner === state.me.name;
     state.manages = mine || state.item.itemControl === "admin" || state.item.itemControl === "update";
     state.trusted = mine;
     $("nbTitle").textContent = state.item.title;
     document.title = `${state.item.title} · Graticula`;
     $("nbItem").href = `/studio/item/${encodeURIComponent(ITEM_ID)}`;
-    $("nbItem").hidden = !signedIn;
+    $("nbItem").hidden = !known;
     $("nbSave").hidden = !state.manages;
-    $("nbCopy").hidden = !signedIn;
+    $("nbCopy").hidden = !known;
     try { state.about = await api("/content/notebooks"); } catch { state.about = { mayRun: false, why: null }; }
-    $("nbRuns").hidden = !signedIn;
-    $("nbSchedule").hidden = !signedIn || !mayRun();
+    $("nbRuns").hidden = !known;
+    $("nbSchedule").hidden = !known || !mayRun();
+    // On a phone these four would push the cells out of the first screen: one button there holds them.
+    const more = menu("nbMore", "More", () => [["nbSchedule", "Schedule", scheduleDialog], ["nbRuns", "Whole runs", runsDialog], ["nbCopy", "Save a copy", copyDialog], ["nbItem", "Item details", () => location.assign($("nbItem").href)]]
+      .filter(([id]) => !$(id).hidden).map(([, words, act]) => [words, act]));
+    more.classList.add("nbMoreBox");
+    more.hidden = !known;
+    $("nbSave").before(more);
     say(!mayRun() && state.about.why ? state.about.why : "");
     $("nbTools").hidden = false;
-    document.body.append(el("p.vh", { id: "nbKeys" }, "Tab sets lines in. Press Escape, then Tab, to leave the field."));
+    $("nbHead").append(el("p.vh", { id: "nbKeys" }, "Tab sets lines in. Press Escape, then Tab, to leave the field."));
     draw();
     drawSaved();
-    if (signedIn && mayRun()) {
+    if (known && mayRun()) {
       try {
         const got = await api(`${HERE}/session`);
         // Left running when the page was last closed: what it answered since is read, and it goes on.
-        if (got.session) { state.session = got.session; state.trusted = true; drawTools(); poll(true); }
+        if (got.session) { state.session = got.session; state.trusted = state.ranAny = true; drawTools(); poll(true); }
       } catch { /* started when a cell is run */ }
     }
   }
@@ -1043,7 +1196,7 @@
   $("nbCopy").addEventListener("click", copyDialog);
   $("nbRuns").addEventListener("click", runsDialog);
   $("nbSchedule").addEventListener("click", scheduleDialog);
-  document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s" && state.doc && !document.querySelector("dialog[open]")) { e.preventDefault(); save(); } });
-  window.addEventListener("beforeunload", e => { if (state.dirty && state.manages) { e.preventDefault(); e.returnValue = ""; } });
+  document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === "s" || e.code === "KeyS" && !/^[a-z]$/i.test(e.key)) && state.doc && !document.querySelector("dialog[open]")) { e.preventDefault(); save(); } });
+  window.addEventListener("beforeunload", e => { if ((state.dirty && state.manages) || state.wrote) { e.preventDefault(); e.returnValue = ""; } });
   open();
 })();

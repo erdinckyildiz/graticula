@@ -247,7 +247,8 @@ internal sealed partial class NotebookRunner(
                 continue;
             }
 
-            count++;
+            // The cell of a run's given values is not one of the notebook's: it takes no number, or every one after it would be off.
+            count += cell.Cell == NotebookDocument.Given ? 0 : 1;
             (string state, string? gone) = await CellAsync(kernel, session, cell, directory, began, cancellation).ConfigureAwait(false);
             last = clock.GetUtcNow();
 
@@ -280,7 +281,7 @@ internal sealed partial class NotebookRunner(
     private async Task<(string State, string? Gone)> CellAsync(
         NotebookKernel kernel, NotebookSession session, NotebookCell cell, string directory, DateTimeOffset began, CancellationToken cancellation)
     {
-        await kernel.SendAsync(new JsonObject { ["do"] = "run", ["run"] = cell.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture), ["code"] = cell.Code, ["count"] = cell.Count }, cancellation)
+        await kernel.SendAsync(new JsonObject { ["do"] = "run", ["run"] = cell.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture), ["code"] = cell.Code, ["count"] = cell.Count, ["name"] = cell.Cell == NotebookDocument.Given ? "of given values" : null }, cancellation)
             .ConfigureAwait(false);
 
         JsonArray held = [];

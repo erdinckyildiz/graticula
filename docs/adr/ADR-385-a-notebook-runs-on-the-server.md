@@ -97,7 +97,7 @@ member; an administrator may pause and remove it and cannot change what it runs.
 `/studio/notebook.html?id=` shows cells of words and code, runs them, saves, and has the whole runs and the schedule. Its keys are the ones notebooks have. *Tab* sets lines in and *Escape* leaves the field, and the page says so.
 An output of HTML is cleaned as a member's words are; a script in it never runs. A map is drawn by the page's own library.
 
-A notebook that is not the reader's asks once, before it first runs, with its author's name. Saving compares with the item as it was read, and says so when somebody else changed it.
+A notebook that is not the reader's asks once, before it first runs. The question says that another member wrote it and not who: a caller is told an owner's name only where Q-127 allows it. Who may not save is told that their changes are not kept, and is asked before the page is left. Saving compares with the item as it was read, and says so when somebody else changed it.
 
 ### 5.8 Who
 

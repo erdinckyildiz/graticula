@@ -51,15 +51,29 @@ internal static class NotebookEndpoints
 
         return current.Principal.IsAnonymous ? "Sign in to run a notebook."
             : !current.Authorization.Allows(Privilege.ContentPublishTools)
-                ? "Running a notebook takes the privilege content:publishTools, which lets a member run Python on this server. Ask an administrator for it."
+                ? "Running a notebook takes the privilege “Publish geoprocessing tools”, which lets a member run Python on this server. Ask an administrator for it."
             : context.RequestServices.GetRequiredService<ToolSettings>().Refusal is { } cannot ? cannot
             : null;
     }
 
-    private static IResult AboutAsync(HttpContext context)
+    private static async Task<IResult> AboutAsync(HttpContext context, INotebookStore notebooks, CancellationToken cancellation)
     {
         NotebookSettings settings = context.RequestServices.GetRequiredService<NotebookSettings>();
         ToolSettings tools = context.RequestServices.GetRequiredService<ToolSettings>();
+        Principal me = context.Features.Get<RequestPrincipal>()!.Principal;
+        List<object> open = [];
+
+        if (!me.IsAnonymous)
+        {
+            IDocumentStore documents = context.RequestServices.GetRequiredService<IDocumentStore>();
+
+            foreach (NotebookSession one in await notebooks.OpenAllAsync(me.Id, cancellation).ConfigureAwait(false))
+            {
+                // Its title only while the member may still read it: one that is no longer shared is still theirs to stop.
+                (Document? item, _, _) = await NotebookAsync(context, one.Item, false, cancellation).ConfigureAwait(false);
+                open.Add(new { item = one.Item, title = item?.Title, run = one.Whole ? one.Id : (Guid?)null, state = one.State });
+            }
+        }
 
         return Results.Json(new
         {
@@ -69,6 +83,8 @@ internal static class NotebookEndpoints
             runMinutes = settings.Longest.TotalMinutes,
             memoryMegabytes = tools.MemoryBytes / (1024 * 1024),
             sessions = settings.Sessions,
+            perMember = NotebookSettings.PerMember,
+            open,
         });
     }
 
@@ -95,10 +111,15 @@ internal static class NotebookEndpoints
         return notebook is null ? (null, null, Refuse(409, why!)) : (item, notebook, null);
     }
 
-    private static object Say(NotebookSession session) => new
+    /// <summary>A session, and whether it still waits for a server to have room for it.</summary>
+    private static async Task<object> SayAsync(NotebookSession session, INotebookStore notebooks, CancellationToken cancellation) =>
+        Say(session, session.State == "starting" && await notebooks.WaitsAsync(session.Id, cancellation).ConfigureAwait(false));
+
+    private static object Say(NotebookSession session, bool waits = false) => new
     {
         id = session.Id,
         state = session.State,
+        waits,
         why = session.Why,
         failed = session.Failed,
         stopping = session.StopAsked,
@@ -123,7 +144,8 @@ internal static class NotebookEndpoints
         }
 
         Guid me = context.Features.Get<RequestPrincipal>()!.Principal.Id;
-        return Results.Json(new { session = await notebooks.OpenOfAsync(id, me, cancellation).ConfigureAwait(false) is { } open ? Say(open) : null });
+        return Results.Json(new { session = await notebooks.OpenOfAsync(id, me, cancellation).ConfigureAwait(false) is { } open
+            ? await SayAsync(open, notebooks, cancellation).ConfigureAwait(false) : null });
     }
 
     private static async Task<IResult> OpenAsync(HttpContext context, string id, INotebookStore notebooks, JobSignal signal, CancellationToken cancellation)
@@ -142,7 +164,7 @@ internal static class NotebookEndpoints
 
         if (await notebooks.OpenOfAsync(id, me.Id, cancellation).ConfigureAwait(false) is { } open)
         {
-            return Results.Json(new { session = Say(open) });
+            return Results.Json(new { session = await SayAsync(open, notebooks, cancellation).ConfigureAwait(false) });
         }
 
         if (await notebooks.OpenCountAsync(me.Id, cancellation).ConfigureAwait(false) >= NotebookSettings.PerMember)
@@ -204,7 +226,7 @@ internal static class NotebookEndpoints
         IReadOnlyList<NotebookCell> cells = await notebooks.CellsAsync(found.Id, after, cancellation).ConfigureAwait(false);
         return Results.Json(new
         {
-            session = Say(found), cells = cells.Where(c => c.Cell.Length > 0).Select(Say), version = cells.Count > 0 ? cells.Max(c => c.Version) : after,
+            session = await SayAsync(found, notebooks, cancellation).ConfigureAwait(false), cells = cells.Where(c => c.Cell.Length > 0).Select(Say), version = cells.Count > 0 ? cells.Max(c => c.Version) : after,
         });
     }
 
@@ -311,7 +333,7 @@ internal static class NotebookEndpoints
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
         // A run shows what its member could read, so it is theirs, the notebook's owner's and an administrator's.
         IReadOnlyList<NotebookSession> runs = await notebooks.RunsAsync(id, null, 200, cancellation).ConfigureAwait(false);
-        return Results.Json(new { runs = runs.Where(r => Sees(current, r)).Take(50).Select(Say) });
+        return Results.Json(new { runs = runs.Where(r => Sees(current, r)).Take(50).Select(r => Say(r)) });
     }
 
     private static bool Sees(RequestPrincipal current, NotebookSession run) =>

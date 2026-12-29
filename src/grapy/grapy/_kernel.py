@@ -28,6 +28,7 @@ import traceback
 # What one cell may answer: past it the rest is counted and not sent.
 TEXT_LIMIT = 256 * 1024
 DATA_LIMIT = 8 * 1024 * 1024
+NO_INPUT = "A cell here cannot ask for input. Write the value in the cell, or in a cell whose values a run may set."
 
 _out = None
 _sending = threading.Lock()
@@ -82,6 +83,8 @@ class _Cell:
                           "text": f"\n[What this cell printed past {TEXT_LIMIT // 1024} KB is not shown.]\n"}})
                 return
         else:
+            sys.stdout.flush()
+            sys.stderr.flush()
             size = len(json.dumps(output.get("data", output), default=str))
             self.data += size
             if self.data > DATA_LIMIT:
@@ -106,6 +109,10 @@ class _Printed(io.TextIOBase):
 
     def write(self, text) -> int:
         text = str(text)
+        # What the other of the two holds was written before this, and is shown before it.
+        for other in (sys.stdout, sys.stderr):
+            if other is not self and isinstance(other, _Printed):
+                other.flush()
         if not self._held:
             self._since = time.monotonic()
         self._held.append(text)
@@ -234,7 +241,7 @@ def _run(job: dict, space: dict) -> None:
     global _running
     _running = cell = _Cell(job["run"])
     count = int(job.get("count") or 0)
-    name = f"<cell {count}>"
+    name = f"<cell {job.get('name') or count}>"
     status = "ok"
     began = time.perf_counter()
     try:
@@ -263,6 +270,8 @@ def _run(job: dict, space: dict) -> None:
         sys.stderr.flush()
         if isinstance(failed, NotHere):
             cell.put({"output_type": "error", "ename": "Not run", "evalue": str(failed), "traceback": [str(failed)]})
+        elif isinstance(failed, EOFError) and str(failed) == "EOF when reading a line":
+            cell.put({"output_type": "error", "ename": "Not run", "evalue": NO_INPUT, "traceback": [NO_INPUT]})
         elif isinstance(failed, KeyboardInterrupt):
             status = "stopped"
             cell.put({"output_type": "error", "ename": "Stopped", "evalue": "", "traceback": ["The cell was stopped."]})

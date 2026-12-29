@@ -10,9 +10,10 @@ html:has(> body.notebook) { height: auto; scroll-padding-block: 120px 24px; }
 #nbBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 52px; padding: 6px 20px; }
 #nbHome { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; color: var(--accent-ink); }
 #nbTitle { margin: 0; font-size: 17px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
-#nbSaved { color: var(--muted); font-size: 13px; white-space: nowrap; } #nbSaved.dirty { color: var(--warn); }
+#nbSaved { color: var(--muted); font-size: 13px; } #nbSaved.dirty { color: var(--warn); }
 .nbEnd { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nbEnd a { padding: 7px 8px; }
+.nbRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .nbRunRow { flex: 1 1 auto; }
 #nbTools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 20px; border-block-start: 1px solid var(--rule); background: var(--surface-2); }
 .nbGroup { display: inline-flex; gap: 4px; }
 #nbTools button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; min-width: 32px; justify-content: center; padding: 4px 9px; }
@@ -21,11 +22,12 @@ html:has(> body.notebook) { height: auto; scroll-padding-block: 120px 24px; }
 .nbPythonSays:empty { display: none; }
 .nbPythonSays::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); background: transparent; }
 .nbPythonSays[data-state="on"]::before { background: var(--c3); border-color: var(--c3); } .nbPythonSays[data-state="busy"]::before { background: var(--warn); border-color: var(--warn); }
-.nbMenu { position: relative; display: inline-flex; }
+.nbMenu { position: relative; display: inline-flex; } .nbMenu[hidden], .nbMoreBox { display: none; }
+.nbMenuList:focus { outline: none; }
 .nbMenuList { position: absolute; inset-block-start: calc(100% + 4px); inset-inline-start: 0; z-index: 50; min-width: 240px; padding: 6px 0; display: grid; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--float); }
 .nbMenuList.back { inset-inline: auto 0; }
-#nbTools .nbMenuList button { justify-content: flex-start; border: 0; border-radius: 0; background: none; min-height: 36px; padding: 6px 16px; text-align: start; }
-#nbTools .nbMenuList button:hover:not(:disabled), #nbTools .nbMenuList button:focus-visible { background: var(--accent-soft); color: var(--accent-ink); } #nbTools .nbMenuList button:focus-visible { outline-offset: -2px; }
+:is(#nbTools, .nbEnd) .nbMenuList button { justify-content: flex-start; border: 0; border-radius: 0; background: none; min-height: 36px; padding: 6px 16px; text-align: start; }
+:is(#nbTools, .nbEnd) .nbMenuList button:hover:not(:disabled), :is(#nbTools, .nbEnd) .nbMenuList button:focus-visible { background: var(--accent-soft); color: var(--accent-ink); } :is(#nbTools, .nbEnd) .nbMenuList button:focus-visible { outline-offset: -2px; }
 .nbMenuList [aria-checked]::before { content: ""; display: inline-block; width: 12px; height: 12px; border: 1px solid var(--control-edge); border-radius: 2px; margin-inline-end: 6px; flex: none; }
 .nbMenuList [aria-checked="true"]::before { background: var(--accent); box-shadow: inset 0 0 0 2px var(--surface); }
 #nbSays { margin: 0; padding: 10px 20px; background: var(--accent-soft); border-block-end: 1px solid var(--accent-line); } #nbSays.bad { background: var(--alert-soft); color: var(--alert); border-color: var(--alert-line); }
@@ -54,10 +56,12 @@ html:has(> body.notebook) { height: auto; scroll-padding-block: 120px 24px; }
 .nbCode { width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--ink); border-radius: 0; }
 .nbCode:focus-visible { outline: none; } .nbCode::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .nbEdit.words > pre, .nbEdit.words .nbCode { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; font: 14px/21px var(--sans); }
-@media (forced-colors: active) { .nbEdit > pre { visibility: hidden; } .nbCode { color: CanvasText; } .nbCell.chosen { border-inline-start-color: Highlight; } }
-.py-comment { color: var(--muted); font-style: italic; } .py-string { color: var(--c3); } .py-number { color: var(--c4); } .py-word { color: var(--c5); font-weight: 600; } .py-known { color: var(--c6); } .py-named { color: var(--c1); }
+@media (forced-colors: active) { .nbEdit > pre { visibility: hidden; } .nbCode { color: CanvasText; } .nbCell.chosen { border-inline-start: 6px solid Highlight; } }
+.py-comment { color: var(--muted); } .py-string { color: var(--c3); } .py-number { color: var(--c4); } .py-word { color: var(--c5); font-weight: 600; } .py-known { color: var(--c6); } .py-named { color: var(--c1); }
 :is(.nbEdit, .nbRunCode) .py-word { font-weight: 400; }
+.nbEdit { direction: ltr; } .nbEdit.words { direction: inherit; }
 .nbEdit:has(.nbNames) { overflow: visible; }
+p.nbNote { padding: 6px 10px; white-space: normal; font-size: 13px; }
 .nbNames { position: absolute; z-index: 30; inset-inline-start: min(calc(10px + var(--column) * 1ch), 100% - 220px); margin: 0; padding: 4px 0; min-width: 200px; max-width: min(420px, 100%); max-height: 220px; overflow-y: auto; list-style: none; direction: ltr; background: var(--surface); border: 1px solid var(--control-edge); border-radius: var(--round); box-shadow: var(--float); font: 13.5px/20px var(--mono); }
 .nbNames li { padding: 4px 10px; cursor: pointer; overflow-wrap: anywhere; } .nbNames li[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 
@@ -76,6 +80,7 @@ html:has(> body.notebook) { height: auto; scroll-padding-block: 120px 24px; }
 .nbWide { overflow-x: auto; max-width: 100%; max-height: 520px; margin-block: 0 8px; }
 .nbWide table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .nbWide :is(th, td) { padding: 5px 10px; border: 1px solid var(--rule); text-align: start; white-space: nowrap; } .nbWide thead th { background: var(--surface-3); position: sticky; inset-block-start: 0; } .nbText .nbWide :is(th, td) { white-space: normal; }
 .nbHtml { overflow-x: auto; } .nbHtml p { margin-block: 6px; color: var(--muted); }
+.nbError.stopped { background: var(--warn-soft); border-color: var(--warn-line); } .nbError.stopped p { color: var(--warn); }
 .nbPicture { max-width: 100%; height: auto; justify-self: start; background: #fff; border-radius: 3px; }
 .nbMap { width: 100%; background: var(--map-bg); border: 1px solid var(--rule-strong); border-radius: var(--round); overflow: hidden; } .nbMapSays { margin: 4px 0 0; color: var(--alert); } .nbMapSays:empty { display: none; }
 .nbMap .ol-control button { min-width: 32px; min-height: 32px; }
@@ -93,6 +98,8 @@ html:has(> body.notebook) { height: auto; scroll-padding-block: 120px 24px; }
 button.nbDanger { background: var(--alert); border-color: var(--alert); color: var(--surface); } button.nbDanger:hover:not(:disabled) { color: var(--surface); filter: brightness(1.08); }
 .nbHint { color: var(--muted); font-size: 13px; } .nbWarn { padding: 8px 12px; background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: var(--round); }
 .nbField { display: grid; gap: 4px; margin-block-end: 12px; min-width: 0; } .nbField label { font-weight: 500; font-size: 13px; } .nbField :is(input, select) { width: 100%; min-height: 36px; } [aria-invalid="true"] { border-color: var(--alert); }
+.nbWhyNot { margin: 0; font-size: 13px; }
+.nbOpen { list-style: none; margin: 0; padding: 0; } .nbOpen li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-block: 8px; border-block-end: 1px solid var(--rule); } .nbOpen a { overflow-wrap: anywhere; }
 .nbCheck { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-block-end: 8px; } .nbValues { margin: 0 0 12px; padding: 10px 14px 2px; border: 1px solid var(--rule-strong); border-radius: var(--round); }
 .nbPair { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 14px; }
 .nbKeys { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; } .nbKeys dd { margin: 0; } kbd { padding: 1px 6px; border: 1px solid var(--rule-strong); border-block-end-width: 2px; border-radius: 4px; background: var(--surface-2); font: 12.5px/1.5 var(--mono); }
@@ -107,11 +114,14 @@ button.nbDanger { background: var(--alert); border-color: var(--alert); color: v
 .nbRunCell { padding-block: 10px; border-block-end: 1px solid var(--rule); display: grid; gap: 8px; } .nbRunCell > * { min-width: 0; } .nbRunCode { margin: 0; padding: 8px 10px; overflow-x: auto; background: var(--surface-2); border-radius: var(--round); font: 13px/19px var(--mono); }
 
 @media (max-width: 760px) {
-  #nbHead { position: static; } html:has(> body.notebook) { scroll-padding-block-start: 64px; }
+  /* The head's boxes are taken out of it, so that the one row that runs, stops and tells can stay at the top alone. */
+  #nbHead, #nbTools:not([hidden]) { display: contents; } html:has(> body.notebook) { scroll-padding-block-start: 108px; }
+  #nbBar { background: var(--surface); border-block-end: 1px solid var(--rule); }
+  .nbRow { padding: 6px 12px; background: var(--surface-2); } .nbRunRow { position: sticky; inset-block-start: 0; z-index: 40; border-block-end: 1px solid var(--rule-strong); }
+  .nbEnd > :is(#nbSchedule, #nbRuns, #nbCopy, #nbItem) { display: none; } .nbMoreBox:not([hidden]) { display: inline-flex; }
   #nbBar { padding-inline: 12px; } #nbTitle { flex: 1 1 60%; } .nbEnd { margin-inline-start: 0; }
-  #nbTools { position: static; padding-inline: 12px; } .nbPythonSays { margin-inline-start: 0; }
+  .nbPythonSays { margin-inline-start: 0; }
   #nbTools button, .nbEnd button, .nbRun { min-height: 40px; min-width: 40px; }
   #nbCells { padding-inline: 8px; } .nbCell { grid-template-columns: 40px minmax(0, 1fr); gap: 0 4px; padding-inline-end: 4px; }
-  /* The toolbar stays at hand: it is what runs and stops. */
-  .nbTable thead { display: none; } .nbTable tr { display: grid; grid-template-columns: 1fr auto; border-block-end: 1px solid var(--rule); padding-block: 8px; } .nbTable td { border: 0; padding-block: 2px; } .nbTable .nbRowActs { grid-column: 2; grid-row: 1 / span 2; }
+  .nbTable thead { display: none; } .nbTable tr { display: grid; grid-template-columns: 1fr auto; border-block-end: 1px solid var(--rule); padding-block: 8px; } .nbTable td { border: 0; padding-block: 2px; } .nbTable .nbActsCell { grid-column: 2; grid-row: 1 / span 2; }
 }

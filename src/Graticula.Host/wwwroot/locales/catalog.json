@@ -9,6 +9,9 @@
 "\"IBM Plex Sans\", \"IBM Plex Sans Arabic\", system-ui, sans-serif": [
 "story-core.js:252"
 ],
+"\"IBM Plex Sans\", \"Segoe UI\", system-ui, sans-serif": [
+"site.js:166"
+],
 "\"{0}\" is not a condition Studio reads.": [
 "experience-core.js:2655"
 ],
@@ -793,8 +796,12 @@
 "1 recent search below the field.": [
 "experience.js:8103"
 ],
+"1 record": [
+"site.js:615"
+],
 "1 result": [
-"assistant-studio.js:611"
+"assistant-studio.js:611",
+"site.js:521"
 ],
 "1 route was added.": [
 "lrs-studio.js:924"
@@ -943,6 +950,9 @@
 ],
 "3D analysis": [
 "scene.js:2135"
+],
+"3D layer": [
+"site.js:314"
 ],
 "3D lines — pipes, cables, routes": [
 "scene.html:558"
@@ -1196,6 +1206,9 @@
 "ErrorResponse.cs"
 ],
 "A cell failed, and the ones after it were not run.": [
+"ErrorResponse.cs"
+],
+"A cell here cannot ask for input. Write the value in the cell, or in a cell whose values a run may set.": [
 "ErrorResponse.cs"
 ],
 "A change is waiting for your answer.": [
@@ -1579,7 +1592,7 @@
 "webmap-popup-arcade.js:174"
 ],
 "A layer could not be read: {0}": [
-"notebook.js:418"
+"notebook.js:497"
 ],
 "A layer is searched in the field it is named by. With nothing chosen, a typed coordinate or the name of something on the map is read.": [
 "experience-builder.js:3205"
@@ -1898,6 +1911,9 @@
 ],
 "A new, empty map. Use Add to put a layer on it.": [
 "webmap.js:4496"
+],
+"A notebook that is no longer shared with you": [
+"notebook.js:760"
 ],
 "A notebook you have as an .ipynb file, with what its cells answered.": [
 "notebook-studio.js:18"
@@ -2548,7 +2564,7 @@
 "arcade.js:1005"
 ],
 "A whole run starts Python anew, runs every cell in order and stops at the first that fails. It goes on when you close this page.": [
-"notebook.js:862"
+"notebook.js:991"
 ],
 "A widget this experience names is not in it.": [
 "experience.js:1249"
@@ -2683,6 +2699,9 @@
 ],
 "About this group": [
 "console.js:1160"
+],
+"About this item": [
+"site.js:543"
 ],
 "About this map": [
 "webmap.js:3435"
@@ -3079,7 +3098,7 @@
 "utility-studio.js:1146"
 ],
 "Add a schedule": [
-"notebook.js:946"
+"notebook.js:1076"
 ],
 "Add a screen": [
 "experience-builder.js:4899"
@@ -3443,7 +3462,7 @@
 "console.js:2508"
 ],
 "Add to favorites": [
-"app-galleries.js:488"
+"app-galleries.js:492"
 ],
 "Add to map": [
 "experience.js:8402",
@@ -3552,7 +3571,7 @@
 "console.js:10613"
 ],
 "Added to your favorites.": [
-"app-galleries.js:550"
+"app-galleries.js:554"
 ],
 "Added {0} as {1} {2}.": [
 "webmap.js:2656"
@@ -4060,7 +4079,7 @@
 "console.js:21269"
 ],
 "Alt + Enter": [
-"notebook.js:616"
+"notebook.js:699"
 ],
 "Alternative text": [
 "experience-builder.js:2836",
@@ -4247,7 +4266,7 @@
 "experience-builder.js:441"
 ],
 "An empty text cell.": [
-"notebook.js:339"
+"notebook.js:416"
 ],
 "An entry has no '{0}', which the stream needs.": [
 "ErrorResponse.cs"
@@ -4395,7 +4414,7 @@
 "scene.js:1499"
 ],
 "Analyze": [
-"app-galleries.js:417",
+"app-galleries.js:421",
 "console.js:36730",
 "console.js:37820"
 ],
@@ -4479,6 +4498,9 @@
 "story-builder.js:1026",
 "story-builder.js:1099",
 "story-builder.js:1119"
+],
+"Another member wrote it, and its cells run with what you may do: they can read what you can read, and change and publish as you.": [
+"notebook.js:712"
 ],
 "Another organization": [
 "index.html:493"
@@ -4698,6 +4720,9 @@
 "instant-core.js:108",
 "instant-widgets.js:555"
 ],
+"App & Map": [
+"site.js:512"
+],
 "App ID": [
 "index.html:3221",
 "index.html:3239"
@@ -4710,6 +4735,9 @@
 "dashboard-designer.js:1404",
 "form-designer.js:1243",
 "form-designer.js:1245"
+],
+"Application": [
+"site-core.js:34"
 ],
 "Applied, but check:": [
 "webmap-form.js:142"
@@ -4736,6 +4764,10 @@
 "app-launcher.js:76",
 "app-launcher.js:83",
 "console.js:3625"
+],
+"Apps and maps": [
+"site-core.js:154",
+"site.js:512"
 ],
 "Apps cannot download changes yet: a layer below no longer keeps its edit history. Turn Keep history on for it.": [
 "change-tracking-studio.js:47"
@@ -5013,7 +5045,7 @@
 "webmap-symbols.js:98"
 ],
 "As it is now": [
-"notebook.js:953"
+"notebook.js:1083"
 ],
 "As it usually does": [
 "experience-builder.js:1693"
@@ -5437,6 +5469,9 @@
 "Available until you leave or reload this page.": [
 "experience.js:14147"
 ],
+"Avenir Next": [
+"site-core.js:380"
+],
 "Average": [
 "analysis-forms.js:216",
 "analysis.js:299",
@@ -5490,7 +5525,7 @@
 "console.js:6503"
 ],
 "Back to forms": [
-"app-galleries.js:587"
+"app-galleries.js:591"
 ],
 "Back to generated": [
 "console.js:11900"
@@ -5538,7 +5573,11 @@
 "form-designer.js:1435"
 ],
 "Back to the runs": [
-"notebook.js:901"
+"notebook.js:1031"
+],
+"Back to the search": [
+"site.js:539",
+"site.js:552"
 ],
 "Back to the services directory": [
 "view.html:309",
@@ -5813,6 +5852,9 @@
 "Beside what opened it": [
 "experience-builder.js:1681"
 ],
+"Best match": [
+"site.js:514"
+],
 "Best model proportion": [
 "hosted-tasks.json"
 ],
@@ -5874,7 +5916,7 @@
 "dashboard-designer.js:117"
 ],
 "Blank form": [
-"app-galleries.js:587"
+"app-galleries.js:591"
 ],
 "BldgLevel": [
 "graticula-scene-tools.js:953",
@@ -5984,7 +6026,7 @@
 "hosted-tasks.json"
 ],
 "Briefing": [
-"app-galleries.js:414",
+"app-galleries.js:418",
 "story-studio.js:12",
 "story.js:1037"
 ],
@@ -5996,7 +6038,7 @@
 "oriented-viewer.js:938"
 ],
 "Bring back the deleted cell": [
-"notebook.js:522"
+"notebook.js:603"
 ],
 "Bring it back": [
 "versions-studio.js:593"
@@ -6020,6 +6062,9 @@
 ],
 "Brings the spectra of a library to the bands of a sensor.": [
 "hosted-tasks.json"
+],
+"Browse everything": [
+"site.js:284"
 ],
 "Browser's language": [
 "i18n.js:602"
@@ -6171,7 +6216,7 @@
 "By": [
 "console.js:20594",
 "instant-builder.js:346",
-"notebook.js:889"
+"notebook.js:1019"
 ],
 "By a named interval": [
 "hosted-tasks.json"
@@ -6228,7 +6273,8 @@
 "console.js:18362"
 ],
 "CSV Collection": [
-"console.js:36101"
+"console.js:36101",
+"site-core.js:31"
 ],
 "CSV file": [
 "scene.js:1411"
@@ -6527,7 +6573,7 @@
 "arcade.js:3405"
 ],
 "Cell": [
-"notebook.js:460"
+"notebook.js:539"
 ],
 "Cell in row {0}, column {1}": [
 "story-builder.js:294"
@@ -6543,13 +6589,19 @@
 "hosted-tasks.json"
 ],
 "Cell {0} failed.": [
-"notebook.js:739"
+"notebook.js:862"
+],
+"Cell {0} failed. The cells after it were not run.": [
+"notebook.js:864"
 ],
 "Cell {0} of {1}": [
-"notebook.js:553"
+"notebook.js:634"
 ],
 "Cell {0} was stopped.": [
-"notebook.js:739"
+"notebook.js:862"
+],
+"Cell {0} was stopped. The cells after it were not run.": [
+"notebook.js:864"
 ],
 "Cells": [
 "hosted-tasks.json",
@@ -6715,7 +6767,7 @@
 "story-builder.js:1132"
 ],
 "Change the schedule": [
-"notebook.js:986"
+"notebook.js:1126"
 ],
 "Change the set-up": [
 "utility-studio.js:791",
@@ -6821,14 +6873,14 @@
 "forms/fill.js:5226"
 ],
 "Changed {0}": [
-"app-galleries.js:426",
+"app-galleries.js:430",
 "scene-welcome.js:24"
 ],
 "Changed, not saved": [
 "console.js:41940"
 ],
 "Changed.": [
-"notebook.js:981"
+"notebook.js:1121"
 ],
 "Changed. Not saved yet.": [
 "dashboard-designer.js:308"
@@ -7850,7 +7902,7 @@
 "forms/fill.js:4459"
 ],
 "Clear every output": [
-"notebook.js:521"
+"notebook.js:602"
 ],
 "Clear filter": [
 "experience.js:3002"
@@ -7862,7 +7914,7 @@
 "experience.js:2634"
 ],
 "Clear its output": [
-"notebook.js:520"
+"notebook.js:601"
 ],
 "Clear mark": [
 "webmap.html:1117"
@@ -7903,6 +7955,9 @@
 ],
 "Clear the route": [
 "experience.js:11824"
+],
+"Clear the search": [
+"site.js:519"
 ],
 "Clear the selection": [
 "webmap.html:960"
@@ -8239,8 +8294,11 @@
 "contingent.js:17",
 "contingent.js:68"
 ],
+"Code Attachment": [
+"site-core.js:33"
+],
 "Code cell {0} of {1}": [
-"notebook.js:157"
+"notebook.js:195"
 ],
 "Code from your authenticator app": [
 "index.html:386"
@@ -8260,7 +8318,7 @@
 "forms/fill.js:352"
 ],
 "Collaborate": [
-"app-galleries.js:417",
+"app-galleries.js:421",
 "console.js:36731",
 "console.js:39724"
 ],
@@ -8294,7 +8352,7 @@
 "experience.js:14700"
 ],
 "Collection": [
-"app-galleries.js:414",
+"app-galleries.js:418",
 "hosted-tasks.json",
 "story-studio.js:13"
 ],
@@ -8925,12 +8983,12 @@
 "console.js:34752"
 ],
 "Copy link": [
-"app-galleries.js:487",
+"app-galleries.js:491",
 "console.js:39765",
 "console.js:6585"
 ],
 "Copy of {0}": [
-"notebook.js:791"
+"notebook.js:917"
 ],
 "Copy privileges from": [
 "console.js:3220"
@@ -8948,7 +9006,7 @@
 "versions-studio.js:411"
 ],
 "Copy the cell below": [
-"notebook.js:510"
+"notebook.js:591"
 ],
 "Copy the code": [
 "experience.js:13604"
@@ -9507,7 +9565,7 @@
 "Credits": [
 "console.js:10502",
 "console.js:10805",
-"story-builder.js:1174"
+"site.js:550"
 ],
 "Credits (attribution)": [
 "console.js:10636"
@@ -9525,7 +9583,7 @@
 "console.js:42336"
 ],
 "Cron {0} (UTC)": [
-"notebook.js:920"
+"notebook.js:1050"
 ],
 "Cross them": [
 "experience-builder.js:3030"
@@ -9541,16 +9599,16 @@
 "arcade.js:3397"
 ],
 "Ctrl + /": [
-"notebook.js:617"
+"notebook.js:700"
 ],
 "Ctrl + Enter": [
-"notebook.js:616"
+"notebook.js:699"
 ],
 "Ctrl + S": [
-"notebook.js:616"
+"notebook.js:699"
 ],
 "Ctrl + Space": [
-"notebook.js:617"
+"notebook.js:700"
 ],
 "Ctrl+Y": [
 "index.html:3434"
@@ -9709,7 +9767,7 @@
 "cim-symbols.js:296"
 ],
 "Data": [
-"app-galleries.js:417",
+"app-galleries.js:421",
 "console.js:36730",
 "console.js:7765"
 ],
@@ -9718,6 +9776,9 @@
 ],
 "Data editor": [
 "console.js:3389"
+],
+"Data feeds:": [
+"site.js:212"
 ],
 "Data is always drawn over the ground.": [
 "console.js:28791"
@@ -9843,10 +9904,10 @@
 "console.js:38791"
 ],
 "Day of the month (1 to 28)": [
-"notebook.js:958"
+"notebook.js:1088"
 ],
 "Day of the week": [
-"notebook.js:958"
+"notebook.js:1088"
 ],
 "Day: {0}": [
 "experience.js:14002"
@@ -9977,6 +10038,9 @@
 ],
 "Default ({0})": [
 "i18n.js:631"
+],
+"Default Site Catalog": [
+"site-core.js:155"
 ],
 "Default basemap": [
 "console.js:28418",
@@ -10149,7 +10213,7 @@
 "console.js:40647"
 ],
 "Delete the cell": [
-"notebook.js:460"
+"notebook.js:539"
 ],
 "Delete the collaboration {0}?": [
 "collab-studio.js:675"
@@ -10377,7 +10441,7 @@
 "webmap-trace.js:528"
 ],
 "Delete…": [
-"app-galleries.js:490",
+"app-galleries.js:494",
 "console.js:36302",
 "console.js:44698"
 ],
@@ -10549,7 +10613,7 @@
 "utility-studio.js:1403"
 ],
 "Design": [
-"app-galleries.js:416",
+"app-galleries.js:420",
 "console.js:36730",
 "form-designer.js:539"
 ],
@@ -10575,9 +10639,9 @@
 "hosted-tasks.json"
 ],
 "Details": [
-"app-galleries.js:419",
-"app-galleries.js:422",
-"app-galleries.js:424"
+"app-galleries.js:423",
+"app-galleries.js:426",
+"app-galleries.js:428"
 ],
 "Details of an image": [
 "experience-builder.js:3151"
@@ -11003,6 +11067,10 @@
 "console.js:36138",
 "group-packages.js:149"
 ],
+"Documents": [
+"site-core.js:154",
+"site.js:512"
+],
 "Documents (PDF, Office)": [
 "popup-elements-author.js:50"
 ],
@@ -11155,6 +11223,9 @@
 "Download the drawings (GeoJSON)": [
 "experience.js:5706"
 ],
+"Download the file": [
+"site.js:555"
+],
 "Download the full list": [
 "lrs-studio.js:943"
 ],
@@ -11162,7 +11233,7 @@
 "collab-studio.js:413"
 ],
 "Download the notebook": [
-"notebook.js:524"
+"notebook.js:605"
 ],
 "Download the results (CSV)": [
 "experience.js:4345"
@@ -11184,6 +11255,9 @@
 ],
 "Downloaded {0} records.": [
 "forms/fill.js:5922"
+],
+"Downloaded.": [
+"site.js:648"
 ],
 "Downloaded. Move the file somewhere other than this computer's Downloads folder.": [
 "console.js:34893"
@@ -11795,9 +11869,9 @@
 "utility-studio.js:431"
 ],
 "Edit": [
-"app-galleries.js:419",
-"app-galleries.js:421",
-"app-galleries.js:423"
+"app-galleries.js:423",
+"app-galleries.js:425",
+"app-galleries.js:427"
 ],
 "Edit HTML": [
 "webmap-popup-rich.js:44"
@@ -11862,6 +11936,13 @@
 "experience-builder.js:1427",
 "experience-builder.js:4892"
 ],
+"Edit page": [
+"site.js:815"
+],
+"Edit site": [
+"site.html:33",
+"site.js:815"
+],
 "Edit story": [
 "console.js:36393"
 ],
@@ -11898,7 +11979,7 @@
 "experience.js:16646"
 ],
 "Edit this text": [
-"notebook.js:343"
+"notebook.js:420"
 ],
 "Edit title and details": [
 "console.js:10493",
@@ -12233,6 +12314,7 @@
 "dashboard.js:2523"
 ],
 "Embedded page": [
+"site.js:420",
 "story.js:494"
 ],
 "Emptied": [
@@ -12682,7 +12764,7 @@
 ],
 "Error": [
 "analysis.js:516",
-"notebook.js:378"
+"notebook.js:457"
 ],
 "Error: {0}": [
 "webmap-form.js:870"
@@ -12696,10 +12778,10 @@
 "console.js:35768"
 ],
 "Esc": [
-"notebook.js:617"
+"notebook.js:700"
 ],
 "Escape": [
-"app-galleries.js:320",
+"app-galleries.js:324",
 "app-launcher.js:179",
 "app-launcher.js:195"
 ],
@@ -12743,6 +12825,9 @@
 "console.js:45502",
 "console.js:45512"
 ],
+"Events are kept in ArcGIS Hub; readers here do not see this card.": [
+"site.js:257"
+],
 "Events in order of time.": [
 "story-builder.js:62"
 ],
@@ -12771,25 +12856,25 @@
 "collab-studio.js:156"
 ],
 "Every Friday at {0} UTC": [
-"notebook.js:923"
+"notebook.js:1053"
 ],
 "Every Monday at {0} UTC": [
-"notebook.js:923"
+"notebook.js:1053"
 ],
 "Every Saturday at {0} UTC": [
-"notebook.js:923"
+"notebook.js:1053"
 ],
 "Every Sunday at {0} UTC": [
-"notebook.js:923"
+"notebook.js:1053"
 ],
 "Every Thursday at {0} UTC": [
-"notebook.js:923"
+"notebook.js:1053"
 ],
 "Every Tuesday at {0} UTC": [
-"notebook.js:923"
+"notebook.js:1053"
 ],
 "Every Wednesday at {0} UTC": [
-"notebook.js:923"
+"notebook.js:1053"
 ],
 "Every address this server answers has a rule that decides who may reach it. The figure to watch is": [
 "index.html:2118"
@@ -12817,10 +12902,10 @@
 ],
 "Every day": [
 "experience-builder.js:6339",
-"notebook.js:953"
+"notebook.js:1083"
 ],
 "Every day at {0} UTC": [
-"notebook.js:922"
+"notebook.js:1052"
 ],
 "Every day is shown.": [
 "experience.js:14001"
@@ -12895,10 +12980,10 @@
 ],
 "Every hour": [
 "collab-studio.js:156",
-"notebook.js:953"
+"notebook.js:1083"
 ],
 "Every hour at minute {0}": [
-"notebook.js:922"
+"notebook.js:1052"
 ],
 "Every image already has a date.": [
 "console.js:42007"
@@ -12959,10 +13044,10 @@
 "console.js:2228"
 ],
 "Every month": [
-"notebook.js:953"
+"notebook.js:1083"
 ],
 "Every month on day {0} at {1} UTC": [
-"notebook.js:922"
+"notebook.js:1052"
 ],
 "Every number field of the layer is drawn. A series' Field can still be changed.": [
 "dashboard-designer.js:1761"
@@ -13068,7 +13153,7 @@
 ],
 "Every week": [
 "collab-studio.js:156",
-"notebook.js:953"
+"notebook.js:1083"
 ],
 "Every {0} hours": [
 "collab-studio.js:367",
@@ -13156,7 +13241,8 @@
 "console.js:40945"
 ],
 "Excel": [
-"console.js:33695"
+"console.js:33695",
+"site.js:685"
 ],
 "Excel workbook": [
 "console.js:36134",
@@ -13168,7 +13254,7 @@
 "parcels-studio.js:396"
 ],
 "ExecuteNotebook": [
-"notebook.js:981"
+"notebook.js:1121"
 ],
 "Exhibit": [
 "instant-core.js:63"
@@ -13244,6 +13330,9 @@
 ],
 "Expires {0}": [
 "console.js:1763"
+],
+"Explore the data": [
+"site-core.js:384"
 ],
 "Explored freely": [
 "story-builder.js:1129"
@@ -13348,7 +13437,8 @@
 ],
 "Facebook": [
 "experience-builder.js:2879",
-"experience.js:13515"
+"experience.js:13515",
+"site-core.js:113"
 ],
 "Facebook, X, LinkedIn and Pinterest open that site with this experience's address.": [
 "experience-builder.js:2883"
@@ -13461,10 +13551,10 @@
 "hosted-tasks.json"
 ],
 "Favorite": [
-"app-galleries.js:436"
+"app-galleries.js:440"
 ],
 "Favorite: {0}": [
-"app-galleries.js:437"
+"app-galleries.js:441"
 ],
 "Favorites": [
 "app-galleries.js:21",
@@ -13477,7 +13567,8 @@
 "arcade.js:832"
 ],
 "Feature Collection": [
-"console.js:36101"
+"console.js:36101",
+"site-core.js:31"
 ],
 "Feature Layer": [
 "dashboard.js:2867",
@@ -14352,13 +14443,13 @@
 "Finished": [
 "backups-restore.js:118",
 "backups-restore.js:49",
-"notebook.js:858"
+"notebook.js:987"
 ],
 "Finished.": [
-"notebook.js:739"
+"notebook.js:861"
 ],
 "Finished: it has run {0} times": [
-"notebook.js:936"
+"notebook.js:1066"
 ],
 "Finnish": [
 "console.js:42337"
@@ -14598,6 +14689,9 @@
 "Follow the reader as they move": [
 "experience-builder.js:3086"
 ],
+"Following a site is ArcGIS Hub's own; readers here do not see this card.": [
+"site.js:256"
+],
 "Following again removes the one widget placed only here.": [
 "experience-builder.js:1658"
 ],
@@ -14663,6 +14757,9 @@
 ],
 "For data you are going to collect. Creates an empty feature class you fill through the feature service.": [
 "console.js:29745"
+],
+"For developers": [
+"site.js:570"
 ],
 "For each": [
 "hosted-tasks.json"
@@ -14873,7 +14970,7 @@
 "forms/xlsform-eval.js:681"
 ],
 "Friday": [
-"notebook.js:916",
+"notebook.js:1046",
 "popup-card.js:53"
 ],
 "From": [
@@ -15195,6 +15292,9 @@
 "Georgia, \"Noto Serif\", \"Times New Roman\", serif": [
 "story-core.js:253"
 ],
+"Georgia, \"Times New Roman\", serif": [
+"site.js:166"
+],
 "Geri": [
 "forms/fill.js:402"
 ],
@@ -15342,7 +15442,7 @@
 "parcels-studio.js:40"
 ],
 "Give the copy a title.": [
-"notebook.js:795"
+"notebook.js:921"
 ],
 "Give the dashboard a title.": [
 "dashboard-studio.js:41"
@@ -15423,7 +15523,7 @@
 "console.js:40859"
 ],
 "Give the schedule a title.": [
-"notebook.js:970"
+"notebook.js:1111"
 ],
 "Give the service a name of letters, digits, _ and -, starting with a letter or digit. It becomes part of its address.": [
 "network-studio.js:73",
@@ -15437,7 +15537,7 @@
 "stream-studio.js:220"
 ],
 "Give the time.": [
-"notebook.js:972"
+"notebook.js:1113"
 ],
 "Give the webhook a name of at most 256 characters.": [
 "console.js:45549"
@@ -15482,6 +15582,7 @@
 "hosted-tasks.json"
 ],
 "Global ID": [
+"site.js:617",
 "webmap-trace.js:464"
 ],
 "Global fit": [
@@ -15565,11 +15666,20 @@
 "Go to it": [
 "story-builder.js:1219"
 ],
+"Go to the cell": [
+"notebook.js:865"
+],
 "Go to the first result at once": [
 "experience-builder.js:3012"
 ],
+"Go to the home page": [
+"site.js:758"
+],
 "Go to this screen's content": [
 "experience.js:464"
+],
+"Go to your notebooks": [
+"notebook.js:1144"
 ],
 "Go to {0}": [
 "scene.js:1863"
@@ -15595,7 +15705,7 @@
 ],
 "Graticula Studio": [
 "arcade.js:1774",
-"dashboard-core.js:2067",
+"dashboard-core.js:2069",
 "dashboard-designer.js:2551"
 ],
 "Graticula Studio, Content": [
@@ -16444,7 +16554,7 @@
 "webmap-popup-designer.js:389"
 ],
 "How many times is a whole number, or empty for no end.": [
-"notebook.js:975"
+"notebook.js:1116"
 ],
 "How many to choose": [
 "hosted-tasks.json"
@@ -16457,7 +16567,7 @@
 ],
 "How often": [
 "collab-studio.js:946",
-"notebook.js:987"
+"notebook.js:1127"
 ],
 "How opaque the high end is: 100 is solid, 0 is invisible": [
 "console.js:11900"
@@ -16540,6 +16650,19 @@
 ],
 "How you send feature layers": [
 "collab-studio.js:573"
+],
+"Hub": [
+"site-core.js:471"
+],
+"Hub Page": [
+"site-core.js:25",
+"site.js:314",
+"site.js:315"
+],
+"Hub Site Application": [
+"site-core.js:25",
+"site.js:314",
+"site.js:315"
 ],
 "Hungarian": [
 "console.js:42337"
@@ -16665,8 +16788,8 @@
 ],
 "Image Service": [
 "group-packages.js:147",
-"notebook.js:820",
-"notebook.js:832"
+"notebook.js:950",
+"notebook.js:962"
 ],
 "Image address": [
 "experience-builder.js:2835"
@@ -17096,12 +17219,21 @@
 "Inside “{0}”. Widgets added now go here.": [
 "experience-builder.js:1435"
 ],
+"Insights Page": [
+"site-core.js:34"
+],
+"Insights Workbook": [
+"site-core.js:34"
+],
 "Inspection": [
 "oriented-studio.js:118",
 "webmap-oriented.js:343"
 ],
 "Inspections map": [
 "index.html:3212"
+],
+"Instagram": [
+"site-core.js:113"
 ],
 "Install a model": [
 "hosted-tasks.json"
@@ -17152,6 +17284,9 @@
 "Intersection": [
 "arcade.js:3399",
 "locator-studio.js:88"
+],
+"IntersectionObserver": [
+"site.js:99"
 ],
 "Intersections": [
 "lrs-studio.js:465",
@@ -17322,8 +17457,9 @@
 "dashboard.js:546"
 ],
 "It could not be stopped: {0}": [
-"notebook.js:675",
-"notebook.js:678"
+"notebook.js:763",
+"notebook.js:782",
+"notebook.js:786"
 ],
 "It could not be undone. Try again.": [
 "assistant-studio.js:1080"
@@ -17332,7 +17468,7 @@
 "webmap-popup-panel.js:161"
 ],
 "It does not run again. Its runs stay in Whole runs for 30 days.": [
-"notebook.js:942"
+"notebook.js:1072"
 ],
 "It does not run: {0}.": [
 "dashboard-designer.js:2307"
@@ -17426,7 +17562,7 @@
 "story-builder.js:1214"
 ],
 "It has not been run whole yet.": [
-"notebook.js:893"
+"notebook.js:1023"
 ],
 "It has pages under it, so it stays at the top: a menu has two levels.": [
 "experience-builder.js:1539"
@@ -17526,19 +17662,21 @@
 "ErrorResponse.cs"
 ],
 "It is not on this server, or is not shared with you.": [
+"site.js:453",
+"site.js:467",
 "story.js:489"
 ],
 "It is not published yet. When it is, sharing it makes a view of its layers that only adds records, so people can send answers without seeing anyone else's.": [
 "console.js:39875"
 ],
 "It is not scheduled.": [
-"notebook.js:944"
+"notebook.js:1074"
 ],
 "It is not shared with anyone yet, so this takes effect when you share it.": [
 "console.js:42626"
 ],
 "It is on again.": [
-"notebook.js:941"
+"notebook.js:1071"
 ],
 "It is protected, so it cannot be deleted. Untick Protect from deletion first.": [
 "console.js:36709"
@@ -17547,7 +17685,7 @@
 "console.js:44968"
 ],
 "It is scheduled.": [
-"notebook.js:981"
+"notebook.js:1121"
 ],
 "It is still running; this line says when it has finished.": [
 "raster-save.js:547"
@@ -17607,6 +17745,9 @@
 "It opens empty in the builder, and nobody else sees it until you publish it.": [
 "story-studio.js:30"
 ],
+"It opens in your mail program, addressed to": [
+"site.js:483"
+],
 "It opens nothing yet. Add widgets to it with the button below.": [
 "experience-builder.js:2855"
 ],
@@ -17632,10 +17773,10 @@
 "dashboard-designer.js:2305"
 ],
 "It runs the notebook as it was last saved, without your unsaved changes.": [
-"notebook.js:863"
+"notebook.js:992"
 ],
 "It runs the notebook as its owner saved it, without your changes.": [
-"notebook.js:863"
+"notebook.js:992"
 ],
 "It runs, but returns no dictionary, so nothing is formatted.": [
 "dashboard-designer.js:2305"
@@ -17709,17 +17850,26 @@
 "dashboard.js:523",
 "experience.js:16223"
 ],
+"It was deleted, or it is not shared with everyone.": [
+"site.js:539"
+],
+"It was deleted, or it is not shared with you.": [
+"site.js:539"
+],
 "It was deleted, or it is not shared with you. Ask the app's owner to share it.": [
 "experience.js:16223"
 ],
 "It was made elsewhere and asks more than Studio edits; it is kept as it came.": [
 "experience-builder.js:5913"
 ],
+"It was not downloaded: {0}": [
+"site.js:648"
+],
 "It was not published: {0}": [
 "network-studio.js:113"
 ],
 "It was not run: {0}": [
-"notebook.js:870"
+"notebook.js:1000"
 ],
 "It was started in an earlier version of the form; answers to questions that no longer exist were left out.": [
 "forms/fill.js:320",
@@ -17730,6 +17880,9 @@
 ],
 "It was stopped.": [
 "ErrorResponse.cs"
+],
+"It was taken off the site, or it is not shared with you.": [
+"site.js:758"
 ],
 "It was the latter for an afternoon, which is also the id of the number box in the Classify row -- getElementById returns the first, so every \"12 of 256\" this code wrote went into an input's textContent, where nothing renders it.": [
 "console.js:11900"
@@ -17776,7 +17929,7 @@
 "Item details": [
 "dashboard.html:79",
 "notebook.html:38",
-"story.html:38"
+"notebook.js:1176"
 ],
 "Item details and sharing": [
 "story-builder.js:1238"
@@ -17791,6 +17944,9 @@
 "console.js:36591",
 "console.js:6585",
 "console.js:9241"
+],
+"Item page": [
+"site.html:32"
 ],
 "Item removed": [
 "collab-studio.js:63"
@@ -17889,6 +18045,9 @@
 "Its content could not be read, or is larger than 256 MB.": [
 "ErrorResponse.cs"
 ],
+"Its data could not be read: {0}": [
+"site.js:371"
+],
 "Its data expression could not run: {0}": [
 "dashboard.js:385"
 ],
@@ -17897,6 +18056,9 @@
 ],
 "Its data is in a database of its own, which this server only reads. Only hosted layers are carried.": [
 "ErrorResponse.cs"
+],
+"Its data is not shared with you.": [
+"site.js:371"
 ],
 "Its definition could not be read: {0}.": [
 "locator-studio.js:939"
@@ -17921,9 +18083,9 @@
 "console.js:23007"
 ],
 "Its file could not be read.": [
+"site.js:271",
 "story.js:1132",
-"story.js:219",
-"story.js:390"
+"story.js:219"
 ],
 "Its file is missing.": [
 "story.js:382",
@@ -18140,7 +18302,7 @@
 "instant-widgets.js:169"
 ],
 "Its values may be set by a run": [
-"notebook.js:512"
+"notebook.js:593"
 ],
 "Its values pass 2,147,483,647. ArcGIS 10.x clients read an object id as a 32-bit number and may misplace or refuse these features; if the file has a narrower unique column, choose that one.": [
 "console.js:27923"
@@ -18175,7 +18337,8 @@
 "popup-card.js:51"
 ],
 "JavaScript": [
-"instant-core.js:765"
+"instant-core.js:765",
+"site-core.js:471"
 ],
 "JavaScript,Map,Mapping Site,Online Map,Ready To Use,Scene": [
 "scene.js:2711"
@@ -18253,6 +18416,9 @@
 "KML (Google Earth)": [
 "console.js:42383",
 "console.js:42386"
+],
+"KML Collection": [
+"site-core.js:32"
 ],
 "KML is not offered while WMS is off: it is drawn through WMS. Turn WMS on to offer it.": [
 "console.js:42393"
@@ -18367,7 +18533,7 @@
 "hosted-tasks.json"
 ],
 "Keep the change": [
-"notebook.js:985"
+"notebook.js:1125"
 ],
 "Keep the distance to its reference point": [
 "lrs-studio.js:178"
@@ -18590,9 +18756,12 @@
 "Key {0} is revoked.": [
 "console.js:2162"
 ],
+"KeyS": [
+"notebook.js:1199"
+],
 "Keyboard shortcuts": [
-"notebook.js:523",
-"notebook.js:619"
+"notebook.js:604",
+"notebook.js:702"
 ],
 "Keys and client secrets of {0}": [
 "console.js:1789"
@@ -18631,6 +18800,9 @@
 "Kind of pictures": [
 "oriented-studio.js:204",
 "oriented-studio.js:301"
+],
+"Kinds": [
+"site.js:498"
 ],
 "Knowledge graph": [
 "arcade.js:3403"
@@ -18847,7 +19019,7 @@
 "index.html:2833"
 ],
 "Last changed": [
-"app-galleries.js:293",
+"app-galleries.js:297",
 "console.js:39330",
 "forms/fill.js:5974"
 ],
@@ -18958,7 +19130,7 @@
 "hosted-tasks.json"
 ],
 "Last: {0}": [
-"notebook.js:937"
+"notebook.js:1067"
 ],
 "Lat {0} · lon {1}": [
 "webmap.js:405"
@@ -19280,7 +19452,7 @@
 "story-builder.js:1263"
 ],
 "Leave the code for its cell; Tab then goes on through the page": [
-"notebook.js:617"
+"notebook.js:700"
 ],
 "Leave the collaboration {0}?": [
 "collab-studio.js:684"
@@ -19642,7 +19814,8 @@
 ],
 "LinkedIn": [
 "experience-builder.js:2879",
-"experience.js:13515"
+"experience.js:13515",
+"site-core.js:113"
 ],
 "Links": [
 "dashboard.js:800"
@@ -19807,6 +19980,9 @@
 "Loading the scene…": [
 "experience.js:2219",
 "scene.html:487"
+],
+"Loading the site…": [
+"site.html:37"
 ],
 "Loading the story…": [
 "story.html:42"
@@ -20165,7 +20341,7 @@
 "assistant-studio.js:193"
 ],
 "Make a form for": [
-"app-galleries.js:625"
+"app-galleries.js:629"
 ],
 "Make a new encryption key for {0}? Its certificate replaces the current one in this server's metadata now. The current key still decrypts until you make another, so update the provider before then.": [
 "console.js:33158"
@@ -20210,13 +20386,13 @@
 "webmap-trace.js:246"
 ],
 "Make it code": [
-"notebook.js:511"
+"notebook.js:592"
 ],
 "Make it private to its owner? Members of the groups it is shared with lose it too.": [
 "console.js:34354"
 ],
 "Make it text": [
-"notebook.js:511"
+"notebook.js:592"
 ],
 "Make larger": [
 "experience.js:5728"
@@ -20238,7 +20414,7 @@
 "dashboard-designer.js:1399"
 ],
 "Make the lines a comment, or no longer one": [
-"notebook.js:617"
+"notebook.js:700"
 ],
 "Make the link": [
 "instant-builder.js:204"
@@ -20358,6 +20534,9 @@
 "arcade.js:3379",
 "console.js:23995"
 ],
+"Map Area": [
+"site-core.js:34"
+],
 "Map Service": [
 "group-packages.js:147",
 "scene.js:1324",
@@ -20394,8 +20573,8 @@
 ],
 "Map credits": [
 "dashboard.js:2809",
-"notebook.js:407",
-"story.js:660"
+"notebook.js:486",
+"site.js:577"
 ],
 "Map data © OpenStreetMap contributors": [
 "experience.js:1461",
@@ -20426,6 +20605,9 @@
 "Map image layers": [
 "scene.html:529"
 ],
+"Map layer": [
+"site.js:314"
+],
 "Map layers": [
 "experience-builder.js:76",
 "experience-core.js:1216"
@@ -20449,6 +20631,9 @@
 ],
 "Map of the stream's tracks": [
 "stream.html:247"
+],
+"Map of {0}": [
+"site.js:574"
 ],
 "Map only": [
 "experience-builder.js:3700",
@@ -20531,7 +20716,8 @@
 "console.js:24886"
 ],
 "Mapping Site": [
-"instant-core.js:765"
+"instant-core.js:765",
+"site-core.js:471"
 ],
 "Maps": [
 "instant-core.js:201"
@@ -20584,7 +20770,7 @@
 "webmap-form.js:413"
 ],
 "Markdown text": [
-"notebook.js:231"
+"notebook.js:274"
 ],
 "Marked": [
 "story-builder.js:1042"
@@ -20991,7 +21177,8 @@
 "graticula-scene.js:294"
 ],
 "Message": [
-"console.js:35693"
+"console.js:35693",
+"site.js:483"
 ],
 "Message from the organization": [
 "org-notices-draw.js:107"
@@ -21054,15 +21241,21 @@
 ],
 "Microsoft Excel": [
 "console.js:36099",
-"group-packages.js:149"
+"group-packages.js:149",
+"site-core.js:32"
+],
+"Microsoft PowerPoint": [
+"site.js:314"
 ],
 "Microsoft Powerpoint": [
 "console.js:36099",
-"group-packages.js:149"
+"group-packages.js:149",
+"site-core.js:33"
 ],
 "Microsoft Word": [
 "console.js:36099",
-"group-packages.js:148"
+"group-packages.js:148",
+"site-core.js:33"
 ],
 "Mid": [
 "arcade.js:1508",
@@ -21123,7 +21316,7 @@
 "oriented-studio.js:208"
 ],
 "Minute of the hour": [
-"notebook.js:958"
+"notebook.js:1088"
 ],
 "Minutes": [
 "experience-builder.js:6211",
@@ -21135,6 +21328,12 @@
 ],
 "Miter": [
 "console.js:15172"
+],
+"Mobile Application": [
+"site-core.js:34"
+],
+"Mobile Geodatabase": [
+"site-core.js:32"
 ],
 "Mobile Worker": [
 "console.js:3399"
@@ -21171,7 +21370,7 @@
 "forms/xlsform-eval.js:681"
 ],
 "Monday": [
-"notebook.js:916",
+"notebook.js:1046",
 "popup-card.js:53"
 ],
 "Month": [
@@ -21217,7 +21416,7 @@
 "console.js:6552"
 ],
 "More actions for {0}": [
-"app-galleries.js:492",
+"app-galleries.js:496",
 "console.js:26198",
 "console.js:36280"
 ],
@@ -21322,6 +21521,9 @@
 "Most vertices for a feature": [
 "hosted-tasks.json"
 ],
+"Most viewed": [
+"site.js:514"
+],
 "MotherDuck: set": [
 "console.js:27235"
 ],
@@ -21385,10 +21587,10 @@
 "dashboard-designer.js:1393"
 ],
 "Move the cell down": [
-"notebook.js:460"
+"notebook.js:539"
 ],
 "Move the cell up": [
-"notebook.js:460"
+"notebook.js:539"
 ],
 "Move the map": [
 "story-builder.js:846"
@@ -21901,7 +22103,7 @@
 "console.js:11900"
 ],
 "Names": [
-"notebook.js:290"
+"notebook.js:352"
 ],
 "Names beside the icons": [
 "experience-builder.js:2862"
@@ -22143,7 +22345,7 @@
 ],
 "New form": [
 "app-galleries.js:23",
-"app-galleries.js:587"
+"app-galleries.js:591"
 ],
 "New form started. The earlier draft is kept on this device.": [
 "forms/fill.js:322",
@@ -22254,7 +22456,7 @@
 "scene.js:137"
 ],
 "New schedule": [
-"notebook.js:986"
+"notebook.js:1126"
 ],
 "New secret": [
 "stream-rules.js:227"
@@ -22290,8 +22492,9 @@
 "instant-tools.js:416"
 ],
 "Newest": [
-"app-galleries.js:293",
-"console.js:46872"
+"app-galleries.js:297",
+"console.js:46872",
+"site.js:514"
 ],
 "Newest first": [
 "index.html:832"
@@ -22352,7 +22555,7 @@
 "console.js:3487"
 ],
 "Next: {0}, your time": [
-"notebook.js:936"
+"notebook.js:1066"
 ],
 "NextSequenceValue": [
 "arcade.js:3387"
@@ -22396,7 +22599,9 @@
 "graticula-scene-tools.js:837"
 ],
 "No address yet.": [
-"story.js:519"
+"site.js:475",
+"site.js:476",
+"site.js:477"
 ],
 "No addresses match. What you typed is kept as the answer.": [
 "forms/fill.js:2286",
@@ -22424,6 +22629,9 @@
 ],
 "No answers yet. When someone sends the form, they appear here in a table, on a map and one by one.": [
 "console.js:37927"
+],
+"No app chosen yet.": [
+"site.js:458"
 ],
 "No app is registered, so nothing can sign people in through OAuth. Signing in with a name and password is unaffected.": [
 "console.js:3104"
@@ -22478,10 +22686,13 @@
 "console.js:16744"
 ],
 "No cell is chosen": [
-"notebook.js:507"
+"notebook.js:588"
 ],
 "No changes yet.": [
 "console.js:20600"
+],
+"No chart data chosen yet.": [
+"site.js:396"
 ],
 "No choices match.": [
 "forms/fill.js:3221",
@@ -22576,6 +22787,9 @@
 "No drawing is chosen. Click one on the map, or use Previous and Next.": [
 "experience.js:6056"
 ],
+"No e-mail address yet.": [
+"site.js:479"
+],
 "No edits yet.": [
 "versions-studio.js:560"
 ],
@@ -22661,6 +22875,9 @@
 "No fields of its own.": [
 "console.js:37664"
 ],
+"No figure chosen yet.": [
+"site.js:375"
+],
 "No file is attached yet. Files are attached when the feature is saved.": [
 "experience.js:11326"
 ],
@@ -22685,6 +22902,9 @@
 "No form can be chosen yet. Make one in Forms first.": [
 "experience-builder.js:4356",
 "experience-builder.js:4464"
+],
+"No form chosen yet.": [
+"site.js:471"
 ],
 "No form has been downloaded for offline use. Open a form from its link first.": [
 "forms/fill.js:274",
@@ -22795,6 +23015,9 @@
 ],
 "No item {0} that you can see. It may have been deleted, or not shared with you.": [
 "console.js:5523"
+],
+"No items chosen yet.": [
+"site.js:347"
 ],
 "No keys yet. A key is what a script sends instead of a password.": [
 "console.js:1810"
@@ -22950,6 +23173,7 @@
 "webmap.js:4404"
 ],
 "No map chosen yet.": [
+"site.js:447",
 "story.js:616"
 ],
 "No map is chosen for this widget yet.": [
@@ -22990,8 +23214,11 @@
 "forms/fill.js:373",
 "forms/fill.js:4184"
 ],
+"No name yet.": [
+"site.js:305"
+],
 "No names to offer.": [
-"notebook.js:287"
+"notebook.js:349"
 ],
 "No network": [
 "utility-studio.js:573"
@@ -23004,6 +23231,9 @@
 ],
 "No notebook is among your favorites. Add one from a card's menu.": [
 "app-galleries.js:81"
+],
+"No notebook is open": [
+"notebook.js:1144"
 ],
 "No notebook is shared with you.": [
 "app-galleries.js:79"
@@ -23051,6 +23281,7 @@
 "story-builder.js:1154"
 ],
 "No picture chosen yet.": [
+"site.js:269",
 "story.js:183"
 ],
 "No picture named {0} is uploaded with this form.": [
@@ -23137,6 +23368,9 @@
 "No records on this device.": [
 "forms/fill.js:456",
 "forms/fill.js:5966"
+],
+"No records.": [
+"site.js:633"
 ],
 "No related records{0}.": [
 "form-related.js:113",
@@ -23406,6 +23640,9 @@
 ],
 "No word of three letters or more.": [
 "console.js:38355"
+],
+"No words yet.": [
+"site.js:263"
 ],
 "No {0}{1} lie within the current view. Move the view, or clear “Only within the current view”.": [
 "scene.js:1395"
@@ -23978,7 +24215,7 @@
 "experience.js:10838"
 ],
 "Not published": [
-"app-galleries.js:413",
+"app-galleries.js:417",
 "console.js:37582",
 "console.js:41778"
 ],
@@ -24044,16 +24281,19 @@
 "webmap-form.js:878"
 ],
 "Not run": [
-"notebook.js:378",
-"notebook.js:379"
+"notebook.js:457",
+"notebook.js:458"
 ],
 "Not run.": [
 "analysis.js:585",
-"notebook.js:903",
+"notebook.js:1033",
 "webmap-form.js:875"
 ],
 "Not run. {0}": [
 "analysis.js:570"
+],
+"Not run: a cell before it did not finish.": [
+"notebook.js:203"
 ],
 "Not run: choose a layer for {0}.": [
 "analysis.js:551"
@@ -24165,7 +24405,10 @@
 "form-designer.js:2075"
 ],
 "Not saved: this notebook was changed in another tab, by a run or by someone else since you opened it. Press Save again to put yours in its place, or reload the page to go on from theirs.": [
-"notebook.js:772"
+"notebook.js:898"
+],
+"Not saved: you are no longer signed in. Sign in in another tab, then press Save again.": [
+"notebook.js:909"
 ],
 "Not saved: {0}": [
 "assistant-settings.js:925",
@@ -24195,7 +24438,7 @@
 ],
 "Not saved: {0}. Your changes are still here; try Save again.": [
 "dashboard-designer.js:2575",
-"notebook.js:783"
+"notebook.js:909"
 ],
 "Not searchable by them": [
 "console.js:44535"
@@ -24459,6 +24702,9 @@
 "Nothing is drawn above the basemap yet.": [
 "console.js:6581"
 ],
+"Nothing is in this site's catalog that you may read.": [
+"site.js:524"
+],
 "Nothing is inside the shape.": [
 "experience.js:12902"
 ],
@@ -24524,6 +24770,9 @@
 "Nothing matches the current selections.": [
 "dashboard.js:1595"
 ],
+"Nothing matches this gallery yet. It shows items shared with the site's groups.": [
+"site.js:355"
+],
 "Nothing matches “{0}” in the text fields of {1} layer{2}.": [
 "webmap.js:3185"
 ],
@@ -24534,6 +24783,9 @@
 ],
 "Nothing matches. The search reads a service's name, its kind and its description.": [
 "console.js:1427"
+],
+"Nothing matches. Try fewer words, or clear the filters.": [
+"site.js:524"
 ],
 "Nothing matches. Try other words, or every kind.": [
 "instant-widgets.js:614"
@@ -24612,6 +24864,9 @@
 "Nothing to search on this map yet: search reads its operational feature layers, and it has none.": [
 "webmap.js:3305"
 ],
+"Nothing to show here yet.": [
+"site.js:355"
+],
 "Nothing was added.": [
 "experience.js:11156",
 "experience.js:11773",
@@ -24641,7 +24896,7 @@
 ],
 "Nothing was found.": [
 "experience.js:2108",
-"notebook.js:821"
+"notebook.js:951"
 ],
 "Nothing was given back.": [
 "experience.js:8714"
@@ -24771,6 +25026,9 @@
 ],
 "Number of features in each class": [
 "instant-core.js:188"
+],
+"Number of records": [
+"site.js:404"
 ],
 "Number of regions": [
 "hosted-tasks.json"
@@ -24999,7 +25257,7 @@
 "console.js:46070"
 ],
 "Offer names, from what the notebook has run": [
-"notebook.js:617"
+"notebook.js:700"
 ],
 "Offer recent searches": [
 "experience-builder.js:3011"
@@ -25080,22 +25338,22 @@
 "experience.js:7377"
 ],
 "On a cell: add one above or below": [
-"notebook.js:618"
+"notebook.js:701"
 ],
 "On a cell: bring back the deleted one": [
-"notebook.js:618"
+"notebook.js:701"
 ],
 "On a cell: delete it": [
-"notebook.js:618"
+"notebook.js:701"
 ],
 "On a cell: make it text, or code": [
-"notebook.js:618"
+"notebook.js:701"
 ],
 "On a cell: the one above or below": [
-"notebook.js:618"
+"notebook.js:701"
 ],
 "On a cell: write in it": [
-"notebook.js:618"
+"notebook.js:701"
 ],
 "On a medium screen {0} px wide it is shown {1} px wide.": [
 "experience-builder.js:1967"
@@ -25581,7 +25839,8 @@
 "network-studio.js:419"
 ],
 "Online Map": [
-"instant-core.js:765"
+"instant-core.js:765",
+"site-core.js:471"
 ],
 "Only a server with the same key can restore it, so store the key separately and as safely.": [
 "index.html:1290"
@@ -25862,9 +26121,9 @@
 "console.js:11900"
 ],
 "Open": [
-"app-galleries.js:419",
-"app-galleries.js:421",
-"app-galleries.js:423"
+"app-galleries.js:423",
+"app-galleries.js:425",
+"app-galleries.js:427"
 ],
 "Open Members": [
 "console.js:1314"
@@ -25949,6 +26208,9 @@
 "Open it on its own page": [
 "story.js:488"
 ],
+"Open its address": [
+"site.js:565"
+],
 "Open its form to compare.": [
 "forms/fill.js:484",
 "forms/fill.js:5244"
@@ -26015,10 +26277,11 @@
 "console.js:37338"
 ],
 "Open the form": [
-"app-galleries.js:486"
+"app-galleries.js:490",
+"site.js:473"
 ],
 "Open the form in a new tab": [
-"app-galleries.js:486",
+"app-galleries.js:490",
 "console.js:39770"
 ],
 "Open the item": [
@@ -26035,6 +26298,12 @@
 ],
 "Open the network page": [
 "webmap.html:1063"
+],
+"Open the page": [
+"site.js:544"
+],
+"Open the page on its own site": [
+"site.js:477"
 ],
 "Open the picture": [
 "webmap.js:2931"
@@ -26094,6 +26363,9 @@
 "OpenAI-compatible server": [
 "assistant-settings.js:17",
 "index.html:1552"
+],
+"OpenData": [
+"site-core.js:471"
 ],
 "OpenID Connect": [
 "console.js:2717"
@@ -26188,7 +26460,7 @@
 "dashboard-designer.js:1531"
 ],
 "Option": [
-"dashboard-core.js:2764"
+"dashboard-core.js:2766"
 ],
 "Optional for the server's own organization. While it lists none it answers every host name no other organization lists; once it lists some, a host name nobody lists is refused.": [
 "console.js:44131"
@@ -26459,7 +26731,7 @@
 "analysis.js:51"
 ],
 "Overview": [
-"app-galleries.js:416",
+"app-galleries.js:420",
 "console.js:36730",
 "console.js:36732"
 ],
@@ -26885,13 +27157,13 @@
 "experience.js:1106"
 ],
 "Paused": [
-"notebook.js:936"
+"notebook.js:1066"
 ],
 "Paused until {0}, by {1}{2}.{3} This worker has closed its connections; another worker holds its own. This hold lives in memory: restarting the server lifts it.": [
 "console.js:26288"
 ],
 "Paused.": [
-"notebook.js:941"
+"notebook.js:1071"
 ],
 "Paused: {0}{1} is used up ({2} of {3} tokens). It resumes on {4}.": [
 "assistant-studio.js:439"
@@ -27076,7 +27348,7 @@
 "instant-builder.js:263"
 ],
 "Picture drawn by this cell": [
-"notebook.js:393"
+"notebook.js:472"
 ],
 "Picture not available:": [
 "forms/fill.js:1325",
@@ -27090,7 +27362,8 @@
 ],
 "Picture on another site": [
 "dashboard.js:2166",
-"dashboard.js:2167"
+"dashboard.js:2167",
+"site.js:139"
 ],
 "Picture over the scene": [
 "scene-oriented.js:39"
@@ -27774,7 +28047,7 @@
 "experience.js:1945"
 ],
 "Printed": [
-"notebook.js:374"
+"notebook.js:453"
 ],
 "Printed files": [
 "experience.js:5380"
@@ -27932,7 +28205,7 @@
 "index.html:1660"
 ],
 "Published": [
-"app-galleries.js:413",
+"app-galleries.js:417",
 "console.js:30245",
 "console.js:45065"
 ],
@@ -28104,7 +28377,7 @@
 "console.js:41655"
 ],
 "Python": [
-"notebook.js:461"
+"notebook.js:541"
 ],
 "Python 3": [
 "notebook-core.js:56",
@@ -28117,20 +28390,25 @@
 "ErrorResponse.cs"
 ],
 "Python has stopped": [
-"notebook.js:469",
-"notebook.js:680"
+"notebook.js:550",
+"notebook.js:788"
 ],
 "Python is not running": [
-"notebook.js:469"
+"notebook.js:550"
+],
+"Python is on": [
+"app-galleries.js:436"
 ],
 "Python is ready": [
-"notebook.js:469"
+"notebook.js:550",
+"notebook.js:836"
 ],
 "Python is running a cell": [
-"notebook.js:469"
+"notebook.js:550"
 ],
 "Python is starting…": [
-"notebook.js:469"
+"notebook.js:550",
+"notebook.js:775"
 ],
 "Python run on the server, cell by cell, over your layers and images, with words, charts and maps between — a Jupyter notebook.": [
 "console.js:29458"
@@ -28150,7 +28428,7 @@
 "console.js:46032"
 ],
 "Python was not restarted: {0}": [
-"notebook.js:690"
+"notebook.js:798"
 ],
 "QR code": [
 "experience-builder.js:2879",
@@ -28326,6 +28604,9 @@
 "Ranks places by how much their values are like those of places you choose.": [
 "hosted-tasks.json"
 ],
+"Raster Layer": [
+"site-core.js:32"
+],
 "RasterCalculator": [
 "raster-save.js:115",
 "raster-save.js:119",
@@ -28439,7 +28720,7 @@
 "stream-rules.js:219"
 ],
 "Read its code first. This is asked once each time you open it.": [
-"notebook.js:630"
+"notebook.js:713"
 ],
 "Read its warnings": [
 "console.js:18050",
@@ -28987,6 +29268,9 @@
 "Record name": [
 "form-designer.js:1669"
 ],
+"Record number": [
+"site.js:617"
+],
 "Record opened from the Inbox.": [
 "forms/fill.js:465",
 "forms/fill.js:6050"
@@ -29089,8 +29373,11 @@
 "forms/fill.html:57",
 "forms/fill.js:434"
 ],
+"Records {0} to {1}": [
+"site.js:633"
+],
 "Records: {0}": [
-"app-galleries.js:450"
+"app-galleries.js:454"
 ],
 "Recovery codes": [
 "console.js:34850"
@@ -29262,6 +29549,9 @@
 "Register this server there as an application — Entra ID: App registrations; Keycloak: Clients; Okta: Applications; Google: Credentials, OAuth client — and give it this redirect URI:": [
 "console.js:2587"
 ],
+"Registered App": [
+"site-core.js:471"
+],
 "Registered itself {0} — nobody here set it up": [
 "mcp-settings.js:63"
 ],
@@ -29394,7 +29684,7 @@
 "join-studio.js:229"
 ],
 "Remove from favorites": [
-"app-galleries.js:488"
+"app-galleries.js:492"
 ],
 "Remove from this list": [
 "collab-studio.js:316"
@@ -29619,7 +29909,7 @@
 "experience-builder.js:5923"
 ],
 "Remove this schedule?": [
-"notebook.js:942"
+"notebook.js:1072"
 ],
 "Remove this screen": [
 "experience-builder.js:4895"
@@ -29719,7 +30009,7 @@
 "console.js:45069"
 ],
 "Removed from your favorites.": [
-"app-galleries.js:550",
+"app-galleries.js:554",
 "console.js:10613"
 ],
 "Removed image {0}, {1}.{2}": [
@@ -29739,7 +30029,7 @@
 "experience.js:9028"
 ],
 "Removed.": [
-"notebook.js:942",
+"notebook.js:1072",
 "utility-studio.js:1275"
 ],
 "Removed. Nothing changes until you save.": [
@@ -29944,6 +30234,9 @@
 "hosted-tasks.json",
 "instant-core.js:197"
 ],
+"Report Template": [
+"site-core.js:33"
+],
 "Reporter": [
 "instant-core.js:55"
 ],
@@ -30061,15 +30354,15 @@
 "collab-studio.js:895"
 ],
 "Restart": [
-"notebook.js:530",
-"notebook.js:684"
+"notebook.js:611",
+"notebook.js:792"
 ],
 "Restart Python?": [
-"notebook.js:684"
+"notebook.js:792"
 ],
 "Restart and run all": [
-"notebook.js:531",
-"notebook.js:684"
+"notebook.js:612",
+"notebook.js:792"
 ],
 "Restore": [
 "console.js:5437",
@@ -30516,7 +30809,7 @@
 "experience.js:8562"
 ],
 "Run all": [
-"notebook.js:461"
+"notebook.js:541"
 ],
 "Run an analysis": [
 "assistant-studio.js:194"
@@ -30525,47 +30818,55 @@
 "raster-save.js:462"
 ],
 "Run as number {0}": [
-"notebook.js:201"
+"notebook.js:1033",
+"notebook.js:244"
 ],
 "Run it": [
-"notebook.js:631"
+"notebook.js:714"
 ],
 "Run it and all below": [
-"notebook.js:519"
+"notebook.js:600"
 ],
 "Run it whole": [
-"notebook.js:873"
+"notebook.js:1003"
+],
+"Run it whole again.": [
+"notebook.js:1000"
 ],
 "Run now": [
-"notebook.js:939"
+"notebook.js:1069"
 ],
 "Run the cell and add one below": [
-"notebook.js:616"
+"notebook.js:699"
 ],
 "Run the cell and go to the next": [
-"notebook.js:616"
+"notebook.js:699"
 ],
 "Run the cell and stay": [
-"notebook.js:616"
+"notebook.js:699"
+],
+"Run the cells again.": [
+"notebook.js:748"
 ],
 "Run the notebook first: names are offered from what it has run.": [
-"notebook.js:283"
+"notebook.js:345"
 ],
 "Run the trace": [
 "webmap.html:1066"
 ],
 "Run this cell": [
-"notebook.js:171"
+"notebook.js:210",
+"notebook.js:241"
 ],
 "Run this notebook as you?": [
-"notebook.js:628"
+"notebook.js:711"
 ],
 "Running": [
 "collab-studio.js:158",
-"notebook.js:200",
-"notebook.js:858"
+"notebook.js:243",
+"notebook.js:987"
 ],
-"Running a notebook takes the privilege content:publishTools, which lets a member run Python on this server. Ask an administrator for it.": [
+"Running a notebook takes the privilege “Publish geoprocessing tools”, which lets a member run Python on this server. Ask an administrator for it.": [
 "ErrorResponse.cs"
 ],
 "Running since {0}. This page reads the list again until it finishes.": [
@@ -30605,6 +30906,9 @@
 ],
 "SQL Server 2016 or later. A table can be published, read and edited where it is if it has a": [
 "console.js:26827"
+],
+"SQLite Geodatabase": [
+"site-core.js:32"
 ],
 "Saat": [
 "forms/fill.js:242"
@@ -30653,7 +30957,7 @@
 "forms/xlsform-eval.js:681"
 ],
 "Saturday": [
-"notebook.js:916",
+"notebook.js:1046",
 "popup-card.js:53"
 ],
 "Save": [
@@ -30672,8 +30976,8 @@
 ],
 "Save a copy": [
 "notebook.html:39",
-"notebook.js:792",
-"webmap.js:193"
+"notebook.js:1176",
+"notebook.js:918"
 ],
 "Save as CSV": [
 "webmap-trace.js:271",
@@ -30769,7 +31073,7 @@
 "utility-studio.js:1403"
 ],
 "Save the copy": [
-"notebook.js:803"
+"notebook.js:933"
 ],
 "Save the page as a file.": [
 "utility-studio.js:1403"
@@ -31118,7 +31422,7 @@
 "oriented-studio.js:273"
 ],
 "Say what the form is for and the assistant writes the questions for you to approve.": [
-"app-galleries.js:592"
+"app-galleries.js:596"
 ],
 "Say when the first synchronization is.": [
 "collab-studio.js:42"
@@ -31199,6 +31503,12 @@
 "console.js:43370",
 "dashboard.html:47"
 ],
+"Scene Layer Package": [
+"site-core.js:32"
+],
+"Scene Package": [
+"site-core.js:32"
+],
 "Scene Service": [
 "console.js:10336",
 "console.js:36104",
@@ -31239,13 +31549,14 @@
 ],
 "Schedule": [
 "notebook.html:36",
-"notebook.js:928"
+"notebook.js:1058",
+"notebook.js:1176"
 ],
 "Schedule it": [
-"notebook.js:985"
+"notebook.js:1125"
 ],
 "Scheduled": [
-"notebook.js:890"
+"notebook.js:1020"
 ],
 "Schema": [
 "arcade.js:2114",
@@ -31414,8 +31725,12 @@
 "Search templates": [
 "experience.js:10569"
 ],
+"Search the catalog": [
+"site.js:278",
+"site.js:280"
+],
 "Search the layers and images you may read": [
-"notebook.js:810"
+"notebook.js:940"
 ],
 "Search the recycle bin": [
 "index.html:807"
@@ -32141,7 +32456,7 @@
 "experience.js:5976"
 ],
 "Set the lines in, inside a cell's code": [
-"notebook.js:617"
+"notebook.js:700"
 ],
 "Set the opposite corner at the map's centre": [
 "experience.js:5975"
@@ -32224,7 +32539,7 @@
 "parcels-studio.js:518"
 ],
 "Settings": [
-"app-galleries.js:489",
+"app-galleries.js:493",
 "console.js:32350",
 "console.js:36731"
 ],
@@ -32456,7 +32771,7 @@
 "experience.js:3107"
 ],
 "Shift + Enter": [
-"notebook.js:616"
+"notebook.js:699"
 ],
 "Shorter": [
 "dashboard-designer.js:1384",
@@ -32734,7 +33049,7 @@
 "console.js:38884"
 ],
 "Show the text": [
-"notebook.js:333"
+"notebook.js:410"
 ],
 "Show the tools as a toolbar": [
 "experience-builder.js:3246"
@@ -32743,6 +33058,7 @@
 "webmap-charts.js:154"
 ],
 "Show the values": [
+"site.js:412",
 "story.js:443",
 "versions-studio.js:647"
 ],
@@ -32787,7 +33103,7 @@
 "scene.js:259"
 ],
 "Show {0} more": [
-"app-galleries.js:386",
+"app-galleries.js:390",
 "webmap.js:2561"
 ],
 "Showing every field (the default).": [
@@ -32910,6 +33226,9 @@
 "Shown only for features whose value starts with http:// or https://.": [
 "webmap.js:1638"
 ],
+"Shown only to the members of the groups chosen for it": [
+"site.js:228"
+],
 "Shown only when it starts with http:// or https://.": [
 "webmap-popup-designer.js:275"
 ],
@@ -32952,8 +33271,16 @@
 "Shrinks and grows": [
 "experience-builder.js:5019"
 ],
+"Shut Python down?": [
+"notebook.js:785"
+],
 "Shut down": [
-"notebook.js:532"
+"notebook.js:613",
+"notebook.js:768",
+"notebook.js:785"
+],
+"Shut down {0}": [
+"notebook.js:761"
 ],
 "Side": [
 "instant-core.js:166",
@@ -32990,6 +33317,9 @@
 "Sign in as somebody else": [
 "index.html:432"
 ],
+"Sign in in a new tab": [
+"notebook.js:44"
+],
 "Sign in there. It is {0} {1} account, not your {2} one; you can make one with the same email.": [
 "assistant-settings.js:53"
 ],
@@ -33011,7 +33341,7 @@
 "console.js:35369"
 ],
 "Sign in to open this notebook, or ask its owner to share it.": [
-"notebook.js:1013"
+"notebook.js:1160"
 ],
 "Sign in to open this page": [
 "dashboard.js:523"
@@ -33019,6 +33349,9 @@
 "Sign in to refresh the Inbox.": [
 "forms/fill.js:453",
 "forms/fill.js:5934"
+],
+"Sign in to run a notebook.": [
+"ErrorResponse.cs"
 ],
 "Sign in to save a layer to your content.": [
 "experience.js:9220"
@@ -33031,6 +33364,9 @@
 ],
 "Sign in to see this map: it is not shared with everyone.": [
 "dashboard.js:535"
+],
+"Sign in to see this: its data is not shared with everyone.": [
+"site.js:371"
 ],
 "Sign in to see this: its layer is not shared with everyone.": [
 "dashboard.js:541"
@@ -33089,7 +33425,8 @@
 "forms/fill.js:4332"
 ],
 "Signed in as": [
-"console.js:35475"
+"console.js:35475",
+"site.js:489"
 ],
 "Signed with a secret": [
 "console.js:45351"
@@ -33182,12 +33519,33 @@
 "form-info.js:42"
 ],
 "Site": [
-"instant-tools.js:174"
+"instant-tools.js:174",
+"site.js:191",
+"site.js:314"
 ],
 "Site (root)": [
 "console.js:12941",
 "console.js:1399",
 "console.js:18505"
+],
+"Site Application": [
+"site-core.js:25",
+"site.js:314",
+"site.js:315"
+],
+"Site Page": [
+"site-core.js:25",
+"site.js:314",
+"site.js:315"
+],
+"Site · Graticula": [
+"site.html:10"
+],
+"Sites": [
+"site.js:512"
+],
+"Sites in Studio": [
+"site.html:31"
 ],
 "Sites in stories and apps": [
 "index.html:1934"
@@ -33262,6 +33620,9 @@
 "Skip to the cells": [
 "notebook.html:26"
 ],
+"Skip to the content": [
+"site.html:29"
+],
 "Skip to the designer tools": [
 "index.html:3449"
 ],
@@ -33283,6 +33644,9 @@
 ],
 "Sky": [
 "hosted-tasks.json"
+],
+"Slash": [
+"notebook.js:319"
 ],
 "Slate": [
 "form-designer.js:1745",
@@ -33481,6 +33845,9 @@
 "Solid colour": [
 "scene.js:668"
 ],
+"Solution": [
+"site-core.js:43"
+],
 "Solved a route": [
 "assistant-studio.js:185"
 ],
@@ -33579,7 +33946,7 @@
 "arcade.js:1713"
 ],
 "Sort by": [
-"app-galleries.js:293",
+"app-galleries.js:297",
 "dashboard-designer.js:1307",
 "experience.js:9784"
 ],
@@ -34124,7 +34491,7 @@
 "notebook-studio.js:18"
 ],
 "Start from nothing and add questions one at a time in the designer.": [
-"app-galleries.js:587"
+"app-galleries.js:591"
 ],
 "Start from the generated look": [
 "console.js:11900"
@@ -34229,7 +34596,7 @@
 "State": [
 "console.js:19401",
 "index.html:3061",
-"notebook.js:889"
+"notebook.js:1019"
 ],
 "Stated in this {0}'s {1} GetCapabilities responses, as in ArcGIS Server Manager's {2} properties. Its description and tags are used as Abstract and Keywords. 1,000 characters each.": [
 "console.js:42393"
@@ -34352,7 +34719,7 @@
 "parcels-studio.js:654"
 ],
 "Stop after this many runs (optional)": [
-"notebook.js:988"
+"notebook.js:1128"
 ],
 "Stop at them (validate consistency)": [
 "webmap-trace.js:218"
@@ -34410,6 +34777,9 @@
 ],
 "Stop them searching for ours": [
 "console.js:44604"
+],
+"Stop this cell": [
+"notebook.js:241"
 ],
 "Stop upload": [
 "console.js:41674"
@@ -34564,7 +34934,8 @@
 ],
 "Stream Service": [
 "console.js:10334",
-"console.js:36112"
+"console.js:36112",
+"site-core.js:32"
 ],
 "Stream links": [
 "hosted-tasks.json"
@@ -34682,6 +35053,9 @@
 "Studio cannot show this block yet.": [
 "story.js:138"
 ],
+"Studio cannot show this card. It is kept as it came.": [
+"site.js:255"
+],
 "Studio conversation": [
 "assistant-settings.js:21"
 ],
@@ -34748,6 +35122,9 @@
 "Subheading": [
 "story-builder.js:32",
 "story-builder.js:54"
+],
+"Subject": [
+"site.js:483"
 ],
 "Submission": [
 "console.js:39145"
@@ -34986,7 +35363,7 @@
 "hosted-tasks.json"
 ],
 "Sunday": [
-"notebook.js:916",
+"notebook.js:1046",
 "popup-card.js:53"
 ],
 "Sunday, December 21, 1997": [
@@ -35177,7 +35554,7 @@
 "dashboard-designer.js:1390"
 ],
 "Tab sets lines in. Press Escape, then Tab, to leave the field.": [
-"notebook.js:1030"
+"notebook.js:1183"
 ],
 "Tab {0}": [
 "dashboard.js:947",
@@ -35254,6 +35631,9 @@
 ],
 "Tabulate area": [
 "hosted-tasks.json"
+],
+"Tag": [
+"site.js:518"
 ],
 "Tags": [
 "assistant-help.js:349",
@@ -35546,7 +35926,7 @@
 "experience-builder.js:2947"
 ],
 "Text cell {0} of {1}": [
-"notebook.js:157"
+"notebook.js:195"
 ],
 "Text colour": [
 "experience-builder.js:1451",
@@ -36097,10 +36477,10 @@
 "analysis-forms.js:633"
 ],
 "The cell was deleted. Bring back the deleted cell is in the Cell menu.": [
-"notebook.js:565"
+"notebook.js:646"
 ],
 "The cells were not run: {0}": [
-"notebook.js:662"
+"notebook.js:747"
 ],
 "The cells, to a table and images": [
 "hosted-tasks.json"
@@ -36312,10 +36692,13 @@
 "collab-studio.js:138"
 ],
 "The copy is yours: only you see it until you share it.": [
-"notebook.js:792"
+"notebook.js:918"
+],
+"The copy was not made: you are no longer signed in. Sign in in another tab, then press Save the copy again.": [
+"notebook.js:929"
 ],
 "The copy was not made: {0}": [
-"notebook.js:802"
+"notebook.js:930"
 ],
 "The copyright it starts with": [
 "experience-builder.js:3275"
@@ -36357,7 +36740,7 @@
 "console.js:10393"
 ],
 "The day is a number from 1 to 28, which every month has.": [
-"notebook.js:974"
+"notebook.js:1115"
 ],
 "The default is {0}.": [
 "console.js:28630",
@@ -36627,6 +37010,9 @@
 "The file is added to your content first, where only you can see it.": [
 "group-packages.js:221"
 ],
+"The file is being written…": [
+"site.js:697"
+],
 "The file is larger than this server takes ({0}).": [
 "console.js:36789",
 "group-packages.js:243"
@@ -36840,7 +37226,7 @@
 "assistant-studio.js:281"
 ],
 "The form's link is on the clipboard.": [
-"app-galleries.js:534"
+"app-galleries.js:538"
 ],
 "The form's questions": [
 "index.html:3479"
@@ -37075,6 +37461,10 @@
 ],
 "The item {0} has no service address.": [
 "dashboard.js:276"
+],
+"The items could not be read: {0}": [
+"site.js:356",
+"site.js:503"
 ],
 "The items you received stayed here as your own. They are no longer updated.": [
 "collab-studio.js:321"
@@ -37706,7 +38096,7 @@
 "contingent-studio.js:347"
 ],
 "The minute is a number from 0 to 59.": [
-"notebook.js:973"
+"notebook.js:1114"
 ],
 "The model sent back an empty answer. Ask again, or choose another model in the assistant settings.": [
 "assistant-studio.js:415"
@@ -37832,10 +38222,10 @@
 "experience-builder.js:4875"
 ],
 "The notebook as it is saved runs whole at these times, as you, whether or not this page is open.": [
-"notebook.js:928"
+"notebook.js:1058"
 ],
 "The notebook could not be opened: {0}": [
-"notebook.js:1013"
+"notebook.js:1160"
 ],
 "The notebook could not be run; the server's log has the reason.": [
 "ErrorResponse.cs"
@@ -38599,16 +38989,22 @@
 "utility-studio.js:1447"
 ],
 "The run could not be read: {0}": [
-"notebook.js:909"
+"notebook.js:1039"
+],
+"The run failed.": [
+"notebook.js:1016"
+],
+"The run has finished.": [
+"notebook.js:1016"
 ],
 "The run has started.": [
-"notebook.js:870"
+"notebook.js:999"
 ],
 "The run has started. It is listed in Whole runs.": [
-"notebook.js:939"
+"notebook.js:1069"
 ],
 "The runs could not be read: {0}": [
-"notebook.js:882"
+"notebook.js:1012"
 ],
 "The same as Contributor for a service account.": [
 "console.js:1935"
@@ -38714,7 +39110,7 @@
 "scene.js:680"
 ],
 "The schedule could not be read: {0}": [
-"notebook.js:932"
+"notebook.js:1062"
 ],
 "The schedule is paused.": [
 "collab-studio.js:824"
@@ -38742,7 +39138,7 @@
 "story-builder.js:738"
 ],
 "The search failed: {0}": [
-"notebook.js:822"
+"notebook.js:952"
 ],
 "The second": [
 "experience-builder.js:3351"
@@ -38870,6 +39266,12 @@
 ],
 "The server did not take the connection in time.": [
 "ErrorResponse.cs"
+],
+"The server does not answer": [
+"notebook.js:550"
+],
+"The server does not answer. Trying again…": [
+"notebook.js:826"
 ],
 "The server does not know the coordinate system {0}. Check the number.": [
 "lrs-studio.js:191",
@@ -39045,7 +39447,8 @@
 "console.js:8662"
 ],
 "The service's address": [
-"console.js:9170"
+"console.js:9170",
+"site.js:570"
 ],
 "The service's address is on the clipboard.": [
 "console.js:33777"
@@ -39954,6 +40357,9 @@
 "There is nowhere else to put it: it is the only widget in the layout.": [
 "dashboard-designer.js:655"
 ],
+"There is room now.": [
+"notebook.js:766"
+],
 "There is such a rule already.": [
 "utility-studio.js:1201"
 ],
@@ -40109,7 +40515,7 @@
 "experience.js:9276"
 ],
 "This address names no notebook.": [
-"notebook.js:1001"
+"notebook.js:1151"
 ],
 "This answer comes from the server and needs a connection. It fills in by itself when you are back online; if you submit before then, it is left empty.": [
 "forms/fill.js:421",
@@ -40238,7 +40644,7 @@
 "console.js:44311"
 ],
 "This browser would not let the page write to the clipboard. Open the form and copy its address.": [
-"app-galleries.js:536"
+"app-galleries.js:540"
 ],
 "This browser would not let the page write to the clipboard. The address is beside the button.": [
 "console.js:33142"
@@ -40261,6 +40667,9 @@
 "This cannot be undone. To work together again, one of you sends a new invitation. Tell {0}'s administrator before you end it.": [
 "console.js:44904"
 ],
+"This card could not be drawn: {0}": [
+"site.js:250"
+],
 "This catalog has no overviews: every item in it is an image.": [
 "experience.js:9778"
 ],
@@ -40273,6 +40682,7 @@
 ],
 "This chart has no values.": [
 "instant-widgets.js:377",
+"site.js:406",
 "story.js:454"
 ],
 "This chart names no fields.": [
@@ -40280,6 +40690,9 @@
 ],
 "This chart reads a layer. Its values are changed in that layer.": [
 "story-builder.js:1035"
+],
+"This chart's data is on another server, which this page does not read.": [
+"site.js:400"
 ],
 "This choice is permanent.": [
 "index.html:2498"
@@ -40371,6 +40784,9 @@
 ],
 "This field's {0} expression failed, so it is ignored: {1}": [
 "webmap-form.js:1388"
+],
+"This figure's data is on another server, which this page does not read.": [
+"site.js:383"
 ],
 "This file is not a Jupyter notebook.": [
 "notebook-studio.js:81"
@@ -40493,6 +40909,7 @@
 "collab-studio.js:83"
 ],
 "This is a draft: only those who may change it see it.": [
+"site.js:820",
 "story.js:1223"
 ],
 "This is a response file. The organization that made the invitation imports it.": [
@@ -40563,6 +40980,9 @@
 "This item": [
 "console.js:5554"
 ],
+"This item could not be opened": [
+"site.js:539"
+],
 "This item has a metadata document — ArcGIS, ISO 19139 or FGDC XML — that ArcGIS Pro and other clients read.": [
 "console.js:47182"
 ],
@@ -40570,7 +40990,7 @@
 "collab-studio.js:142"
 ],
 "This item holds no notebook.": [
-"notebook.js:1010"
+"notebook.js:1157"
 ],
 "This item is a {0}, not a dashboard.": [
 "dashboard.js:592"
@@ -40582,7 +41002,10 @@
 "collab-studio.js:142"
 ],
 "This item is not a notebook.": [
-"notebook.js:1007"
+"notebook.js:1154"
+],
+"This item is not a site or a page.": [
+"site.js:785"
 ],
 "This item is not a story, a briefing or a collection.": [
 "story.js:1189"
@@ -40904,11 +41327,11 @@
 "collab-studio.js:316"
 ],
 "This notebook has no cells.": [
-"notebook.js:139"
+"notebook.js:177"
 ],
 "This notebook is of a format before 4. Open and save it in Jupyter, which brings it up to date.": [
 "notebook-studio.js:82",
-"notebook.js:1010"
+"notebook.js:1157"
 ],
 "This organization has no active partner yet:": [
 "console.js:45819"
@@ -40958,7 +41381,8 @@
 "collab-studio.js:466"
 ],
 "This page could not be opened": [
-"dashboard.js:527"
+"dashboard.js:527",
+"site.js:758"
 ],
 "This page does not show the footer. Not saved yet.": [
 "experience-builder.js:2350"
@@ -40975,8 +41399,14 @@
 "This page is not shared with you": [
 "dashboard.js:522"
 ],
+"This page is on another site.": [
+"site.js:428"
+],
 "This page opens a dashboard: its address needs ?id= and the dashboard item's id.": [
 "dashboard.js:576"
+],
+"This page opens a site: its address needs the site's name, as in /sites/open-data.": [
+"site.js:782"
 ],
 "This page opens a story: its address needs ?id= and the story item's id.": [
 "story.js:1177"
@@ -41016,6 +41446,7 @@
 "experience-builder.js:1854"
 ],
 "This picture is on another site.": [
+"site.js:271",
 "story.js:191"
 ],
 "This place is held. Click another to hold that one instead.": [
@@ -41271,6 +41702,9 @@
 "This site": [
 "console.js:28906"
 ],
+"This site has not been published yet.": [
+"site.js:806"
+],
 "This site has one machine. Another server started on the same database with the same key and settings joins it and appears here; a load balancer in front sends each request to one of them.": [
 "console.js:46381"
 ],
@@ -41502,7 +41936,7 @@
 "experience.js:9781"
 ],
 "Thursday": [
-"notebook.js:916",
+"notebook.js:1046",
 "popup-card.js:53"
 ],
 "Tick at least one event.": [
@@ -41540,6 +41974,9 @@
 ],
 "Tiers that use it: {0}. Their conditions and totals that read it are removed too.": [
 "utility-studio.js:1257"
+],
+"Tile Package": [
+"site-core.js:32"
 ],
 "Tile format": [
 "hosted-tasks.json"
@@ -41657,7 +42094,7 @@
 "webmap.js:6655"
 ],
 "Time, in UTC": [
-"notebook.js:958"
+"notebook.js:1088"
 ],
 "Time: only features {0}.": [
 "webmap.js:1396"
@@ -41702,7 +42139,7 @@
 "arcade.js:3382"
 ],
 "Title": [
-"app-galleries.js:293",
+"app-galleries.js:297",
 "assistant-help.js:349",
 "assistant-studio.js:46"
 ],
@@ -41790,7 +42227,7 @@
 "index.html:4455"
 ],
 "To run it with other values, choose a cell that names them and set “Its values may be set by a run” in the Cell menu.": [
-"notebook.js:846"
+"notebook.js:976"
 ],
 "To start one, create a collaboration and send its invitation file to the other organization. If you were sent an invitation file, accept it here.": [
 "collab-studio.js:285"
@@ -41856,8 +42293,11 @@
 "Tokens used by place this month, most first": [
 "index.html:1630"
 ],
+"Too many notebooks are running": [
+"notebook.js:757"
+],
 "Took": [
-"notebook.js:889"
+"notebook.js:1019"
 ],
 "Tool": [
 "analysis.js:163",
@@ -42168,7 +42608,7 @@
 "forms/xlsform-eval.js:681"
 ],
 "Tuesday": [
-"notebook.js:916",
+"notebook.js:1046",
 "popup-card.js:53"
 ],
 "Turkish national grid": [
@@ -42501,10 +42941,10 @@
 "console.js:27271"
 ],
 "US ft": [
-"dashboard-core.js:2823"
+"dashboard-core.js:2825"
 ],
 "US ft²": [
-"dashboard-core.js:2828"
+"dashboard-core.js:2830"
 ],
 "US survey feet": [
 "dashboard.js:3705",
@@ -42746,11 +43186,11 @@
 "story.js:640"
 ],
 "Untitled": [
-"app-galleries.js:425",
+"app-galleries.js:429",
 "experience.js:5637"
 ],
 "Untitled dashboard": [
-"dashboard-core.js:2076"
+"dashboard-core.js:2078"
 ],
 "Untitled document": [
 "console.js:36187",
@@ -42882,7 +43322,7 @@
 "console.js:43376"
 ],
 "Upload a form made in Survey123 Connect or any spreadsheet, and publish it as it is.": [
-"app-galleries.js:587"
+"app-galleries.js:591"
 ],
 "Upload a picture": [
 "form-designer.js:1717",
@@ -43367,7 +43807,7 @@
 "hosted-tasks.json"
 ],
 "Values: a whole run may give these names other values.": [
-"notebook.js:189"
+"notebook.js:228"
 ],
 "Variable": [
 "console.js:41937",
@@ -43387,6 +43827,9 @@
 ],
 "Vary with a number": [
 "console.js:11900"
+],
+"Vector Tile Package": [
+"site-core.js:32"
 ],
 "Vector Tile Service": [
 "group-packages.js:147",
@@ -43495,8 +43938,8 @@
 ],
 "Video": [
 "dashboard-designer.js:1320",
-"story-builder.js:1015",
-"story-builder.js:27"
+"site.js:476",
+"story-builder.js:1015"
 ],
 "Video from the air": [
 "oriented-studio.js:119",
@@ -43607,6 +44050,9 @@
 "VisibleBandID": [
 "webmap.js:5675"
 ],
+"Visio Document": [
+"site-core.js:33"
+],
 "Visited in order": [
 "story-builder.js:1129"
 ],
@@ -43670,8 +44116,8 @@
 ],
 "Waiting": [
 "console.js:44548",
-"notebook.js:200",
-"notebook.js:858"
+"notebook.js:243",
+"notebook.js:987"
 ],
 "Waiting for a connection.": [
 "forms/fill.js:282",
@@ -43724,6 +44170,9 @@
 "forms/fill.js:284",
 "forms/fill.js:5225"
 ],
+"Waiting: the server has no room for another notebook yet": [
+"notebook.js:550"
+],
 "Walking distance": [
 "hosted-tasks.json"
 ],
@@ -43736,7 +44185,7 @@
 "forms/fill.js:381"
 ],
 "Warnings": [
-"notebook.js:374"
+"notebook.js:453"
 ],
 "Warnings and above": [
 "console.js:35768"
@@ -43772,6 +44221,9 @@
 ],
 "Weather: {0}.": [
 "graticula-scene-tools.js:619"
+],
+"Web AppBuilder Widget": [
+"site-core.js:34"
 ],
 "Web Application": [
 "story-core.js:674"
@@ -43809,7 +44261,8 @@
 ],
 "Web app": [
 "group-packages.js:150",
-"scene.html:656"
+"scene.html:656",
+"site.js:314"
 ],
 "Web map": [
 "app-launcher.js:223",
@@ -43864,7 +44317,7 @@
 "forms/xlsform-eval.js:681"
 ],
 "Wednesday": [
-"notebook.js:916",
+"notebook.js:1046",
 "popup-card.js:53"
 ],
 "Week": [
@@ -44199,7 +44652,8 @@
 "mcp-catalog-studio.js:122"
 ],
 "What the cells have named is forgotten. The cells and what is under them stay.": [
-"notebook.js:684"
+"notebook.js:785",
+"notebook.js:792"
 ],
 "What the collection leads to, in order.": [
 "story-builder.js:1198"
@@ -44520,7 +44974,7 @@
 "story-builder.js:812"
 ],
 "Where it happened": [
-"notebook.js:379"
+"notebook.js:458"
 ],
 "Where it looks": [
 "experience-builder.js:5949"
@@ -44802,6 +45256,9 @@
 "Whole minutes only.": [
 "console.js:26428"
 ],
+"Whole number": [
+"site.js:617"
+],
 "Whole numbers": [
 "console.js:28119",
 "hosted-tasks.json"
@@ -44812,13 +45269,16 @@
 "Whole pictures, fitted together": [
 "story-builder.js:1018"
 ],
+"Whole run": [
+"notebook.js:760"
+],
 "Whole runs": [
 "notebook.html:37",
-"notebook.js:875",
-"notebook.js:876"
+"notebook.js:1005",
+"notebook.js:1006"
 ],
 "Whose": [
-"app-galleries.js:293",
+"app-galleries.js:297",
 "story-builder.js:1038"
 ],
 "Whose layers": [
@@ -44943,7 +45403,7 @@
 "assistant-studio.js:43"
 ],
 "With the assistant": [
-"app-galleries.js:592"
+"app-galleries.js:596"
 ],
 "With the character": [
 "lrs-studio.js:651"
@@ -45109,6 +45569,9 @@
 "console.js:16421",
 "index.html:3952"
 ],
+"Workforce Project": [
+"site-core.js:34"
+],
 "Working out what publishing makes…": [
 "console.js:37623"
 ],
@@ -45270,6 +45733,9 @@
 "Write the distance to": [
 "stream-rules.js:259"
 ],
+"Write the e-mail": [
+"site.js:483"
+],
 "Write the expression first.": [
 "webmap-popup-panel.js:155"
 ],
@@ -45313,8 +45779,8 @@
 "notices-settings.js:31"
 ],
 "Write what the cells answer into the notebook": [
-"notebook.js:864",
-"notebook.js:988"
+"notebook.js:1128",
+"notebook.js:993"
 ],
 "Write what the notice says.": [
 "notices-settings.js:35"
@@ -45381,7 +45847,7 @@
 "stream-studio.js:44"
 ],
 "XLSForm workbook": [
-"app-galleries.js:587"
+"app-galleries.js:591"
 ],
 "XLSForm workbook (.xlsx)": [
 "console.js:37318"
@@ -45485,8 +45951,9 @@
 "You are in none of this organization's groups.": [
 "console.js:566"
 ],
-"You are no longer signed in. Sign in again to go on.": [
-"notebook.js:711"
+"You are no longer signed in. Sign in in another tab, then run the cells again.": [
+"notebook.js:747",
+"notebook.js:822"
 ],
 "You are not in a group you can share into. A group's owner or a manager can add you, and a group that only lets managers contribute cannot take this from you.": [
 "console.js:10178"
@@ -45645,6 +46112,9 @@
 "You have {0} notebooks running, which is as many as one member may. Stop one of them first.": [
 "ErrorResponse.cs"
 ],
+"You have {0} running, which is as many as one member may. Shut one down to go on.": [
+"notebook.js:757"
+],
 "You joined {0}. What is shared with it is now readable by you.": [
 "console.js:32466"
 ],
@@ -45703,6 +46173,9 @@
 "You:": [
 "assistant-studio.js:863"
 ],
+"YouTube": [
+"site-core.js:113"
+],
 "Your": [
 "console.js:16877"
 ],
@@ -45755,6 +46228,12 @@
 ],
 "Your browser did not share your location. Type the start, or choose it on the map.": [
 "experience.js:12438"
+],
+"Your changes are not kept. Download the notebook to keep them.": [
+"notebook.js:111"
+],
+"Your changes are not kept. Save a copy to keep them.": [
+"notebook.js:111"
 ],
 "Your changes are not saved.": [
 "experience.js:11773"
@@ -46381,6 +46860,7 @@
 ],
 "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation": [
 "dashboard.js:200",
+"site.js:421",
 "story.js:496"
 ],
 "already in {0}": [
@@ -46839,6 +47319,9 @@
 "color balancing, dodging, histogram": [
 "hosted-tasks.json"
 ],
+"color-mix(in srgb, {0} {1}%, {2})": [
+"site.js:161"
+],
 "colours changed": [
 "dashboard-designer.js:2313"
 ],
@@ -46948,6 +47431,9 @@
 "data sources": [
 "console.js:34502",
 "console.js:4659"
+],
+"data:": [
+"site-core.js:482"
 ],
 "database sequences belong to attribute rules in a geodatabase, not to a form": [
 "arcade.js:3428"
@@ -47253,8 +47739,12 @@
 "folder(s): {0}": [
 "console.js:12890"
 ],
-"footer button:last-child": [
-"notebook.js:125"
+"footer button": [
+"notebook.js:163",
+"notebook.js:767"
+],
+"footer button.primary": [
+"notebook.js:134"
 ],
 "for S3-compatible stores: minio.example.org:9000": [
 "console.js:27271"
@@ -47318,6 +47808,7 @@
 "contingent.js:399"
 ],
 "fullscreen; geolocation": [
+"site.js:420",
 "story.js:494"
 ],
 "gallery:": [
@@ -47507,6 +47998,15 @@
 "hyperspectral, spectral signature": [
 "hosted-tasks.json"
 ],
+"iWork Keynote": [
+"site-core.js:33"
+],
+"iWork Numbers": [
+"site-core.js:33"
+],
+"iWork Pages": [
+"site-core.js:33"
+],
 "if a table does not say": [
 "console.js:27271"
 ],
@@ -47545,10 +48045,10 @@
 "notebook-core.js:58"
 ],
 "import graticula, rasterio\\n\\n{0} = rasterio.open(graticula.raster({1}))\\n{2}.profile": [
-"notebook.js:832"
+"notebook.js:962"
 ],
 "import graticula\\n\\n{0} = graticula.layer({1})\\n{2}.head()": [
-"notebook.js:833"
+"notebook.js:963"
 ],
 "in 30 days": [
 "console.js:5957"
@@ -47873,8 +48373,14 @@
 "it is started{0}": [
 "console.js:22637"
 ],
+"it took too long": [
+"site.js:705"
+],
 "it was": [
 "console.js:30994"
+],
+"it was stopped": [
+"site.js:667"
 ],
 "item": [
 "console.css:7549"
@@ -47904,6 +48410,9 @@
 ],
 "its expression failed: {0}": [
 "popup-arcade.js:248"
+],
+"its file could not be read": [
+"site.js:555"
 ],
 "its first administrator": [
 "console.js:44283"
@@ -48304,6 +48813,9 @@
 "no standby": [
 "store-ha.js:237"
 ],
+"no such page": [
+"site.js:739"
+],
 "no table here besides this server's own hosted layers": [
 "console.js:30164"
 ],
@@ -48364,6 +48876,9 @@
 ],
 "not a member{0}": [
 "console.js:592"
+],
+"not a page": [
+"site.js:735"
 ],
 "not answered": [
 "forms/fill.js:2711"
@@ -48549,6 +49064,9 @@
 ],
 "only its owner": [
 "webmap.js:3851"
+],
+"only the {0} last changed of {1} items were read": [
+"site.js:522"
 ],
 "only you": [
 "console.js:46120",
@@ -49486,6 +50004,9 @@
 "analysis.js:59",
 "analysis.js:61"
 ],
+"the file could not be written": [
+"site.js:702"
+],
 "the first of next month (UTC)": [
 "assistant-studio.js:423"
 ],
@@ -49702,7 +50223,7 @@
 ],
 "the server did not answer": [
 "dashboard.js:546",
-"notebook.js:74"
+"notebook.js:81"
 ],
 "the server did not say": [
 "mcp-catalog-studio.js:241",
@@ -49870,6 +50391,9 @@
 "this layer has no relationship {0}": [
 "dashboard.js:3222",
 "webmap-popup-elements.js:93"
+],
+"this layer is larger than {0} records. Use its service, or ask its owner for a file": [
+"site.js:669"
 ],
 "this layer's service has no layer named '{0}'.": [
 "webmap-form-featuresets.js:97"
@@ -50350,6 +50874,12 @@
 "{0} (saved value)": [
 "contingent.js:318"
 ],
+"{0} (the day after)": [
+"notebook.js:1105"
+],
+"{0} (the day before)": [
+"notebook.js:1105"
+],
 "{0} (value {1})": [
 "webmap.js:3031"
 ],
@@ -50453,7 +50983,7 @@
 "console.js:27578"
 ],
 "{0} UTC is {1} where you are.": [
-"notebook.js:964"
+"notebook.js:1094"
 ],
 "{0} Upgrade the archive to 3D Tiles 1.1 with the free 3d-tiles-tools, then replace this file.": [
 "tiles-studio.js:58"
@@ -50591,9 +51121,9 @@
 "console.js:42894"
 ],
 "{0} asc": [
-"dashboard-core.js:2418",
-"dashboard-core.js:2440",
-"dashboard-core.js:2474"
+"dashboard-core.js:2420",
+"dashboard-core.js:2442",
+"dashboard-core.js:2476"
 ],
 "{0} at the address {1}": [
 "assistant-settings.js:169"
@@ -51999,7 +52529,7 @@
 "experience.js:5852"
 ],
 "{0} min": [
-"notebook.js:87",
+"notebook.js:98",
 "store-ha.js:80"
 ],
 "{0} min ({1} s)": [
@@ -52065,13 +52595,13 @@
 "popup-elements-author.js:236"
 ],
 "{0} names. The arrows choose, Enter writes.": [
-"notebook.js:300"
+"notebook.js:359"
 ],
 "{0} needs a local scene in EPSG:{1}.": [
 "scene.js:1236"
 ],
 "{0} needs a number.": [
-"notebook.js:851"
+"notebook.js:981"
 ],
 "{0} needs a relationship, and this layer has none.": [
 "popup-elements-author.js:237"
@@ -52358,6 +52888,9 @@
 "{0} recent searches below the field.": [
 "experience.js:8103"
 ],
+"{0} records": [
+"site.js:615"
+],
 "{0} records are deleted.": [
 "experience.js:11674"
 ],
@@ -52383,6 +52916,9 @@
 ],
 "{0} records of {1}": [
 "experience.js:11188"
+],
+"{0} records read…": [
+"site.js:666"
 ],
 "{0} records were saved to your content as {1}.": [
 "experience.js:3321"
@@ -52422,7 +52958,8 @@
 "experience-builder.js:6066"
 ],
 "{0} results": [
-"assistant-studio.js:611"
+"assistant-studio.js:611",
+"site.js:521"
 ],
 "{0} results chosen.": [
 "experience.js:4824"
@@ -52463,7 +53000,7 @@
 "{0} s": [
 "backups-restore.js:55",
 "console.js:22180",
-"notebook.js:87"
+"notebook.js:98"
 ],
 "{0} s ({1} ms)": [
 "console.js:22181"
@@ -52930,9 +53467,6 @@
 "{0} works: {1} to choose from. Save to keep it.": [
 "assistant-settings.js:132"
 ],
-"{0} wrote it, and its cells run with what you may do: they can read what you can read, and change and publish as you.": [
-"notebook.js:629"
-],
 "{0} yd": [
 "experience.js:5852"
 ],
@@ -53127,6 +53661,9 @@
 ],
 "{0}, by {1}": [
 "console.js:14155"
+],
+"{0}, cell {1}": [
+"notebook.js:451"
 ],
 "{0}, first day of the range": [
 "experience.js:14337"
@@ -53466,7 +54003,8 @@
 ],
 "{0}Why": [
 "notebook-studio.js:55",
-"notebook-studio.js:63"
+"notebook-studio.js:63",
+"notebook.js:144"
 ],
 "{0}\\n\\nGo on, and leave no administrator who can sign in with a password on this server?": [
 "console.js:157"
@@ -53478,7 +54016,7 @@
 "console.js:36938"
 ],
 "{0}px 0": [
-"notebook.js:487"
+"notebook.js:568"
 ],
 "{0}px sans-serif": [
 "graticula-scene.js:2114"

@@ -87,6 +87,18 @@ public interface INotebookStore
     /// <returns>The count.</returns>
     Task<int> OpenCountAsync(Guid owner, CancellationToken cancellationToken);
 
+    /// <summary>A member's sessions that have not ended, whole runs with them, the oldest first.</summary>
+    /// <param name="owner">The member.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The sessions.</returns>
+    Task<IReadOnlyList<NotebookSession>> OpenAllAsync(Guid owner, CancellationToken cancellationToken);
+
+    /// <summary>Whether no server has taken a session up yet: every place for one is taken.</summary>
+    /// <param name="id">The session.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>True while it waits.</returns>
+    Task<bool> WaitsAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>A notebook's whole runs, the newest first.</summary>
     /// <param name="item">The notebook, or null for any.</param>
     /// <param name="task">The task they were started by, or null for any.</param>

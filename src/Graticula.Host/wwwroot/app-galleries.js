@@ -152,10 +152,14 @@ async function showAppGallery(app, scope) {
   $("agTitle").focus();
   try {
     // Survey123's favourites (June 2024) are the member's own list, the one Content's Favorites scope reads.
-    const [answer] = await Promise.all([api("/content/documents"),
-      typeof loadFavorites === "function" ? loadFavorites() : null]);
+    // ADR-385: a notebook Python is on for says so on its card, since four may be on and each is ended where it runs.
+    const [answer, , running] = await Promise.all([api("/content/documents"),
+      typeof loadFavorites === "function" ? loadFavorites() : null,
+      a.kind === "notebook" ? api("/content/notebooks").catch(() => null) : null]);
+    agState.on = new Set((running?.open || []).map(o => o.item));
     agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind && (!a.variant || d.variant === a.variant));
     agState.mayCreate = answer?.mayCreate !== false;
+    if (!agState.mayCreate) $("agNew").hidden = true;
   } catch (e) {
     agState.docs = null;
     $("agSays").textContent = agSay("failed", e.message || e);
@@ -429,7 +433,7 @@ function agCard(d) {
     <div class="agbody">
       <h2><a href="${a.kind === "form" ? item : a.page ? `${a.page}?id=${id}` : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
-      <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}${which ? ` <span class="hint">${which}</span>` : ""}</div>
+      <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}${which ? ` <span class="hint">${which}</span>` : ""}${agState.on?.has(d.id) ? ' <span class="hint">Python is on</span>' : ""}</div>
     </div>
     <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
       `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${a.kind === "form" ? agIcon(key) : ""}<span>${label}</span></a>`).join("")}</span>${
