@@ -72,6 +72,15 @@ permission; the browser works out what each camera sees, and measures, in one fi
    (f) the columns of a layer made from photographs are the published field names in lower case;
    (g) a direction from magnetic north is kept as it is, and the screen says so;
    (h) everybody who may read the layer may read the pictures its features name in the store, and only those.
+9. **ArcGIS Pro shows the pictures too** (2026-12-30). Pro finds no picture for a layer whose document leaves properties out, so the
+   document says every property. `assumed` names the ones the layer did not give, and this product's viewer passes over them.
+   Pro asks for `imagePathPrefix` + `ImagePath` and sends no token with it. For a layer with an image store the prefix is
+   therefore `…/FeatureServer/{layer}/images/{ticket}/`, and the same for videos and depth pictures. The ticket says who read
+   the document and is sealed with the site's key. It opens the pictures of one layer, for a day at most. Whether that person
+   exists and may read the layer is asked again for every picture. A document sent back, copied by a collaboration or used
+   to make another layer loses the prefix and the assumed values.
+   **`INFERRED`**, for confirmation: (i) somebody who is given such a document or address can see that layer's pictures until
+   the ticket ends, up to 24 hours.
 
 ## 6. Consequences
 
@@ -85,6 +94,7 @@ permission; the browser works out what each camera sees, and measures, in one fi
 - A video is read whole before it plays.
 - A hosted layer has no binary field, so a picture's drawn shape is kept as text there.
 - A collaboration does not carry the image store: the guest's layer has the features, and pictures only if they are attached.
+- Pictures attached to features have no address of this kind, so ArcGIS Pro does not show them.
 - Scene Viewer opens it with ADR-375, not with this decision.
 
 **Older faults found and repaired on the way.** `applyEdits` refused an attribute whose name differed from the column's
@@ -114,4 +124,7 @@ ADR-009 (TIFF is read behind our port), ADR-366 (graticula.js), ADR-372 (collabo
 1. The viewer, the settings and the new-item screen pass the interface review (ADR-034). **DISCHARGED 2026-12-28** — two rounds: two
    serious findings (a refused number whose message was off the screen, and Shift+Enter dropping the last point) and the
    minor ones were repaired, then measured again by the reviewer in English, Turkish and Arabic.
-2. ArcGIS Pro opens an oriented imagery layer of this server and shows its pictures.
+2. ArcGIS Pro opens an oriented imagery layer of this server and shows its pictures. **DISCHARGED 2026-12-30** with Pro 3.7 and a
+   private layer: Explore Images at a place opened the right camera's picture, with the ground it shows on the map and the place
+   marked in both. The address stopped working when the layer was no longer shared, when the member was disabled and when a
+   letter of it was changed.

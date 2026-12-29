@@ -136,3 +136,11 @@ test("a coarse depth picture is read between its pixels on the ground and not ac
   d.data[20 * w + 3] = NaN;
   assert.strictEqual(O.depthAt(d, 3.5 / w, 20.5 / h), null);
 });
+
+test("what a layer says itself is told from what its document fills in", () => {
+  const said = O.saidOf({ orientedImageryInfo: { assumed: ["cameraHeight"], orientedImageryProperties: { orientedImageryType: "360", cameraHeight: 1.8 } } });
+  assert.deepStrictEqual(said, { orientedImageryType: "360" });
+  assert.deepStrictEqual(O.saidOf({ orientedImageryInfo: { orientedImageryProperties: { cameraHeight: 2 } } }), { cameraHeight: 2 });
+  assert.strictEqual(O.saidOf({}), null);
+  assert.strictEqual(O.saidOf(null), null);
+});

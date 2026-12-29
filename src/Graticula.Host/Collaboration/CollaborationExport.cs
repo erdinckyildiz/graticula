@@ -140,6 +140,12 @@ internal sealed class CollaborationExport(CollaborationCaller caller)
             }
         }
 
+        // The document's defaults and the address of its pictures, which changes twice a day, are not the layer's.
+        if (kept["orientedImageryInfo"] is { } imagery)
+        {
+            kept["orientedImageryInfo"] = new JsonObject { ["orientedImageryProperties"] = Catalog.OrientedImageryProperties.Said(imagery) };
+        }
+
         // When a time extent moves the rows moved, not the layer.
         (kept["timeInfo"] as JsonObject)?.Remove("timeExtent");
         kept["drawingInfo"] = CollabJson.Object(layer, "drawingInfo").DeepClone();

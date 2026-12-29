@@ -604,7 +604,7 @@ public sealed class PostGisFeatureSource
             string id = LayerDefinition.Quote(_layer.IdentityColumn);
             string order = filter.OrderBy.Count == 0
                 ? id
-                : string.Join(", ", filter.OrderBy.Select(k => LayerDefinition.Quote(k.Field) + (k.Descending ? " desc" : " asc")));
+                : string.Join(", ", filter.OrderBy.Select(k => k.Over(LayerDefinition.Quote(k.Field)) + (k.Descending ? " desc" : " asc")));
             StringBuilder ranked = new StringBuilder("select ").Append(id)
                 .Append(", row_number() over (partition by ")
                 .Append(string.Join(", ", filter.GroupBy.Select(LayerDefinition.Quote)))
@@ -817,7 +817,7 @@ public sealed class PostGisFeatureSource
 
             foreach (Graticula.Features.SortKey key in query.OrderBy)
             {
-                sql.Append(", ").Append(LayerDefinition.Quote(key.Field))
+                sql.Append(", ").Append(key.Over(LayerDefinition.Quote(key.Field)))
                    .Append(key.Descending ? " desc" : " asc");
             }
 
@@ -850,7 +850,7 @@ public sealed class PostGisFeatureSource
                 // The field was checked against the layer's real columns before
                 // it reached here, and is quoted as well — the same two-step
                 // that makes the select list safe (ADR-008 §4.6).
-                sql.Append(LayerDefinition.Quote(query.OrderBy[i].Field))
+                sql.Append(query.OrderBy[i].Over(LayerDefinition.Quote(query.OrderBy[i].Field)))
                    .Append(query.OrderBy[i].Descending ? " desc" : " asc");
             }
 

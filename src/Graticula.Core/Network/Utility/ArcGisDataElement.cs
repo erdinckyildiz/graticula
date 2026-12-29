@@ -224,6 +224,8 @@ public static class ArcGisDataElement
         {
             ["name"] = definition.Name, ["creationTime"] = made, ["schemaGeneration"] = 5, ["layerId"] = network, ["userIdentity"] = string.Empty,
             ["minimalDirtyAreaSize"] = 1, ["createDirtyAreaForAnyAttributeUpdate"] = false,
+            // Always there, though empty: ArcGIS Pro 3.7 ends without a word when a network's document has none (2026-12-30).
+            ["properties"] = new JsonObject { ["type"] = "PropertySet", ["propertySetItems"] = new JsonArray() },
             ["associationSource"] = new JsonObject
             {
                 ["sourceId"] = UtilityDefinition.AssociationSource, ["layerId"] = definition.AssociationsLayerId, ["elementType"] = "esriNETEdge",
@@ -311,6 +313,7 @@ public static class ArcGisDataElement
         },
         ["isEmbedded"] = false, ["isApportionable"] = a.Apportionable, ["isOverridable"] = false, ["isSubstitution"] = a.Substitutes is not null,
         ["isNullable"] = a.Usage == NetworkAttributeUsage.None, ["domainName"] = a.DomainName ?? string.Empty, ["bitPosition"] = 0, ["bitSize"] = 0,
+        ["junctionWeightId"] = (a.Id * 2) - 1, ["edgeWeightId"] = a.Id * 2,
         ["assignments"] = new JsonArray([.. a.Fields.Select(f => (JsonNode)new JsonObject
         {
             ["layerId"] = definition.Source(f.SourceId)?.LayerId, ["networkSourceId"] = f.SourceId,

@@ -310,7 +310,7 @@
     // ------------------------------------------------------------------------------------------- pictures of a place
 
     tool("pictures", async (w, box, g) => {
-      const O = window.GraticulaOriented, own = l => (((l.info || {}).orientedImageryInfo || {}).orientedImageryProperties || l.op.orientedImageryProperties ? { ...((l.info.orientedImageryInfo || {}).orientedImageryProperties || {}), ...(l.op.orientedImageryProperties || {}) } : null);
+      const O = window.GraticulaOriented, own = l => (O.saidOf(l.info) || l.op.orientedImageryProperties ? { ...(O.saidOf(l.info) || {}), ...(l.op.orientedImageryProperties || {}) } : null);
       const layers = g.layers().map(l => ({ ...l, properties: own(l) })).filter(l => l.properties);
       if (!layers.length || !O || !window.GraticulaOrientedViewer) { add(box, el("p.giHint", {}, "This map has no layer of oriented imagery.")); return; }
       const json = async (url, o = {}) => {

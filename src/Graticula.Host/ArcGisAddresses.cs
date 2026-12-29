@@ -50,6 +50,43 @@ internal static class ArcGisAddresses
     /// <param name="context">The request, before its path is rewritten.</param>
     internal static void Keep(HttpContext context) => context.Items[AskedKey] = context.Request.Path.Value;
 
+    /// <summary>
+    /// The services directory's address for the REST root's. ArcGIS answers its directory at both, and ArcGIS Pro's utility
+    /// network tools ask the root whether the portal's server is alive: a 404 there reached the user as "Unable to find any
+    /// federated servers associated with the active portal" (2026-12-30).
+    /// </summary>
+    /// <param name="path">A path after <see cref="Map"/>.</param>
+    /// <returns><c>/rest/services</c> for <c>/rest</c> and <c>/rest/</c>; anything else unchanged.</returns>
+    internal static string Root(string path) =>
+        path.Equals("/rest", StringComparison.OrdinalIgnoreCase) || path.Equals("/rest/", StringComparison.OrdinalIgnoreCase)
+            ? "/rest/services"
+            : path;
+
+    /// <summary>
+    /// A server extension asked for under the map service it belongs to. ArcGIS Server answers its extensions at
+    /// <c>…/MapServer/exts/&lt;name&gt;</c> as well as at <c>…/&lt;name&gt;</c>, and ArcGIS Pro's Validate Parcel Fabric asks there
+    /// (2026-12-30). <c>LRServer</c> has its routes there already.
+    /// </summary>
+    /// <param name="path">A path.</param>
+    /// <returns>The extension's own address, or the path unchanged.</returns>
+    internal static string Extension(string path)
+    {
+        const string Under = "/MapServer/exts/";
+        int at = path.IndexOf(Under, StringComparison.OrdinalIgnoreCase);
+
+        if (at < 0 || !path.StartsWith(Services, StringComparison.OrdinalIgnoreCase))
+        {
+            return path;
+        }
+
+        string rest = path[(at + Under.Length)..];
+        string name = rest.Split('/')[0];
+        return Array.Exists(Extensions, e => e.Equals(name, StringComparison.OrdinalIgnoreCase)) ? $"{path[..at]}/{rest}" : path;
+    }
+
+    private static readonly string[] Extensions =
+        ["ParcelFabricServer", "ValidationServer", "VersionManagementServer", "UtilityNetworkServer", "TraceNetworkServer"];
+
     private const string Services = "/rest/services/";
 
     /// <summary>An address on this server by the folder the service is in: <see cref="VersionedFolder"/> read as <c>hosted</c>.</summary>

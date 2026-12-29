@@ -904,7 +904,7 @@ internal static partial class PortalEndpoints
                 && type.ValueEquals(FeatureServerMetadataWriter.OrientedImageryLayerType))
             ? null
             : said && info.TryGetProperty("orientedImageryProperties", out JsonElement properties) && properties.ValueKind != JsonValueKind.Null
-                ? JsonNode.Parse(properties.GetRawText())
+                ? OrientedImageryProperties.Said(JsonNode.Parse(info.GetRawText()))
                 : new JsonObject();
     }
 

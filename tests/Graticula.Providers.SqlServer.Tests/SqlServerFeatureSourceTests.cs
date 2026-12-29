@@ -193,6 +193,11 @@ public sealed class SqlServerFeatureSourceTests : IAsyncLifetime
 
         Assert.Equal("9", ascending[^1].Id);
         Assert.Equal("9", descending[0].Id);
+
+        // ArcGIS Pro's own order for text, orderByFields=UPPER(ad) (ADR-083 §5.7).
+        List<Feature> folded = await AllAsync(Places(), new FeatureQuery(100, fields: ["ad"], orderBy: [new SortKey("ad", false, TextFold.Upper)]));
+        Assert.Equal("9", folded[^1].Id);
+        Assert.Equal(ascending.Count, folded.Count);
     }
 
     [Fact]

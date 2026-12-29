@@ -928,7 +928,7 @@ internal static class FeatureServerQueryParameters
             return true;
         }
 
-        HashSet<string> known = [.. allFields.Select(f => f.Name), .. computed];
+        string[] known = [.. allFields.Select(f => f.Name), .. computed];
 
         // <b>A group expression is ordered by as written — 2026-11-20 (ADR-083 condition 2).</b> ArcGIS Map Viewer orders a
         // date histogram by the same CASE it groups by; the expression is answered as EXPR_1, EXPR_2… (D-301, D-430), so the text is
@@ -946,7 +946,7 @@ internal static class FeatureServerQueryParameters
                 {
                     string name = StatisticExpression.GroupName(grouped.Count + 1);
                     grouped[Spaced(part)] = name;
-                    known.Add(name);
+                    known = [.. known, name];
                 }
             }
         }
@@ -978,7 +978,21 @@ internal static class FeatureServerQueryParameters
                 return false;
             }
 
-            if (!known.Contains(parts[0]))
+            // UPPER(name) and LOWER(name), as ArcGIS Pro orders parcels: the function is ours to write, the field is the layer's.
+            string named = parts[0];
+            Graticula.Features.TextFold fold = Graticula.Features.TextFold.None;
+
+            if (System.Text.RegularExpressions.Regex.Match(
+                    named, @"^(upper|lower)\(([^()]+)\)\z", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } folded
+                && First(parameters, "outStatistics").Length == 0
+                && Named([.. allFields.Where(f => f.Type == FieldType.Text).Select(f => f.Name)], folded.Groups[2].Value) is { } text)
+            {
+                named = text;
+                fold = folded.Groups[1].Value.Equals("upper", StringComparison.OrdinalIgnoreCase)
+                    ? Graticula.Features.TextFold.Upper : Graticula.Features.TextFold.Lower;
+            }
+
+            if (Named(known, named) is not { } column)
             {
                 error =
                     $"Cannot order by '{parts[0]}': it is not a field of this layer. Fields come "
@@ -986,10 +1000,30 @@ internal static class FeatureServerQueryParameters
                 return false;
             }
 
-            orderBy.Add(new Graticula.Features.SortKey(parts[0], descending));
+            orderBy.Add(new Graticula.Features.SortKey(column, descending, fold));
         }
 
         return true;
+    }
+
+    /// <summary>The name in a list that a request means: as written, or else the one that differs only in case.</summary>
+    /// <remarks>
+    /// <b>ArcGIS does not tell field names apart by case, and its clients count on it</b>: ArcGIS Pro reads a utility network's
+    /// dirty areas by <c>Status</c> and <c>ErrorMessage</c> whatever the layer calls them (measured 2026-12-30). PostgreSQL can
+    /// hold two columns that differ only in case, so the name as written is looked for first, and two others are no answer.
+    /// </remarks>
+    /// <param name="names">The names there are.</param>
+    /// <param name="asked">The name in the request.</param>
+    /// <returns>The name in the list, or <see langword="null"/>.</returns>
+    internal static string? Named(IReadOnlyCollection<string> names, string asked)
+    {
+        if (names.Contains(asked, StringComparer.Ordinal))
+        {
+            return asked;
+        }
+
+        string[] alike = [.. names.Where(n => n.Equals(asked, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).Take(2)];
+        return alike.Length == 1 ? alike[0] : null;
     }
 
     /// <summary>Text with every run of white space made one space, for matching an expression as written twice.</summary>
@@ -2467,10 +2501,12 @@ internal static class FeatureServerQueryParameters
             ? allFields.Select(f => f.Name)
             : requested.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        HashSet<string> known = [.. allFields.Select(f => f.Name)];
+        string[] known = [.. allFields.Select(f => f.Name)];
 
-        foreach (string name in names)
+        foreach (string written in names)
         {
+            string name = Named(known, written) ?? written;
+
             // <b>Skipped because the object id is already in position zero — and it is not, for a
             // distinct query.</b> Getting that wrong produced `distinct on ()` and a PostgreSQL syntax
             // error answered as *a database this server depends on is unreachable*: `outFields=objectid`
@@ -2493,7 +2529,11 @@ internal static class FeatureServerQueryParameters
                 return false;
             }
 
-            fields.Add(name);
+            // Once, as ArcGIS answers it: two spellings of one field are one field.
+            if (!fields.Contains(name, StringComparer.Ordinal))
+            {
+                fields.Add(name);
+            }
         }
 
         // <b>Belt and braces, because the shape this guards against is unrepresentable in SQL.</b>

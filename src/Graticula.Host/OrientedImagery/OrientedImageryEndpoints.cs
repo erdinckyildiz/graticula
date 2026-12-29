@@ -61,7 +61,18 @@ internal static class OrientedImageryEndpoints
                 $"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/{{objectId:long}}/{what}",
                 (HttpContext context, string serviceName, int layerId, long objectId, CatalogFallback catalog, IAdminCatalog admin,
                  ImageStores stores, CancellationToken cancellation) =>
-                    ImageAsync(context, serviceName, layerId, objectId, what, catalog, admin, stores, queryLayer, cancellation))
+                    ImageAsync(context, serviceName, layerId, objectId, null, LayerPath(context), what, catalog, admin, stores, queryLayer, cancellation))
+                .Governed(SharingGovernedExtensions.ByService);
+        }
+
+        // The same pictures by the path a feature gives, for clients that put a prefix before it (§5.9).
+        foreach (string what in (string[])["image", "video", "depth"])
+        {
+            app.MapGet(
+                $"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/{what}s/{{ticket}}/{{**path}}",
+                (HttpContext context, string serviceName, int layerId, string ticket, string path, CatalogFallback catalog, IAdminCatalog admin,
+                 ImageStores stores, CancellationToken cancellation) =>
+                    TicketedAsync(context, serviceName, layerId, ticket, path, what, catalog, admin, stores, queryLayer, cancellation))
                 .Governed(SharingGovernedExtensions.ByService);
         }
     }
@@ -80,6 +91,11 @@ internal static class OrientedImageryEndpoints
     /// <param name="context">The request, for the response's serializer options.</param>
     /// <param name="document">The document.</param>
     /// <param name="layer">The layer.</param>
+    /// <remarks>
+    /// <b>Every property is said, with a default where the layer says nothing</b>, as ArcGIS's documents have them: ArcGIS Pro
+    /// finds no picture at all for a layer that leaves some out (measured 2026-12-30). <c>assumed</c> names the ones that are
+    /// defaults, so that this product's viewer goes on taking each camera's own.
+    /// </remarks>
     /// <returns>The document to write.</returns>
     public static object ApplyToLayer(HttpContext context, object document, PublishedLayer layer)
     {
@@ -107,8 +123,37 @@ internal static class OrientedImageryEndpoints
         }
 
         written["type"] = FeatureServerMetadataWriter.OrientedImageryLayerType;
+        JsonArray assumed = [.. OrientedImageryProperties.Complete(properties).Select(n => (JsonNode)n)];
+
+        if (layer.ImageStore is not null && context.RequestServices?.GetService<HostSettings>() is { } settings)
+        {
+            RequestPrincipal? reader = context.Features.Get<RequestPrincipal>();
+            string folder = layer.Folder is { Length: > 0 } f ? f + "/" : string.Empty;
+            string at = $"/rest/services/{folder}{layer.ServiceName}/FeatureServer/{layer.LayerIndex}";
+            string ticket = ImageTickets.Make(
+                settings.SecretKeyBase64, at, reader?.Principal is { Kind: not PrincipalKind.Anonymous } known ? known.Name : null, TimeProvider.System.GetUtcNow());
+
+            foreach ((string property, string what) in (ReadOnlySpan<(string, string)>)
+                     [("imagePathPrefix", "images"), ("videoPathPrefix", "videos"), ("depthImagePathPrefix", "depths")])
+            {
+                string own = (string?)properties[property] ?? string.Empty;
+
+                if (!own.Contains("://", StringComparison.Ordinal))
+                {
+                    properties[property] =
+                        $"{TileFaces.Origin(context)}{at}/{what}/{ticket}/{own}";
+                    if (!assumed.Any(n => (string?)n == property))
+                    {
+                        assumed.Add(property);
+                    }
+                }
+            }
+        }
+
         written["orientedImageryInfo"] = new JsonObject
         {
+            ["imagePathField"] = FieldNamed(written, "imagepath"),
+            ["assumed"] = assumed,
             ["orientedImageryProperties"] = properties,
 
             // This server's own word: its images are asked for at {objectId}/image, whatever ImagePath says (ADR-374 §5).
@@ -117,6 +162,10 @@ internal static class OrientedImageryEndpoints
 
         return written;
     }
+
+    private static string? FieldNamed(JsonObject document, string name) =>
+        (document["fields"] as JsonArray)?.Select(f => (string?)f?["name"])
+            .FirstOrDefault(f => f?.Replace("_", string.Empty, StringComparison.Ordinal).Equals(name, StringComparison.OrdinalIgnoreCase) == true);
 
     private static JsonObject? Held(PublishedLayer layer) =>
         layer.OrientedImagery is { } json ? JsonNode.Parse(json) as JsonObject : null;
@@ -226,7 +275,7 @@ internal static class OrientedImageryEndpoints
     public static Task<bool> UpdateDefinitionAsync(
         HttpContext context, PublishedLayer layer, JsonNode? info, ServiceContexts contexts, IAdminCatalog catalog, IAuditLog audit,
         CancellationToken cancellation) =>
-        StoreAsync(context, layer, (info as JsonObject)?["orientedImageryProperties"], layer.ImageStore, contexts, catalog, audit,
+        StoreAsync(context, layer, OrientedImageryProperties.Said(info), layer.ImageStore, contexts, catalog, audit,
             () => Results.Json(new { success = true }), cancellation);
 
     /// <summary>The same for a layer just added, answering only when it is refused: the adding has an answer of its own.</summary>
@@ -320,8 +369,41 @@ internal static class OrientedImageryEndpoints
     private static async Task<Store[]> StoresAsync(IAdminCatalog catalog, CancellationToken cancellation) =>
         [.. (await HoldingFilesAsync(catalog, cancellation).ConfigureAwait(false)).Select(s => new Store(s.Id, s.Name))];
 
+    /// <summary>A picture by its path, on behalf of whoever the ticket names: their rights are looked up now, not when it was made.</summary>
+    private static async Task TicketedAsync(
+        HttpContext context, string serviceName, int layerId, string ticket, string path, string what, CatalogFallback services, IAdminCatalog admin,
+        ImageStores stores, Func<HttpContext, string, int, CancellationToken, Task> queryLayer, CancellationToken cancellation)
+    {
+        const string Refused = "This address of a picture is not valid, or is too old. Read the layer again for a new one.";
+        string address = context.Request.Path.Value ?? string.Empty;
+        address = address[..address.IndexOf($"/{what}s/{ticket}", StringComparison.OrdinalIgnoreCase)];
+
+        if (!ImageTickets.TryRead(
+                context.RequestServices.GetRequiredService<HostSettings>().SecretKeyBase64, address, ticket, TimeProvider.System.GetUtcNow(), out string name))
+        {
+            await RefuseAsync(context, 404, Refused).ConfigureAwait(false);
+            return;
+        }
+
+        if (name.Length > 0)
+        {
+            (Principal Principal, PasswordHash? Credential)? found =
+                await context.RequestServices.GetRequiredService<IIdentityStore>().FindForLoginAsync(name, cancellation).ConfigureAwait(false);
+
+            if (found is not { } known || known.Principal.IsDisabled)
+            {
+                await RefuseAsync(context, 404, Refused).ConfigureAwait(false);
+                return;
+            }
+
+            context.Features.Set(await context.RequestServices.GetRequiredService<Authentication>().ForAsync(known.Principal, cancellation).ConfigureAwait(false));
+        }
+
+        await ImageAsync(context, serviceName, layerId, null, path, address, what, services, admin, stores, queryLayer, cancellation).ConfigureAwait(false);
+    }
+
     private static async Task ImageAsync(
-        HttpContext context, string serviceName, int layerId, long objectId, string what, CatalogFallback services, IAdminCatalog admin,
+        HttpContext context, string serviceName, int layerId, long? objectId, string? named, string address, string what, CatalogFallback services, IAdminCatalog admin,
         ImageStores stores, Func<HttpContext, string, int, CancellationToken, Task> queryLayer, CancellationToken cancellation)
     {
         if (await ServiceLookup.FeatureServiceAsync(context, services, serviceName, cancellation).ConfigureAwait(false) is not { } service)
@@ -336,13 +418,10 @@ internal static class OrientedImageryEndpoints
         }
 
         // The feature by the layer's own query, on the caller's behalf: who may read the point may see its image, and nobody else.
-        string path = context.Request.Path.Value ?? string.Empty;
-        string queryPath = path[..path.LastIndexOf('/')];
-        queryPath = queryPath[..queryPath.LastIndexOf('/')] + "/query";
-
         Dictionary<string, StringValues> query = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["objectIds"] = objectId.ToString(CultureInfo.InvariantCulture),
+            [objectId is null ? "where" : "objectIds"] =
+                objectId?.ToString(CultureInfo.InvariantCulture) ?? await WhereAsync(context, layer, properties, what, named!, cancellation).ConfigureAwait(false),
             ["outFields"] = "*",
             ["returnGeometry"] = "false",
             ["f"] = "json",
@@ -354,7 +433,7 @@ internal static class OrientedImageryEndpoints
         }
 
         (int status, byte[] body) = await ServiceQuery
-            .InnerQueryAsync(context, queryPath, query, layerId, (inner, id) => queryLayer(inner, serviceName, id, cancellation))
+            .InnerQueryAsync(context, address + "/query", query, layerId, (inner, id) => queryLayer(inner, serviceName, id, cancellation))
             .ConfigureAwait(false);
 
         JsonObject? answer = status == 200 && body.Length > 0 ? JsonNode.Parse(body) as JsonObject : null;
@@ -371,7 +450,9 @@ internal static class OrientedImageryEndpoints
 
         if (attributes is null)
         {
-            await RefuseAsync(context, 404, $"Layer {layerId} has no feature {objectId}, or none this caller can see.").ConfigureAwait(false);
+            await RefuseAsync(context, 404, objectId is { } id
+                ? $"Layer {layerId} has no feature {id}, or none this caller can see."
+                : $"No feature of layer {layerId} that this caller can see names this picture.").ConfigureAwait(false);
             return;
         }
 
@@ -408,6 +489,40 @@ internal static class OrientedImageryEndpoints
         {
             await RefuseAsync(context, 415, e.Message).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>A layer's own address, from the address of a feature's picture under it.</summary>
+    private static string LayerPath(HttpContext context)
+    {
+        string path = context.Request.Path.Value ?? string.Empty;
+        path = path[..path.LastIndexOf('/')];
+        return path[..path.LastIndexOf('/')];
+    }
+
+    /// <summary>The clause that finds the feature whose picture is at a path: what the layer puts around a path is taken off first.</summary>
+    private static async Task<string> WhereAsync(
+        HttpContext context, PublishedLayer layer, JsonObject properties, string what, string named, CancellationToken cancellation)
+    {
+        (_, LayerDescription described) = await context.RequestServices.GetRequiredService<ServiceContexts>().GetAsync(layer, cancellation).ConfigureAwait(false);
+        string? Column(params string[] names) => described.Fields.Select(f => f.Name).FirstOrDefault(
+            f => names.Contains(f.Replace("_", string.Empty, StringComparison.Ordinal), StringComparer.OrdinalIgnoreCase));
+
+        string kind = what switch { "depth" => "depthImage", "video" => "video", _ => "image" };
+        string before = (string?)properties[kind + "PathPrefix"] ?? string.Empty, after = (string?)properties[kind + "PathSuffix"] ?? string.Empty;
+
+        if (named.StartsWith(before, StringComparison.Ordinal) && named.EndsWith(after, StringComparison.Ordinal) && named.Length > before.Length + after.Length)
+        {
+            named = named[before.Length..^after.Length];
+        }
+
+        string? column = what switch
+        {
+            "depth" => Column("depthimage", "depthimagepath"),
+            "video" => Column("videopath") ?? Column("imagepath"),
+            _ => Column("imagepath"),
+        };
+
+        return column is null ? "1=0" : $"{column} = '{named.Replace("'", "''", StringComparison.Ordinal)}'";
     }
 
     /// <summary>What a feature and its layer say an image's path is, or null when the feature names none.</summary>

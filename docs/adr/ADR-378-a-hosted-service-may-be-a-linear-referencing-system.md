@@ -167,4 +167,5 @@ ADR-252 (the same system in a file), ADR-369 (branch versions), ADR-371 (the she
 ## 10. Conditions
 
 1. ArcGIS Pro opens a service with a linear referencing system, creates and realigns a route in it, and applies the event behaviours.
+   *(2026-12-30: not checked. Pro asks for the Location Referencing licence, which the computer used does not have.)*
 2. The Linear referencing dialog passes the interface review (ADR-034). *(Round 1 on 2026-12-29: one critical, seven major and thirty minor findings, all repaired. **DISCHARGED 2026-12-29**: round 2 found the thirty-eight repaired and one major more, that a route added later did not place the events that waited for it. It does now, and the round's minor findings are repaired: 84 waiting events were placed by loading their 84 routes.)*

@@ -102,4 +102,62 @@ public sealed class AnOrientedImageryLayerBringsItsImagesTests
         Assert.True(two.GetPixel(25, 90) is { Red: > 200, Green: < 60 });
         Assert.Null(shrinker.Shrink("not a picture"u8.ToArray(), 100));
     }
+
+    [Fact]
+    public void A_pictures_address_opens_one_layer_for_a_day_at_most_and_says_for_whom()
+    {
+        string key = Convert.ToBase64String(new byte[32]);
+        const string layer = "/rest/services/hosted/street/FeatureServer/0";
+        DateTimeOffset now = new(2026, 12, 30, 13, 0, 0, TimeSpan.Zero);
+        string ticket = ImageTickets.Make(key, layer, "Ayşe", now);
+
+        Assert.Matches(@"^[A-Za-z0-9_-]{27,}\z", ticket);
+        Assert.Equal(ticket, ImageTickets.Make(key, layer, "Ayşe", now.AddHours(10)));
+        Assert.True(ImageTickets.TryRead(key, layer, ticket, now.AddHours(22), out string name));
+        Assert.Equal("Ayşe", name);
+        Assert.True(ImageTickets.TryRead(key, layer.ToLowerInvariant(), ticket, now, out _));
+        Assert.True(ImageTickets.TryRead(key, layer, ImageTickets.Make(key, layer, null, now), now, out string nobody));
+        Assert.Equal(string.Empty, nobody);
+
+        Assert.False(ImageTickets.TryRead(key, layer, ticket, now.AddHours(24), out _));
+        Assert.False(ImageTickets.TryRead(key, "/rest/services/hosted/street/FeatureServer/1", ticket, now, out _));
+        Assert.False(ImageTickets.TryRead(Convert.ToBase64String([.. new byte[31], 1]), layer, ticket, now, out _));
+        Assert.False(ImageTickets.TryRead(key, layer, string.Empty, now, out _));
+        Assert.False(ImageTickets.TryRead(key, layer, "not/a ticket", now, out _));
+
+        for (int i = 0; i < ticket.Length; i++)
+        {
+            string changed = ticket[..i] + (ticket[i] == 'A' ? 'Q' : 'A') + ticket[(i + 1)..];
+            Assert.False(ImageTickets.TryRead(key, layer, changed, now, out _), changed);
+        }
+    }
+
+    [Fact]
+    public void A_layers_document_has_every_property_and_says_which_the_layer_did_not_give()
+    {
+        JsonObject properties = (JsonObject)JsonNode.Parse("""{"orientedImageryType":"360","farDistance":80,"cameraHeight":2.5}""")!;
+        IReadOnlyList<string> filled = OrientedImageryProperties.Complete(properties);
+        Assert.Equal(2.5, (double)properties["cameraHeight"]!);
+        Assert.Equal("360", properties["horizontalFieldOfView"]!.ToJsonString());
+        Assert.Equal("160", properties["maximumDistance"]!.ToJsonString());
+        Assert.DoesNotContain("cameraHeight", filled);
+        Assert.Contains("imagePathPrefix", filled);
+        Assert.Equal(filled.Count, filled.Distinct().Count());
+
+        JsonObject info = new() { ["orientedImageryProperties"] = properties.DeepClone(), ["assumed"] = new JsonArray([.. filled.Select(f => (JsonNode)f)]) };
+        Assert.Equal("""{"orientedImageryType":"360","farDistance":80,"cameraHeight":2.5}""", OrientedImageryProperties.Said(info)!.ToJsonString());
+        info["orientedImageryProperties"]!["imageRotation"] = 90;
+        Assert.Equal(90, (int)OrientedImageryProperties.Said(info)!["imageRotation"]!);
+        Assert.Null(OrientedImageryProperties.Said(null));
+        Assert.Empty(OrientedImageryProperties.Complete(properties));
+
+        // What our document said can be sent back whole, and does not keep an address that stops working.
+        properties["imagePathPrefix"] = "https://gis.example/rest/services/hosted/street/FeatureServer/0/images/" + ImageTickets.Make(Convert.ToBase64String(new byte[32]), "x", "ci", DateTimeOffset.UnixEpoch) + "/";
+        properties["videoPathPrefix"] = "https://photos.example/street/";
+        JsonObject? kept = Read(properties.ToJsonString(), out string? refusal);
+        Assert.Null(refusal);
+        Assert.False(kept!.ContainsKey("imagePathPrefix"));
+        Assert.False(kept.ContainsKey("demPathPrefix"));
+        Assert.Equal("https://photos.example/street/", (string?)kept["videoPathPrefix"]);
+    }
 }

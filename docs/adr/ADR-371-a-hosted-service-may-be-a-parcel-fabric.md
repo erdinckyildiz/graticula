@@ -146,5 +146,9 @@ ADR-369 (branch versions), ADR-370 (the description of a controller dataset, and
 
 ## 10. Conditions
 
-1. ArcGIS Pro opens a service with a parcel fabric, builds and merges parcels in it, and validates.
+1. ArcGIS Pro opens a service with a parcel fabric, builds and merges parcels in it, and validates. **PARTLY DISCHARGED
+   2026-12-30**: Pro 3.7 knows the fabric, draws it and shows its parcel ribbon. Its tools Build Parcel Fabric, Validate Parcel
+   Fabric, Analyze and Apply Parcel Least Squares Adjustment, Create Parcel Records, Create Parcel Seeds and Delete Parcels run
+   on this server. Duplicate Parcels stopped in the tool's own check (ERROR 000584); the cause is not known. Create
+   Record and Merge in Pro's window ask for Esri's Advanced Editing user type extension (ADR-285), so merging was not tried.
 2. The Parcels dialog passes the interface review (ADR-034). **DISCHARGED 2026-12-28.** *First round: fifteen findings, all repaired. Second round, the same day: the fifteen hold; one serious finding (a refused set-up said as done when the dialog was closed meanwhile) and four minor, all repaired, and each run again as the reviewer had, with the answers held back.*

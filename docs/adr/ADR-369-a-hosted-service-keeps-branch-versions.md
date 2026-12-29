@@ -168,5 +168,6 @@ ADR-078 (history), ADR-113 (views), ADR-203 (recycle bin), ADR-311 (change track
 ## 10. Conditions
 
 1. ArcGIS Pro opens a service with versions, changes version, edits, reconciles, reviews a conflict and posts.
-   *(PARTLY DISCHARGED 2026-12-28: all of it with Pro 3.7's own tools, §4, but its Conflicts view, which has no tool to
-   call and needs somebody at the application.)*
+   **DISCHARGED 2026-12-30.** On 2026-12-28 with Pro 3.7's own tools, §4. On 2026-12-30 in its windows, against the development
+   server: Reconcile found three conflicts, the Conflicts view showed them, one was replaced with the target's, one was
+   marked as reviewed with a note, and Post finished.

@@ -70,17 +70,20 @@ public static class OrientedImageryProperties
 
         foreach ((string name, JsonNode? value) in given)
         {
-            if (value is null)
+            // ArcGIS's documents say every property, an empty text where there is none; a prefix of our own making is not the layer's.
+            JsonNode? said = name.EndsWith("PathPrefix", StringComparison.Ordinal) && Text(value) is { } text ? WithoutOurs(text) : value;
+
+            if (said is null || (Text(said) is { Length: 0 }))
             {
                 continue;
             }
 
-            if ((refusal = Refusal(name, value, hasField)) is not null)
+            if ((refusal = Refusal(name, said, hasField)) is not null)
             {
                 return null;
             }
 
-            kept[name] = value.DeepClone();
+            kept[name] = said.DeepClone();
         }
 
         if (Number(kept["nearDistance"]) is { } near && Number(kept["farDistance"]) is { } far && near >= far)
@@ -90,6 +93,86 @@ public static class OrientedImageryProperties
         }
 
         return kept;
+    }
+
+    /// <summary>A path's prefix without the address and the ticket a layer's document puts before it (ADR-374 §5.9).</summary>
+    private static string WithoutOurs(string prefix) =>
+        System.Text.RegularExpressions.Regex.Replace(prefix, @"^https?://[^?#]+/FeatureServer/\d+/(images|videos|depths)/[A-Za-z0-9_-]{27,}/", string.Empty);
+
+    /// <summary>Gives every property the specification names and a layer leaves out the value it has where nobody says otherwise.</summary>
+    /// <param name="properties">The layer's own properties; filled in place.</param>
+    /// <returns>The names that were filled.</returns>
+    public static IReadOnlyList<string> Complete(JsonObject properties)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        string type = (string?)properties["orientedImageryType"] ?? string.Empty;
+        bool round = type.Contains("360", StringComparison.Ordinal), high = type is "Oblique" or "Nadir" or "AerialFrameVideo", close = type == "Inspection";
+        double far = Number(properties["farDistance"]) ?? (high ? 500 : close ? 5 : 50);
+
+        List<string> filled = [];
+
+        foreach ((string name, JsonNode value) in (IReadOnlyList<(string, JsonNode)>)
+                 [
+                     ("maximumDistance", Math.Max(100, 2 * far)), ("coveragePercent", 0), ("horizontalMeasurementUnit", "Meter"),
+                     ("verticalMeasurementUnit", "Meter"), ("timeIntervalUnit", "Days"), ("orientedImageryType", string.Empty),
+                     ("cameraHeading", -999), ("cameraPitch", type == "Nadir" ? 0 : high ? 45 : 90), ("cameraRoll", 0), ("cameraHeight", high ? 100 : 1.8),
+                     ("horizontalFieldOfView", round ? 360 : 60), ("verticalFieldOfView", round ? 180 : 40),
+                     ("nearDistance", high ? 5 : close ? 0.1 : 1), ("farDistance", far), ("imageRotation", 0),
+                     .. Texts.Where(t => !t.StartsWith("video", StringComparison.Ordinal)).Select(t => (t, (JsonNode)string.Empty)),
+                 ])
+        {
+            if (properties[name] is null)
+            {
+                properties[name] = value;
+                filled.Add(name);
+            }
+        }
+
+        // The near end stays before the far one a layer gave.
+        if (filled.Contains("nearDistance") && Number(properties["nearDistance"]) >= far)
+        {
+            properties["nearDistance"] = far / 10;
+        }
+
+        return filled;
+    }
+
+    /// <summary>What a layer itself says, from an <c>orientedImageryInfo</c> that may be a document of ours sent back.</summary>
+    /// <param name="info">The <c>orientedImageryInfo</c>.</param>
+    /// <returns>Its properties, without the ones listed as <c>assumed</c> that still have the value they were filled with.</returns>
+    public static JsonNode? Said(JsonNode? info)
+    {
+        if ((info as JsonObject)?["orientedImageryProperties"] is not JsonObject given || info["assumed"] is not JsonArray listed)
+        {
+            return (info as JsonObject)?["orientedImageryProperties"]?.DeepClone();
+        }
+
+        HashSet<string> assumed = [.. listed.Select(Text).OfType<string>()];
+        JsonObject said = [];
+
+        foreach ((string name, JsonNode? value) in given)
+        {
+            if (!assumed.Contains(name))
+            {
+                said[name] = value?.DeepClone();
+            }
+        }
+
+        JsonObject filled = (JsonObject)JsonNode.Parse(said.ToJsonString())!;
+        Complete(filled);
+
+        foreach (string name in assumed)
+        {
+            // Somebody who changed a filled value and left the list as it was means the change.
+            JsonNode? value = Text(given[name]) is { } text && name.EndsWith("PathPrefix", StringComparison.Ordinal) ? WithoutOurs(text) : given[name]?.DeepClone();
+
+            if (value is not null && value.ToJsonString() != (filled[name] ?? string.Empty).ToJsonString())
+            {
+                said[name] = value;
+            }
+        }
+
+        return said;
     }
 
     private static string? Refusal(string name, JsonNode value, Func<string, bool> hasField)

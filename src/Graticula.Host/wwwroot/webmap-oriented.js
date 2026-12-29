@@ -18,7 +18,7 @@ const wmoi = { layer: null, by: "place", cameras: [], whole: false, period: "", 
 
 /** The properties of a layer of oriented imagery: the layer's own, with what the map's document says over them. */
 function wmoiInfo(layer) {
-  const info = (wmRuntime.get(layer) || {}).info || {}, own = (info.orientedImageryInfo || {}).orientedImageryProperties;
+  const info = (wmRuntime.get(layer) || {}).info || {}, own = window.GraticulaOriented.saidOf(info);
   return own || layer.orientedImageryProperties ? { ...(own || {}), ...(layer.orientedImageryProperties || {}) } : null;
 }
 

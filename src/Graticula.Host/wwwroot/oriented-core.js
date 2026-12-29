@@ -31,6 +31,11 @@
     Inspection: { pitch: 90, hfov: 60, vfov: 40, near: 0.1, far: 5, height: 1.8 },
   };
   const LIKE = { AerialFrameVideo: "Oblique", Aerial360Video: "360", TerrestrialFrameVideo: "Horizontal", Terrestrial360Video: "360" };
+  /** What a layer itself says of its imagery: its document fills the rest in, for clients that need every property. */
+  const saidOf = info => {
+    const o = (info || {}).orientedImageryInfo, p = o && o.orientedImageryProperties;
+    return p ? Object.fromEntries(Object.entries(p).filter(([name]) => !(o.assumed || []).includes(name))) : null;
+  };
   const kindOf = type => (DEFAULTS[type] ? type : LIKE[type] || "Horizontal");
   const isVideo = type => /Video$/.test(type || "");
 
@@ -385,7 +390,7 @@
 
   const inPeriod = (cam, p) => { const raw = field(cam.attributes, "acquisitionDate"), t = typeof raw === "number" ? raw : raw ? Date.parse(raw) : NaN; return !p || (t >= p.from && t < p.to); };
 
-  const api = { DEFAULTS, kindOf, isVideo, field, camera, build, sized, axes, anglesOf, toImage, toGround, toDepth, depthAt, ray, toMap, toFrame, heightAt, footprint, within, showing,
+  const api = { DEFAULTS, saidOf, kindOf, isVideo, field, camera, build, sized, axes, anglesOf, toImage, toGround, toDepth, depthAt, ray, toMap, toFrame, heightAt, footprint, within, showing,
     compass, neighbours, sequence, lengthOf, areaOf, accuracyOf, uncertainty, meet, slopeOf, periods, inPeriod, wrap, apart };
   root.GraticulaOriented = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

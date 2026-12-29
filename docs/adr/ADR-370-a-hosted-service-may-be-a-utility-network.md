@@ -197,5 +197,9 @@ ADR-369 (branch versions), ADR-257 (layers made from a definition), ADR-322 (`NA
 
 ## 10. Conditions
 
-1. ArcGIS Pro opens a service with a network, traces it and validates an edit.
+1. ArcGIS Pro opens a service with a network, traces it and validates an edit. **PARTLY DISCHARGED 2026-12-30**: Pro 3.7 opens
+   the service and `Describe` calls it a `UtilityNetwork`; the data element had to say its `properties` first, without which Pro
+   stopped working. Pro refuses to validate, to add trace locations and so to trace (ERROR 003322): it asks for Esri's
+   Advanced Editing user type extension, which only Esri's portal gives and this product does not imitate (ADR-285). The rest needs
+   an account that has it.
 2. The set-up and the trace panel pass the interface review (ADR-034). **DISCHARGED 2026-12-28.** *First round 2026-12-28: two critical and thirteen serious findings, all repaired. Second round, the same day: two critical, five serious and eight minor, all repaired. Third, narrow round: no critical, three serious and five minor, all repaired and each step that showed one run again; the reviewer confirmed all eight the same day, and its one leftover, a sentence said only behind another service's dialog, is now said in that dialog too.*

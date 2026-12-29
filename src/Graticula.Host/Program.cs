@@ -1789,7 +1789,7 @@ public static class Program
             }
 
             // A hosted service with versions, at the address ArcGIS Pro looks for versions on (ADR-369 §5.11).
-            context.Request.Path = new PathString(ArcGisAddresses.Hosted(context.Request.Path.Value ?? string.Empty));
+            context.Request.Path = new PathString(ArcGisAddresses.Root(ArcGisAddresses.Extension(ArcGisAddresses.Hosted(context.Request.Path.Value ?? string.Empty))));
 
             await next(context).ConfigureAwait(false);
         });

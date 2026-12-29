@@ -155,3 +155,5 @@ ADR-266 (where webhooks may go), ADR-264 (a document whose content is JSON), ADR
 
 1. The screens pass the interface review (ADR-034). **DISCHARGED 2026-12-29:** two rounds. The first gave 27 findings. The second confirmed 25 of the repairs and gave two larger and six small findings, with the word that they need no third round; all eight were repaired and measured in three languages from 1440 to 320 pixels.
 2. A workflow with a tool, a notebook and an address runs from its creation to its end in the published server image.
+   **PARTLY DISCHARGED 2026-12-30**: from its creation to its end on the development server, whose image is the last release's with
+   this branch's assemblies (ADR-385 condition 2).

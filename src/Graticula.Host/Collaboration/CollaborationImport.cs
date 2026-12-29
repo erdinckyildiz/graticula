@@ -760,7 +760,7 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
         // server's own: attached ones came with the rows, and a data store is named here by whoever may name one.
         if (CollabJson.Text(layer, "geometryType") == "esriGeometryPoint")
         {
-            JsonNode? wanted = CollabJson.Object(layer, "orientedImageryInfo")["orientedImageryProperties"];
+            JsonNode? wanted = Catalog.OrientedImageryProperties.Said(layer["orientedImageryInfo"]);
             JsonObject held = await caller.GetAsync(admin + "/oriented-imagery", cancellation).ConfigureAwait(false);
 
             if (!JsonNode.DeepEquals(wanted, held["properties"]))
@@ -1066,25 +1066,34 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
         return mine;
     }
 
+    /// <summary>The most features asked for by their ids in one where clause.</summary>
+    internal const int IdsAtOnce = 150;
+
+    /// <summary>The clause that finds features by their global ids.</summary>
+    /// <param name="globalId">The field.</param>
+    /// <param name="ids">The ids, without braces; <see cref="IdsAtOnce"/> at most.</param>
+    /// <returns>The clause.</returns>
+    internal static string AnyOf(string globalId, IEnumerable<string> ids) => $"{globalId} IN ({string.Join(',', ids.Select(i => $"'{{{i}}}'"))})";
+
     private async Task<Dictionary<string, JsonObject>> HereAsync(
         string at, IReadOnlyCollection<string> ids, string globalId, CancellationToken cancellation)
     {
         Dictionary<string, JsonObject> found = new(StringComparer.Ordinal);
 
-        if (ids.Count == 0)
+        // A where clause has a length it is refused past (8,000 characters), and an id takes 41 of them: a page of 500 did not
+        // fit, which a layer of 100,000 kept the same between two machines found on 2026-12-30.
+        foreach (string[] some in ids.Chunk(IdsAtOnce))
         {
-            return found;
-        }
+            JsonObject answer = await caller.FormAsync(
+                at + "/query", cancellation, ("where", AnyOf(globalId, some)), ("outFields", "*"),
+                ("returnGeometry", "true"), ("returnZ", "true"), ("returnM", "true"), ("returnTrueCurves", "true")).ConfigureAwait(false);
 
-        JsonObject answer = await caller.FormAsync(
-            at + "/query", cancellation, ("where", $"{globalId} IN ({string.Join(',', ids.Select(i => $"'{{{i}}}'"))})"), ("outFields", "*"),
-            ("returnGeometry", "true"), ("returnZ", "true"), ("returnM", "true"), ("returnTrueCurves", "true")).ConfigureAwait(false);
-
-        foreach (JsonObject row in CollabJson.Objects(answer, "features"))
-        {
-            if (CollaborationExport.IdOf(CollabJson.Text(CollabJson.Object(row, "attributes"), globalId)) is { } id)
+            foreach (JsonObject row in CollabJson.Objects(answer, "features"))
             {
-                found[id] = row;
+                if (CollaborationExport.IdOf(CollabJson.Text(CollabJson.Object(row, "attributes"), globalId)) is { } id)
+                {
+                    found[id] = row;
+                }
             }
         }
 

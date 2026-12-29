@@ -1253,7 +1253,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
         // checked against the layer's fields when the filter was read, and is quoted here by us.
         string order = top.OrderBy.Count == 0
             ? Id
-            : string.Join(", ", top.OrderBy.Select(k => LayerDefinition.Quote(k.Field) + (k.Descending ? " desc" : " asc")));
+            : string.Join(", ", top.OrderBy.Select(k => k.Over(LayerDefinition.Quote(k.Field)) + (k.Descending ? " desc" : " asc")));
 
         StringBuilder ranked = new StringBuilder("select ").Append(Id).Append(" as i, row_number() over (");
 
@@ -1725,7 +1725,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
         else if (query.OrderBy.Count > 0)
         {
             sql.Append(" order by ").Append(string.Join(", ", query.OrderBy.Select(
-                k => LayerDefinition.Quote(k.Field) + (k.Descending ? " desc" : " asc"))));
+                k => k.Over(LayerDefinition.Quote(k.Field)) + (k.Descending ? " desc" : " asc"))));
 
             // D-21's tiebreak: an order on a column that is not unique is not a total order.
             if (!query.OrderBy.Any(k => string.Equals(k.Field, _layer.IdentityColumn, StringComparison.Ordinal)))

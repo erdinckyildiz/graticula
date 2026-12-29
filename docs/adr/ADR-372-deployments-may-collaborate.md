@@ -164,4 +164,8 @@ ADR-219 (partnered collaborations), ADR-082 (what changed since a generation), A
 ## 10. Conditions
 
 1. **DISCHARGED 2026-12-28.** The Collaborations screen passes the interface review (ADR-034). Two rounds: twenty findings, then *ship* with four more, all repaired; both rounds ran the whole scenario between two servers in English, Turkish, German and Arabic at 390 to 1440 pixels.
-2. Two deployments on two machines, the host behind a reverse proxy on the public internet, keep a layer of 100,000 features and its attachments the same.
+2. Two deployments on two machines, the host behind a reverse proxy on the public internet, keep a layer of 100,000 features and its attachments the same. **DISCHARGED 2026-12-30**: the development server behind its
+   proxy and a computer elsewhere. The first copy took 178 seconds. All 100,000 rows and the 50 attachments were read
+   from both sides and were equal. A change, a deletion and a new feature on each side reached the other in one sync of 7
+   seconds, and a second sync changed nothing. The first try failed: the ids of a page were asked for in one clause longer
+   than this server reads. They are asked for in parts now.

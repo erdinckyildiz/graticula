@@ -66,6 +66,40 @@ public sealed class FeatureServerQueryParametersTests
         return error!;
     }
 
+    /// <summary>A field is the same field however the client writes it: ArcGIS Pro asks a utility network for <c>Status</c>.</summary>
+    [Fact]
+    public void A_field_is_found_whatever_its_case_and_answered_by_its_own_name()
+    {
+        FeatureQuery query = Parse(("where", "1=1"), ("outFields", "OBJECTID,Name,HEIGHT,name"), ("orderByFields", "Name DESC,ObjectId"));
+
+        Assert.Equal(["objectid", "name", "height"], query.Fields);
+        Assert.Equal([new SortKey("name", true), new SortKey("objectid", false)], query.OrderBy);
+        Assert.Equal(["name"], Parse(("where", "1=1"), ("outFields", "NAME"), ("returnDistinctValues", "true"), ("returnGeometry", "false")).Fields);
+    }
+
+    /// <summary>ArcGIS Pro orders parcels by <c>UPPER(name)</c>.</summary>
+    [Fact]
+    public void Text_may_be_ordered_without_its_case_and_nothing_else_may()
+    {
+        SortKey[] keys = [.. Parse(("where", "1=1"), ("orderByFields", "UPPER(Name) DESC, lower(name)")).OrderBy];
+        Assert.Equal([new SortKey("name", true, TextFold.Upper), new SortKey("name", false, TextFold.Lower)], keys);
+        Assert.Equal("upper(\"name\")", keys[0].Over("\"name\""));
+
+        foreach (string other in new[] { "UPPER(height)", "UPPER(nope)", "UPPER(name) x", "TRIM(name)", "UPPER(name", "UPPER(LOWER(name))", "UPPER(name);--" })
+        {
+            _ = Refuse(("where", "1=1"), ("orderByFields", other));
+        }
+    }
+
+    [Theory]
+    [InlineData("kod", "kod")]
+    [InlineData("Kod", "Kod")]
+    [InlineData("KOD", null)]
+    [InlineData("AD", "ad")]
+    [InlineData("yok", null)]
+    public void Two_columns_that_differ_only_in_case_are_told_apart(string asked, string? found) =>
+        Assert.Equal(found, FeatureServerQueryParameters.Named(["kod", "Kod", "ad"], asked));
+
     // ---------- refusals ----------
 
     [Theory]

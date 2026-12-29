@@ -456,6 +456,9 @@ public sealed class GeoParquetFeatureSourceTests : IDisposable
         }
 
         Assert.Equal(Enumerable.Range(1, 100).Select(i => (long)i), seen.Order());
+
+        // ArcGIS Pro's own order for text, orderByFields=UPPER(kind) (ADR-083 §5.7).
+        Assert.Equal(100, (await IdsAsync(source, new FeatureQuery(200, fields: ["kind"], orderBy: [new SortKey("kind", true, TextFold.Upper)]))).Length);
     }
 
     [Fact]

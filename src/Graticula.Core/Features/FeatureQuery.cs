@@ -367,7 +367,32 @@ public sealed class FeatureQuery
 /// <summary>One ordering key.</summary>
 /// <param name="Field">The column, already checked against the layer's columns.</param>
 /// <param name="Descending">Whether to reverse it.</param>
-public readonly record struct SortKey(string Field, bool Descending);
+/// <param name="Fold">The case the column's text is ordered in, for <c>UPPER(name)</c>: ArcGIS Pro orders parcels so.</param>
+public readonly record struct SortKey(string Field, bool Descending, TextFold Fold = TextFold.None)
+{
+    /// <summary>What a statement orders by: the column, in the case asked for. Every database here has both functions.</summary>
+    /// <param name="column">The column as the statement writes it, already quoted.</param>
+    /// <returns>The expression.</returns>
+    public string Over(string column) => Fold switch
+    {
+        TextFold.Upper => $"upper({column})",
+        TextFold.Lower => $"lower({column})",
+        _ => column,
+    };
+}
+
+/// <summary>The case a text column is ordered in.</summary>
+public enum TextFold
+{
+    /// <summary>As it is stored.</summary>
+    None,
+
+    /// <summary>In capitals.</summary>
+    Upper,
+
+    /// <summary>In small letters.</summary>
+    Lower,
+}
 
 /// <summary>Reads features from a layer.</summary>
 /// <remarks>

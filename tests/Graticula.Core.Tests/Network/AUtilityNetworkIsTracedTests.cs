@@ -193,5 +193,8 @@ public sealed class AUtilityNetworkIsTracedTests
         Assert.Equal(1, back.Source(Devices)!.TypeOf(1, SwitchType)!.TerminalConfigurationId);
         Assert.Equal("Medium", Assert.Single(back.Tiers).Name);
         Assert.Equal(NetworkAttributeUsage.ShapeLength, back.Attribute("Shape length")!.Usage);
+
+        // ArcGIS Pro 3.7 ends without a word when the document has no property set.
+        Assert.Equal("PropertySet", element.RootElement.GetProperty("properties").GetProperty("type").GetString());
     }
 }

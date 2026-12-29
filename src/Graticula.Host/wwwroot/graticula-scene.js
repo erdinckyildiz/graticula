@@ -421,7 +421,7 @@
     get styleUrl() { return (this._json && this._json.styleUrl) || null; }
     /** The properties of a layer of oriented imagery — the layer's own, with what the scene's document says over them — or null. */
     get orientedImagery() {
-      const own = ((this.serviceDocument || {}).orientedImageryInfo || {}).orientedImageryProperties, said = (this._json || {}).orientedImageryProperties;
+      const own = window.GraticulaOriented ? window.GraticulaOriented.saidOf(this.serviceDocument) : ((this.serviceDocument || {}).orientedImageryInfo || {}).orientedImageryProperties, said = (this._json || {}).orientedImageryProperties;
       return this.type === "feature" && (own || said || (this._json || {}).layerType === "OrientedImageryLayer") ? { ...(own || {}), ...(said || {}) } : null;
     }
     get layerId() { const m = /\/(\d+)\/?$/.exec(this.url || ""); return m ? Number(m[1]) : undefined; }

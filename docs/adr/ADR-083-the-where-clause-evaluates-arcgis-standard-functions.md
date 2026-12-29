@@ -121,6 +121,11 @@ test's list as *harmless-looking* and it is rebuilt from the layer's own column 
 same for every row, which is the shape a tautology probe takes, and a function over a literal means
 nothing a caller needs. `1=1` alone is answered as it always was, before the grammar.
 
+5.7 **What ArcGIS Pro asks** (2026-12-30, from its requests). `UPPER(name) = UPPER('Main')`, and the same with
+`LOWER`, `LIKE` and `IN`: the written side is folded by this server, so 5.6 still holds. `orderByFields=UPPER(name)` and
+`LOWER(name)` for a text field. A field named in another case is the field, where only one matches. ArcGIS Pro also reads
+`/rest/` for `/rest/services`, and `…/MapServer/exts/{extension}Server/…` for the extension's own address.
+
 ## 6. Consequences
 
 **Positive.** The clauses Dashboards, Experience Builder, the Maps SDK and Enterprise scripts write are

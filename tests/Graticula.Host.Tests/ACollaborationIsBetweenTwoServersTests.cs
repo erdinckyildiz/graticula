@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using Graticula.Host.Collaboration;
 using Microsoft.Extensions.Time.Testing;
@@ -16,6 +17,14 @@ public sealed class ACollaborationIsBetweenTwoServersTests
     private const string Nonce = "AAECAwQFBgcICQoLDA0ODw==";
     private static readonly Guid Id = Guid.Parse("11111111-2222-3333-4444-555555555555");
     private static readonly DateTimeOffset Noon = new(2026, 12, 28, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>A page of features is looked up by id in clauses the server reads: a longer one is refused, and the synchronisation with it.</summary>
+    [Fact]
+    public void Features_are_asked_for_by_id_in_clauses_short_enough_to_be_read()
+    {
+        string clause = CollaborationImport.AnyOf(new string('g', 63), Enumerable.Repeat(Id.ToString(), CollaborationImport.IdsAtOnce));
+        Assert.InRange(clause.Length, CollaborationImport.IdsAtOnce * 36, Graticula.Features.WhereClause.MaximumLength);
+    }
 
     [Fact]
     public void Both_sides_derive_one_key_from_the_public_halves_and_nobody_else_does()
