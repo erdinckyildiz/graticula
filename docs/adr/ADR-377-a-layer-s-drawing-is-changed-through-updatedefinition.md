@@ -81,6 +81,10 @@ administer the server.
 **Negative.** `losses` is a member that ArcGIS does not have. A script that changes the drawing with another property must
 send two requests.
 
+**Older faults found and repaired on the way.** The conversion dropped two things a `drawingInfo` can carry without naming
+them, at every door that reads one. `labelingInfo` is now among the losses. A `classBreaks` renderer's `defaultSymbol` is now
+stored, drawn and served; without it a classification's lower limit was dropped too.
+
 **State.** None of its own. The drawing is in the layer's row of the platform database, as before (ADR-052).
 
 ## 7. Assumptions this decision rests on

@@ -474,6 +474,15 @@ public static class CimEsri
             built["minimumBreak"] = Num(minimum);
         }
 
+        // What is drawn outside the classes, as `Unique` reads it. It was dropped in silence until ADR-377.
+        if (renderer["defaultSymbol"] is not null and not JsonValue)
+        {
+            built["useDefaultSymbol"] = true;
+            built["defaultLabel"] = Text(renderer["defaultLabel"]) ?? "Other";
+            built["defaultSymbol"] = Reference(
+                renderer["defaultSymbol"], geometry, "the default symbol", losses);
+        }
+
         return built;
     }
 
@@ -1220,13 +1229,21 @@ public static class CimEsri
             previous = one.UpperBound;
         }
 
-        return new JsonObject
+        JsonObject built = new()
         {
             ["type"] = "classBreaks",
             ["field"] = projection.Field,
             ["minValue"] = Num(projection.Floor ?? 0),
             ["classBreakInfos"] = infos,
         };
+
+        if (projection.Default is { } outside)
+        {
+            built["defaultSymbol"] = Flatten(outside, "the default symbol", losses);
+            built["defaultLabel"] = "Other";
+        }
+
+        return built;
     }
 
     /// <summary>
