@@ -132,7 +132,7 @@ public sealed class PostgresWebMapStore : IWebMapStore
         ArgumentNullException.ThrowIfNull(document);
         Require(sharing);
 
-        string id = Guid.NewGuid().ToString("N");
+        string id = ItemIds.Next().ToString("N");
 
         await using NpgsqlCommand command = _dataSource.CreateCommand(
             // Its item in the same statement — ADR-056 §6. The item's id is the map's, read as the uuid it is.

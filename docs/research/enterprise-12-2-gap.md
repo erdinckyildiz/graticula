@@ -84,7 +84,7 @@ Both are band 1.
 | Disaster recovery endpoints (backup stores, restore, validate) | Partly | Take, list, download, delete and schedule (`BackupEndpoints.cs:58-62`). Restore is CLI-only by decision (ADR-193 §5.5). No validate |
 | Scheduled tasks (`CreateEnterpriseBackup`, filters) | Partly | Scheduled backups and map area refresh. No portal `tasks` API |
 | Collaboration workspaces | Built 2026-12-28 | Between Graticula deployments (ADR-372). Not with a portal of ArcGIS, whose exchange is not published. Organisations of one deployment partner (ADR-219) |
-| Export Group Content | Missing | — |
+| Export Group Content | Built 2026-12-29 | `export`, `import` and `importPreview` with ArcGIS's parameters; the package is Graticula's own form, because Esri does not publish the inside of its own (ADR-383) |
 | Map Viewer: forms (basic, choice, attachment elements) | Built 2026-11-22 | The viewer's Forms tool writes `formInfo` and Studio's editor applies it (ADR-313). Graticula's own XLSForm forms are separate (ADR-287) |
 | Map Viewer: symbol layer order and lock, move-along-line animation | Built | ADR-373 |
 | Map Viewer: oriented imagery | Built | ADR-374 |

@@ -583,8 +583,7 @@ internal static partial class PortalEndpoints
 
         // ADR-274 condition 3: a scene layer package above the document limit is streamed to a file, as an upload is.
         if (form.Files.GetFile("file") is { } large && large.Length > limit && large.Length <= packageLimit
-            && (large.FileName.EndsWith(".slpk", StringComparison.OrdinalIgnoreCase)
-                || large.FileName.EndsWith(".3tz", StringComparison.OrdinalIgnoreCase)))
+            && Documents.MayBeLarge(large.FileName))
         {
             (DocumentKind? kind, (string Recorded, string Sha256, long Size)? kept, string? refusal) =
                 await AdminEndpoints.KeepLargePackageAsync(services, large, cancellation).ConfigureAwait(false);

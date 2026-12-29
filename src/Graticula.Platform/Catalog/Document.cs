@@ -112,6 +112,28 @@ public static class Documents
     /// <returns>Whether it is.</returns>
     public static bool IsDeepLearningPackage(DocumentKind kind) => kind == DeepLearningPackage;
 
+    // ADR-383: a group's items in one file, as Export Group Content writes it.
+    private static readonly DocumentKind ExportPackage = new("epk", "application/zip", "Export Package", ".epk");
+
+    /// <summary>The kind a group's exported content is kept as (ADR-383).</summary>
+    public static DocumentKind ExportPackageKind => ExportPackage;
+
+    /// <summary>Whether a document is a group's exported content (ADR-383).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>True for an export package.</returns>
+    public static bool IsExportPackage(DocumentKind kind) => kind == ExportPackage;
+
+    /// <summary>Whether a document of this kind may be larger than a document, up to the package limit (ADR-274).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>True for a scene, a 3D Tiles archive, a deep learning package and a group's content.</returns>
+    public static bool MayBeLarge(DocumentKind kind) => IsThreeDPackage(kind) || IsDeepLearningPackage(kind) || IsExportPackage(kind);
+
+    /// <summary>Whether a file of this name may be larger than a document (ADR-274).</summary>
+    /// <param name="fileName">The file's name.</param>
+    /// <returns>True for the four packages.</returns>
+    public static bool MayBeLarge(string fileName) =>
+        Path.GetExtension(fileName)?.ToLowerInvariant() is ".slpk" or ".3tz" or ".dlpk" or ".epk";
+
     // ADR-264: an app or a link is a document whose content is its JSON and which may carry a URL.
     private static readonly DocumentKind Dashboard = new("dashboard", "application/json", "Dashboard", ".json");
     private static readonly DocumentKind WebExperience = new("webexperience", "application/json", "Web Experience", ".json");
@@ -261,7 +283,7 @@ public static class Documents
     public static IReadOnlyList<DocumentKind> Data { get; } = [Shapefile, FileGeodatabase, GeoJson];
 
     /// <summary>The files the analysis tasks read and answer, kept as items (ADR-376).</summary>
-    public static IReadOnlyList<DocumentKind> Analysis { get; } = [DeepLearningPackage, ImageCollection, SpectralLibrary, KmlCollection];
+    public static IReadOnlyList<DocumentKind> Analysis { get; } = [DeepLearningPackage, ImageCollection, SpectralLibrary, KmlCollection, ExportPackage];
 
     /// <summary>The kinds an export's file is kept as when the portal's export makes it an item (ADR-263): not uploaded.</summary>
     public static IReadOnlyList<DocumentKind> Exports { get; } = [GeoPackage, Kml, CsvCollection, FeatureCollection];
@@ -363,6 +385,11 @@ public static class Documents
             return DeepLearningPackage;
         }
 
+        if (head.StartsWith(ZipSignature) && extension == ".epk")
+        {
+            return ExportPackage;
+        }
+
         if (head.StartsWith(ZipSignature) && extension == ".zip")
         {
             if (Analysis.FirstOrDefault(k => k.Extension == ".zip" && k.ArcGisType.Equals(declared, StringComparison.OrdinalIgnoreCase)) is { } zipped)
@@ -389,6 +416,21 @@ public static class Documents
                 + "or a KML Collection item; add it with that type. "
                 + "Nothing was kept.";
             return null;
+        }
+
+        // ADR-383: what this server's own export makes an item of, brought back as one. Only when the upload names the type, as the
+        // data kinds are; none of the three is shown in a page.
+        if (extension == ".gpkg" && head.StartsWith("SQLite format 3"u8))
+        {
+            return GeoPackage;
+        }
+
+        if ((extension == Kml.Extension && declared.Equals(Kml.ArcGisType, StringComparison.OrdinalIgnoreCase)
+                && FirstNonSpace(head) == (byte)'<' && head.IndexOf((byte)0) < 0)
+            || (extension == FeatureCollection.Extension && declared.Equals(FeatureCollection.ArcGisType, StringComparison.OrdinalIgnoreCase)
+                && LooksLikePlainText(head) && FirstNonSpace(head) == (byte)'{'))
+        {
+            return extension == Kml.Extension ? Kml : FeatureCollection;
         }
 
         if (extension == ".geojson" || (extension == ".json" && declared.Equals(GeoJson.ArcGisType, StringComparison.OrdinalIgnoreCase)))
@@ -437,9 +479,10 @@ public static class Documents
 
         // <b>A name this server accepts on bytes it does not</b> — a design review read "'.pdf' is none of these" beside a
         // list that names PDF, which says the opposite of what happened. The name is right; the inside is not.
-        if (Accepted.FirstOrDefault(kind => Matches(kind, extension)) is { } named)
+        if (Accepted.Append(ExportPackageKind).FirstOrDefault(kind => Matches(kind, extension)) is { } named)
         {
-            refusal = $"'{fileName}' is named '{extension}' but is not a {named.ArcGisType} inside. It may be damaged, or "
+            string article = named.ArcGisType[0] is 'E' or 'I' or 'A' or 'O' ? "an" : "a";
+            refusal = $"'{fileName}' is named '{extension}' but is not {article} {named.ArcGisType} inside. It may be damaged, or "
                 + "another kind of file renamed.";
             return null;
         }

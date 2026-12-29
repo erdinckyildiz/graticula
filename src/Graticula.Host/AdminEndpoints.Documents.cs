@@ -75,7 +75,7 @@ internal static partial class AdminEndpoints
         {
             documents = readable,
             mayCreate = current.Authorization.Allows(Privilege.ContentCreate),
-            accepted = Documents.Accepted.Select(kind => kind.Extension).Distinct().ToArray(),
+            accepted = Documents.Accepted.Append(Documents.ExportPackageKind).Select(kind => kind.Extension).Distinct().ToArray(),
             maximumBytes = MaximumDocumentBytes(context),
             // ADR-274: a scene layer package or a 3D Tiles archive may be larger, up to its own limit, kept as a file.
             packageMaximumBytes = MaximumReplacementBytes(context, Documents.Named("slpk")!),
@@ -772,9 +772,7 @@ internal static partial class AdminEndpoints
 
         if (file.Length > limit)
         {
-            bool package = file.FileName.EndsWith(".slpk", StringComparison.OrdinalIgnoreCase)
-                || file.FileName.EndsWith(".3tz", StringComparison.OrdinalIgnoreCase)
-                || file.FileName.EndsWith(".dlpk", StringComparison.OrdinalIgnoreCase);
+            bool package = Documents.MayBeLarge(file.FileName);
 
             if (!package || file.Length > packageLimit)
             {
@@ -891,9 +889,9 @@ internal static partial class AdminEndpoints
             await peek.ReadExactlyAsync(head, cancellation).ConfigureAwait(false);
         }
 
-        if (Documents.Recognise(file.FileName, head, out string? why) is not { } kind || !(Documents.IsThreeDPackage(kind) || Documents.IsDeepLearningPackage(kind)))
+        if (Documents.Recognise(file.FileName, head, out string? why) is not { } kind || !Documents.MayBeLarge(kind))
         {
-            return (null, null, why ?? "Only a scene layer package (.slpk), a 3D Tiles archive (.3tz) or a deep learning package (.dlpk) may be larger than a document.");
+            return (null, null, why ?? "Only a scene layer package (.slpk), a 3D Tiles archive (.3tz), a deep learning package (.dlpk) or an export package (.epk) may be larger than a document.");
         }
 
         ScenePackageFiles files = (ScenePackageFiles)services.GetService(typeof(ScenePackageFiles))!;
@@ -907,6 +905,11 @@ internal static partial class AdminEndpoints
         try
         {
             var entries = ScenePackages.ReadDirectory(files.PathOf(kept.Recorded)!);
+
+            if (Documents.IsExportPackage(kind))
+            {
+                return entries.ContainsKey(GroupPackage.ManifestName) ? (kind, kept, null) : (null, null, GroupPackage.NotOurs);
+            }
 
             if (Documents.IsDeepLearningPackage(kind))
             {
@@ -937,7 +940,7 @@ internal static partial class AdminEndpoints
     /// archive the package limit (ADR-274), which is never below it.
     /// </summary>
     internal static long MaximumReplacementBytes(HttpContext context, DocumentKind kind) =>
-        (Documents.IsThreeDPackage(kind) || Documents.IsDeepLearningPackage(kind)) && context.RequestServices?.GetService(typeof(HostSettings)) is HostSettings settings
+        Documents.MayBeLarge(kind) && context.RequestServices?.GetService(typeof(HostSettings)) is HostSettings settings
             ? Math.Max(MaximumDocumentBytes(context), settings.ScenePackageMaximumBytes)
             : MaximumDocumentBytes(context);
 

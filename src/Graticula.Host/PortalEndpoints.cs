@@ -293,6 +293,7 @@ internal static partial class PortalEndpoints
         MapGroupMembers(app);      // ADR-256 §5a — PortalEndpoints.GroupMembers.cs
         MapContentAdds(app); // ADR-257: analyze and createService, beside addItem and publish
         MapUsers(app);       // ADR-262: the organization's users — PortalEndpoints.Users.cs
+        MapGroupPackages(app);  // ADR-383: a group's content in a file — PortalEndpoints.GroupPackages.cs
         MapItemExport(app);  // ADR-263: item.export — PortalEndpoints.ItemExport.cs
         MapAppItems(app);    // ADR-264: apps, links and item resources — PortalEndpoints.AppItems.cs
         MapUserResources(app); // ADR-321 §5.7, D-504: a member's app resources — PortalEndpoints.UserResources.cs

@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(168);
+    public static SchemaVersion ComponentSchemaVersion => new(169);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -196,6 +196,7 @@ public static class PlatformMigrations
         TheRustGisExtensionSignsInV166,
         AStreamProcessesWhatItReceivesV167,
         AnAnnouncementMayBeDismissedV168,
+        AGroupMayBeCarriedV169,
     ]);
 
     /// <summary>
@@ -214,6 +215,20 @@ public static class PlatformMigrations
         "alter table layer add column if not exists oriented_imagery jsonb",
 
         "alter table layer add column if not exists image_store uuid");
+
+    /// <summary>A group's items may be packed into a file, and unpacked from one, as a job — ADR-383.</summary>
+    /// <remarks><b>Expand</b>, with migration 61's consequence: a node older than this does not know the kind.</remarks>
+    private static Migration AGroupMayBeCarriedV169 => Migration.Expand(
+        new SchemaVersion(169),
+        "Packing a group's content, and unpacking it, is a job (ADR-383).",
+
+        "alter table job drop constraint if exists job_kind_known",
+
+        """
+        alter table job add constraint job_kind_known
+          check (kind in ('geodatabase.inspect', 'geodatabase.import', 'tile.seed', 'tile.export', 'feature.export',
+                          'analysis.run', 'tool.run', 'group.package'))
+        """);
 
     /// <summary>Which of the project's announcements an administrator has put away — ADR-382.</summary>
     /// <remarks><b>Expand</b>: a node older than this shows no announcements.</remarks>

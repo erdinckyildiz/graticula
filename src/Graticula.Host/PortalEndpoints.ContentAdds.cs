@@ -62,7 +62,7 @@ internal static partial class PortalEndpoints
     /// Office file or a picture (ADR-188).
     /// </summary>
     internal static bool IsFileItemType(string? itemType) =>
-        Documents.Accepted.Concat(Documents.Data).Concat(Documents.Analysis)
+        Documents.Accepted.Concat(Documents.Data).Concat(Documents.Analysis).Concat(Documents.Exports)
             .Any(kind => string.Equals(kind.ArcGisType, itemType?.Trim(), StringComparison.OrdinalIgnoreCase))
         // ADR-269: Pro adds a scene layer package as "Scene Package"; it is kept as the scene service it serves.
         || string.Equals(itemType?.Trim(), Documents.ScenePackageType, StringComparison.OrdinalIgnoreCase);

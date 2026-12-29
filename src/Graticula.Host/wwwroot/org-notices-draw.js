@@ -3,8 +3,9 @@
 
   Served as part of org-notices.js, which carries what to draw after this code and is a comment when an organization shows
   neither. The banner takes a place above the page rather than over it: the document gets that much padding, and
-  `--org-banner` says how much to a layout as tall as the window. A notice is a dialog nothing gets past until it is
-  answered; the answer is kept for this browser tab, for these words, and forgotten when the member signs out.
+  `--org-banner` says how much to a layout as tall as the window, and `--org-banner-seen` how much of it is still in the
+  window. A notice is a dialog nothing gets past until it is answered. The answer is kept for these words: in this browser
+  tab for somebody not signed in, and in this browser until they sign out for a member.
 
   One global, GraticulaNotices. The part with no page in it is tested in Node (tests/studio-js/org-notices.test.js).
 */
@@ -26,18 +27,18 @@
     return said;
   }
 
-  /** What was answered, as a short mark of who and of the words: other words are asked about again. */
-  function mark(who, notice) {
-    const words = [notice.title, notice.text, notice.buttons].join("\u0000");
+  /** What was answered, as a short mark of who and of the words: other words, and another member, are asked again. */
+  function mark(who, notice, person = "") {
+    const words = [notice.title, notice.text, notice.buttons, person].join("\u0000");
     let hash = 5381;
     for (let i = 0; i < words.length; i++) hash = (hash * 33 ^ words.charCodeAt(i)) >>> 0;
     return `${who}:${hash.toString(36)}:${words.length}`;
   }
 
-  /** Which notice is due: for whoever is here, unless this tab has its answer. `who` is "anonymous" or "members". */
-  function due(set, who, answered) {
+  /** Which notice is due: for whoever is here, unless there is an answer. `who` is "anonymous" or "members". */
+  function due(set, who, answered, person = "") {
     const notice = who && set[who];
-    return notice && !answered.includes(mark(who, notice)) ? notice : null;
+    return notice && !answered.includes(mark(who, notice, person)) ? notice : null;
   }
 
   const api = { pieces, mark, due, show };
@@ -69,6 +70,7 @@
       #orgNotice .orgText a { color: var(--accent-ink, #1257c2); }
       #orgNotice .orgFoot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--rule, #e3e8ef); }
       #orgNotice .orgFoot p { flex: 1 1 200px; margin: 0; }
+      @media (max-height: 400px) { #orgNotice[open] { display: block; overflow: auto; } #orgNotice .orgText { overflow: visible; } }
       #orgNotice button { box-sizing: border-box; min-height: 40px; min-width: 88px; padding: 6px 16px; border: 1px solid var(--control-edge, #7e889a); border-radius: 6px;
         background: var(--surface, #fff); color: var(--ink, #101826); font: 500 14px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; cursor: pointer; }
       #orgNotice button.orgYes { background: var(--accent, #1565d8); border-color: var(--accent, #1565d8); color: var(--on-accent, #fff); }
@@ -108,42 +110,54 @@
     write(bar, set.text);
     html.classList.add("has-org-banner");
     if (document.body) html.insertBefore(bar, document.body); else html.append(bar);
-    const measure = () => html.style.setProperty("--org-banner", `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    let high = 0, seen = -1;
+    // What is fixed under the header follows it: the header goes up with the banner and then stays at the top.
+    const scrolled = () => {
+      const now = Math.max(0, Math.round(high - root.scrollY));
+      if (now !== seen) html.style.setProperty("--org-banner-seen", `${seen = now}px`);
+    };
+    const measure = () => {
+      high = Math.ceil(bar.getBoundingClientRect().height);
+      html.style.setProperty("--org-banner", `${high}px`);
+      scrolled();
+    };
     measure();
+    root.addEventListener("scroll", scrolled, { passive: true });
     new ResizeObserver(measure).observe(bar);
   }
 
-  const answered = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch { return []; } };
-  const remember = list => { try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch { /* private mode: asked on the next page again */ } };
+  const store = who => (who === "members" ? localStorage : sessionStorage);
+  const answered = who => { try { return JSON.parse(store(who).getItem(KEY)) || []; } catch { return []; } };
+  const remember = (who, list) => { try { store(who).setItem(KEY, JSON.stringify(list)); } catch { /* private mode: asked on the next page again */ } };
+  const forget = () => { try { localStorage.removeItem(KEY); } catch { /* private mode */ } };
   const token = () => { try { return sessionStorage.getItem("gis-token"); } catch { return null; } };
 
-  let open = null;      // { dialog, who }
+  let open = null;      // { dialog, who, person }
   let asking = 0;
 
-  /** "members", "anonymous", or null while it is not known: a password still to be changed is neither yet. */
+  /** Who is here, and a member's name; no `who` while it is not known: a password still to be changed is neither yet. */
   async function whoIsHere() {
-    const session = html.dataset.session;
-    if (session === "mustchange") return null;
-    if (session === "none") return "anonymous";
-    if (token()) return "members";
+    const session = html.dataset.session, held = token();
+    if (session === "mustchange") return {};
+    if (session === "none") return { who: "anonymous" };
     // A tab opened on its own holds no token and may still have the browser's session.
     try {
-      const me = await (await fetch("/rest/whoami", { headers: { Accept: "application/json" } })).json();
-      return me.authenticated ? "members" : "anonymous";
-    } catch { return "anonymous"; }
+      const me = await (await fetch("/rest/whoami", { headers: { Accept: "application/json", ...(held ? { Authorization: `Bearer ${held}` } : {}) } })).json();
+      return me.authenticated ? { who: "members", person: String(me.name || "") } : { who: "anonymous" };
+    } catch { return { who: held ? "members" : "anonymous" }; }
   }
 
   async function access(set) {
-    const turn = ++asking, who = await whoIsHere();
+    const turn = ++asking, { who, person = "" } = await whoIsHere();
     if (turn !== asking || !who) return;
-    // Signed out: a member's answer was that member's, and the next to sign in here gives their own.
-    if (who === "anonymous") remember(answered().filter(m => !m.startsWith("members")));
-    const notice = due(set, who, answered());
-    if (open && (open.who !== who || !notice)) { open.dialog.remove(); open = null; }
-    if (notice && !open) draw(set, who, notice);
+    // Signed out: the next time somebody signs in here, they are asked.
+    if (who === "anonymous") forget();
+    const notice = due(set, who, answered(who), person);
+    if (open && (open.who !== who || open.person !== person || !notice)) { open.dialog.remove(); open = null; }
+    if (notice && !open) draw(who, notice, person);
   }
 
-  function draw(set, who, notice) {
+  function draw(who, notice, person) {
     const dialog = document.createElement("dialog"), foot = document.createElement("div");
     const title = document.createElement("h2"), text = document.createElement("div");
     dialog.id = "orgNotice";
@@ -153,7 +167,10 @@
     foot.className = "orgFoot";
     title.tabIndex = -1;
     dialog.setAttribute("aria-labelledby", title.id);
-    dialog.setAttribute("aria-describedby", text.id);
+    // A long text read out as one description cannot be moved through; it is read in its own place, a stop with a name.
+    if (notice.text.length <= 300) dialog.setAttribute("aria-describedby", text.id);
+    text.setAttribute("role", "group");
+    text.setAttribute("aria-labelledby", title.id);
     write(title, notice.title);
     write(text, notice.text);
     // Text longer than the window is scrolled with the keys too.
@@ -169,7 +186,7 @@
       return b;
     };
     const yes = () => {
-      remember(answered().concat(mark(who, notice)));
+      remember(who, answered(who).concat(mark(who, notice, person)));
       dialog.close();
       dialog.remove();
       open = null;
@@ -177,19 +194,25 @@
     };
     const no = async event => {
       if (who === "members") {
-        event.currentTarget.disabled = true;
+        event.currentTarget.setAttribute("aria-disabled", "true");
         const held = token();
         try { await fetch("/rest/auth/logout", { method: "POST", headers: held ? { Authorization: `Bearer ${held}` } : {} }); } catch { /* the session may be gone already */ }
-        try { sessionStorage.removeItem("gis-token"); sessionStorage.removeItem("gis-assistant"); } catch { /* private mode */ }
+        try { sessionStorage.removeItem("gis-token"); sessionStorage.removeItem("gis-assistant");
+          // Said by the sign-in page this lands on, as console.js's leaveWith has it.
+          sessionStorage.setItem("gis-carried", JSON.stringify({ message: say("You declined the notice, so you were signed out."), path: "/studio/", at: Date.now() }));
+        } catch { /* private mode */ }
+        forget();
         location.replace("/studio/");
         return;
       }
       foot.textContent = "";
       const said = document.createElement("p");
-      said.setAttribute("role", "status");
-      foot.append(said);
+      said.id = "orgNoticeDeclined";
       said.textContent = say("You declined, so this page is not opened. Accept the notice to go on, or close the page.");
-      button("Accept", "orgYes", yes).focus();
+      foot.append(said);
+      const accept = button("Accept", "orgYes", yes);
+      accept.setAttribute("aria-describedby", said.id);
+      accept.focus();
     };
     if (notice.buttons === "okOnly") button("OK", "orgYes", yes);
     else { button("Decline", "", no); button("Accept", "orgYes", yes); }
@@ -198,7 +221,7 @@
     // Chrome closes a dialog on a second Escape whatever is said to the first.
     dialog.addEventListener("close", () => { if (open && open.dialog === dialog && dialog.isConnected) dialog.showModal(); });
     document.body.append(dialog);
-    open = { dialog, who };
+    open = { dialog, who, person };
     dialog.showModal();
     title.focus();
   }

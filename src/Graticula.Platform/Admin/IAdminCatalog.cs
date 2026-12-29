@@ -118,6 +118,17 @@ public sealed class UnknownDataSourceException(Guid dataSourceId)
     public Guid DataSourceId { get; } = dataSourceId;
 }
 
+/// <summary>A publish named a service another member owns, and the publisher does not administer content — D-104.</summary>
+/// <param name="service">The service's name, which the publisher gave.</param>
+public sealed class ServiceOfAnotherException(string service)
+    : Exception(
+        $"A service named '{service}' belongs to somebody else, so this layer was not added to it. "
+        + "Choose another name, or ask its owner.")
+{
+    /// <summary>The name that was asked for.</summary>
+    public string Service { get; } = service;
+}
+
 /// <summary>Where a freshly created group layer lives.</summary>
 /// <param name="Id">Its catalogue identity.</param>
 /// <param name="LayerIndex">Its number within the service — the URL segment.</param>
@@ -1218,6 +1229,12 @@ public interface IAdminCatalog
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The services, ordered by folder then name.</returns>
     Task<IReadOnlyList<AdminService>> ListServicesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether an item has this id, whoever may see it and whatever kind it is.</summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Whether it is in use among the items this organization's connection reads.</returns>
+    Task<bool> IsItemIdUsedAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>Moves a service's change stamp, without changing anything else.</summary>
     /// <param name="serviceId">The service, by catalogue id.</param>

@@ -136,6 +136,8 @@ Organization › Settings › Collaborations lists the collaborations and opens 
 history, its organisations, and what happens at the end. An item that came from elsewhere names its source in Content and on its page. The partnered
 collaborations of ADR-219 are below, on a server with more than one organisation.
 
+Since 2026-12-29 the package of one item is also what [ADR-383](ADR-383-a-groups-content-goes-in-one-file.md) puts into a file, with the whole of a service: a change to it is a change to both.
+
 ## 6. Consequences
 
 **Positive.** Two organisations keep each other's layers up to date without accounts on each other's server, and an outage of one does not stop the other's copies.

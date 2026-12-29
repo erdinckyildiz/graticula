@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Host.Mcp;
+using Graticula.Platform.Admin;
 using Graticula.Platform.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,10 +22,12 @@ internal sealed class CollaborationCaller
     private const int MostAnswer = 256 * 1024 * 1024;
 
     private readonly IRestDispatcher _rest;
+    private readonly IAdminCatalog _catalog;
 
-    private CollaborationCaller(IRestDispatcher rest, string name, string origin)
+    private CollaborationCaller(IRestDispatcher rest, IAdminCatalog catalog, string name, string origin)
     {
         _rest = rest;
+        _catalog = catalog;
         Name = name;
         Origin = origin;
     }
@@ -63,12 +66,33 @@ internal sealed class CollaborationCaller
                 $"'{name}', who linked the group to this workspace, is no longer an administrator. An administrator links the group again.", 409);
         }
 
+        return As(services, principal, member.Principal.Name, origin, "Graticula-Collaboration");
+    }
+
+    private static CollaborationCaller As(IServiceProvider services, RequestPrincipal principal, string name, string origin, string agent)
+    {
         PackagingCaller carrier = PackagingCaller.Background(services, principal, origin);
         return new CollaborationCaller(
             new InProcessRest(
                 carrier.Carrier, services.GetRequiredService<McpPipeline>().Pipeline ?? throw new CollaborationException("The server is starting.", 503),
-                Longest, MostAnswer, principal, "Graticula-Collaboration"),
-            member.Principal.Name, carrier.Origin);
+                Longest, MostAnswer, principal, agent),
+            services.GetRequiredService<IAdminCatalog>(), name, carrier.Origin);
+    }
+
+    /// <summary>A member carrying a group's content in or out (ADR-383), with the rights they have now, whatever those are.</summary>
+    public static async Task<(CollaborationCaller Caller, RequestPrincipal Principal)> CarryingAsync(
+        IServiceProvider services, string name, string origin, CancellationToken cancellation)
+    {
+        (Principal Principal, PasswordHash? Credential)? found =
+            await services.GetRequiredService<IIdentityStore>().FindForLoginAsync(name, cancellation).ConfigureAwait(false);
+
+        if (found is not { } member || member.Principal.IsDisabled)
+        {
+            throw new CollaborationException($"'{name}', who asked for this, is gone or disabled.", 409);
+        }
+
+        RequestPrincipal principal = await services.GetRequiredService<Authentication>().ForAsync(member.Principal, cancellation).ConfigureAwait(false);
+        return (As(services, principal, member.Principal.Name, origin, "Graticula-GroupPackage"), principal);
     }
 
     /// <summary>Sends a request; a refusal is an exception with the server's own words.</summary>
@@ -146,20 +170,20 @@ internal sealed class CollaborationCaller
     public static string OwnerPath(string owner, string item) =>
         $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{item}";
 
-    /// <summary>The name in the store of each layer of a service, by its number.</summary>
+    /// <summary>
+    /// The name in the store of each layer of a service, by its number. Read from the store and not from <c>GET /admin/layers</c>,
+    /// which is for whoever sees all content: a member's own layer is reached by its name, and every door it opens asks again.
+    /// </summary>
     public async Task<Dictionary<int, string>> LayerNamesAsync(string? folder, string service, CancellationToken cancellation)
     {
-        RestAnswer answer = await SendAsync(new RestRequest("GET", "/admin/layers"), cancellation).ConfigureAwait(false);
-        JsonArray all = answer.Json as JsonArray ?? CollabJson.Array(answer.Json, "layers");
         Dictionary<int, string> names = [];
 
-        foreach (JsonObject layer in all.OfType<JsonObject>())
+        foreach (AdminLayer layer in await _catalog.ListLayersAsync(cancellation).ConfigureAwait(false))
         {
-            if (string.Equals(CollabJson.Text(layer, "service"), service, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(CollabJson.Text(layer, "folder") ?? string.Empty, folder ?? string.Empty, StringComparison.OrdinalIgnoreCase)
-                && CollabJson.Text(layer, "name") is { } name)
+            if (string.Equals(layer.Service, service, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(layer.Folder ?? string.Empty, folder ?? string.Empty, StringComparison.OrdinalIgnoreCase))
             {
-                names[(int)CollabJson.Number(layer, "layerIndex", 0)] = name;
+                names[layer.LayerIndex] = layer.Name;
             }
         }
 
@@ -169,10 +193,19 @@ internal sealed class CollaborationCaller
     /// <summary>Every layer name in use, for a copy that must not take one.</summary>
     public async Task<HashSet<string>> TakenLayerNamesAsync(CancellationToken cancellation)
     {
-        RestAnswer answer = await SendAsync(new RestRequest("GET", "/admin/layers"), cancellation).ConfigureAwait(false);
-        JsonArray all = answer.Json as JsonArray ?? CollabJson.Array(answer.Json, "layers");
-        return all.OfType<JsonObject>().Select(l => CollabJson.Text(l, "name")).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return (await _catalog.ListLayersAsync(cancellation).ConfigureAwait(false)).Select(l => l.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>The hosted services' names in use, the ones this member cannot see among them.</summary>
+    public async Task<HashSet<string>> TakenServiceNamesAsync(CancellationToken cancellation)
+    {
+        return (await _catalog.ListServicesAsync(cancellation).ConfigureAwait(false))
+            .Where(s => string.Equals(s.Folder, "hosted", StringComparison.OrdinalIgnoreCase))
+            .Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether an item has this id already, whoever may see it.</summary>
+    public Task<bool> IsItemIdUsedAsync(Guid id, CancellationToken cancellation) => _catalog.IsItemIdUsedAsync(id, cancellation);
 
     /// <summary>The service an address names on this server, or null when it is another server's.</summary>
     public (string? Folder, string Name, string Path)? HostedService(string? url)

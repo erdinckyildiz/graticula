@@ -144,8 +144,20 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
     private async Task<string> OwnerPathAsync(Guid item, CancellationToken cancellation) => CollaborationCaller.OwnerPath(
         CollabJson.Text(await ItemAsync(item, cancellation).ConfigureAwait(false), "owner") ?? caller.Name, item.ToString("N"));
 
-    private Task<JsonObject> ShareAsync(string owner, Guid group, CancellationToken cancellation) =>
-        caller.FormAsync(owner + "/share", cancellation, ("groups", group.ToString("N")));
+    /// <summary>Shares an item with the group. The door answers 200 with the groups it did not share with, which is a note here.</summary>
+    private async Task ShareAsync(string owner, Guid group, CancellationToken cancellation)
+    {
+        JsonObject said = await caller.FormAsync(owner + "/share", cancellation, ("groups", group.ToString("N"))).ConfigureAwait(false);
+
+        if (said["notSharedWith"] is JsonArray { Count: > 0 })
+        {
+            _notes.Add(NotShared);
+        }
+    }
+
+    /// <summary>What an item that arrived and could not be shared says.</summary>
+    internal const string NotShared =
+        "It is in your content and is not shared with the group. Your role does not allow you to share with groups.";
 
     private async Task ThumbnailAsync(ZipArchive zip, JsonObject package, string owner, CancellationToken cancellation)
     {
@@ -214,7 +226,7 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
     }
 
     /// <summary>An address without its face, so that the pair holds for every face of a service.</summary>
-    private static string BaseOf(string url)
+    internal static string BaseOf(string url)
     {
         int face = url.LastIndexOf("Server", StringComparison.OrdinalIgnoreCase);
         return face < 0 ? url : url[..url.LastIndexOf('/', face)];
@@ -312,7 +324,7 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
 
     private static string FileName(string title, string? url, string type)
     {
-        string? extension = Documents.Accepted.Concat(Documents.Data)
+        string? extension = Documents.Accepted.Concat(Documents.Data).Concat(Documents.Analysis).Concat(Documents.Exports)
             .FirstOrDefault(k => string.Equals(k.ArcGisType, type, StringComparison.OrdinalIgnoreCase))?.Extension;
         extension ??= type == "Scene Service" ? ".slpk" : type == "3DTiles Service" ? ".3tz" : Path.GetExtension(url) ?? string.Empty;
         string safe = string.Concat(title.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or ' ' or '.' ? c : '_')).Trim();
@@ -429,7 +441,14 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
 
             if (!rowsOnly)
             {
-                await OfferAsync(name, service, twoWay, cancellation).ConfigureAwait(false);
+                bool whole = CollabJson.Flag(package, "whole");
+                await OfferAsync(name, service, twoWay, whole, cancellation).ConfigureAwait(false);
+
+                if (whole)
+                {
+                    await TrackAsync(name, layers, numbers, cancellation).ConfigureAwait(false);
+                }
+
                 await DescribeAsync(item, owner, title: true, cancellation).ConfigureAwait(false);
 
                 if (made && folder is not null)
@@ -506,13 +525,14 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
         string clean = string.Concat(wanted.Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_')).Trim('_', '-');
         clean = Short(clean.Length == 0 || !char.IsAsciiLetterOrDigit(clean[0]) ? "layer_" + clean : clean, 32).TrimEnd('_', '-');
 
+        // Asked of the catalogue: over REST a service this member may not see answers as one that is not there.
+        HashSet<string> taken = await caller.TakenServiceNamesAsync(cancellation).ConfigureAwait(false);
+
         for (int attempt = 0; attempt < 50; attempt++)
         {
             string name = attempt == 0 ? clean : $"{clean}_{attempt}";
 
-            // Asked as itself: a service that is there answers, whoever it is shared with.
-            if (await caller.MaybeAsync($"/rest/services/hosted/{Uri.EscapeDataString(name)}/FeatureServer", cancellation, ("f", "json"))
-                    .ConfigureAwait(false) is null)
+            if (!taken.Contains(name))
             {
                 return name;
             }
@@ -819,7 +839,7 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
     }
 
     /// <summary>What the copy offers: reading, and with edits both ways the source's edits and the record of them.</summary>
-    private Task<JsonObject> OfferAsync(string name, JsonObject service, bool twoWay, CancellationToken cancellation)
+    private async Task OfferAsync(string name, JsonObject service, bool twoWay, bool whole, CancellationToken cancellation)
     {
         string[] source = (CollabJson.Text(service, "capabilities") ?? "Query").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         List<string> offered = ["Query"];
@@ -829,19 +849,51 @@ internal sealed class CollaborationImport(CollaborationCaller caller, Collaborat
             offered.AddRange(source.Where(c => Editing.Contains(c)));
             offered.Add("ChangeTracking");
         }
+        else if (whole)
+        {
+            // ADR-383: a layer carried in a package is nobody's copy and offers what it offered.
+            offered = [.. source.Where(c => c is "Query" or "Extract" or "ChangeTracking" or "Sync" || Editing.Contains(c))];
+        }
         else if (source.Contains("Extract"))
         {
             offered.Add("Extract");
         }
 
-        JsonObject definition = new()
-        {
-            ["capabilities"] = string.Join(',', offered),
-            ["copyrightText"] = CollabJson.Text(service, "copyrightText") ?? string.Empty,
-        };
-        return caller.FormAsync(
+        Task<JsonObject> Say(IEnumerable<string> capabilities) => caller.FormAsync(
             $"/rest/admin/services/hosted/{Uri.EscapeDataString(name)}/FeatureServer/updateDefinition", cancellation,
-            ("updateDefinition", definition.ToJsonString()));
+            ("updateDefinition", new JsonObject
+            {
+                ["capabilities"] = string.Join(',', capabilities),
+                ["copyrightText"] = CollabJson.Text(service, "copyrightText") ?? string.Empty,
+            }.ToJsonString()));
+
+        try
+        {
+            await Say(offered).ConfigureAwait(false);
+        }
+        catch (CollaborationException refused) when (whole && offered.Any(c => c is "ChangeTracking" or "Sync"))
+        {
+            _notes.Add($"Sync: {refused.Message}");
+            await Say(offered.Where(c => c is not ("ChangeTracking" or "Sync"))).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Records who edits a layer from now on, where its source did; what the source recorded came with the rows (ADR-383).</summary>
+    private async Task TrackAsync(string name, List<JsonObject> layers, JsonObject numbers, CancellationToken cancellation)
+    {
+        Dictionary<int, string>? names = null;
+
+        foreach (JsonObject layer in layers.Where(l => CollabJson.Object(l, "editFieldsInfo").Count > 0))
+        {
+            names ??= await caller.LayerNamesAsync("hosted", name, cancellation).ConfigureAwait(false);
+            int number = (int)CollabJson.Number(numbers, CollabJson.Number(layer, "layer", 0).ToString(CultureInfo.InvariantCulture), -1);
+
+            if (names.TryGetValue(number, out string? named))
+            {
+                await SoftAsync($"Editor tracking of '{named}'", () => caller.SendAsync(
+                    new RestRequest("POST", $"/admin/layers/{Uri.EscapeDataString(named)}/editor-tracking"), cancellation)).ConfigureAwait(false);
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------------------- rows

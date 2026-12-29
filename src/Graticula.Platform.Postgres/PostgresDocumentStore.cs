@@ -113,7 +113,7 @@ public sealed class PostgresDocumentStore : IDocumentStore
         ArgumentException.ThrowIfNullOrWhiteSpace(contentFile);
         ArgumentException.ThrowIfNullOrWhiteSpace(sha256);
 
-        Guid id = given ?? Guid.NewGuid();
+        Guid id = given ?? ItemIds.Next();
 
         // ADR-274: the row names the file and holds no bytes; `content` is empty rather than null, as the column requires.
         await using NpgsqlCommand command = _dataSource.CreateCommand(
@@ -175,7 +175,7 @@ public sealed class PostgresDocumentStore : IDocumentStore
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(content);
 
-        Guid id = given ?? Guid.NewGuid();
+        Guid id = given ?? ItemIds.Next();
 
         await using NpgsqlCommand command = _dataSource.CreateCommand(
             // The item and its file in one statement, so neither exists without the other.

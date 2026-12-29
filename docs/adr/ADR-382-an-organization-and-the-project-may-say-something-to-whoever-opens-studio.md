@@ -65,7 +65,8 @@ The texts are plain. A web address in them can be followed, and nothing else in 
 
 `org-notices.js` is loaded by Studio's pages, Map Viewer, Scene Viewer, dashboards, experiences, streams and shared maps, and is a comment when there is
 nothing to show. The banner takes room above the page and does not cover it. A notice is a dialog that Escape does not close. Its answer is kept for
-the browser tab and for those words: other words are asked about again. A member's answer is forgotten when they sign out. Declining signs a member out;
+those words: other words are asked about again. Somebody who is not signed in answers once for the browser tab. A member answers once until they sign out, in every tab of that
+browser, and another member is asked for themselves. Declining signs a member out, and the sign-in page says so;
 somebody who is not signed in stays at the notice.
 
 ### 5.3 The project's announcements
@@ -92,8 +93,8 @@ is not dismissed is a line above every screen. All of them are in System › Gen
 
 ### 5.6 Choices that are ours (`INFERRED`)
 
-(a) Announcements are read by default, under the telemetry switch. (b) Forms and embedded pages are left out. (c) An answer lasts for a tab, not
-for a day or for ever. (d) The limits: 300 characters for a banner, 100 for a title, 10,000 for a notice. (e) `portals/self/settings` is public. (f) An
+(a) Announcements are read by default, under the telemetry switch. (b) Forms and embedded pages are left out. (c) An answer lasts for a tab, or for
+a member's sign-in, not for a day or for ever. (d) The limits: 300 characters for a banner, 100 for a title, 10,000 for a notice. (e) `portals/self/settings` is public. (f) An
 announcement's line is on every screen of the console, not only on an overview.
 
 ## 6. Consequences
@@ -103,7 +104,7 @@ announcement's line is on every screen of the console, not only on an overview.
 **Negative.** Each page asks one more small question, answered 304. The project now has a file to keep true.
 
 **State.** Two server-wide settings (`announcements`, `announcements_read`), one for each organization (`notices`), and the table
-`announcement_dismissed` (migration 168) with the tenant's row-level policy. A notice's answer is in the browser tab.
+`announcement_dismissed` (migration 168) with the tenant's row-level policy. A notice's answer is in the browser.
 
 ## 7. Assumptions this decision rests on
 
@@ -120,6 +121,7 @@ ADR-352 (the switch), ADR-012 (one node of the site), ADR-204 (what is an organi
 
 ## 10. Conditions
 
-1. **Tested.** What an announcement is let say and whom it concerns, what is refused, and the ArcGIS addresses.
-2. **Reviewed.** The banner, the notice and both settings cards pass the interface review (ADR-034).
+1. **DISCHARGED 2026-12-29.** Tested: what an announcement is let say and whom it concerns, what is refused, and the ArcGIS addresses.
+2. **DISCHARGED 2026-12-29.** The banner, the notice and both settings cards pass the interface review (ADR-034): one round, eighteen findings and none critical, all repaired and measured again in
+   English, Turkish and Arabic at 320 to 1440 pixels.
 3. **Published.** `announcements.json` is on graticula.com when a release carries this.

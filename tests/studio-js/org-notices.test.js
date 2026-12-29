@@ -15,13 +15,17 @@ test("an address in the text is followed without the full stop after it, and not
   assert.deepEqual(N.pieces("<b>no</b>"), [{ text: "<b>no</b>" }]);
 });
 
-test("a notice is due until this tab has its answer, and again when its words change", () => {
+test("a notice is due until there is an answer, and again when its words change", () => {
   const set = { anonymous: { title: "T", text: "x", buttons: "okOnly" }, members: null };
   assert.equal(N.due(set, "anonymous", []), set.anonymous);
   const answered = [N.mark("anonymous", set.anonymous)];
   assert.equal(N.due(set, "anonymous", answered), null);
   assert.equal(N.due(set, "members", []), null);
   assert.ok(N.due({ anonymous: { ...set.anonymous, text: "y" } }, "anonymous", answered));
+  // A member's answer is that member's: whoever signs in after them in the same browser is asked.
+  const members = { members: set.anonymous }, ayse = [N.mark("members", set.anonymous, "ayse")];
+  assert.equal(N.due(members, "members", ayse, "ayse"), null);
+  assert.ok(N.due(members, "members", ayse, "john"));
 });
 
 test("what is turned on needs its words, and what is off does not", () => {

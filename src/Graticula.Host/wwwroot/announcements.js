@@ -42,11 +42,11 @@
     const a = waiting[0], words = anWords(a, anLanguage());
     line.classList.toggle("tenantnotice", a.severity === "information");
     line.dataset.id = a.announcementId;
-    $("announcementText").innerHTML = `${a.severity === "information" ? "" : `<b class="anKind">${KINDS[a.severity]}</b> `}<b translate="no" dir="auto" lang="${words.language}">${esc(words.title)}</b> <span translate="no" dir="auto" lang="${words.language}">${esc(words.description)}</span> ${anLink(words, a)}`;
+    $("announcementText").innerHTML = `${a.severity === "information" ? "" : `<b class="anKind">${KINDS[a.severity]}</b> `}<b class="anTitle" id="announcementTitle" translate="no" dir="auto" lang="${words.language}">${esc(words.title)}</b> <span class="anWhat" translate="no" dir="auto" lang="${words.language}">${esc(words.description)}</span> ${anLink(words, a)}`;
     const more = $("announcementMore");
-    more.hidden = waiting.length < 2;
-    more.textContent = waiting.length === 2 ? "1 more announcement" : `${waiting.length - 1} more announcements`;
-    $("announcementHide").setAttribute("aria-label", `Dismiss: ${words.title}`);
+    const what = $("announcementText").querySelector(".anWhat");
+    more.hidden = waiting.length < 2 && what.scrollHeight <= what.clientHeight + 1;
+    more.textContent = waiting.length < 2 ? "Read it all" : waiting.length === 2 ? "1 more announcement" : `${waiting.length - 1} more announcements`;
   }
 
   function anDrawCard() {
@@ -57,14 +57,16 @@
     $("announcementsOn").checked = anNow.enabled;
     $("announcementsOn").disabled = !anNow.allowed;
     $("announcementsOff").hidden = anNow.allowed;
+    // A description is read from a hidden paragraph too, so it is named only while it is true.
+    if (anNow.allowed) $("announcementsOn").removeAttribute("aria-describedby"); else $("announcementsOn").setAttribute("aria-describedby", "announcementsOff");
     $("announcementsRead").textContent = !anNow.enabled ? "" : anNow.readAt ? `Last read on ${anDay(anNow.readAt)}.` : "Not read yet. This server reads them a few minutes after it starts.";
     $("announcementsNone").hidden = !anNow.enabled || !anNow.readAt || anNow.announcements.length > 0;
-    $("announcementsList").innerHTML = anNow.announcements.map(a => {
+    $("announcementsList").innerHTML = anNow.announcements.map((a, i) => {
       const words = anWords(a, anLanguage());
-      return `<li${a.dismissed ? ' class="anOld"' : ""}><h5 translate="no" dir="auto" lang="${words.language}">${esc(words.title)}</h5>
-        <p class="hint"><span class="anKind an-${a.severity}">${KINDS[a.severity]}</span> <time datetime="${new Date(a.publicationDate).toISOString()}">${esc(anDay(a.publicationDate))}</time>${a.dismissed ? " <span>Dismissed</span>" : ""}</p>
+      return `<li${a.dismissed ? ' class="anOld"' : ""}><h5 id="anTitle${i}" translate="no" dir="auto" lang="${words.language}">${esc(words.title)}</h5>
+        <p class="hint"><span class="anKind an-${a.severity}">${KINDS[a.severity]}</span> <time datetime="${new Date(a.publicationDate).toISOString()}">${esc(anDay(a.publicationDate))}</time>${a.dismissed ? " · <span>Dismissed</span>" : ""}</p>
         ${words.description ? `<p translate="no" dir="auto" lang="${words.language}">${esc(words.description)}</p>` : ""}${a.linkUrl ? `<p>${anLink(words, a)}</p>` : ""}
-        ${a.dismissed ? "" : `<button type="button" class="tiny" data-andismiss="${esc(a.announcementId)}" aria-label="${esc(`Dismiss: ${words.title}`)}">Dismiss</button>`}</li>`;
+        ${a.dismissed ? "" : `<button type="button" class="tiny" id="anHide${i}" aria-labelledby="anHide${i} anTitle${i}" data-andismiss="${esc(a.announcementId)}">Dismiss</button>`}</li>`;
     }).join("");
   }
 
@@ -76,7 +78,39 @@
     }
     anDrawLine();
     anDrawCard();
+    anArrive();
   }
+
+  /** The link of the line leads to the card, which was not drawn yet when the page looked for it. */
+  function anArrive() {
+    const card = $("announcementsCard");
+    if (location.hash !== "#announcementsCard" || !card || card.hidden || anArriving) return;
+    // The screen may not be shown yet, and the cards above it grow as they are read: the card is kept in place until the
+    // person does something, or for three seconds.
+    const moved = ["wheel", "touchstart", "pointerdown", "keydown"];
+    const place = () => {
+      if (!card.getClientRects().length) return;
+      card.scrollIntoView({ block: "start" });
+      const title = card.querySelector("h4");
+      if (document.activeElement !== title) title.focus({ preventScroll: true });
+    };
+    const watch = new ResizeObserver(place);
+    const stop = () => {
+      watch.disconnect();
+      clearTimeout(late);
+      moved.forEach(kind => root.removeEventListener(kind, stop, true));
+      anArriving = false;
+    };
+    const late = setTimeout(stop, 3000);
+    anArriving = true;
+    moved.forEach(kind => root.addEventListener(kind, stop, true));
+    watch.observe(card);
+    watch.observe(document.body);
+    place();
+  }
+
+  /** Whether the page is being brought to the card. */
+  let anArriving = false;
 
   /** Puts one away for this person, on every page they open. */
   async function anDismiss(id) {
@@ -89,6 +123,7 @@
 
   function anWire() {
     if (!$("announcementNotice")) return;
+    root.addEventListener("hashchange", anArrive);
     $("announcementHide").addEventListener("click", async () => {
       try { await anDismiss($("announcementNotice").dataset.id); } catch (e) { toast(`The announcement could not be dismissed: ${e.message || e}`); return; }
       // To the next one's button, or to the page when none is left: never to the document.

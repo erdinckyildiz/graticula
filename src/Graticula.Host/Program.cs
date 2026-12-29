@@ -632,6 +632,11 @@ public static class Program
                 services,
                 services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
 
+        // ADR-383: a group's content, packed into a file and unpacked from one. The portal's endpoints run a small one themselves.
+        builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<GroupPackages>(
+            services, services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
+        builder.Services.AddHostedService(services => services.GetRequiredService<GroupPackages>());
+
         // <b>Q-141's datum caution, aimed at the operator.</b> A singleton because
         // *said once* is a property of the server rather than of a request, and it is
         // read back by `/admin/health`.

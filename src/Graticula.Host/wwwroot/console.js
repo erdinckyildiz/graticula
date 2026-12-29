@@ -81,14 +81,14 @@ function leaveWith(message, to) {
 }
 
 /** Says, once, what the page before this one carried here with `leaveWith` — on that landing, and soon. */
-function sayCarried() {
+function sayCarried(say = toast) {
   let carried = null;
   try {
     carried = JSON.parse(sessionStorage.getItem("gis-carried") || "null");
     sessionStorage.removeItem("gis-carried");
   } catch { /* no storage, or not ours: nothing carried */ }
   if (carried?.message && location.pathname.startsWith(carried.path) && Date.now() - carried.at < 15000) {
-    toast(carried.message);
+    say(carried.message);
   }
 }
 
@@ -813,6 +813,7 @@ async function showGroup(name, tab) {
   $("groupHeadShare").setAttribute("href", `#/group/${encodeURIComponent(name)}/add`);
   $("groupHeadTile").textContent = String(one.title || one.name || name).trim().charAt(0).toUpperCase();
 
+  gpkTools(one);
   if ($("groupShare")) {
     $("groupShare").hidden = !one.mayManage;
     $("groupShare").setAttribute(
@@ -10331,7 +10332,9 @@ function itemTypeName(kind) {
     // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
     "Stream Service": "Stream service", "Geocoding Service": "Locator",
     // ADR-269, ADR-278: a scene layer package and a 3D Tiles archive, by their item pages' names (UX review 2026-12-10).
-    "Scene Service": "Scene layer", "3DTiles Service": "3D tiles layer" })[kind] || kind || "Feature layer";
+    "Scene Service": "Scene layer", "3DTiles Service": "3D tiles layer",
+    // ADR-383: a group's content in one file.
+    "Export Package": "Export package" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -29409,7 +29412,7 @@ function drawItemKinds() {
         a document.</span>
       <p class="bad-inline" id="dropSays" role="alert" hidden></p>
       <input type="file" id="deviceFile" hidden multiple
-             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.slpk,.3tz,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
+             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.slpk,.3tz,.epk,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
     </div>
 
     <p class="orbar"><span>or start from a type</span></p>
@@ -29567,7 +29570,7 @@ function takeFile(files) {
   // the layer's, because that is what it was before documents existed; Document's own picker takes those too.
   // ADR-269, ADR-278: a scene layer package or a 3D Tiles archive is a document too — it went to the layer import, which
   // refused it as a shapefile with a folder in it (UX review 2026-12-10).
-  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp|slpk|3tz)$/i.test(others[0].name || "")) {
+  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp|slpk|3tz|epk)$/i.test(others[0].name || "")) {
     handedFile = others[0];
     handedImages = null;
     itemStep = "document";
@@ -31014,7 +31017,7 @@ async function createImported(event) {
   const file = $("iFile").files[0];
   if (!file) return;
   // A scene layer package or a 3D Tiles archive is kept as a document, not read as a layer (UX review 2026-12-10).
-  if (/\.(slpk|3tz)$/i.test(file.name || "")) {
+  if (/\.(slpk|3tz|epk)$/i.test(file.name || "")) {
     handedFile = file;
     handedImages = null;
     itemStep = "document";
@@ -35352,6 +35355,9 @@ async function start() {
     // What the address was opening, which is where signing in lands.
     drawSigninFor();
 
+    // Why they are signed out, where they were not the one who asked for it: a notice declined (ADR-382).
+    sayCarried(message => { $("signinError").textContent = message; $("signinError").hidden = false; });
+
     const cookieOnly = $("signinCookie");
     if (me.authenticated && !token) {
       cookieOnly.innerHTML = `The browser is already signed in as <b>${h(me.name)}</b>, through `
@@ -36711,6 +36717,8 @@ function docRefusedBeforeSending(file) {
       ? `${file.name} is ${fileSize(file.size)}, and this server takes a scene layer package or a 3D Tiles archive up to ${docLimitSaid(packageLimit)}.`
       : null;
   }
+  // ADR-383: a group's export package too.
+  if (extension === ".epk" && file.size <= packageLimit) return null;
   if (file.size > docRules.maximumBytes) {
     return `${file.name} is ${fileSize(file.size)}, and this server takes documents up to ${docLimitSaid(docRules.maximumBytes)}.`;
   }

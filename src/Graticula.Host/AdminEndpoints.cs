@@ -1121,6 +1121,7 @@ internal static partial class AdminEndpoints
             JobKind.FeatureExport => "feature.export",
             JobKind.Analysis => "analysis.run",
             JobKind.Tool => "tool.run",
+            JobKind.GroupPackage => "group.package",
             _ => "unknown",
         },
         status = job.Status.ToString().ToLowerInvariant(),
@@ -6446,6 +6447,7 @@ internal static partial class AdminEndpoints
 
         await Results.Json(new
         {
+            id = found.Id.ToString("N"),
             name = found.Name,
             title = found.Title,
             summary = found.Summary,
@@ -10417,7 +10419,11 @@ internal static partial class AdminEndpoints
     private static async Task ListLayersAsync(
         HttpContext context, IAdminCatalog catalog, HostSettings settings, CancellationToken cancellation)
     {
-        if (!await Authorize.RequireAsync(context, Privilege.AdminViewAllContent)
+        // `mine=true` is the caller's own part of the list, which a publisher reads too: Create join view offers it to every
+        // publisher and was answered 403 for whoever is not an administrator.
+        bool mine = context.Request.Query["mine"] == "true";
+
+        if (!await Authorize.RequireAsync(context, mine ? Privilege.ContentPublishFeatures : Privilege.AdminViewAllContent)
             .ConfigureAwait(false))
         {
             return;
@@ -10428,6 +10434,7 @@ internal static partial class AdminEndpoints
 
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
         HashSet<(string?, string, string)> names = NamesByService(layers);
+        layers = mine ? [.. layers.Where(l => LayerAccess.MayManage(l.Owner, current.Principal, current.Authorization))] : layers;
 
         await Results.Json(new
         {
@@ -10460,8 +10467,14 @@ internal static partial class AdminEndpoints
         HostSettings settings,
         CancellationToken cancellation)
     {
-        if (!await Authorize.RequireAsync(context, Privilege.AdminViewAllContent)
-            .ConfigureAwait(false))
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+        IReadOnlyList<AdminLayer> layers =
+            await catalog.ListLayersAsync(cancellation).ConfigureAwait(false);
+
+        // A layer's own owner reads its row as an administrator does; somebody else's is not said to exist.
+        if (!layers.Any(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)
+                && LayerAccess.MayManage(l.Owner, current.Principal, current.Authorization))
+            && !await Authorize.RequireAsync(context, Privilege.AdminViewAllContent).ConfigureAwait(false))
         {
             return;
         }
@@ -10472,9 +10485,6 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        IReadOnlyList<AdminLayer> layers =
-            await catalog.ListLayersAsync(cancellation).ConfigureAwait(false);
-
         if (layers.Where(l => l.Id == found.Id).Select(l => (AdminLayer?)l).FirstOrDefault() is not { } layer)
         {
             // Resolved a moment ago and gone now: unpublished in between.
@@ -10482,7 +10492,13 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        await Results.Json(LayerRow(layer, context.Features.Get<RequestPrincipal>()!, settings, NamesByService(layers)))
+        if (!LayerAccess.MayManage(layer.Owner, current.Principal, current.Authorization)
+            && !await Authorize.RequireAsync(context, Privilege.AdminViewAllContent).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await Results.Json(LayerRow(layer, current, settings, NamesByService(layers)))
             .ExecuteAsync(context).ConfigureAwait(false);
     }
 

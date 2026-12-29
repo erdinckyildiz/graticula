@@ -1510,12 +1510,25 @@ internal static class HostedDataEndpoints
         bool shapefile = kind.ArcGisType == "Shapefile";
         bool geodatabase = kind.ArcGisType == "File Geodatabase";
 
+        using System.IO.MemoryStream bytes = new(content, writable: false);
+
+        if (Graticula.Platform.Catalog.Documents.IsExportPackage(kind))
+        {
+            try
+            {
+                using System.IO.Compression.ZipArchive package = new(bytes, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
+                return package.GetEntry(GroupPackage.ManifestName) is null ? GroupPackage.NotOurs : null;
+            }
+            catch (System.IO.InvalidDataException)
+            {
+                return GroupPackage.NotOurs;
+            }
+        }
+
         if (!shapefile && !geodatabase)
         {
             return null;
         }
-
-        using System.IO.MemoryStream bytes = new(content, writable: false);
 
         if (RecogniseArchive(bytes) == ForeignArchive.Geodatabase)
         {

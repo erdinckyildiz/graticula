@@ -513,7 +513,7 @@
       stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10v4h3l6 4V6l-6 4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>
     <p id="announcementText"></p>
     <a id="announcementMore" href="/system/settings#announcementsCard" hidden></a>
-    <button type="button" class="tiny ghost" id="announcementHide">Dismiss</button>
+    <button type="button" class="tiny ghost" id="announcementHide" aria-labelledby="announcementHide announcementTitle">Dismiss</button>
   </div>
 
   <!-- ------------------------------------------------------------ services -->
@@ -1382,7 +1382,7 @@
         <label class="check"><input type="checkbox" id="ntBannerOn"> Show a banner at the top of every page</label>
         <div id="ntBannerMore" hidden>
           <label class="q" for="ntBannerText">Banner text</label>
-          <input type="text" id="ntBannerText" maxlength="300" autocomplete="off" aria-describedby="ntBannerTextBad">
+          <input type="text" id="ntBannerText" autocomplete="off" aria-describedby="ntBannerTextBad">
           <p class="hint bad-inline" id="ntBannerTextBad" hidden></p>
           <div class="ntcolours">
             <label class="otcolour" for="ntBannerBg"><input type="color" id="ntBannerBg" aria-describedby="ntContrast"> <span>Background</span></label>
@@ -1395,36 +1395,37 @@
       <fieldset class="ntpart">
         <legend>People who are not signed in</legend>
         <label class="check"><input type="checkbox" id="ntAnonOn" aria-describedby="ntAnonHint"> Show a notice before the first page</label>
-        <p class="hint" id="ntAnonHint">Asked once in each browser tab. Whoever declines stays outside.</p>
+        <p class="hint" id="ntAnonHint">Asked once in each browser tab. People who decline cannot open the page.</p>
         <div id="ntAnonMore" hidden>
           <label class="q" for="ntAnonTitle">Title of the notice</label>
-          <input type="text" id="ntAnonTitle" maxlength="100" autocomplete="off" aria-describedby="ntAnonTitleBad">
+          <input type="text" id="ntAnonTitle" autocomplete="off" aria-describedby="ntAnonTitleBad">
           <p class="hint bad-inline" id="ntAnonTitleBad" hidden></p>
           <label class="q" for="ntAnonText">What the notice says</label>
-          <textarea id="ntAnonText" rows="6" maxlength="10000" aria-describedby="ntAnonTextBad ntTextHint"></textarea>
+          <textarea id="ntAnonText" rows="6" aria-describedby="ntAnonTextBad ntTextHint"></textarea>
           <p class="hint bad-inline" id="ntAnonTextBad" hidden></p>
-          <label class="q" for="ntAnonButtons">Answered with</label>
+          <label class="q" for="ntAnonButtons">Buttons</label>
           <select id="ntAnonButtons"><option value="acceptAndDecline">Accept or Decline</option><option value="okOnly">OK</option></select>
         </div>
       </fieldset>
       <fieldset class="ntpart">
         <legend>Members</legend>
         <label class="check"><input type="checkbox" id="ntMemberOn" aria-describedby="ntMemberHint"> Show a notice after signing in</label>
-        <p class="hint" id="ntMemberHint">Asked once each time a member signs in. Declining signs them out.</p>
+        <p class="hint" id="ntMemberHint">Asked once after signing in, until the member signs out. Declining signs them out.</p>
         <div id="ntMemberMore" hidden>
           <label class="q" for="ntMemberTitle">Title of the notice</label>
-          <input type="text" id="ntMemberTitle" maxlength="100" autocomplete="off" aria-describedby="ntMemberTitleBad">
+          <input type="text" id="ntMemberTitle" autocomplete="off" aria-describedby="ntMemberTitleBad">
           <p class="hint bad-inline" id="ntMemberTitleBad" hidden></p>
           <label class="q" for="ntMemberText">What the notice says</label>
-          <textarea id="ntMemberText" rows="6" maxlength="10000" aria-describedby="ntMemberTextBad ntTextHint"></textarea>
+          <textarea id="ntMemberText" rows="6" aria-describedby="ntMemberTextBad ntTextHint"></textarea>
           <p class="hint bad-inline" id="ntMemberTextBad" hidden></p>
-          <label class="q" for="ntMemberButtons">Answered with</label>
+          <label class="q" for="ntMemberButtons">Buttons</label>
           <select id="ntMemberButtons"><option value="acceptAndDecline">Accept or Decline</option><option value="okOnly">OK</option></select>
         </div>
       </fieldset>
 
       <div class="row">
         <button type="button" class="primary" id="ntSave" disabled>Save</button>
+        <span class="hint" id="ntDirty" hidden>Unsaved changes</span>
       </div>
       <p class="hint" id="ntSays" role="status" aria-live="polite" tabindex="-1"></p>
     </div>
@@ -1892,10 +1893,10 @@
 
     <!-- ADR-382: as ArcGIS Enterprise 12.2 brings Esri's announcements. Drawn by announcements.js. -->
     <div class="panel pad settingcard" id="announcementsCard" hidden>
-      <h4>Announcements</h4>
+      <h4 tabindex="-1">Announcements</h4>
       <p class="hint">Security updates and other news about this software. Once a day this server reads one public file from the
         project's site; it sends nothing about itself or its data.</p>
-      <label class="check"><input type="checkbox" id="announcementsOn" aria-describedby="announcementsOff"> Read announcements</label>
+      <label class="check"><input type="checkbox" id="announcementsOn"> Read announcements</label>
       <p class="hint" id="announcementsOff" hidden>This deployment is set to contact nobody, so they stay off until that is changed.</p>
       <p class="hint" id="announcementsRead"></p>
       <p id="announcementsNone" hidden>There are none now.</p>
@@ -2715,6 +2716,9 @@
         -->
         <!-- A bordered button, as Add member is on the next tab: the two parallel verbs look alike (sweep 2026-10-19). -->
         <a class="btn" id="groupShare" hidden>Add item</a>
+        <!-- ADR-383: the group's owner and an administrator; group-packages.js draws the dialog. -->
+        <button type="button" id="groupExport" hidden>Export content</button>
+        <button type="button" id="groupImport" hidden>Import content</button>
         <input type="search" id="groupItemFilter" placeholder="Search shared services&hellip;"
                autocomplete="off" hidden>
         <span class="val" id="groupItemCount"></span>
@@ -4048,6 +4052,16 @@
   <footer class="dialogfoot" role="none" id="updateDataFoot"></footer>
 </dialog>
 
+<!-- ADR-383: a group's content put into one file, and such a file's items put into a group. -->
+<dialog id="gpkDialog" aria-labelledby="gpkTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="gpkTitle" tabindex="-1">Export content</h3>
+    <button class="tiny ghost" id="gpkClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="gpkBody"></div>
+  <footer class="dialogfoot" role="none" id="gpkFoot"></footer>
+</dialog>
+
 <dialog id="createView" aria-labelledby="createViewTitle">
   <header class="dialoghead" role="none">
     <h3 id="createViewTitle" tabindex="-1">Create view</h3>
@@ -4631,6 +4645,7 @@
 <script src="experience-studio.js" defer></script>
 <script src="network-studio.js" defer></script>
 <script src="join-studio.js" defer></script>
+<script src="group-packages.js" defer></script>
 <script src="locator-studio.js" defer></script>
 <script src="tiles-studio.js" defer></script>
 <script src="locator-order.js" defer></script>

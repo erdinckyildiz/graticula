@@ -464,6 +464,9 @@ internal static class ErrorResponse
 
     internal static Refusal Explain(Exception exception) => exception switch
     {
+        // D-104: the caller's own choice of name, whichever of the ten publishing doors it came through.
+        Graticula.Platform.Admin.ServiceOfAnotherException other => new(StatusCodes.Status403Forbidden, other.Message, other.Message),
+
         // <b>The server's own bound, and it must not read as the database's.</b> ADR-007 §4.8's
         // connection budget refuses when this worker already has its full complement of requests in
         // flight — the database is fine, and telling the caller it is *unreachable* would send an

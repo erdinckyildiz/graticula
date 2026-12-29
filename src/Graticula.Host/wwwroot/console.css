@@ -5224,7 +5224,7 @@ h4.spaced { margin-top: 24px; }
 
 /* The folder column scrolls inside itself when it is longer than the window, so New folder stays reachable. */
 #contentSide > #contentFolders {
-  max-height: calc(100vh - 112px); overflow-y: auto;
+  max-height: calc(100vh - 112px - var(--org-banner, 0px)); overflow-y: auto;
 }
 /* <b>A list, one folder a line, beside the results</b> (round 2): the shared `.folderbar` is a wrapping row, so with
    one folder All sat on the label's line, the folders shared a row and New folder floated under them. Chips are for
@@ -5431,7 +5431,7 @@ dialog::backdrop { background: rgba(16, 24, 38, .42); }
 #view-content.on > * { grid-column: 2; min-width: 0; }
 #view-content.on > #contentSide {
   grid-column: 1; grid-row: 1 / span 20;
-  position: sticky; top: 96px; max-height: calc(100vh - 112px); overflow-y: auto;
+  position: sticky; top: 96px; max-height: calc(100vh - 112px - var(--org-banner, 0px)); overflow-y: auto;
   display: flex; flex-direction: column; gap: var(--gap-4);
   padding: var(--gap-3) 0; border: 1px solid var(--rule); border-radius: var(--round-lg);
   background: var(--surface);
@@ -6381,6 +6381,12 @@ ul.sfasked li { padding: 3px 0; break-inside: avoid; overflow-wrap: anywhere; }
 .ntpart textarea { resize: vertical; font: inherit; }
 .ntcolours { display: flex; flex-wrap: wrap; gap: 0 var(--gap-5); margin-top: var(--gap-2); }
 .ntpreview { margin: var(--gap-2) 0 0; padding: 8px 16px; text-align: center; font-weight: 500; border: 1px solid var(--rule-strong); overflow-wrap: anywhere; }
+#announcementText .anTitle, #announcementText .anWhat { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#orgNoticesCard > .row { margin-top: var(--gap-4); align-items: center; }
+#orgNoticesCard #ntSave[aria-busy] { opacity: .6; cursor: progress; }
+#announcementsCard { scroll-margin-top: calc(var(--header-h, 56px) + 16px); }
+#announcementsCard > h4:focus { outline: 0; }
+#announcementsList button { scroll-margin-block-end: 80px; }
 #announcementsCard .check { display: flex; align-items: center; gap: var(--gap-2); min-height: 32px; margin-top: var(--gap-2); }
 #announcementsList { list-style: none; margin: var(--gap-3) 0 0; padding: 0; }
 #announcementsList > li { padding: var(--gap-3) 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
@@ -6983,7 +6989,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   #groupTabs[data-navmenu].menuopen, #serviceTabs[data-navmenu].menuopen, #mapTabs[data-navmenu].menuopen,
   #docTabs[data-navmenu].menuopen, nav.orgstrip[data-navmenu].menuopen, nav.subpages[data-navmenu].menuopen {
     display: flex; flex-direction: column; position: fixed; z-index: 950; width: 240px; max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 80px); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
+    max-height: calc(100vh - 80px - var(--org-banner, 0px)); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
     background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--lift-2);
     grid-row: auto; grid-column: auto;
   }
@@ -8537,8 +8543,8 @@ th.tick .tickword { display: none; }
 .fdrail [role=tab][aria-selected=true] { color: var(--accent-ink, var(--accent)); background: var(--surface); font-weight: 600;
   box-shadow: inset 3px 0 0 var(--accent); }
 [dir="rtl"] .fdrail [role=tab][aria-selected=true] { box-shadow: inset -3px 0 0 var(--accent); }
-.fdpanel { padding: 12px 14px; max-height: calc(100vh - 82px); overflow: auto; min-width: 0; }
-.fdtoolpanel { max-height: calc(100vh - 118px); }
+.fdpanel { padding: 12px 14px; max-height: calc(100vh - 82px - var(--org-banner, 0px)); overflow: auto; min-width: 0; }
+.fdtoolpanel { max-height: calc(100vh - 118px - var(--org-banner, 0px)); }
 .fdtoolwrap { min-width: 0; }
 .fdtoolhead { display: flex; justify-content: flex-end; padding: 4px 4px 0; }
 .fdtoolhead + .fdpanel { padding-top: 0; }
@@ -8813,7 +8819,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #formLatest tbody tr.on { box-shadow: inset 3px 0 0 var(--accent); }
 :dir(rtl) #formLatest tbody tr.on { box-shadow: inset -3px 0 0 var(--accent); }
 .formpager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 0; }
-.formrecord { scroll-margin-top: 64px; position: sticky; top: 70px; max-height: calc(100vh - 82px); overflow: auto; padding: 4px 16px 16px;
+.formrecord { scroll-margin-top: 64px; position: sticky; top: 70px; max-height: calc(100vh - 82px - var(--org-banner, 0px)); overflow: auto; padding: 4px 16px 16px;
   border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
 .formrecordbar { display: flex; align-items: center; gap: 2px; margin: 0 -10px 4px; }
 .formrecordbar .hint { margin: 0 6px; }
@@ -9214,7 +9220,7 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstopen:hover { background: var(--surface-2); }
 .asstopen[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-ink); }
 .asstpanel {
-  position: fixed; top: var(--header-h, 56px); inset-inline-end: 0; bottom: 0; z-index: 880; box-sizing: border-box;
+  position: fixed; top: calc(var(--header-h, 56px) + var(--org-banner-seen, 0px)); inset-inline-end: 0; bottom: 0; z-index: 880; box-sizing: border-box;
   width: min(420px, 100vw); display: flex; flex-direction: column; gap: var(--gap-2); padding: var(--gap-4);
   background: var(--surface); border-inline-start: 1px solid var(--rule); box-shadow: -18px 0 44px -30px rgba(16, 24, 38, .45);
 }
@@ -9574,7 +9580,7 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 .formanalyzenav #formAnalyzeNavShown:empty { display: none; }
 @media (min-width: 901px) {
   .formanalyze.withnav { grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); }
-  .formanalyzenav { max-height: calc(100vh - 88px); overflow-y: auto; }
+  .formanalyzenav { max-height: calc(100vh - 88px - var(--org-banner, 0px)); overflow-y: auto; }
 }
 /* A card's head in the accent's tint, as Survey123's are in its theme's (ADR-362 §5.21). */
 .formanalyze .formcardhead { background: var(--accent-soft); border-block-end-color: var(--accent-line); }
@@ -9784,7 +9790,7 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
   #fdBandTabs[data-navmenu]:not(.menuopen) { display: none; }
   #fdBandTabs[data-navmenu].menuopen {
     display: flex; flex-direction: column; position: fixed; z-index: 950; width: 240px; max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 80px); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
+    max-height: calc(100vh - 80px - var(--org-banner, 0px)); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
     background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--lift-2);
   }
   /* 9: the band keeps its corners on a phone, as the cards under it do, rather than square corners inside a margin. */
@@ -9869,3 +9875,38 @@ html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
 .oistgrid .field[hidden], #oistNew[hidden] { display: none; }
 #oistForm details { margin: 8px 0; } #oistSays:empty { display: none; } #oistSave { margin-top: 8px; }
 #oistFound ul, #oistResult ul { max-height: 140px; overflow: auto; margin: 4px 0; overflow-wrap: anywhere; } #oistBar { width: 100%; }
+
+/* ADR-383: a group's content in one file. */
+#gpkDialog { width: min(600px, calc(100vw - 32px)); }
+#gpkDialog [hidden] { display: none; }
+#gpkDialog p { margin: 0 0 var(--gap-3); overflow-wrap: anywhere; }
+#gpkDialog h4 { margin: var(--gap-5) 0 var(--gap-2); }
+#gpkDialog .stacked { display: flex; flex-direction: column; gap: 4px; margin: var(--gap-3) 0; min-width: 0; }
+#gpkDialog .stacked :is(input, select) { width: 100%; font: inherit; }
+#gpkDialog .stacked .hint { margin: 0; }
+#gpkDialog label.check { display: flex; gap: var(--gap-2); align-items: baseline; }
+#gpkDialog label.check > input { flex: none; }
+#gpkDialog .gpkrows { display: grid; gap: var(--gap-2); }
+#gpkDialog :is(#gpkDoing, #gpkEnd):focus { outline: none; }
+#gpkDialog .check > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+#gpkDialog .check .hint { margin: 0; }
+#gpkDialog fieldset { margin-top: var(--gap-3); min-width: 0; }
+@media (max-width: 760px) { #gpkDialog label.check { min-height: 44px; } #gpkDialog .gpkleft summary { min-height: 44px; } }
+#gpkDialog .gpkall { padding-bottom: var(--gap-2); border-bottom: 1px solid var(--rule); margin-bottom: var(--gap-2); }
+#gpkDialog .gpkrows { max-height: 240px; overflow-y: auto; scrollbar-gutter: stable; }
+#gpkDialog .gpkhere { font-weight: 600; }
+#gpkDialog .gpkleft { margin: var(--gap-3) 0; }
+#gpkDialog .gpkleft summary { min-height: 24px; }
+#gpkDialog .gpklines { margin: var(--gap-2) 0 0; padding-inline-start: 20px; }
+#gpkDialog .gpklines li { margin-bottom: var(--gap-2); overflow-wrap: anywhere; }
+#gpkDialog .gpklines li > span { display: block; color: var(--muted); }
+#gpkDialog .gpkabout { display: grid; gap: 4px; margin: 0 0 var(--gap-3); }
+#gpkDialog .gpkabout > div { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr); gap: var(--gap-3); }
+#gpkDialog .gpkabout dt { color: var(--muted); }
+#gpkDialog .gpkabout dd { margin: 0; overflow-wrap: anywhere; }
+#gpkDialog #gpkMeter { width: 100%; height: .75rem; margin-bottom: var(--gap-3); }
+#gpkDialog .gpkend { font-weight: 600; font-size: inherit; }
+#gpkDialog .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+#gpkDialog .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
+#gpkDialog .dialogfoot .fill:empty { display: none; }
+#gpkDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
