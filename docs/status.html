@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>753de527</code> · 2026-12-29 22:03</p>
+<p class="stamp">Generated from commit <code>fb6b16ef</code> · 2026-12-29 22:47</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">363</div><div class="kpi-l">ADRs</div><div class="kpi-n">108 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">903/989</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">74 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">904/989</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">73 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">116 items</span></div><p><b>74 ADR conditions</b> outstanding across 54 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">115 items</span></div><p><b>73 ADR conditions</b> outstanding across 54 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -143,7 +143,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-352 · A server tells graticula.com that </div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-360 · Studio takes Portal&#x27;s shape, in it</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-365 · CI tests a change once, and by wha</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
-<div class="bar"><div class="bar-l">ADR-386 · Studio runs and builds sites</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-387 · A workflow moves jobs through step</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
@@ -185,6 +184,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-383 · A group&#x27;s content goes in one file</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-384 · Studio runs and builds stories, br</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-385 · A notebook runs on the server, as </div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-386 · Studio runs and builds sites</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>Review gates (§66)</h2>
@@ -560,7 +560,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">383</td><td>A group&#x27;s content goes in one file, and comes out of it in another group</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the addresses and the round trip (measured) · MEDIUM on §5.7</td><td class="num">1/2</td></tr>
 <tr><td class="id">384</td><td>Studio runs and builds stories, briefings, collections and Instant Apps</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on reading the items (measured on public ones) · MEDIUM on what Studio writes, which…</td><td class="num">1/2</td></tr>
 <tr><td class="id">385</td><td>A notebook runs on the server, as the member who runs it</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on running cells (measured on a local server) · MEDIUM on the ArcGIS side of it,…</td><td class="num">1/2</td></tr>
-<tr><td class="id">386</td><td>Studio runs and builds sites</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on reading the items (measured on public ones) · MEDIUM on what Studio writes, which…</td><td class="num">0/2</td></tr>
+<tr><td class="id">386</td><td>Studio runs and builds sites</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on reading the items (measured on public ones) · MEDIUM on what Studio writes, which…</td><td class="num">1/2</td></tr>
 <tr><td class="id">387</td><td>A workflow moves jobs through steps</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the engine and the rights it runs with (tested, and walked) · MEDIUM on whether…</td><td class="num">0/2</td></tr>
 <tr><td class="id">390</td><td>A publish request declares its fields&#x27; types</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">391</td><td>The RustGIS extension signs in with the browser</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
@@ -798,6 +798,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>fb6b16ef</code><time>2026-12-29</time><span>A workflow moves jobs through steps, some done by people and some by the server (ADR-387)</span></li>
 <li><code>753de527</code><time>2026-12-29</time><span>Studio runs and builds sites, as ArcGIS Enterprise Sites and ArcGIS Hub write them (ADR-386)</span></li>
 <li><code>9732bc2b</code><time>2026-12-29</time><span>Notebooks: what is said stays in sight, and a label is not translated twice (ADR-385 condition 1)</span></li>
 <li><code>f12475a0</code><time>2026-12-29</time><span>Notebooks: the interface review&#x27;s findings (ADR-385 condition 1)</span></li>
@@ -811,7 +812,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>a5148663</code><time>2026-12-29</time><span>A stream reads feeds and applies its owner&#x27;s rules: motion, places, computed fields, alerts and a history (ADR-381)</span></li>
 <li><code>02514a48</code><time>2026-12-29</time><span>The locator form keeps a layer it cannot see, and its warnings are whole sentences in every language (ADR-380 condition 3)</span></li>
 <li><code>5742f3ce</code><time>2026-12-29</time><span>Merge ADR-392: a point&#x27;s name stands clear of its marker</span></li>
-<li><code>44e6cf59</code><time>2026-12-29</time><span>A locator finds numbers along streets, and where two streets meet (ADR-380)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

@@ -207,9 +207,13 @@
     if (gone.length) await write(async () => { for (const f of gone) { try { await post(path("removeResources"), { resource: f }); touched.delete(f); } catch { /* it is deleted at a later publication */ } } });
     // What was deleted cannot be undone back into the site.
     past = []; ahead = []; buttons();
+    // The pages take the names this site gives them now, and not while Undo could still take a name back.
+    const was = new Map(((st.published && st.published.values.pages) || []).map(p => [p.id, p.title])), keptNames = [];
+    for (const p of isSite() ? v.pages || [] : []) if (p.id && p.title && was.get(p.id) !== p.title && !(await retitle(p.id, p.title))) keptNames.push(p.title);
+    const keptSays = keptNames.length ? t("Published. These pages keep the names of their items, because only their owners change them: {0}", keptNames.join(", ")) : null;
     st.published = doc;
     theirs(document.getElementById("sbTitle"), st.item.title || "");
-    say("Published.");
+    say(keptSays || "Published.", !!keptSays);
     return true;
   }
   /** Whether another site answers at an address. */
@@ -810,14 +814,19 @@
       if (S.readable(data) && !(data.values.sites || []).some(s => (s.id || s) === P.itemId)) { data.values.sites = [...(data.values.sites || []), { id: P.itemId, title: st.item.title }]; await post(`/sharing/rest/content/users/${encodeURIComponent(i.owner)}/items/${encodeURIComponent(i.id)}/update`, { text: JSON.stringify(data) }); }
     } catch { /* somebody else's page is shown here all the same */ }
   }
-  /** A page's own name, on its item and in its document: what a list and the browser's title say. */
+  /** A page's own name, on its item, in its document and in its draft: what a list and the browser's title say. False when it could not be given. */
   async function retitle(id, name) {
     try {
       const item = await Dash.api(`/sharing/rest/content/items/${encodeURIComponent(id)}`, { f: "json" }), data = await Dash.api(`/sharing/rest/content/items/${encodeURIComponent(id)}/data`, { f: "json" }).catch(() => null), form = { title: name };
+      if (item.title === name) return true;
       if (S.readable(data) && data.values.title !== undefined) { data.values.title = name; form.text = JSON.stringify(data); }
       await post(`/sharing/rest/content/users/${encodeURIComponent(item.owner)}/items/${encodeURIComponent(id)}/update`, form);
-      P.heard(t("The page is renamed."));
-    } catch { P.heard(t("The page is renamed on this site. Its item keeps its name, because only its owner changes it.")); }
+      // Its draft is what its builder opens, and publishing that gave the page its old name back (ux review 2, 2026-12-29).
+      const files = await Dash.api(`/sharing/rest/content/items/${encodeURIComponent(id)}/resources`, { f: "json" }).catch(() => null), draft = (S.hasDraft(item.typeKeywords) || !S.readable(data)) && files ? S.draftOf((files.resources || []).map(r => r.resource)) : null;
+      const words = draft ? await Dash.api(`/sharing/rest/content/items/${encodeURIComponent(id)}/resources/${draft}`).catch(() => null) : null;
+      if (S.readable(words)) { words.values.title = name; await post(`/sharing/rest/content/users/${encodeURIComponent(item.owner)}/items/${encodeURIComponent(id)}/updateResources`, { fileName: draft, text: JSON.stringify(words) }); }
+      return true;
+    } catch { return false; }
   }
   function renameDialog(p) {
     const name = field("text", "Title", p.title), at = field("text", "Web address", p.slug, { attrs: { dir: "ltr" }, hint: "What stands after /pages/. Links to the old address stop working." });
@@ -826,9 +835,9 @@
       if (S.nameWhy(at.value())) return at.refuse("Use small letters, digits and hyphens, and begin and end with a letter or a digit.");
       if (pagesNow().some(x => x.id !== p.id && x.slug === at.value())) return at.refuse("Another page has this address.");
       const said = name.value(), to = at.value();
-      setTimeout(async () => {
+      setTimeout(() => {
         change(() => { const x = pagesNow().find(y => y.id === p.id); x.title = said; x.slug = to; for (const l of part("header").menuLinks || []) if (l.url === `/pages/${p.slug}`) { l.url = `/pages/${to}`; if (l.name === p.title) l.name = said; } });
-        if (said !== p.title) await retitle(p.id, said);
+        P.heard(t("The page is renamed. Its own title changes when you publish the site."));
       });
       return true;
     }]]);

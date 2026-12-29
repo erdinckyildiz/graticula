@@ -331,11 +331,11 @@
 "utility-studio.js:1414"
 ],
 "(max-width: 1000px)": [
-"site-builder.js:553",
+"site-builder.js:557",
 "story-builder.js:970"
 ],
 "(max-width: 1000px) and (max-height: 480px)": [
-"site-builder.js:553",
+"site-builder.js:557",
 "story-builder.js:970"
 ],
 "(max-width: 1100px)": [
@@ -722,7 +722,7 @@
 "1 item.": [
 "instant-builder.js:407",
 "instant-widgets.js:614",
-"site-builder.js:541"
+"site-builder.js:545"
 ],
 "1 job": [
 "workflow.js",
@@ -1296,7 +1296,7 @@
 ],
 "A colour of its own": [
 "experience-builder.js:1708",
-"site-builder.js:722"
+"site-builder.js:726"
 ],
 "A column can also record who created or last changed each feature, and when. This server writes those columns and a client never does. Once one records who created each feature, an account with": [
 "console.js:12452"
@@ -1326,7 +1326,7 @@
 "scene.js:521"
 ],
 "A condition such as TYPE = 'Park'. Empty, all of them.": [
-"site-builder.js:700"
+"site-builder.js:704"
 ],
 "A condition with no field or no value is left out until it has both.": [
 "experience-builder.js:5819",
@@ -1491,7 +1491,7 @@
 "webmap-popup-designer.js:378"
 ],
 "A filled button": [
-"site-builder.js:358"
+"site-builder.js:362"
 ],
 "A filter and a fixed height, because a classification can have 256 classes.": [
 "console.js:11901"
@@ -1750,7 +1750,7 @@
 "forms/fill.js:6851"
 ],
 "A link in the words": [
-"site-builder.js:358"
+"site-builder.js:362"
 ],
 "A link opens an address from a menu. It has no page of its own to place widgets on: set its address in its settings.": [
 "experience.js:15970"
@@ -2081,7 +2081,7 @@
 "story-builder.js:1202"
 ],
 "A picture (JPG, PNG, GIF, WebP or SVG), up to 50 MB.": [
-"site-builder.js:496"
+"site-builder.js:500"
 ],
 "A picture and a word that lead to a search.": [
 "site-builder.js:44"
@@ -2670,7 +2670,7 @@
 "story-builder.js:706"
 ],
 "A web page, starting with https://.": [
-"site-builder.js:519"
+"site-builder.js:523"
 ],
 "A web site of pages, maps and the items of its groups. Studio draws and builds it from its own JSON, and ArcGIS Enterprise Sites and ArcGIS Hub keep the same kind of item.": [
 "console.js:36657"
@@ -2848,7 +2848,7 @@
 "experience-builder.js:1693"
 ],
 "Above it": [
-"site-builder.js:677"
+"site-builder.js:681"
 ],
 "Above the divider": [
 "experience.js:7163",
@@ -3055,12 +3055,12 @@
 "story-builder.js:623"
 ],
 "Add a card": [
-"site-builder.js:227",
-"site-builder.js:474"
+"site-builder.js:231",
+"site-builder.js:478"
 ],
 "Add a card to section {0}": [
 "site-builder.js",
-"site-builder.js:227"
+"site-builder.js:231"
 ],
 "Add a cell": [
 "story-builder.js:1033"
@@ -3155,11 +3155,11 @@
 ],
 "Add a link": [
 "experience-builder.js:766",
-"site-builder.js:701",
-"site-builder.js:741"
+"site-builder.js:705",
+"site-builder.js:745"
 ],
 "Add a link to the menu": [
-"site-builder.js:746"
+"site-builder.js:750"
 ],
 "Add a map": [
 "instant-builder.js:429"
@@ -3191,7 +3191,7 @@
 "experience-builder.js:764"
 ],
 "Add a page there is": [
-"site-builder.js:790"
+"site-builder.js:794"
 ],
 "Add a pair": [
 "analysis-forms.js:220"
@@ -3254,8 +3254,8 @@
 "experience-builder.js:4899"
 ],
 "Add a section": [
-"site-builder.js:246",
-"site-builder.js:464"
+"site-builder.js:250",
+"site-builder.js:468"
 ],
 "Add a section first: a navigator changes the view a section shows.": [
 "experience-builder.js:3323"
@@ -3338,8 +3338,8 @@
 "collab-studio.js:699"
 ],
 "Add after": [
-"site-builder.js:710",
-"site-builder.js:903",
+"site-builder.js:714",
+"site-builder.js:912",
 "story-builder.js:1278"
 ],
 "Add after this slide": [
@@ -3397,7 +3397,7 @@
 ],
 "Add an item": [
 "instant-builder.js:429",
-"site-builder.js:672"
+"site-builder.js:676"
 ],
 "Add as one map image": [
 "webmap.js:2550"
@@ -3433,7 +3433,7 @@
 "webmap-trace.js:224"
 ],
 "Add beside": [
-"site-builder.js:710"
+"site-builder.js:714"
 ],
 "Add bookmark": [
 "webmap.html:852"
@@ -3614,7 +3614,7 @@
 "experience.js:10579"
 ],
 "Add the page": [
-"site-builder.js:795"
+"site-builder.js:799"
 ],
 "Add the point": [
 "story-builder.js:847"
@@ -3976,14 +3976,14 @@
 "stream-rules.js:306"
 ],
 "Align to end": [
-"site-builder.js:648",
 "site-builder.js:652",
-"site-builder.js:678"
+"site-builder.js:656",
+"site-builder.js:682"
 ],
 "Align to start": [
-"site-builder.js:648",
 "site-builder.js:652",
-"site-builder.js:678"
+"site-builder.js:656",
+"site-builder.js:682"
 ],
 "Align to the centre": [
 "experience-builder.js:2832"
@@ -3996,8 +3996,8 @@
 ],
 "Alignment": [
 "experience-builder.js:2832",
-"site-builder.js:648",
-"site-builder.js:678"
+"site-builder.js:652",
+"site-builder.js:682"
 ],
 "All": [
 "arcade.js:1642",
@@ -4279,8 +4279,8 @@
 ],
 "Alternative text": [
 "experience-builder.js:2836",
-"site-builder.js:651",
-"site-builder.js:740"
+"site-builder.js:655",
+"site-builder.js:744"
 ],
 "Alternative text — what the image shows": [
 "webmap-popup-designer.js:277"
@@ -4353,7 +4353,7 @@
 "console.js:2773"
 ],
 "An address": [
-"site-builder.js:349"
+"site-builder.js:353"
 ],
 "An address can be typed too.": [
 "experience.js:7846"
@@ -4606,7 +4606,7 @@
 "console.js:45439"
 ],
 "An outlined button": [
-"site-builder.js:358"
+"site-builder.js:362"
 ],
 "An override can draw icons with icon-image only from this sheet, and the server checks each against the other, so the two sit together at the foot of the rail and fold the same way. Stamped with the service's name by drawSymStrip, like the override above. -->": [
 "console.js:11901"
@@ -4718,7 +4718,7 @@
 "story-builder.js:1120"
 ],
 "Another page has this address.": [
-"site-builder.js:827"
+"site-builder.js:836"
 ],
 "Another page, shown inside this one.": [
 "site-builder.js:46"
@@ -4733,7 +4733,7 @@
 "lrs-studio.js:104"
 ],
 "Another picture": [
-"site-builder.js:623",
+"site-builder.js:627",
 "story-builder.js:1026",
 "story-builder.js:1119"
 ],
@@ -4745,7 +4745,7 @@
 "site-builder.js:194"
 ],
 "Another site has this address.": [
-"site-builder.js:772",
+"site-builder.js:776",
 "site-studio.js:89"
 ],
 "Another template creates jobs of it: choose another one there. Jobs that were created from it go on as they were.": [
@@ -4999,7 +4999,7 @@
 "console.js:3626"
 ],
 "Apps and maps": [
-"site-builder.js:637",
+"site-builder.js:641",
 "site-core.js:154",
 "site.js:546"
 ],
@@ -5710,7 +5710,7 @@
 "experience.js:14147"
 ],
 "Avenir Next": [
-"site-builder.js:771",
+"site-builder.js:775",
 "site-core.js:383"
 ],
 "Average": [
@@ -5869,7 +5869,7 @@
 ],
 "Backspace": [
 "oriented-viewer.js:685",
-"site-builder.js:391",
+"site-builder.js:395",
 "story-builder.js:438"
 ],
 "Backups": [
@@ -5970,7 +5970,7 @@
 "Bars": [
 "dashboard-designer.js:1411",
 "experience-builder.js:3307",
-"site-builder.js:685"
+"site-builder.js:689"
 ],
 "Bars or lines over categories or dates": [
 "dashboard-designer.js:221"
@@ -6048,7 +6048,7 @@
 "experience-builder.js:1724"
 ],
 "Before the number": [
-"site-builder.js:677"
+"site-builder.js:681"
 ],
 "Before the results": [
 "instant-core.js:452"
@@ -6196,7 +6196,7 @@
 ],
 "Bold": [
 "instant-builder.js:211",
-"site-builder.js:646",
+"site-builder.js:650",
 "story-builder.js:1066"
 ],
 "Bookmark": [
@@ -6379,7 +6379,7 @@
 "console.js:20061"
 ],
 "Builder": [
-"site-builder.js:892",
+"site-builder.js:901",
 "story-builder.js:1264"
 ],
 "Building": [
@@ -6425,7 +6425,7 @@
 "console.js:42370"
 ],
 "Bulleted list": [
-"site-builder.js:647",
+"site-builder.js:651",
 "story-builder.js:32",
 "story-builder.js:55"
 ],
@@ -6503,10 +6503,10 @@
 "scene.js:447"
 ],
 "By its name": [
-"site-builder.js:658"
+"site-builder.js:662"
 ],
 "By name": [
-"site-builder.js:668"
+"site-builder.js:672"
 ],
 "By owner, largest first": [
 "index.html:2106"
@@ -6533,7 +6533,7 @@
 "experience-builder.js:5962"
 ],
 "By what they are": [
-"site-builder.js:662"
+"site-builder.js:666"
 ],
 "CPU is process time since start over {0} cores, not the load now. The lines are samples this page takes every five seconds while it is open; the server keeps no history.": [
 "console.js:18363"
@@ -6765,11 +6765,11 @@
 ],
 "Caption": [
 "scene.js:1879",
-"site-builder.js:651",
+"site-builder.js:655",
 "story-builder.js:1002"
 ],
 "Caption's place": [
-"site-builder.js:652"
+"site-builder.js:656"
 ],
 "Capture slide": [
 "scene.html:611"
@@ -6785,7 +6785,7 @@
 "instant-core.js:206"
 ],
 "Cards reach the edges of the window": [
-"site-builder.js:726"
+"site-builder.js:730"
 ],
 "Carries": [
 "utility-studio.js:1163"
@@ -6901,9 +6901,9 @@
 "notebook.html:43"
 ],
 "Center": [
-"site-builder.js:648",
 "site-builder.js:652",
-"site-builder.js:678"
+"site-builder.js:656",
+"site-builder.js:682"
 ],
 "Central feature": [
 "hosted-tasks.json"
@@ -7039,8 +7039,8 @@
 "console.js:7068"
 ],
 "Change the address": [
-"site-builder.js:692",
-"site-builder.js:693",
+"site-builder.js:696",
+"site-builder.js:697",
 "story-builder.js:1021"
 ],
 "Change the drawing": [
@@ -7056,7 +7056,7 @@
 "dashboard-designer.js:1929"
 ],
 "Change the link": [
-"site-builder.js:701"
+"site-builder.js:705"
 ],
 "Change the map": [
 "story-builder.js:1089"
@@ -7303,7 +7303,7 @@
 "Check": [
 "console.js:2430",
 "dashboard-designer.js:1821",
-"site-builder.js:841"
+"site-builder.js:850"
 ],
 "Check again": [
 "story.js:424"
@@ -7491,7 +7491,7 @@
 "webmap.js:4819"
 ],
 "Choose a field…": [
-"site-builder.js:686"
+"site-builder.js:690"
 ],
 "Choose a file": [
 "experience.js:8416"
@@ -7506,7 +7506,7 @@
 "console.js:4243"
 ],
 "Choose a file, or give an address.": [
-"site-builder.js:501",
+"site-builder.js:505",
 "story-builder.js:678"
 ],
 "Choose a file.": [
@@ -7579,7 +7579,7 @@
 "app-launcher.js:30"
 ],
 "Choose a map or a scene": [
-"site-builder.js:529"
+"site-builder.js:533"
 ],
 "Choose a map that shows a web scene to choose what the explorer shows.": [
 "experience-builder.js:3143"
@@ -7629,14 +7629,14 @@
 "webmap-charts.js:419"
 ],
 "Choose a page": [
-"site-builder.js:529",
+"site-builder.js:533",
 "story-builder.js:1120"
 ],
 "Choose a part of a chart to show only it on the map.": [
 "instant-widgets.js:368"
 ],
 "Choose a picture": [
-"site-builder.js:623",
+"site-builder.js:627",
 "story-builder.js:1026",
 "story-builder.js:1119"
 ],
@@ -7761,7 +7761,7 @@
 "story.js:412"
 ],
 "Choose an app": [
-"site-builder.js:529",
+"site-builder.js:533",
 "story-builder.js:720"
 ],
 "Choose an asset type": [
@@ -7791,14 +7791,14 @@
 ],
 "Choose an item": [
 "analysis-forms.js:313",
-"site-builder.js:529"
+"site-builder.js:533"
 ],
 "Choose another": [
 "instant-builder.js:483",
-"site-builder.js:627"
+"site-builder.js:631"
 ],
 "Choose another layer": [
-"site-builder.js:605"
+"site-builder.js:609"
 ],
 "Choose another line": [
 "experience.js:10070"
@@ -7903,7 +7903,7 @@
 "hosted-tasks.json"
 ],
 "Choose the data": [
-"site-builder.js:529"
+"site-builder.js:533"
 ],
 "Choose the date to give every undated image.": [
 "console.js:42034"
@@ -8081,7 +8081,7 @@
 "console.js:31887"
 ],
 "Choose words on the page, then a button here. Ctrl+B, Ctrl+I and Ctrl+K work too.": [
-"site-builder.js:649",
+"site-builder.js:653",
 "story-builder.js:1069"
 ],
 "Chooses the facilities that serve the most demand within the travel you allow.": [
@@ -8089,8 +8089,8 @@
 ],
 "Choose…": [
 "console.js:6240",
-"site-builder.js:644",
-"site-builder.js:659"
+"site-builder.js:648",
+"site-builder.js:663"
 ],
 "Choosing a database asks the server for the list, which only answers if the host, the port and the credential are all right.": [
 "console.js:27403"
@@ -8131,13 +8131,13 @@
 "experience.js:8278"
 ],
 "Chosen one by one": [
-"site-builder.js:662"
+"site-builder.js:666"
 ],
 "Chosen when the widget opens": [
 "experience-builder.js:3066"
 ],
 "Chosen words": [
-"site-builder.js:646",
+"site-builder.js:650",
 "story-builder.js:1066"
 ],
 "Chosen: {0}. Press Apply to show it. Every day is shown now.": [
@@ -8290,7 +8290,7 @@
 "index.html:3350"
 ],
 "Clear formatting": [
-"site-builder.js:648"
+"site-builder.js:652"
 ],
 "Clear from map": [
 "experience.js:2634"
@@ -8790,10 +8790,10 @@
 "story-builder.js:1067"
 ],
 "Colour of the ground": [
-"site-builder.js:723"
+"site-builder.js:727"
 ],
 "Colour of the picture": [
-"site-builder.js:658"
+"site-builder.js:662"
 ],
 "Colour of the places": [
 "story-builder.js:1130"
@@ -8802,7 +8802,7 @@
 "instant-core.js:218"
 ],
 "Colour of the words": [
-"site-builder.js:723"
+"site-builder.js:727"
 ],
 "Colour of {0}": [
 "story-builder.js:830"
@@ -8813,7 +8813,7 @@
 "Colours": [
 "console.js:42954",
 "index.html:1457",
-"site-builder.js:778"
+"site-builder.js:782"
 ],
 "Colours copied. Save to keep them.": [
 "form-designer.js:1849"
@@ -8854,7 +8854,7 @@
 ],
 "Columns": [
 "dashboard-designer.js:1313",
-"site-builder.js:685",
+"site-builder.js:689",
 "story-builder.js:1012"
 ],
 "Columns wide": [
@@ -9169,7 +9169,7 @@
 "Contact form": [
 "site-builder.js:38",
 "site-builder.js:47",
-"site-builder.js:694"
+"site-builder.js:698"
 ],
 "Contain them": [
 "experience-builder.js:3030"
@@ -9259,11 +9259,11 @@
 "console.js:3400"
 ],
 "Control+Y": [
-"site-builder.js:892",
+"site-builder.js:901",
 "story-builder.js:1264"
 ],
 "Control+Z": [
-"site-builder.js:892",
+"site-builder.js:901",
 "story-builder.js:1264"
 ],
 "Controller of subnetwork {0}.": [
@@ -9347,7 +9347,7 @@
 "Copied.": [
 "experience.js:13446",
 "scene.js:2737",
-"site-builder.js:290"
+"site-builder.js:294"
 ],
 "Copied: {0}": [
 "experience.js:1595",
@@ -9668,7 +9668,7 @@
 "console.js:18092"
 ],
 "Counted from a layer": [
-"site-builder.js:677"
+"site-builder.js:681"
 ],
 "Counted from what the provider reports. A server that reports nothing counts as zero.": [
 "index.html:1618"
@@ -10231,7 +10231,7 @@
 "console.js:3390"
 ],
 "Data feeds only": [
-"site-builder.js:757"
+"site-builder.js:761"
 ],
 "Data feeds:": [
 "site.js:228"
@@ -10433,7 +10433,7 @@
 "form-designer.js:70"
 ],
 "Decimal places": [
-"site-builder.js:681",
+"site-builder.js:685",
 "webmap-popup-designer.js:218"
 ],
 "Decimal places of {0}": [
@@ -11535,7 +11535,7 @@
 "group-packages.js:149"
 ],
 "Documents": [
-"site-builder.js:637",
+"site-builder.js:641",
 "site-core.js:154",
 "site.js:546"
 ],
@@ -11772,7 +11772,7 @@
 "forms/fill.js:6508"
 ],
 "Draft opened.": [
-"site-builder.js:932",
+"site-builder.js:941",
 "story-builder.js:1312"
 ],
 "Draft resumed.": [
@@ -12361,7 +12361,7 @@
 "console.js:6681"
 ],
 "Economy": [
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "Edge cells flow outward": [
 "hosted-tasks.json"
@@ -12394,9 +12394,9 @@
 "console.js:3412"
 ],
 "Edit as HTML": [
-"site-builder.js:649",
-"site-builder.js:704",
-"site-builder.js:738"
+"site-builder.js:653",
+"site-builder.js:708",
+"site-builder.js:742"
 ],
 "Edit categories": [
 "index.html:3329"
@@ -12719,7 +12719,7 @@
 "console.js:45384"
 ],
 "Education": [
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "Eigenvalues table": [
 "hosted-tasks.json"
@@ -12870,10 +12870,10 @@
 "story-builder.js:1209"
 ],
 "Empty, it is the item's title.": [
-"site-builder.js:739"
+"site-builder.js:743"
 ],
 "Empty, it is the topic's name.": [
-"site-builder.js:659"
+"site-builder.js:663"
 ],
 "Empty, it lives until revoked. A key like that is one nobody remembers making: give it a lifetime unless the script cannot be changed.": [
 "console.js:1812"
@@ -13260,7 +13260,7 @@
 ],
 "Environment": [
 "site-builder.js:56",
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "Equal": [
 "story-builder.js:1191"
@@ -13530,7 +13530,7 @@
 "console.js:895"
 ],
 "Every item shared with these groups is found on the site, by those it is shared with.": [
-"site-builder.js:777"
+"site-builder.js:781"
 ],
 "Every key and client secret of {0}, and every token it holds, is refused from its next request, until it is turned on again. Nothing is deleted.": [
 "console.js:2103"
@@ -13735,10 +13735,10 @@
 "versions-studio.js:151"
 ],
 "Everyone who can open it": [
-"site-builder.js:727"
+"site-builder.js:731"
 ],
 "Everyone who can open the site can read it.": [
-"site-builder.js:694"
+"site-builder.js:698"
 ],
 "Everyone who can open this item reads it. Up to {0} characters.": [
 "console.js:47245"
@@ -14639,7 +14639,7 @@
 "experience.js:14138"
 ],
 "File on this computer": [
-"site-builder.js:496",
+"site-builder.js:500",
 "story-builder.js:672"
 ],
 "File: a GeoJSON file, a zipped shapefile, or a CSV or Excel table with coordinates": [
@@ -14859,7 +14859,7 @@
 "utility-studio.js:1019"
 ],
 "Find by name": [
-"site-builder.js:450",
+"site-builder.js:454",
 "utility-studio.js:1143"
 ],
 "Find centroids": [
@@ -15521,7 +15521,7 @@
 "experience.js:8029"
 ],
 "Four cards in a row is the most.": [
-"site-builder.js:473"
+"site-builder.js:477"
 ],
 "Four neighbors": [
 "hosted-tasks.json"
@@ -15958,7 +15958,7 @@
 "lrs-studio.js:97"
 ],
 "Give a web address, such as https://example.com.": [
-"site-builder.js:521",
+"site-builder.js:525",
 "story-builder.js:554",
 "story-builder.js:710"
 ],
@@ -15972,12 +15972,12 @@
 "collab-studio.js:922"
 ],
 "Give an address that begins with https://.": [
-"site-builder.js:502",
-"site-builder.js:742",
+"site-builder.js:506",
+"site-builder.js:746",
 "story-builder.js:679"
 ],
 "Give an address, such as https://example.com or /search.": [
-"site-builder.js:354"
+"site-builder.js:358"
 ],
 "Give at least one layer of lines the role Line.": [
 "utility-studio.js:317"
@@ -16017,7 +16017,7 @@
 "collab-studio.js:697"
 ],
 "Give the address of a video on YouTube or Vimeo.": [
-"site-builder.js:522"
+"site-builder.js:526"
 ],
 "Give the app a title.": [
 "instant-studio.js:89"
@@ -16109,9 +16109,9 @@
 "console.js:43855"
 ],
 "Give the page a title.": [
-"site-builder.js:766",
-"site-builder.js:796",
-"site-builder.js:825"
+"site-builder.js:770",
+"site-builder.js:800",
+"site-builder.js:834"
 ],
 "Give the parcel fabric a name.": [
 "parcels-studio.js:38"
@@ -16142,7 +16142,7 @@
 "network-studio.js:97"
 ],
 "Give the site a title.": [
-"site-builder.js:776",
+"site-builder.js:780",
 "site-studio.js:82"
 ],
 "Give the step": [
@@ -16171,8 +16171,8 @@
 "console.js:45663"
 ],
 "Give the words of the link.": [
-"site-builder.js:363",
-"site-builder.js:747"
+"site-builder.js:367",
+"site-builder.js:751"
 ],
 "Give the workflow a title.": [
 "workflow-studio.js:44"
@@ -16331,7 +16331,7 @@
 "webmap-popup-designer.js:466"
 ],
 "Go to it": [
-"site-builder.js:843",
+"site-builder.js:852",
 "story-builder.js:1219"
 ],
 "Go to the cell": [
@@ -16365,7 +16365,7 @@
 "hosted-tasks.json"
 ],
 "Goes to": [
-"site-builder.js:350"
+"site-builder.js:354"
 ],
 "Gone": [
 "console.js:28721"
@@ -16781,22 +16781,22 @@
 "oriented-studio.js:122"
 ],
 "Headings": [
-"site-builder.js:779"
+"site-builder.js:783"
 ],
 "Headings of the page": [
-"site-builder.js:673"
+"site-builder.js:677"
 ],
 "Headings under a heading": [
-"site-builder.js:673"
+"site-builder.js:677"
 ],
 "Headings, paragraphs, lists, links and buttons.": [
 "site-builder.js:43"
 ],
 "Headings, paragraphs, lists, links, pictures and tables are shown, with the classes of Bootstrap 3 for buttons and columns. Scripts, frames and form fields are left out.": [
-"site-builder.js:703"
+"site-builder.js:707"
 ],
 "Health": [
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "Health unknown": [
 "console.js:29289"
@@ -16864,7 +16864,7 @@
 "Height, in pixels": [
 "experience-builder.js:4644",
 "experience-builder.js:4653",
-"site-builder.js:653"
+"site-builder.js:657"
 ],
 "Held by nobody here.": [
 "console.js:3202"
@@ -16937,7 +16937,7 @@
 "story-builder.js:1209"
 ],
 "Hide it on phones": [
-"site-builder.js:622"
+"site-builder.js:626"
 ],
 "Hide on map": [
 "console.js:19414"
@@ -17116,7 +17116,7 @@
 "console.js:43414"
 ],
 "Home page": [
-"site-builder.js:349"
+"site-builder.js:353"
 ],
 "Horizontal": [
 "graticula-scene-tools.js:305",
@@ -17193,7 +17193,7 @@
 "console.js:19731"
 ],
 "House": [
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "House number": [
 "locator-studio.js:17"
@@ -17223,7 +17223,7 @@
 "console.js:37352"
 ],
 "How faint it is, from 0 to 100": [
-"site-builder.js:725"
+"site-builder.js:729"
 ],
 "How far a point is moved to the nearest stream; left empty, ten cells of the elevation.": [
 "hosted-tasks.json"
@@ -17940,7 +17940,7 @@
 "instant-core.js:59"
 ],
 "Inside": [
-"site-builder.js:709",
+"site-builder.js:713",
 "story-builder.js:1207",
 "story-builder.js:989"
 ],
@@ -18160,7 +18160,7 @@
 "dashboard-designer.js:2341"
 ],
 "It cannot be narrower here.": [
-"site-builder.js:313"
+"site-builder.js:317"
 ],
 "It cannot be published as it is": [
 "console.js:37676"
@@ -18170,7 +18170,7 @@
 "workflow-design.js:386"
 ],
 "It cannot be wider here.": [
-"site-builder.js:313"
+"site-builder.js:317"
 ],
 "It cannot go there.": [
 "dashboard-designer.js:913"
@@ -18214,7 +18214,7 @@
 ],
 "It could not be read: {0}.": [
 "dashboard.js:546",
-"site-builder.js:598"
+"site-builder.js:602"
 ],
 "It could not be stopped: {0}": [
 "notebook.js:769",
@@ -18296,18 +18296,18 @@
 "experience.js:12402"
 ],
 "It has no address, so readers do not see it.": [
-"site-builder.js:837"
+"site-builder.js:846"
 ],
 "It has no address.": [
 "story-builder.js:1213",
 "workflow-design.js:20"
 ],
 "It has no alternative text.": [
-"site-builder.js:837",
+"site-builder.js:846",
 "story-builder.js:1213"
 ],
 "It has no data yet.": [
-"site-builder.js:837"
+"site-builder.js:846"
 ],
 "It has no features to draw.": [
 "experience.js:8736",
@@ -18327,7 +18327,7 @@
 "workflow-design.js:18"
 ],
 "It has no picture, so readers do not see it.": [
-"site-builder.js:837"
+"site-builder.js:846"
 ],
 "It has no title.": [
 "story-builder.js:1213"
@@ -18343,7 +18343,7 @@
 "story-builder.js:1214"
 ],
 "It has no words.": [
-"site-builder.js:837"
+"site-builder.js:846"
 ],
 "It has not been run whole yet.": [
 "notebook.js:1030"
@@ -18480,7 +18480,7 @@
 "notebook.js:1078"
 ],
 "It is on the site already.": [
-"site-builder.js:806"
+"site-builder.js:810"
 ],
 "It is protected, so it cannot be deleted. Untick Protect from deletion first.": [
 "console.js:36743"
@@ -18501,11 +18501,11 @@
 "dashboard-designer.js:1390"
 ],
 "It is the first already.": [
-"site-builder.js:307",
+"site-builder.js:311",
 "story-builder.js:385"
 ],
 "It is the last already.": [
-"site-builder.js:307",
+"site-builder.js:311",
 "story-builder.js:385"
 ],
 "It is the one thing Store sends and everything above writes into it, so a disclosure element said the opposite of what is true about it. Somebody who needs something the controls cannot express — a MapLibre expression, a filter, a second layer in the style — edits it here and the controls stop claiming to describe it. -->": [
@@ -18747,7 +18747,7 @@
 ],
 "Italic": [
 "instant-builder.js:211",
-"site-builder.js:646",
+"site-builder.js:650",
 "story-builder.js:1066"
 ],
 "Item": [
@@ -18768,7 +18768,7 @@
 "notebook.js:1183"
 ],
 "Item details and sharing": [
-"site-builder.js:864",
+"site-builder.js:873",
 "story-builder.js:1238"
 ],
 "Item details helper": [
@@ -18886,7 +18886,7 @@
 "ErrorResponse.cs"
 ],
 "Its data could not be read.": [
-"site-builder.js:604"
+"site-builder.js:608"
 ],
 "Its data could not be read: {0}": [
 "site.js:404"
@@ -18945,7 +18945,7 @@
 "dashboard.js:1648"
 ],
 "Its header, colours and footer are the site's.": [
-"site-builder.js:767"
+"site-builder.js:771"
 ],
 "Its headers": [
 "experience-builder.js:3340"
@@ -19703,7 +19703,7 @@
 "utility-studio.js:980"
 ],
 "Kind of paragraph": [
-"site-builder.js:644"
+"site-builder.js:648"
 ],
 "Kind of pictures": [
 "oriented-studio.js:204",
@@ -19845,7 +19845,7 @@
 "experience-builder.js:746"
 ],
 "Large name and menu": [
-"site-builder.js:738"
+"site-builder.js:742"
 ],
 "Large number": [
 "story-builder.js:1034",
@@ -20267,7 +20267,7 @@
 "hosted-tasks.json"
 ],
 "Leads to": [
-"site-builder.js:659"
+"site-builder.js:663"
 ],
 "Learning rate": [
 "hosted-tasks.json"
@@ -20285,7 +20285,7 @@
 "hosted-tasks.json"
 ],
 "Least height, in pixels": [
-"site-builder.js:654"
+"site-builder.js:658"
 ],
 "Least overlap": [
 "hosted-tasks.json"
@@ -20369,7 +20369,7 @@
 "utility-studio.js:1415"
 ],
 "Leave the builder": [
-"site-builder.js:891",
+"site-builder.js:900",
 "story-builder.js:1263"
 ],
 "Leave the code for its cell; Tab then goes on through the page": [
@@ -20747,10 +20747,10 @@
 "webmap-popup-rich.js:44"
 ],
 "Link of the menu": [
-"site-builder.js:746"
+"site-builder.js:750"
 ],
 "Link or button": [
-"site-builder.js:647"
+"site-builder.js:651"
 ],
 "LinkedIn": [
 "experience-builder.js:2879",
@@ -20759,7 +20759,7 @@
 ],
 "Links": [
 "dashboard.js:800",
-"site-builder.js:778"
+"site-builder.js:782"
 ],
 "Links are hard to read on the page colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
 "form-designer.js:1888"
@@ -21038,7 +21038,7 @@
 ],
 "Logo": [
 "index.html:1487",
-"site-builder.js:740"
+"site-builder.js:744"
 ],
 "Logs": [
 "console.js:3529",
@@ -21143,7 +21143,7 @@
 "experience.js:12272"
 ],
 "Looks like": [
-"site-builder.js:358"
+"site-builder.js:362"
 ],
 "Looks up 1 place.": [
 "stream-rules-core.js:46"
@@ -22065,7 +22065,7 @@
 "locator-studio.js:277"
 ],
 "Members of some groups": [
-"site-builder.js:727"
+"site-builder.js:731"
 ],
 "Members of the group {0} can't open {1}, but they can search the locator and get each address and its location back.": [
 "locator-studio.js:281"
@@ -22433,7 +22433,7 @@
 "webmap.js:1258"
 ],
 "More tools": [
-"site-builder.js:894",
+"site-builder.js:903",
 "story-builder.js:1268"
 ],
 "More ways to add": [
@@ -22500,7 +22500,7 @@
 "hosted-tasks.json"
 ],
 "Most to show": [
-"site-builder.js:669"
+"site-builder.js:673"
 ],
 "Most vertices for a feature": [
 "hosted-tasks.json"
@@ -22509,7 +22509,7 @@
 "site.js:548"
 ],
 "Most viewed first": [
-"site-builder.js:668"
+"site-builder.js:672"
 ],
 "MotherDuck: set": [
 "console.js:27236"
@@ -22687,10 +22687,10 @@
 "story-builder.js:387"
 ],
 "Moved earlier.": [
-"site-builder.js:310"
+"site-builder.js:314"
 ],
 "Moved later.": [
-"site-builder.js:310"
+"site-builder.js:314"
 ],
 "Moved to {0}.": [
 "console.js:41425"
@@ -22946,7 +22946,7 @@
 "index.html:1317"
 ],
 "Name and menu": [
-"site-builder.js:738"
+"site-builder.js:742"
 ],
 "Name at least one field.": [
 "lrs-studio.js:112"
@@ -23023,7 +23023,7 @@
 "lrs-studio.js:656"
 ],
 "Name of the site": [
-"site-builder.js:739"
+"site-builder.js:743"
 ],
 "Name of the subnetwork": [
 "webmap-trace.js:248"
@@ -23130,7 +23130,7 @@
 "notebook.js:358"
 ],
 "Names are": [
-"site-builder.js:673"
+"site-builder.js:677"
 ],
 "Names beside the icons": [
 "experience-builder.js:2862"
@@ -23149,7 +23149,7 @@
 "Narrower": [
 "dashboard-designer.js:1384",
 "experience.js:14649",
-"site-builder.js:712"
+"site-builder.js:716"
 ],
 "Natural Earth": [
 "view.js:545"
@@ -23474,8 +23474,8 @@
 "console.js:7571"
 ],
 "New page": [
-"site-builder.js:790",
-"site-builder.js:795"
+"site-builder.js:794",
+"site-builder.js:799"
 ],
 "New parcel type": [
 "parcels-studio.js:478"
@@ -23560,11 +23560,11 @@
 "site.js:548"
 ],
 "Newest change first": [
-"site-builder.js:668"
+"site-builder.js:672"
 ],
 "Newest first": [
 "index.html:832",
-"site-builder.js:668",
+"site-builder.js:672",
 "workflow.js:362"
 ],
 "Next": [
@@ -24117,7 +24117,7 @@
 "instant-widgets.js:320"
 ],
 "No layer chosen yet.": [
-"site-builder.js:604"
+"site-builder.js:608"
 ],
 "No layer for": [
 "forms/fill.js:4902",
@@ -24366,7 +24366,7 @@
 "ErrorResponse.cs"
 ],
 "No picture": [
-"site-builder.js:623",
+"site-builder.js:627",
 "story-builder.js:1154"
 ],
 "No picture chosen yet.": [
@@ -24955,14 +24955,14 @@
 "dashboard.js:3547"
 ],
 "None of this stops you from publishing.": [
-"site-builder.js:841",
+"site-builder.js:850",
 "story-builder.js:1218"
 ],
 "None of your layers holds points or lines. Publish a layer of address points, or one of street lines, first.": [
 "locator-studio.js:202"
 ],
 "None of yours match. Clear Only mine to search everything shared with you.": [
-"site-builder.js:541",
+"site-builder.js:545",
 "story-builder.js:737"
 ],
 "None registered.": [
@@ -25816,7 +25816,7 @@
 "experience.js:11621"
 ],
 "Nothing has that name.": [
-"site-builder.js:457"
+"site-builder.js:461"
 ],
 "Nothing has “{0}” in it.": [
 "graticula-scene-tools.js:892"
@@ -25870,7 +25870,7 @@
 "instant-widgets.js:426"
 ],
 "Nothing is chosen for it, so readers do not see it.": [
-"site-builder.js:837"
+"site-builder.js:846"
 ],
 "Nothing is chosen to show here yet.": [
 "instant-widgets.js:600"
@@ -25961,7 +25961,7 @@
 "Nothing matches.": [
 "instant-builder.js:407",
 "instant-studio.js:74",
-"site-builder.js:541"
+"site-builder.js:545"
 ],
 "Nothing matches. The search reads a service's name, its kind and its description.": [
 "console.js:1428"
@@ -26038,7 +26038,7 @@
 "story-builder.js:1218"
 ],
 "Nothing to fix: no card is empty, and every picture has alternative text.": [
-"site-builder.js:841"
+"site-builder.js:850"
 ],
 "Nothing to save.": [
 "dashboard-designer.js:2546"
@@ -26134,7 +26134,7 @@
 "utility-studio.js:1173"
 ],
 "Noto Serif": [
-"site-builder.js:771"
+"site-builder.js:775"
 ],
 "Nov": [
 "forms/xlsform-eval.js:680"
@@ -26220,7 +26220,7 @@
 "instant-core.js:188"
 ],
 "Number of records": [
-"site-builder.js:608",
+"site-builder.js:612",
 "site.js",
 "site.js:437"
 ],
@@ -26254,7 +26254,7 @@
 "story-builder.js:1011"
 ],
 "Numbered list": [
-"site-builder.js:647",
+"site-builder.js:651",
 "story-builder.js:32",
 "story-builder.js:55"
 ],
@@ -26372,7 +26372,7 @@
 "locator-studio.js:649"
 ],
 "Of one group": [
-"site-builder.js:659"
+"site-builder.js:663"
 ],
 "Of the field": [
 "dashboard-designer.js:1277",
@@ -26568,7 +26568,7 @@
 "story-builder.js:673"
 ],
 "On a site your administrator allows, starting with https://.": [
-"site-builder.js:497"
+"site-builder.js:501"
 ],
 "On all {0} machines of this site.": [
 "console.js:22750"
@@ -26874,7 +26874,7 @@
 "console.js:12629"
 ],
 "One for each": [
-"site-builder.js:686"
+"site-builder.js:690"
 ],
 "One for each cell": [
 "hosted-tasks.json"
@@ -27160,14 +27160,14 @@
 ],
 "Only mine": [
 "instant-builder.js:411",
-"site-builder.js:531",
+"site-builder.js:535",
 "story-builder.js:723"
 ],
 "Only my content": [
 "scene.html:536"
 ],
 "Only of these groups": [
-"site-builder.js:670"
+"site-builder.js:674"
 ],
 "Only of these kinds (none ticked: every kind)": [
 "webmap-popup-designer.js:379"
@@ -27185,7 +27185,7 @@
 "console.js:39798"
 ],
 "Only records where": [
-"site-builder.js:700"
+"site-builder.js:704"
 ],
 "Only reference features where": [
 "hosted-tasks.json"
@@ -27324,10 +27324,10 @@
 "locator-studio.js:286"
 ],
 "Only you can open the page. Share it from its item page once it is published.": [
-"site-builder.js:860"
+"site-builder.js:869"
 ],
 "Only you can open the site. Share it from its item page once it is published.": [
-"site-builder.js:860"
+"site-builder.js:869"
 ],
 "Only you can open the story. Share it from its item page once it is published.": [
 "story-builder.js:1236"
@@ -27559,7 +27559,7 @@
 "site.js:578"
 ],
 "Open the page as a reader": [
-"site-builder.js:864"
+"site-builder.js:873"
 ],
 "Open the page on its own site": [
 "site.js:511"
@@ -27580,10 +27580,10 @@
 "utility-studio.js:782"
 ],
 "Open the site as a reader": [
-"site-builder.js:864"
+"site-builder.js:873"
 ],
 "Open the site's builder": [
-"site-builder.js:767"
+"site-builder.js:771"
 ],
 "Open the story as a reader": [
 "story-builder.js:1238"
@@ -27758,7 +27758,7 @@
 "console.js:2512"
 ],
 "Or its address on the web": [
-"site-builder.js:497",
+"site-builder.js:501",
 "story-builder.js:673"
 ],
 "Or its metadata file": [
@@ -28153,7 +28153,7 @@
 "index.html:1879"
 ],
 "Page title": [
-"site-builder.js:644"
+"site-builder.js:648"
 ],
 "Page {0} of": [
 "forms/fill.js:4731"
@@ -28186,7 +28186,7 @@
 "console.js:28964"
 ],
 "Pages have the site's header and footer. Each is an item of its own, shared on its own.": [
-"site-builder.js:786"
+"site-builder.js:790"
 ],
 "Pages of submissions": [
 "console.js:39230"
@@ -28259,7 +28259,7 @@
 "experience-builder.js:3444"
 ],
 "Paragraph": [
-"site-builder.js:644",
+"site-builder.js:648",
 "story-builder.js:32",
 "story-builder.js:54"
 ],
@@ -28356,7 +28356,7 @@
 "dashboard-designer.js:222"
 ],
 "Parts of every page": [
-"site-builder.js:779"
+"site-builder.js:783"
 ],
 "Parts of the dashboard": [
 "dashboard-designer.js:498"
@@ -28492,7 +28492,7 @@
 "hosted-tasks.json"
 ],
 "People": [
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "People add a report on the map and see the ones already sent.": [
 "instant-core.js:55"
@@ -28652,8 +28652,8 @@
 "site-builder.js:53"
 ],
 "Picture behind it": [
-"site-builder.js:655",
-"site-builder.js:724"
+"site-builder.js:659",
+"site-builder.js:728"
 ],
 "Picture behind it: address": [
 "instant-builder.js:263"
@@ -28703,7 +28703,7 @@
 "Pie": [
 "console.js:38013",
 "experience-builder.js:3307",
-"site-builder.js:685"
+"site-builder.js:689"
 ],
 "Pie chart": [
 "dashboard-core.js:28",
@@ -29552,14 +29552,17 @@
 ],
 "Published.": [
 "site-builder.js",
-"site-builder.js:212",
-"site-builder.js:864"
+"site-builder.js:216",
+"site-builder.js:873"
 ],
 "Published. The answers are written to {0}.{1}": [
 "console.js:37783"
 ],
 "Published. The people you shared it with see this version now.": [
 "experience-builder.js:6651"
+],
+"Published. These pages keep the names of their items, because only their owners change them: {0}": [
+"site-builder.js:213"
 ],
 "Published. Whoever the app is shared with sees it now.": [
 "instant-builder.js:129"
@@ -29640,7 +29643,7 @@
 "console.js:20741"
 ],
 "Put it in the site's menu": [
-"site-builder.js:794"
+"site-builder.js:798"
 ],
 "Put it on the map": [
 "story-builder.js:1132"
@@ -29960,7 +29963,7 @@
 "hosted-tasks.json"
 ],
 "Reach the edges of the window": [
-"site-builder.js:738"
+"site-builder.js:742"
 ],
 "Reach the most demand": [
 "hosted-tasks.json"
@@ -30076,12 +30079,12 @@
 "form-designer.js:1227"
 ],
 "Read out by a screen reader.": [
-"site-builder.js:690",
-"site-builder.js:692",
-"site-builder.js:693"
+"site-builder.js:694",
+"site-builder.js:696",
+"site-builder.js:697"
 ],
 "Read out when the name is not shown.": [
-"site-builder.js:740"
+"site-builder.js:744"
 ],
 "Read the address": [
 "stream-studio.js:44"
@@ -30147,7 +30150,7 @@
 ],
 "Readers": [
 "site-builder.js:47",
-"site-builder.js:727"
+"site-builder.js:731"
 ],
 "Readers can change the view with arrows. Not saved yet.": [
 "experience-builder.js:5036"
@@ -30180,11 +30183,11 @@
 "experience-builder.js:5559"
 ],
 "Readers get what you see here in place of what was published before.": [
-"site-builder.js:859",
+"site-builder.js:868",
 "story-builder.js:1235"
 ],
 "Readers get what you see here.": [
-"site-builder.js:859",
+"site-builder.js:868",
 "story-builder.js:1235"
 ],
 "Readers have no way to choose a location.": [
@@ -30775,7 +30778,7 @@
 "Redo": [
 "experience.js:5721",
 "index.html:3437",
-"site-builder.js:892"
+"site-builder.js:901"
 ],
 "Redone. Drawings on the map: {0}.": [
 "experience.js:6366"
@@ -31204,8 +31207,8 @@
 "story-builder.js:925"
 ],
 "Remove the link": [
-"site-builder.js:367",
-"site-builder.js:701",
+"site-builder.js:371",
+"site-builder.js:705",
 "story-builder.js:558"
 ],
 "Remove the network": [
@@ -31520,7 +31523,7 @@
 "console.js:25601"
 ],
 "Rename the page": [
-"site-builder.js:824"
+"site-builder.js:833"
 ],
 "Rename this service": [
 "console.js:23994"
@@ -32342,7 +32345,7 @@
 ],
 "Safety": [
 "site-builder.js:56",
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "Same as the column": [
 "console.js:21256",
@@ -33062,14 +33065,14 @@
 "Search box": [
 "site-builder.js:37",
 "site-builder.js:44",
-"site-builder.js:657"
+"site-builder.js:661"
 ],
 "Search box open at the start": [
 "instant-core.js:213"
 ],
 "Search by name": [
 "instant-builder.js:411",
-"site-builder.js:531",
+"site-builder.js:535",
 "story-builder.js:723"
 ],
 "Search by name…": [
@@ -33330,7 +33333,7 @@
 ],
 "Section {0}": [
 "site-builder.js",
-"site-builder.js:225",
+"site-builder.js:229",
 "site-builder.js:39"
 ],
 "Sections": [
@@ -33669,7 +33672,7 @@
 "lrs-studio.js:626"
 ],
 "Separate them with commas.": [
-"site-builder.js:667"
+"site-builder.js:671"
 ],
 "Separate with commas.": [
 "console.js:10637"
@@ -34033,7 +34036,7 @@
 ],
 "Settings of section {0}": [
 "site-builder.js",
-"site-builder.js:226"
+"site-builder.js:230"
 ],
 "Settings › Feature layer": [
 "console.js:12476",
@@ -34294,7 +34297,7 @@
 "index.html:1382"
 ],
 "Show a button that lists everything": [
-"site-builder.js:657"
+"site-builder.js:661"
 ],
 "Show a feature's name when it is pointed at": [
 "instant-core.js:211"
@@ -34389,7 +34392,7 @@
 "story-builder.js:1022"
 ],
 "Show it on this page": [
-"site-builder.js:691"
+"site-builder.js:695"
 ],
 "Show items": [
 "index.html:788"
@@ -34510,7 +34513,7 @@
 "experience-builder.js:1603"
 ],
 "Show the legend": [
-"site-builder.js:689",
+"site-builder.js:693",
 "webmap-charts.js:157"
 ],
 "Show the map": [
@@ -34528,7 +34531,7 @@
 "webmap-charts.js:155"
 ],
 "Show the name": [
-"site-builder.js:739"
+"site-builder.js:743"
 ],
 "Show the ones left out": [
 "oriented-studio.js:339"
@@ -34544,7 +34547,7 @@
 "experience.js:5098"
 ],
 "Show the site's search": [
-"site-builder.js:656"
+"site-builder.js:660"
 ],
 "Show the standard deviation": [
 "webmap-charts.js:155"
@@ -34560,7 +34563,7 @@
 "notebook.js:416"
 ],
 "Show the title": [
-"site-builder.js:689"
+"site-builder.js:693"
 ],
 "Show the tools as a toolbar": [
 "experience-builder.js:3246"
@@ -34744,7 +34747,7 @@
 "webmap-popup-designer.js:275"
 ],
 "Shown to": [
-"site-builder.js:727"
+"site-builder.js:731"
 ],
 "Shown under the label, in smaller type.": [
 "form-designer.js:1206"
@@ -35058,7 +35061,7 @@
 ],
 "Site Page": [
 "console.js:36115",
-"site-builder.js:799",
+"site-builder.js:803",
 "site-core.js:25"
 ],
 "Site page": [
@@ -35304,14 +35307,14 @@
 "console.js:14899"
 ],
 "Small heading": [
-"site-builder.js:644",
+"site-builder.js:648",
 "story-builder.js:32"
 ],
 "Small headings": [
-"site-builder.js:673"
+"site-builder.js:677"
 ],
 "Small letters, digits and hyphens.": [
-"site-builder.js:772"
+"site-builder.js:776"
 ],
 "SmallInteger": [
 "console.js:20877",
@@ -35388,7 +35391,7 @@
 ],
 "Social media": [
 "site-builder.js:38",
-"site-builder.js:742"
+"site-builder.js:746"
 ],
 "Solar radiation of features": [
 "hosted-tasks.json"
@@ -35453,10 +35456,10 @@
 "console.js:40381"
 ],
 "Some who can open the page cannot open what it shows. Share this as widely: {0}.": [
-"site-builder.js:857"
+"site-builder.js:866"
 ],
 "Some who can open the site cannot open what it shows. Share this as widely: {0}.": [
-"site-builder.js:857"
+"site-builder.js:866"
 ],
 "Some who can open the story cannot open what it shows. Share this as widely: {0}.": [
 "story-builder.js:1234"
@@ -35613,7 +35616,7 @@
 "Space": [
 "site-builder.js:37",
 "site-builder.js:43",
-"site-builder.js:653"
+"site-builder.js:657"
 ],
 "Space between buttons, in pixels": [
 "experience-builder.js:2873"
@@ -36722,12 +36725,12 @@
 "webmap.html:974"
 ],
 "Subheading": [
-"site-builder.js:644",
+"site-builder.js:648",
 "story-builder.js:32",
 "story-builder.js:54"
 ],
 "Subject": [
-"site-builder.js:694",
+"site-builder.js:698",
 "site.js:517"
 ],
 "Submission": [
@@ -36875,7 +36878,7 @@
 "hosted-tasks.json"
 ],
 "Such as €.": [
-"site-builder.js:677"
+"site-builder.js:681"
 ],
 "Suggest": [
 "assistant-help.js:18"
@@ -37271,7 +37274,7 @@
 "workflow.js:447"
 ],
 "Take off the site": [
-"site-builder.js:789"
+"site-builder.js:793"
 ],
 "Take out of the tabs": [
 "dashboard-designer.js:1395"
@@ -37281,11 +37284,11 @@
 ],
 "Take {0} off the site": [
 "site-builder.js",
-"site-builder.js:789"
+"site-builder.js:793"
 ],
 "Take {0} out": [
-"site-builder.js:671",
-"site-builder.js:741"
+"site-builder.js:675",
+"site-builder.js:745"
 ],
 "Taken": [
 "index.html:1258"
@@ -37625,7 +37628,7 @@
 "console.js:11901"
 ],
 "That did not work: {0}": [
-"site-builder.js:436",
+"site-builder.js:440",
 "story-builder.js:596"
 ],
 "That draft is no longer on this device.": [
@@ -37701,7 +37704,7 @@
 "experience.js:10225"
 ],
 "That match some words": [
-"site-builder.js:659"
+"site-builder.js:663"
 ],
 "That organization already takes part in this collaboration.": [
 "collab-studio.js:94"
@@ -37860,7 +37863,7 @@
 "form-designer.js:1444"
 ],
 "The address of a video on YouTube or Vimeo.": [
-"site-builder.js:519"
+"site-builder.js:523"
 ],
 "The address search did not answer. What you typed is kept as the answer.": [
 "forms/fill.js:2289",
@@ -38157,11 +38160,11 @@
 "webmap-charts.js:409"
 ],
 "The check found 1 thing to fix.": [
-"site-builder.js:859",
+"site-builder.js:868",
 "story-builder.js:1235"
 ],
 "The check found {0} things to fix.": [
-"site-builder.js:859",
+"site-builder.js:868",
 "story-builder.js:1235"
 ],
 "The check left {0} {1}, listed on the form's page.": [
@@ -38383,7 +38386,7 @@
 "dashboard.js:791"
 ],
 "The data could not be read": [
-"site-builder.js:598"
+"site-builder.js:602"
 ],
 "The data expression reads the item {0}, which has no layer here.": [
 "dashboard.js:330"
@@ -40005,7 +40008,7 @@
 "ErrorResponse.cs"
 ],
 "The number": [
-"site-builder.js:677"
+"site-builder.js:681"
 ],
 "The number (WKID) of a projected coordinate system, such as 5254 for TUREF / TM30. It cannot be changed later.": [
 "lrs-studio.js:585",
@@ -40174,22 +40177,19 @@
 "dashboard.js:1350"
 ],
 "The page is added. Until you share it, only you see it.": [
-"site-builder.js:800"
+"site-builder.js:804"
 ],
-"The page is renamed on this site. Its item keeps its name, because only its owner changes it.": [
-"site-builder.js:820"
-],
-"The page is renamed.": [
-"site-builder.js:819"
+"The page is renamed. Its own title changes when you publish the site.": [
+"site-builder.js:840"
 ],
 "The page is shared with everyone.": [
-"site-builder.js:858"
+"site-builder.js:867"
 ],
 "The page is shared with groups.": [
-"site-builder.js:858"
+"site-builder.js:867"
 ],
 "The page is shared with your organization.": [
-"site-builder.js:858"
+"site-builder.js:867"
 ],
 "The page itself": [
 "story-builder.js:1022"
@@ -40937,7 +40937,7 @@
 ],
 "The search did not work: {0}": [
 "instant-builder.js:408",
-"site-builder.js:542",
+"site-builder.js:546",
 "story-builder.js:738"
 ],
 "The search failed: {0}": [
@@ -41348,22 +41348,22 @@
 "console.js:2507"
 ],
 "The site has no groups yet: choose them under Design.": [
-"site-builder.js:670"
+"site-builder.js:674"
 ],
 "The site has no groups, so its search finds nothing. Choose them under Design.": [
-"site-builder.js:837"
+"site-builder.js:846"
 ],
 "The site has no standby{0}.": [
 "store-ha.js:196"
 ],
 "The site is shared with everyone.": [
-"site-builder.js:858"
+"site-builder.js:867"
 ],
 "The site is shared with groups.": [
-"site-builder.js:858"
+"site-builder.js:867"
 ],
 "The site is shared with your organization.": [
-"site-builder.js:858"
+"site-builder.js:867"
 ],
 "The site was not created: {0}. Try again, or check that you are still signed in.": [
 "site-studio.js:103"
@@ -42575,10 +42575,10 @@
 "site.js:277"
 ],
 "This card has no settings here. It is kept as it came.": [
-"site-builder.js:711"
+"site-builder.js:715"
 ],
 "This card is ArcGIS Hub's own. It is kept as it came, and readers here do not see it.": [
-"site-builder.js:711"
+"site-builder.js:715"
 ],
 "This catalog has no overviews: every item in it is an image.": [
 "experience.js:9778"
@@ -42857,7 +42857,7 @@
 "experience-builder.js:2335"
 ],
 "This is not an e-mail address yet.": [
-"site-builder.js:694"
+"site-builder.js:698"
 ],
 "This is not an empty list — the request was refused.": [
 "console.js:40708"
@@ -42939,7 +42939,7 @@
 "network-studio.js:463"
 ],
 "This keeps the section out of others' sight, not out of their reach: its words are in the site's document. Share what must stay private with the group itself.": [
-"site-builder.js:728"
+"site-builder.js:732"
 ],
 "This key is shown only now.": [
 "index.html:3104"
@@ -43317,7 +43317,7 @@
 "experience-builder.js:970"
 ],
 "This page is in no site yet. Add it from a site's Pages.": [
-"site-builder.js:767"
+"site-builder.js:771"
 ],
 "This page is not published yet": [
 "experience.js:16145"
@@ -44293,7 +44293,7 @@
 "Topic": [
 "site-builder.js:37",
 "site-builder.js:44",
-"site-builder.js:658"
+"site-builder.js:662"
 ],
 "Total": [
 "analysis-forms.js:216",
@@ -44457,7 +44457,7 @@
 ],
 "Transport": [
 "site-builder.js:56",
-"site-builder.js:636"
+"site-builder.js:640"
 ],
 "Transpose for time profiles": [
 "hosted-tasks.json"
@@ -44847,7 +44847,7 @@
 ],
 "Type here": [
 "site-builder.js",
-"site-builder.js:235"
+"site-builder.js:239"
 ],
 "Type here, or press / to add a map, a picture or another block": [
 "story-builder.js:291"
@@ -44905,10 +44905,10 @@
 "arcade.js:3404"
 ],
 "Typed here": [
-"site-builder.js:677"
+"site-builder.js:681"
 ],
 "Typefaces": [
-"site-builder.js:779"
+"site-builder.js:783"
 ],
 "Types that leave the fabric: {0}. Their layers and features stay in the service, and are no longer parcels.": [
 "parcels-studio.js:517"
@@ -44939,10 +44939,10 @@
 "experience-builder.js:5024"
 ],
 "Under it": [
-"site-builder.js:677"
+"site-builder.js:681"
 ],
 "Under it the page gives the addresses of the site's data feeds, for data portals that harvest them.": [
-"site-builder.js:757"
+"site-builder.js:761"
 ],
 "Under maintenance": [
 "console.js:46336",
@@ -44952,14 +44952,14 @@
 "experience-builder.js:1727"
 ],
 "Under the title": [
-"site-builder.js:654",
-"site-builder.js:695"
+"site-builder.js:658",
+"site-builder.js:699"
 ],
 "Under “{0}”": [
 "experience-builder.js:1536"
 ],
 "Underline": [
-"site-builder.js:646",
+"site-builder.js:650",
 "story-builder.js:1066",
 "webmap-popup-rich.js:18"
 ],
@@ -45357,7 +45357,7 @@
 "Uploading {0}…": [
 "console.js:41689",
 "form-designer.js:1918",
-"site-builder.js:509"
+"site-builder.js:513"
 ],
 "Uploading…": [
 "console.js:47315"
@@ -45418,9 +45418,9 @@
 "console.js:29320"
 ],
 "Use it": [
-"site-builder.js:498",
-"site-builder.js:520",
-"site-builder.js:597"
+"site-builder.js:502",
+"site-builder.js:524",
+"site-builder.js:601"
 ],
 "Use letters, digits, _ and -, starting with a letter or digit.": [
 "console.js:41133",
@@ -45444,8 +45444,8 @@
 "analysis-forms.js:18"
 ],
 "Use small letters, digits and hyphens, and begin and end with a letter or a digit.": [
-"site-builder.js:772",
-"site-builder.js:826",
+"site-builder.js:776",
+"site-builder.js:835",
 "site-studio.js:83"
 ],
 "Use the arrow keys on the chart to move along the line; the place is marked on the map.": [
@@ -45490,8 +45490,8 @@
 "console.js:22475"
 ],
 "Use the link": [
-"site-builder.js:360",
-"site-builder.js:701",
+"site-builder.js:364",
+"site-builder.js:705",
 "story-builder.js:552"
 ],
 "Use the map's centre": [
@@ -46274,8 +46274,8 @@
 ],
 "Web address": [
 "experience-builder.js:4594",
-"site-builder.js:772",
-"site-builder.js:823"
+"site-builder.js:776",
+"site-builder.js:832"
 ],
 "Web app": [
 "group-packages.js:150",
@@ -46300,7 +46300,7 @@
 "Web page": [
 "site-builder.js:37",
 "site-builder.js:46",
-"site-builder.js:692"
+"site-builder.js:696"
 ],
 "Web scene": [
 "console.js:36152",
@@ -46515,8 +46515,8 @@
 "console.js:9229"
 ],
 "What is counted": [
-"site-builder.js:679",
-"site-builder.js:687"
+"site-builder.js:683",
+"site-builder.js:691"
 ],
 "What is drawn under the layer": [
 "console.js:11901"
@@ -46535,7 +46535,7 @@
 "experience-builder.js:1776"
 ],
 "What is published is opened. Your changes are a draft until you publish.": [
-"site-builder.js:932",
+"site-builder.js:941",
 "story-builder.js:1312"
 ],
 "What is selected in": [
@@ -46668,7 +46668,7 @@
 "index.html:1020"
 ],
 "What stands after /pages/. Links to the old address stop working.": [
-"site-builder.js:823"
+"site-builder.js:832"
 ],
 "What stays the same when they move or are renamed": [
 "console.js:2640"
@@ -46733,7 +46733,7 @@
 "collab-studio.js:940"
 ],
 "What the picture shows, for whoever cannot see it. Leave it empty for a picture that says nothing.": [
-"site-builder.js:651"
+"site-builder.js:655"
 ],
 "What the provider knows this server as. Change it only to match one already registered there{0}.": [
 "console.js:2509"
@@ -46742,7 +46742,7 @@
 "story-builder.js:707"
 ],
 "What the reader finds there; read out by a screen reader.": [
-"site-builder.js:519"
+"site-builder.js:523"
 ],
 "What the reader is asked before it closes": [
 "experience.js:16076"
@@ -46751,7 +46751,7 @@
 "experience-builder.js:5919"
 ],
 "What the reader sees.": [
-"site-builder.js:359"
+"site-builder.js:363"
 ],
 "What the rule is about": [
 "utility-studio.js:1177"
@@ -46773,7 +46773,7 @@
 "console.js:23006"
 ],
 "What the site holds": [
-"site-builder.js:777"
+"site-builder.js:781"
 ],
 "What the stream carries, who sends it and how often.": [
 "console.js:36726"
@@ -46825,7 +46825,7 @@
 "console.js:33574"
 ],
 "What to do with it": [
-"site-builder.js:575"
+"site-builder.js:579"
 ],
 "What to do with this block": [
 "story-builder.js:995"
@@ -47410,7 +47410,7 @@
 "Wider": [
 "dashboard-designer.js:1384",
 "experience.js:14649",
-"site-builder.js:712"
+"site-builder.js:716"
 ],
 "Widget": [
 "dashboard-designer.js:663",
@@ -47519,13 +47519,13 @@
 "instant-core.js:194"
 ],
 "With none ticked it shows the items of all the site's groups.": [
-"site-builder.js:670"
+"site-builder.js:674"
 ],
 "With one of these tags": [
-"site-builder.js:667"
+"site-builder.js:671"
 ],
 "With serifs": [
-"site-builder.js:771"
+"site-builder.js:775"
 ],
 "With shapes": [
 "assistant-studio.js:43"
@@ -47595,7 +47595,7 @@
 "experience-builder.js:2897"
 ],
 "Without serifs": [
-"site-builder.js:771"
+"site-builder.js:775"
 ],
 "Without the two fields, all features of the layer are of one asset type.": [
 "utility-studio.js:1018"
@@ -47645,8 +47645,8 @@
 "story-builder.js:1156"
 ],
 "Words in the empty box": [
-"site-builder.js:656",
-"site-builder.js:657"
+"site-builder.js:660",
+"site-builder.js:661"
 ],
 "Words in {0}": [
 "instant-builder.js:312"
@@ -47655,20 +47655,20 @@
 "experience-builder.js:6566"
 ],
 "Words of its button": [
-"site-builder.js:691",
-"site-builder.js:695"
+"site-builder.js:695",
+"site-builder.js:699"
 ],
 "Words of the button": [
-"site-builder.js:657"
+"site-builder.js:661"
 ],
 "Words of the buttons": [
-"site-builder.js:778"
+"site-builder.js:782"
 ],
 "Words of the footer": [
-"site-builder.js:778"
+"site-builder.js:782"
 ],
 "Words of the header": [
-"site-builder.js:778"
+"site-builder.js:782"
 ],
 "Words of {0}": [
 "story-builder.js:828"
@@ -47693,7 +47693,7 @@
 "story-builder.js:54"
 ],
 "Words that could not be read on the ground are shown lighter or darker.": [
-"site-builder.js:723"
+"site-builder.js:727"
 ],
 "Words that pass beside a map or a picture.": [
 "story-builder.js:61"
@@ -47705,7 +47705,7 @@
 "story-builder.js:1089"
 ],
 "Words to search for": [
-"site-builder.js:659"
+"site-builder.js:663"
 ],
 "Words, pictures, maps and charts told in order, a briefing of slides, or a collection of them — an ArcGIS StoryMaps item.": [
 "console.js:29459"
@@ -48150,7 +48150,7 @@
 "notebook.js:829"
 ],
 "You are not in a group yet. Make one in Studio under Groups.": [
-"site-builder.js:632",
+"site-builder.js:636",
 "site-studio.js:61"
 ],
 "You are not in a group you can share into. A group's owner or a manager can add you, and a group that only lets managers contribute cannot take this from you.": [
@@ -48482,7 +48482,7 @@
 "console.js:29459"
 ],
 "Your e-mail address": [
-"site-builder.js:694"
+"site-builder.js:698"
 ],
 "Your experiences could not be read: {0}": [
 "app-galleries.js:118"
@@ -48637,7 +48637,7 @@
 "story-builder.js:1166"
 ],
 "Your own HTML": [
-"site-builder.js:738"
+"site-builder.js:742"
 ],
 "Your own tile services": [
 "console.js:28345",
@@ -48648,7 +48648,7 @@
 "index.html:1977"
 ],
 "Your own words": [
-"site-builder.js:757"
+"site-builder.js:761"
 ],
 "Your own, at least 8 characters": [
 "index.html:468"
@@ -50384,7 +50384,7 @@
 "story.js:1065"
 ],
 "input:not([type=checkbox], [type=file], [type=search])": [
-"site-builder.js:441"
+"site-builder.js:445"
 ],
 "input:not([type=checkbox], [type=radio], [type=file], [type=button], [type=search])": [
 "story-builder.js:601"
@@ -50624,7 +50624,7 @@
 ],
 "it has no layers": [
 "site-builder.js",
-"site-builder.js:595"
+"site-builder.js:599"
 ],
 "it is": [
 "console.js:10927",
@@ -50637,7 +50637,7 @@
 ],
 "it is on another server, which a site does not read": [
 "site-builder.js",
-"site-builder.js:592"
+"site-builder.js:596"
 ],
 "it is started{0}": [
 "console.js:22638"
@@ -50761,7 +50761,7 @@
 "hosted-tasks.json"
 ],
 "label > span": [
-"site-builder.js:633",
+"site-builder.js:637",
 "story-builder.js:760"
 ],
 "label span": [
@@ -51822,7 +51822,7 @@
 "forms/fill.js:7398"
 ],
 "sbc{0} sbc{1}n sbc{2}w": [
-"site-builder.js:843",
+"site-builder.js:852",
 "story-builder.js:1219"
 ],
 "sc-tool sc-analysis": [
@@ -53322,8 +53322,8 @@
 "console.js:32441"
 ],
 "{0} added.": [
-"site-builder.js:469",
-"site-builder.js:481",
+"site-builder.js:473",
+"site-builder.js:485",
 "story-builder.js:635"
 ],
 "{0} added. Its label is selected for typing.": [
@@ -53535,7 +53535,7 @@
 ],
 "{0} card": [
 "site-builder.js",
-"site-builder.js:236"
+"site-builder.js:240"
 ],
 "{0} categories.": [
 "webmap-charts.js:431"
@@ -53696,7 +53696,7 @@
 "webmap.js:5375"
 ],
 "{0} deleted. Undo brings it back.": [
-"site-builder.js:300",
+"site-builder.js:304",
 "story-builder.js:378"
 ],
 "{0} did not answer with JSON.": [
@@ -54303,7 +54303,7 @@
 "story-builder.js:685"
 ],
 "{0} is larger than 50 MB.": [
-"site-builder.js:508"
+"site-builder.js:512"
 ],
 "{0} is larger than a SAML metadata document can be here (2 MB).": [
 "console.js:21782"
@@ -54360,13 +54360,13 @@
 "analysis-forms.js:628"
 ],
 "{0} is not a picture.": [
-"site-builder.js:507"
+"site-builder.js:511"
 ],
 "{0} is not among the sites allowed in stories. Upload the file, or ask your administrator to allow the site.": [
 "story-builder.js:680"
 ],
 "{0} is not among the sites your administrator allows. Upload the file, or ask for the site to be allowed.": [
-"site-builder.js:503"
+"site-builder.js:507"
 ],
 "{0} is not an .xlsx workbook. An XLSForm is saved from Excel as .xlsx.": [
 "console.js:37425"
@@ -54438,7 +54438,7 @@
 "console.js:42096"
 ],
 "{0} is off the site. Undo puts it back.": [
-"site-builder.js:789"
+"site-builder.js:793"
 ],
 "{0} is offered. Not saved yet.": [
 "experience-builder.js:6508"
@@ -54727,7 +54727,7 @@
 "{0} items.": [
 "instant-builder.js:407",
 "instant-widgets.js:614",
-"site-builder.js:541"
+"site-builder.js:545"
 ],
 "{0} item{1}": [
 "console.js:46913",
@@ -55033,10 +55033,10 @@
 "console.js:45350"
 ],
 "{0} of 12 columns wide.": [
-"site-builder.js:315"
+"site-builder.js:319"
 ],
 "{0} of 12 columns.": [
-"site-builder.js:712"
+"site-builder.js:716"
 ],
 "{0} of 255": [
 "webmap.js:5724"

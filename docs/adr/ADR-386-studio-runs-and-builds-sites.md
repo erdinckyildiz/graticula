@@ -131,6 +131,6 @@ ADR-264 (a document whose content is JSON), ADR-320 (words cleaned, maps drawn),
 
 ## 10. Conditions
 
-1. The screens pass the interface review (ADR-034). The first round, 2026-12-29, found two critical and seven serious faults and eight
-   small ones; all are repaired and measured again. A second round over them is owed.
+1. The screens pass the interface review (ADR-034). **DISCHARGED 2026-12-29**: the first round found two critical and seven serious faults;
+   the second confirmed every repair and passed the screens. Its two small findings, both about renaming a page, are repaired too.
 2. A site made in Studio is opened by ArcGIS Enterprise Sites, from an ArcGIS portal it was copied to.
