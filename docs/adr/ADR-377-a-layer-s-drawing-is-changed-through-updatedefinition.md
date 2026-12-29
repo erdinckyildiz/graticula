@@ -51,6 +51,7 @@ place for it.
 - ArcGIS applies every key it is sent. A refusal of the whole request when a second key is there is stricter than ArcGIS.
   ADR-312 §5.5 chose this: a caller told `success` about half a definition builds on the half that is not there.
 - `drawingInfo.labelingInfo` is not converted (ADR-052). ArcGIS keeps it. Here it is named as a loss and the rest is stored.
+  *(Since the same day [ADR-379](ADR-379-a-layer-keeps-its-labels.md) stores labels that are one field's value.)*
 
 ## 4. Evidence
 

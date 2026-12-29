@@ -3243,7 +3243,7 @@ internal static class HostedDataEndpoints
             if (System.Text.Json.Nodes.JsonNode.Parse(document) is System.Text.Json.Nodes.JsonObject body
                 && Cim.IsRenderer(body))
             {
-                return Cim.Project(body).AllFields();
+                return [.. Cim.Project(body).AllFields(), .. LayerLabels.Fields(LayerLabels.Of(document))];
             }
 
             return SymbologyPlan.Compile(document).Fields;

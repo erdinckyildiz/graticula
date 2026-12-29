@@ -351,13 +351,17 @@ public static class VectorTileServerMetadataWriter
         // The alternative is a naming policy on the serialiser, which would
         // then apply to every other document this assembly writes and rename
         // fields ArcGIS clients match exactly.
+        //
+        // A label needs glyphs, so a server without them publishes none (ADR-379): a client told of a text layer and
+        // no `glyphs` refuses the whole style.
         object[] layers = [.. sourceLayers
             .SelectMany(source => Narrowed(
                 StyleLayers(source),
                 ranges is not null && ranges.TryGetValue(source.Name, out Graticula.Cartography.VisibleScaleRange r)
                     ? r
                     : default,
-                level0Scale))];
+                level0Scale))
+            .Where(layer => Lettered(layer, fontStack))];
 
         if (fontStack is { Length: > 0 })
         {
@@ -377,6 +381,30 @@ public static class VectorTileServerMetadataWriter
         }
 
         return Merge(style, new { layers });
+    }
+
+    /// <summary>Gives a text layer the server's own font stack, and says whether the layer can be published.</summary>
+    private static bool Lettered(object layer, string? fontStack)
+    {
+        if (layer is not Dictionary<string, object> one
+            || !one.TryGetValue("layout", out object? layout)
+            || layout is not System.Text.Json.Nodes.JsonObject block
+            || !block.ContainsKey("text-field"))
+        {
+            return true;
+        }
+
+        if (fontStack is not { Length: > 0 })
+        {
+            return false;
+        }
+
+        if (!block.ContainsKey("text-font"))
+        {
+            block["text-font"] = new System.Text.Json.Nodes.JsonArray(fontStack);
+        }
+
+        return true;
     }
 
     /// <summary>Whether a style layer draws an icon from the sprite sheet.</summary>

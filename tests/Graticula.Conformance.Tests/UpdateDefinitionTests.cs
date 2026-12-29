@@ -459,16 +459,23 @@ public sealed class UpdateDefinitionTests : ArcGisClient
 
             Assert.Equal(before, (await GetJsonAsync(layer)).GetProperty("drawingInfo").GetProperty("renderer").GetRawText());
 
-            // Labels are not converted, and the answer says so rather than only `success`.
+            // A label that is one field's value is kept and served; another is named rather than only `success` (ADR-379).
             (HttpStatusCode labelled, string losses) = await PostAsync(admin, new()
             {
                 ["updateDefinition"] =
-                    $$"""{"drawingInfo":{"renderer":{{Renderer}},"labelingInfo":[{"labelExpression":"[label]"}] } }""",
+                    $$"""{"drawingInfo":{"renderer":{{Renderer}},"labelingInfo":[{"labelExpression":"[label]"},{"labelExpression":"[label]","where":"1=1"}] } }""",
                 ["f"] = "json",
             });
 
             Assert.True(labelled == HttpStatusCode.OK, losses);
-            Assert.Contains("labelingInfo", JsonDocument.Parse(losses).RootElement.GetProperty("losses").ToString(), StringComparison.Ordinal);
+            Assert.Contains("1=1", JsonDocument.Parse(losses).RootElement.GetProperty("losses").ToString(), StringComparison.Ordinal);
+
+            foreach (string face in (string[])[layer, layer.Replace("/FeatureServer/", "/MapServer/", StringComparison.Ordinal)])
+            {
+                JsonElement labels = (await GetJsonAsync(face)).GetProperty("drawingInfo").GetProperty("labelingInfo");
+                Assert.Equal("$feature[\"label\"]", Assert.Single(labels.EnumerateArray())
+                    .GetProperty("labelExpressionInfo").GetProperty("expression").GetString());
+            }
         }
         finally
         {

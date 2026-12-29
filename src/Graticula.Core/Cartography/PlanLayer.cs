@@ -503,6 +503,9 @@ public abstract class PlanLayer
         StyleExpression? haloColour,
         StyleExpression? haloWidth) : PlanLayer
     {
+        /// <summary>How far above its place the text sits, in its own height; a style's <c>text-offset</c>.</summary>
+        public double Rise { get; init; }
+
         /// <inheritdoc/>
         public override MapSymbol? Resolve(in StyleExpression.Context context)
         {

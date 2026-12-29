@@ -4360,7 +4360,7 @@ internal static partial class AdminEndpoints
         try
         {
             written = SymbologyConversion.Read(
-                body, layer.Geometry, columns, PicturesDrawnBy(layer.Symbology), keepUnusablePictures);
+                body, layer.Geometry, columns, PicturesDrawnBy(layer.Symbology), keepUnusablePictures, layer.Symbology);
         }
         catch (SymbologyException e)
         {

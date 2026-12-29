@@ -1110,6 +1110,9 @@ function wmApplyAll() {
   wmLayers().forEach(wmApply);
 }
 
+/** Layers this page has just added and not read yet. */
+const wmAdded = new WeakSet();
+
 /**
  * Reads one layer's document and puts it on the map, or records why it cannot be.
  *
@@ -1138,6 +1141,9 @@ async function wmLoadLayer(layer) {
 
   if (!layer.title) layer.title = run.info.name || run.info.mapName || "Layer";
   if (kind === "feature") await wmAskExtent(layer, run);
+
+  // A layer that comes with labels is added showing them, as ArcGIS adds it; a saved map says for itself (ADR-379).
+  if (wmAdded.delete(layer) && kind === "feature" && wmLabelClasses(layer).length) layer.showLabels = true;
 
   const index = wmLayers().indexOf(layer);
   run.ol = wmBuildLayer(layer, run, Math.max(index, 0));
@@ -2724,6 +2730,7 @@ async function wmAddService(name, type, onlyLayer = null) {
 
   for (const entry of entries) {
     wmLayers().push(entry);
+    wmAdded.add(entry);
   }
 
   wmDrawLayerList();
@@ -4506,13 +4513,23 @@ function wmLabelPlacement(geometryType) {
 }
 
 /**
+ * The label classes a layer shows in this map: the Web Map's own, and otherwise the service's (ADR-379).
+ */
+function wmLabelClasses(layer) {
+  const own = ((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo;
+  if (Array.isArray(own)) return own;
+  const run = wmRuntime.get(layer);
+  return ((run && run.info && run.info.drawingInfo) || {}).labelingInfo || [];
+}
+
+/**
  * The label a layer shows in this map, read from the Web Map's `labelingInfo` — the field, the size and the colours —
  * or null when it shows none. Only a label that is one field's value is read: `$feature["name"]`, `$feature.name`
  * or the older `[name]`; anything else is an expression this viewer does not run, and the layer draws without one.
  */
 function wmLabelOf(layer) {
   if (!layer.showLabels) return null;
-  return Graticula.labelOf(((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo);
+  return Graticula.labelOf(wmLabelClasses(layer));
 }
 
 /**
@@ -4759,7 +4776,7 @@ function wmLabelPanel(layer, run, key) {
   // A date would print as milliseconds, so it is not offered; the rest are, the layer's display field first.
   const fields = wmUserFields(run.info).filter(f => !/Date/.test(f.type || ""));
   const label = wmLabelOf(layer);
-  const raw = (((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo || [])[0];
+  const raw = layer.showLabels || ((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo ? wmLabelClasses(layer)[0] : null;
   const symbol = (raw && raw.symbol) || {};
   const unread = layer.showLabels && raw && !label;
   const display = (run.info && run.info.displayField) || (fields.find(f => /String/.test(f.type || "")) || fields[0] || {}).name;
