@@ -366,7 +366,7 @@
 "experience.js:8559"
 ],
 "(min-width: 1000px)": [
-"workflow.js:303"
+"workflow.js:307"
 ],
 "(min-width: 1024px)": [
 "console.js:16586"
@@ -726,7 +726,7 @@
 ],
 "1 job": [
 "workflow.js",
-"workflow.js:353"
+"workflow.js:357"
 ],
 "1 layer found.": [
 "experience.js:9355"
@@ -1585,7 +1585,7 @@
 ],
 "A group": [
 "workflow.js",
-"workflow.js:200"
+"workflow.js:202"
 ],
 "A group holds no geometry": [
 "console.js:9020"
@@ -1639,10 +1639,10 @@
 "ErrorResponse.cs"
 ],
 "A job is one piece of work, such as an inspection or a repair, that goes through the steps of a template. Whoever a step is given to finds it here and in My work.": [
-"workflow.js:345"
+"workflow.js:349"
 ],
 "A job's file is at most 25 MB.": [
-"workflow.js:587"
+"workflow.js:599"
 ],
 "A join view shows the features of this layer with fields of another layer or table beside them. It is not a copy: an edit in either one shows in the view. The view itself is read only.": [
 "join-studio.js:92"
@@ -1745,6 +1745,9 @@
 "forms/fill.js:3967",
 "webmap.js:5420"
 ],
+"A line with {0} points": [
+"workflow.js:578"
+],
 "A linear referencing system is kept in a hosted feature service. This one shows registered data.": [
 "lrs-studio.js:186"
 ],
@@ -1840,8 +1843,8 @@
 ],
 "A member": [
 "workflow.js",
-"workflow.js:200",
-"workflow.js:518"
+"workflow.js:202",
+"workflow.js:526"
 ],
 "A member has at most {0} tasks. Remove one first.": [
 "ErrorResponse.cs"
@@ -2405,8 +2408,8 @@
 "analysis.js:273"
 ],
 "A step failed": [
-"workflow.js:337",
-"workflow.js:720"
+"workflow.js:341",
+"workflow.js:732"
 ],
 "A step length": [
 "experience-builder.js:6243"
@@ -3125,7 +3128,7 @@
 "form-attachments.js:148"
 ],
 "Add a file…": [
-"workflow.js:591"
+"workflow.js:603"
 ],
 "Add a fill": [
 "webmap-symbols.js:144"
@@ -3612,7 +3615,7 @@
 "form-designer.js:1441"
 ],
 "Add the comment": [
-"workflow.js:682"
+"workflow.js:694"
 ],
 "Add the connector first under Organization › Apps, with this return address:": [
 "index.html:1672"
@@ -4070,9 +4073,9 @@
 "story.js:1112"
 ],
 "All jobs": [
-"workflow.js:301",
-"workflow.js:718",
-"workflow.js:830"
+"workflow.js:305",
+"workflow.js:730",
+"workflow.js:842"
 ],
 "All levels": [
 "graticula-scene-tools.js:918",
@@ -4441,6 +4444,9 @@
 ],
 "An area of {0} corners.": [
 "webmap.js:5421"
+],
+"An area with {0} corners": [
+"workflow.js:578"
 ],
 "An area, or the distance between opposite sides.": [
 "hosted-tasks.json"
@@ -4906,7 +4912,7 @@
 "Anyone": [
 "workflow.js",
 "workflow.js:109",
-"workflow.js:200"
+"workflow.js:202"
 ],
 "Anyone holding a valid certificate from an authority this server trusts gets in.": [
 "console.js:2623"
@@ -5541,7 +5547,7 @@
 "webmap-form.js:431"
 ],
 "At most 25 MB.": [
-"workflow.js:591"
+"workflow.js:603"
 ],
 "At most 50 characters.": [
 "mcp-catalog-studio.js:122"
@@ -6711,17 +6717,17 @@
 "forms/fill.js:347"
 ],
 "Cancel the job": [
-"workflow.js:712"
+"workflow.js:724"
 ],
 "Cancel the job?": [
-"workflow.js:712"
+"workflow.js:724"
 ],
 "Cancel the job…": [
-"workflow.js:712"
+"workflow.js:724"
 ],
 "Cancelled": [
 "workflow.js:102",
-"workflow.js:301"
+"workflow.js:305"
 ],
 "Cancelled.": [
 "console.js:39004",
@@ -7068,7 +7074,7 @@
 "console.js:39812"
 ],
 "Change the job": [
-"workflow.js:732"
+"workflow.js:744"
 ],
 "Change the layer, {0}": [
 "dashboard-designer.js:1929"
@@ -7091,7 +7097,7 @@
 "story-builder.js:1132"
 ],
 "Change the place…": [
-"workflow.js:570"
+"workflow.js:582"
 ],
 "Change the schedule": [
 "notebook.js:1133"
@@ -7187,7 +7193,7 @@
 "webmap-form.js:250"
 ],
 "Changed last first": [
-"workflow.js:393"
+"workflow.js:397"
 ],
 "Changed on the server since you downloaded it": [
 "forms/fill.html:90",
@@ -7270,7 +7276,7 @@
 ],
 "Change…": [
 "console.js:44109",
-"workflow.js:708"
+"workflow.js:720"
 ],
 "Changing a record from the Inbox:": [
 "forms/fill.js:6021"
@@ -7544,7 +7550,7 @@
 "Choose a group": [
 "collab-studio.js:941",
 "workflow.js",
-"workflow.js:214"
+"workflow.js:216"
 ],
 "Choose a layer": [
 "analysis-forms.js:130",
@@ -7973,7 +7979,7 @@
 "collab-studio.js:41"
 ],
 "Choose the group.": [
-"workflow.js:230"
+"workflow.js:232"
 ],
 "Choose the invitation file that the other organization sent you. Nothing is accepted yet.": [
 "collab-studio.js:627"
@@ -8518,7 +8524,7 @@
 "story-builder.js:844"
 ],
 "Click the map for each corner, and twice for the last.": [
-"workflow.js:291"
+"workflow.js:295"
 ],
 "Click the map to mark the point, or use Mark the center. Escape stops.": [
 "webmap-assistant.js:285"
@@ -8533,7 +8539,7 @@
 "story-builder.js:812"
 ],
 "Click the map.": [
-"workflow.js:291"
+"workflow.js:295"
 ],
 "Click the scene to place a point.": [
 "experience.js:1590",
@@ -8683,7 +8689,7 @@
 "experience.js:3124"
 ],
 "Closed": [
-"workflow.js:716"
+"workflow.js:728"
 ],
 "Closed, and it summarises itself on the right.": [
 "console.js:11901"
@@ -8909,7 +8915,7 @@
 "stream-rules.js:233"
 ],
 "Comment": [
-"workflow.js:685"
+"workflow.js:697"
 ],
 "Comment deleted": [
 "console.js:45100"
@@ -8924,7 +8930,7 @@
 "console.js:47179"
 ],
 "Comments and history": [
-"workflow.js:685"
+"workflow.js:697"
 ],
 "Comments are turned off in this organization.": [
 "console.js:47244"
@@ -9921,7 +9927,7 @@
 "form-attachments.js:207"
 ],
 "Create the job": [
-"workflow.js:794"
+"workflow.js:806"
 ],
 "Create the layer": [
 "oriented-studio.js:299"
@@ -9970,10 +9976,10 @@
 "console.js:20870"
 ],
 "Created by me": [
-"workflow.js:301"
+"workflow.js:305"
 ],
 "Created by this job": [
-"workflow.js:724"
+"workflow.js:736"
 ],
 "Created on": [
 "console.js:20871"
@@ -12174,9 +12180,9 @@
 "console.js:27601"
 ],
 "Due": [
-"workflow.js:716",
-"workflow.js:732",
-"workflow.js:770"
+"workflow.js:728",
+"workflow.js:744",
+"workflow.js:782"
 ],
 "Due after so many days": [
 "workflow-design.js:339"
@@ -12187,12 +12193,12 @@
 "workflow-design.js:77"
 ],
 "Due soonest first": [
-"workflow.js:393"
+"workflow.js:397"
 ],
 "Due {0}": [
 "workflow.js",
-"workflow.js:338",
-"workflow.js:673"
+"workflow.js:342",
+"workflow.js:685"
 ],
 "Duplicate": [
 "scene.js:1872",
@@ -13630,7 +13636,7 @@
 "webmap.js:1529"
 ],
 "Every priority": [
-"workflow.js:392"
+"workflow.js:396"
 ],
 "Every relationship of this layer is already in the form.": [
 "webmap-form.js:191"
@@ -13687,7 +13693,7 @@
 "console.js:7034"
 ],
 "Every template": [
-"workflow.js:391"
+"workflow.js:395"
 ],
 "Every ten days": [
 "hosted-tasks.json"
@@ -14665,7 +14671,7 @@
 ],
 "Files": [
 "console.js:27849",
-"workflow.js:588"
+"workflow.js:600"
 ],
 "Files are added and deleted straight away. Cancel does not undo them.": [
 "form-attachments.js:144"
@@ -14755,7 +14761,7 @@
 "console.js:38058"
 ],
 "Filter and order": [
-"workflow.js:390"
+"workflow.js:394"
 ],
 "Filter by name": [
 "experience-builder.js:3150"
@@ -14953,7 +14959,7 @@
 "experience.js:6886"
 ],
 "Finding where you are…": [
-"workflow.js:290"
+"workflow.js:294"
 ],
 "Finding your location took too long. Try again.": [
 "experience.js:7791",
@@ -15401,7 +15407,7 @@
 ],
 "For: {0}": [
 "workflow.js",
-"workflow.js:486"
+"workflow.js:493"
 ],
 "Forest": [
 "form-designer.js:1743",
@@ -16019,7 +16025,7 @@
 "console.js:44225"
 ],
 "Give it back": [
-"workflow.js:508"
+"workflow.js:516"
 ],
 "Give it media of its own": [
 "webmap-popup-designer.js:369"
@@ -16094,7 +16100,7 @@
 "story-builder.js:1176"
 ],
 "Give the job a title.": [
-"workflow.js:733"
+"workflow.js:745"
 ],
 "Give the layer's address and choose its field first.": [
 "form-designer.js:2322"
@@ -16164,10 +16170,10 @@
 "site-studio.js:82"
 ],
 "Give the step": [
-"workflow.js:523"
+"workflow.js:531"
 ],
 "Give the step to": [
-"workflow.js:517"
+"workflow.js:525"
 ],
 "Give the story a title.": [
 "story-studio.js:59"
@@ -16214,28 +16220,28 @@
 "console.js:17983"
 ],
 "Give to…": [
-"workflow.js:510"
+"workflow.js:518"
 ],
 "Give “{0}”": [
 "workflow.js",
-"workflow.js:519"
+"workflow.js:527"
 ],
 "Given to": [
-"workflow.js:716",
-"workflow.js:731",
-"workflow.js:767"
+"workflow.js:728",
+"workflow.js:743",
+"workflow.js:779"
 ],
 "Given to another owner": [
 "console.js:45099"
 ],
 "Given to anyone": [
 "workflow.js",
-"workflow.js:673"
+"workflow.js:685"
 ],
 "Given to {0}": [
 "workflow.js",
-"workflow.js:338",
-"workflow.js:673"
+"workflow.js:342",
+"workflow.js:685"
 ],
 "Gives each area a statistic of the raster values inside it.": [
 "hosted-tasks.json"
@@ -16278,7 +16284,7 @@
 "graticula-scene-tools.js:723"
 ],
 "Go back": [
-"workflow.js:605"
+"workflow.js:617"
 ],
 "Go east on {0}": [
 "experience-core.js:3082"
@@ -16300,7 +16306,7 @@
 "index.html:4475"
 ],
 "Go on as if the answer were": [
-"workflow.js:529"
+"workflow.js:537"
 ],
 "Go on by itself": [
 "instant-core.js:202"
@@ -16372,7 +16378,7 @@
 "notebook.js:1151"
 ],
 "Go to your workflows": [
-"workflow.js:856"
+"workflow.js:868"
 ],
 "Go to {0}": [
 "scene.js:1863"
@@ -17028,7 +17034,7 @@
 "hosted-tasks.json"
 ],
 "Highest priority first": [
-"workflow.js:393"
+"workflow.js:397"
 ],
 "Highest sum": [
 "hosted-tasks.json"
@@ -17750,7 +17756,7 @@
 ],
 "In progress": [
 "workflow.js:102",
-"workflow.js:301"
+"workflow.js:305"
 ],
 "In the app, choose to enter a setup key; it is time-based.{0}": [
 "console.js:34763"
@@ -18268,7 +18274,7 @@
 "experience-builder.js:4875"
 ],
 "It failed.": [
-"workflow.js:476"
+"workflow.js:483"
 ],
 "It floats: it stays in its place on the screen as the page scrolls.": [
 "experience-builder.js:4645"
@@ -18296,6 +18302,9 @@
 ],
 "It goes left of “{0}”.": [
 "dashboard-designer.js:962"
+],
+"It goes on when this job is done:": [
+"workflow.js:502"
 ],
 "It goes right of “{0}”.": [
 "dashboard-designer.js:963"
@@ -18426,7 +18435,7 @@
 ],
 "It is anybody's again.": [
 "workflow.js",
-"workflow.js:508"
+"workflow.js:516"
 ],
 "It is at schema {0}; every machine runs a build for schema {1}, which still reads it. A newer build's migration has run. {2}": [
 "console.js:46553"
@@ -18442,7 +18451,7 @@
 ],
 "It is given.": [
 "workflow.js",
-"workflow.js:522"
+"workflow.js:530"
 ],
 "It is here and belongs to somebody else, so it was not replaced.": [
 "ErrorResponse.cs"
@@ -18470,7 +18479,7 @@
 "forms/fill.js:6367"
 ],
 "It is no longer to be done. It keeps its history, and can be opened again.": [
-"workflow.js:712"
+"workflow.js:724"
 ],
 "It is not in this group.": [
 "ErrorResponse.cs"
@@ -18554,7 +18563,7 @@
 ],
 "It is yours.": [
 "workflow.js",
-"workflow.js:507"
+"workflow.js:515"
 ],
 "It is {0} long.": [
 "experience.js:11887"
@@ -18671,7 +18680,7 @@
 "console.js:16879"
 ],
 "It waits for the other steps before it.": [
-"workflow.js:496"
+"workflow.js:504"
 ],
 "It waits in the recycle bin for {0} days, and until it is restored nobody it was shared with can download it.": [
 "console.js:36185"
@@ -18687,7 +18696,7 @@
 "forms/fill.js:6366"
 ],
 "It was created by this one": [
-"workflow.js:724"
+"workflow.js:736"
 ],
 "It was cut off at its length limit.": [
 "assistant-help.js:34"
@@ -19225,22 +19234,22 @@
 "scene.js:2711"
 ],
 "Job": [
-"workflow.js:814"
+"workflow.js:826"
 ],
 "Job {0} is created.": [
 "workflow.js",
-"workflow.js:792"
+"workflow.js:804"
 ],
 "Jobs": [
 "workflow.html:34",
-"workflow.js:388",
-"workflow.js:396"
+"workflow.js:392",
+"workflow.js:400"
 ],
 "Jobs it belongs with": [
-"workflow.js:724"
+"workflow.js:736"
 ],
 "Jobs name people and say what they did, so they are shown to signed-in members only.": [
-"workflow.js:861"
+"workflow.js:873"
 ],
 "Jobs start here.": [
 "workflow-design.js:297"
@@ -19252,7 +19261,7 @@
 "console.js:29459"
 ],
 "Jobs that wait on you": [
-"workflow.js:385"
+"workflow.js:389"
 ],
 "Jobs that were created from it go on as they were.": [
 "workflow-design.js:444"
@@ -20103,7 +20112,7 @@
 "experience.js:7846"
 ],
 "Latitude is a number from -90 to 90.": [
-"workflow.js:286"
+"workflow.js:290"
 ],
 "Latitude or y": [
 "stream-rules.js:236"
@@ -20464,7 +20473,7 @@
 ],
 "Left empty, it is “{0}”.": [
 "workflow.js",
-"workflow.js:769"
+"workflow.js:781"
 ],
 "Left empty, it says the statistic and the field.": [
 "experience-builder.js:5354"
@@ -21102,7 +21111,7 @@
 "experience.js:7846"
 ],
 "Longitude is a number from -180 to 180.": [
-"workflow.js:286"
+"workflow.js:290"
 ],
 "Longitude or x": [
 "stream-rules.js:235"
@@ -21375,7 +21384,7 @@
 "notebook.js:598"
 ],
 "Make its first template": [
-"workflow.js:346"
+"workflow.js:350"
 ],
 "Make larger": [
 "experience.js:5728"
@@ -21611,10 +21620,10 @@
 "webmap.js:4401"
 ],
 "Map of the job's place": [
-"workflow.js:565"
+"workflow.js:573"
 ],
 "Map of the jobs in the list": [
-"workflow.js:399"
+"workflow.js:403"
 ],
 "Map of the point. Use the boxes below to type it.": [
 "forms/fill.js:297",
@@ -21659,7 +21668,7 @@
 "experience-builder.js:3271"
 ],
 "Map to set the place on": [
-"workflow.js:259"
+"workflow.js:261"
 ],
 "Map tools": [
 "dashboard.js:3422",
@@ -22050,7 +22059,7 @@
 ],
 "Member's user name": [
 "workflow.js",
-"workflow.js:207"
+"workflow.js:209"
 ],
 "Members": [
 "console.js:3625",
@@ -22612,7 +22621,7 @@
 "notebook.js:545"
 ],
 "Move the job": [
-"workflow.js:743"
+"workflow.js:755"
 ],
 "Move the map": [
 "story-builder.js:846"
@@ -22642,7 +22651,7 @@
 "experience.js:10593"
 ],
 "Move to a step…": [
-"workflow.js:711"
+"workflow.js:723"
 ],
 "Move to folder…": [
 "console.js:36320",
@@ -22789,6 +22798,10 @@
 "Moving less than (metres)": [
 "stream-rules.js:281"
 ],
+"Multi": [
+"workflow.js:264",
+"workflow.js:577"
+],
 "MultiLineString": [
 "cim-symbols.js:597",
 "console.js:29766",
@@ -22927,7 +22940,7 @@
 "My work": [
 "workflow.html:39",
 "workflow.js",
-"workflow.js:864"
+"workflow.js:876"
 ],
 "My workflows": [
 "app-galleries.js:100"
@@ -23250,7 +23263,7 @@
 "arcade.js:3401"
 ],
 "Needs a file.": [
-"workflow.js:493"
+"workflow.js:500"
 ],
 "Needs the privilege to share with the public, which an administrator grants in your role.": [
 "console.js:1191"
@@ -23263,7 +23276,7 @@
 ],
 "Needs: {0}": [
 "workflow.js",
-"workflow.js:492"
+"workflow.js:499"
 ],
 "Negative is to the left.": [
 "experience-builder.js:1686"
@@ -23440,8 +23453,8 @@
 ],
 "New job": [
 "workflow.html:41",
-"workflow.js:346",
-"workflow.js:777"
+"workflow.js:350",
+"workflow.js:789"
 ],
 "New key": [
 "console.js:1808"
@@ -23598,7 +23611,7 @@
 "Newest first": [
 "index.html:832",
 "site-builder.js:672",
-"workflow.js:393"
+"workflow.js:397"
 ],
 "Next": [
 "console.js:29684",
@@ -23890,7 +23903,7 @@
 ],
 "No due day": [
 "workflow.js",
-"workflow.js:673"
+"workflow.js:685"
 ],
 "No e-mail address yet.": [
 "site.js:513"
@@ -23993,7 +24006,7 @@
 "form-attachments.js:178"
 ],
 "No files.": [
-"workflow.js:590"
+"workflow.js:602"
 ],
 "No filter is set up in this widget yet.": [
 "experience.js:4038"
@@ -24128,10 +24141,10 @@
 "site.js:380"
 ],
 "No job matches.": [
-"workflow.js:353"
+"workflow.js:357"
 ],
 "No jobs yet": [
-"workflow.js:345"
+"workflow.js:349"
 ],
 "No keys yet. A key is what a script sends instead of a password.": [
 "console.js:1811"
@@ -24427,19 +24440,19 @@
 "story.js:265"
 ],
 "No place": [
-"workflow.js:293"
+"workflow.js:297"
 ],
 "No place is pointed at.": [
 "graticula-scene-tools.js:776"
 ],
 "No place is set.": [
-"workflow.js:569"
+"workflow.js:581"
 ],
 "No place is set. Click the map, or write the longitude and latitude.": [
-"workflow.js:269"
+"workflow.js:273"
 ],
 "No place is set. Write both the longitude and the latitude.": [
-"workflow.js:287"
+"workflow.js:291"
 ],
 "No place uses a connection yet, so members do not see an assistant anywhere.": [
 "assistant-settings.js:361"
@@ -24793,7 +24806,7 @@
 "workflow-design.js:21"
 ],
 "No way of the rule fits this job. Change the field or the priority the rule asks about and try again, or move the job to a step.": [
-"workflow.js:499"
+"workflow.js:507"
 ],
 "No web map is chosen for this map yet.": [
 "experience.js:3634"
@@ -24817,8 +24830,8 @@
 "app-galleries.js:106"
 ],
 "No workflow is open": [
-"workflow.js:874",
-"workflow.js:877"
+"workflow.js:886",
+"workflow.js:889"
 ],
 "No workflow is shared with you.": [
 "app-galleries.js:104"
@@ -24887,7 +24900,7 @@
 "console.js:1323"
 ],
 "Nobody goes on with it until it is resumed. What the server has already started is finished.": [
-"workflow.js:709"
+"workflow.js:721"
 ],
 "Nobody hand-edits eighty-one provinces one at a time; they take the machine's split and adjust the whole of it, then tune a handful. Every control on this page before D-217 acted on exactly one class, which is why the owner set an opacity and reported that opacity does nothing. ADR-052 §3.20. -->": [
 "console.js:11901"
@@ -24994,7 +25007,7 @@
 "console.js:28875"
 ],
 "None of these jobs has a place.": [
-"workflow.js:377"
+"workflow.js:381"
 ],
 "None of these photographs says where it was taken.": [
 "oriented-studio.js:336"
@@ -25212,8 +25225,8 @@
 ],
 "Not chosen": [
 "workflow.js",
-"workflow.js:538",
-"workflow.js:539"
+"workflow.js:546",
+"workflow.js:547"
 ],
 "Not copied: {0}": [
 "experience.js:10822"
@@ -25563,7 +25576,7 @@
 "webmap.js:4458"
 ],
 "Not saved yet. Finishing a step saves them too.": [
-"workflow.js:550"
+"workflow.js:558"
 ],
 "Not saved.": [
 "console.js:3079",
@@ -25747,7 +25760,7 @@
 "experience-builder.js:6159"
 ],
 "Not yet": [
-"workflow.js:623"
+"workflow.js:635"
 ],
 "Not {0}": [
 "console.js:6287"
@@ -26101,7 +26114,7 @@
 "site.js:388"
 ],
 "Nothing waits on you.": [
-"workflow.js:353"
+"workflow.js:357"
 ],
 "Nothing was added.": [
 "experience.js:11156",
@@ -26194,9 +26207,9 @@
 "arcade.js:1844",
 "arcade.js:3382"
 ],
-"Now at: {0}": [
+"Now at: {0}.": [
 "workflow.js",
-"workflow.js:413"
+"workflow.js:420"
 ],
 "Now move the mark in the second picture to the same place.": [
 "oriented-viewer.js:732",
@@ -26645,7 +26658,7 @@
 ],
 "On hold": [
 "workflow.js:102",
-"workflow.js:301"
+"workflow.js:305"
 ],
 "On in 1 place: {0}.": [
 "assistant-settings.js:363"
@@ -27282,7 +27295,7 @@
 "console.js:40236"
 ],
 "Only the groups the workflow names create jobs in it.": [
-"workflow.js:346"
+"workflow.js:350"
 ],
 "Only the item's owner or an administrator changes this.": [
 "console.js:11603"
@@ -27433,11 +27446,11 @@
 ],
 "Open again": [
 "versions-studio.js:535",
-"workflow.js:713",
-"workflow.js:744"
+"workflow.js:725",
+"workflow.js:756"
 ],
 "Open again at a step…": [
-"workflow.js:711"
+"workflow.js:723"
 ],
 "Open an address": [
 "workflow.js:104"
@@ -27576,7 +27589,7 @@
 "story.js:1135"
 ],
 "Open the address": [
-"workflow.js:490"
+"workflow.js:497"
 ],
 "Open the best picture of that place": [
 "webmap-oriented.js:344"
@@ -27599,7 +27612,7 @@
 "console.js:22442"
 ],
 "Open the job again": [
-"workflow.js:743"
+"workflow.js:755"
 ],
 "Open the map": [
 "console.js:10891"
@@ -28041,11 +28054,11 @@
 "forms/fill.js:2606"
 ],
 "Overdue": [
-"workflow.js:337",
-"workflow.js:720"
+"workflow.js:341",
+"workflow.js:732"
 ],
 "Overdue only": [
-"workflow.js:394"
+"workflow.js:398"
 ],
 "Overlap them": [
 "experience-builder.js:3031"
@@ -28423,11 +28436,11 @@
 "experience-builder.js:3293"
 ],
 "Passed": [
-"workflow.js:623"
+"workflow.js:635"
 ],
 "Passed: {0}. Now at: {1}.": [
 "workflow.js",
-"workflow.js:620"
+"workflow.js:632"
 ],
 "Password": [
 "console.js:27272",
@@ -29473,7 +29486,7 @@
 "console.js:17647"
 ],
 "Progress": [
-"workflow.js:621"
+"workflow.js:633"
 ],
 "Prompt": [
 "experience-builder.js:3052"
@@ -29704,10 +29717,10 @@
 "story-builder.js:1132"
 ],
 "Put on hold": [
-"workflow.js:709"
+"workflow.js:721"
 ],
 "Put on hold…": [
-"workflow.js:709"
+"workflow.js:721"
 ],
 "Put photographs, 360 degree pictures or drone images on the map where they were taken, and measure in them.": [
 "console.js:29459"
@@ -29719,7 +29732,7 @@
 "console.js:40980"
 ],
 "Put the job on hold?": [
-"workflow.js:709"
+"workflow.js:721"
 ],
 "Put the new layer on the map:": [
 "experience-builder.js:5269"
@@ -31224,10 +31237,10 @@
 ],
 "Remove the file {0}": [
 "workflow.js",
-"workflow.js:590"
+"workflow.js:602"
 ],
 "Remove the file?": [
-"workflow.js:590"
+"workflow.js:602"
 ],
 "Remove the form": [
 "webmap-form.js:148"
@@ -31248,10 +31261,10 @@
 "collab-studio.js:774"
 ],
 "Remove the job": [
-"workflow.js:690"
+"workflow.js:702"
 ],
 "Remove the job?": [
-"workflow.js:690"
+"workflow.js:702"
 ],
 "Remove the last point": [
 "experience.js:10059",
@@ -31991,8 +32004,8 @@
 "arcade.js:3411"
 ],
 "Right now": [
-"workflow.js:623",
-"workflow.js:721"
+"workflow.js:635",
+"workflow.js:733"
 ],
 "Right of": [
 "dashboard-designer.js:663"
@@ -32568,13 +32581,13 @@
 "notebook.js:940"
 ],
 "Save the fields": [
-"workflow.js:549"
+"workflow.js:557"
 ],
 "Save the page as a file.": [
 "utility-studio.js:1403"
 ],
 "Save the place": [
-"workflow.js:580"
+"workflow.js:592"
 ],
 "Save the set-up": [
 "utility-studio.js:1378",
@@ -33240,7 +33253,7 @@
 "site.js:307"
 ],
 "Search the jobs": [
-"workflow.js:389"
+"workflow.js:393"
 ],
 "Search the layers and images you may read": [
 "notebook.js:947"
@@ -33896,7 +33909,7 @@
 "experience.js:5975"
 ],
 "Set a place first.": [
-"workflow.js:578"
+"workflow.js:590"
 ],
 "Set as analysis input": [
 "experience-core.js:6528",
@@ -33999,10 +34012,10 @@
 "experience.js:5975"
 ],
 "Set the place": [
-"workflow.js:506"
+"workflow.js:514"
 ],
 "Set the place…": [
-"workflow.js:570"
+"workflow.js:582"
 ],
 "Set thumbnail…": [
 "console.js:36394"
@@ -34389,7 +34402,7 @@
 "scene.js:1405"
 ],
 "Show all jobs": [
-"workflow.js:356"
+"workflow.js:360"
 ],
 "Show all time": [
 "webmap.html:933"
@@ -34890,7 +34903,7 @@
 "index.html:432"
 ],
 "Sign in first": [
-"workflow.js:861"
+"workflow.js:873"
 ],
 "Sign in in a new tab": [
 "notebook.js:49",
@@ -35073,7 +35086,7 @@
 ],
 "Since {0}": [
 "workflow.js",
-"workflow.js:487"
+"workflow.js:494"
 ],
 "Single": [
 "console.js:20877",
@@ -35201,7 +35214,7 @@
 "index.html:86"
 ],
 "Skip the step": [
-"workflow.js:531"
+"workflow.js:539"
 ],
 "Skip to content": [
 "index.html:86"
@@ -35228,20 +35241,20 @@
 ],
 "Skip “{0}”?": [
 "workflow.js",
-"workflow.js:530"
+"workflow.js:538"
 ],
 "Skipped for readers who turned on reduced motion. Needs the Play button.": [
 "experience-builder.js:6253"
 ],
 "Skipped.": [
 "workflow.js",
-"workflow.js:531"
+"workflow.js:539"
 ],
 "Skipped: {0}": [
 "console.js:38193"
 ],
 "Skip…": [
-"workflow.js:511"
+"workflow.js:519"
 ],
 "Sky": [
 "hosted-tasks.json"
@@ -37326,7 +37339,7 @@
 "collab-studio.js:578"
 ],
 "Take it": [
-"workflow.js:507"
+"workflow.js:515"
 ],
 "Take off the site": [
 "site-builder.js:793"
@@ -37350,7 +37363,7 @@
 ],
 "Taken by {0}": [
 "workflow.js",
-"workflow.js:486"
+"workflow.js:493"
 ],
 "Taken in": [
 "webmap-oriented.js:351"
@@ -38569,7 +38582,7 @@
 ],
 "The end": [
 "workflow.js",
-"workflow.js:632"
+"workflow.js:644"
 ],
 "The end date is before the start date.": [
 "console.js:38605"
@@ -38719,7 +38732,7 @@
 ],
 "The file could not be downloaded: {0}": [
 "experience.js:11721",
-"workflow.js:598"
+"workflow.js:610"
 ],
 "The file could not be opened: {0}": [
 "form-attachments.js:365",
@@ -38742,7 +38755,7 @@
 ],
 "The file is added.": [
 "workflow.js",
-"workflow.js:587"
+"workflow.js:599"
 ],
 "The file is being written…": [
 "site.js",
@@ -38754,7 +38767,7 @@
 ],
 "The file is removed.": [
 "workflow.js",
-"workflow.js:590"
+"workflow.js:602"
 ],
 "The file is too large to be a collaboration's.": [
 "collab-studio.js:112"
@@ -38861,7 +38874,7 @@
 ],
 "The first {0}: more wait on you.": [
 "workflow.js",
-"workflow.js:353"
+"workflow.js:357"
 ],
 "The fixed length": [
 "lrs-studio.js:638"
@@ -39220,7 +39233,7 @@
 "collab-studio.js:321"
 ],
 "The job": [
-"workflow.js:722"
+"workflow.js:734"
 ],
 "The job ends": [
 "workflow-design.js",
@@ -39237,65 +39250,67 @@
 "console.js:30572"
 ],
 "The job goes on as if the step were done. Its history says that you skipped it.": [
-"workflow.js:530"
+"workflow.js:538"
 ],
 "The job goes on from the step you choose.": [
-"workflow.js:743"
+"workflow.js:755"
 ],
 "The job goes on.": [
 "workflow.js",
-"workflow.js:710"
+"workflow.js:722"
 ],
 "The job goes with its comments, files and history, and cannot be brought back. Cancelling it keeps them.": [
-"workflow.js:690"
+"workflow.js:702"
 ],
 "The job is cancelled.": [
 "workflow.js",
-"workflow.js:712"
+"workflow.js:724"
+],
+"The job is done.": [
+"workflow.js",
+"workflow.js:416"
 ],
 "The job is moved.": [
 "workflow.js",
-"workflow.js:744"
+"workflow.js:756"
 ],
 "The job is no longer at that step: somebody may have finished it.": [
 "ErrorResponse.cs"
 ],
 "The job is on hold.": [
 "workflow.js",
-"workflow.js:503",
-"workflow.js:709"
+"workflow.js:511",
+"workflow.js:721"
 ],
 "The job is on hold: resume it first.": [
 "ErrorResponse.cs"
 ],
 "The job is open again.": [
 "workflow.js",
-"workflow.js:713",
-"workflow.js:744"
+"workflow.js:725",
+"workflow.js:756"
 ],
 "The job is over: reopen it to change it.": [
 "ErrorResponse.cs"
 ],
 "The job is removed.": [
 "workflow.js",
-"workflow.js:697"
+"workflow.js:709"
 ],
 "The job itself is unaffected — it is the server's, and its record is at": [
 "console.js:30513"
 ],
 "The job leaves every step it is at and goes on from the step you choose. What the server is doing for it is stopped.": [
-"workflow.js:743"
+"workflow.js:755"
 ],
 "The job was done": [
-"workflow.js",
-"workflow.js:412",
-"workflow.js:664"
+"workflow.js:676"
 ],
 "The job's place": [
-"workflow.js:575"
+"workflow.js:587"
 ],
 "The jobs could not be read: {0}": [
-"workflow.js:327"
+"workflow.js:331"
 ],
 "The key before it, made {0}, still decrypts.": [
 "console.js:2829"
@@ -39905,7 +39920,7 @@
 ],
 "The members of {0} cannot open this workflow. Share the item with the group first.": [
 "workflow-design.js:464",
-"workflow.js:488"
+"workflow.js:495"
 ],
 "The microphone could not be started. Choose a recording instead.": [
 "forms/fill.js:374",
@@ -40057,10 +40072,10 @@
 "ErrorResponse.cs"
 ],
 "The notebook could not be started:": [
-"workflow.js:474"
+"workflow.js:481"
 ],
 "The notebook ended with an error:": [
-"workflow.js:474"
+"workflow.js:481"
 ],
 "The notebook has just stopped running. Start it again to run its cells.": [
 "ErrorResponse.cs"
@@ -40467,22 +40482,22 @@
 "graticula-scene-tools.js:827"
 ],
 "The place is set.": [
-"workflow.js:269"
+"workflow.js:273"
 ],
 "The place is set: a line.": [
-"workflow.js:269"
+"workflow.js:273"
 ],
 "The place is set: an area.": [
-"workflow.js:269"
+"workflow.js:273"
 ],
 "The place may be too far from a street.": [
 "experience.js:6893"
 ],
 "The place was removed": [
-"workflow.js:673"
+"workflow.js:685"
 ],
 "The place was set": [
-"workflow.js:673"
+"workflow.js:685"
 ],
 "The placed point is removed.": [
 "experience.js:1583",
@@ -41148,7 +41163,7 @@
 ],
 "The server does it": [
 "workflow-design.js:286",
-"workflow.js:623"
+"workflow.js:635"
 ],
 "The server does it at once.": [
 "workflow-design.js:291"
@@ -41176,7 +41191,11 @@
 "backups-restore.js:209"
 ],
 "The server is doing it.": [
-"workflow.js:495"
+"workflow.js:503"
+],
+"The server is doing “{0}”.": [
+"workflow.js",
+"workflow.js:419"
 ],
 "The server is not ready ({0}{1}).": [
 "store-ha.js:261"
@@ -41774,10 +41793,10 @@
 "console.js:27313"
 ],
 "The tool ended with an error:": [
-"workflow.js:474"
+"workflow.js:481"
 ],
 "The tool refused what it was given:": [
-"workflow.js:474"
+"workflow.js:481"
 ],
 "The tools could not be read: {0}": [
 "mcp-catalog-studio.js:109"
@@ -42170,7 +42189,7 @@
 "console.js:2894"
 ],
 "There are no jobs yet.": [
-"workflow.js:353"
+"workflow.js:357"
 ],
 "There are no layers you can read yet. Publish one from": [
 "webmap.js:2514"
@@ -42188,7 +42207,7 @@
 "utility-studio.js:812"
 ],
 "There are none.": [
-"workflow.js:353"
+"workflow.js:357"
 ],
 "There is already a collaboration called '{0}'.": [
 "collab-studio.js:111"
@@ -42279,7 +42298,7 @@
 "collab-studio.js:111"
 ],
 "There is no such job in this workflow. It may have been removed.": [
-"workflow.js:824"
+"workflow.js:836"
 ],
 "There is no such participant in this collaboration.": [
 "collab-studio.js:122"
@@ -42306,7 +42325,7 @@
 "ErrorResponse.cs"
 ],
 "There is no workflow here that you may open. Ask its owner to share it.": [
-"workflow.js:877"
+"workflow.js:889"
 ],
 "There is no workspace. Add one to share items.": [
 "collab-studio.js:345"
@@ -42493,7 +42512,7 @@
 "notebook.js:1158"
 ],
 "This address names no workflow.": [
-"workflow.js:874"
+"workflow.js:886"
 ],
 "This answer comes from the server and needs a connection. It fills in by itself when you are back online; if you submit before then, it is left empty.": [
 "forms/fill.js:421",
@@ -42733,7 +42752,7 @@
 "dashboard-designer.js:1269"
 ],
 "This device did not say where you are.": [
-"workflow.js:290"
+"workflow.js:294"
 ],
 "This dictionary cannot be changed: it is immutable.": [
 "arcade.js:585",
@@ -42866,7 +42885,7 @@
 "console.js:32360"
 ],
 "This has to be filled in.": [
-"workflow.js:779"
+"workflow.js:791"
 ],
 "This image has {0} bands. Bands are numbered from 1, as ArcGIS shows them.": [
 "console.js:42924"
@@ -43878,8 +43897,8 @@
 "experience-builder.js:969"
 ],
 "This workflow has no templates yet.": [
-"workflow.js:346",
-"workflow.js:752"
+"workflow.js:350",
+"workflow.js:764"
 ],
 "This workspace does not take edits from your organization.": [
 "collab-studio.js:143"
@@ -44192,7 +44211,7 @@
 ],
 "Title or number": [
 "workflow.js",
-"workflow.js:389"
+"workflow.js:393"
 ],
 "Title orientation": [
 "dashboard-designer.js:1439"
@@ -44213,7 +44232,7 @@
 ],
 "Title: {0}": [
 "workflow.js",
-"workflow.js:673"
+"workflow.js:685"
 ],
 "To": [
 "chart-core.js:916",
@@ -44633,7 +44652,7 @@
 ],
 "Trying again.": [
 "workflow.js",
-"workflow.js:501"
+"workflow.js:509"
 ],
 "Trying {0}… This takes up to 15 seconds.": [
 "assistant-settings.js:784"
@@ -46247,7 +46266,7 @@
 "console.js:44726"
 ],
 "Waiting on me": [
-"workflow.js:301"
+"workflow.js:305"
 ],
 "Waiting to be sent": [
 "console.js:45305"
@@ -46265,6 +46284,9 @@
 ],
 "Waiting: the server has no room for another notebook yet": [
 "notebook.js:556"
+],
+"Waits for other steps": [
+"workflow.js:635"
 ],
 "Walking distance": [
 "hosted-tasks.json"
@@ -46843,8 +46865,8 @@
 ],
 "What the server does in this job, it does with the rights of {0}.": [
 "workflow.js",
-"workflow.js:624",
-"workflow.js:772"
+"workflow.js:636",
+"workflow.js:784"
 ],
 "What the server itself reported is in": [
 "console.js:35734"
@@ -47087,7 +47109,7 @@
 "console.js:26323"
 ],
 "Where I am": [
-"workflow.js:290"
+"workflow.js:294"
 ],
 "Where a panel changes the stage": [
 "experience-builder.js:4876"
@@ -47246,7 +47268,7 @@
 "hosted-tasks.json"
 ],
 "Which jobs": [
-"workflow.js:397"
+"workflow.js:401"
 ],
 "Which jobs go through it, who does them and who decides.": [
 "console.js:36729"
@@ -47434,18 +47456,18 @@
 "Whoever created the job": [
 "workflow.js",
 "workflow.js:111",
-"workflow.js:200"
+"workflow.js:202"
 ],
 "Whoever has the job": [
 "workflow.js",
 "workflow.js:110",
-"workflow.js:200"
+"workflow.js:202"
 ],
 "Whoever it is shared with opens it with this link.": [
 "console.js:6608"
 ],
 "Whoever manages this workflow has to try it again or skip it.": [
-"workflow.js:500"
+"workflow.js:508"
 ],
 "Whoever this item is shared with can connect to it. Each tool runs as the person who connected, with their permissions.": [
 "mcp-catalog-studio.js:310"
@@ -47482,8 +47504,8 @@
 "webmap.html:800"
 ],
 "Why (optional)": [
-"workflow.js:709",
-"workflow.js:712"
+"workflow.js:721",
+"workflow.js:724"
 ],
 "Why this is in the way.": [
 "index.html:472"
@@ -48020,7 +48042,7 @@
 "lrs-studio.js:537"
 ],
 "Write the member's user name.": [
-"workflow.js:230"
+"workflow.js:232"
 ],
 "Write the page colour as #rrggbb, such as #f4f6f8.": [
 "form-designer.js:1877"
@@ -48550,7 +48572,7 @@
 "Your comment is added.": [
 "console.js:47353",
 "workflow.js",
-"workflow.js:682"
+"workflow.js:694"
 ],
 "Your comment {0}, left {1}, will be removed for everyone who can open this item. This cannot be undone.": [
 "console.js:47377"
@@ -49684,7 +49706,7 @@
 "workflow-design.js:144"
 ],
 "contains the text {0}": [
-"workflow.js:650"
+"workflow.js:662"
 ],
 "contingent values": [
 "contingent-studio.js:53"
@@ -49865,7 +49887,7 @@
 "hosted-tasks.json"
 ],
 "due day": [
-"workflow.js:654"
+"workflow.js:666"
 ],
 "e.g. street_trees": [
 "scene.html:554"
@@ -50564,7 +50586,7 @@
 ],
 "is empty": [
 "workflow-design.js:144",
-"workflow.js:650"
+"workflow.js:662"
 ],
 "is equal to": [
 "experience-builder.js:5699",
@@ -50573,7 +50595,7 @@
 ],
 "is filled in": [
 "workflow-design.js:144",
-"workflow.js:650"
+"workflow.js:662"
 ],
 "is gone. Nothing was published on it, so no service stopped serving.": [
 "console.js:27760"
@@ -53101,7 +53123,7 @@
 "console.js:11781"
 ],
 "who has the job": [
-"workflow.js:654"
+"workflow.js:666"
 ],
 "whose rows carry coordinates. A geodatabase, GeoPackage or KML can hold many layers, so it is read by a separate process and this screen reports what is in it rather than publishing straight away.": [
 "console.js:29818"
@@ -53392,7 +53414,7 @@
 "console.js:1768"
 ],
 "{0} added a file": [
-"workflow.js:665"
+"workflow.js:677"
 ],
 "{0} added at the end.": [
 "webmap-form.js:819",
@@ -53599,7 +53621,7 @@
 "experience.js:14125"
 ],
 "{0} cancelled the job": [
-"workflow.js:664"
+"workflow.js:676"
 ],
 "{0} candidates for “{1}”; the best scores {2} of 100, tied with another.": [
 "locator-studio.js:189"
@@ -53618,7 +53640,7 @@
 ],
 "{0} cannot open this workflow. Share the item with them first.": [
 "workflow-design.js:464",
-"workflow.js:488"
+"workflow.js:495"
 ],
 "{0} cannot take the input “{1}”.": [
 "form-info.js:617"
@@ -53631,7 +53653,7 @@
 "webmap-charts.js:431"
 ],
 "{0} changed the job": [
-"workflow.js:665"
+"workflow.js:677"
 ],
 "{0} changes are waiting for your answer.": [
 "assistant-studio.js:411"
@@ -53748,10 +53770,10 @@
 "experience.js:9243"
 ],
 "{0} created a job": [
-"workflow.js:665"
+"workflow.js:677"
 ],
 "{0} created the job": [
-"workflow.js:662"
+"workflow.js:674"
 ],
 "{0} created, but the layer's filter or the time window hides it here.": [
 "webmap.js:5319"
@@ -53864,8 +53886,8 @@
 ],
 "{0} failed": [
 "workflow.js",
-"workflow.js:331",
-"workflow.js:413"
+"workflow.js:335",
+"workflow.js:675"
 ],
 "{0} failed with a server error in the last {1} minutes. Clients reach it and get an error.": [
 "console.js:18272"
@@ -53981,10 +54003,10 @@
 "console.js:16865"
 ],
 "{0} gave {1} back": [
-"workflow.js:663"
+"workflow.js:675"
 ],
 "{0} gave {1} to {2}": [
-"workflow.js:664"
+"workflow.js:676"
 ],
 "{0} goes to the record.": [
 "experience.js:3206"
@@ -54304,7 +54326,7 @@
 "console.js:6781"
 ],
 "{0} is done": [
-"workflow.js:662"
+"workflow.js:674"
 ],
 "{0} is done.": [
 "analysis.js:646"
@@ -54641,9 +54663,7 @@
 "contingent.js:416"
 ],
 "{0} is running": [
-"workflow.js",
-"workflow.js:331",
-"workflow.js:413"
+"workflow.js:335"
 ],
 "{0} is saved to My content": [
 "experience.js:9248"
@@ -54830,7 +54850,7 @@
 ],
 "{0} jobs": [
 "workflow.js",
-"workflow.js:353"
+"workflow.js:357"
 ],
 "{0} joined {1}. They sign in at {2} as {3}.": [
 "console.js:32635"
@@ -54919,10 +54939,10 @@
 "webmap.js:2524"
 ],
 "{0} led to the end": [
-"workflow.js:663"
+"workflow.js:675"
 ],
 "{0} led to {1}": [
-"workflow.js:663"
+"workflow.js:675"
 ],
 "{0} left {1}.": [
 "stream-rules-core.js:101"
@@ -55040,7 +55060,7 @@
 "assistant-studio.js:796"
 ],
 "{0} moved the job to {1}": [
-"workflow.js:663"
+"workflow.js:675"
 ],
 "{0} moved to {1} of {2}.": [
 "locator-order.js:44"
@@ -55201,7 +55221,7 @@
 ],
 "{0} of {1} jobs": [
 "workflow.js",
-"workflow.js:353"
+"workflow.js:357"
 ],
 "{0} of {1} layers": [
 "console.js:25006"
@@ -55265,7 +55285,7 @@
 "console.js:15904"
 ],
 "{0} opened the job again": [
-"workflow.js:664"
+"workflow.js:676"
 ],
 "{0} opens the first record: it edits one record at a time.": [
 "experience.js:3229"
@@ -55357,7 +55377,7 @@
 "console.js:2424"
 ],
 "{0} put the job on hold": [
-"workflow.js:664"
+"workflow.js:676"
 ],
 "{0} px, {1} levels, EPSG:{2}, drawn on request": [
 "console.js:22075"
@@ -55437,7 +55457,7 @@
 "experience.js:2972"
 ],
 "{0} removed a file": [
-"workflow.js:665"
+"workflow.js:677"
 ],
 "{0} removed from the ground.": [
 "console.js:28767"
@@ -55473,7 +55493,7 @@
 "experience.js:8160"
 ],
 "{0} resumed the job": [
-"workflow.js:664"
+"workflow.js:676"
 ],
 "{0} routes were added.": [
 "lrs-studio.js:924"
@@ -55552,7 +55572,7 @@
 "console.js:1421"
 ],
 "{0} set values": [
-"workflow.js:663"
+"workflow.js:675"
 ],
 "{0} settings need": [
 "dashboard-designer.js:2542"
@@ -55783,7 +55803,7 @@
 "console.js:45883"
 ],
 "{0} tried {1} again": [
-"workflow.js:663"
+"workflow.js:675"
 ],
 "{0} under maintenance": [
 "console.js:46587"
@@ -55815,10 +55835,12 @@
 "{0} variables": [
 "console.js:41959"
 ],
+"{0} waits for another job": [
+"workflow.js:335"
+],
 "{0} waits for other steps": [
 "workflow.js",
-"workflow.js:331",
-"workflow.js:413"
+"workflow.js:335"
 ],
 "{0} was added as element {1}. Apply to this map to use it.": [
 "webmap-popup-designer.js:574"
@@ -55995,7 +56017,7 @@
 "assistant-settings.js:132"
 ],
 "{0} wrote": [
-"workflow.js:665"
+"workflow.js:677"
 ],
 "{0} yd": [
 "experience.js:5852"
@@ -56248,7 +56270,7 @@
 ],
 "{0}, taken by {1}": [
 "workflow.js",
-"workflow.js:331"
+"workflow.js:335"
 ],
 "{0}, to": [
 "dashboard.js:2759"
@@ -56501,31 +56523,31 @@
 "form-designer.js:1309"
 ],
 "{0}Group": [
-"workflow.js:215",
-"workflow.js:230"
+"workflow.js:217",
+"workflow.js:232"
 ],
 "{0}Hint": [
-"workflow.js:182",
-"workflow.js:183"
+"workflow.js:184",
+"workflow.js:185"
 ],
 "{0}Hits": [
 "locator-studio.js:466",
 "locator-studio.js:470"
 ],
 "{0}Kind": [
-"workflow.js:292"
+"workflow.js:296"
 ],
 "{0}Map": [
-"workflow.js:259"
+"workflow.js:261"
 ],
 "{0}Name": [
 "console.js:1875",
-"workflow.js:207",
-"workflow.js:230"
+"workflow.js:209",
+"workflow.js:232"
 ],
 "{0}Names": [
-"workflow.js:206",
-"workflow.js:207"
+"workflow.js:208",
+"workflow.js:209"
 ],
 "{0}Only needed when the directory's certificate comes from an authority this server's machine does not trust — usually a domain's own, as Active Directory Certificate Services issues. Paste that authority's certificate in PEM. Empty trusts only what the machine trusts.": [
 "console.js:2552"
@@ -56935,6 +56957,10 @@
 "“{0}” duplicated as “{1}”. Not saved yet.": [
 "dashboard-designer.js:934"
 ],
+"“{0}” failed.": [
+"workflow.js",
+"workflow.js:418"
+],
 "“{0}” filters by what you entered.": [
 "experience.js:4248"
 ],
@@ -56962,7 +56988,7 @@
 ],
 "“{0}” is done.": [
 "workflow.js",
-"workflow.js:470"
+"workflow.js:477"
 ],
 "“{0}” is not a GeoJSON file.": [
 "experience.js:6387"
@@ -57021,7 +57047,7 @@
 ],
 "“{0}” needs a file: add one first.": [
 "workflow.js",
-"workflow.js:466"
+"workflow.js:473"
 ],
 "“{0}” needs a number, so {1} was kept.": [
 "experience-builder.js:3521"
@@ -57034,7 +57060,7 @@
 ],
 "“{0}” needs this.": [
 "workflow.js",
-"workflow.js:465"
+"workflow.js:472"
 ],
 "“{0}” opens on “{1}”. Not saved yet.": [
 "experience-builder.js:5039"
@@ -57077,6 +57103,14 @@
 ],
 "“{0}” taken out of the summary. Not saved yet.": [
 "experience-builder.js:5459"
+],
+"“{0}” waits for other steps.": [
+"workflow.js",
+"workflow.js:418"
+],
+"“{0}” waits until job #{1} is done.": [
+"workflow.js",
+"workflow.js:419"
 ],
 "“{0}” was added.": [
 "console.js:17209"

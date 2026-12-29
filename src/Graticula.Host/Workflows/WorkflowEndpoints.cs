@@ -151,6 +151,7 @@ internal static class WorkflowEndpoints
             {
                 step = a.Step, name = template.Step(a.Step)?.Name, state = a.State, taken = a.Taken, assign = template.Step(a.Step) is { } s ? Say(s.Assign) : null,
                 mine = a.State == "active" && Mine(caller, template, job.State, a),
+                child = a.State == "working" && a.Handle is not null && template.Step(a.Step)?.Kind == "job" ? true : (bool?)null,
             }),
             location = job.State.Location is { } place ? JsonNode.Parse(place) : null,
             created = job.Created.ToUnixTimeMilliseconds(),
@@ -236,6 +237,7 @@ internal static class WorkflowEndpoints
                     state = a.State,
                     since = a.Since.ToUnixTimeMilliseconds(),
                     taken = a.Taken,
+                    child = a.State == "working" && step.Kind == "job" && a.Handle is { } made && children.FirstOrDefault(c => c.Id.ToString("N") == made) is { } child ? Short(child) : null,
                     unreached = beyond.Contains(a.Step) ? true : (bool?)null,
                     why = a.Why,
                     assign = Say(step.Assign),

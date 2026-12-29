@@ -174,6 +174,8 @@
     input.setAttribute("aria-describedby", why.id);
     for (const e of ["input", "change"]) input.addEventListener(e, () => well(input), { once: true });
     input.focus();
+    // The focus brings the field into sight and not what is said below it, which the foot of a dialog then covers.
+    why.scrollIntoView({ block: "nearest" });
   }
   function well(input) { $(`${input.id}Why`)?.remove(); input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); }
 
@@ -259,14 +261,16 @@
     const source = new ol.source.Vector(), target = el("div.wfMap", { id: `${id}Map`, "aria-label": "Map to set the place on", role: "group" });
     const says = el("p.wfHint", { role: "status" });
     const x = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", dir: "ltr" }), y = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", dir: "ltr" });
-    let map = null, draw = null, shape = "Point";
+    let map = null, draw = null, shape = value ? value.type.replace("Multi", "") : "Point";
+    /** Said once and not again with every letter: what a live region is given anew is read anew. */
+    const tellPlace = words => { if (says.dataset.said !== words) { says.dataset.said = words; says.textContent = words; } };
     let half = null;
-    const put = (g, from) => {
+    const put = (g, from, quiet = false) => {
       place = g; half = null;
       source.clear();
       if (g) source.addFeature(new ol.Feature(geo().readGeometry(g)));
       if (!["fields", "letters"].includes(from)) { well(x); well(y); x.value = g && g.type === "Point" ? String(g.coordinates[0]) : ""; y.value = g && g.type === "Point" ? String(g.coordinates[1]) : ""; }
-      says.textContent = !g ? "No place is set. Click the map, or write the longitude and latitude." : g.type === "Point" ? "The place is set." : g.type === "LineString" ? "The place is set: a line." : "The place is set: an area.";
+      if (!quiet) tellPlace(!g ? "No place is set. Click the map, or write the longitude and latitude." : g.type === "Point" ? "The place is set." : g.type === "LineString" ? "The place is set: a line." : "The place is set: an area.");
       if (g && from !== "map" && from !== "letters" && map) fit(map, source);
     };
     const arm = () => {
@@ -282,18 +286,18 @@
       const a = one(x, 180), b = one(y, 90);
       if (a !== null && b !== null) { put({ type: "Point", coordinates: [a, b] }, from); return; }
       // The old point is not what is written any more.
-      put(null, from);
+      put(null, from, true);
       half = a === null ? [x, "Longitude is a number from -180 to 180."] : [y, "Latitude is a number from -90 to 90."];
-      says.textContent = "No place is set. Write both the longitude and the latitude.";
+      tellPlace("No place is set. Write both the longitude and the latitude.");
     };
     for (const input of [x, y]) { input.addEventListener("input", () => typed("letters")); input.addEventListener("change", () => typed("fields")); }
-    const here = navigator.geolocation ? el("button", { type: "button", onclick: () => { says.textContent = "Finding where you are…"; navigator.geolocation.getCurrentPosition(p => put({ type: "Point", coordinates: [p.coords.longitude, p.coords.latitude].map(n => Math.round(n * 1e7) / 1e7) }), () => { says.textContent = "This device did not say where you are."; }, { enableHighAccuracy: true, timeout: 15000 }); } }, "Where I am") : null;
-    const kind = select([["Point", "A point"], ["LineString", "A line"], ["Polygon", "An area"]], "Point", v => { shape = v; arm(); says.textContent = v === "Point" ? "Click the map." : "Click the map for each corner, and twice for the last."; });
+    const here = navigator.geolocation ? el("button", { type: "button", onclick: () => { tellPlace("Finding where you are…"); navigator.geolocation.getCurrentPosition(p => put({ type: "Point", coordinates: [p.coords.longitude, p.coords.latitude].map(n => Math.round(n * 1e7) / 1e7) }), () => tellPlace("This device did not say where you are."), { enableHighAccuracy: true, timeout: 15000 }); } }, "Where I am") : null;
+    const kind = select([["Point", "A point"], ["LineString", "A line"], ["Polygon", "An area"]], shape, v => { shape = v; arm(); tellPlace(v === "Point" ? "Click the map." : "Click the map for each corner, and twice for the last."); });
     const box = el("fieldset.wfPlace", {}, el("legend", {}, "Location"), el("div.wfPair", {}, field(`${id}Kind`, "Drawn as", kind), field(`${id}X`, "Longitude", x), field(`${id}Y`, "Latitude", y)),
       el("p.wfRow", {}, here, el("button", { type: "button", onclick: () => put(null) }, "No place")), target, says);
     /** The place, null for none, or undefined when what is written is no place, having said so beside the field. */
     const read = () => { if (half) { wrong(half[0], half[1]); return undefined; } return place; };
-    return { box, read, touched: () => !!(place || half), show() { map = mapIn(target, [new ol.layer.Vector({ source, style: look(ink("--c2")) })]); arm(); put(place); } };
+    return { box, read, touched: () => !!(place || half), changed: () => !!half || JSON.stringify(place) !== JSON.stringify(value || null), show() { map = mapIn(target, [new ol.layer.Vector({ source, style: look(ink("--c2")) })]); arm(); put(place); } };
   }
 
   // ------------------------------------------------------------------------------------------------- the list
@@ -328,7 +332,7 @@
   }
 
   const chip = (words, kind) => el("span.wfChip", { "data-is": kind }, words);
-  const stands = j => (j.status !== "open" && j.status !== "held" ? null : j.at.map(a => (a.state === "failed" ? tl("{0} failed", a.name) : a.state === "working" ? tl("{0} is running", a.name) : a.state === "waiting" ? tl("{0} waits for other steps", a.name) : a.taken ? tl("{0}, taken by {1}", a.name, a.taken) : a.name)).map(apart).join(" · "));
+  const stands = j => (j.status !== "open" && j.status !== "held" ? null : j.at.map(a => (a.state === "failed" ? tl("{0} failed", a.name) : a.state === "working" ? tl(a.child ? "{0} waits for another job" : "{0} is running", a.name) : a.state === "waiting" ? tl("{0} waits for other steps", a.name) : a.taken ? tl("{0}, taken by {1}", a.name, a.taken) : a.name)).map(apart).join(" · "));
   function row(j) {
     const to = ITEM_ID ? `#job=${j.number}` : `/studio/workflow.html?id=${encodeURIComponent(j.item)}#job=${j.number}`;
     const failed = j.at.some(a => a.state === "failed") && ["open", "held"].includes(j.status);
@@ -409,8 +413,11 @@
   /** What is otherwise with the steps than it was, said: a step that failed while one waited was seen and not heard. */
   function news(was, job) {
     if (!was || was.id !== job.id) return "";
-    if (job.status === "done" && was.status !== "done") return tl("The job was done");
-    return job.at.filter(a => !was.at.some(b => b.step === a.step && b.state === a.state)).map(a => (a.state === "failed" ? tl("{0} failed", a.name) : a.state === "working" ? tl("{0} is running", a.name) : a.state === "waiting" ? tl("{0} waits for other steps", a.name) : tl("Now at: {0}", a.name))).join(". ");
+    if (job.status === "done" && was.status !== "done") return tl("The job is done.");
+    const fresh = job.at.filter(a => !was.at.some(b => b.step === a.step && b.state === a.state && b.child?.id === a.child?.id)), now = fresh.filter(a => a.state === "active");
+    return [...fresh.filter(a => a.state !== "active").map(a => (a.state === "failed" ? tl("“{0}” failed.", a.name) : a.state === "waiting" ? tl("“{0}” waits for other steps.", a.name)
+      : a.child ? tl("“{0}” waits until job #{1} is done.", a.name, a.child.number) : tl("The server is doing “{0}”.", a.name))),
+    ...(now.length ? [tl("Now at: {0}.", now.map(a => `“${a.name}”`).join(", "))] : [])].join(" ");
   }
   /** What was written on a job and not saved stays with it while other pages of the workflow are looked at. */
   function stash() {
@@ -492,7 +499,8 @@
     if (labels.length && a.does) add(box, el("p.wfHint", { translate: "no", dir: "auto" }, tl("Needs: {0}", labels.map(f => f.label).join(", "))));
     if (a.needsFile && a.does && !j.files.length) add(box, el("p.wfHint", {}, "Needs a file."));
     const row = el("p.wfRow");
-    if (a.state === "working") add(box, el("p.wfWorking", {}, "The server is doing it."));
+    if (a.state === "working" && a.child) add(box, el("p", {}, "It goes on when this job is done:"), el("p", {}, el("a.wfGo", { href: `#job=${a.child.number}`, translate: "no", dir: "auto" }, `#${a.child.number} ${a.child.title}`)));
+    else if (a.state === "working") add(box, el("p.wfWorking", {}, "The server is doing it."));
     if (a.state === "waiting") add(box, el("p", {}, "It waits for the other steps before it."));
     if (a.state === "failed") {
       if (a.kind !== "decide") add(box, whyNot(a.why));
@@ -565,6 +573,10 @@
       const target = el("div.wfMap", { role: "group", "aria-label": "Map of the job's place" }), source = new ol.source.Vector({ features: [new ol.Feature(geo().readGeometry(j.location))] });
       add(box, target);
       if (j.location.type === "Point") add(box, el("p.wfHint", { translate: "no", dir: "ltr" }, `${j.location.coordinates[1]}, ${j.location.coordinates[0]}`));
+      else {
+        const line = /LineString$/.test(j.location.type), parts = j.location.type.startsWith("Multi") ? j.location.coordinates : [j.location.coordinates];
+        add(box, el("p.wfHint", { translate: "no" }, tl(line ? "A line with {0} points" : "An area with {0} corners", parts.reduce((n, p) => n + (line ? p.length : p.reduce((m, ring) => m + ring.length - 1, 0)), 0))));
+      }
       requestAnimationFrame(() => { if (target.isConnected) fit(mapIn(target, [new ol.layer.Vector({ source, style: look(ink("--c2")) })], { read: true }), source, 15); });
     } else add(box, el("p.wfHint", {}, "No place is set."));
     if (j.may.change) add(box, el("p", {}, el("button", { type: "button", id: "wfPlace", onclick: () => placeDialog() }, j.location ? "Change the place…" : "Set the place…")));
@@ -577,7 +589,7 @@
       if (place === undefined) return;
       if (!place && !state.job.location) { box.says("Set a place first.", true); return; }
       try { const got = await api(jobUrl(state.job), { json: { location: place ?? false } }); box.close(); take(got); heard(tl("Saved.")); if (then && place) then(); } catch (e) { box.says(reason(e), true); }
-    } }, "Save the place")], { wide: true });
+    } }, "Save the place")], { wide: true, written: () => where.changed() });
     where.show();
     $("wfWhereX").focus();
   }
@@ -619,8 +631,8 @@
     const names = s => j.template.steps.find(x => x.id === s)?.name;
     const label = tl("Passed: {0}. Now at: {1}.", j.template.steps.filter(s => s.passed).map(s => s.name).join(", ") || "—", live ? j.at.map(a => names(a.step)).join(", ") : "—");
     return el("section.wfPart", { "aria-labelledby": "wfWayHead" }, el("h3", { id: "wfWayHead" }, "Progress"),
-      el("div.wfWay", { tabindex: 0, role: "group", "aria-labelledby": "wfWayHead" }, diagram(j.template, { label, mark: s => (live && at.has(s.id) ? (at.get(s.id) === "failed" ? "failed" : "here") : s.passed ? "passed" : "") })),
-      el("p.wfHint.wfLegend", {}, [["start", "Start"], ["passed", "Passed"], ["here", "Right now"], live && j.at.some(a => a.state === "failed") ? ["failed", "Failed"] : null, ["", "Not yet"], j.template.steps.some(s => s.automatic) ? ["auto", "The server does it"] : null].filter(Boolean).map(([is, words]) => el("span", { "data-is": is }, words))),
+      el("div.wfWay", { tabindex: 0, role: "group", "aria-labelledby": "wfWayHead" }, diagram(j.template, { label, mark: s => (live && at.has(s.id) ? ({ failed: "failed", waiting: "waiting" }[at.get(s.id)] || "here") : s.passed ? "passed" : "") })),
+      el("p.wfHint.wfLegend", {}, [["start", "Start"], ["passed", "Passed"], ["here", "Right now"], live && j.at.some(a => a.state === "failed") ? ["failed", "Failed"] : null, live && j.at.some(a => a.state === "waiting") ? ["waiting", "Waits for other steps"] : null, ["", "Not yet"], j.template.steps.some(s => s.automatic) ? ["auto", "The server does it"] : null].filter(Boolean).map(([is, words]) => el("span", { "data-is": is }, words))),
       j.runsAs ? el("p.wfHint", { translate: "no", dir: "auto" }, tl("What the server does in this job, it does with the rights of {0}.", j.runsAs)) : null);
   }
   const SVG = "http://www.w3.org/2000/svg";
