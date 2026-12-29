@@ -1248,3 +1248,7 @@ that it is running ([ADR-352](adr/ADR-352-a-server-tells-graticula-com-it-is-run
   wherever `CI` is set, so a pipeline that runs the server is not counted.
 - **Seeing which it is:** the server's log at every start says *Installation report: on* or *Installation report: off*.
 - **A network that blocks it** loses nothing: a failed report is tried the next day and logged only at debug level.
+- **The same switch governs announcements** ([ADR-382](adr/ADR-382-an-organization-and-the-project-may-say-something-to-whoever-opens-studio.md)). Once a day the server reads
+  `https://graticula.com/announcements.json`, a public file, and sends nothing about itself. Its administrators see what
+  concerns their version. System › General turns off only this; `GRATICULA_ANNOUNCEMENTS_URL` names a copy of the file
+  inside a closed network.

@@ -272,7 +272,7 @@ a:hover { text-decoration: underline; }
   filters used to have two left columns, the app's and its own. The left column now belongs to the
   page (`.view.withside` below), and a page that needs none has the full width.
 */
-#shell { display: block; min-height: 100vh; }
+#shell { display: block; min-height: calc(100vh - var(--org-banner, 0px)); }
 
 /* The mark, the name and which surface this is, at the head of the bar. */
 #brand {
@@ -2753,7 +2753,7 @@ html[data-session="held"] #app { display: block !important; }
    D-221, further down, which lifts this minimum. */
 #app.symfull #page-symbology.on {
   display: flex; flex-direction: column;
-  height: calc(100vh - var(--header-h, 58px));
+  height: calc(100vh - var(--header-h, 58px) - var(--org-banner, 0px));
   min-width: 1180px;
 }
 
@@ -4116,7 +4116,7 @@ label.overridden input { background: var(--surface-2); cursor: not-allowed; }
 .composer {
   display: grid; grid-template-columns: 320px minmax(0, 1fr) 340px; gap: 12px;
   align-items: stretch;
-  height: calc(100vh - 174px - var(--header-h, 58px)); min-height: 460px;
+  height: calc(100vh - 174px - var(--header-h, 58px) - var(--org-banner, 0px)); min-height: 460px;
 }
 @media (max-height: 780px) { .composer { height: auto; } }
 
@@ -6369,6 +6369,27 @@ ul.sfasked li { padding: 3px 0; break-inside: avoid; overflow-wrap: anywhere; }
                     min-height: 24px; display: inline-flex; align-items: center; }
 .factornotice > button { min-height: 32px; color: var(--ink); }
 #app.symfull > .factornotice { display: none; }
+#announcementText .anKind { color: var(--warn); }
+#announcementText a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+/* Organization › Settings › General › Banner and access notices, and System › General › Announcements (ADR-382). */
+.ntpart { border: 0; border-top: 1px solid var(--rule); margin: var(--gap-4) 0 0; padding: var(--gap-3) 0 0; min-width: 0; }
+.ntpart > legend { float: left; width: 100%; padding: 0; margin-bottom: var(--gap-2); font-weight: 600; }
+.ntpart > legend + * { clear: both; }
+.ntpart .check { display: flex; align-items: center; gap: var(--gap-2); min-height: 32px; }
+.ntpart .q { display: block; margin: var(--gap-3) 0 var(--gap-1); }
+.ntpart input[type="text"], .ntpart textarea { width: 100%; box-sizing: border-box; }
+.ntpart textarea { resize: vertical; font: inherit; }
+.ntcolours { display: flex; flex-wrap: wrap; gap: 0 var(--gap-5); margin-top: var(--gap-2); }
+.ntpreview { margin: var(--gap-2) 0 0; padding: 8px 16px; text-align: center; font-weight: 500; border: 1px solid var(--rule-strong); overflow-wrap: anywhere; }
+#announcementsCard .check { display: flex; align-items: center; gap: var(--gap-2); min-height: 32px; margin-top: var(--gap-2); }
+#announcementsList { list-style: none; margin: var(--gap-3) 0 0; padding: 0; }
+#announcementsList > li { padding: var(--gap-3) 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+#announcementsList h5 { margin: 0; font-size: var(--t-body); font-weight: 600; }
+#announcementsList p { margin: 4px 0; }
+#announcementsList .anOld h5, #announcementsList .anOld p { color: var(--muted); }
+#announcementsList .anKind { font-weight: 600; }
+#announcementsList .an-critical { color: var(--alert); }
+#announcementsList .an-important { color: var(--warn); }
 /* The two steps of a setup are numbered alike: the first is a list item, the second is the code field's label. */
 .sfnum {
   display: inline-grid; place-items: center; width: 22px; height: 22px; margin-inline-end: var(--gap-2); flex: none;
@@ -7426,7 +7447,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 html:root #signin {
   display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 1fr); align-items: center; justify-items: center;
-  width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 0; background: var(--paper);
+  width: 100%; max-width: none; min-height: calc(100vh - var(--org-banner, 0px)); margin: 0; padding: 0; background: var(--paper);
 }
 html:root #signin .signin-brand {
   grid-column: 1; grid-row: 1; justify-self: stretch; align-self: stretch; position: relative; overflow: hidden;
@@ -7458,7 +7479,7 @@ html:root #signin .signin-stranger { padding: var(--gap-3) 36px; }
 html:root #mustchange { max-width: 420px; }
 html:root #mustchange .panel { border-radius: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); }
 @media (max-width: 720px) {
-  html:root #signin { display: flex; flex-direction: column; align-items: stretch; background: #0f1d33; min-height: 100vh; min-height: 100dvh; }
+  html:root #signin { display: flex; flex-direction: column; align-items: stretch; background: #0f1d33; min-height: calc(100vh - var(--org-banner, 0px)); min-height: calc(100dvh - var(--org-banner, 0px)); }
   html:root #signin .signin-brand {
     flex: none; height: 260px; padding: 0; align-items: center; justify-content: center; gap: 14px; text-align: center;
   }

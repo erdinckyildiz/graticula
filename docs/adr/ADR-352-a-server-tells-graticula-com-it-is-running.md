@@ -109,6 +109,8 @@ None yet beyond the tests named in §5; the condition below asks for the first w
 
 - **State.** Two server-wide settings in the platform store, `install_id` and `install_reported`, shared by every node;
   nothing at runtime. On graticula.com, one SQLite file of installs (networks cut to a /24 or /48, never a whole address; §5.7).
+- *(Added 2026-12-29: under the same switch it also reads one public file there once a day, and sends nothing with it —
+  [ADR-382](ADR-382-an-organization-and-the-project-may-say-something-to-whoever-opens-studio.md) §5.3.)*
 - A server now makes one outbound HTTPS request a week to graticula.com unless told not to. An egress-filtering network
   sees it; a blocked request changes nothing else.
 - The image's documentation has to keep saying so for as long as it is true.

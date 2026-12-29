@@ -1074,6 +1074,10 @@ public static class Program
         // GRATICULA_TELEMETRY=off or CI is set. The one outbound request a server makes by itself; its log says so.
         builder.Services.AddHostedService<InstallationReport>();
 
+        // ADR-382: once a day the project's public file of announcements, under the same switch; it sends nothing.
+        builder.Services.AddSingleton<ProjectAnnouncements>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<ProjectAnnouncements>());
+
         // ADR-078 condition 3: a layer's history kept for so many days is pruned to them, on the datastore's pool —
         // the keyed one, whose search path reaches PostGIS and the hosted schema.
         builder.Services.AddHostedService(services => new HistoryRetention(
@@ -3783,6 +3787,7 @@ public static class Program
         // its portal connection wants the ArcGIS REST API, which is what everything
         // else here already is. ADR-040.
         app.MapPortal();
+        app.MapPortalAdmin(); // ADR-382: announcements — PortalAdminEndpoints.cs
 
         app.MapAuth();
         app.MapAdmin();

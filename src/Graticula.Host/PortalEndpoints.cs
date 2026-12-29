@@ -297,6 +297,7 @@ internal static partial class PortalEndpoints
         MapAppItems(app);    // ADR-264: apps, links and item resources — PortalEndpoints.AppItems.cs
         MapUserResources(app); // ADR-321 §5.7, D-504: a member's app resources — PortalEndpoints.UserResources.cs
         MapItemMetadataAndComments(app); // ADR-267: metadata and comments — PortalEndpoints.ItemMetadataComments.cs
+        MapPortalSettings(app); // ADR-382: the banner and the access notices — PortalEndpoints.Settings.cs
         MapWebhooks(app);    // ADR-266: the organization's webhooks — PortalEndpoints.Webhooks.cs
         MapCollaborations(app); // ADR-372: distributed collaborations — PortalEndpoints.Collaborations.cs
     }

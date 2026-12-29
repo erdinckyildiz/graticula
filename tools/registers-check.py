@@ -1606,6 +1606,9 @@ def a_serving_assembly_that_reaches_for_the_network():
         # wherever CI is set; the log says which at every start. It reverses Q-15's "telemetry is none" for a default
         # install, and Q-15's checklist now says an air-gapped deployment sets it off. A blocked report changes nothing.
         "src/Graticula.Host/InstallationReport.cs",
+        # ADR-382: once a day a GET of one public file from the same address and under the same switch as the report above.
+        # It sends nothing about the server; an administrator may turn it off by itself.
+        "src/Graticula.Host/ProjectAnnouncements.cs",
     }
 
     # **Target-typed `new(` too** -- found 2026-09-24 writing that file: `HttpClient Http = new(...)` is the

@@ -299,7 +299,8 @@ sessions and the serving certificate. Only `down -v` destroys it.
 sends a random id (made once, kept in its database) and its version, and nothing else; graticula.com keeps the city
 the request came from, the network with its last part cut off (a /24) and who holds that network — never the whole
 address — and forgets an install it has not heard from for a year. `GIS_TELEMETRY=off` in `.env` (`GRATICULA_TELEMETRY=off` outside compose) turns
-it off, and the log says at every start which it is
+it off, and the log says at every start which it is. The same switch governs the daily read of a public announcements file
+(security releases, for its administrators), which sends nothing
 ([ADR-352](docs/adr/ADR-352-a-server-tells-graticula-com-it-is-running.md), [deploy/telemetry](deploy/telemetry/README.md)).
 
 ### Something to look at, with no database of your own

@@ -80,7 +80,7 @@ Both are band 1.
 | Data store Find, service–data store relationships | Missing | — |
 | Custom raster functions | Missing | Fixed list of raster functions (`ImageServerEndpoints.cs:117`) |
 | MCP endpoints | Out of scope | v1-scope §3d |
-| Portal Announcements | Missing | `SiteAnnouncements.cs` is a node-to-node channel (ADR-012 §5), not a notice to users |
+| Portal Announcements | **Have since 2026-12-29** | [ADR-382](../adr/ADR-382-an-organization-and-the-project-may-say-something-to-whoever-opens-studio.md): the project's announcements at `/portaladmin/system/announcements`, and the organization's banner and access notices at `portals/{id}/settings` |
 | Disaster recovery endpoints (backup stores, restore, validate) | Partly | Take, list, download, delete and schedule (`BackupEndpoints.cs:58-62`). Restore is CLI-only by decision (ADR-193 §5.5). No validate |
 | Scheduled tasks (`CreateEnterpriseBackup`, filters) | Partly | Scheduled backups and map area refresh. No portal `tasks` API |
 | Collaboration workspaces | Built 2026-12-28 | Between Graticula deployments (ADR-372). Not with a portal of ArcGIS, whose exchange is not published. Organisations of one deployment partner (ADR-219) |
@@ -135,7 +135,7 @@ These are cheap REST gaps that ArcGIS clients send today. They are built on the 
 - append by address when Photon is configured
 - replica `catalogID`
 - `GetServiceDatastoreInfo`
-- portal Announcements
+- portal Announcements (built 2026-12-29, ADR-382)
 
 The last three are built only if a client is shown to call them. **`currentVersion` moves last**, after band 1 lands
 and after a live 12.2 server has been read (ADR-181 is amended then, not before).

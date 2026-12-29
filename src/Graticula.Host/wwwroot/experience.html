@@ -5,6 +5,7 @@
 <!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
 <script src="org-locale.js"></script>
 <script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Experience · Graticula</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -230,7 +231,7 @@
   .xbPage.xbAsBand { width: calc(100% - 48px); height: auto; overflow: visible; }
   .xbPage { flex: 1 1 auto; position: relative; min-height: 0; }
   .xbPage > .xbLayout { position: absolute; inset: 0; }
-  #xbApp.scrolls .xbPage > .xbLayout { position: relative; min-height: 100vh; }
+  #xbApp.scrolls .xbPage > .xbLayout { position: relative; min-height: calc(100vh - var(--org-banner, 0px)); }
   /* A phone reading a larger layout top to bottom scrolls. */
   #xbApp.stacked { height: auto; }
   #xbApp.stacked .xbPage > .xbLayout { position: relative; }
@@ -261,7 +262,7 @@
   }
   /* A screen group (step 70): a stage held on the screen, panels scrolling past it. */
   .xbScreenCell { align-self: stretch; width: 100%; }
-  .xbScreens { position: relative; width: 100%; --xb-stage-h: 100vh; }
+  .xbScreens { position: relative; width: 100%; --xb-stage-h: calc(100vh - var(--org-banner, 0px)); }
   .xbStage { position: sticky; top: 0; height: var(--xb-stage-h); overflow: hidden; }
   .xbStageMain { position: absolute; inset: 0; visibility: hidden; }
   .xbStageMain.on { visibility: visible; }

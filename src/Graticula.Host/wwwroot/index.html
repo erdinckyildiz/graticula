@@ -11,6 +11,7 @@
 <!-- The organization's default language and number format, which i18n.js falls back to (ADR-351). -->
 <script src="org-locale.js"></script>
 <script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graticula console</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -504,6 +505,15 @@
     <a id="factorNoticeGo" href="/studio/">Set it up</a>
     <button type="button" class="tiny ghost" id="factorNoticeHide" aria-label="Not now"><span class="x"
       aria-hidden="true">&times;</span><span class="lbl">Not now</span></button>
+  </div>
+
+  <!-- ADR-382: what the project says to whoever runs its server; drawn by announcements.js, put away for this person. -->
+  <div class="factornotice" id="announcementNotice" role="region" aria-label="Announcement" hidden>
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+      stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10v4h3l6 4V6l-6 4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>
+    <p id="announcementText"></p>
+    <a id="announcementMore" href="/system/settings#announcementsCard" hidden></a>
+    <button type="button" class="tiny ghost" id="announcementHide">Dismiss</button>
   </div>
 
   <!-- ------------------------------------------------------------ services -->
@@ -1358,6 +1368,67 @@
       <p class="hint" id="olSays" role="status" aria-live="polite" tabindex="-1"></p>
     </div>
 
+    <!--
+      ADR-382: Portal's informational banner and its two access notices, on every page of Studio. Drawn by
+      notices-settings.js; only for whoever holds admin:manageServer.
+    -->
+    <div class="panel pad settingcard" id="orgNoticesCard" hidden>
+      <h4>Banner and access notices</h4>
+      <p class="hint" id="ntTextHint">Shown on Studio's pages, Map Viewer, Scene Viewer, dashboards and apps. Plain text; a web address in it can
+        be followed. Not shown in public forms, or in a page placed inside another site.</p>
+
+      <fieldset class="ntpart">
+        <legend>Banner</legend>
+        <label class="check"><input type="checkbox" id="ntBannerOn"> Show a banner at the top of every page</label>
+        <div id="ntBannerMore" hidden>
+          <label class="q" for="ntBannerText">Banner text</label>
+          <input type="text" id="ntBannerText" maxlength="300" autocomplete="off" aria-describedby="ntBannerTextBad">
+          <p class="hint bad-inline" id="ntBannerTextBad" hidden></p>
+          <div class="ntcolours">
+            <label class="otcolour" for="ntBannerBg"><input type="color" id="ntBannerBg" aria-describedby="ntContrast"> <span>Background</span></label>
+            <label class="otcolour" for="ntBannerFont"><input type="color" id="ntBannerFont" aria-describedby="ntContrast"> <span>Text colour</span></label>
+          </div>
+          <p class="hint bad-inline" id="ntContrast" role="status" aria-live="polite"></p>
+          <p class="ntpreview" id="ntPreview" translate="no" dir="auto" hidden></p>
+        </div>
+      </fieldset>
+      <fieldset class="ntpart">
+        <legend>People who are not signed in</legend>
+        <label class="check"><input type="checkbox" id="ntAnonOn" aria-describedby="ntAnonHint"> Show a notice before the first page</label>
+        <p class="hint" id="ntAnonHint">Asked once in each browser tab. Whoever declines stays outside.</p>
+        <div id="ntAnonMore" hidden>
+          <label class="q" for="ntAnonTitle">Title of the notice</label>
+          <input type="text" id="ntAnonTitle" maxlength="100" autocomplete="off" aria-describedby="ntAnonTitleBad">
+          <p class="hint bad-inline" id="ntAnonTitleBad" hidden></p>
+          <label class="q" for="ntAnonText">What the notice says</label>
+          <textarea id="ntAnonText" rows="6" maxlength="10000" aria-describedby="ntAnonTextBad ntTextHint"></textarea>
+          <p class="hint bad-inline" id="ntAnonTextBad" hidden></p>
+          <label class="q" for="ntAnonButtons">Answered with</label>
+          <select id="ntAnonButtons"><option value="acceptAndDecline">Accept or Decline</option><option value="okOnly">OK</option></select>
+        </div>
+      </fieldset>
+      <fieldset class="ntpart">
+        <legend>Members</legend>
+        <label class="check"><input type="checkbox" id="ntMemberOn" aria-describedby="ntMemberHint"> Show a notice after signing in</label>
+        <p class="hint" id="ntMemberHint">Asked once each time a member signs in. Declining signs them out.</p>
+        <div id="ntMemberMore" hidden>
+          <label class="q" for="ntMemberTitle">Title of the notice</label>
+          <input type="text" id="ntMemberTitle" maxlength="100" autocomplete="off" aria-describedby="ntMemberTitleBad">
+          <p class="hint bad-inline" id="ntMemberTitleBad" hidden></p>
+          <label class="q" for="ntMemberText">What the notice says</label>
+          <textarea id="ntMemberText" rows="6" maxlength="10000" aria-describedby="ntMemberTextBad ntTextHint"></textarea>
+          <p class="hint bad-inline" id="ntMemberTextBad" hidden></p>
+          <label class="q" for="ntMemberButtons">Answered with</label>
+          <select id="ntMemberButtons"><option value="acceptAndDecline">Accept or Decline</option><option value="okOnly">OK</option></select>
+        </div>
+      </fieldset>
+
+      <div class="row">
+        <button type="button" class="primary" id="ntSave" disabled>Save</button>
+      </div>
+      <p class="hint" id="ntSays" role="status" aria-live="polite" tabindex="-1"></p>
+    </div>
+
     <div class="panel pad settingcard" id="orgAddressCard">
       <h4>Where its people sign in</h4>
       <ul class="orghosts" id="orgHosts"></ul>
@@ -1817,6 +1888,19 @@
       </div>
 
       <p class="hint" id="setSays" role="status" aria-live="polite"></p>
+    </div>
+
+    <!-- ADR-382: as ArcGIS Enterprise 12.2 brings Esri's announcements. Drawn by announcements.js. -->
+    <div class="panel pad settingcard" id="announcementsCard" hidden>
+      <h4>Announcements</h4>
+      <p class="hint">Security updates and other news about this software. Once a day this server reads one public file from the
+        project's site; it sends nothing about itself or its data.</p>
+      <label class="check"><input type="checkbox" id="announcementsOn" aria-describedby="announcementsOff"> Read announcements</label>
+      <p class="hint" id="announcementsOff" hidden>This deployment is set to contact nobody, so they stay off until that is changed.</p>
+      <p class="hint" id="announcementsRead"></p>
+      <p id="announcementsNone" hidden>There are none now.</p>
+      <ul id="announcementsList"></ul>
+      <p class="hint" id="announcementsSays" role="status" aria-live="polite"></p>
     </div>
 
     <!--
@@ -4552,6 +4636,8 @@
 <script src="locator-order.js" defer></script>
 <script src="org-theme.js" defer></script>
 <script src="locale-settings.js" defer></script>
+<script src="notices-settings.js" defer></script>
+<script src="announcements.js" defer></script>
 <script src="stream-core.js" defer></script>
 <script src="stream-studio.js" defer></script>
 <script src="change-tracking-studio.js" defer></script>

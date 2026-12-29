@@ -4630,6 +4630,7 @@ function openScreen(surface, screen, folder) {
   if (screen === "general") {
     section("organization", loadOrganizationProfile); loadOrgComments();
     if (typeof olLoad === "function") olLoad(may("admin:manageServer"));
+    if (typeof ntLoad === "function") ntLoad(may("admin:manageServer"));
   }
   if (screen === "orgtheme" && typeof otLoad === "function") section("theme", otLoad);
   if (screen === "orgai") {
@@ -35406,6 +35407,8 @@ async function start() {
   // ADR-201: an administrator who signs in with a password alone is told so, on its own clock — the screens do not
   // wait for it.
   drawFactorNotice();
+  // ADR-382: the project's announcements, for whoever runs the server.
+  if (typeof anLoad === "function") anLoad(mayEnterSystem());
   drawLegend();
   drawBasemapControl();
   // ADR-346: the assistant's buttons appear only where the organization has one.

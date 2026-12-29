@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(167);
+    public static SchemaVersion ComponentSchemaVersion => new(168);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -195,6 +195,7 @@ public static class PlatformMigrations
         AServiceMayBeLinearlyReferencedV165,
         TheRustGisExtensionSignsInV166,
         AStreamProcessesWhatItReceivesV167,
+        AnAnnouncementMayBeDismissedV168,
     ]);
 
     /// <summary>
@@ -213,6 +214,34 @@ public static class PlatformMigrations
         "alter table layer add column if not exists oriented_imagery jsonb",
 
         "alter table layer add column if not exists image_store uuid");
+
+    /// <summary>Which of the project's announcements an administrator has put away — ADR-382.</summary>
+    /// <remarks><b>Expand</b>: a node older than this shows no announcements.</remarks>
+    private static Migration AnAnnouncementMayBeDismissedV168 => Migration.Expand(
+        new SchemaVersion(168),
+        "An administrator may dismiss an announcement (ADR-382).",
+
+        """
+        create table if not exists announcement_dismissed (
+            principal_id    uuid        not null references principal (id) on delete cascade,
+            announcement_id text        not null,
+            tenant_id       uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            dismissed_at    timestamptz not null default now(),
+            primary key (principal_id, announcement_id)
+        )
+        """,
+
+        "alter table announcement_dismissed enable row level security",
+
+        "alter table announcement_dismissed force row level security",
+
+        "drop policy if exists tenant_floor on announcement_dismissed",
+
+        """
+        create policy tenant_floor on announcement_dismissed
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// A stream processes what it receives — ADR-381: its rules, where each of its tracks was last and what has been said of it, and
