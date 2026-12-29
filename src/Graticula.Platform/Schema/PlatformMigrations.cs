@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(165);
+    public static SchemaVersion ComponentSchemaVersion => new(166);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -193,6 +193,7 @@ public static class PlatformMigrations
         ALayerMayHoldOrientedImageryV163,
         AServiceHasASummaryOfItsOwnV164,
         AServiceMayBeLinearlyReferencedV165,
+        TheRustGisExtensionSignsInV166,
     ]);
 
     /// <summary>
@@ -211,6 +212,20 @@ public static class PlatformMigrations
         "alter table layer add column if not exists oriented_imagery jsonb",
 
         "alter table layer add column if not exists image_store uuid");
+
+    /// <summary>The RustGIS extension is an app that people sign in to with their browser — ADR-391.</summary>
+    /// <remarks>
+    /// <b>One row, and not over an administrator's.</b> The address is this machine's, at whatever port the extension got.
+    /// </remarks>
+    private static Migration TheRustGisExtensionSignsInV166 => Migration.Expand(
+        new SchemaVersion(166),
+        "The RustGIS extension is registered to sign people in with their browser (ADR-391).",
+
+        """
+        insert into oauth_app (client_id, title, redirect_uris, builtin)
+        values ('graticula-rustgis', 'Graticula for RustGIS', array['http://127.0.0.1/'], true)
+        on conflict (client_id) do nothing
+        """);
 
     /// <summary>
     /// A hosted feature service may have a linear referencing system — ADR-378: its description, who holds which route while they
