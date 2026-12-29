@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>99e6a251</code> · 2026-12-29 15:19</p>
+<p class="stamp">Şu commit’ten üretildi: <code>3bd0b026</code> · 2026-12-29 16:01</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">358</div><div class="kpi-l">ADR</div><div class="kpi-n">107 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">900/981</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">69 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi good"><div class="kpi-v">901/981</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">68 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">açık borç</div><div class="kpi-n">430 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">110 madde</span></div><p><b>69 ADR conditions</b> outstanding across 50 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">109 madde</span></div><p><b>68 ADR conditions</b> outstanding across 50 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -143,7 +143,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-352 · A server tells graticula.com that </div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-360 · Studio takes Portal&#x27;s shape, in it</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-365 · CI tests a change once, and by wha</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
-<div class="bar"><div class="bar-l">ADR-383 · A group&#x27;s content goes in one file</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-079 · A web map is a saved document, and</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
@@ -181,6 +180,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-380 · A locator finds numbers along stre</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-381 · A stream reads feeds and applies i</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-382 · An organization, and the project, </div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-383 · A group&#x27;s content goes in one file</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>İnceleme kapıları (§66)</h2>
@@ -553,7 +553,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">380</td><td>A locator finds numbers along streets, and where two streets meet</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the operations and their parameters (read from ArcGIS&#x27;s public pages) · MEDIUM on…</td><td class="num">3/4</td></tr>
 <tr><td class="id">381</td><td>A stream reads feeds and applies its owner&#x27;s rules to what it receives</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on what is computed and kept (tested and measured) · MEDIUM on the figures and…</td><td class="num">3/4</td></tr>
 <tr><td class="id">382</td><td>An organization, and the project, may say something to whoever opens Studio</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the banner, the notices and their addresses (tested) · MEDIUM on reading…</td><td class="num">2/3</td></tr>
-<tr><td class="id">383</td><td>A group&#x27;s content goes in one file, and comes out of it in another group</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the addresses and the round trip (measured) · MEDIUM on §5.7</td><td class="num">0/2</td></tr>
+<tr><td class="id">383</td><td>A group&#x27;s content goes in one file, and comes out of it in another group</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the addresses and the round trip (measured) · MEDIUM on §5.7</td><td class="num">1/2</td></tr>
 <tr><td class="id">390</td><td>A publish request declares its fields&#x27; types</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">391</td><td>The RustGIS extension signs in with the browser</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">392</td><td>A marker&#x27;s outline and a point&#x27;s or line&#x27;s name are drawn</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
@@ -788,6 +788,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>3bd0b026</code><time>2026-12-29</time><span>A group&#x27;s content goes in one file and comes out of it in another group (ADR-383), and the notices&#x27; review is closed (ADR-382)</span></li>
 <li><code>99e6a251</code><time>2026-12-29</time><span>An organization&#x27;s banner and access notices, and the project&#x27;s announcements (ADR-382)</span></li>
 <li><code>eb1725b8</code><time>2026-12-29</time><span>Stream processing: the interface review&#x27;s fifteen findings repaired (ADR-381 condition 3)</span></li>
 <li><code>a5148663</code><time>2026-12-29</time><span>A stream reads feeds and applies its owner&#x27;s rules: motion, places, computed fields, alerts and a history (ADR-381)</span></li>
@@ -801,7 +802,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>557324f6</code><time>2026-12-29</time><span>Merge commit &#x27;db99da83&#x27; into layer-drawing-definition</span></li>
 <li><code>42313da9</code><time>2026-12-29</time><span>Map images draw a marker&#x27;s outline and the names of points and lines (ADR-392)</span></li>
 <li><code>db99da83</code><time>2026-12-29</time><span>Status page after the merge</span></li>
-<li><code>218dfd83</code><time>2026-12-29</time><span>Merge the RustGIS half: labels, declared field types and browser sign-in (ADR-379, ADR-390, ADR-391)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

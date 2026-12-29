@@ -65,9 +65,10 @@ const API_ONLY = [
 test("every sentence the server refuses with is one this page knows, in every language", () => {
   const sentences = require("./collab-refusals.js")().filter(s => !API_ONLY.includes(s));
   assert.ok(sentences.length > 60);
-  assert.deepEqual(sentences.filter(s => !C.CLB_SAID.includes(s)), []);
+  // Since ADR-383 the same code packs a group's content, whose sentences the page shows as they come: those are in the catalogue.
   for (const language of ["tr", "de", "es", "hi", "ar"]) {
     const words = require(`../../src/Graticula.Host/wwwroot/locales/${language}.json`);
+    assert.deepEqual(sentences.filter(s => !C.CLB_SAID.includes(s) && !(words.words || words)[s]), [], language);
     assert.deepEqual(C.CLB_SAID.filter(s => !(words.words || words)[s]), [], language);
   }
 });

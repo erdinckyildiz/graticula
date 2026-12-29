@@ -467,6 +467,9 @@ def refusals():
 
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
+    # What a group's package is refused with (ADR-383).
+    "'{0}' is not an export package.",
+    "'{0}', who asked for this, is gone or disabled.",
     # The summaries items are made with: written once by the server, read in every reader's language.
     "A locator built from layers of this organization's addresses.",
     "A stream of observations, fed over HTTP.",

@@ -1687,8 +1687,10 @@ dialog > .dialogbody { flex: 0 1 auto; min-height: 0; }
 dialog > .dialoghead, dialog > .dialogfoot { flex: none; }
 /* Where there is no height for a fixed head and foot, as at 400% zoom, the dialog scrolls as one (WCAG 1.4.10; ADR-369 review). */
 @media (max-height: 420px) {
-  dialog[open]:has(> .dialogbody) { display: block; overflow-y: auto; max-height: calc(100dvh - 16px); }
+  dialog[open]:has(> .dialogbody) { display: block; overflow-y: auto; max-height: calc(100dvh - 16px); scroll-padding-block: 24px; }
   dialog > .dialogbody { max-height: none; overflow: visible; }
+  /* The head goes with the rest: held at the top it covered the control the keyboard had just reached (WCAG 2.4.11). */
+  dialog > .dialoghead { position: static; }
 }
 
 .dialogfoot { display: flex; align-items: center; gap: var(--gap-2);
@@ -6373,7 +6375,7 @@ ul.sfasked li { padding: 3px 0; break-inside: avoid; overflow-wrap: anywhere; }
 #announcementText a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 /* Organization › Settings › General › Banner and access notices, and System › General › Announcements (ADR-382). */
 .ntpart { border: 0; border-top: 1px solid var(--rule); margin: var(--gap-4) 0 0; padding: var(--gap-3) 0 0; min-width: 0; }
-.ntpart > legend { float: left; width: 100%; padding: 0; margin-bottom: var(--gap-2); font-weight: 600; }
+.ntpart > legend { float: inline-start; width: 100%; padding: 0; margin-bottom: var(--gap-2); font-weight: 600; }
 .ntpart > legend + * { clear: both; }
 .ntpart .check { display: flex; align-items: center; gap: var(--gap-2); min-height: 32px; }
 .ntpart .q { display: block; margin: var(--gap-3) 0 var(--gap-1); }
@@ -6808,7 +6810,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   html.phoneoverlay, html.phoneoverlay body { overflow: hidden; }
 
   /* ── The bar: menu, name, search, account ── */
-  :root header, :root header:has(#utilbar) {
+  :root header:not(.dialoghead), :root header:has(#utilbar) {
     display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: 56px; min-height: 0; padding: 0 6px;
     row-gap: 0; box-sizing: border-box;
     /* A bar of 56 pixels is cheap enough to stay; the three rows that scrolled away at 760 are gone. */
@@ -9458,7 +9460,8 @@ button.primary.asstsend { padding: 0; }
 #view-user #profilePrefs .langpick { display: block; min-height: 0; }
 #view-user #profilePrefs select { display: block; inline-size: 100%; margin: var(--gap-1) 0 0; }
 #orgLocaleCard .row { margin-top: var(--gap-4); }
-#orgLocaleCard select { inline-size: 18rem; max-inline-size: 100%; }
+#orgLocaleCard { min-width: 0; }
+#orgLocaleCard select { inline-size: min(18rem, 100%); min-width: 0; max-inline-size: 100%; }
 /* "Organization default (Türkçe)" is a long choice: the select goes under its label rather than cut it. */
 
 /* Devanagari's marks sit above and below the line, and Latin leading crowds them (ADR-349 review finding 14). */
@@ -9888,20 +9891,23 @@ html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
 #gpkDialog label.check > input { flex: none; }
 #gpkDialog .gpkrows { display: grid; gap: var(--gap-2); }
 #gpkDialog :is(#gpkDoing, #gpkEnd):focus { outline: none; }
-#gpkDialog .check > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+#gpkDialog .check > span { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
 #gpkDialog .check .hint { margin: 0; }
 #gpkDialog fieldset { margin-top: var(--gap-3); min-width: 0; }
 @media (max-width: 760px) { #gpkDialog label.check { min-height: 44px; } #gpkDialog .gpkleft summary { min-height: 44px; } }
 #gpkDialog .gpkall { padding-bottom: var(--gap-2); border-bottom: 1px solid var(--rule); margin-bottom: var(--gap-2); }
-#gpkDialog .gpkrows { max-height: 240px; overflow-y: auto; scrollbar-gutter: stable; }
+/* As tall as what they hold: a row squeezed by the list's height printed its title over the next one's. */
+#gpkDialog .gpkrows { grid-auto-rows: max-content; max-height: 240px; overflow-y: auto; scrollbar-gutter: stable; }
+/* One scroller where the dialog itself scrolls: in two, the box the keyboard reached could be outside both. */
+@media (max-height: 420px) { #gpkDialog .gpkrows { max-height: none; overflow: visible; } }
 #gpkDialog .gpkhere { font-weight: 600; }
 #gpkDialog .gpkleft { margin: var(--gap-3) 0; }
 #gpkDialog .gpkleft summary { min-height: 24px; }
 #gpkDialog .gpklines { margin: var(--gap-2) 0 0; padding-inline-start: 20px; }
 #gpkDialog .gpklines li { margin-bottom: var(--gap-2); overflow-wrap: anywhere; }
 #gpkDialog .gpklines li > span { display: block; color: var(--muted); }
-#gpkDialog .gpkabout { display: grid; gap: 4px; margin: 0 0 var(--gap-3); }
-#gpkDialog .gpkabout > div { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr); gap: var(--gap-3); }
+#gpkDialog .gpkabout { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--gap-3); margin: 0 0 var(--gap-3); }
+#gpkDialog .gpkabout > div { display: contents; }
 #gpkDialog .gpkabout dt { color: var(--muted); }
 #gpkDialog .gpkabout dd { margin: 0; overflow-wrap: anywhere; }
 #gpkDialog #gpkMeter { width: 100%; height: .75rem; margin-bottom: var(--gap-3); }

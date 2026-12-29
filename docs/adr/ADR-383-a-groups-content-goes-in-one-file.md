@@ -112,5 +112,11 @@ ADR-372 (the item package), ADR-274 (large files kept on disk), ADR-011 (jobs).
 
 ## 10. Conditions
 
-1. The dialogs pass the interface review (ADR-034).
+1. The dialogs pass the interface review (ADR-034). ***(Discharged 2026-12-29.)*** The review (1440 en, 390 tr, 320 by
+   256 ar) said *rework* with twelve findings, three of them major, and every one is fixed and measured again: rows as
+   tall as their text (a two-line title had been printed over the next row on a phone); the dialog's head no longer
+   covers the control the keyboard reaches at 400% zoom, in every dialog, because the phone bar's rule had also matched
+   dialog heads; and a job that ends while its dialog is closed says how many items were not done, is shown at the next
+   opening, and is asked after again when the page is loaded again. An import that would change nothing says so before it
+   is started; a lost connection is told apart from a failure.
 2. A package of more than 1 GB is made on one machine and imported on another.

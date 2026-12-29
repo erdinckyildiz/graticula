@@ -28618,16 +28618,16 @@ function drawSettings(settings) {
   box.placeholder = "";
   box.dataset.stored = p.source === "stored" ? "yes" : "";
 
-  const ceiling = p.ceiling != null ? ` No page can be larger than ${num(p.ceiling)}, this server's ceiling.` : "";
-  const on = p.changedAt ? ` on ${day(p.changedAt)}` : "";
+  // A sentence to an element, so each is translated whole.
+  const ceiling = p.ceiling != null ? ` <span>${h(`No page can be larger than ${num(p.ceiling)}, this server's ceiling.`)}</span>` : "";
 
   $("setPageSizeSource").innerHTML = `<span class="inheritstate"><span class="tag${p.source === "stored" ? " set" : ""}">${
-    p.source === "stored" ? "Set here" : "Server default"}</span>In force: <b>${num(p.value ?? p.configured)} features</b>.</span>`
-    + h(p.source === "stored"
+    p.source === "stored" ? "Set here" : "Server default"}</span><span>In force:</span> <b>${num(p.value ?? p.configured)} features</b></span>`
+    + (p.source === "stored"
       ? (p.clamped
-        ? `Set here to ${num(p.stored)}${on}, and held at ${num(p.value)} because the ceiling has come down since. The default is ${num(p.configured)}.${ceiling}`
-        : `Set here${on}. The default is ${num(p.configured)}.${ceiling}`)
-      : `Not set here, so the server uses its default, ${num(p.configured)}, from its configuration.${ceiling}`);
+        ? `<span>${h(`Set here to ${num(p.stored)}, and held at ${num(p.value)} because the ceiling has come down since.`)}</span> <span>${h(`The default is ${num(p.configured)}.`)}</span>${ceiling}`
+        : `<span>${h(p.changedAt ? `Set here on ${day(p.changedAt)}.` : "Set here.")}</span> <span>${h(`The default is ${num(p.configured)}.`)}</span>${ceiling}`)
+      : `<span>${h(`Not set here, so the server uses its default, ${num(p.configured)}, from its configuration.`)}</span>${ceiling}`);
 
   $("setReset").hidden = p.source !== "stored";
   $("setReset").textContent = p.configured != null
