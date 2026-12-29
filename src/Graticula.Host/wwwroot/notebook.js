@@ -40,7 +40,12 @@
   const theirs = text => el("bdi", { translate: "no" }, text);
 
   /** What stands under the bar; a way on, a link or a button, may follow the words. */
-  const say = (text, bad = false, ...ways) => { const p = $("nbSays"); p.textContent = text; for (const w of ways.filter(Boolean)) p.append(" ", w); p.hidden = !text; p.classList.toggle("bad", bad); };
+  const say = (text, bad = false, ...ways) => { const p = $("nbSays"); p.textContent = text; for (const w of ways.filter(Boolean)) p.append(" ", w);
+    // It stays in sight over the cells, so it can be put away.
+    if (text) p.append(" ", el("button.nbPlain", { type: "button", "aria-label": "Close this message", onclick: () => { const at = p.contains(document.activeElement); say(""); if (at) (views.get(state.chosen)?.box || $("nbCells")).focus(); } }, "×"));
+    p.hidden = !text; p.classList.toggle("bad", bad); };
+  /** A sentence in the reader's language, for where the page's own translation does not look: a label on someone's words, a part of a sentence. */
+  const tl = (s, ...a) => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(s, ...a) : t(s, ...a));
   const signInLink = () => el("a", { href: "/rest/login?return=%2Fstudio%2Fnotebooks", target: "_blank", rel: "opener" }, "Sign in in a new tab");
   /** What failed, in its own words — or, when the sign-in is what ended, how to go on without losing the page. */
   const went = (words, e, again) => (state.out ? say(again, true, signInLink()) : say(t(words, String(e.message).replace(/\.+$/, "")), true));
@@ -121,7 +126,8 @@
     const box = el(`dialog.nbDialog${wide ? ".wide" : ""}`, { "aria-labelledby": id },
       el("header", {}, el("h2", { id }, title), el("button.nbPlain", { type: "button", "aria-label": "Close", onclick: () => box.close() }, "×")),
       el("div.nbDialogBody", {}, body), el("footer", {}, says, buttons));
-    box.says = (text, bad = false) => { says.textContent = text; says.classList.toggle("bad", bad); };
+    // The foot of a low window's dialog can be out of sight: what is said there is brought to where it is read.
+    box.says = (text, bad = false) => { says.textContent = text; says.classList.toggle("bad", bad); if (text && box.open) says.scrollIntoView({ block: "nearest" }); };
     box.addEventListener("close", () => {
       const on = document.activeElement, lost = !on || on === document.body || box.contains(on);
       box.remove();
@@ -448,7 +454,7 @@
 
   /** `number`: the one the reader sees beside the cell, which tells its outputs' regions from the others'. */
   function outputsOf(outputs, number = null) {
-    const named = label => (number ? t("{0}, cell {1}", t(label), `[${number}]`) : label);
+    const named = label => (number ? tl("{0}, cell {1}", tl(label), `[${number}]`) : tl(label));
     return outputs.map(o => {
       if (o.output_type === "stream") return el(`pre.nbPrinted${o.name === "stderr" ? ".err" : ""}`, { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": named(o.name === "stderr" ? "Warnings" : "Printed") }, N.plain(N.textOf(o.text)));
       if (o.output_type === "error") {
@@ -754,7 +760,7 @@
     try { about = await api("/content/notebooks"); } catch { return; }
     if (about.open.length < about.perMember) return;
     say("");
-    const list = el("ul.nbOpen"), box = dialog("Too many notebooks are running", [el("p", {}, t("You have {0} running, which is as many as one member may. Shut one down to go on.", about.open.length)), list],
+    const list = el("ul.nbOpen"), many = el("p", {}, t("You have {0} running, which is as many as one member may. Shut one down to go on.", about.open.length)), box = dialog("Too many notebooks are running", [many, list],
       el("button", { type: "button", onclick: () => box.close() }, "Close"));
     const draw = () => list.replaceChildren(...about.open.map(o => el("li", {},
       el("span", {}, o.title ? el("a", { href: `/studio/notebook.html?id=${encodeURIComponent(o.item)}`, target: "_blank", rel: "opener", translate: "no", dir: "auto" }, o.title) : el("span", {}, "A notebook that is no longer shared with you"), o.run ? [" ", el("span.nbChip", {}, "Whole run")] : null),
@@ -763,7 +769,8 @@
         catch (e) { box.says(t("It could not be stopped: {0}", e.message), true); return; }
         about.open = about.open.filter(x => x !== o);
         draw();
-        box.says(`${t("There is room now.")} ${then}`);
+        many.hidden = about.open.length < about.perMember;
+        box.says(`${tl("There is room now.")} ${tl(then)}`);
         box.querySelector("footer button").focus();
       } }, "Shut down"))));
     draw();
@@ -782,13 +789,13 @@
     try { await api(`${HERE}/session/stop`, { method: "POST" }); say(""); heard(t("Stopping…")); poll(true); } catch (e) { say(t("It could not be stopped: {0}", e.message), true); }
   }
   async function shutDown() {
-    if (state.ranAny && !(await ask("Shut Python down?", [t("What the cells have named is forgotten. The cells and what is under them stay.")], "Shut down"))) return;
+    if ((state.ranAny || busy()) && !(await ask("Shut Python down?", [t("What the cells have named is forgotten. The cells and what is under them stay.")], "Shut down"))) return;
     try { await api(`${HERE}/session`, { method: "DELETE" }); } catch (e) { say(t("It could not be stopped: {0}", e.message), true); return; }
     ended(null);
     heard(t("Python has stopped"));
   }
   async function restart(all) {
-    if (state.session && state.session.state !== "ended" && state.ranAny
+    if (state.session && state.session.state !== "ended" && (state.ranAny || busy())
       && !(await ask("Restart Python?", [t("What the cells have named is forgotten. The cells and what is under them stay.")], all ? "Restart and run all" : "Restart"))) return;
     try {
       if (state.session) await api(`${HERE}/session`, { method: "DELETE" });
@@ -887,7 +894,7 @@
   }
 
   async function save() {
-    if (!state.manages) { copyDialog(); return; }
+    if (!state.manages) { if (signedIn()) copyDialog(); else say(t("Your changes are not kept. Download the notebook to keep them."), true); return; }
     if (state.saving) return;
     state.saving = true;
     drawSaved();
@@ -1030,7 +1037,7 @@
         const given = r.parameters && Object.keys(r.parameters).length ? el("dl.nbGiven", { translate: "no" }, Object.entries(r.parameters).map(([k, v]) => [el("dt", {}, k), el("dd", {}, String(v))])) : null;
         const back = el("button", { type: "button", onclick: () => { shown.hidden = true; shown.replaceChildren(); list.hidden = false; go.hidden = false; rows.querySelector(`[data-key="o${r.id}"]`)?.focus(); } }, "Back to the runs");
         shown.replaceChildren(back, el("h3", {}, clock(r.started)), r.why ? el("p.nbWarn", {}, r.why) : "", given || "",
-          ...got.cells.filter(c => c.cell !== "given-parameters").map(c => el("div.nbRunCell", {}, c.state !== "skipped" && c.count ? el("p.nbCount", {}, el("bdi", { translate: "no", title: t("Run as number {0}", c.count) }, `[${c.count}]`)) : null, el("pre.nbRunCode", { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": "Code", html: N.painted(c.code) }), c.state === "skipped" ? el("p.nbHint", {}, "Not run.") : outputsOf(c.outputs, c.count))));
+          ...got.cells.filter(c => c.cell !== "given-parameters").map(c => el("div.nbRunCell", {}, c.state !== "skipped" && c.count ? el("p.nbCount", {}, el("bdi", { translate: "no", title: t("Run as number {0}", c.count) }, `[${c.count}]`)) : null, el("pre.nbRunCode", { translate: "no", dir: "ltr", tabindex: "0", role: "region", "aria-label": c.count ? tl("{0}, cell {1}", tl("Code"), `[${c.count}]`) : tl("Code"), html: N.painted(c.code) }), c.state === "skipped" ? el("p.nbHint", {}, "Not run.") : outputsOf(c.outputs, c.count))));
         list.hidden = true;
         go.hidden = true;
         shown.hidden = false;
@@ -1091,7 +1098,7 @@
         boxes.weekday.hidden = every.value !== "week"; boxes.day.hidden = every.value !== "month"; boxes.time.hidden = every.value === "hour" || every.value === "same"; boxes.minute.hidden = every.value !== "hour";
         const m = /^(\d\d):(\d\d)/.exec(time.value), d = new Date();
         if (m) d.setUTCHours(Number(m[1]), Number(m[2]), 0, 0);
-        local.textContent = !m || boxes.time.hidden ? "" : t("{0} UTC is {1} where you are.", `${m[1]}:${m[2]}`, near(d, d.getDate() !== d.getUTCDate()));
+        local.textContent = !m || boxes.time.hidden ? "" : tl("{0} UTC is {1} where you are.", `${m[1]}:${m[2]}`, near(d, d.getDate() !== d.getUTCDate()));
       };
       // Near midnight the reader's day is another than UTC's: then it is named, or the wrong morning is looked at.
       const near = (d, other) => {
@@ -1100,9 +1107,9 @@
         const later = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) > Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
         if (every.value === "week") {
           const at = (DAYS.findIndex(x => x[0] === weekday.value) + (later ? 1 : 6)) % 7;
-          return `${t(DAYS[at][1])} ${clockOnly}`;
+          return `${tl(DAYS[at][1])} ${clockOnly}`;
         }
-        return later ? t("{0} (the day after)", clockOnly) : t("{0} (the day before)", clockOnly);
+        return later ? tl("{0} (the day after)", clockOnly) : tl("{0} (the day before)", clockOnly);
       };
       for (const i of [every, time, weekday]) i.addEventListener("input", show);
       const keepButton = el("button.primary", { type: "button", onclick: async () => {
@@ -1198,5 +1205,13 @@
   $("nbSchedule").addEventListener("click", scheduleDialog);
   document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === "s" || e.code === "KeyS" && !/^[a-z]$/i.test(e.key)) && state.doc && !document.querySelector("dialog[open]")) { e.preventDefault(); save(); } });
   window.addEventListener("beforeunload", e => { if ((state.dirty && state.manages) || state.wrote) { e.preventDefault(); e.returnValue = ""; } });
+  /** What stays at the top, measured for the style sheet: the message stands under it, and a cell reached by the keyboard under both. */
+  const measure = () => requestAnimationFrame(() => {
+    const row = document.querySelector(".nbRunRow"), narrow = getComputedStyle($("nbHead")).display === "contents", top = (narrow ? row : $("nbHead")) || null, set = (k, v) => document.documentElement.style.setProperty(k, `${Math.round(v)}px`);
+    set("--nb-top", top ? top.getBoundingClientRect().height : 0);
+    set("--nb-said", $("nbSays").hidden ? 0 : $("nbSays").getBoundingClientRect().height);
+  });
+  if (typeof ResizeObserver === "function") { const seen = new ResizeObserver(measure); for (const id of ["nbHead", "nbTools", "nbSays", "nbCells"]) seen.observe($(id)); }
+  window.addEventListener("resize", measure);
   open();
 })();

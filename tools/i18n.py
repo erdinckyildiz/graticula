@@ -467,6 +467,7 @@ def refusals():
 
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
+    "The cell was stopped.",
     # What a notebook answers (Notebooks/*.cs, PortalEndpoints.Tasks.cs; ADR-385).
     "A cell did not stop when it was asked to, so its Python was ended. Start it again to go on.",
     "A cell failed, and the ones after it were not run.",

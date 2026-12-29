@@ -430,6 +430,7 @@
     if (written) written.set(node, out);
   }
 
+  var drawnNames = typeof WeakMap === "function" ? new WeakMap() : null;
   function doAttributes(element) {
     if (leftAlone(element.nodeName === "TEXTAREA" ? element.parentNode : element)) return;
     for (var i = 0; i < ATTRIBUTES.length; i++) {
@@ -437,8 +438,13 @@
       if (name === "label" && element.nodeName !== "OPTION" && element.nodeName !== "OPTGROUP" && element.nodeName !== "TRACK") continue;
       var value = element.getAttribute(name);
       if (!value) continue;
+      // What was written here is not read again: "Not defterlerinde ara" is a sentence of ours that fits the pattern "Not {0}".
+      var had = drawnNames && drawnNames.get(element);
+      if (had && had[name] === value) continue;
       var out = translateText(value);
-      if (out !== value) element.setAttribute(name, out);
+      if (out === value) continue;
+      if (drawnNames) { if (!had) drawnNames.set(element, had = {}); had[name] = out; }
+      element.setAttribute(name, out);
     }
     for (var d = 0; d < DRAWN.length; d++) {
       var drawn = element.getAttribute(DRAWN[d]);

@@ -3,7 +3,8 @@
   from the left in every language, and says so on itself.
 */
 body.notebook { min-height: 100%; height: auto; }
-html:has(> body.notebook) { height: auto; scroll-padding-block: 120px 24px; }
+/* --nb-top is what stays at the top — the bar, or a phone's row that runs — and --nb-said the message under it; notebook.js measures both. */
+html:has(> body.notebook) { height: auto; scroll-padding-block: calc(var(--nb-top, 104px) + var(--nb-said, 0px) + 12px) 24px; }
 .nbSkip { position: absolute; inset-inline-start: 8px; inset-block-start: -60px; z-index: 60; padding: 8px 14px; background: var(--accent); color: var(--on-accent); border-radius: var(--round); }
 .nbSkip:focus { inset-block-start: 8px; }
 #nbHead { position: sticky; inset-block-start: 0; z-index: 40; background: var(--surface); border-block-end: 1px solid var(--rule-strong); }
@@ -30,7 +31,7 @@ html:has(> body.notebook) { height: auto; scroll-padding-block: 120px 24px; }
 :is(#nbTools, .nbEnd) .nbMenuList button:hover:not(:disabled), :is(#nbTools, .nbEnd) .nbMenuList button:focus-visible { background: var(--accent-soft); color: var(--accent-ink); } :is(#nbTools, .nbEnd) .nbMenuList button:focus-visible { outline-offset: -2px; }
 .nbMenuList [aria-checked]::before { content: ""; display: inline-block; width: 12px; height: 12px; border: 1px solid var(--control-edge); border-radius: 2px; margin-inline-end: 6px; flex: none; }
 .nbMenuList [aria-checked="true"]::before { background: var(--accent); box-shadow: inset 0 0 0 2px var(--surface); }
-#nbSays { margin: 0; padding: 10px 20px; background: var(--accent-soft); border-block-end: 1px solid var(--accent-line); } #nbSays.bad { background: var(--alert-soft); color: var(--alert); border-color: var(--alert-line); }
+#nbSays { position: sticky; inset-block: var(--nb-top, 0px) 0; z-index: 30; max-height: 45vh; overflow-y: auto; margin: 0; padding: 10px 20px; background: var(--accent-soft); border-block-end: 1px solid var(--accent-line); } #nbSays.bad { background: var(--alert-soft); color: var(--alert); border-color: var(--alert-line); }
 
 #nbCells { max-width: 1160px; margin-inline: auto; padding: 16px 20px 40vh; } #nbCells:focus { outline: none; }
 .nbCell { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 0 8px; padding-block: 6px; margin-block-end: 6px; border: 1px solid transparent; border-inline-start: 4px solid transparent; border-radius: var(--round); }
@@ -90,6 +91,7 @@ p.nbNote { padding: 6px 10px; white-space: normal; font-size: 13px; }
 .nbDialog { width: min(520px, 100vw - 24px); max-height: calc(100vh - 32px); padding: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round-lg); box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
 .nbDialog.wide { width: min(880px, 100vw - 24px); } .nbDialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; } .nbDialog::backdrop { background: rgba(10, 16, 28, .5); }
 .nbDialog > header { display: flex; align-items: center; gap: 12px; padding-block: 14px 8px; padding-inline: 20px 12px; } .nbDialog h2 { margin: 0; font-size: 18px; flex: 1; } .nbDialog h3 { margin: 16px 0 6px; font-size: 15px; }
+#nbSays .nbPlain { min-width: 28px; min-height: 28px; color: inherit; vertical-align: middle; } @media (pointer: coarse) { #nbSays .nbPlain { min-width: 40px; min-height: 40px; } }
 .nbPlain { border-color: transparent; background: none; font-size: 20px; line-height: 1; min-width: 36px; min-height: 36px; padding: 0; }
 .nbDialogBody { padding: 4px 20px 16px; overflow-y: auto; } .nbDialogBody p { margin-block: 0 10px; }
 .nbDialog > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-block-start: 1px solid var(--rule); }
@@ -115,7 +117,7 @@ button.nbDanger { background: var(--alert); border-color: var(--alert); color: v
 
 @media (max-width: 760px) {
   /* The head's boxes are taken out of it, so that the one row that runs, stops and tells can stay at the top alone. */
-  #nbHead, #nbTools:not([hidden]) { display: contents; } html:has(> body.notebook) { scroll-padding-block-start: 108px; }
+  #nbHead, #nbTools:not([hidden]) { display: contents; }
   #nbBar { background: var(--surface); border-block-end: 1px solid var(--rule); }
   .nbRow { padding: 6px 12px; background: var(--surface-2); } .nbRunRow { position: sticky; inset-block-start: 0; z-index: 40; border-block-end: 1px solid var(--rule-strong); }
   .nbEnd > :is(#nbSchedule, #nbRuns, #nbCopy, #nbItem) { display: none; } .nbMoreBox:not([hidden]) { display: inline-flex; }
