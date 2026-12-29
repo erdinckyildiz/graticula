@@ -206,4 +206,16 @@ public sealed class ArcGisGeometryWriterTests
         Assert.Equal(3, json.GetProperty("paths")[0][1].GetArrayLength());
         Assert.Equal(5, json.GetProperty("paths")[0][1][2].GetDouble());
     }
+
+    /// <summary>JSON has no NaN: a route that is not measured says null, where the answer used to break off — ADR-378.</summary>
+    [Fact]
+    public void A_vertex_without_a_measure_writes_null()
+    {
+        JsonElement line = Write(new LineString(XySequence.Wrap([0, 0, 1, 1], z: null, m: [double.NaN, 5])));
+        JsonElement point = Write(Point.Create(3, 4, null, double.NaN));
+
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("paths")[0][0][2].ValueKind);
+        Assert.Equal(5, line.GetProperty("paths")[0][1][2].GetDouble());
+        Assert.Equal(JsonValueKind.Null, point.GetProperty("m").ValueKind);
+    }
 }

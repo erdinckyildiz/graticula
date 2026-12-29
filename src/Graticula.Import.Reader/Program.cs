@@ -236,6 +236,9 @@ internal static class Program
                 request.TryGetProperty("table", out JsonElement table) && table.ValueKind == JsonValueKind.True),
 
 
+            // ADR-378: tables and measured lines, written into a File Geodatabase field by field.
+            "tables" => TableWriter.Write(Text(request, "in"), Text(request, "out")),
+
             // ADR-157: imagery in a format the server does not read itself, written as the GeoTIFFs it does.
             "raster" => Raster(Text(request, "in"), Text(request, "out"),
                 request.TryGetProperty("variable", out JsonElement variable) ? variable.GetString() : null,

@@ -377,12 +377,24 @@ public sealed class ArcGisGeometryReaderTests
     [Theory]
     [InlineData("""{"hasZ":true,"paths":[[[0,0],[1,1]]]}""", "each needs 3")]
     [InlineData("""{"hasZ":true,"paths":[[[0,0,1,2],[1,1,1,2]]]}""", "declares 3")]
-    [InlineData("""{"hasZ":true,"hasM":true,"paths":[[[0,0,1,null],[1,1,1,2]]]}""", "a null is not")]
+    [InlineData("""{"hasZ":true,"hasM":true,"paths":[[[0,0,null,1],[1,1,1,2]]]}""", "a null is not")]
     [InlineData("""{"hasZ":true,"x":1,"y":2}""", "has no 'z'")]
     [InlineData("""{"paths":[[[0,0,5],[1,1,6]]]}""", "did not declare")]
     public void An_edit_short_of_or_beyond_what_it_declares_is_refused(string json, string reason)
     {
         Assert.Contains(reason, RefuseForEdit(json), StringComparison.Ordinal);
+    }
+
+    /// <summary>A vertex without a measure is written as null, and read back as it was — ADR-378.</summary>
+    [Theory]
+    [InlineData("""{"hasM":true,"paths":[[[0,0,null],[1,1,8]]]}""")]
+    [InlineData("""{"hasM":true,"paths":[[[0,0,"NaN"],[1,1,8]]]}""")]
+    public void An_edit_reads_a_vertex_without_a_measure(string json)
+    {
+        double[] measures = ((LineString)ReadForEdit(json)).Coordinates.MSpan().ToArray();
+
+        Assert.True(double.IsNaN(measures[0]));
+        Assert.Equal(8, measures[1]);
     }
 
     [Fact]

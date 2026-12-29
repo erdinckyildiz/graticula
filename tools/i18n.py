@@ -34,7 +34,11 @@ CIM_NAMES = {"JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "
              "AcquisitionDate", "Aerial360Video", "AerialFrameVideo", "CreateImageCollection", "DeleteImageCollection",
              "GimbalPitchDegree", "GimbalRollDegree", "GimbalYawDegree", "GraticulaGlow", "ImageGeometry", "LabelSymbol3D",
              "OrientedImageryLayer", "PoseHeadingDegrees", "ProjectionType", "RelativeAltitude", "SequenceOrder",
-             "Terrestrial360Video", "TerrestrialFrameVideo"}
+             "Terrestrial360Video", "TerrestrialFrameVideo",
+             # Names of a linear referencing system's own, and what its screen asks a layer for (ADR-378).
+             "AddingEuclideanDistance", "AddingIncrement", "FeetUs", "HonorReferentLocation", "HonorRouteMeasure", "LeftAndRight",
+             "MilesUs", "Retire", "Snap", "StayPut", "SteppingIncrement", "todate IS NULL", "({0}) AND locerror <> 'No Error'", "JobResult",
+             "({0}) AND (routename = {1} OR routeid = {2} OR UPPER(routename) = {3} OR UPPER(routeid) = {4})"}
 ATTRIBUTES = ("title", "placeholder", "aria-label", "alt", "aria-roledescription", "label")
 
 

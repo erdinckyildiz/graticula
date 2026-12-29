@@ -3984,6 +3984,16 @@
   <footer class="dialogfoot" role="none" id="pclFoot"></footer>
 </dialog>
 
+<!-- ADR-378: the linear referencing system of a hosted service, drawn by lrs-studio.js. -->
+<dialog id="lnrDialog" aria-labelledby="lnrTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="lnrTitle" tabindex="-1">Linear referencing</h3>
+    <button class="tiny ghost" id="lnrClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="lnrBody"></div>
+  <footer class="dialogfoot" role="none" id="lnrFoot"></footer>
+</dialog>
+
 <!-- ADR-372: every form of a distributed collaboration, drawn by collab-studio.js. -->
 <dialog id="clbDialog" aria-labelledby="clbDialogTitle">
   <header class="dialoghead" role="none">
@@ -4549,6 +4559,7 @@
 <script src="trace-core.js" defer></script>
 <script src="utility-studio.js" defer></script>
 <script src="parcels-studio.js" defer></script>
+<script src="lrs-studio.js" defer></script>
 <script src="oriented-core.js" defer></script>
 <script src="oriented-studio.js" defer></script>
 <script src="collab-studio.js" defer></script>

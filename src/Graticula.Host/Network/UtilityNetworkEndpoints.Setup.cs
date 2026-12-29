@@ -193,6 +193,12 @@ internal static partial class UtilityNetworkEndpoints
             return;
         }
 
+        if (before is null && await LinearReferencingEndpoints.HasAsync(context, service.Id, cancellation).ConfigureAwait(false))
+        {
+            await SayAsync(context, 409, "This service has a linear referencing system. A network is set up in a service of its own.").ConfigureAwait(false);
+            return;
+        }
+
         if ((before is null || makes ? Refusal(service) : null) is { } refusal)
         {
             await SayAsync(context, 409, refusal).ConfigureAwait(false);

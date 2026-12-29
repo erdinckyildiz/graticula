@@ -405,10 +405,12 @@ internal sealed partial class UtilityNetworks(
     /// <param name="srid">What the shapes are answered in, or null for what they are kept in.</param>
     /// <param name="box">Only those whose box meets this one, in what they are kept in; null for all.</param>
     /// <param name="where">Only those that answer this expression; null for all.</param>
+    /// <param name="keep">Which of their heights and measures the shapes keep.</param>
     /// <returns>Them.</returns>
     public async IAsyncEnumerable<Row> RowsAsync(
         PublishedLayer layer, IEnumerable<string?> wanted, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation,
-        IReadOnlyList<long>? only = null, bool shapes = true, int? srid = null, Envelope? box = null, string? where = null)
+        IReadOnlyList<long>? only = null, bool shapes = true, int? srid = null, Envelope? box = null, string? where = null,
+        GeometryOrdinates keep = GeometryOrdinates.Z)
     {
         ArgumentNullException.ThrowIfNull(layer);
         (IFeatureSource source, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
@@ -442,7 +444,7 @@ internal sealed partial class UtilityNetworks(
             await foreach (Feature feature in source.ReadAsync(
                 new FeatureQuery(page, fields: fields, offset: only is null ? offset : 0, includeGeometry: shapes && !layer.IsTable,
                     orderBy: [new Graticula.Features.SortKey(identity, false)], identities: these, outSrid: srid,
-                    boundingBox: box, where: parsed) { KeepOrdinates = GeometryOrdinates.Z }, cancellation).ConfigureAwait(false))
+                    boundingBox: box, where: parsed) { KeepOrdinates = keep }, cancellation).ConfigureAwait(false))
             {
                 count++;
 
@@ -970,6 +972,7 @@ internal sealed partial class UtilityNetworks(
         IFeatureWriter writer = connections.WriterFor(layer, described.Fields, described.Tracking, described.Subtypes);
         List<EditResult> made = [];
         EditNotes? notes = _notes.Value;
+        string? signs = Providers.PostGis.ReaderSession.Name;
 
         if (notes is not null)
         {
@@ -994,18 +997,18 @@ internal sealed partial class UtilityNetworks(
 
         foreach (long[] some in deletes.Chunk(EditsAtOnce))
         {
-            await ApplyAsync(new EditBatch([], [], some)).ConfigureAwait(false);
+            await ApplyAsync(new EditBatch([], [], some, Editor: signs)).ConfigureAwait(false);
         }
 
         foreach (FeatureAdd[] some in adds.Select(a => a with { Attributes = Known(a.Attributes) }).Chunk(EditsAtOnce))
         {
-            await ApplyAsync(new EditBatch(some, [], [], KeepsGlobalIds: some[0].Attributes.Keys.Any(k => k.Equals(GlobalIds.Column, StringComparison.OrdinalIgnoreCase))))
+            await ApplyAsync(new EditBatch(some, [], [], Editor: signs, KeepsGlobalIds: some[0].Attributes.Keys.Any(k => k.Equals(GlobalIds.Column, StringComparison.OrdinalIgnoreCase))))
                 .ConfigureAwait(false);
         }
 
         foreach (FeatureUpdate[] some in updates.Select(u => u with { Attributes = Known(u.Attributes) }).Where(u => u.Attributes.Count > 0 || u.Geometry is not null).Chunk(EditsAtOnce))
         {
-            await ApplyAsync(new EditBatch([], some, [])).ConfigureAwait(false);
+            await ApplyAsync(new EditBatch([], some, [], Editor: signs)).ConfigureAwait(false);
         }
 
         if (notes is not null)

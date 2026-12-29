@@ -76,7 +76,7 @@ Both are band 1.
 | Extract By Mask, Solar Radiation (raster analysis) | Built 2026-12-29 | ADR-376, with 87 more tasks of the raster analysis service |
 | EightyTwentyAnalysis | Built 2026-12-29 | ADR-376, with 22 more tasks of the spatial analysis service. `EnrichLayer` and `CreateThresholdAreas` need Esri's demographic data |
 | Utility and trace network changes | Not applicable | There is no utility network service (see B) |
-| Linear referencing: Append Calibration Points | Missing on the server | grapy only (ADR-252) |
+| Linear referencing: Append Calibration Points | ~~Missing on the server~~ **2026-12-29:** with the whole `LRServer` ([ADR-378](../adr/ADR-378-a-hosted-service-may-be-a-linear-referencing-system.md)) | A hosted service may be a linear referencing system |
 | Data store Find, service–data store relationships | Missing | — |
 | Custom raster functions | Missing | Fixed list of raster functions (`ImageServerEndpoints.cs:117`) |
 | MCP endpoints | Out of scope | v1-scope §3d |
@@ -98,9 +98,9 @@ Both are band 1.
 
 | Area | Graticula | Where it is recorded |
 |---|---|---|
-| Utility and trace network service | Missing (grapy has a local model, ADR-231) | No decision for the server side |
+| Utility and trace network service | ~~Missing (grapy has a local model, ADR-231)~~ **2026-12-28:** a hosted service may be one ([ADR-370](../adr/ADR-370-a-hosted-service-may-be-a-utility-network.md)) | ADR-370 §5.9 says what it does not do |
 | Branch versioning | ~~Missing. Non-default `gdbVersion` was ignored until band 1~~ **2026-12-27:** hosted services keep branch versions behind a `VersionManagementServer` ([ADR-369](../adr/ADR-369-a-hosted-service-keeps-branch-versions.md)); a registered table does not | Q-41 open for registered tables; ADR-205; ADR-217 refuses versioned classes |
-| Parcel fabric service | Missing (grapy, ADR-250) | No decision |
+| Parcel fabric service | ~~Missing (grapy, ADR-250)~~ **2026-12-28:** a hosted service may be one ([ADR-371](../adr/ADR-371-a-hosted-service-may-be-a-parcel-fabric.md)) | ADR-371 §5.10 says what it does not do |
 | SDE and ST_GEOMETRY | Missing | Out of scope, ADR-205 |
 | Raster analytics | ~~Missing~~ **2026-12-08:** `GenerateRaster` writes a raster function chain's result as a new hosted image service ([ADR-325](../adr/ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md)); no mosaic inputs, no distributed processing | ~~Out of scope, ADR-281~~ ADR-281 §5.4 reopened by ADR-325 |
 | Own locator from customer address data | ~~Missing (Photon/OSM only, ADR-258)~~ **2026-12-08:** a point layer becomes a `GeocodeServer` ([ADR-326](../adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)); point addresses only | ~~Out of scope, v1-scope §3d, Q-84~~ Both reopened by ADR-326 |

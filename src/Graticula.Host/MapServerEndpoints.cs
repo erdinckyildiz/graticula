@@ -188,6 +188,9 @@ internal static class MapServerEndpoints
         // ADR-371: and one with a parcel fabric.
         document = await Graticula.Host.Network.ParcelFabricFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
 
+        // ADR-378: and one with a linear referencing system.
+        document = await Graticula.Host.Network.LinearReferencingEndpoints.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
         if (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept))
         {
             string path = context.Request.Path;

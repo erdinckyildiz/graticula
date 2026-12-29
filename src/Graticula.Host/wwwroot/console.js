@@ -2196,6 +2196,19 @@ document.addEventListener("change", event => {
 //
 // <b>Both the key and the close request are stopped</b>: Chrome lets `cancel` be refused only after a user activation
 // inside the dialog, so the first Escape was refused and a dialog opened by a script closed anyway (the console test).
+
+// <b>Escape on every other dialog is one question to that dialog alone.</b> Chrome keeps the close requests of dialogs
+// that a script opened as one group, and lets `cancel` be refused only once for each user activation: with "Leave
+// without saving?" open, Escape closed the form behind it too, and what was filled in was gone (ADR-378's review). So
+// the key is taken here, after whoever else wanted it, and the dialog in front is asked with a `cancel` of its own.
+window.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector(":popover-open")) return;
+  const open = document.querySelectorAll("dialog:modal");
+  const front = event.target instanceof Element && event.target.closest("dialog:modal") || (open.length === 1 ? open[0] : null);
+  if (!front) return;
+  event.preventDefault();
+  if (!event.repeat && front.dispatchEvent(new Event("cancel", { cancelable: true }))) front.close();
+});
 for (const id of ["saKeyIssued", "saSecretIssued", "tnIssued"]) {
   const dialog = document.getElementById(id);
   dialog?.addEventListener("keydown", event => { if (event.key === "Escape") event.preventDefault(); });
@@ -9375,6 +9388,8 @@ async function drawServiceDetails(qualified, knownKind) {
       `<dt${label === "Usage" ? ' data-fact="usage"' : ""}>${label}</dt><dd>${value}</dd>`).join("")
       + (typeof clbFacts === "function" ? clbFacts(itemIdOf(item)) : "") + address;
     drawImageFacts();
+    // ADR-378: whoever may read the service may look a place up by its measure; asked only where the system's table of lines is.
+    if (serviceTables.some(one => /(^|_)Centerline[ _]Sequence$/i.test(one.name || "")) && typeof window.lnrLook === "function") window.lnrLook({ name: bareOf(item), folder: item.folder || "" });
 
     // <b>Sharing, state, owner — the handoff's three, and the strip's whole job.</b> It held a
     // mono dump of the service document's numbers, which are two panels of their own now.
@@ -11581,7 +11596,7 @@ async function drawFeatureFacts(name, folder) {
         + "you and administrators always may."
       : "Only the item's owner or an administrator changes this."}</p>
     ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div><div id="bvsBox" class="ctkbox"></div><div id="untBox" class="ctkbox"></div>` : ""}
-    ${pclOffered(st) ? `<div id="pclBox" class="ctkbox"></div>` : ""}
+    ${pclOffered(st) ? `<div id="pclBox" class="ctkbox"></div><div id="lnrBox" class="ctkbox"></div>` : ""}
     ${st.manages && cameraLayers().length ? `<div id="oistBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
@@ -11605,7 +11620,7 @@ async function drawFeatureFacts(name, folder) {
     <h4>Set by the server administrator</h4>
     <dl class="facts">
       <dt>Allowed at most</dt><dd>${ceiling === null ? "everything" : h(ceiling.join(", "))}</dd>
-      ${c ? `<dt>Rows in one answer</dt><dd>${num(c.maxRecordCount ?? c.serverPageSize ?? 0)}${c.maxRecordCount == null ? " (the server's own)" : ""}</dd>` : ""}
+      ${c ? `<dt>Rows in one answer</dt><dd>${num(c.maxRecordCount ?? c.serverPageSize ?? 0)}${c.maxRecordCount == null ? " <span>(the server's own)</span>" : ""}</dd>` : ""}
     </dl>
     ${may("admin:manageServer")
       ? `<p class="hint"><a href="/server/service/${path.split("/").map(encodeURIComponent).join("/")}">Change these in Server</a>.</p>` : ""}`;
@@ -11634,6 +11649,8 @@ async function drawFeatureFacts(name, folder) {
   if ($("untBox") && typeof window.untDraw === "function") window.untDraw($("untBox"), { name, folder });
   // ADR-371: whether it has a parcel fabric, drawn by parcels-studio.js.
   if ($("pclBox") && typeof window.pclDraw === "function") window.pclDraw($("pclBox"), { name, folder });
+  // ADR-378: whether it has a linear referencing system, drawn by lrs-studio.js.
+  if ($("lnrBox") && typeof window.lnrDraw === "function") window.lnrDraw($("lnrBox"), { name, folder });
   // ADR-374: whether a layer of points holds cameras, and what its pictures are; drawn by oriented-studio.js.
   if ($("oistBox") && typeof window.oistDraw === "function") window.oistDraw($("oistBox"), cameraLayers());
 
@@ -11653,7 +11670,7 @@ function ctkOffered(st) {
 /** The layers that may hold cameras (ADR-374): points, registered ones too, since nothing is written into their table. */
 const cameraLayers = () => serviceLayers.filter(one => one.geometryType === "esriGeometryPoint");
 
-/** The parcel fabric is offered on a service without layers too: its layers are made with it (ADR-371 §5.8). */
+/** The parcel fabric and linear referencing are offered on a service without layers too: their layers are made with them (ADR-371 §5.8, ADR-378 §5.9). */
 function pclOffered(st) {
   return ctkOffered(st) || (!!st?.manages && !serviceItem?.isView && serviceDataEntries().length === 0);
 }

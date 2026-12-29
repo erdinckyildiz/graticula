@@ -619,7 +619,12 @@ public static class Program
         builder.Services.AddSingleton<Graticula.Host.Network.UtilityNetworks>();
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IParcelFabricStore>(services =>
             new PostgresParcelFabricStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.SheetWriter>();
         builder.Services.AddSingleton<Graticula.Host.Network.ParcelFabrics>();
+        // ADR-378: linear referencing systems of hosted services.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.ILrsStore>(services =>
+            new PostgresLrsStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.LinearReferencing>();
         builder.Services.AddSingleton<Graticula.Host.Network.NetworkGraphs>();
         builder.Services.AddSingleton(services => ToolSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddHostedService(services =>
@@ -3574,6 +3579,9 @@ public static class Program
             Graticula.Host.Network.UtilityNetworkEndpoints.Map(app, prefix);
             Graticula.Host.Network.ParcelFabricEndpoints.Map(app, prefix);
 
+            // ADR-378: the linear referencing system of one that has it.
+            Graticula.Host.Network.LinearReferencingEndpoints.Map(app, prefix);
+
             app.MapPost(
                 $"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/applyEdits",
                 ApplyEditsAsync)
@@ -3691,6 +3699,7 @@ public static class Program
         VersionManagementEndpoints.MapAdmin(app);
         Graticula.Host.Network.UtilityNetworkEndpoints.MapAdmin(app);
         Graticula.Host.Network.ParcelFabricEndpoints.MapAdmin(app);
+        Graticula.Host.Network.LinearReferencingEndpoints.MapAdmin(app);
 
         // ADR-107: a layer taken away as a GeoPackage, a zipped shapefile or an Excel workbook.
         LayerExportEndpoints.Map(app);
@@ -6031,6 +6040,11 @@ public static class Program
 
         (LayerDescription description, ApplyEditsRequest.Parsed parsed, EditBatch batch) = prepared;
 
+        if (!await RoutesFollowAsync(context, layer, batch, cancellation).ConfigureAwait(false))
+        {
+            return;
+        }
+
         EditOutcome outcome = await connections
             .WriterFor(layer, description.Fields, description.Tracking, description.Subtypes)
             .ApplyAsync(batch, cancellation)
@@ -6452,6 +6466,11 @@ public static class Program
             return;
         }
 
+        if (!await RoutesFollowAsync(context, layer, prepared.Batch, cancellation).ConfigureAwait(false))
+        {
+            return;
+        }
+
         EditOutcome outcome = ids.Count == 0
             ? new EditOutcome([], [], [], RolledBack: false)
             : await connections
@@ -6633,7 +6652,18 @@ public static class Program
                     .ExecuteAsync(context).ConfigureAwait(false);
                 return;
             }
+        }
 
+        foreach (LayerConnections.LayerEdit edit in edits)
+        {
+            if (!await RoutesFollowAsync(context, edit.Layer, edit.Batch, cancellation).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
+
+        if (rollbackOnFailure && edits.Count > 1)
+        {
             outcomes = await connections.ApplyTogetherAsync(edits, cancellation).ConfigureAwait(false);
         }
         else
@@ -6874,6 +6904,15 @@ public static class Program
             return null;
         }
 
+        // ADR-378 §5.8: where routes and events are is edited by the linear referencing system, which has the rest follow.
+        (string? kept, EditBatch coming) = await Graticula.Host.Network.LinearReferencingEndpoints.ComingAsync(context, layer, parsed.Batch, cancellation).ConfigureAwait(false);
+
+        if (kept is not null)
+        {
+            await RefuseRequest(kept).ConfigureAwait(false);
+            return null;
+        }
+
         Dictionary<long, long?>? expectsEdited = null;
 
         if (expectedDates is not null)
@@ -6892,13 +6931,26 @@ public static class Program
         // <b>The account signs what it writes, and own-only rides on the batch — ADR-064.</b> The
         // writer fills a tracked layer's creator and editor columns with this name and, for a
         // features:edit caller, changes only rows whose creator it is.
-        return (description, parsed, parsed.Batch with
+        return (description, parsed, coming with
         {
             Editor = context.Features.Get<RequestPrincipal>()!.QualifiedName,
             OwnOnly = OwnOnlyFor(context, layer, description),
             KeepsGlobalIds = byGlobalId is not null,
             ExpectsEdited = expectsEdited,
         });
+    }
+
+    /// <summary>Lets routes follow a centerline that is about to be drawn again (ADR-378 §5.8); false when the refusal is written.</summary>
+    internal static async Task<bool> RoutesFollowAsync(HttpContext context, PublishedLayer layer, EditBatch batch, CancellationToken cancellation)
+    {
+        if (await Graticula.Host.Network.LinearReferencingEndpoints.FollowAsync(context, layer, batch, cancellation).ConfigureAwait(false) is not { } refused)
+        {
+            return true;
+        }
+
+        await Results.Json(new { error = new { code = refused.Status, message = refused.Message, details = Array.Empty<string>() } }, statusCode: refused.Status)
+            .ExecuteAsync(context).ConfigureAwait(false);
+        return false;
     }
 
     /// <summary>

@@ -496,7 +496,7 @@ internal sealed partial class ParcelFabrics
             cleaned += gone.Length;
         }
 
-        await TogetherAsync(fabric, edits, notes, cancellation).ConfigureAwait(false);
+        await sheets.TogetherAsync(edits, fabric.Layer, notes, cancellation).ConfigureAwait(false);
         return (errors, cleaned);
     }
 
@@ -562,7 +562,7 @@ internal sealed partial class ParcelFabrics
                 }, new MultiPolygon([new Polygon(new LinearRing(XySequence.Wrap([b.MinX, b.MinY, b.MaxX, b.MinY, b.MaxX, b.MaxY, b.MinX, b.MaxY, b.MinX, b.MinY])))])));
             }
 
-            await TogetherAsync(fabric, new() { [id] = edits }, notes, cancellation).ConfigureAwait(false);
+            await sheets.TogetherAsync(new() { [id] = edits }, fabric.Layer, notes, cancellation).ConfigureAwait(false);
             _shown[key] = shown;
         }
         finally

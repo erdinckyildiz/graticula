@@ -134,6 +134,11 @@ internal static partial class ArcGisAppendEndpoints
             return null;
         }
 
+        if (!await Program.RoutesFollowAsync(context, layer, prepared.Batch, cancellation).ConfigureAwait(false))
+        {
+            return null;
+        }
+
         EditOutcome outcome = await connections
             .WriterFor(layer, prepared.Description.Fields, prepared.Description.Tracking, prepared.Description.Subtypes)
             .ApplyAsync(prepared.Batch, cancellation)

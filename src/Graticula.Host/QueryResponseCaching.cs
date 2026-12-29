@@ -396,6 +396,8 @@ internal static class QueryResponseCaching
             [nameof(PublishedLayer.DefaultVersion)] = "a named version's answers have no lifetime, so no tag is made for one (ADR-369)",
             [nameof(PublishedLayer.VersionId)] = "a named version's answers have no lifetime, so no tag is made for one (ADR-369)",
             [nameof(PublishedLayer.ContingentValues)] = "the layer document's flag and its contingentValues resource, never in a query's answer (ADR-312)",
+            [nameof(PublishedLayer.OrientedImagery)] = "the layer document's type and orientedImageryInfo, never in a query's answer (ADR-374)",
+            [nameof(PublishedLayer.ImageStore)] = "where the images are read from, which no query answer carries (ADR-374)",
             [nameof(PublishedLayer.AttachmentsIn)] = "where attachments are kept, which no query answer carries (ADR-207)",
             [nameof(PublishedLayer.KeepsAttachments)] = "derived from AttachmentsIn and the definition (ADR-207)",
             [nameof(LayerDefinition.HasIntegerIdentity)] = "derived from IntegerIdentityColumn",

@@ -212,7 +212,7 @@ internal sealed partial class ParcelFabrics
         };
         await AloneAsync(fabric, async () =>
         {
-            await TogetherAsync(fabric, new() { [it.RecordsLayerId] = ([new FeatureAdd(made, new MultiPolygon([]))], [], []) }, null, cancellation).ConfigureAwait(false);
+            await sheets.TogetherAsync(new() { [it.RecordsLayerId] = ([new FeatureAdd(made, new MultiPolygon([]))], [], []) }, fabric.Layer, null, cancellation).ConfigureAwait(false);
             return true;
         }, cancellation).ConfigureAwait(false);
 
@@ -230,7 +230,7 @@ internal sealed partial class ParcelFabrics
 
             await AloneAsync(fabric, async () =>
             {
-                await TogetherAsync(fabric, new() { [load.PolygonLayerId] = ([.. adds], [.. updates], []) }, null, cancellation).ConfigureAwait(false);
+                await sheets.TogetherAsync(new() { [load.PolygonLayerId] = ([.. adds], [.. updates], []) }, fabric.Layer, null, cancellation).ConfigureAwait(false);
                 return true;
             }, cancellation).ConfigureAwait(false);
             load.Done += adds.Count + updates.Count;
@@ -403,7 +403,7 @@ internal sealed partial class ParcelFabrics
                     ? [.. some.Select(id => new FeatureUpdate(id, new Dictionary<string, object?> { [ParcelField.CreatedByRecord] = null }, null))] : [];
                 await AloneAsync(fabric, async () =>
                 {
-                    await TogetherAsync(fabric, new() { [layer] = ([], loose, stay ? [] : [.. some]) }, null, CancellationToken.None).ConfigureAwait(false);
+                    await sheets.TogetherAsync(new() { [layer] = ([], loose, stay ? [] : [.. some]) }, fabric.Layer, null, CancellationToken.None).ConfigureAwait(false);
                     return true;
                 }, CancellationToken.None).ConfigureAwait(false);
             }

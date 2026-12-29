@@ -2884,6 +2884,12 @@ internal static class HostedDataEndpoints
         IAuditLog audit,
         CancellationToken cancellation)
     {
+        if (!attachmentsOnly && await Graticula.Host.Network.KeptLayers.EmptyRefusalAsync(context, found, cancellation).ConfigureAwait(false) is { } kept)
+        {
+            await Fail(context, 409, kept).ConfigureAwait(false);
+            return false;
+        }
+
         // Protection covers the rows too (owner decisions 2026-10-01, for overwrite and for truncate).
         if (!attachmentsOnly
             && !await AdminEndpoints.NotProtectedAsync(context, catalog, found.ServiceName, found.Folder, cancellation, "emptied")

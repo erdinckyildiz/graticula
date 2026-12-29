@@ -55,7 +55,7 @@ internal static partial class VersionManagementEndpoints
     /// <summary>The request, its service and what every operation asks of them.</summary>
     private sealed record Call(
         HttpContext Context, PublishedService Service, RequestPrincipal Caller, IBranchVersionStore Store, LayerConnections Connections,
-        CancellationToken Cancellation)
+        CancellationToken Cancellation, IReadOnlyDictionary<string, string>? Said = null)
     {
         public DateTimeOffset Now { get; } = Context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
 
@@ -63,7 +63,9 @@ internal static partial class VersionManagementEndpoints
 
         public List<BranchLayer> Layers => [.. Service.LayersAndTables.Select(l => new BranchLayer(l.LayerIndex, l.Definition))];
 
-        public Task<string?> AskedAsync(string name) => BranchVersioning.AskedAsync(Context, name, Cancellation);
+        // Another face of the same service has its own names for the parameters, and says them here.
+        public Task<string?> AskedAsync(string name) => Said is null ? BranchVersioning.AskedAsync(Context, name, Cancellation)
+            : Task.FromResult(Said.GetValueOrDefault(name));
 
         public async Task<bool> YesAsync(string name, bool otherwise = false) =>
             await AskedAsync(name).ConfigureAwait(false) is { } said ? said.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) : otherwise;
@@ -724,6 +726,9 @@ internal static partial class VersionManagementEndpoints
     private static Graticula.Host.Network.ParcelFabrics Fabrics(Call call) =>
         call.Context.RequestServices.GetRequiredService<Graticula.Host.Network.ParcelFabrics>();
 
+    private static Graticula.Host.Network.LinearReferencing Routes(Call call) =>
+        call.Context.RequestServices.GetRequiredService<Graticula.Host.Network.LinearReferencing>();
+
     /// <summary>Tells a network or a parcel fabric that a version took rows of another, which were validated where they came from (ADR-370 §5.3).</summary>
     private static async Task AdoptAsync(Call call, Guid into, Guid from)
     {
@@ -758,6 +763,67 @@ internal static partial class VersionManagementEndpoints
             : throw new VersionRefusedException(404, NoSuchVersion, $"The version '{asked}' does not exist, or you may not see it.");
     }
 
+    /// <summary>The operations LRServer had for versions before this service was, as they are asked for there — ADR-378 §5.9.</summary>
+    /// <param name="context">The request.</param>
+    /// <param name="service">The service.</param>
+    /// <param name="operation">create, delete or reconcile.</param>
+    /// <param name="said">The parameters, by this service's names.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <returns>This service's answer, or a refusal in LRServer's shape.</returns>
+    internal static async Task<JsonNode> ForRoutesAsync(
+        HttpContext context, PublishedService service, string operation, Dictionary<string, string> said, CancellationToken cancellation)
+    {
+        IServiceProvider services = context.RequestServices;
+        Guid session = Guid.NewGuid();
+        said["sessionId"] = session.ToString("D");
+        Call call = new(context, service, context.Features.Get<RequestPrincipal>()!, services.GetRequiredService<IBranchVersionStore>(),
+            services.GetRequiredService<LayerConnections>(), cancellation, said);
+
+        try
+        {
+            if (service.BranchVersionedAt is null)
+            {
+                throw new VersionRefusedException(400, NotVersioned, $"'{service.QualifiedName}' does not keep versions. Its owner turns them on in Studio.");
+            }
+
+            if (operation == "create")
+            {
+                return await CreateAsync(call).ConfigureAwait(false);
+            }
+
+            if (operation == "delete")
+            {
+                return await DeleteAsync(call).ConfigureAwait(false);
+            }
+
+            Target target = await ByNameAsync(call).ConfigureAwait(false);
+            RequireNamed(target, "reconcileVersion");
+
+            if (await call.YesAsync("checkOnly").ConfigureAwait(false))
+            {
+                return new JsonObject { ["needsReconcile"] = BranchVersioning.DefaultModified(service) > target.Version!.Common };
+            }
+
+            try
+            {
+                return await MergingAsync(call, target, () => ReconcileAsync(call, target)).ConfigureAwait(false);
+            }
+            finally
+            {
+                // There is no session to go on with: whoever reconciles so posts in the same request, or reconciles again.
+                await call.Store.ReleaseAsync(target.Id, session, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (VersionRefusedException refused)
+        {
+            throw new Graticula.Host.Network.ExtensionCallException(refused.Status, refused.Code, refused.Message);
+        }
+        catch (BranchVersionException failed)
+        {
+            throw new Graticula.Host.Network.ExtensionCallException(409, NotDone, failed.Message);
+        }
+    }
+
     private static async Task<JsonNode> DeleteAsync(Call call)
     {
         RequireSignedIn(call);
@@ -782,6 +848,7 @@ internal static partial class VersionManagementEndpoints
         await call.Data.DeleteAsync(call.Layers, target.Id, CancellationToken.None).ConfigureAwait(false);
         await Networks(call).Store.DeleteTopologyAsync(call.Service.Id, target.Id, CancellationToken.None).ConfigureAwait(false);
         await Fabrics(call).EndAsync(call.Service.Id, target.Id).ConfigureAwait(false);
+        await Routes(call).Store.ReleaseVersionAsync(call.Service.Id, target.Id, CancellationToken.None).ConfigureAwait(false);
         await AuditAsync(call, "delete", target).ConfigureAwait(false);
         return Done();
     }

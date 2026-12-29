@@ -288,30 +288,10 @@ internal static partial class ParcelFabricEndpoints
                 continue;
             }
 
-            all[field.Name] = Value(field, pairs[i + 1]);
+            all[field.Name] = ValueOf(field, pairs[i + 1]);
         }
 
         return all;
-    }
-
-    private static object? Value(FieldDescription field, JsonElement said)
-    {
-        try
-        {
-            return said.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? null : field.Type switch
-            {
-                FieldType.SmallInteger or FieldType.Integer or FieldType.BigInteger => long.Parse(said.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture),
-                FieldType.Single or FieldType.Double => double.Parse(said.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture),
-                FieldType.Date => DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(said.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture)),
-                FieldType.Guid => Guid.Parse(said.ToString()),
-                FieldType.Boolean => said.ToString() is "1" or "True" or "true",
-                _ => said.ToString(),
-            };
-        }
-        catch (Exception e) when (e is FormatException or OverflowException or ArgumentOutOfRangeException)
-        {
-            throw new ExtensionCallException(400, Failed, $"'{said}' is not a value of the field '{field.Name}'.");
-        }
     }
 
     /// <summary>The subtype a request asks for the parcels it makes, as a value of the field that holds it; nothing for 0, which is no subtype.</summary>

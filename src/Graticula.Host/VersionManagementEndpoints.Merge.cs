@@ -124,6 +124,7 @@ internal static partial class VersionManagementEndpoints
         {
             await PostedAsync(call, changes, null).ConfigureAwait(false);
             await AdoptAsync(call, call.Service.Id, target.Id).ConfigureAwait(false);
+            await Routes(call).PostedAsync(call.Service.Id, target.Id).ConfigureAwait(false);
         }
 
         await AuditAsync(call, posted ? "reconcileAndPost" : "reconcile", target,
@@ -236,6 +237,13 @@ internal static partial class VersionManagementEndpoints
         await call.Store.TouchAsync(target.Id, held.Session, writes: held.Writes, canPost: false, call.Cancellation).ConfigureAwait(false);
         await PostedAsync(call, changes, rows).ConfigureAwait(false);
         await AdoptAsync(call, call.Service.Id, target.Id).ConfigureAwait(false);
+
+        // What was posted in part leaves the rest of the version's edits to be posted, and with it their locks.
+        if (!partial)
+        {
+            await Routes(call).PostedAsync(call.Service.Id, target.Id).ConfigureAwait(false);
+        }
+
         await AuditAsync(call, partial ? "partialPost" : "post", target).ConfigureAwait(false);
         JsonObject answer = Done(moment);
 

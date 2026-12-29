@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(164);
+    public static SchemaVersion ComponentSchemaVersion => new(165);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -192,6 +192,7 @@ public static class PlatformMigrations
         DeploymentsCollaborateV162,
         ALayerMayHoldOrientedImageryV163,
         AServiceHasASummaryOfItsOwnV164,
+        AServiceMayBeLinearlyReferencedV165,
     ]);
 
     /// <summary>
@@ -210,6 +211,93 @@ public static class PlatformMigrations
         "alter table layer add column if not exists oriented_imagery jsonb",
 
         "alter table layer add column if not exists image_store uuid");
+
+    /// <summary>
+    /// A hosted feature service may have a linear referencing system — ADR-378: its description, who holds which route while they
+    /// edit it, and what each person has set for their edits.
+    /// </summary>
+    /// <remarks>
+    /// <b>A lock is of a network's route or line, or of an event layer on it</b> (<c>event_layer</c> is -1 for the route itself), and one
+    /// person has it in one version. The version is not referred to, because the default has no row; it is written as the service's own
+    /// id. A system that is taken down is kept with <c>removed_at</c>, so that setting it up again on the same layers starts from what
+    /// it was. <b>Expand</b>: a node older than this serves the layers, and has no linear referencing of them.
+    /// </remarks>
+    private static Migration AServiceMayBeLinearlyReferencedV165 => Migration.Expand(
+        new SchemaVersion(165),
+        "A hosted feature service may have a linear referencing system, for LRServer (ADR-378).",
+
+        """
+        create table if not exists lrs (
+            service_id uuid        not null primary key references service (id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition jsonb       not null,
+            changed_at timestamptz not null default now(),
+            removed_at timestamptz
+        )
+        """,
+
+        "alter table lrs enable row level security",
+
+        "alter table lrs force row level security",
+
+        "drop policy if exists tenant_floor on lrs",
+
+        """
+        create policy tenant_floor on lrs
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists lrs_lock (
+            id          bigint      generated always as identity primary key,
+            service_id  uuid        not null references lrs (service_id) on delete cascade,
+            tenant_id   uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            network_id  integer     not null,
+            route       text        not null,
+            event_layer integer     not null default -1,
+            user_name   text        not null,
+            version_id  uuid        not null,
+            taken_at    timestamptz not null default now(),
+            edited      boolean     not null default false,
+            unique (service_id, network_id, route, event_layer)
+        )
+        """,
+
+        "alter table lrs_lock enable row level security",
+
+        "alter table lrs_lock force row level security",
+
+        "drop policy if exists tenant_floor on lrs_lock",
+
+        """
+        create policy tenant_floor on lrs_lock
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists lrs_habit (
+            service_id    uuid not null references lrs (service_id) on delete cascade,
+            tenant_id     uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            user_name     text not null,
+            calibration   text not null default 'include' check (calibration in ('include', 'exclude')),
+            carto_realign text not null default 'proportionalsnap' check (carto_realign in ('proportionalsnap', 'delete', 'ignore')),
+            primary key (service_id, user_name)
+        )
+        """,
+
+        "alter table lrs_habit enable row level security",
+
+        "alter table lrs_habit force row level security",
+
+        "drop policy if exists tenant_floor on lrs_habit",
+
+        """
+        create policy tenant_floor on lrs_habit
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// A service item's summary is a text of its own — ADR-376 §5.13. It was its description, and the ArcGIS API for Python writes two

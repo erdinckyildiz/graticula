@@ -23,6 +23,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using static Graticula.Host.Network.ServiceParts;
 
 namespace Graticula.Host.Network;
 
@@ -52,12 +53,6 @@ internal sealed record ParcelLoadRequest(int PolygonLayerId, string? Record, str
 
 internal static partial class ParcelFabricEndpoints
 {
-    /// <summary>A field of a layer the fabric keeps.</summary>
-    private sealed record Column(string Name, string Type, string Alias, int Length = 0, string? Domain = null)
-    {
-        public string Stored => Name.ToLowerInvariant();
-    }
-
     private const int MostTypes = 50;
 
     private static readonly Dictionary<string, (int Code, string Name)[]> Domains = new()
@@ -69,47 +64,46 @@ internal static partial class ParcelFabricEndpoints
         ["PF_AreaUnits"] = [.. ParcelMeasures.AreaUnits.OrderBy(u => u.Key).Select(u => (u.Key, u.Value.Name))],
     };
 
-    private static readonly Column CreatedBy = new("CreatedByRecord", "GUID", "Created By Record");
-    private static readonly Column RetiredBy = new("RetiredByRecord", "GUID", "Retired By Record");
-    private static readonly Column Retired = new("IsRetired", "Integer", "Is Retired", Domain: "PF_YesNo");
-    private static readonly Column Floors = new("FloorOrder", "Integer", "Floor Order");
+    private static PartDomain Listed(string name) => new(name, Domains[name]);
 
-    private static readonly Column[] Cogo =
+    private static readonly PartColumn CreatedBy = new("CreatedByRecord", "GUID", "Created By Record");
+    private static readonly PartColumn RetiredBy = new("RetiredByRecord", "GUID", "Retired By Record");
+    private static readonly PartColumn Retired = new("IsRetired", "Integer", "Is Retired", Domain: Listed("PF_YesNo"));
+    private static readonly PartColumn Floors = new("FloorOrder", "Integer", "Floor Order");
+
+    private static readonly PartColumn[] Cogo =
     [
         new("Direction", "Double", "Direction"), new("Distance", "Double", "Distance"), new("Radius", "Double", "Radius"), new("ArcLength", "Double", "Arc Length"),
-        new("Radius2", "Double", "Radius2"), new("COGOType", "Integer", "COGO Type", Domain: "PF_COGOType"), new("IsCOGOGround", "Integer", "Is COGO Ground", Domain: "PF_YesNo"),
+        new("Radius2", "Double", "Radius2"), new("COGOType", "Integer", "COGO Type", Domain: Listed("PF_COGOType")), new("IsCOGOGround", "Integer", "Is COGO Ground", Domain: Listed("PF_YesNo")),
         new("Rotation", "Double", "Rotation"), new("Scale", "Double", "Scale"), new("DirectionAccuracy", "Double", "Direction Accuracy"),
         new("DistanceAccuracy", "Double", "Distance Accuracy"),
     ];
 
-    private static readonly Column[] Ellipse =
+    private static readonly PartColumn[] Ellipse =
     [
         new("EllipseMajor", "Double", "Error Ellipse Semi Major"), new("EllipseMinor", "Double", "Error Ellipse Semi Minor"),
         new("EllipseDirection", "Double", "Error Ellipse Direction"),
     ];
 
-    private static readonly Column[] ParcelFields =
+    private static readonly PartColumn[] ParcelFields =
     [
         new("Name", "String", "Name", 255), CreatedBy, RetiredBy, new("StatedArea", "Double", "Stated Area"),
-        new("StatedAreaUnit", "Integer", "Stated Area Unit", Domain: "PF_AreaUnits"), new("CalculatedArea", "Double", "Calculated Area"),
+        new("StatedAreaUnit", "Integer", "Stated Area Unit", Domain: Listed("PF_AreaUnits")), new("CalculatedArea", "Double", "Calculated Area"),
         new("MiscloseRatio", "Double", "Misclose Ratio"), new("MiscloseDistance", "Double", "Misclose Distance"),
-        new("IsSeed", "Integer", "Is Seed", Domain: "PF_YesNo"), Retired,
+        new("IsSeed", "Integer", "Is Seed", Domain: Listed("PF_YesNo")), Retired,
     ];
 
-    private static readonly Column[] LineFields =
-        [CreatedBy, RetiredBy, new("ParentLineID", "GUID", "Parent Line ID"), .. Cogo, new("LabelPosition", "Integer", "Label Position", Domain: "PF_LabelPosition"), Retired];
+    private static readonly PartColumn[] LineFields =
+        [CreatedBy, RetiredBy, new("ParentLineID", "GUID", "Parent Line ID"), .. Cogo, new("LabelPosition", "Integer", "Label Position", Domain: Listed("PF_LabelPosition")), Retired];
 
-    private static readonly Column[] ErrorFields =
+    private static readonly PartColumn[] ErrorFields =
     [
         new("OriginObjectClassName", "String", "Origin Object Class Name", 255), new("OriginObjectID", "Integer", "Origin Object ID"),
         new("DestinationObjectClassName", "String", "Destination Object Class Name", 255), new("DestinationObjectID", "Integer", "Destination Object ID"),
-        new("RuleType", "Integer", "Rule Type"), new("RuleDescription", "String", "Rule Description", 255), new("IsException", "Integer", "Is Exception", Domain: "PF_YesNo"),
+        new("RuleType", "Integer", "Rule Type"), new("RuleDescription", "String", "Rule Description", 255), new("IsException", "Integer", "Is Exception", Domain: Listed("PF_YesNo")),
         new("Origin", "Integer", "Origin Layer"), new("OriginGuid", "GUID", "Origin GlobalID"), new("Destination", "Integer", "Destination Layer"),
         new("DestinationGuid", "GUID", "Destination GlobalID"),
     ];
-
-    /// <summary>One layer of the fabric: which it is already, or what to make.</summary>
-    private sealed record Part(string Key, int? LayerId, string Name, string Title, string Geometry, Column[] Fields);
 
     /// <summary>Maps the owner's set-up: <c>/admin/services/{name}/parcels</c>.</summary>
     /// <param name="app">The application.</param>
@@ -123,23 +117,6 @@ internal static partial class ParcelFabricEndpoints
         app.MapDelete("/admin/services/{name}/parcels/load", StopLoadAsync);
     }
 
-    private static Task RefuseAsync(HttpContext context, int status, string message) =>
-        Results.Json(new { error = new { code = status, message, details = Array.Empty<string>() } }, statusCode: status).ExecuteAsync(context);
-
-    private static T Service<T>(HttpContext context) where T : notnull => context.RequestServices.GetRequiredService<T>();
-
-    private static async Task<PublishedService?> OwnedAsync(
-        HttpContext context, string name, string? folder, string does, PostgresLayerCatalog layers, CancellationToken cancellation)
-    {
-        string? at = string.IsNullOrWhiteSpace(folder) ? null : folder.Trim();
-        return await Authorize.RequireAsync(context, Privilege.ContentPublishFeatures).ConfigureAwait(false)
-            && await AdminEndpoints.ManagesServiceAsync(context, layers, at, name, does, cancellation).ConfigureAwait(false)
-                ? await layers.FindServiceAsync(at, name, cancellation).ConfigureAwait(false) : null;
-    }
-
-    private static Task<SpatialUnit> UnitOfAsync(HttpContext context, int srid, CancellationToken cancellation) =>
-        SpatialUnits.OfAsync(context.RequestServices.GetRequiredKeyedService<NpgsqlDataSource>(Program.DatastorePool), srid, cancellation);
-
     /// <summary>Why a service cannot have a fabric at all, or null.</summary>
     private static async Task<string?> RefusalAsync(HttpContext context, PublishedService service, CancellationToken cancellation) =>
         service.ViewOf is not null ? "A view has no parcel fabric of its own. Set it up on the service the view shows."
@@ -147,6 +124,8 @@ internal static partial class ParcelFabricEndpoints
             ? "A parcel fabric is kept in a hosted feature service. This one shows registered data."
         : await Service<UtilityNetworks>(context).FindAsync(service.Id, cancellation).ConfigureAwait(false) is not null
             ? "This service has a network. A parcel fabric is set up in a service of its own."
+        : await LinearReferencingEndpoints.HasAsync(context, service.Id, cancellation).ConfigureAwait(false)
+            ? "This service has a linear referencing system. A parcel fabric is set up in a service of its own."
         : service.BranchVersionedAt is not null
             ? "The fabric's own layers are added to the service, which its versions do not allow. Turn versions off, set up the fabric, and turn them on again."
         : null;
@@ -225,7 +204,7 @@ internal static partial class ParcelFabricEndpoints
     internal static string? KeptByServer(string name, Func<string, bool> beside)
     {
         bool Of(string end) => name.EndsWith("_" + end, StringComparison.OrdinalIgnoreCase) && beside(name[..^end.Length] + Worked[0]);
-        return Array.Exists(Worked, Of) ? "work" : Of("Records") ? "records" : null;
+        return Array.Exists(Worked, Of) || LinearReferencingEndpoints.KeptForWork(name, beside) ? "work" : Of("Records") ? "records" : null;
     }
 
     /// <summary>The one coordinate system of a service's layers, or null where there is none or more than one.</summary>
@@ -307,7 +286,7 @@ internal static partial class ParcelFabricEndpoints
             return;
         }
 
-        Part[] parts = [.. PartsOf(service, before, types)];
+        ServicePart[] parts = [.. PartsOf(service, before, types)];
         bool makes = parts.Any(p => p.LayerId is null);
 
         if ((before is null || makes ? await RefusalAsync(context, service, cancellation).ConfigureAwait(false) : null) is { } refusal)
@@ -316,7 +295,7 @@ internal static partial class ParcelFabricEndpoints
             return;
         }
 
-        (PublishedService now, int[] ids, (int Status, string Message)? stopped) = await MakeAsync(context, service, parts, srid.Value, layers, contexts, cancellation).ConfigureAwait(false);
+        (PublishedService now, int[] ids, (int Status, string Message)? stopped) = await MakeAsync(context, service, parts, srid.Value, Drawn, "The fabric's own layers were not made", layers, contexts, cancellation).ConfigureAwait(false);
 
         if (stopped is { } why)
         {
@@ -402,7 +381,7 @@ internal static partial class ParcelFabricEndpoints
                     return $"'{layer!.DisplayName}' keeps heights or measures, and the layers of a fabric here are flat. Copy it into a new parcel type instead.";
                 }
 
-                foreach (Column column in FieldsOf(type.Strata, polygon))
+                foreach (PartColumn column in FieldsOf(type.Strata, polygon))
                 {
                     if (described.Find(column.Stored) is { } there && KindOf(there.Type) != KindOf(column.Type))
                     {
@@ -415,28 +394,17 @@ internal static partial class ParcelFabricEndpoints
         return null;
     }
 
-    private static string KindOf(FieldType type) => type switch
-    {
-        FieldType.Guid => "guid",
-        FieldType.Text => "text",
-        FieldType.SmallInteger or FieldType.Integer or FieldType.BigInteger or FieldType.Single or FieldType.Double => "number",
-        FieldType.Date => "date",
-        _ => type.ToString(),
-    };
-
-    private static string KindOf(string type) => type switch { "GUID" => "guid", "String" => "text", "Date" => "date", _ => "number" };
-
-    private static Column[] FieldsOf(bool strata, bool polygon) => [.. polygon ? ParcelFields : LineFields, .. strata ? (Column[])[Floors] : []];
+    private static PartColumn[] FieldsOf(bool strata, bool polygon) => [.. polygon ? ParcelFields : LineFields, .. strata ? (PartColumn[])[Floors] : []];
 
     /// <summary>The layers a fabric has, the ones that draw on top first.</summary>
-    private static IEnumerable<Part> PartsOf(PublishedService service, ParcelDefinition? before, ParcelTypeRequest[] types)
+    private static IEnumerable<ServicePart> PartsOf(PublishedService service, ParcelDefinition? before, ParcelTypeRequest[] types)
     {
         const string Points = "esriGeometryPoint", Lines = "esriGeometryPolyline", Areas = "esriGeometryPolygon";
 
-        Part One(string key, int? kept, string suffix, string title, string geometry, Column[] fields)
+        ServicePart One(string key, int? kept, string suffix, string title, string geometry, PartColumn[] fields)
         {
             string name = $"{service.Name}_{suffix}";
-            return new Part(key, kept is { } k && service.LayerOrTable(k) is not null ? k
+            return new ServicePart(key, kept is { } k && service.LayerOrTable(k) is not null ? k
                     : service.LayersAndTables.FirstOrDefault(l => l.Definition.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.LayerIndex,
                 name, title, geometry, fields);
         }
@@ -454,7 +422,7 @@ internal static partial class ParcelFabricEndpoints
             new("AdjustedZ", "Double", "Adjusted Z"), new("XYAccuracy", "Double", "XY Accuracy"), new("ZAccuracy", "Double", "Z Accuracy"),
             new("XYUncertainty", "Double", "XY Uncertainty"), new("ZUncertainty", "Double", "Z Uncertainty"), new("StdDevE", "Double", "Standard Deviation East"),
             new("StdDevN", "Double", "Standard Deviation North"), new("StdDevUp", "Double", "Standard Deviation Up"), .. Ellipse,
-            new("UpdateSource", "Integer", "Update Source", Domain: "PF_YesNo"),
+            new("UpdateSource", "Integer", "Update Source", Domain: Listed("PF_YesNo")),
         ]);
         yield return One("adjustmentLines", before?.AdjustmentLinesLayerId, "Adjustment_Lines", "Adjustment Lines", Lines,
         [
@@ -465,12 +433,12 @@ internal static partial class ParcelFabricEndpoints
             new("AdjustedStdDev", "Double", "Adjusted Standard Deviation"), new("Residual", "Double", "Correction Standard Deviation"),
             new("NormalStatistic", "Double", "Standardised Normal Statistic"), new("StudentStatistic", "Double", "Standardised Student's t Statistic"),
             // Spelled as ArcGIS spells the field, which clients read by name.
-            new("PelzerReliablity", "Double", "Pelzer's Reliability"), new("Outlier", "Integer", "Outlier", Domain: "PF_YesNo"),
+            new("PelzerReliablity", "Double", "Pelzer's Reliability"), new("Outlier", "Integer", "Outlier", Domain: Listed("PF_YesNo")),
         ]);
         yield return One("points", before?.PointsLayerId, "Points", "Points", Points,
         [
-            CreatedBy, RetiredBy, new("Name", "String", "Name", 255), new("IsFixed", "Integer", "Fixed Shape", Domain: "PF_YesNo"),
-            new("AdjustmentConstraint", "Integer", "Adjustment Constraint", Domain: "PF_AdjustmentConstraint"), new("Preserve", "Integer", "Preserve", Domain: "PF_YesNo"),
+            CreatedBy, RetiredBy, new("Name", "String", "Name", 255), new("IsFixed", "Integer", "Fixed Shape", Domain: Listed("PF_YesNo")),
+            new("AdjustmentConstraint", "Integer", "Adjustment Constraint", Domain: Listed("PF_AdjustmentConstraint")), new("Preserve", "Integer", "Preserve", Domain: Listed("PF_YesNo")),
             new("X", "Double", "X"), new("Y", "Double", "Y"), new("Z", "Double", "Z"), new("XYAccuracy", "Double", "XY Accuracy"), new("ZAccuracy", "Double", "Z Accuracy"),
             new("XYUncertainty", "Double", "XY Uncertainty"), .. Ellipse, Retired,
         ]);
@@ -480,7 +448,7 @@ internal static partial class ParcelFabricEndpoints
         {
             for (int i = 0; i < types.Length; i++)
             {
-                string name = types[i].Name!, plain = Plain(name) is { Length: > 0 } p ? p : $"Type_{i + 1}";
+                string name = types[i].Name!, plain = PlainName(name) is { Length: > 0 } p ? p : $"Type_{i + 1}";
                 int? kept = polygon ? types[i].PolygonLayerId
                     : types[i].LineLayerId ?? (types[i].PolygonLayerId is { } of ? before?.OfPolygons(of)?.LineLayerId : null);
                 yield return One((polygon ? "polygons" : "lines") + i, kept, polygon ? plain : plain + "_Lines", polygon ? name : name + " Lines",
@@ -495,154 +463,11 @@ internal static partial class ParcelFabricEndpoints
         ]);
     }
 
-    /// <summary>A name as the name of a table can have it.</summary>
-    private static string Plain(string name)
-    {
-        StringBuilder made = new();
-
-        foreach (char c in name.Replace('ı', 'i').Normalize(NormalizationForm.FormD))
-        {
-            if (char.IsAsciiLetterOrDigit(c))
-            {
-                made.Append(c);
-            }
-            else if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark && made.Length > 0 && made[^1] != '_')
-            {
-                made.Append('_');
-            }
-        }
-
-        return made.ToString().Trim('_');
-    }
-
-    private static async Task<(int Status, string Message)?> DoneAsync(HttpContext context, string otherwise, Func<Task> handler)
-    {
-        (int status, string? message) = await PortalEndpoints.InnerStatusAsync(context, handler).ConfigureAwait(false);
-        return status is >= 200 and < 300 ? null : (status, message ?? otherwise);
-    }
-
-    private static async Task<(PublishedService Now, int[] Ids, (int Status, string Message)? Failed)> MakeAsync(
-        HttpContext context, PublishedService service, Part[] parts, int srid, PostgresLayerCatalog layers, ServiceContexts contexts, CancellationToken cancellation)
-    {
-        Part[] missing = [.. parts.Where(p => p.LayerId is null)];
-
-        if (missing.Length > 0)
-        {
-            (int status, string? message, _) = await PortalEndpoints.DefineLayersAsync(context, service.Name, srid,
-            [
-                .. missing.Select(p => JsonSerializer.SerializeToElement(new
-                {
-                    name = p.Name, type = "Feature Layer", geometryType = p.Geometry, spatialReference = new { wkid = srid },
-                    fields = p.Fields.Select(f => f.Length > 0
-                        ? (object)new { name = f.Stored, alias = f.Alias, type = "esriFieldType" + f.Type, nullable = true, length = f.Length }
-                        : new { name = f.Stored, alias = f.Alias, type = "esriFieldType" + f.Type, nullable = true }),
-                })),
-            ], string.Empty, cancellation).ConfigureAwait(false);
-
-            if (status is < 200 or >= 300)
-            {
-                return (service, [], (status, $"The fabric's own layers were not made: {message}"));
-            }
-        }
-
-        PublishedService now = await layers.FindServiceAsync(service.Folder, service.Name, cancellation).ConfigureAwait(false) ?? service;
-        int[] ids = [.. parts.Select(p => p.LayerId ?? now.LayersAndTables.First(l => l.Definition.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)).LayerIndex)];
-        IAdminCatalog catalog = Service<IAdminCatalog>(context);
-
-        for (int i = 0; i < parts.Length; i++)
-        {
-            PublishedLayer layer = now.LayerOrTable(ids[i])!;
-            (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
-
-            if (GlobalIds.FieldOf(described.Fields) is null && await DoneAsync(context, $"GlobalIDs were not added to '{layer.DisplayName}'.",
-                    () => HostedDataEndpoints.AddGlobalIdsAsync(context, layer.Definition.Name, layers, Service<PostGisImporter>(context), contexts,
-                        Service<ITileCache>(context), catalog, Service<IAuditLog>(context), cancellation)).ConfigureAwait(false) is { } failed)
-            {
-                return (now, ids, failed);
-            }
-
-            foreach (Column column in parts[i].Fields.Where(f => described.Find(f.Stored) is null))
-            {
-                if (await DoneAsync(context, $"The field '{column.Stored}' was not added to '{layer.DisplayName}'.", async () =>
-                    {
-                        if (await HostedDataEndpoints.AddFieldToAsync(
-                                context, layer, new HostedDataEndpoints.FieldDesign(column.Stored, column.Type switch { "String" => "Text", "GUID" => "Guid", var t => t }, true,
-                                    column.Length > 0 ? column.Length : null, Alias: column.Alias),
-                                Service<PostGisImporter>(context), contexts, Service<ITileCache>(context), catalog, Service<IAuditLog>(context), cancellation)
-                                .ConfigureAwait(false) is not null)
-                        {
-                            context.Response.StatusCode = 201;
-                        }
-                    }).ConfigureAwait(false) is { } refused)
-                {
-                    return (now, ids, refused);
-                }
-            }
-        }
-
-        // The labels and the domains of the fields, beside whatever the owner has said about them already.
-        now = await layers.FindServiceAsync(service.Folder, service.Name, cancellation).ConfigureAwait(false) ?? now;
-
-        for (int i = 0; i < parts.Length; i++)
-        {
-            PublishedLayer layer = now.LayerOrTable(ids[i])!;
-            List<FieldOverride> overrides = [.. layer.FieldOverrides];
-            bool changed = false;
-
-            foreach (Column column in parts[i].Fields)
-            {
-                int at = overrides.FindIndex(o => o.Column.Equals(column.Stored, StringComparison.OrdinalIgnoreCase));
-                FieldOverride kept = at >= 0 ? overrides[at] : new FieldOverride(column.Stored, column.Alias, Hidden: false);
-
-                if (column.Domain is { } domain && kept.Domain is null)
-                {
-                    kept = kept with { Domain = FieldDomain.Coded(domain, Domains[domain].Select(c => new CodedValue(DomainValue.Of(c.Code), c.Name))) };
-                }
-                else if (at >= 0)
-                {
-                    continue;
-                }
-
-                changed = true;
-
-                if (at >= 0)
-                {
-                    overrides[at] = kept;
-                }
-                else
-                {
-                    overrides.Add(kept);
-                }
-            }
-
-            if (changed)
-            {
-                await catalog.SetFieldOverridesAsync(layer.Id, overrides, cancellation).ConfigureAwait(false);
-            }
-
-            if (parts[i].LayerId is null)
-            {
-                await catalog.SetLayerTitleAsync(layer.Id, parts[i].Title, cancellation).ConfigureAwait(false);
-                SymbologyWrite written = SymbologyConversion.Read(JsonSerializer.Serialize(new { renderer = Drawn(parts[i]) }), layer.RequireGeometryType());
-                await catalog.SetSymbologyAsync(layer.Id, written.Canonical, cancellation).ConfigureAwait(false);
-            }
-        }
-
-        // ADR-311 §5.1: a service that tracks its changes keeps the history of its new layers too.
-        if (missing.Length > 0 && now.ChangeTracking
-            && await ChangeTrackingFlags.StartHistoryAsync(context.RequestServices, now, [], cancellation).ConfigureAwait(false) is { } untracked)
-        {
-            return (now, ids, (409, untracked));
-        }
-
-        return (now, ids, null);
-    }
-
     /// <summary>
     /// How a layer the server makes is drawn: parcels as pale faces with dark outlines, historic ones as thin grey outlines
     /// that do not hide what replaced them, and what is wrong or not validated in the two colours a network has them in.
     /// </summary>
-    private static object Drawn(Part part)
+    private static object Drawn(ServicePart part)
     {
         static object Line(int r, int g, int b, double width, int a = 255, string style = "esriSLSSolid") =>
             new { type = "esriSLS", style, color = (int[])[r, g, b, a], width };

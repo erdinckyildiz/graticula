@@ -95,12 +95,12 @@ public static class ArcGisGeometryWriter
 
                     if (part.Z is { } z)
                     {
-                        writer.WriteNumberValue(z);
+                        WriteOrdinate(writer, z);
                     }
 
                     if (part.M is { } m)
                     {
-                        writer.WriteNumberValue(m);
+                        WriteOrdinate(writer, m);
                     }
 
                     writer.WriteEndArray();
@@ -186,12 +186,14 @@ public static class ArcGisGeometryWriter
 
         if (point.Z is { } z)
         {
-            writer.WriteNumber("z", z);
+            writer.WritePropertyName("z");
+            WriteOrdinate(writer, z);
         }
 
         if (point.M is { } m)
         {
-            writer.WriteNumber("m", m);
+            writer.WritePropertyName("m");
+            WriteOrdinate(writer, m);
         }
     }
 
@@ -256,15 +258,28 @@ public static class ArcGisGeometryWriter
 
         if (coordinates.HasZ)
         {
-            writer.WriteNumberValue(coordinates.Z(i));
+            WriteOrdinate(writer, coordinates.Z(i));
         }
 
         if (coordinates.HasM)
         {
-            writer.WriteNumberValue(coordinates.M(i));
+            WriteOrdinate(writer, coordinates.M(i));
         }
 
         writer.WriteEndArray();
+    }
+
+    /// <summary>A height or a measure; a vertex of a route that is not measured has none, and JSON's word for that is null.</summary>
+    private static void WriteOrdinate(Utf8JsonWriter writer, double value)
+    {
+        if (double.IsNaN(value))
+        {
+            writer.WriteNullValue();
+        }
+        else
+        {
+            writer.WriteNumberValue(value);
+        }
     }
 
     private static void WriteCoordinate(Utf8JsonWriter writer, double x, double y)

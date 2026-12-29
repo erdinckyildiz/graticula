@@ -1368,7 +1368,7 @@
       if (/^terminal-add-/.test(wrong.at)) unt.open.add(`set-${d.terminalConfigurations[Number(wrong.at.slice(13))].id}`);
       untDrawSetup(untId(wrong.at));
       const field = $(untId(wrong.at));
-      if (field && /INPUT|SELECT/.test(field.tagName)) { field.setAttribute("aria-invalid", "true"); field.setAttribute("aria-describedby", `${field.getAttribute("aria-describedby") || ""} untSays`.trim()); }
+      if (field && /INPUT|SELECT/.test(field.tagName)) { field.setAttribute("aria-invalid", "true"); field.setAttribute("aria-describedby", `${(field.getAttribute("aria-describedby") || "").replace(/\s*untSays/, "")} untSays`.trim()); }
       untSay(wrong.say, true);
       return;
     }
@@ -1532,6 +1532,8 @@
     }
     if (!t.getAttribute("aria-invalid")) return;
     t.removeAttribute("aria-invalid");
+    const left = (t.getAttribute("aria-describedby") || "").replace(/\s*untSays/, "").trim();
+    if (left) t.setAttribute("aria-describedby", left); else t.removeAttribute("aria-describedby");
     untSay("");
   });
 

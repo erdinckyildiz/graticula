@@ -52,4 +52,18 @@ public sealed class GeometryOrdinatesTests
     [InlineData(3, "Z and M ordinates")]
     public void A_zmflag_names_what_it_stands_for(int zmFlag, string? expected) =>
         Assert.Equal(expected, Ordinates.Name((GeometryOrdinates)zmFlag));
+
+    /// <summary>What the server makes itself takes the ordinates its layer stores: a height is 0 and a measure is unknown (ADR-378).</summary>
+    [Fact]
+    public void A_shape_is_given_exactly_what_its_layer_stores()
+    {
+        LineString flat = new(XySequence.Wrap([0, 0, 1, 1]));
+        LineString both = Assert.IsType<LineString>(Ordinates.Fit(flat, GeometryOrdinates.Z | GeometryOrdinates.M));
+        Assert.Equal([0, 0], both.Coordinates.ZSpan().ToArray());
+        Assert.All(both.Coordinates.MSpan().ToArray(), m => Assert.True(double.IsNaN(m)));
+        Assert.Equal(GeometryOrdinates.None, Ordinates.Of(Ordinates.Fit(both, GeometryOrdinates.None)));
+        Assert.Same(flat, Ordinates.Fit(flat, GeometryOrdinates.None));
+        Point point = Assert.IsAssignableFrom<Point>(Ordinates.Fit(Point.Create(1, 2, 3, 4), GeometryOrdinates.M));
+        Assert.Equal((null, 4d), (point.Z, point.M));
+    }
 }

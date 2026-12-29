@@ -436,7 +436,7 @@
 
   async function pclRemove(button) {
     const state = pcl;
-    if (!await askServerConfirm({ title: "Remove the parcel fabric?", body: "ArcGIS Pro's parcel tools no longer work with this service. Every layer and feature stays, and you can set the fabric up again on them.", action: "Remove parcel fabric" }) || pcl !== state) return;
+    if (!await askServerConfirm({ title: "Remove the parcel fabric?", body: "ArcGIS Pro's parcel tools no longer work with this service. Every layer and feature stays. To use them in a new fabric here, give the parcel types the same names.", action: "Remove parcel fabric" }) || pcl !== state) return;
     if (await pclDo(button, "Removing the parcel fabric…", at => pclApi(pclAdmin(at), { method: "DELETE" }), "The parcel fabric was removed.")) { pclReadState(); await pclMain("The parcel fabric was removed.", "pclSetUp"); }
   }
 
@@ -574,7 +574,10 @@
       fields = pclList(doc.fields).filter(f => !/Geometry|GlobalID|OID/.test(f.type || ""));
       add.guess = doc.displayField;
     } catch (e) {
-      if (pcl === s && s.add === add && add.source === source) { $("pclFields").innerHTML = ""; pclSay(e.message || String(e), true); }
+      if (pcl === s && s.add === add && add.source === source) {
+        $("pclFields").innerHTML = `<p class="bad-inline">The fields could not be loaded.</p><div class="row"><button type="button" id="pclFieldsAgain">Try again</button></div>`;
+        pclSay(e.message || String(e), true);
+      }
       return;
     }
     if (pcl !== s || s.page !== "add" || s.add !== add || add.source !== source) return;
@@ -591,7 +594,7 @@
     const state = pcl, add = state.add, record = $("pcl-record").value.trim(), l = /^\d+$/.test(add.source) ? state.layers[Number(add.source)] : null;
     if (add.source === "") { pclFault("pcl-from", "Choose the polygons to make parcels of."); return; }
     if (!record) { pclFault("pcl-record", "Give the record a name."); return; }
-    if (l && !$("pcl-nameField")) { pclSay("Wait until the fields are loaded."); return; }
+    if (l && !$("pcl-nameField")) { if ($("pclFieldsAgain")) void pclDrawFields(); pclSay("Wait until the fields are loaded."); return; }
     let there = 0;
     if (!await pclDo(button, "Starting…", async at => { there = await pclCount(at, at.fabric.system.recordsLayerId, ["name", `'${record.replaceAll("'", "''")}'`].join(" = ")); }) || pcl !== state) return;
     pclSay("");
@@ -703,7 +706,7 @@
       return;
     }
     ({
-      pclSetUp, pclChange: pclSetUp, pclSave, pclBack, pclValidate, pclRemove, pclAdd, pclStart, pclStop, pclDismiss, pclAgain: () => pclMain(),
+      pclSetUp, pclChange: pclSetUp, pclSave, pclBack, pclValidate, pclRemove, pclAdd, pclStart, pclStop, pclDismiss, pclAgain: () => pclMain(), pclFieldsAgain: () => { $("pcl-from").focus(); pclSay(""); void pclDrawFields(); },
       pclAddType: () => { const d = pclTake(); d.types.push({ name: "", administrative: false, strata: false, polygonLayerId: null, lineLayerId: null }); pcl.touched = true; pclDrawSetup(`pcl-type-${d.types.length - 1}-name`); },
     })[t.id]?.(t);
   });
@@ -723,6 +726,8 @@
     if (t.id === "pcl-wkid") $("pclMercator").hidden = !PCL_MERCATOR.has(Number(t.value));
     if (!t.getAttribute("aria-invalid")) return;
     t.removeAttribute("aria-invalid");
+    const left = (t.getAttribute("aria-describedby") || "").replace(/\s*pclSays/, "").trim();
+    if (left) t.setAttribute("aria-describedby", left); else t.removeAttribute("aria-describedby");
     pclSay("");
   });
 

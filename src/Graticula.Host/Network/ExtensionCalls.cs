@@ -169,8 +169,14 @@ internal static class ExtensionCalls
 
         Guid job = Guid.NewGuid();
         Jobs[job] = (call.Service.Id, call.Now, what);
+        return $"{FaceOf(call)}/jobs/{job:D}";
+    }
+
+    /// <summary>The address of the extension, as the caller reached it.</summary>
+    public static string FaceOf(ExtensionCall call)
+    {
         string path = ArcGisAddresses.Asked(call.Context), face = "/" + call.Face;
-        return $"{TileFaces.Origin(call.Context)}{path[..(path.IndexOf(face, StringComparison.OrdinalIgnoreCase) + face.Length)]}/jobs/{job:D}";
+        return $"{TileFaces.Origin(call.Context)}{path[..(path.IndexOf(face, StringComparison.OrdinalIgnoreCase) + face.Length)]}";
     }
 
     /// <summary>What the operation writes, answered beside it.</summary>
@@ -243,6 +249,27 @@ internal static class ExtensionCalls
     public static int? WkidOf(JsonElement reference) => reference.ValueKind != JsonValueKind.Object ? null
         : reference.TryGetProperty("latestWkid", out JsonElement latest) && latest.ValueKind == JsonValueKind.Number ? latest.GetInt32()
         : reference.TryGetProperty("wkid", out JsonElement wkid) && wkid.ValueKind == JsonValueKind.Number ? wkid.GetInt32() : null;
+
+    /// <summary>A value a request sends, as the field holds it.</summary>
+    public static object? ValueOf(FieldDescription field, JsonElement said)
+    {
+        try
+        {
+            return said.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? null : field.Type switch
+            {
+                FieldType.SmallInteger or FieldType.Integer or FieldType.BigInteger => long.Parse(said.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                FieldType.Single or FieldType.Double => double.Parse(said.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture),
+                FieldType.Date => DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(said.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture)),
+                FieldType.Guid => Guid.Parse(said.ToString()),
+                FieldType.Boolean => said.ToString() is "1" or "True" or "true",
+                _ => said.ToString(),
+            };
+        }
+        catch (Exception e) when (e is FormatException or OverflowException or ArgumentOutOfRangeException)
+        {
+            throw new ExtensionCallException(400, Failed, $"'{said}' is not a value of the field '{field.Name}'.");
+        }
+    }
 
     /// <summary>An envelope a request sends, in the layers' own coordinates.</summary>
     public static async Task<(double XMin, double YMin, double XMax, double YMax)> ExtentAsync(ExtensionCall call, JsonElement sent, string name)

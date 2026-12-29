@@ -72,7 +72,7 @@ internal sealed record ParcelReach
 /// that meets those. What it changed is written in one transaction across the layers, or not at all.
 /// </remarks>
 internal sealed partial class ParcelFabrics(
-    IParcelFabricStore store, UtilityNetworks rows, ServiceContexts contexts, LayerConnections connections, IProjector projector, TimeProvider clock,
+    IParcelFabricStore store, UtilityNetworks rows, ServiceContexts contexts, SheetWriter sheets, IProjector projector, TimeProvider clock,
     ILogger<ParcelFabrics> logger)
 {
     /// <summary>The number the fabric's own document has: no layer can take it.</summary>
@@ -199,7 +199,7 @@ internal sealed partial class ParcelFabrics(
 
             if (writes)
             {
-                await WriteAsync(fabric, sheet, notes, cancellation).ConfigureAwait(false);
+                await sheets.WriteAsync(sheet.All, fabric.Layer, notes, cancellation).ConfigureAwait(false);
             }
 
             return (answer, clock.GetUtcNow());
@@ -347,7 +347,7 @@ internal sealed partial class ParcelFabrics(
         FabricInVersion fabric, ParcelSheet sheet, int layerId, Envelope? box, string? where, CancellationToken cancellation, bool shapes = true, bool bounded = true)
     {
         PublishedLayer layer = fabric.Layer(layerId);
-        string[] fields = await FieldsAsync(layer, cancellation).ConfigureAwait(false);
+        string[] fields = await sheets.FieldsAsync(layer, cancellation).ConfigureAwait(false);
         int count = sheet.All.Count();
 
         await foreach (UtilityNetworks.Row row in rows.RowsAsync(layer, fields, cancellation, shapes: shapes, box: box, where: where).ConfigureAwait(false))
@@ -367,107 +367,6 @@ internal sealed partial class ParcelFabrics(
             }
         }
     }
-
-    /// <summary>The fields a feature's values are in: not its ids, and not who edited it and when, which the edit writes itself.</summary>
-    private async Task<string[]> FieldsAsync(PublishedLayer layer, CancellationToken cancellation)
-    {
-        (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
-        HashSet<string?> apart = new(StringComparer.OrdinalIgnoreCase)
-        {
-            layer.Definition.IdentityColumn, GlobalIds.FieldOf(described.Fields), layer.Definition.GeometryColumn, described.Tracking.Creator, described.Tracking.Created,
-            described.Tracking.Editor, described.Tracking.Edited,
-        };
-        return [.. described.Fields.Select(f => f.Name).Where(f => !apart.Contains(f))];
-    }
-
-    // ------------------------------------------------------------------------------------------------ writing
-
-    /// <summary>Writes what was done to a sheet, all of it or nothing.</summary>
-    private async Task WriteAsync(FabricInVersion fabric, ParcelSheet sheet, EditNotes? notes, CancellationToken cancellation)
-    {
-        Dictionary<int, (List<FeatureAdd> Adds, List<FeatureUpdate> Updates, List<long> Deletes)> edits = [];
-
-        foreach (ParcelRow row in sheet.All)
-        {
-            if (!edits.TryGetValue(row.LayerId, out var layer))
-            {
-                edits[row.LayerId] = layer = ([], [], []);
-            }
-
-            if (row.IsNew)
-            {
-                if (!row.IsGone)
-                {
-                    layer.Adds.Add(new FeatureAdd(new Dictionary<string, object?>(row.Values, StringComparer.OrdinalIgnoreCase) { [GlobalIds.Column] = row.Id }, row.Shape));
-                }
-            }
-            else if (row.IsGone)
-            {
-                layer.Deletes.Add(row.ObjectId);
-            }
-            else if (row.Written.Count > 0 || row.Reshaped)
-            {
-                // An update without a shape leaves the shape as it is; a record that has no parcels any more has an empty one.
-                layer.Updates.Add(new FeatureUpdate(row.ObjectId, row.Written.ToDictionary(f => f, f => row[f], StringComparer.OrdinalIgnoreCase),
-                    row.Reshaped ? row.Shape ?? new MultiPolygon([]) : null));
-            }
-        }
-
-        await TogetherAsync(fabric, edits, notes, cancellation).ConfigureAwait(false);
-    }
-
-    private async Task TogetherAsync(
-        FabricInVersion fabric, Dictionary<int, (List<FeatureAdd> Adds, List<FeatureUpdate> Updates, List<long> Deletes)> edits, EditNotes? notes,
-        CancellationToken cancellation)
-    {
-        List<LayerConnections.LayerEdit> all = [];
-
-        foreach ((int id, (List<FeatureAdd> adds, List<FeatureUpdate> updates, List<long> deletes)) in edits.OrderBy(e => e.Key)
-            .Where(e => e.Value.Adds.Count + e.Value.Updates.Count + e.Value.Deletes.Count > 0))
-        {
-            PublishedLayer layer = fabric.Layer(id);
-            (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
-            Dictionary<string, FieldDescription> has = described.Fields.ToDictionary(f => f.Name, StringComparer.OrdinalIgnoreCase);
-
-            // A copied feature brings the values of the layer it is copied from, and this one may lack some of its fields.
-            Dictionary<string, object?> Known(IReadOnlyDictionary<string, object?> values) =>
-                values.Where(v => has.ContainsKey(v.Key)).ToDictionary(v => has[v.Key].Name, v => As(has[v.Key], v.Value));
-
-            all.Add(new LayerConnections.LayerEdit(layer, described, new EditBatch(
-                [.. adds.Select(a => a with { Attributes = Known(a.Attributes) })],
-                [.. updates.Select(u => u with { Attributes = Known(u.Attributes) }).Where(u => u.Attributes.Count > 0 || u.Geometry is not null)], deletes,
-                KeepsGlobalIds: adds.Count > 0)));
-        }
-
-        if (all.Count == 0)
-        {
-            return;
-        }
-
-        foreach (LayerConnections.LayerEdit edit in notes is null ? [] : all)
-        {
-            await notes!.BeforeAsync(edit.Layer, [.. edit.Batch.Updates.Select(u => u.Identity)], edit.Batch.Deletes).ConfigureAwait(false);
-        }
-
-        IReadOnlyList<EditOutcome> outcomes = await connections.ApplyTogetherAsync(all, cancellation).ConfigureAwait(false);
-
-        for (int i = 0; i < all.Count; i++)
-        {
-            if (outcomes[i].Adds.Concat(outcomes[i].Updates).Concat(outcomes[i].Deletes).Where(r => !r.Succeeded).Select(r => r.Error ?? "it was refused").FirstOrDefault() is { } why)
-            {
-                throw new UtilityRefusedException(409, $"Nothing was changed: '{all[i].Layer.DisplayName}' could not be written. {why}");
-            }
-        }
-
-        for (int i = 0; i < all.Count && notes is not null; i++)
-        {
-            await notes.AfterAsync(all[i].Layer, [.. outcomes[i].Adds.Select(a => a.Identity)], [.. all[i].Batch.Updates.Select(u => u.Identity)]).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>A value as a field of whole numbers takes it: an operation counts in numbers that have a fraction.</summary>
-    private static object? As(FieldDescription field, object? value) =>
-        field.Type is FieldType.Integer or FieldType.SmallInteger or FieldType.BigInteger && value is double number ? (long)Math.Round(number) : value;
 
     // ------------------------------------------------------------------------------------------------ where the plane is on the earth
 

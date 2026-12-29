@@ -167,6 +167,51 @@ public static class Ordinates
         return common ?? GeometryOrdinates.None;
     }
 
+    /// <summary>
+    /// The same geometry with exactly the ordinates in <paramref name="stores"/>: what is not kept is left out, a height that is
+    /// not known is 0 and a measure that is not known is NaN, which is how ArcGIS holds a vertex without one.
+    /// </summary>
+    /// <remarks>For what the server makes itself. What a client sends is refused instead, by EditColumns.DimensionRefusal (ADR-077).</remarks>
+    /// <param name="geometry">The geometry.</param>
+    /// <param name="stores">What it is to carry.</param>
+    /// <returns>It, or a copy.</returns>
+    public static Geometry Fit(Geometry geometry, GeometryOrdinates stores)
+    {
+        ArgumentNullException.ThrowIfNull(geometry);
+        geometry = Keep(geometry, stores);
+
+        if (geometry.IsEmpty || Of(geometry) == stores)
+        {
+            return geometry;
+        }
+
+        bool z = stores.HasFlag(GeometryOrdinates.Z), m = stores.HasFlag(GeometryOrdinates.M);
+
+        XySequence Sequence(XySequence sequence)
+        {
+            double[] xy = sequence.AsSpan().ToArray();
+            double[] unknown = new double[xy.Length / 2];
+            Array.Fill(unknown, double.NaN);
+            return XySequence.Wrap(xy, !z ? null : sequence.HasZ ? sequence.ZSpan().ToArray() : new double[xy.Length / 2],
+                !m ? null : sequence.HasM ? sequence.MSpan().ToArray() : unknown);
+        }
+
+        Point Position(Point point) => point.IsEmpty ? point : Point.Create(point.X, point.Y, z ? point.Z ?? 0 : null, m ? point.M ?? double.NaN : null);
+        Polygon Area(Polygon polygon) => polygon.IsEmpty ? polygon
+            : new Polygon(new LinearRing(Sequence(polygon.Shell.Coordinates)), [.. polygon.Holes.Select(hole => new LinearRing(Sequence(hole.Coordinates)))]);
+
+        return geometry switch
+        {
+            Point point => Position(point),
+            LineString line => new LineString(Sequence(line.Coordinates)),
+            Polygon polygon => Area(polygon),
+            MultiPoint many => new MultiPoint([.. many.Parts.Select(Position)]),
+            MultiLineString many => new MultiLineString([.. many.Parts.Select(l => new LineString(Sequence(l.Coordinates)))]),
+            MultiPolygon many => new MultiPolygon([.. many.Parts.Select(Area)]),
+            _ => geometry,
+        };
+    }
+
     /// <summary>The same geometry with only the ordinates in <paramref name="keep"/>.</summary>
     /// <param name="geometry">The geometry.</param>
     /// <param name="keep">Which of Z and M to keep.</param>

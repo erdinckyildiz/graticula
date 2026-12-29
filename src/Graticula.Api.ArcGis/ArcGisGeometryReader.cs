@@ -196,6 +196,12 @@ public static class ArcGisGeometryReader
 
         if (!present)
         {
+            if ((declared & which) != 0 && which == GeometryOrdinates.M && json.TryGetProperty(name, out _))
+            {
+                value = double.NaN;
+                return true;
+            }
+
             if ((declared & which) != 0)
             {
                 error = $"The point declares has{name.ToUpperInvariant()} and has no '{name}'.";
@@ -489,7 +495,7 @@ public static class ArcGisGeometryReader
             return false;
         }
 
-        if ((withZ && !TryNumber(position[2], out z)) || (withM && !TryNumber(position[withZ ? 3 : 2], out m)))
+        if ((withZ && !TryNumber(position[2], out z)) || (withM && !TryMeasure(position[withZ ? 3 : 2], out m)))
         {
             error = "A position's z and m must be numbers; a null is not an elevation or a measure (ADR-077).";
             return false;
@@ -589,6 +595,18 @@ public static class ArcGisGeometryReader
     private static bool Declares(JsonElement json, string property) =>
         json.TryGetProperty(property, out JsonElement value)
         && value.ValueKind == JsonValueKind.True;
+
+    /// <summary>A measure: a number, or null or "NaN" for a vertex that has none, as ArcGIS writes a route that is not measured.</summary>
+    private static bool TryMeasure(JsonElement value, out double number)
+    {
+        if (value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.String && value.ValueEquals("NaN")))
+        {
+            number = double.NaN;
+            return true;
+        }
+
+        return TryNumber(value, out number);
+    }
 
     private static bool TryNumber(JsonElement value, out double number)
     {
