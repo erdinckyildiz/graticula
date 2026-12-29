@@ -554,4 +554,32 @@ public static partial class WorkflowEngine
 
     [GeneratedRegex(@"\{\{\s*([a-z]+\.[A-Za-z0-9_]+)\s*\}\}")]
     private static partial Regex Token();
+
+    /// <summary>
+    /// Whom a job waits on: <c>m:member</c>, <c>g:group</c>, <c>*</c> for anybody, or <c>!</c> for the workflow's managers. A step
+    /// that failed waits on those who may try it again: the managers, and whoever has the job or, when nobody does, created it.
+    /// </summary>
+    /// <param name="template">Its template.</param>
+    /// <param name="state">The job.</param>
+    /// <returns>Whom.</returns>
+    public static string[] WaitsOn(WorkflowTemplate template, WorkflowJobState state)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        ArgumentNullException.ThrowIfNull(state);
+
+        string Key(WorkflowAssignee who) => who.To switch
+        {
+            "member" => "m:" + who.Name!.ToLowerInvariant(),
+            "group" => "g:" + who.Name,
+            "creator" => "m:" + state.Creator.ToLowerInvariant(),
+            "owner" when state.Assigned.To != "owner" => Key(state.Assigned),
+            _ => "*",
+        };
+
+        string[] Failed() => ["!", state.Assigned.To is "member" or "group" ? Key(state.Assigned) : "m:" + state.Creator.ToLowerInvariant()];
+
+        return state.Status != "open" ? [] :
+            [.. state.At.Where(a => a.State == "active").Select(a => a.Taken is { } taken ? "m:" + taken.ToLowerInvariant() : Key(template.Step(a.Step)!.Assign))
+                .Concat(state.At.Any(a => a.State == "failed") ? Failed() : []).Distinct()];
+    }
 }

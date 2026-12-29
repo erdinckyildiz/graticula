@@ -468,6 +468,9 @@ def refusals():
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
     "Reopen the job first.",
+    "{0} cannot open this workflow. Share the item with them first.",
+    "The members of {0} cannot open this workflow. Share the item with the group first.",
+    "That is for whoever edits the workflow.",
     # What a workflow's jobs answer and how their steps fail (Workflows/*.cs; ADR-387).
     "There is no workflow here that you may open.",
     "Changing this job is for those who work on it and for the workflow's managers.",

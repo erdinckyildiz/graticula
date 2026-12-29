@@ -111,27 +111,36 @@
     for (const p of t.paths) if (p.when && p.when.property === `field.${was}`) p.when.property = `field.${now}`;
   }
 
-  /** What stops a template from being saved, or a job from going on: `[{ step, why }]`, the words' keys. */
-  function problems(t, all = [t]) {
+  /**
+   * What stops a template from being saved, or a job from going on: `[{ step, why, at }]`, the words' keys and which of the fields
+   * or ways it is. `lacks` answers with the values a step's tool needs and is not given, which only its service knows.
+   */
+  function problems(t, all = [t], lacks = () => []) {
     const out = [], ids = new Set(list(t.steps).map(s => s.id)), from = reached(t, t.start);
-    const bad = (why, s = null) => out.push({ step: s ? s.id : null, why });
+    const bad = (why, s = null, at = 0) => out.push({ step: s ? s.id : null, why, at: Math.max(0, at) });
     if (!String(t.name || "").trim()) bad("no-name");
     if (!list(t.steps).length) bad("no-steps");
-    for (const f of list(t.fields)) {
-      if (!String(f.label || "").trim()) bad("no-label");
-      if (f.type === "choice" && !list(f.options).some(o => String(o).trim())) bad("no-options");
-    }
+    if (t.dueDays !== null && t.dueDays !== undefined && t.dueDays !== "" && !(Number.isInteger(t.dueDays) && t.dueDays >= 0 && t.dueDays <= 3650)) bad("bad-days");
+    list(t.fields).forEach((f, i) => {
+      if (!String(f.label || "").trim()) bad("no-label", null, i);
+      if (f.type === "choice" && !list(f.options).some(o => String(o).trim())) bad("no-options", null, i);
+    });
     for (const s of list(t.steps)) {
       const on = after(t, s.id), x = s.settings || {};
       if (!String(s.name || "").trim()) bad("step-no-name", s);
       if (s.id !== t.start && !from.has(s.id)) bad("unreached", s);
-      if (on.some(p => p.to && !ids.has(p.to))) bad("no-target", s);
+      if (on.some(p => p.to && !ids.has(p.to))) bad("no-target", s, on.findIndex(p => p.to && !ids.has(p.to)));
       if (s.kind === "question" && !on.length) bad("no-answers", s);
-      if (s.kind === "question" && on.some(p => !String(p.label || "").trim())) bad("answer-no-words", s);
+      if (s.kind === "question" && on.some(p => !String(p.label || "").trim())) bad("answer-no-words", s, on.findIndex(p => !String(p.label || "").trim()));
       if (s.kind === "decide" && !on.length) bad("no-ways", s);
-      if (s.kind === "decide" && on.filter(p => !p.when).length > 1) bad("two-otherwise", s);
+      if (s.kind === "decide" && on.filter(p => !p.when).length > 1) bad("two-otherwise", s, on.findLastIndex(p => !p.when));
+      // Without it a job that fits no way stops there, and somebody has to come and move it.
+      if (s.kind === "decide" && on.length && !on.some(p => !p.when)) bad("no-otherwise", s);
+      const empty = p => p.when && !["empty", "filled"].includes(p.when.is) && !String(p.when.value ?? "").trim();
+      if (s.kind === "decide" && on.some(empty)) bad("no-value", s, on.findIndex(empty));
       if (["webhook", "open"].includes(s.kind) && !String(x.url || "").trim()) bad("no-url", s);
-      if (s.kind === "tool" && (!x.service || !x.task)) bad("no-tool", s);
+      if (s.kind === "tool" && (!x.service || !x.task)) bad(x.service ? "no-task" : "no-tool", s);
+      if (s.kind === "tool" && x.service && x.task && lacks(s).length) bad("no-parameter", s);
       if (s.kind === "notebook" && !x.item) bad("no-notebook", s);
       if (s.kind === "job" && !all.some(a => a.id === x.template)) bad("no-template", s);
       if (!AUTOMATIC.has(s.kind) && s.assign && ["member", "group"].includes(s.assign.to) && !s.assign.name) bad("nobody", s);
@@ -156,10 +165,12 @@
    * a way says, and stands where no other is: `says` is `{ text, x, y, anchor }`.
    */
   function layout(t, { w = 176, h = 52, gapX = 28, gapY = 58, label = () => "" } = {}) {
-    const said = new Map(list(t.paths).map(p => [p, lines(label(p), 24)[0]])), wide = p => (said.get(p) ? said.get(p).length * 7 + 8 : 0);
+    // A step with no way on ends the job, and is drawn so.
+    const ways = list(t.paths).concat(list(t.steps).filter(s => !["question", "decide"].includes(s.kind) && !after(t, s.id).length).map(s => ({ from: s.id, to: "" })));
+    const said = new Map(ways.map(p => [p, lines(label(p), 24)[0]])), wide = p => (said.get(p) ? said.get(p).length * 7 + 8 : 0);
     // Ways that end the job lead to one place, drawn as a step of no name.
-    const ids = list(t.steps).map(s => s.id).concat(list(t.paths).some(p => p.to === "") ? [""] : []), has = new Set(ids);
-    const paths = list(t.paths).filter(p => has.has(p.from) && has.has(p.to));
+    const ids = list(t.steps).map(s => s.id).concat(ways.some(p => p.to === "") ? [""] : []), has = new Set(ids);
+    const paths = ways.filter(p => has.has(p.from) && has.has(p.to));
     // The ways back: those that meet, going down from the start, a step still being gone down from.
     const mark = new Map(), back = new Set();
     const down = first => {
@@ -200,17 +211,24 @@
       place();
     }
     const all = rows.flat(), left = Math.min(0, ...all.map(c => c.x - c.w / 2)), right = Math.max(0, ...all.map(c => c.x + c.w / 2));
-    const margin = 10, sideStep = 16, side = back.size * sideStep + (back.size ? 12 : 0);
+    const margin = 16, sideStep = 16, side = back.size * sideStep + (back.size ? 12 : 0);
     const X = x => x - left + margin, Y = r => r * (h + gapY) + margin;
     const y = c => Y(rows.findIndex(row => row.includes(c)));
     const edges = lead.map(({ p, pass }) => ({ path: p, back: false, points: [[X(pass[0].x), y(pass[0]) + h], ...pass.slice(1, -1).flatMap(c => [[X(c.x), y(c)], [X(c.x), y(c) + h]]), [X(pass[pass.length - 1].x), y(pass[pass.length - 1])]] }));
-    [...back].forEach((p, i) => { const a = cells.get(p.from), b = cells.get(p.to), out = X(right) + 12 + (i + 1) * sideStep; edges.push({ path: p, back: true, points: [[X(a.x) + w / 2, y(a) + h / 2], [out, y(a) + h / 2], [out, y(b) + h / 2], [X(b.x) + w / 2, y(b) + h / 2]] }); });
+    // Round the right side of all; where a step stands to the right in its row, out below it and in above, not behind it.
+    const last = c => !rows.find(row => row.includes(c)).some(o => o.id !== null && o.x > c.x);
+    [...back].forEach((p, i) => {
+      const a = cells.get(p.from), b = cells.get(p.to), out = X(right) + 12 + (i + 1) * sideStep, aside = w / 4 + (i % 4) * 7, step = (i % 3) * 3;
+      const from = last(a) ? [[X(a.x) + w / 2, y(a) + h / 2]] : [[X(a.x) + aside, y(a) + h], [X(a.x) + aside, y(a) + h + 8 + step]], to = last(b) ? [[X(b.x) + w / 2, y(b) + h / 2]] : [[X(b.x) + aside, y(b) - 13], [X(b.x) + aside, y(b)]];
+      const top = to[0][1], low = from[from.length - 1][1];
+      edges.push({ path: p, back: true, out, middle: (top + low) / 2, points: [...from, [out, low], [out, top], ...to] });
+    });
     // Beside the first step or place a way comes to, where ways from one step are farthest apart; two in one place stand one over the other.
-    const boxes = [], outer = Math.max(0, ...edges.filter(e => e.back).map(e => e.points[1][0]));
+    const boxes = [], outer = Math.max(0, ...edges.filter(e => e.back).map(e => e.out));
     for (const e of edges) {
       const text = said.get(e.path);
       if (!text) continue;
-      const n = wide(e.path), says = e.back ? { text, x: outer + 6, y: (e.points[1][1] + e.points[2][1]) / 2, anchor: "start" } : { text, x: e.points[1][0], y: e.points[1][1] - 20, anchor: "middle" };
+      const n = wide(e.path), says = e.back ? { text, x: outer + 6, y: e.middle, anchor: "start" } : { text, x: e.points[1][0], y: e.points[1][1] - 20, anchor: "middle" };
       const box = () => { const x = e.back ? says.x : says.x - n / 2; return [x, says.y - 13, x + n, says.y + 3]; };
       while (boxes.some(b => { const c = box(); return b[0] < c[2] && c[0] < b[2] && b[1] < c[3] && c[1] < b[3]; })) says.y -= 16;
       boxes.push(box());

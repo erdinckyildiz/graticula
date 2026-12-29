@@ -391,6 +391,12 @@ internal sealed partial class WorkflowRunner(IWorkflowStore store, HostSettings 
         return !answer.Refused ? null : Part(error, "message") ?? Part(answer.Json, "message") ?? (error is JsonValue ? Part(answer.Json, "error") : null) ?? $"The server answered {answer.Status}.";
     }
 
+    // What a tool or a notebook says of itself stands after one of these, so that the page tells its words from this server's.
+    private const string ToolSaid = "The tool refused what it was given: ";
+    private const string ToolEnded = "The tool ended with an error: ";
+    private const string NotebookSaid = "The notebook could not be started: ";
+    private const string NotebookEnded = "The notebook ended with an error: ";
+
     private async Task ToolAsync(IServiceProvider scope, WorkflowJob job, WorkflowStep step, WorkflowAt at, CancellationToken cancellation)
     {
         InProcessRest door = await DoorAsync(scope, job, cancellation).ConfigureAwait(false);
@@ -414,7 +420,7 @@ internal sealed partial class WorkflowRunner(IWorkflowStore store, HostSettings 
 
             if (Refused(about) is { } not)
             {
-                throw new WorkflowException(not);
+                throw new WorkflowException(ToolSaid + not);
             }
 
             if (Part(about.Json, "executionType") == "esriExecutionTypeSynchronous")
@@ -423,7 +429,7 @@ internal sealed partial class WorkflowRunner(IWorkflowStore store, HostSettings 
 
                 if (Refused(ran) is { } failed)
                 {
-                    throw new WorkflowException(failed);
+                    throw new WorkflowException(ToolSaid + failed);
                 }
 
                 JsonArray results = ran.Json?["results"] as JsonArray ?? [];
@@ -436,7 +442,7 @@ internal sealed partial class WorkflowRunner(IWorkflowStore store, HostSettings 
 
             if (Refused(sent) is { } refused)
             {
-                throw new WorkflowException(refused);
+                throw new WorkflowException(ToolSaid + refused);
             }
 
             string made = Part(sent.Json, "jobId") ?? throw new WorkflowException("The task did not say which job it started.");
@@ -469,7 +475,7 @@ internal sealed partial class WorkflowRunner(IWorkflowStore store, HostSettings 
             case "esriJobFailed" or "esriJobTimedOut" or "esriJobCancelled" or "esriJobDeleted" or "esriJobCancelling" or "esriJobDeleting":
                 JsonArray messages = state.Json?["messages"] as JsonArray ?? [];
                 string? last = messages.Where(m => (string?)m?["type"] == "esriJobMessageTypeError").Select(m => Part(m, "description")).LastOrDefault();
-                throw new WorkflowException(string.IsNullOrWhiteSpace(last) ? "The task did not end well." : last);
+                throw new WorkflowException(string.IsNullOrWhiteSpace(last) ? "The task did not end well." : ToolEnded + last);
         }
     }
 
@@ -494,7 +500,7 @@ internal sealed partial class WorkflowRunner(IWorkflowStore store, HostSettings 
 
             if (Refused(sent) is { } refused)
             {
-                throw new WorkflowException(refused);
+                throw new WorkflowException(NotebookSaid + refused);
             }
 
             await HandleAsync(job, step, Part(sent.Json, "run.id")!, cancellation).ConfigureAwait(false);
@@ -515,7 +521,7 @@ internal sealed partial class WorkflowRunner(IWorkflowStore store, HostSettings 
 
         if (Part(state.Json, "run.failed") == "yes" || Part(state.Json, "run.why") is { Length: > 0 })
         {
-            throw new WorkflowException(Part(state.Json, "run.why") is { Length: > 0 } why ? why : "A cell of the notebook failed. Its runs say which.");
+            throw new WorkflowException(Part(state.Json, "run.why") is { Length: > 0 } why ? NotebookEnded + why : "A cell of the notebook failed. Its runs say which.");
         }
 
         await DoneAsync(job, step, new Dictionary<string, string?>(), cancellation).ConfigureAwait(false);

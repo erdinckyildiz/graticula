@@ -129,6 +129,19 @@ public sealed class WorkflowEngineTests
         Assert.Contains(why, Read(steps, paths).Why!, StringComparison.Ordinal);
 
     [Fact]
+    public void A_step_that_failed_waits_on_the_managers_and_on_whoever_has_the_job()
+    {
+        WorkflowTemplate t = Template("""[{"id":"a","name":"A","kind":"manual","assign":{"to":"member","name":"Can"}}]""", "[]");
+        WorkflowJobState job = Job() with { At = [new WorkflowAt("a", "active", Now, "ayse")] };
+        Assert.Equal(["m:can"], WorkflowEngine.WaitsOn(t, job));
+
+        WorkflowJobState failed = job with { At = [job.At[0] with { State = "failed" }] };
+        Assert.Equal(["!", "m:ayse"], WorkflowEngine.WaitsOn(t, failed));
+        Assert.Equal(["!", "m:deniz"], WorkflowEngine.WaitsOn(t, failed with { Assigned = new WorkflowAssignee("member", "Deniz") }));
+        Assert.Empty(WorkflowEngine.WaitsOn(t, failed with { Status = "held" }));
+    }
+
+    [Fact]
     public void Reads_an_empty_workflow_and_refuses_what_is_not_one()
     {
         Assert.Empty(WorkflowDefinition.Read("{}").Workflow!.Templates);

@@ -51,6 +51,12 @@ test("what would stop a job is said beside its step", () => {
   assert.deepEqual(why(make([["a", "question"], ["b", "manual"]], [])), ["a:no-answers", "b:unreached"]);
   assert.deepEqual(why(make([["a", "set"], ["b", "set"]], [["a", "b"], ["b", "a"]])), ["a:endless", "b:endless"]);
   assert.deepEqual(why(make([["a", "decide"], ["b", "tool"], ["c", "job", { template: "no" }]], [["a", "b"], ["a", "c"]])), ["a:two-otherwise", "b:no-tool", "c:no-template"]);
+  const t = make([["a", "decide"], ["b", "tool", { service: "S", task: "T" }]], [["a", "b"], ["a", ""]]);
+  t.paths[0].when = { property: "job.priority", is: "=", value: " " };
+  assert.deepEqual(W.problems(t, [t], () => ["Input"]).map(p => [p.why, p.at]), [["no-value", 0], ["no-parameter", 0]]);
+  t.paths[1].when = { property: "job.title", is: "filled", value: "" };
+  t.dueDays = "soon";
+  assert.deepEqual(why(t), ["null:bad-days", "a:no-otherwise", "a:no-value"]);
 });
 
 test("steps stand below what leads to them, apart from each other, and ways back go round", () => {
@@ -73,7 +79,14 @@ test("steps stand below what leads to them, apart from each other, and ways back
   // Ways that end the job lead to one place.
   assert.deepEqual(W.layout(W.blank("X", [])).nodes.map(n => n.id), ["do", "check", ""]);
   // A step that leads to itself, and one nothing leads to.
-  assert.equal(W.layout(make([["a", "manual"], ["z", "manual"]], [["a", "a"]])).nodes.length, 2);
+  assert.equal(W.layout(make([["a", "manual"], ["z", "manual"]], [["a", "a"]])).nodes.length, 3);
+  // A step with no way on leads to the end, and a way back goes round the step beside it and not behind it.
+  const side = make([["a", "manual"], ["b", "manual"], ["c", "manual"]], [["a", "b"], ["a", "c"], ["b", "a"], ["c", "a"]]), ls = W.layout(side);
+  assert.ok(!ls.nodes.some(n => n.id === ""));
+  for (const e of ls.edges.filter(x => x.back)) for (let i = 1; i < e.points.length; i++) {
+    const [[x1, y1], [x2, y2]] = [e.points[i - 1], e.points[i]];
+    for (const n of ls.nodes) assert.ok(Math.max(x1, x2) <= n.x || Math.min(x1, x2) >= n.x + n.w || Math.max(y1, y2) <= n.y || Math.min(y1, y2) >= n.y + n.h);
+  }
 });
 
 test("what is written leaves out what its kind does not use", () => {

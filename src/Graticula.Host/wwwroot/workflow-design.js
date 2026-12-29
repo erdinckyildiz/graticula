@@ -8,7 +8,7 @@
 
   const W = window.GraticulaWorkflow, P = window.GraticulaWorkflowPage;
   const { $, el, add, tl, say, heard, api, dialog, closes, wrong, field, check, select, picker, KIND, PRIORITY } = P;
-  const d = { doc: null, saved: "", template: null, step: null, undo: [], redo: [], mark: "", at: 0, modified: 0, saving: false, box: null };
+  const d = { doc: null, saved: "", template: null, step: null, undo: [], redo: [], mark: "", at: 0, modified: 0, saving: false, box: null, wants: null, needed: new Map() };
   const list = v => (Array.isArray(v) ? v : []);
   const now = () => d.doc.templates.find(t => t.id === d.template) || d.doc.templates[0] || null;
   const text = () => JSON.stringify(W.written(d.doc));
@@ -18,13 +18,20 @@
     "no-name": "The template has no name.", "no-steps": "The template has no steps.", "no-label": "A field has no name.", "no-options": "A choice has nothing to choose from.", "step-no-name": "It has no name.",
     unreached: "Nothing leads to it.", "no-target": "It leads to a step there is not.", "no-answers": "The question has no answers.", "answer-no-words": "An answer has no words.", "no-ways": "It has no way on.",
     "two-otherwise": "Only one way may have no condition.", "no-url": "It has no address.", "no-tool": "No tool is chosen.", "no-notebook": "No notebook is chosen.", "no-template": "No template is chosen.",
-    nobody: "Nobody is chosen to do it.", endless: "It comes back to itself with no person's step on the way, which would never end.",
+    nobody: "Nobody is chosen to do it.", "no-otherwise": "No way is taken when no condition fits: add one with no condition.", "no-value": "A condition has no value to compare with.",
+    "no-task": "No task of the tool is chosen.", "no-parameter": "A value the tool needs is not given.", "bad-days": "The days until it is due are a whole number up to 3650, or nothing.", endless: "It comes back to itself with no person's step on the way, which would never end.",
   };
   const KINDS_SAY = {
     manual: "Somebody does something and says that it is done.", question: "Somebody chooses an answer, and the answer says where the job goes.", open: "Somebody opens an address, such as a map or a form, and says that it is done.",
     location: "Somebody sets the job's place.", decide: "The server goes the first way whose condition fits the job.", set: "The server writes values into the job.", webhook: "The server calls an address of another system and may keep what it answers.",
     tool: "The server runs an analysis tool and may keep what it answers.", notebook: "The server runs a notebook from beginning to end.", job: "The server creates another job, and waits for it if you say so.",
   };
+
+  /** The values a tool needs and has none of its own for, once its service has said so. */
+  const key = s => `${s.settings.service}|${s.settings.task}`;
+  const given = v => v !== undefined && v !== null && String(typeof v === "string" ? v : JSON.stringify(v)).trim() !== "";
+  const lacks = s => list(d.needed.get(key(s))).filter(n => !given((s.settings.parameters || {})[n]));
+  const problems = t => W.problems(t, d.doc.templates, lacks);
 
   /** A template as it was read, with everything the page counts on. */
   function whole(t) {
@@ -158,7 +165,9 @@
   async function toolsHere() {
     const root = await api("/rest/services?f=json"), all = (await Promise.all([root, ...list(root.folders).map(f => api(`/rest/services/${encodeURIComponent(f)}?f=json`).catch(() => ({})))])).flatMap(d => list(d.services)).filter(s => s.type === "GPServer").map(s => s.name);
     const own = (await Promise.all(["System/SpatialAnalysisTools", "System/RasterAnalysisTools"].map(n => described(`/rest/services/${n}/GPServer`).then(() => n, () => null)))).filter(Boolean);
-    return [...own, ...all.filter(n => !own.includes(n))].map(name => ({ name, title: name.split("/").pop().replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"), owner: name.split("/").slice(0, -1).join("/") }));
+    // What is looked for is a task, such as Create Buffers, and not the service that has it.
+    const names = [...own, ...all.filter(n => !own.includes(n))], spaced = n => n.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2");
+    return (await Promise.all(names.map(async name => list((await described(at(name)).catch(() => ({}))).tasks).map(task => ({ name, task, title: spaced(task), owner: spaced(name.split("/").pop()) }))))).flat();
   }
 
   /** What the reader may use, found by its words: answers with the one that is taken. */
@@ -181,11 +190,29 @@
     look();
   }
   const notebooks = async q => list((await api("/sharing/rest/search", { form: { q: `${q ? `(${q}) AND ` : ""}type:"Notebook"`, num: "30", sortField: "modified", sortOrder: "desc" } })).results);
-  const toolNames = async q => (await (tools ||= toolsHere().catch(e => { tools = null; throw e; }))).filter(t => `${t.title} ${t.name}`.toLowerCase().includes(q.toLowerCase()));
+  const toolNames = async q => (await (tools ||= toolsHere().catch(e => { tools = null; throw e; }))).filter(t => q.toLowerCase().split(/\s+/).every(w => `${t.title} ${t.task} ${t.owner} ${t.name}`.toLowerCase().includes(w)));
   const about = new Map();
   /** What a service or a task says of itself, asked once. */
   const described = url => { if (!about.has(url)) about.set(url, api(`${url}?f=json`).catch(e => { about.delete(url); throw e; })); return about.get(url); };
-  const service = s => `/rest/services/${s.settings.service.split("/").map(encodeURIComponent).join("/")}/GPServer`;
+  const at = name => `/rest/services/${name.split("/").map(encodeURIComponent).join("/")}/GPServer`, service = s => at(s.settings.service);
+  /** A task with what it takes, and what of it has to be given kept for `lacks`. */
+  async function taskOf(s) {
+    const of = await described(`${service(s)}/${encodeURIComponent(s.settings.task)}`), takes = list(of.parameters).filter(p => p.direction !== "esriGPParameterDirectionOutput");
+    d.needed.set(key(s), takes.filter(p => p.parameterType === "esriGPParameterTypeRequired" && !given(p.defaultValue)).map(p => p.name));
+    return { of, takes };
+  }
+  /** What the tools of the whole design need, asked once it is open. */
+  async function learn() {
+    await Promise.all(d.doc.templates.flatMap(t => t.steps).filter(s => s.kind === "tool" && s.settings.service && s.settings.task && !d.needed.has(key(s))).map(s => taskOf(s).catch(() => null)));
+    if (d.box && d.box.isConnected && now()) aside();
+  }
+  /** A task chosen: a row for everything it cannot do without. */
+  async function chooseTask(x, name, task, focus) {
+    const s = { settings: { service: name, task } };
+    if (task) await taskOf(s).catch(() => null);
+    d.wants = focus;
+    change(() => { x.service = name; if (task) x.task = task; else delete x.task; delete x.into; const needs = list(d.needed.get(key(s))); if (needs.length) x.parameters = Object.fromEntries(needs.map(n => [n, ""])); else delete x.parameters; }, { focus });
+  }
 
   function settings(s) {
     const x = s.settings, t = now(), keep = (key, mark) => v => change(() => { if (v === "" || v === undefined) delete x[key]; else x[key] = v; }, { mark: mark || key, draw: false });
@@ -206,24 +233,34 @@
     }
     return [];
   }
+  /** What was to have the focus and was not there yet. */
+  function wanted() {
+    const to = d.wants && $(d.wants);
+    if (!to) return;
+    d.wants = null;
+    if ([document.body, $("wfStepHead"), null].includes(document.activeElement)) to.focus();
+  }
   function tool(s) {
     const x = s.settings, t = now(), box = el("div", { id: "wfTool" }), more = el("div");
-    const pick = el("button", { type: "button", id: "wfPickTool", onclick: () => finder("Choose an analysis tool", toolNames, r => change(() => { x.service = r.name; delete x.task; delete x.parameters; delete x.into; }, { focus: "wfPickTool" })) }, "Choose a tool…");
+    const pick = el("button", { type: "button", id: "wfPickTool", onclick: () => finder("Choose an analysis tool", toolNames, r => chooseTask(x, r.name, r.task, "wfPickTool")) }, "Choose a tool…");
     add(box, el("p.wfChosen", {}, x.service ? el("bdi", { translate: "no" }, x.service) : "No tool is chosen.", " ", pick), more);
     if (!x.service) return [box];
     const keep = key => v => change(() => { x[key] = v; }, { mark: key, draw: false });
     described(service(s)).then(async got => {
       const tasks = list(got.tasks);
       if (!x.task && tasks.length === 1) { x.task = tasks[0]; aside(); }
-      add(more, field("wfTask", "Task", select([["", tl("Choose a task"), true], ...tasks.map(n => [n, n, true])], x.task || "", v => change(() => { x.task = v; delete x.parameters; delete x.into; }, { focus: "wfTask" }))));
+      add(more, field("wfTask", "Task", select([["", tl("Choose a task"), true], ...tasks.map(n => [n, n, true])], x.task || "", v => chooseTask(x, x.service, v, "wfTask"))));
+      wanted();
       if (!x.task) return;
-      const of = await described(`${service(s)}/${encodeURIComponent(x.task)}`), all = list(of.parameters), named = p => [p.name, p.displayName && p.displayName !== p.name ? `${p.displayName} (${p.name})` : p.name, true];
+      const { of } = await taskOf(s), all = list(of.parameters), named = p => [p.name, p.displayName && p.displayName !== p.name ? `${p.displayName} (${p.name})` : p.name, true];
       const takes = all.filter(p => p.direction !== "esriGPParameterDirectionOutput"), gives = all.filter(p => p.direction === "esriGPParameterDirectionOutput");
-      const lacks = takes.filter(p => p.parameterType === "esriGPParameterTypeRequired" && !(x.parameters || {})[p.name]).map(p => p.displayName || p.name);
+      const needs = takes.filter(p => list(d.needed.get(key(s))).includes(p.name)).map(p => p.displayName || p.name);
+      aside();
       add(more, of.description ? el("p.wfHint", { translate: "no", dir: "auto" }, String(of.description).replace(/<[^>]*>/g, " ")) : null,
-        lacks.length ? el("p.wfHint", { translate: "no", dir: "auto" }, tl("It needs: {0}", lacks.join(", "))) : null,
+        needs.length ? el("p.wfHint", { translate: "no", dir: "auto" }, tl("It needs: {0}", needs.join(", "))) : null,
         takes.length ? rows("wfParams", "Values it is given", x.parameters, keep("parameters"), { keys: () => takes.map(named), nameLabel: "Parameter", plain: true }) : null,
         gives.length && t.fields.length ? rows("wfInto", "Kept from its answer", x.into, keep("into"), { keys: fieldKeys, nameLabel: "Field", valueLabel: "Path", plain: true, hint: tl("The name of what it gives, and where in it the value is: {0}", gives.map(p => `${p.name}.value`).join(", ")), addLabel: "Keep a value" }) : null);
+      wanted();
     }).catch(e => add(more, el("p.bad", {}, P.reason(e))));
     return [box];
   }
@@ -240,6 +277,11 @@
       if (s.kind === "question" && !on.length) t.paths.push({ from: s.id, to: "", label: tl("Yes") }, { from: s.id, to: "", label: tl("No") });
       if (s.kind !== "question") for (const p of on) delete p.label;
       if (s.kind !== "decide") for (const p of on) delete p.when;
+      // A rule to begin with, and where a job goes that fits none.
+      if (s.kind === "decide") {
+        if (!on.length) t.paths.push({ from: s.id, to: "" });
+        t.paths.splice(t.paths.findIndex(p => p.from === s.id), 0, { from: s.id, to: on[0]?.to || "", when: { property: "job.priority", is: "=", value: "high" } });
+      }
       if (!["question", "decide"].includes(s.kind)) t.paths = t.paths.filter(p => p.from !== s.id || p.to);
     }) }, [["Somebody does it", W.KINDS.filter(k => !W.AUTOMATIC.has(k))], ["The server does it", W.KINDS.filter(k => W.AUTOMATIC.has(k))]].map(([words, all]) => el("optgroup", { label: words }, all.map(k => el("option", { value: k }, KIND[k])))));
     kind.value = s.kind;
@@ -290,22 +332,27 @@
   function templatePanel(t) {
     const name = el("input", { type: "text", maxlength: 200, autocomplete: "off", dir: "auto", value: t.name, oninput: () => change(() => { t.name = name.value; }, { mark: "tname", draw: false }) });
     const words = el("textarea", { rows: 2, maxlength: 2000, dir: "auto", value: t.description, oninput: () => change(() => { t.description = words.value; }, { mark: "twords", draw: false }) });
-    const days = el("input", { type: "text", inputmode: "numeric", maxlength: 4, autocomplete: "off", dir: "ltr", value: t.dueDays ?? "", oninput: () => change(() => { t.dueDays = /^\d{1,4}$/.test(days.value.trim()) ? Math.min(3650, Number(days.value)) : null; }, { mark: "tdays", draw: false }) });
+    const days = el("input", { type: "text", inputmode: "numeric", maxlength: 4, autocomplete: "off", dir: "ltr", value: t.dueDays ?? "", oninput: () => { const v = days.value.trim(); change(() => { t.dueDays = !v ? null : /^\d{1,4}$/.test(v) && Number(v) <= 3650 ? Number(v) : v; }, { mark: "tdays", draw: false }); },
+      onchange: () => { if (t.dueDays !== null && !Number.isInteger(t.dueDays)) wrong(days, WHY["bad-days"]); } });
     const who = picker("wfGiven0", "Its jobs are given to", t.assign, { changed: v => change(() => { t.assign = v; }, { mark: "twho", draw: false }) });
     return el("details.wfPanel", { id: "wfTemplatePanel" }, el("summary", { id: "wfTemplateHead" }, "The template and its fields"), field("wfTName", "Name", name), field("wfTWords", "What it is for", words),
       el("div.wfPair", {}, field("wfTPriority", "Priority", select(W.PRIORITIES.map(p => [p, PRIORITY[p]]), t.priority, v => change(() => { t.priority = v; }, { draw: false }))), field("wfTDays", "Due after so many days", days)), who.box,
       check("wfTPlace", "Ask for the place when a job is created", t.asksLocation, on => change(() => { t.asksLocation = on; }, { draw: false })), fieldsPanel(t));
   }
   /** Who may do what in the whole workflow. */
+  let known = null;
   function rightsPanel() {
     const box = el("details.wfPanel", { id: "wfRights" }, el("summary", { id: "wfRightsHead" }, "Who may do what")), some = el("div");
-    P.groups().then(got => {
+    const draw = got => {
       const known = [...got.groups];
       for (const id of [...d.doc.managers, ...d.doc.creators]) if (!known.some(g => same(g.id, id))) known.push({ id, title: id });
       if (!known.length) { some.append(el("p.wfHint", {}, "You are in no group. Make one to give its members a part in this workflow.")); return; }
-      const part = (key, title, hint) => el("fieldset.wfRows", {}, el("legend", {}, title), el("p.wfHint", {}, hint), known.map((g, i) => { const c = check(`wf_${key}${i}`, g.title, d.doc[key].some(x => same(x, g.id)), on => change(() => { d.doc[key] = on ? [...d.doc[key], g.id] : d.doc[key].filter(x => !same(x, g.id)); }, { draw: false })); c.querySelector("label").translate = false; return c; }));
+      const part = (key, title, hint) => el("fieldset.wfRows", {}, el("legend", {}, title), el("p.wfHint", {}, hint), list(d.doc[key]).map((id, i) => { const g = known.find(x => same(x.id, id)); return el("div.wfGroup", {}, el("span", { translate: "no", dir: "auto" }, g.title), el("button", { type: "button", id: `wf_${key}${i}`, "aria-label": tl("Remove {0}", g.title), onclick: () => change(() => { d.doc[key] = d.doc[key].filter(x => x !== id); }, { focus: `wfAdd_${key}` }) }, "×")); }),
+        Object.assign(select([["", tl("Add a group…"), true], ...known.filter(g => !d.doc[key].some(x => same(x, g.id))).map(g => [g.id, g.title, true])], "", v => { if (v) change(() => { d.doc[key] = [...d.doc[key], v]; }, { focus: `wfAdd_${key}` }); }), { id: `wfAdd_${key}`, ariaLabel: tl("Add a group: {0}", tl(title)) }));
       some.append(part("creators", "Create jobs", "With no group chosen, everybody who may open the workflow creates jobs."), part("managers", "Manage jobs", "They give, skip and move steps and remove jobs, as whoever edits the workflow does."));
-    });
+    };
+    // Drawn at once when the groups are known, so that what has the focus is there to take it.
+    if (known) draw(known); else P.groups().then(got => { known = got; draw(got); });
     return add(box, el("p.wfHint", {}, "Everybody the item is shared with sees its jobs."), some);
   }
   const same = (a, b) => String(a).replace(/-/g, "").toLowerCase() === String(b).replace(/-/g, "").toLowerCase();
@@ -313,19 +360,38 @@
   // ------------------------------------------------------------------------------------------------- the page
 
   /** What follows a change without taking a field away from under the reader: the bar, the list, the drawing and what is missing. */
+  /** The buttons that cannot be used now keep the focus they have; the state is said when it changes and not with each letter. */
+  function stands() {
+    const off = (id, on) => $(id).setAttribute("aria-disabled", String(on)), words = d.saving ? "Saving…" : dirty() ? "Unsaved changes" : "Saved";
+    off("wfSaveDesign", d.saving || !dirty()); off("wfUndo", !d.undo.length); off("wfRedo", !d.redo.length);
+    if (d.said !== words || !$("wfDesignState").textContent) { d.said = words; $("wfDesignState").textContent = words; }
+  }
   function aside() {
     const t = now();
-    $("wfSaveDesign").disabled = d.saving || !dirty();
-    $("wfUndo").disabled = !d.undo.length; $("wfRedo").disabled = !d.redo.length;
-    $("wfDesignState").textContent = d.saving ? "Saving…" : dirty() ? "Unsaved changes" : "Saved";
+    stands();
     const which = $("wfWhich"), option = which && [...which.options].find(o => o.value === t?.id);
     if (option) option.textContent = t.name || "…";
     if (!t) return;
-    const bad = W.problems(t, d.doc.templates), of = id => bad.filter(b => b.step === id);
-    $("wfMissing").replaceChildren(...(bad.length ? [el("p", {}, "Before it can be used:"), el("ul", {}, bad.map((b, i) => el("li", {}, b.step ? [el("button.wfLink", { type: "button", id: `wfBad${i}`, translate: "no", dir: "auto", onclick: () => choose(b.step) }, W.find(t, b.step).name || tl("A step with no name")), " "] : null, el("span", {}, WHY[b.why]))))] : []));
+    const bad = problems(t), of = id => bad.filter(b => b.step === id);
+    $("wfMissing").replaceChildren(...(bad.length ? [el("p", {}, "Before it can be used:"), el("ul", {}, bad.map((b, i) => el("li", {}, b.step ? [el("button.wfLink", { type: "button", id: `wfBad${i}`, translate: "no", dir: "auto", onclick: () => fault(t, b) }, W.find(t, b.step).name || tl("A step with no name")), " ", el("span", {}, WHY[b.why])] : el("button.wfLink", { type: "button", id: `wfBad${i}`, onclick: () => fault(t, b) }, WHY[b.why]))))] : []));
     $("wfMissing").hidden = !bad.length;
     P.keep(() => $("wfSteps").replaceChildren(...t.steps.map((s, i) => el("li", {}, el("button", { type: "button", id: `wfStep_${s.id}`, "aria-current": s.id === d.step ? "true" : null, onclick: () => choose(s.id) }, el("span.wfStepNumber", { "aria-hidden": "true" }, i + 1), el("span", {}, el("bdi", { translate: "no" }, s.name || "…"), el("span.wfHint", {}, KIND[s.kind], of(s.id).length ? [" · ", el("span.bad", {}, "Something is missing")] : null)))))));
     $("wfDrawing").replaceChildren(P.diagram(t, { mark: s => (s.id === d.step ? "here" : of(s.id).length ? "failed" : ""), press: choose }));
+  }
+  /** Where a problem is mended: the field, brought up and given the focus. */
+  function fault(t, b, mark = false) {
+    d.template = t.id;
+    if (b.step) d.step = b.step;
+    redraw("wfStepHead");
+    if (!b.step) $("wfTemplatePanel").open = true;
+    const s = b.step && W.find(t, b.step), row = b.why === "no-parameter" ? Object.keys(s.settings.parameters || {}).indexOf(lacks(s)[0]) : -1;
+    const id = { "no-name": "wfTName", "no-label": `wfLabel${b.at}`, "no-options": `wfOptions${b.at}`, "bad-days": "wfTDays", "no-steps": "wfTemplateHead", "step-no-name": "wfStepName", "no-target": `wfWayTo${b.at}`, "no-answers": "wfAddWay", "answer-no-words": `wfAnswer${b.at}`,
+      "no-ways": "wfAddWay", "two-otherwise": `wfIf${b.at}`, "no-otherwise": "wfAddWay", "no-value": `wfValue${b.at}`, "no-url": "wfUrl", "no-tool": "wfPickTool", "no-task": "wfTask", "no-notebook": "wfPickNotebook", "no-template": "wfOther", "no-parameter": row >= 0 ? `wfParamsV${row}` : "wfParamsAdd",
+      nobody: s && s.assign.to === "group" ? "wfWhoGroup" : "wfWhoName" }[b.why];
+    const to = id && $(id);
+    // What a tool takes is there once its service has answered.
+    if (!to) { d.wants = id || null; return; }
+    if (mark && to.matches("input, select, textarea")) wrong(to, WHY[b.why]); else to.focus();
   }
   function choose(id) { d.step = id; d.mark = ""; redraw("wfStepHead"); }
 
@@ -342,7 +408,7 @@
         el("span.wfEnd", {}, el("span.wfHint", { id: "wfDesignState", role: "status" }), el("button", { type: "button", id: "wfUndo", onclick: () => back(d.undo, d.redo, "Undone.") }, "Undo"), el("button", { type: "button", id: "wfRedo", onclick: () => back(d.redo, d.undo, "Done again.") }, "Redo"), el("button.primary", { type: "button", id: "wfSaveDesign", onclick: save }, "Save")));
       const runs = P.state.about.runsAs;
       d.box.replaceChildren(el("h2.vh", {}, "Design"), bar, el("div.wfMissing", { id: "wfMissing", hidden: true }));
-      if (!t) { d.box.append(el("div.wfNoneAtAll", {}, el("h2", {}, "No templates yet"), el("p", {}, "A template says which steps a job goes through, who does each, and what is written down on the way."), el("p", {}, el("button.primary", { type: "button", id: "wfFirst", onclick: addTemplate }, "New template…"))), rightsPanel()); $("wfUndo").disabled = !d.undo.length; $("wfRedo").disabled = !d.redo.length; $("wfSaveDesign").disabled = !dirty(); $("wfDesignState").textContent = dirty() ? "Unsaved changes" : "Saved"; return; }
+      if (!t) { d.box.append(el("div.wfNoneAtAll", {}, el("h2", {}, "No templates yet"), el("p", {}, "A template says which steps a job goes through, who does each, and what is written down on the way."), el("p", {}, el("button.primary", { type: "button", id: "wfFirst", onclick: addTemplate }, "New template…"))), rightsPanel()); stands(); return; }
       const template = templatePanel(t), rights = rightsPanel(), step = W.find(t, d.step);
       template.open = !!open.wfTemplatePanel; rights.open = !!open.wfRights;
       d.box.append(el("div.wfDesignGrid", {}, el("div.wfDesignSide", {}, el("h3", { id: "wfStepsHead" }, "Steps"), el("ol.wfSteps", { id: "wfSteps", "aria-labelledby": "wfStepsHead" }), template, rights, t.steps.some(s => ["webhook", "tool", "notebook", "job"].includes(s.kind)) ? el("p.wfHint", {}, runs ? el("span", { translate: "no", dir: "auto" }, tl("What the server does in new jobs, it does with the rights of {0}. When you save, it is with yours.", runs)) : "When you save, what the server does in new jobs is done with your rights.") : null),
@@ -382,8 +448,8 @@
   async function save() {
     if (d.saving || !dirty()) return;
     // The first thing the server would refuse is shown where it is, in the template it is in.
-    const bad = d.doc.templates.map(t => [t, W.problems(t, d.doc.templates)[0]]).find(([, p]) => p);
-    if (bad) { d.template = bad[0].id; if (bad[1].step) d.step = bad[1].step; redraw("wfStepHead"); if (!bad[1].step) { $("wfTemplatePanel").open = true; $("wfTemplateHead").focus(); } say(tl("It cannot be saved yet. “{0}”: {1}", bad[1].step ? W.find(bad[0], bad[1].step).name || bad[0].name : bad[0].name, tl(WHY[bad[1].why])), true); d.refused = true; return; }
+    const bad = d.doc.templates.map(t => [t, problems(t)[0]]).find(([, p]) => p);
+    if (bad) { fault(bad[0], bad[1], true); say(tl("It cannot be saved yet. “{0}”: {1}", bad[1].step ? W.find(bad[0], bad[1].step).name || bad[0].name : bad[0].name, tl(WHY[bad[1].why])), true); d.refused = true; return; }
     d.saving = true;
     const sent = text(), item = `/sharing/rest/content/items/${P.ITEM_ID}?f=json`;
     aside();
@@ -395,7 +461,9 @@
       d.saved = sent;
       await P.reload();
       say("");
-      heard(tl("Saved."));
+      const names = c => tl(c.to === "group" ? "The members of {0} cannot open this workflow. Share the item with the group first." : "{0} cannot open this workflow. Share the item with them first.", c.title || c.name);
+      const cannot = (await api(`/content/workflows/${encodeURIComponent(P.ITEM_ID)}/reach`, { json: {} }).catch(() => ({ cannot: [] }))).cannot;
+      if (cannot.length) say(`${tl("It is saved, but a step is given to somebody who cannot come to it.")} ${cannot.slice(0, 3).map(names).join(" ")}`, true, P.shareLink());
     } catch (e) { P.went("It was not saved: {0}", e); }
     d.saving = false;
     aside();
@@ -417,6 +485,7 @@
     }
     if (!box.isConnected) return;
     redraw("wfWhich");
+    learn();
   }
   document.addEventListener("keydown", e => {
     if (!d.box || !d.box.isConnected || document.querySelector("dialog[open]") || !(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -427,5 +496,5 @@
     else if (!typing && key === "y") { e.preventDefault(); back(d.redo, d.undo, "Done again."); }
   });
 
-  window.GraticulaWorkflowDesign = { open, dirty: () => !!d.box && dirty(), forget: () => { load(P.state.about.workflow); } };
+  window.GraticulaWorkflowDesign = { open, dirty: () => !!d.box && dirty() };
 })();

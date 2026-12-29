@@ -27,7 +27,7 @@ internal sealed record WorkflowCaller(
     Document Item, WorkflowDefinition Workflow, string Hash, string Me, bool Manages, bool Creates, bool Edits, IReadOnlyCollection<Guid> Groups)
 {
     /// <summary>The keys by which a job waits on the caller: by name, by group, or on anybody.</summary>
-    public string[] Keys => KeysOf(Me, Groups);
+    public string[] Keys => Manages ? [.. KeysOf(Me, Groups), "!"] : KeysOf(Me, Groups);
 
     public static string[] KeysOf(string me, IEnumerable<Guid> groups) => ["m:" + me.ToLowerInvariant(), "*", .. groups.Select(g => "g:" + g.ToString("N"))];
 

@@ -72,6 +72,8 @@ A way with no step at its end ends the job, once nothing else is under way.
 
 **A job is shown to signed-in members only**, for a public item too: it names people and says what they did.
 
+**A job or a step is given only to somebody who may open the workflow.** The server refuses the rest and says that the item has to be shared first. A design is saved all the same, since it is often written before it is shared; what cannot be reached is then said.
+
 ### 5.4 Whose rights the server acts with
 
 **Those of whoever last saved the workflow**, never of whoever moved the job. Otherwise a member could write a step that calls an address or runs a tool, and wait for an administrator to press *Done*.
@@ -87,7 +89,7 @@ The other limits:
 
 ### 5.5 When a step of the server fails
 
-An address is tried three times. Then the step stands as *failed*, with its reason, and the job waits on whoever has it: try again, or a manager skips it. What a tool or a notebook runs is one of this server's own jobs, and its
+An address is tried three times. Then the step stands as *failed*, with its reason, and the job waits on the workflow's managers and on whoever has the job, or created it when nobody has: they try again, or a manager skips it. It stands in their *My work* and in the row's label. What a tool or a notebook runs is one of this server's own jobs, and its
 messages are where those are.
 
 One node does the server's steps at a time. After a restart the ones under way go on.

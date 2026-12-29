@@ -136,30 +136,8 @@ public sealed class PostgresWorkflowStore : IWorkflowStore
         command.Parameters.AddWithValue("answers", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(state.Answers));
         command.Parameters.Add(new NpgsqlParameter("location", NpgsqlDbType.Text) { Value = (object?)state.Location ?? DBNull.Value });
         command.Parameters.AddWithValue("at", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(state.At, Json));
-        command.Parameters.AddWithValue("waits", WaitsOn(template, state));
+        command.Parameters.AddWithValue("waits", WorkflowEngine.WaitsOn(template, state));
         command.Parameters.AddWithValue("working", state.Status == "open" && state.At.Any(a => a.State == "working"));
-    }
-
-    /// <summary>Whom a job waits on: <c>m:member</c>, <c>g:group</c>, or <c>*</c> for anybody.</summary>
-    /// <param name="template">Its template.</param>
-    /// <param name="state">The job.</param>
-    /// <returns>Whom.</returns>
-    public static string[] WaitsOn(WorkflowTemplate template, WorkflowJobState state)
-    {
-        ArgumentNullException.ThrowIfNull(template);
-        ArgumentNullException.ThrowIfNull(state);
-
-        string Key(WorkflowAssignee who) => who.To switch
-        {
-            "member" => "m:" + who.Name!.ToLowerInvariant(),
-            "group" => "g:" + who.Name,
-            "creator" => "m:" + state.Creator.ToLowerInvariant(),
-            "owner" when state.Assigned.To != "owner" => Key(state.Assigned),
-            _ => "*",
-        };
-
-        return state.Status != "open" ? [] :
-            [.. state.At.Where(a => a.State == "active").Select(a => a.Taken is { } taken ? "m:" + taken.ToLowerInvariant() : Key(template.Step(a.Step)!.Assign)).Distinct()];
     }
 
     private static async Task HappenedAsync(

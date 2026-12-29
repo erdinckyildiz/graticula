@@ -15,7 +15,7 @@
 
   const state = {
     me: null, about: null, out: false, jobs: [], total: 0, more: false, show: "me", text: "", template: "", priority: "", overdue: false, sort: "new", listed: false,
-    job: null, drafts: {}, comment: "", map: false, asked: 0,
+    job: null, drafts: {}, comment: "", kept: new Map(), map: false, asked: 0,
   };
 
   // --------------------------------------------------------------------------------------------- the page's own helpers
@@ -117,23 +117,24 @@
 
   /** Something drawn again without taking the reader's place away: the focus, and where they were in a field. */
   function keep(draw, otherwise) {
-    const at = document.activeElement, id = at && at.id, from = at && "selectionStart" in at ? (() => { try { return [at.selectionStart, at.selectionEnd]; } catch { return null; } })() : null;
+    const at = document.activeElement, id = at && at.id, near = at && at.closest && at.closest(".wfNow")?.querySelector("h4")?.id, from = at && "selectionStart" in at ? (() => { try { return [at.selectionStart, at.selectionEnd]; } catch { return null; } })() : null;
     const inside = at && $("wfMain").contains(at);
     draw();
     if (!inside || (at.isConnected && document.activeElement === at)) return;
     const again = id ? $(id) : null;
     if (again && !again.disabled) { again.focus({ preventScroll: true }); if (from && from[0] !== null) try { again.setSelectionRange(...from); } catch { /* not a field of text */ } }
-    else if (otherwise) $(otherwise)?.focus({ preventScroll: true });
+    // What they used is gone: the step it belonged to, or the top, and it is brought into sight.
+    else if (otherwise) ((near && $(near)) || $(otherwise))?.focus();
   }
 
   // ------------------------------------------------------------------------------------------------- a dialog
 
   let dialogs = 0;
-  function dialog(title, body, buttons, { wide = false } = {}) {
+  function dialog(title, body, buttons, { wide = false, written = null } = {}) {
     const back = document.activeElement, backId = back && back.id, id = `wfDialog${++dialogs}`;
     const says = el("p.wfDialogSays", { role: "status", "aria-live": "polite" });
     const box = el(`dialog.wfDialog${wide ? ".wide" : ""}`, { "aria-labelledby": id },
-      el("header", {}, el("h2", { id }, title), el("button.wfPlain", { type: "button", "aria-label": "Close", onclick: () => box.close() }, "×")),
+      el("header", {}, el("h2", { id }, title), el("button.wfPlain", { type: "button", "aria-label": "Close", onclick: () => box.leave() }, "×")),
       el("div.wfDialogBody", {}, body), el("footer", {}, says, buttons));
     box.says = (text, bad = false) => { says.textContent = text; says.classList.toggle("bad", bad); if (text && box.open) says.scrollIntoView({ block: "nearest" }); };
     box.addEventListener("close", () => {
@@ -141,7 +142,11 @@
       box.remove();
       if (lost) (back && back.isConnected ? back : (backId && $(backId)) || $("wfJobName") || $("wfMain")).focus();
     });
+    // What was written is not lost with one key.
+    box.leave = async () => { if (!written || !written() || (await ask("Leave what you wrote?", ["What you wrote here is not saved."], "Leave it", true))) box.close(); };
+    box.addEventListener("cancel", e => { e.preventDefault(); box.leave(); });
     box.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); box.leave(); return; }
       if (e.key !== "Enter" || e.isComposing || !e.target.matches('input:not([type="checkbox"], [type="radio"], [type="file"])')) return;
       const go = box.querySelector("footer button.primary");
       if (go && !go.disabled && !go.hidden) { e.preventDefault(); go.click(); }
@@ -150,9 +155,16 @@
     box.addEventListener("input", () => { if (says.classList.contains("bad")) box.says(""); });
     document.body.append(box);
     box.showModal();
+    (box.querySelector(".wfDialogBody :is(input, select, textarea, button):not(:disabled, [hidden])") || box.querySelector("footer button"))?.focus();
     return box;
   }
-  const closes = (words = "Cancel") => el("button", { type: "button", onclick: e => e.currentTarget.closest("dialog").close() }, words);
+  const closes = (words = "Cancel") => el("button", { type: "button", onclick: e => e.currentTarget.closest("dialog").leave() }, words);
+  /** What the server refused, in the dialog it was asked from; with the way to the item where it has to be shared first. */
+  function refusedIn(box, e) {
+    box.says(reason(e), true);
+    if (/Share the item/.test(e.message)) box.querySelector(".wfDialogSays").append(" ", shareLink());
+  }
+  const shareLink = () => el("a", { href: `/studio/item/${encodeURIComponent(ITEM_ID)}`, target: "_blank" }, "Open its sharing");
 
   function wrong(input, words) {
     well(input);
@@ -248,13 +260,14 @@
     const says = el("p.wfHint", { role: "status" });
     const x = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", dir: "ltr" }), y = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", dir: "ltr" });
     let map = null, draw = null, shape = "Point";
+    let half = null;
     const put = (g, from) => {
-      place = g;
+      place = g; half = null;
       source.clear();
       if (g) source.addFeature(new ol.Feature(geo().readGeometry(g)));
-      if (from !== "fields") { x.value = g && g.type === "Point" ? String(g.coordinates[0]) : ""; y.value = g && g.type === "Point" ? String(g.coordinates[1]) : ""; }
+      if (!["fields", "letters"].includes(from)) { well(x); well(y); x.value = g && g.type === "Point" ? String(g.coordinates[0]) : ""; y.value = g && g.type === "Point" ? String(g.coordinates[1]) : ""; }
       says.textContent = !g ? "No place is set. Click the map, or write the longitude and latitude." : g.type === "Point" ? "The place is set." : g.type === "LineString" ? "The place is set: a line." : "The place is set: an area.";
-      if (g && from !== "map" && map) fit(map, source);
+      if (g && from !== "map" && from !== "letters" && map) fit(map, source);
     };
     const arm = () => {
       if (draw) map.removeInteraction(draw);
@@ -262,16 +275,25 @@
       draw.on("drawend", e => { const g = geo().writeGeometryObject(e.feature.getGeometry(), { decimals: 7 }); if (g.type === "Point") g.coordinates[0] = ((g.coordinates[0] + 180) % 360 + 360) % 360 - 180; put(g, "map"); });
       map.addInteraction(draw);
     };
-    const typed = () => {
-      const a = parseFloat(x.value.replace(",", ".")), b = parseFloat(y.value.replace(",", "."));
-      if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 180 && Math.abs(b) <= 90) put({ type: "Point", coordinates: [a, b] }, "fields");
+    /** What the two fields say: a point, null when both are empty, or which of them is no coordinate. */
+    const typed = from => {
+      const one = (input, most) => { const text = input.value.trim().replace(",", "."), n = Number(text); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(text) && Math.abs(n) <= most ? n : null; };
+      if (!x.value.trim() && !y.value.trim()) { if (half || (place && place.type === "Point")) put(null, from); return; }
+      const a = one(x, 180), b = one(y, 90);
+      if (a !== null && b !== null) { put({ type: "Point", coordinates: [a, b] }, from); return; }
+      // The old point is not what is written any more.
+      put(null, from);
+      half = a === null ? [x, "Longitude is a number from -180 to 180."] : [y, "Latitude is a number from -90 to 90."];
+      says.textContent = "No place is set. Write both the longitude and the latitude.";
     };
-    x.addEventListener("change", typed); y.addEventListener("change", typed);
+    for (const input of [x, y]) { input.addEventListener("input", () => typed("letters")); input.addEventListener("change", () => typed("fields")); }
     const here = navigator.geolocation ? el("button", { type: "button", onclick: () => { says.textContent = "Finding where you are…"; navigator.geolocation.getCurrentPosition(p => put({ type: "Point", coordinates: [p.coords.longitude, p.coords.latitude].map(n => Math.round(n * 1e7) / 1e7) }), () => { says.textContent = "This device did not say where you are."; }, { enableHighAccuracy: true, timeout: 15000 }); } }, "Where I am") : null;
     const kind = select([["Point", "A point"], ["LineString", "A line"], ["Polygon", "An area"]], "Point", v => { shape = v; arm(); says.textContent = v === "Point" ? "Click the map." : "Click the map for each corner, and twice for the last."; });
     const box = el("fieldset.wfPlace", {}, el("legend", {}, "Location"), el("div.wfPair", {}, field(`${id}Kind`, "Drawn as", kind), field(`${id}X`, "Longitude", x), field(`${id}Y`, "Latitude", y)),
       el("p.wfRow", {}, here, el("button", { type: "button", onclick: () => put(null) }, "No place")), target, says);
-    return { box, read: () => place, show() { map = mapIn(target, [new ol.layer.Vector({ source, style: look(ink("--c2")) })]); arm(); put(place); } };
+    /** The place, null for none, or undefined when what is written is no place, having said so beside the field. */
+    const read = () => { if (half) { wrong(half[0], half[1]); return undefined; } return place; };
+    return { box, read, touched: () => !!(place || half), show() { map = mapIn(target, [new ol.layer.Vector({ source, style: look(ink("--c2")) })]); arm(); put(place); } };
   }
 
   // ------------------------------------------------------------------------------------------------- the list
@@ -300,6 +322,7 @@
       state.total = got.total;
       state.more = !!got.more;
       state.listed = true;
+      if (ITEM_ID && state.about.jobs === 0 && got.total) { state.about.jobs = got.total; drawList(); }
       keep(drawRows, more ? null : "wfText");
     } catch (e) { if (mine === state.asked) went("The jobs could not be read: {0}", e); }
   }
@@ -311,19 +334,26 @@
     const failed = j.at.some(a => a.state === "failed") && ["open", "held"].includes(j.status);
     return el("li", {}, el("a.wfRowLink", { href: to, id: `wfRow${j.id}`, "aria-current": ITEM_ID && chosen() === j.number ? "true" : null },
       el("span.wfRowName", {}, el("span.wfNumber", { translate: "no" }, `#${j.number}`), " ", el("bdi.wfRowTitle", { translate: "no" }, j.title)),
-      el("span.wfRowChips", {}, j.status !== "open" ? chip(STATUS[j.status], j.status) : null, ["high", "critical"].includes(j.priority) ? chip(PRIORITY[j.priority], j.priority) : null, failed ? chip("A step failed", "failed") : null, j.overdue ? chip("Overdue", "overdue") : null),
-      el("span.wfRowSays", { translate: "no" }, [ITEM_ID ? null : j.workflow, j.template, stands(j) || (j.closed ? clock(j.closed) : null), j.due && ["open", "held"].includes(j.status) ? tl("Due {0}", day(j.due)) : null, j.assigned.to !== "anyone" ? holder(j) : null].filter(Boolean).map(apart).join(" — "))));
+      el("span.wfRowChips", {}, j.status !== "open" ? chip(STATUS[j.status], j.status) : null, ["high", "critical"].includes(j.priority) ? chip(PRIORITY[j.priority], j.priority) : null, failed ? chip("A step failed", "failed") : null, j.overdue ? chip("Overdue", "overdue") : null, state.kept.has(j.id) ? chip("Not saved", "held") : null),
+      el("span.wfRowSays", { translate: "no" }, [ITEM_ID ? null : j.workflow, j.template === j.workflow || (ITEM_ID && state.about.workflow.templates.length < 2) ? null : j.template, stands(j) || (j.closed ? clock(j.closed) : null), j.due && ["open", "held"].includes(j.status) ? tl("Due {0}", day(j.due)) : null, j.assigned.to !== "anyone" ? tl("Given to {0}", holder(j)) : null].filter(Boolean).map(apart).join(" — "))));
   }
 
+  /** Whether the workflow has had no job at all: then the page says what one is, and offers nothing to search. */
+  const none = () => !!ITEM_ID && state.about.jobs === 0 && !state.jobs.length;
+  function emptyState() {
+    const me = state.about.me, made = state.about.workflow.templates.length;
+    return el("div.wfNoneAtAll", {}, el("h2", {}, "No jobs yet"), el("p", {}, "A job is one piece of work, such as an inspection or a repair, that goes through the steps of a template. Whoever a step is given to finds it here and in My work."),
+      made && me.creates ? el("p", {}, el("button.primary", { type: "button", id: "wfFirstJob", onclick: newDialog }, "New job")) : !made && me.edits ? el("p", {}, el("a", { href: "#design" }, "Make its first template")) : el("p.wfHint", {}, made ? "Only the groups the workflow names create jobs in it." : "This workflow has no templates yet."));
+  }
   function drawRows() {
     const box = $("wfRows");
     if (!box) return;
     const n = state.jobs.length, filtered = state.text || state.template || state.priority || state.overdue;
-    const count = !n ? "" : state.more ? tl("The first {0}: more wait on you.", number(n)) : state.total === 1 ? tl("1 job") : n < state.total ? tl("{0} of {1} jobs", number(n), number(state.total)) : tl("{0} jobs", number(state.total));
+    if (none()) { box.replaceChildren(emptyState()); $("wfCount").textContent = ""; return; }
+    const count = !n ? tl(filtered ? "No job matches." : state.show === "me" ? "Nothing waits on you." : state.show === "all" ? "There are no jobs yet." : "There are none.") : state.more ? tl("The first {0}: more wait on you.", number(n)) : state.total === 1 ? tl("1 job") : n < state.total ? tl("{0} of {1} jobs", number(n), number(state.total)) : tl("{0} jobs", number(state.total));
     // Said when it changes, and not each time a job is drawn again.
     if ($("wfCount").textContent !== count) $("wfCount").textContent = count;
-    box.replaceChildren(...(n ? [el("ul.wfList", {}, state.jobs.map(row))] : [el("p.wfNone", {}, filtered ? "No job matches." : state.show === "me" ? "Nothing waits on you." : state.show === "all" ? "There are no jobs yet." : "There are none.",
-      state.show === "me" && ITEM_ID ? [" ", el("button", { type: "button", id: "wfShowAll", onclick: () => { state.show = "all"; drawList(); list(); $("wfShow").focus(); } }, "Show all jobs")] : null)]));
+    box.replaceChildren(...(n ? [el("ul.wfList", {}, state.jobs.map(row))] : state.show === "me" && ITEM_ID && !filtered ? [el("p", {}, el("button", { type: "button", id: "wfShowAll", onclick: () => { state.show = "all"; drawList(); list(); $("wfShow").focus(); } }, "Show all jobs"))] : []));
     if (ITEM_ID && n < state.total) box.append(el("p", {}, el("button", { type: "button", id: "wfMore", onclick: () => list(true) }, "Show more")));
     drawListMap();
   }
@@ -355,6 +385,7 @@
       side.replaceChildren(el("h2.vh", {}, "Jobs that wait on you"), el("p.wfCount", { id: "wfCount", role: "status" }), el("div", { id: "wfRows" }));
       return;
     }
+    if (none()) { side.replaceChildren(el("h2.vh", {}, "Jobs"), el("p.wfCount", { id: "wfCount", role: "status" }), el("div", { id: "wfRows" })); return; }
     const text = el("input", { type: "search", id: "wfText", autocomplete: "off", dir: "auto", placeholder: tl("Title or number"), "aria-label": "Search the jobs", value: state.text, oninput: () => { state.text = text.value.trim(); clearTimeout(wait); wait = setTimeout(list, 250); } });
     const more = el("details.wfFilters", { id: "wfFilters" }, el("summary", { id: "wfFiltersHead" }, "Filter and order"),
       state.about.workflow.templates.length > 1 ? field("wfTemplate", "Template", select([["", "Every template"], ...state.about.workflow.templates.map(t => [t.id, t.name, true])], state.template, v => { state.template = v; list(); })) : null,
@@ -375,11 +406,28 @@
   const values = () => ({ ...(state.job ? state.job.fields : {}), ...state.drafts });
   const drafted = () => Object.keys(state.drafts).some(k => (state.drafts[k] || "") !== (state.job.fields[k] || ""));
 
+  /** What is otherwise with the steps than it was, said: a step that failed while one waited was seen and not heard. */
+  function news(was, job) {
+    if (!was || was.id !== job.id) return "";
+    if (job.status === "done" && was.status !== "done") return tl("The job was done");
+    return job.at.filter(a => !was.at.some(b => b.step === a.step && b.state === a.state)).map(a => (a.state === "failed" ? tl("{0} failed", a.name) : a.state === "working" ? tl("{0} is running", a.name) : a.state === "waiting" ? tl("{0} waits for other steps", a.name) : tl("Now at: {0}", a.name))).join(". ");
+  }
+  /** What was written on a job and not saved stays with it while other pages of the workflow are looked at. */
+  function stash() {
+    if (!state.job) return;
+    const drafts = sentFields();
+    if (Object.keys(drafts).length || state.comment.trim()) state.kept.set(state.job.id, { drafts, comment: state.comment }); else state.kept.delete(state.job.id);
+  }
+  function restore(id) { const was = state.kept.get(id); state.kept.delete(id); state.drafts = was ? was.drafts : {}; state.comment = was ? was.comment : ""; }
+
+  /** The job as the server has it now, drawn; answers with what changed in its steps. */
   function take(job) {
+    const said = news(state.job, job);
     state.job = job;
     const at = state.jobs.findIndex(j => j.id === job.id);
     if (at >= 0) { const was = state.jobs[at]; state.jobs[at] = { ...was, title: job.title, status: job.status, priority: job.priority, due: job.due, overdue: job.overdue, assigned: job.assigned, location: job.location, closed: job.closed, at: job.at }; }
     keep(() => { drawJob(); drawRows(); }, "wfJobName");
+    return said;
   }
   /** Something done to the job: what the server answers is what is drawn, and what failed is said. */
   async function act(path, json, done, { method = "POST", form } = {}) {
@@ -390,8 +438,8 @@
       const got = await api(jobUrl(state.job, path), form ? { form, method } : { json: json || {}, method });
       state.busy = false;
       say("");
-      if (got && got.id) take(got);
-      if (done) heard(done);
+      const said = got && got.id ? take(got) : "";
+      if (done || said) heard([done, said].filter(Boolean).join(" "));
       return true;
     } catch (e) {
       state.busy = false;
@@ -422,12 +470,22 @@
     if (await act(`/steps/${a.step}/finish`, answer === undefined ? {} : { answer }, tl("“{0}” is done.", name))) { drawBar(); $("wfJobName")?.focus({ preventScroll: true }); }
   }
 
+  /** Why a step failed: this server's own sentence in the reader's language, and a tool's or a notebook's words as they are. */
+  const SAID_BY = ["The tool refused what it was given: ", "The tool ended with an error: ", "The notebook could not be started: ", "The notebook ended with an error: "];
+  function whyNot(why) {
+    if (!why) return el("p.bad", {}, "It failed.");
+    const by = SAID_BY.find(s => why.startsWith(s));
+    if (by) return el("p.bad", {}, el("span", {}, by.trim()), " ", el("bdi", { translate: "no" }, why.slice(by.length)));
+    return el("p.bad", { dir: "auto" }, why);
+  }
+
   /** One step the job is at: what is to be done, and by whom. */
   function standing(j, a) {
     const heldHere = j.status === "held", box = el("section.wfNow", { "data-state": a.state, "aria-labelledby": `wfNow_${a.step}` });
-    add(box, el("h4", { id: `wfNow_${a.step}`, translate: "no", dir: "auto" }, a.name));
+    add(box, el("h4", { id: `wfNow_${a.step}`, tabindex: -1, translate: "no", dir: "auto" }, a.name));
     const who = a.taken ? tl("Taken by {0}", a.taken) : ["active"].includes(a.state) ? tl("For: {0}", a.assign.to === "creator" ? j.creator : a.assign.to === "owner" && j.assigned.to !== "owner" ? holder(j) : whom(a.assign)) : null;
     add(box, el("p.wfHint", {}, el("span", {}, KIND[a.kind]), " · ", who ? [el("bdi", { translate: "no" }, who), " · "] : null, el("bdi", { translate: "no" }, tl("Since {0}", clock(a.since)))));
+    if (a.unreached) { const them = a.taken ? { to: "member", name: a.taken } : a.assign.to === "owner" ? j.assigned : a.assign; add(box, el("p.bad", {}, el("span", { translate: "no", dir: "auto" }, tl(them.to === "group" ? "The members of {0} cannot open this workflow. Share the item with the group first." : "{0} cannot open this workflow. Share the item with them first.", them.to === "creator" ? j.creator : them.title || them.name)), " ", shareLink())); }
     if (a.instructions) add(box, a.instructions.split(/\n{2,}/).map(p => el("p.wfWords", { translate: "no", dir: "auto" }, p)));
     if (a.url) add(box, el("p", {}, el("a.wfGo", { href: a.url, target: "_blank", rel: "noopener noreferrer" }, "Open the address"), " ", el("span.wfHint", { translate: "no", dir: "ltr" }, a.url)));
     const labels = (a.needs || []).map(n => j.template.fields.find(f => f.name === n)).filter(Boolean);
@@ -437,7 +495,9 @@
     if (a.state === "working") add(box, el("p.wfWorking", {}, "The server is doing it."));
     if (a.state === "waiting") add(box, el("p", {}, "It waits for the other steps before it."));
     if (a.state === "failed") {
-      add(box, el("p.bad", { dir: "auto" }, a.why || "It failed."));
+      if (a.kind !== "decide") add(box, whyNot(a.why));
+      else add(box, el("p.bad", {}, "No way of the rule fits this job. Change the field or the priority the rule asks about and try again, or move the job to a step."));
+      if (!j.may.steer) add(box, el("p.wfHint", {}, "Whoever manages this workflow has to try it again or skip it."));
       if (j.may.steer && !heldHere) add(row, el("button.primary", { type: "button", id: `wfRetry_${a.step}`, onclick: () => act(`/steps/${a.step}/retry`, {}, tl("Trying again.")) }, "Try again"));
     }
     if (a.state === "active" && heldHere) add(box, el("p", {}, "The job is on hold."));
@@ -459,9 +519,10 @@
     const box = dialog(tl("Give “{0}”", a.name), [who.box], [closes(), el("button.primary", { type: "button", onclick: async () => {
       const to = who.read();
       if (!to) return;
-      try { const got = await api(jobUrl(state.job, `/steps/${a.step}/give`), { json: { member: to.name } }); box.close(); take(got); heard(tl("It is given.")); } catch (e) { box.says(reason(e), true); }
+      try { const got = await api(jobUrl(state.job, `/steps/${a.step}/give`), { json: { member: to.name } }); box.close(); take(got); heard(tl("It is given.")); } catch (e) { refusedIn(box, e); }
     } }, "Give the step")]);
     box.querySelector("h2").translate = false;
+    $("wfGiveToName").focus();
   }
   function skipDialog(a) {
     let answer;
@@ -485,8 +546,8 @@
     const changes = j.may.change, now = values();
     const box = el("section.wfPart", { "aria-labelledby": "wfFieldsHead" }, el("h3", { id: "wfFieldsHead" }, "Fields"));
     if (!changes) return add(box, el("dl.wfFacts", { translate: "no" }, j.template.fields.map(f => [el("dt", { dir: "auto" }, f.label), el("dd", { dir: "auto" }, shown(f, j.fields[f.name]))])));
-    const save = el("button", { type: "button", id: "wfSaveFields", onclick: () => saveFields() }, "Save the fields"), says = el("span.wfHint", { role: "status" });
-    const check = () => { const on = drafted(); save.disabled = !on; says.textContent = on ? "Not saved yet. Finishing a step saves them too." : ""; };
+    const save = el("button", { type: "button", id: "wfSaveFields", onclick: () => { if (drafted()) saveFields(); } }, "Save the fields"), says = el("span.wfHint", { role: "status" });
+    const check = () => { const on = drafted(); save.setAttribute("aria-disabled", String(!on)); says.textContent = on ? "Not saved yet. Finishing a step saves them too." : ""; };
     add(box, el("div.wfPair", {}, j.template.fields.map(f => {
       const input = entry(f, now[f.name] || "", v => { state.drafts[f.name] = v; check(); }), id = `wfField_${f.name}`;
       input.id = id;
@@ -513,10 +574,12 @@
     const where = placer("wfWhere", state.job.location);
     const box = dialog("The job's place", [where.box], [closes(), el("button.primary", { type: "button", onclick: async () => {
       const place = where.read();
+      if (place === undefined) return;
       if (!place && !state.job.location) { box.says("Set a place first.", true); return; }
       try { const got = await api(jobUrl(state.job), { json: { location: place ?? false } }); box.close(); take(got); heard(tl("Saved.")); if (then && place) then(); } catch (e) { box.says(reason(e), true); }
     } }, "Save the place")], { wide: true });
     where.show();
+    $("wfWhereX").focus();
   }
 
   function drawFiles(j) {
@@ -535,11 +598,16 @@
     } catch (e) { went("The file could not be downloaded: {0}", e); }
   }
 
-  const ask = (title, words, yes, danger = false, reasonLabel = null) => new Promise(done => {
+  /** A question; with `go`, what is answered is done while it stands, so that what is refused loses nothing that was written. */
+  const ask = (title, words, yes, danger = false, reasonLabel = null, go = null) => new Promise(done => {
     let answer = false;
     const why = reasonLabel ? el("textarea", { rows: 2, maxlength: 1000, dir: "auto" }) : null;
     const box = dialog(title, [words.map(w => el("p", { translate: w === words[0] && !/[.?]$/.test(w) ? "no" : null, dir: "auto" }, w)), why ? field("wfWhy", reasonLabel, why) : null], [closes(reasonLabel ? "Go back" : "Cancel"),
-      el(`button.${danger ? "wfDanger" : "primary"}`, { type: "button", onclick: () => { answer = why ? { why: why.value.trim() } : true; box.close(); } }, yes)]);
+      el(`button.${danger ? "wfDanger" : "primary"}`, { type: "button", onclick: async e => {
+        const button = e.currentTarget, said = why ? { why: why.value.trim() } : true;
+        if (go) { button.setAttribute("aria-disabled", "true"); try { await go(said); } catch (x) { button.removeAttribute("aria-disabled"); box.says(reason(x), true); return; } }
+        answer = said; box.close();
+      } }, yes)]);
     box.addEventListener("close", () => done(answer));
     if (why) why.focus(); else box.querySelector("footer button").focus();
   });
@@ -552,7 +620,8 @@
     const label = tl("Passed: {0}. Now at: {1}.", j.template.steps.filter(s => s.passed).map(s => s.name).join(", ") || "—", live ? j.at.map(a => names(a.step)).join(", ") : "—");
     return el("section.wfPart", { "aria-labelledby": "wfWayHead" }, el("h3", { id: "wfWayHead" }, "Progress"),
       el("div.wfWay", { tabindex: 0, role: "group", "aria-labelledby": "wfWayHead" }, diagram(j.template, { label, mark: s => (live && at.has(s.id) ? (at.get(s.id) === "failed" ? "failed" : "here") : s.passed ? "passed" : "") })),
-      el("p.wfHint.wfLegend", {}, el("span", { "data-is": "passed" }, "Passed"), el("span", { "data-is": "here" }, "Right now"), el("span", { "data-is": "" }, "Not yet")));
+      el("p.wfHint.wfLegend", {}, [["start", "Start"], ["passed", "Passed"], ["here", "Right now"], live && j.at.some(a => a.state === "failed") ? ["failed", "Failed"] : null, ["", "Not yet"], j.template.steps.some(s => s.automatic) ? ["auto", "The server does it"] : null].filter(Boolean).map(([is, words]) => el("span", { "data-is": is }, words))),
+      j.runsAs ? el("p.wfHint", { translate: "no", dir: "auto" }, tl("What the server does in this job, it does with the rights of {0}.", j.runsAs)) : null);
   }
   const SVG = "http://www.w3.org/2000/svg";
   const svg = (name, attrs, ...kids) => { const e = document.createElementNS(SVG, name); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) e.setAttribute(k, v); e.append(...kids.flat().filter(Boolean)); return e; };
@@ -604,7 +673,7 @@
         const words = c.what === "field" ? `${c.label}: ${f ? shown(f, v) : v || "—"}` : c.what === "priority" ? tl(PRIORITY[v] || v) : c.what === "due" ? (v ? tl("Due {0}", day(v)) : tl("No due day")) : c.what === "owner" ? (v ? tl("Given to {0}", v) : tl("Given to anyone")) : c.what === "location" ? tl(v ? "The place was set" : "The place was removed") : c.what === "title" ? tl("Title: {0}", v) : v;
         more.push(el("p", { translate: "no", dir: "auto" }, words));
       }
-    } else if (e.text && e.kind === "failed") more.push(el("p.bad", { dir: "auto" }, e.text));
+    } else if (e.text && e.kind === "failed") more.push(whyNot(e.text));
     else if (e.text && !["given", "decided"].includes(e.kind)) more.push(...e.text.split(/\n{2,}/).map(p => el(`p${e.kind === "comment" ? ".wfWords" : ""}`, { translate: "no", dir: "auto" }, p)));
     return el("li", { "data-kind": e.kind }, el("p.wfDid", { translate: "no", dir: "auto" }, tl(...line)), more, el("time.wfHint", { datetime: new Date(e.at).toISOString(), translate: "no" }, clock(e.at)));
   }
@@ -622,6 +691,8 @@
     try { await api(jobUrl(j), { method: "DELETE" }); } catch (e) { went(null, e); return; }
     state.jobs = state.jobs.filter(x => x.id !== j.id);
     state.total--;
+    if (state.about.jobs) state.about.jobs--;
+    state.drafts = {}; state.comment = "";
     location.hash = "#";
     heard(tl("The job is removed."));
   }
@@ -632,19 +703,21 @@
     if (!j) { box.replaceChildren(); return; }
     const live = ["open", "held"].includes(j.status), way = [];
     const button = (id, words, act2) => way.push(el("button", { type: "button", id, onclick: act2 }, words));
+    let after = null;
+    const moved = path => async said => { after = await api(jobUrl(state.job, path), { json: { text: said.why } }); }, done = words => { take(after); heard(words); };
     if (j.may.change) button("wfChange", "Change…", changeDialog);
-    if (j.may.steer && j.status === "open") button("wfHold", "Put on hold…", async () => { const got = await ask("Put the job on hold?", ["Nobody goes on with it until it is resumed. What the server has already started is finished."], "Put on hold", false, "Why (optional)"); if (got) act("/hold", { text: got.why }, tl("The job is on hold.")); });
+    if (j.may.steer && j.status === "open") button("wfHold", "Put on hold…", async () => { const got = await ask("Put the job on hold?", ["Nobody goes on with it until it is resumed. What the server has already started is finished."], "Put on hold", false, "Why (optional)", moved("/hold")); if (got) done(tl("The job is on hold.")); });
     if (j.may.steer && j.status === "held") button("wfResume", "Resume", () => act("/resume", {}, tl("The job goes on.")));
     if (j.may.manage) button("wfMove", live ? "Move to a step…" : "Open again at a step…", () => moveDialog(!live));
-    if (j.may.steer && live) button("wfCancel", "Cancel the job…", async () => { const got = await ask("Cancel the job?", ["It is no longer to be done. It keeps its history, and can be opened again."], "Cancel the job", true, "Why (optional)"); if (got) act("/cancel", { text: got.why }, tl("The job is cancelled.")); });
+    if (j.may.steer && live) button("wfCancel", "Cancel the job…", async () => { const got = await ask("Cancel the job?", ["It is no longer to be done. It keeps its history, and can be opened again."], "Cancel the job", true, "Why (optional)", moved("/cancel")); if (got) done(tl("The job is cancelled.")); });
     if (j.may.steer && j.status === "cancelled") button("wfReopen", "Open again", () => act("/reopen", {}, tl("The job is open again.")));
-    if (j.may.manage) button("wfRemove", "Remove…", () => removeJob(j));
+    if (j.may.manage) { button("wfRemove", "Remove…", () => removeJob(j)); way[way.length - 1].classList.add("wfRemove"); }
     const linked = [j.parent, ...j.children].filter(Boolean);
     const facts = [["Template", j.template.name], ["Given to", holder(j)], ["Due", j.due ? day(j.due) : "—"], ["Created", `${apart(clock(j.created))} · ${apart(j.creator)}`], j.closed ? ["Closed", clock(j.closed)] : null].filter(Boolean);
     box.replaceChildren(...add(el("div"),
       el("p.wfBack", {}, el("a", { href: "#", id: "wfBack" }, "All jobs")),
       el("h2", { id: "wfJobName", tabindex: -1, translate: "no", dir: "auto" }, el("span.wfNumber", {}, `#${j.number}`), " ", j.title),
-      el("p.wfChips", {}, chip(STATUS[j.status], j.status), chip(PRIORITY[j.priority], j.priority), j.overdue ? chip("Overdue", "overdue") : null),
+      el("p.wfChips", {}, chip(STATUS[j.status], j.status), chip(PRIORITY[j.priority], j.priority), live && j.at.some(a => a.state === "failed") ? chip("A step failed", "failed") : null, j.overdue ? chip("Overdue", "overdue") : null),
       live ? el("section", { "aria-labelledby": "wfNowHead" }, el("h3.vh", { id: "wfNowHead" }, "Right now"), j.at.map(a => standing(j, a))) : null,
       way.length ? el("div.wfActs", { role: "group", "aria-label": "The job" }, way) : null,
       el("dl.wfFacts", {}, facts.map(([k, v]) => [el("dt", {}, k), el("dd", { translate: "no", dir: "auto" }, v)])),
@@ -661,7 +734,7 @@
       const to = who.read();
       if (!to) return;
       const same = to.to === j.assigned.to && (to.name || null) === (j.assigned.name || null);
-      try { const got = await api(jobUrl(j), { json: { title: title.value.trim(), priority: priority.value, due: due.value, ...(same || ["owner", "creator"].includes(to.to) ? {} : { assigned: to }) } }); box.close(); take(got); heard(tl("Saved.")); } catch (e) { box.says(reason(e), true); }
+      try { const got = await api(jobUrl(j), { json: { title: title.value.trim(), priority: priority.value, due: due.value, ...(same || ["owner", "creator"].includes(to.to) ? {} : { assigned: to }) } }); box.close(); take(got); heard(tl("Saved.")); } catch (e) { refusedIn(box, e); }
     } }, "Save")]);
     title.focus();
   }
@@ -677,18 +750,26 @@
   function newDialog() {
     const all = state.about.workflow.templates;
     if (!all.length) { say("This workflow has no templates yet.", true); return; }
-    let t = all.find(x => x.id === state.template) || all[0], drafts = {}, who, where;
+    let t = all.find(x => x.id === state.template) || all[0], drafts = {}, who, where, given = null, dues = null, ranks = null;
     const body = el("div"), title = el("input", { type: "text", maxlength: 300, autocomplete: "off", dir: "auto" });
     let priority, due;
-    const pickT = all.length > 1 ? field("wfNewTemplate", "Template", select(all.map(x => [x.id, x.name, true]), t.id, v => { t = all.find(x => x.id === v); drafts = {}; draw(); })) : null;
-    function draw() {
-      priority = select(W.PRIORITIES.map(p => [p, PRIORITY[p]]), t.priority || "medium");
-      due = el("input", { type: "date", value: Number.isInteger(t.dueDays) ? today(t.dueDays) : "" });
-      who = picker("wfNewTo", "Given to", t.assign);
-      where = t.asksLocation ? placer("wfNewWhere", null) : null;
+    const pickT = all.length > 1 ? field("wfNewTemplate", "Template", select(all.map(x => [x.id, x.name, true]), t.id, v => {
+      // What was written stays, where the other template asks for the same.
+      const had = t, place = where ? where.read() : null;
+      if (place === undefined) { $("wfNewTemplate").value = t.id; return; }
+      t = all.find(x => x.id === v);
+      drafts = Object.fromEntries((t.fields || []).filter(f => drafts[f.name] && (had.fields || []).some(o => o.name === f.name && o.type === f.type) && (f.type !== "choice" || (f.options || []).includes(drafts[f.name]))).map(f => [f.name, drafts[f.name]]));
+      draw(place);
+    })) : null;
+    function draw(place = null) {
+      priority = select(W.PRIORITIES.map(p => [p, PRIORITY[p]]), ranks || t.priority || "medium", v => { ranks = v; });
+      due = el("input", { type: "date", value: dues ?? (Number.isInteger(t.dueDays) ? today(t.dueDays) : ""), oninput: () => { dues = due.value; } });
+      who = picker("wfNewTo", "Given to", given || t.assign, { changed: v => { given = v; } });
+      where = t.asksLocation ? placer("wfNewWhere", place) : null;
       body.replaceChildren(...add(el("div"), t.description ? el("p", { translate: "no", dir: "auto" }, t.description) : null, field("wfNewTitle", "Title", title, tl("Left empty, it is “{0}”.", t.name)),
         el("div.wfPair", {}, field("wfNewPriority", "Priority", priority), field("wfNewDue", "Due", due)), who.box,
-        (t.fields || []).length ? el("fieldset.wfPlace", {}, el("legend", {}, "Fields"), el("div.wfPair", {}, t.fields.map(f => { const input = entry({ options: [], ...f }, drafts[f.name] || "", v => { drafts[f.name] = v; }); input.id = `wfNew_${f.name}`; if (f.required) input.setAttribute("aria-required", "true"); return el(`div.wfField${f.type === "long" ? ".whole" : ""}`, {}, el("label", { for: input.id, translate: "no", dir: "auto" }, f.label, f.required ? ` (${tl("Required")})` : ""), input); }))) : null, where ? where.box : null).childNodes);
+        (t.fields || []).length ? el("fieldset.wfPlace", {}, el("legend", {}, "Fields"), el("div.wfPair", {}, t.fields.map(f => { const input = entry({ options: [], ...f }, drafts[f.name] || "", v => { drafts[f.name] = v; }); input.id = `wfNew_${f.name}`; if (f.required) input.setAttribute("aria-required", "true"); return el(`div.wfField${f.type === "long" ? ".whole" : ""}`, {}, el("label", { for: input.id, translate: "no", dir: "auto" }, f.label, f.required ? ` (${tl("Required")})` : ""), input); }))) : null, where ? where.box : null,
+        state.about.runsAs && (t.steps || []).some(s => ["webhook", "tool", "notebook", "job"].includes(s.kind)) ? el("p.wfHint", { translate: "no", dir: "auto" }, tl("What the server does in this job, it does with the rights of {0}.", state.about.runsAs)) : null).childNodes);
       if (where && body.isConnected) where.show();
       sweep();
     }
@@ -696,20 +777,21 @@
     const box = dialog("New job", [pickT, body], [closes(), el("button.primary", { type: "button", onclick: async e => {
       const lacks = (t.fields || []).find(f => f.required && !String(drafts[f.name] || "").trim());
       if (lacks) { wrong($(`wfNew_${lacks.name}`), "This has to be filled in."); return; }
-      const to = who.read();
-      if (!to) return;
+      const to = who.read(), place = to && where ? where.read() : null;
+      if (!to || place === undefined) return;
       const button = e.currentTarget;
       button.disabled = true;
       box.says(tl("Creating…"));
       try {
-        const job = await api(`${HERE}/jobs`, { json: { template: t.id, title: title.value.trim() || null, priority: priority.value, due: due.value || null, fields: drafts, location: where ? where.read() : null, assigned: ["owner", "creator"].includes(to.to) ? null : to } });
+        const job = await api(`${HERE}/jobs`, { json: { template: t.id, title: title.value.trim() || null, priority: priority.value, due: due.value || null, fields: drafts, location: place, assigned: ["owner", "creator"].includes(to.to) ? null : to } });
         box.close();
+        stash();
         state.drafts = {}; state.comment = ""; state.job = job;
         list();
         location.hash = `#job=${job.number}`;
         heard(tl("Job {0} is created.", `#${job.number}`));
-      } catch (x) { button.disabled = false; box.says(reason(x), true); }
-    } }, "Create the job")], { wide: true });
+      } catch (x) { button.disabled = false; button.focus(); refusedIn(box, x); }
+    } }, "Create the job")], { wide: true, written: () => !!(title.value.trim() || given || dues !== null || ranks || Object.values(drafts).some(v => String(v || "").trim()) || (where && (where.touched()))) });
     if (where) where.show();
     title.focus();
   }
@@ -728,12 +810,13 @@
     if (!state.about) return;
     const D = window.GraticulaWorkflowDesign, number = chosen();
     drawBar();
-    if (location.hash.startsWith("#design") && state.about.me.edits) { shownJob = null; state.job = null; document.body.classList.remove("wfOne"); document.title = `${state.about.item.title} · Graticula`; if (!$("wfDesign")) { listMap = null; $("wfMain").replaceChildren(el("div", { id: "wfDesign" })); D.open($("wfDesign")); } sweep(); return; }
+    if (location.hash.startsWith("#design") && state.about.me.edits) { shownJob = null; stash(); state.job = null; document.body.classList.remove("wfOne"); document.title = `${state.about.item.title} · Graticula`; if (!$("wfDesign")) { listMap = null; $("wfMain").replaceChildren(el("div", { id: "wfDesign" })); D.open($("wfDesign")); } sweep(); return; }
     if (!$("wfSide")) { $("wfMain").replaceChildren(el("section", { id: "wfSide", "aria-label": "Jobs" }), el("section", { id: "wfJob", "aria-label": "Job" })); drawList(); list(); }
     document.body.classList.toggle("wfOne", number !== null);
     for (const a of document.querySelectorAll(".wfRowLink")) if (a.getAttribute("href") === `#job=${number}`) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
-    if (number === null) { const was = shownJob; shownJob = null; state.job = null; state.drafts = {}; state.comment = ""; drawJob(); document.title = `${state.about.item.title} · Graticula`; if (was) list(); if (was) ($(`wfRow${was}`) || $("wfShow"))?.focus({ preventScroll: true }); requestAnimationFrame(() => listMap && listMap.map.updateSize()); return; }
+    if (number === null) { const was = shownJob; shownJob = null; stash(); state.job = null; state.drafts = {}; state.comment = ""; drawJob(); drawRows(); document.title = `${state.about.item.title} · Graticula`; if (was) list(); if (was) ($(`wfRow${was}`) || $("wfShow"))?.focus({ preventScroll: true }); requestAnimationFrame(() => listMap && listMap.map.updateSize()); return; }
     if (!state.job || state.job.number !== number) {
+      stash();
       state.drafts = {}; state.comment = ""; state.job = null;
       $("wfJob").replaceChildren(el("p.wfHint", {}, "Loading…"));
       try {
@@ -742,6 +825,8 @@
         const got = await api(jobUrl(known));
         if (chosen() !== number) return;
         state.job = got;
+        restore(got.id);
+        drawRows();
       } catch (e) { if (chosen() === number) { $("wfJob").replaceChildren(el("p.wfBack", {}, el("a", { href: "#", id: "wfBack" }, "All jobs")), el("p.bad", { id: "wfJobName", tabindex: -1 }, reason(e))); $("wfJobName").focus({ preventScroll: true }); } return; }
     }
     shownJob = state.job.id;
@@ -759,7 +844,7 @@
     if (!now && Date.now() - read < (working ? 2500 : 30000)) return;
     read = Date.now();
     try {
-      if (j) { const got = await api(jobUrl(j)); if (state.job && state.job.id === got.id && !state.busy && (now || got.version !== state.job.version || got.events.length !== state.job.events.length)) take(got); }
+      if (j) { const got = await api(jobUrl(j)); if (state.job && state.job.id === got.id && !state.busy && (now || got.version !== state.job.version || got.events.length !== state.job.events.length)) { const said = take(got); if (said) heard(said); } }
       else if (!state.more && state.jobs.length <= PAGE) await list();
     } catch { /* said when something is done */ }
   }
@@ -775,6 +860,7 @@
     $("wfSignIn").href = `/rest/login?return=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
     if (!known) { none("Sign in first", "Jobs name people and say what they did, so they are shown to signed-in members only."); return; }
     if (!ITEM_ID) {
+      $("wfAll").hidden = false;
       $("wfTitle").textContent = "My work";
       document.title = `${tl("My work")} · Graticula`;
       $("wfMain").replaceChildren(el("section", { id: "wfSide", "aria-label": "Jobs" }));
@@ -795,26 +881,17 @@
     $("wfItem").hidden = $("wfMine").hidden = false;
     $("wfTabs").hidden = !state.about.me.edits;
     // Nothing waits on them: they see what there is instead of an empty list.
-    if (!state.about.me.waiting) state.show = state.about.me.manages ? "open" : "all";
+    if (!state.about.me.waiting) state.show = state.about.me.manages && state.about.jobs ? "open" : "all";
     say("");
     await route();
   }
 
   $("wfNew").addEventListener("click", newDialog);
   window.addEventListener("hashchange", route);
-  window.addEventListener("beforeunload", e => { if ((state.job && drafted()) || state.comment.trim() || window.GraticulaWorkflowDesign?.dirty()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", e => { if ((state.job && drafted()) || state.comment.trim() || state.kept.size || window.GraticulaWorkflowDesign?.dirty()) { e.preventDefault(); e.returnValue = ""; } });
   wide.addEventListener("change", () => listMap && listMap.map.updateSize());
-  document.addEventListener("click", e => {
-    // Another job, or the design, with fields written and not saved: asked first.
-    const a = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null;
-    if (!a || !$("wfMain") || a.classList.contains("wfSkip")) return;
-    const leaves = state.job && (drafted() || state.comment.trim()), design = $("wfDesign") && window.GraticulaWorkflowDesign?.dirty() && !a.getAttribute("href").startsWith("#design");
-    if (!leaves && !design) return;
-    e.preventDefault();
-    ask("Leave what you wrote?", [design ? "The design has changes that are not saved." : "The job has fields or a comment that are not saved."], "Leave it", true).then(yes => { if (!yes) return; state.drafts = {}; state.comment = ""; if (design) window.GraticulaWorkflowDesign.forget(); location.hash = a.getAttribute("href") === "#" ? "" : a.getAttribute("href"); });
-  });
 
-  window.GraticulaWorkflowPage = { $, ITEM_ID, HERE, state, el, add, theirs, tl, said, say, went, reason, heard, api, dialog, closes, wrong, well, field, check, select, picker, groups, ask, diagram, keep, whom, property, shortly, KIND, PRIORITY, IS, clock,
+  window.GraticulaWorkflowPage = { shareLink, $, ITEM_ID, HERE, state, el, add, theirs, tl, said, say, went, reason, heard, api, dialog, closes, wrong, well, field, check, select, picker, groups, ask, diagram, keep, whom, property, shortly, KIND, PRIORITY, IS, clock,
     reload: async () => { state.about = await api(HERE); $("wfTitle").textContent = state.about.item.title; } };
   document.addEventListener("DOMContentLoaded", open);
 })();

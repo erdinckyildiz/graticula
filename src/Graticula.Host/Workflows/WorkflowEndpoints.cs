@@ -40,6 +40,7 @@ internal static class WorkflowEndpoints
         app.MapGet(Root + "/work", WorkAsync);
         app.MapGet(Root + "/{id}", AboutAsync);
         app.MapGet(Root + "/{id}/people", PeopleAsync);
+        app.MapPost(Root + "/{id}/reach", ReachAsync);
         app.MapGet(Jobs, ListAsync);
         app.MapPost(Jobs, CreateAsync);
         app.MapGet(Job, OneAsync);
@@ -172,6 +173,19 @@ internal static class WorkflowEndpoints
         IReadOnlyList<WorkflowFile> files = await store.FilesAsync(job.Id, cancellation).ConfigureAwait(false);
         WorkflowJob? parent = job.Parent is { } from ? await store.FindAsync(from, cancellation).ConfigureAwait(false) : null;
         IReadOnlyList<WorkflowJob> children = await store.ChildrenAsync(job.Id, cancellation).ConfigureAwait(false);
+        HashSet<string> beyond = [];
+
+        // Whoever may give the step to somebody else is told that the one who has it cannot come to it.
+        foreach (WorkflowAt a in caller.Manages && job.State.Status == "open" ? job.State.At.Where(a => a.State == "active") : [])
+        {
+            WorkflowAssignee who = a.Taken is { } taken ? new("member", taken) : template.Step(a.Step)!.Assign is { To: "owner" } ? job.State.Assigned : template.Step(a.Step)!.Assign;
+
+            if (await UnreachedAsync(context, caller.Item, who, cancellation).ConfigureAwait(false) is not null)
+            {
+                beyond.Add(a.Step);
+            }
+        }
+
         HashSet<string> passed = [.. events.Where(e => e.Kind is "finished" or "answered" or "skipped" or "decided" or "set" && e.Step is not null).Select(e => e.Step!)];
 
         static object Short(WorkflowJob j) => new { id = j.Id, number = j.State.Number, title = j.State.Title, status = j.State.Status };
@@ -209,6 +223,8 @@ internal static class WorkflowEndpoints
             closed = job.Closed?.ToUnixTimeMilliseconds(),
             parent = parent is null ? null : Short(parent),
             children = children.Select(Short),
+            // With whose rights the server does what it does outside the job itself.
+            runsAs = job.Author is { } author && template.Steps.Any(s => WorkflowDefinition.OutwardKinds.Contains(s.Kind)) ? await store.NameAsync(author, cancellation).ConfigureAwait(false) : null,
             at = job.State.At.Select(a =>
             {
                 WorkflowStep step = template.Step(a.Step)!;
@@ -220,6 +236,7 @@ internal static class WorkflowEndpoints
                     state = a.State,
                     since = a.Since.ToUnixTimeMilliseconds(),
                     taken = a.Taken,
+                    unreached = beyond.Contains(a.Step) ? true : (bool?)null,
                     why = a.Why,
                     assign = Say(step.Assign),
                     instructions = step.Instructions is { } words ? WorkflowEngine.Fill(words, job.State) : null,
@@ -257,6 +274,7 @@ internal static class WorkflowEndpoints
         {
             item = new { id = caller.Item.Id, title = caller.Item.Title, owner = caller.Item.OwnerName },
             me = new { name = caller.Me, manages = caller.Manages, creates = caller.Creates, edits = caller.Edits, waiting = mine },
+            jobs = (await store.ListAsync(new WorkflowJobQuery(id, [], null, null, null, null, null, false, "new", 0, 1, DateOnly.FromDateTime(DateTime.UtcNow), null), cancellation).ConfigureAwait(false)).Total,
             runsAs = author is { } known ? await store.NameAsync(known, cancellation).ConfigureAwait(false) : null,
             workflow = JsonNode.Parse(content),
         });
@@ -299,9 +317,11 @@ internal static class WorkflowEndpoints
             return Refuse(401, "Sign in to see what waits on you.");
         }
 
-        // Workflows are few and jobs are many: which of the jobs' workflows the caller may open is asked once for each.
+        // Workflows are few and jobs are many: which of the jobs' workflows the caller may open is asked once for each. A failed
+        // step waits on the managers of its workflow, which is known only then.
+        string[] keys = WorkflowCaller.KeysOf(current.Principal.Name, current.Authorization.Groups);
         WorkflowJobPage page = await Store(context).ListAsync(
-            Query(context, null, WorkflowCaller.KeysOf(current.Principal.Name, current.Authorization.Groups)) with { Statuses = ["open"], Skip = 0, Take = 500 }, cancellation).ConfigureAwait(false);
+            Query(context, null, [.. keys, "!"]) with { Statuses = ["open"], Skip = 0, Take = 500 }, cancellation).ConfigureAwait(false);
         Dictionary<string, WorkflowCaller?> seen = new(StringComparer.Ordinal);
         List<object> jobs = [];
 
@@ -312,7 +332,7 @@ internal static class WorkflowEndpoints
                 caller = seen[job.Item] = (await CallerAsync(context, job.Item, cancellation).ConfigureAwait(false)).Caller;
             }
 
-            if (caller is not null)
+            if (caller is not null && (caller.Manages || WorkflowEngine.WaitsOn(WorkflowDefinition.Snapshot(job.Template), job.State).Intersect(keys).Any()))
             {
                 jobs.Add(Line(job, caller, caller.Item.Title));
             }
@@ -370,7 +390,66 @@ internal static class WorkflowEndpoints
         : DateOnly.TryParseExact(sent, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day
         : throw new WorkflowException("A due day is a date, year-month-day.");
 
-    private static async Task<WorkflowAssignee> AssigneeAsync(HttpContext context, WorkflowAssignee sent, CancellationToken cancellation)
+    private static async Task<WorkflowAssignee> AssigneeAsync(HttpContext context, Document item, WorkflowAssignee sent, CancellationToken cancellation)
+    {
+        WorkflowAssignee who = await KnownAsync(context, sent, cancellation).ConfigureAwait(false);
+        return await UnreachedAsync(context, item, who, cancellation).ConfigureAwait(false) is { } why ? throw new WorkflowException(why) : who;
+    }
+
+    /// <summary>Why whoever something is given to could not come to it, since the workflow is not shared with them; or null.</summary>
+    private static async Task<string?> UnreachedAsync(HttpContext context, Document item, WorkflowAssignee who, CancellationToken cancellation)
+    {
+        if (who is { To: "member", Name: { } name })
+        {
+            if (string.Equals(name, item.OwnerName, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            if ((await context.RequestServices.GetRequiredService<IIdentityStore>().FindForLoginAsync(name, cancellation).ConfigureAwait(false))?.Principal is not { IsDisabled: false } member)
+            {
+                return $"There is no member '{name}' who may sign in.";
+            }
+
+            RequestPrincipal them = await context.RequestServices.GetRequiredService<Authentication>().ForAsync(member, cancellation).ConfigureAwait(false);
+            return LayerAccess.Evaluate(item.Sharing, item.Owner, them.Principal, them.Authorization, item.SharedWith).IsAllowed()
+                ? null : $"{member.Name} cannot open this workflow. Share the item with them first.";
+        }
+
+        return who.To == "group" && Guid.TryParse(who.Name, out Guid group) && item.Sharing is SharingScope.Private or SharingScope.Group && item.SharedWith?.Contains(group) != true
+            ? $"The members of {who.Title ?? who.Name} cannot open this workflow. Share the item with the group first." : null;
+    }
+
+    /// <summary>Which of the members and groups a design names cannot open the workflow: said when it is saved.</summary>
+    private static async Task<IResult> ReachAsync(HttpContext context, string id, CancellationToken cancellation)
+    {
+        (WorkflowCaller? caller, _, IResult? refused) = await CallerAsync(context, id, cancellation).ConfigureAwait(false);
+
+        if (caller is null)
+        {
+            return refused!;
+        }
+
+        if (!caller.Edits)
+        {
+            return Refuse(403, "That is for whoever edits the workflow.");
+        }
+
+        List<object> cannot = [];
+
+        foreach (WorkflowAssignee who in caller.Workflow.Templates.SelectMany(t => t.Steps.Where(s => !s.Automatic).Select(s => s.Assign).Append(t.Assign))
+            .Where(w => w.To is "member" or "group").DistinctBy(w => (w.To, w.Name)).Take(200))
+        {
+            if (await UnreachedAsync(context, caller.Item, who, cancellation).ConfigureAwait(false) is { } why)
+            {
+                cannot.Add(new { to = who.To, name = who.Name, title = who.Title, why });
+            }
+        }
+
+        return Results.Json(new { cannot });
+    }
+
+    private static async Task<WorkflowAssignee> KnownAsync(HttpContext context, WorkflowAssignee sent, CancellationToken cancellation)
     {
         switch (sent.To)
         {
@@ -431,7 +510,7 @@ internal static class WorkflowEndpoints
 
             WorkflowJob made = await WorkflowDesk.CreateAsync(Store(context), id, caller.Workflow, caller.Hash, template,
                 new WorkflowDesk.Asked(sent.Title, sent.Priority, Day(sent.Due), sent.Fields ?? [], place,
-                    sent.Assigned is { } to ? await AssigneeAsync(context, to, cancellation).ConfigureAwait(false) : null),
+                    sent.Assigned is { } to ? await AssigneeAsync(context, caller.Item, to, cancellation).ConfigureAwait(false) : null),
                 caller.Me, TileFaces.Origin(context), null, null, content, cancellation).ConfigureAwait(false);
             Wake(context, made);
             await AdminEndpoints.AuditAsync(context, audit, "workflow.job.create", id, AdminEndpoints.Detail(new { job = made.State.Number, title = made.State.Title }), succeeded: true, cancellation)
@@ -487,7 +566,7 @@ internal static class WorkflowEndpoints
 
         try
         {
-            WorkflowAssignee? to = sent.Assigned is { } given ? await AssigneeAsync(context, given, cancellation).ConfigureAwait(false) : null;
+            WorkflowAssignee? to = sent.Assigned is { } given ? await AssigneeAsync(context, caller.Item, given, cancellation).ConfigureAwait(false) : null;
             DateOnly? due = Day(sent.Due);
 
             if (sent.Priority is { } p && !WorkflowDefinition.Priorities.Contains(p))
@@ -584,7 +663,7 @@ internal static class WorkflowEndpoints
         {
             try
             {
-                member = await MemberAsync(context, sent?.Member ?? string.Empty, cancellation).ConfigureAwait(false);
+                member = (await AssigneeAsync(context, caller.Item, new WorkflowAssignee("member", sent?.Member is { Length: > 0 } named ? named : "?"), cancellation).ConfigureAwait(false)).Name;
             }
             catch (WorkflowException nobody)
             {
