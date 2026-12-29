@@ -153,7 +153,7 @@
 "versions-studio.js:134"
 ],
 "'{0}' is chosen for two roles; a field fills one.": [
-"locator-studio.js:79"
+"locator-studio.js:149"
 ],
 "'{0}' is compared with a date and is not one.": [
 "console.js:40858"
@@ -257,9 +257,6 @@
 ],
 "(layer {0})": [
 "utility-studio.js:1414"
-],
-"(locator, shared with {0})": [
-"locator-studio.js:922"
 ],
 "(max-width: 1100px)": [
 "console.js:35613"
@@ -534,6 +531,12 @@
 "1 GB": [
 "console.js:16420"
 ],
+"1 candidate for “{0}”; the best scores {1} of 100, tied with another.": [
+"locator-studio.js:186"
+],
+"1 candidate for “{0}”; the best scores {1} of 100.": [
+"locator-studio.js:187"
+],
 "1 conflict is not reviewed yet.": [
 "versions-studio.js:735"
 ],
@@ -700,6 +703,9 @@
 ],
 "1 when the field is in metres; 3 when it counts floors.": [
 "console.js:40699"
+],
+"1 — or the street's only range": [
+"locator-studio.js:42"
 ],
 "1,000 separator": [
 "webmap-popup-designer.js:218",
@@ -1334,6 +1340,9 @@
 "A hosted feature service,": [
 "console.js:37552"
 ],
+"A house number with no point of its own is placed along its street, on its side, and two crossing streets are found by their names.": [
+"locator-studio.js:481"
+],
 "A join view shows the features of this layer with fields of another layer or table beside them. It is not a copy: an edit in either one shows in the view. The view itself is read only.": [
 "join-studio.js:92"
 ],
@@ -1375,6 +1384,9 @@
 ],
 "A layer that is used keeps its features and fields, and gets the fields of a parcel.": [
 "parcels-studio.js:481"
+],
+"A layer this locator is built from is not among your layers. Choose one.": [
+"locator-studio.js:582"
 ],
 "A layer's": [
 "console.js:11605",
@@ -1445,8 +1457,8 @@
 "A live region, which it was not for its first hours.": [
 "console.js:24881"
 ],
-"A locator finds addresses in a point layer of your own: each point is one address, matched in Turkish or English, misspelled or abbreviated, and scored out of 100. Maps, the Search widget and ArcGIS clients find it through this organization's portal.": [
-"locator-studio.js:358"
+"A locator finds addresses in your own layers: address points, street lines with their house-number ranges, or both. Addresses are matched in Turkish or English, misspelled or abbreviated, and scored out of 100. Maps, the Search widget and ArcGIS clients find it through this organization's portal.": [
+"locator-studio.js:483"
 ],
 "A manager may add members and share services, and may not delete the group": [
 "console.js:1090"
@@ -3145,7 +3157,11 @@
 "graticula-scene-tools.js:825"
 ],
 "Address point": [
-"locator-studio.js:41"
+"locator-studio.js:87"
+],
+"Address points": [
+"locator-studio.js:481",
+"locator-studio.js:871"
 ],
 "Address search": [
 "form-designer.js:219"
@@ -3321,7 +3337,7 @@
 "graticula-scene-tools.js:954"
 ],
 "All locators": [
-"locator-studio.js:647"
+"locator-studio.js:808"
 ],
 "All of them": [
 "form-designer.js:1608"
@@ -3344,7 +3360,7 @@
 "All organizations": [
 "console.js:309",
 "index.html:3508",
-"locator-studio.js:151"
+"locator-studio.js:248"
 ],
 "All organizations on this server": [
 "console.js:11358",
@@ -3852,7 +3868,8 @@
 "oriented-viewer.js:833"
 ],
 "Ankara": [
-"locator-studio.js:22"
+"locator-studio.js:22",
+"locator-studio.js:48"
 ],
 "Anomaly over time": [
 "hosted-tasks.json"
@@ -4012,10 +4029,10 @@
 "console.js:2435"
 ],
 "Anyone on the internet can get the addresses in {0} from this locator.": [
-"locator-studio.js:166"
+"locator-studio.js:263"
 ],
 "Anyone on the internet will be able to search {0} and get {1} in {2} back, with their locations, though they cannot open the layer itself.": [
-"locator-studio.js:194"
+"locator-studio.js:291"
 ],
 "Anyone signed in to the domain gets in.": [
 "console.js:2623"
@@ -5101,6 +5118,9 @@
 "Between dates…": [
 "console.js:38400"
 ],
+"Between two address points": [
+"locator-studio.js:89"
+],
 "Between {0} and {1}. {2} was kept.": [
 "experience-builder.js:2240",
 "experience-builder.js:4710",
@@ -5338,7 +5358,7 @@
 "console.js:29046"
 ],
 "Building the locator's index…": [
-"locator-studio.js:564"
+"locator-studio.js:736"
 ],
 "Building the network…": [
 "network-studio.js:317"
@@ -5351,7 +5371,7 @@
 "graticula-scene-tools.js:690"
 ],
 "Building…": [
-"locator-studio.js:689"
+"locator-studio.js:315"
 ],
 "Built from the address you opened this console at. If people reach this server at another address, register that one instead.": [
 "console.js:2507",
@@ -5942,10 +5962,10 @@
 "console.js:39605"
 ],
 "Change who can use this locator…": [
-"locator-studio.js:671"
+"locator-studio.js:832"
 ],
 "Change who can use {0}…": [
-"locator-studio.js:672"
+"locator-studio.js:833"
 ],
 "Change your answer": [
 "forms/fill.js:2905",
@@ -6301,8 +6321,15 @@
 "Choose a layer for at least one kind of line.": [
 "utility-studio.js:1456"
 ],
+"Choose a layer of address points, a layer of street lines, or both.": [
+"locator-studio.js:570",
+"locator-studio.js:665"
+],
 "Choose a layer or table": [
 "join-studio.js:107"
+],
+"Choose a layer whose fields can be read.": [
+"locator-studio.js:652"
 ],
 "Choose a layer.": [
 "analysis-forms.js:525"
@@ -6362,17 +6389,6 @@
 ],
 "Choose a place on the scene": [
 "experience.js:2017"
-],
-"Choose a point layer": [
-"locator-studio.js:432"
-],
-"Choose a point layer whose fields can be read.": [
-"locator-studio.js:556",
-"locator-studio.js:589"
-],
-"Choose a point layer.": [
-"locator-studio.js:555",
-"locator-studio.js:588"
 ],
 "Choose a point of the shape with Previous point and Next point, pan the map to where it goes, and move it.": [
 "experience.js:11177"
@@ -6499,6 +6515,12 @@
 "Choose best facilities": [
 "hosted-tasks.json"
 ],
+"Choose both ends of the left side's house numbers, or neither.": [
+"locator-studio.js:132"
+],
+"Choose both ends of the right side's house numbers, or neither.": [
+"locator-studio.js:133"
+],
 "Choose both fields that must match.": [
 "join-studio.js:292"
 ],
@@ -6557,10 +6579,13 @@
 "analysis-forms.js:544"
 ],
 "Choose the field that holds the house number, or one that holds the full address.": [
-"locator-studio.js:75"
+"locator-studio.js:160"
+],
+"Choose the field that holds the street's name.": [
+"locator-studio.js:130"
 ],
 "Choose the field that holds the street, or one that holds the full address.": [
-"locator-studio.js:74"
+"locator-studio.js:159"
 ],
 "Choose the field that names each track.": [
 "stream-core.js:106"
@@ -6727,8 +6752,11 @@
 ],
 "City": [
 "locator-studio.js:22",
-"scene.js:508",
-"webmap.js:4727"
+"locator-studio.js:48",
+"scene.js:508"
+],
+"City, right side": [
+"locator-studio.js:54"
 ],
 "Claim that lists their groups": [
 "console.js:2676"
@@ -7854,7 +7882,7 @@
 "tiles-studio.js:70"
 ],
 "Copy the locator's URL": [
-"locator-studio.js:718"
+"locator-studio.js:864"
 ],
 "Copy the service URL": [
 "network-studio.js:325",
@@ -8219,7 +8247,7 @@
 "console.js:1806"
 ],
 "Create locator": [
-"locator-studio.js:372"
+"locator-studio.js:503"
 ],
 "Create one with its payload URL and the events it is for. {0}": [
 "console.js:45210"
@@ -8304,7 +8332,7 @@
 "console.js:33813"
 ],
 "Created. Try an address.": [
-"locator-studio.js:571"
+"locator-studio.js:742"
 ],
 "CreatedPhase": [
 "graticula-scene-tools.js:953",
@@ -9549,7 +9577,7 @@
 "webmap.js:5353"
 ],
 "Discard your changes to {0}?": [
-"locator-studio.js:542"
+"locator-studio.js:726"
 ],
 "Disciplines": [
 "graticula-scene-tools.js:918",
@@ -9702,7 +9730,11 @@
 "webmap-charts.js:51"
 ],
 "District": [
-"locator-studio.js:21"
+"locator-studio.js:21",
+"locator-studio.js:47"
+],
+"District, right side": [
+"locator-studio.js:53"
 ],
 "Districts and sections do. The parcels below them stay as they are.": [
 "parcels-studio.js:478"
@@ -10440,6 +10472,9 @@
 "Each place below uses one of the connections above. A place with no connection has no assistant: its button is not shown.": [
 "index.html:1513"
 ],
+"Each point is one address, found exactly where it stands.": [
+"locator-studio.js:481"
+],
 "Each point is placed in the scene as a symbol, at the height you choose. This makes a copy: later edits to": [
 "console.js:40690"
 ],
@@ -10552,7 +10587,7 @@
 "console.js:3409"
 ],
 "Edit fields": [
-"locator-studio.js:729"
+"locator-studio.js:875"
 ],
 "Edit group sharing": [
 "console.js:10056",
@@ -12431,6 +12466,12 @@
 "Fields shown": [
 "scene.js:908"
 ],
+"Fields that can be used: {0}. Mapped as the locator has them now: {1}.": [
+"locator-studio.js:625"
+],
+"Fields that can be used: {0}. Matched to a role by name: {1}. Check them.": [
+"locator-studio.js:626"
+],
 "Fields that must match": [
 "hosted-tasks.json",
 "join-studio.js:147"
@@ -12688,7 +12729,7 @@
 "Find a value or a label": [
 "console.js:11895"
 ],
-"Find addresses in a point layer of your own — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.": [
+"Find addresses in your own layers of address points or street lines — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.": [
 "console.js:29399"
 ],
 "Find again": [
@@ -12775,7 +12816,7 @@
 "experience.js:7041"
 ],
 "Finding…": [
-"locator-studio.js:323"
+"locator-studio.js:448"
 ],
 "Finds objects in an image with a trained model.": [
 "hosted-tasks.json"
@@ -13366,6 +13407,12 @@
 "From now on, {0} with a password on this server signs in with a code from an authenticator app as well.": [
 "console.js:2351"
 ],
+"From number, left": [
+"locator-studio.js:42"
+],
+"From number, right": [
+"locator-studio.js:44"
+],
 "From one of my hosted layers…": [
 "stream-studio.js:40"
 ],
@@ -13766,8 +13813,7 @@
 "lrs-studio.js:80"
 ],
 "Give the locator a title.": [
-"locator-studio.js:561",
-"locator-studio.js:594"
+"locator-studio.js:669"
 ],
 "Give the map a name, then press Save again.": [
 "webmap.js:4065"
@@ -15284,7 +15330,7 @@
 "forms/fill.js:408"
 ],
 "Index": [
-"locator-studio.js:718"
+"locator-studio.js:864"
 ],
 "Index {0} is out of bounds.": [
 "arcade.js:1195"
@@ -15422,7 +15468,8 @@
 "assistant-studio.js:489"
 ],
 "Intersection": [
-"arcade.js:3399"
+"arcade.js:3399",
+"locator-studio.js:88"
 ],
 "Intersections": [
 "lrs-studio.js:465",
@@ -15985,7 +16032,7 @@
 "console.js:33745"
 ],
 "Its address:": [
-"locator-studio.js:640"
+"locator-studio.js:801"
 ],
 "Its administrator names and describes it.": [
 "console.js:43656"
@@ -16009,7 +16056,7 @@
 "dashboard.js:344"
 ],
 "Its definition could not be read: {0}.": [
-"locator-studio.js:706"
+"locator-studio.js:852"
 ],
 "Its distinguished name — Active Directory also takes reader@contoso.com. Empty searches anonymously, which most directories refuse.": [
 "console.js:2550"
@@ -16053,6 +16100,9 @@
 ],
 "Its layers are not touched. It waits in the recycle bin for 14 days, and until it is restored nobody it was shared with can open it.": [
 "console.js:7536"
+],
+"Its layers are now shared at least as widely as this locator.": [
+"locator-studio.js:1051"
 ],
 "Its layers could not be read while the service does not answer.": [
 "console.js:8200"
@@ -16295,6 +16345,9 @@
 ],
 "June": [
 "popup-card.js:51"
+],
+"Just past the street's numbers": [
+"locator-studio.js:88"
 ],
 "K-means clusters": [
 "hosted-tasks.json"
@@ -16730,13 +16783,14 @@
 "ground.js:209"
 ],
 "Lale Sk. No:12 Çankaya": [
-"locator-studio.js:309"
+"locator-studio.js:434"
 ],
 "Lale Sk. No:12, Çankaya — only for points with no street": [
 "locator-studio.js:24"
 ],
 "Lale Sokak": [
-"locator-studio.js:18"
+"locator-studio.js:18",
+"locator-studio.js:41"
 ],
 "Landform patterns": [
 "hosted-tasks.json"
@@ -17032,7 +17086,8 @@
 "scene.js:1249"
 ],
 "Layer {0}": [
-"analysis-forms.js:395"
+"analysis-forms.js:395",
+"locator-studio.js:860"
 ],
 "Layer {0} has no object id this server can read its rows in order by.": [
 "collab-studio.js:137"
@@ -18088,7 +18143,7 @@
 "console.js:1091"
 ],
 "Make public": [
-"locator-studio.js:807"
+"locator-studio.js:970"
 ],
 "Make smaller": [
 "experience.js:5727"
@@ -18113,7 +18168,7 @@
 "console.js:6429"
 ],
 "Make these addresses public?": [
-"locator-studio.js:807"
+"locator-studio.js:970"
 ],
 "Make these changes?": [
 "assistant-studio.js:955"
@@ -19669,7 +19724,10 @@
 "Neighborhood": [
 "hosted-tasks.json",
 "locator-studio.js:20",
-"webmap.js:4727"
+"locator-studio.js:46"
+],
+"Neighborhood, right side": [
+"locator-studio.js:52"
 ],
 "Neighbors": [
 "hosted-tasks.json"
@@ -19838,7 +19896,7 @@
 "graticula-scene-tools.js:723"
 ],
 "New locator": [
-"locator-studio.js:353"
+"locator-studio.js:478"
 ],
 "New maps start on OpenStreetMap.": [
 "console.js:28437"
@@ -20459,7 +20517,7 @@
 "scene.js:1396"
 ],
 "No layers": [
-"locator-studio.js:445"
+"locator-studio.js:589"
 ],
 "No layers of this kind are shared with you yet. Publish one in Content, or add one by its address.": [
 "scene.js:1397"
@@ -20483,6 +20541,9 @@
 ],
 "No line is chosen yet.": [
 "experience.js:10252"
+],
+"No line layers": [
+"locator-studio.js:561"
 ],
 "No linear referencing system": [
 "lrs-studio.js:292"
@@ -20616,7 +20677,7 @@
 "experience.js:7015"
 ],
 "No point layers": [
-"locator-studio.js:427"
+"locator-studio.js:561"
 ],
 "No point lies inside {0}.": [
 "analysis-forms.js:632"
@@ -21052,8 +21113,8 @@
 "None of this gallery's basemaps is on this portal, so the organization's basemaps are listed.": [
 "dashboard.js:3413"
 ],
-"None of your layers holds points. Publish a point layer of addresses first.": [
-"locator-studio.js:116"
+"None of your layers holds points or lines. Publish a layer of address points, or one of street lines, first.": [
+"locator-studio.js:202"
 ],
 "None registered.": [
 "console.js:26164"
@@ -21067,7 +21128,7 @@
 "None yet.": [
 "console.js:16568",
 "console.js:17140",
-"locator-studio.js:393"
+"locator-studio.js:524"
 ],
 "None yet. A window opens from a button, or when the experience starts.": [
 "experience-builder.js:1203"
@@ -21214,7 +21275,7 @@
 "console.js:7006"
 ],
 "Not built on this server yet; the first search builds it.": [
-"locator-studio.js:688"
+"locator-studio.js:314"
 ],
 "Not built since the server started. It is built at the first solve, or by Rebuild.": [
 "network-studio.js:435"
@@ -21363,7 +21424,7 @@
 "console.js:23026"
 ],
 "Not in this layer": [
-"locator-studio.js:467"
+"locator-studio.js:614"
 ],
 "Not in use: the default is {0}": [
 "console.js:28454"
@@ -21386,8 +21447,8 @@
 "Not linked": [
 "collab-studio.js:370"
 ],
-"Not made": [
-"locator-studio.js:511"
+"Not made: one field needs attention.": [
+"locator-studio.js:694"
 ],
 "Not made: the server could not be reached. Reports are made on the server; try again when you are online.": [
 "console.js:40231"
@@ -21484,7 +21545,7 @@
 "scene.js:2237"
 ],
 "Not rebuilt: {0}.": [
-"locator-studio.js:759"
+"locator-studio.js:910"
 ],
 "Not receiving changes (waiting for the primary)": [
 "store-ha.js:134"
@@ -21553,7 +21614,7 @@
 "Not saved": [
 "dashboard-designer.js:1195",
 "dashboard-designer.js:316",
-"locator-studio.js:511"
+"mcp-catalog-studio.js:257"
 ],
 "Not saved as the default: {0}": [
 "webmap.js:1974"
@@ -21592,6 +21653,9 @@
 "Not saved: keep is a whole number from 1 to 365.": [
 "console.js:40486"
 ],
+"Not saved: one field needs attention.": [
+"locator-studio.js:694"
+],
 "Not saved: see the line above": [
 "console.js:32881"
 ],
@@ -21614,7 +21678,7 @@
 ],
 "Not saved: {0}.": [
 "locator-order.js:234",
-"locator-studio.js:619",
+"locator-studio.js:778",
 "webmap-form.js:1591"
 ],
 "Not saved: {0}. Try again.": [
@@ -22005,7 +22069,7 @@
 "experience.js:12104"
 ],
 "Nothing was found for “{0}”.": [
-"locator-studio.js:102"
+"locator-studio.js:182"
 ],
 "Nothing was found within {0}.": [
 "analysis-forms.js:632"
@@ -22146,6 +22210,9 @@
 "Number of vehicles": [
 "hosted-tasks.json"
 ],
+"Number on the street": [
+"locator-studio.js:88"
+],
 "Number selector": [
 "dashboard-core.js:33",
 "dashboard-core.js:36"
@@ -22163,6 +22230,12 @@
 ],
 "Numbers the stretches of a stream network between its junctions.": [
 "hosted-tasks.json"
+],
+"O, E or B": [
+"locator-studio.js:51"
+],
+"O, E or B; from the range when not given": [
+"locator-studio.js:50"
 ],
 "OGC API – Features": [
 "console.js:42266"
@@ -22244,6 +22317,15 @@
 ],
 "October": [
 "popup-card.js:51"
+],
+"Odd or even numbers, and places on the right side": [
+"locator-studio.js:621"
+],
+"Odd or even, left": [
+"locator-studio.js:50"
+],
+"Odd or even, right": [
+"locator-studio.js:51"
 ],
 "Of the field": [
 "dashboard-designer.js:1277",
@@ -24219,7 +24301,7 @@
 "webmap.js:3034"
 ],
 "Place": [
-"locator-studio.js:41"
+"locator-studio.js:89"
 ],
 "Place a point": [
 "experience.js:1517",
@@ -24348,8 +24430,8 @@
 "Point cloud": [
 "scene.js:95"
 ],
-"Point layer": [
-"locator-studio.js:356"
+"Point fields": [
+"locator-studio.js:871"
 ],
 "Point placed on the map.": [
 "forms/fill.js:3677"
@@ -24577,7 +24659,11 @@
 ],
 "Postal code": [
 "locator-studio.js:23",
-"locator-studio.js:41"
+"locator-studio.js:49",
+"locator-studio.js:89"
+],
+"Postal code, right side": [
+"locator-studio.js:55"
 ],
 "Posted. The default version has these edits now.": [
 "versions-studio.js:793"
@@ -25539,7 +25625,7 @@
 "webmap-form-featuresets.js:167"
 ],
 "Reading the layer's fields…": [
-"locator-studio.js:457",
+"locator-studio.js:605",
 "stream-studio.js:131"
 ],
 "Reading the layers you can see…": [
@@ -25670,8 +25756,8 @@
 "console.js:39748"
 ],
 "Reading your layers…": [
-"locator-studio.js:356",
-"locator-studio.js:419"
+"locator-studio.js:481",
+"locator-studio.js:550"
 ],
 "Reading {0} files…": [
 "oriented-studio.js:324"
@@ -25686,8 +25772,8 @@
 "console.js:31713",
 "console.js:35842"
 ],
-"Reads the layer again now. A hosted layer's locator is rebuilt on its own when the layer changes.": [
-"locator-studio.js:729"
+"Reads its layers again now. A locator of hosted layers is rebuilt on its own when one of them changes.": [
+"locator-studio.js:875"
 ],
 "Reads the spectrum of materials at places in an image and keeps them as a library.": [
 "hosted-tasks.json"
@@ -25713,7 +25799,7 @@
 "Rebuild": [
 "console.js:36415",
 "console.js:36459",
-"locator-studio.js:729"
+"locator-studio.js:875"
 ],
 "Rebuild on its own when the layer changes": [
 "console.js:36415"
@@ -25724,13 +25810,13 @@
 ],
 "Rebuilding…": [
 "console.js:36446",
-"locator-studio.js:753"
+"locator-studio.js:904"
 ],
 "Rebuilt 2026-09-30 around what the cache does, not how it is tuned.": [
 "console.js:12612"
 ],
-"Rebuilt: {0}": [
-"locator-studio.js:757"
+"Rebuilt.": [
+"locator-studio.js:908"
 ],
 "Recalculate the measures when a line is redrawn more accurately": [
 "lrs-studio.js:639"
@@ -27579,8 +27665,8 @@
 "Saved — publish again to go live": [
 "form-designer.js:636"
 ],
-"Saved, but the index was not built: {0}": [
-"locator-studio.js:609"
+"Saved, but the index was not built:": [
+"locator-studio.js:768"
 ],
 "Saved.": [
 "assistant-settings.js:918",
@@ -27670,7 +27756,6 @@
 ],
 "Saved. {0}": [
 "locator-order.js:230",
-"locator-studio.js:609",
 "network-studio.js:599"
 ],
 "Saved. {0} GetCapabilities now state these fees and access constraints.": [
@@ -27739,10 +27824,10 @@
 "webmap.html:892"
 ],
 "Saving and building the locator's index again…": [
-"locator-studio.js:597"
+"locator-studio.js:757"
 ],
-"Saving keeps the locator's address, its sharing and its place in the portal's order, and builds its index again from the layer and fields chosen here.": [
-"locator-studio.js:357"
+"Saving keeps the locator's address, its sharing and its place in the portal's order, and builds its index again from the layers and fields chosen here.": [
+"locator-studio.js:482"
 ],
 "Saving makes this group findable by anybody on the internet, signed in or not. Its members and anything not shared with the public stay hidden.": [
 "console.js:1159"
@@ -27917,7 +28002,7 @@
 "Score": [
 "console.js:37861",
 "console.js:38162",
-"locator-studio.js:327"
+"locator-studio.js:452"
 ],
 "Screen": [
 "experience-builder.js:4858"
@@ -28578,7 +28663,7 @@
 ],
 "Service URL": [
 "console.js:22566",
-"locator-studio.js:718",
+"locator-studio.js:864",
 "network-studio.js:352"
 ],
 "Service accounts": [
@@ -28930,7 +29015,7 @@
 ],
 "Share the layer…": [
 "console.js:6961",
-"locator-studio.js:669"
+"locator-studio.js:830"
 ],
 "Share the map…": [
 "console.js:6969"
@@ -28973,7 +29058,8 @@
 "console.js:10188"
 ],
 "Shared with": [
-"index.html:863"
+"index.html:863",
+"locator-studio.js:801"
 ],
 "Shared with every organization, public, or shared into a group of theirs you are in. Each opens at its organization's own address, in a new tab{0}.{1}": [
 "console.js:43466"
@@ -30065,9 +30151,6 @@
 "Source field": [
 "hosted-tasks.json"
 ],
-"Source layer": [
-"locator-studio.js:718"
-],
 "Source location": [
 "hosted-tasks.json"
 ],
@@ -30763,7 +30846,7 @@
 "console.js:40199"
 ],
 "Still reading your layers…": [
-"locator-studio.js:114"
+"locator-studio.js:200"
 ],
 "Stop": [
 "analysis.js:223",
@@ -30988,7 +31071,14 @@
 "Street": [
 "locator-studio.js:18",
 "locator-studio.js:41",
-"scene.js:509"
+"locator-studio.js:87"
+],
+"Street fields": [
+"locator-studio.js:872"
+],
+"Street lines": [
+"locator-studio.js:481",
+"locator-studio.js:872"
 ],
 "Street name field": [
 "network-studio.js:250",
@@ -33283,7 +33373,7 @@
 "console.js:40399"
 ],
 "The last build failed: {0}.": [
-"locator-studio.js:690"
+"locator-studio.js:316"
 ],
 "The last change was undone. Not saved yet.": [
 "experience-builder.js:378"
@@ -33330,7 +33420,7 @@
 "network-studio.js:232"
 ],
 "The layer could not be read: {0}.": [
-"locator-studio.js:478",
+"locator-studio.js:628",
 "stream-studio.js:140"
 ],
 "The layer could not use this condition: {0}": [
@@ -33380,9 +33470,6 @@
 "The layer is in no shared update group, so only its owner and administrators can change a task; no assignee needs more.": [
 "console.js:6973"
 ],
-"The layer is now shared at least as widely as this locator.": [
-"locator-studio.js:887"
-],
 "The layer it was built from is gone.": [
 "network-studio.js:473"
 ],
@@ -33401,9 +33488,6 @@
 "The layer this expression reads could not be read: {0}": [
 "arcade-featureset.js:364",
 "arcade-featureset.js:636"
-],
-"The layer this locator is built from is not among your point layers. Choose one.": [
-"locator-studio.js:439"
 ],
 "The layer this widget follows is not the form's own layer, so its records cannot be opened in the form.": [
 "experience.js:15471"
@@ -33566,17 +33650,17 @@
 "graticula-scene-tools.js:825"
 ],
 "The locator did not answer: {0}.": [
-"locator-studio.js:332"
+"locator-studio.js:457"
 ],
 "The locator order has changes that are not saved. Discard them?": [
 "locator-order.js:262"
 ],
 "The locator was not made: {0}.": [
-"locator-studio.js:575"
+"locator-studio.js:746"
 ],
 "The locators could not be read: {0}.": [
 "locator-order.js:166",
-"locator-studio.js:396"
+"locator-studio.js:527"
 ],
 "The locators this organization's maps and ArcGIS clients search addresses with, in the order they are offered.": [
 "index.html:1085"
@@ -35904,7 +35988,7 @@
 "console.js:44697"
 ],
 "They can't open {0} ({1}), {2}": [
-"locator-studio.js:167"
+"locator-studio.js:264"
 ],
 "They cannot be recovered.": [
 "console.js:4253"
@@ -36329,6 +36413,9 @@
 "console.js:44522",
 "console.js:45206"
 ],
+"This is of the right side alone, and the left side's range is used for both sides. Choose the right side's house numbers too, or leave this out.": [
+"locator-studio.js:139"
+],
 "This is the biggest decision on the page and the three answers look different from each other — one colour, a colour per value, a ramp — so they are shown rather than named behind a click. Radio inputs, so the arrow keys move between them and a screen reader is told it is one choice of three; the sentence each one used to carry is its *title* attribute, which is where the handoff puts a hint that no longer has room to be body text. -->": [
 "console.js:11895"
 ],
@@ -36537,10 +36624,10 @@
 "console.js:27118"
 ],
 "This locator shows the addresses in a layer fewer people can open.": [
-"locator-studio.js:178"
+"locator-studio.js:275"
 ],
 "This locator shows the addresses in a layer only {0} can open.": [
-"locator-studio.js:177"
+"locator-studio.js:274"
 ],
 "This looks like an image rather than heights. Hillshade, slope and aspect only mean something for an elevation model.": [
 "console.js:42773"
@@ -37409,6 +37496,12 @@
 "To make a": [
 "console.js:29934"
 ],
+"To number, left": [
+"locator-studio.js:43"
+],
+"To number, right": [
+"locator-studio.js:45"
+],
 "To restore, type the backup's name:": [
 "index.html:4334"
 ],
@@ -37747,7 +37840,7 @@
 "console.js:2563"
 ],
 "Try": [
-"locator-studio.js:390"
+"locator-studio.js:521"
 ],
 "Try a larger distance.": [
 "experience.js:6797"
@@ -37762,13 +37855,13 @@
 ],
 "Try an address": [
 "console.js:36281",
-"locator-studio.js:718"
+"locator-studio.js:864"
 ],
 "Try now": [
 "collab-studio.js:341"
 ],
 "Try {0}": [
-"locator-studio.js:638"
+"locator-studio.js:797"
 ],
 "Trying {0}… This takes up to 15 seconds.": [
 "assistant-settings.js:784"
@@ -38002,8 +38095,11 @@
 "Type an address that starts with https:// or http://, or mailto: and an email address.": [
 "webmap-popup-rich.js:169"
 ],
+"Type an address the way people write it — misspelled, abbreviated, Turkish or English. Each candidate shows the score out of 100 the locator gives it.": [
+"locator-studio.js:801"
+],
 "Type an address to find.": [
-"locator-studio.js:322"
+"locator-studio.js:447"
 ],
 "Type an opacity first.": [
 "console.js:14314"
@@ -38652,7 +38748,7 @@
 ],
 "Used by": [
 "console.js:27974",
-"locator-studio.js:928"
+"locator-studio.js:1094"
 ],
 "Used by a Map only print.": [
 "experience-builder.js:3282"
@@ -40019,7 +40115,10 @@
 "view.html:328"
 ],
 "Which field holds each part of the address": [
-"locator-studio.js:469"
+"locator-studio.js:620"
+],
+"Which field holds each part of the street": [
+"locator-studio.js:620"
 ],
 "Which groups": [
 "index.html:2318"
@@ -41038,7 +41137,7 @@
 "join-studio.js:68"
 ],
 "Your layers could not be read: {0}. Close this and try again.": [
-"locator-studio.js:115"
+"locator-studio.js:201"
 ],
 "Your location": [
 "experience.js:7737"
@@ -41081,7 +41180,7 @@
 "locator-order.js:30"
 ],
 "Your locators": [
-"locator-studio.js:367"
+"locator-studio.js:498"
 ],
 "Your maps": [
 "webmap.js:4404"
@@ -41861,7 +41960,7 @@
 "console.js:2742"
 ],
 "but they can search this locator and get each address and its location back.": [
-"locator-studio.js:163"
+"locator-studio.js:260"
 ],
 "by another organization.": [
 "console.js:44039"
@@ -42280,7 +42379,7 @@
 "graticula-scene.js:2550"
 ],
 "every address": [
-"locator-studio.js:193"
+"locator-studio.js:290"
 ],
 "every administrator": [
 "console.js:2280",
@@ -42368,7 +42467,7 @@
 "contingent-studio.js:430"
 ],
 "fieldset, [role=radiogroup]": [
-"locator-studio.js:858"
+"locator-studio.js:1022"
 ],
 "file directly in it can be published as a layer. The files are read where they are and never written, so the layers answer queries and take no edits.": [
 "console.js:27358"
@@ -42727,18 +42826,12 @@
 "in this window. Widen": [
 "console.js:35949"
 ],
-"in under 0.1 s": [
-"locator-studio.js:692"
-],
 "in view": [
 "webmap.js:5849",
 "webmap.js:5853"
 ],
 "in {0} group{1}": [
 "console.js:25166"
-],
-"in {0} s": [
-"locator-studio.js:692"
 ],
 "in {0} tables": [
 "console.js:37460"
@@ -43263,13 +43356,13 @@
 "webmap.js:3957"
 ],
 "members of other organizations on this server": [
-"locator-studio.js:170"
+"locator-studio.js:267"
 ],
 "members of this organization": [
-"locator-studio.js:170"
+"locator-studio.js:267"
 ],
 "members of {0} {1}": [
-"locator-studio.js:173"
+"locator-studio.js:270"
 ],
 "menu itemmore": [
 "console.js:46845"
@@ -43567,7 +43660,7 @@
 "console.js:38873"
 ],
 "of 100": [
-"locator-studio.js:327"
+"locator-studio.js:452"
 ],
 "of alternative {0}": [
 "dashboard-designer.js:1519"
@@ -43679,7 +43772,7 @@
 "console.js:35356"
 ],
 "open its page": [
-"locator-studio.js:640"
+"locator-studio.js:801"
 ],
 "open={0} —": [
 "forms/fill.js:6689",
@@ -44093,12 +44186,6 @@
 "river, flow path, stream": [
 "hosted-tasks.json"
 ],
-"role is": [
-"locator-studio.js:475"
-],
-"roles are": [
-"locator-studio.js:475"
-],
 "roughly intersect them (faster)": [
 "experience.js:12469"
 ],
@@ -44182,10 +44269,10 @@
 "dashboard-designer.js:2274"
 ],
 "search it": [
-"locator-studio.js:968"
+"locator-studio.js:1135"
 ],
 "search this locator": [
-"locator-studio.js:968"
+"locator-studio.js:1135"
 ],
 "segment pairs": [
 "console.js:16408"
@@ -44628,14 +44715,14 @@
 "the group": [
 "console.js:28512",
 "console.js:39797",
-"locator-studio.js:173"
+"locator-studio.js:270"
 ],
 "the group {0}": [
 "console.js:35296"
 ],
 "the groups": [
 "console.js:39797",
-"locator-studio.js:173"
+"locator-studio.js:270"
 ],
 "the history": [
 "console.js:19594",
@@ -44834,7 +44921,7 @@
 ],
 "the server did not say why": [
 "console.js:36421",
-"locator-studio.js:690"
+"locator-studio.js:316"
 ],
 "the server did not say why.": [
 "console.js:46117"
@@ -44927,7 +45014,7 @@
 "console.js:40877"
 ],
 "the {0} addresses": [
-"locator-studio.js:193"
+"locator-studio.js:290"
 ],
 "the {0} folder": [
 "console.js:18669"
@@ -44951,10 +45038,10 @@
 "console.js:26280"
 ],
 "they can": [
-"locator-studio.js:181"
+"locator-studio.js:278"
 ],
 "they may be able to": [
-"locator-studio.js:181"
+"locator-studio.js:278"
 ],
 "they were": [
 "console.js:30920"
@@ -45011,9 +45098,9 @@
 "webmap-form-featuresets.js:97"
 ],
 "this locator": [
-"locator-studio.js:542",
-"locator-studio.js:672",
-"locator-studio.js:818"
+"locator-studio.js:726",
+"locator-studio.js:833",
+"locator-studio.js:981"
 ],
 "this machine": [
 "console.js:46235"
@@ -45166,7 +45253,7 @@
 "console.js:1313"
 ],
 "to share it, rebuild it or delete it.": [
-"locator-studio.js:640"
+"locator-studio.js:801"
 ],
 "to share it. Service URL:": [
 "network-studio.js:325"
@@ -45286,7 +45373,7 @@
 "graticula-scene.js:2003"
 ],
 "warn-inline lc-wider": [
-"locator-studio.js:853"
+"locator-studio.js:1017"
 ],
 "was added": [
 "console.js:40149"
@@ -45616,14 +45703,17 @@
 "form-designer.js:2317",
 "form-designer.js:2333"
 ],
-"{0} address points, {1} streets; built {2}{3}.": [
-"locator-studio.js:691"
+"{0} address points, {1} streets, {2} street lines, {3} intersections; built {4} ({5} s).": [
+"locator-studio.js:321"
+],
+"{0} address points, {1} streets; built {2} ({3} s).": [
+"locator-studio.js:319"
 ],
 "{0} address points.": [
-"locator-studio.js:639"
+"locator-studio.js:799"
 ],
 "{0} addresses": [
-"locator-studio.js:472"
+"locator-studio.js:622"
 ],
 "{0} addresses found.": [
 "forms/fill.js:2288",
@@ -45783,6 +45873,12 @@
 ],
 "{0} can't make reports here. The app's author needs to connect it to the survey's own layer.": [
 "experience.js:14106"
+],
+"{0} candidates for “{1}”; the best scores {2} of 100, tied with another.": [
+"locator-studio.js:189"
+],
+"{0} candidates for “{1}”; the best scores {2} of 100.": [
+"locator-studio.js:190"
 ],
 "{0} cannot be read as a latitude and a longitude. The stop was kept as it was.": [
 "experience-builder.js:3860"
@@ -46073,12 +46169,6 @@
 ],
 "{0} fields can be listed.": [
 "form-designer.js:1507"
-],
-"{0} fields can be used; {1} {2} mapped as the locator has them now.": [
-"locator-studio.js:475"
-],
-"{0} fields can be used; {1} {2} matched to a role by name. Check them.": [
-"locator-studio.js:476"
 ],
 "{0} field{1}": [
 "console.js:20963"
@@ -47336,9 +47426,6 @@
 "{0} plotted against {1}": [
 "webmap-charts.js:50"
 ],
-"{0} point {1} to choose from.": [
-"locator-studio.js:435"
-],
 "{0} points are left to move.": [
 "oriented-viewer.js:657"
 ],
@@ -47589,6 +47676,12 @@
 ],
 "{0} stops are on barriers, so the route goes to them.": [
 "experience.js:12367"
+],
+"{0} street lines.": [
+"locator-studio.js:800"
+],
+"{0} streets, {1} street lines, {2} intersections; built {3} ({4} s).": [
+"locator-studio.js:320"
 ],
 "{0} submissions chosen.": [
 "console.js:39986"
@@ -47964,9 +48057,6 @@
 "{0} {1} finished: the backup is whole and restores — {2} services, {3} layers and {4} items, at schema {5}. The scratch copy was dropped.": [
 "backups-restore.js:107"
 ],
-"{0} {1} for “{2}”; the best scores {3} of 100{4}.": [
-"locator-studio.js:104"
-],
 "{0} {1} is running: {2}…": [
 "backups-restore.js:91"
 ],
@@ -48301,9 +48391,6 @@
 "{0}: now shared with {1}": [
 "console.js:34393"
 ],
-"{0}: one field needs attention.": [
-"locator-studio.js:511"
-],
 "{0}: photos and files are added in Field Maps; this form does not take them.": [
 "webmap-form.js:1171"
 ],
@@ -48425,8 +48512,8 @@
 "form-designer.js:1306"
 ],
 "{0}Hits": [
-"locator-studio.js:327",
-"locator-studio.js:331"
+"locator-studio.js:452",
+"locator-studio.js:456"
 ],
 "{0}Name": [
 "console.js:1873"
@@ -48435,7 +48522,7 @@
 "console.js:2550"
 ],
 "{0}Query": [
-"locator-studio.js:320"
+"locator-studio.js:445"
 ],
 "{0}Said": [
 "console.js:34785"
@@ -48453,10 +48540,7 @@
 "console.js:18080"
 ],
 "{0}TrySays": [
-"locator-studio.js:321"
-],
-"{0}Type an address the way people write it — misspelled, abbreviated, Turkish or English. Each candidate shows the score out of 100 the locator gives it. {1}": [
-"locator-studio.js:640"
+"locator-studio.js:446"
 ],
 "{0}Where each of its columns goes:": [
 "console.js:4322"
@@ -48475,7 +48559,7 @@
 "graticula.js:189"
 ],
 "{0}{1} can't open {2} ({3}), {4}": [
-"locator-studio.js:181"
+"locator-studio.js:278"
 ],
 "{0}{1} in 30 days": [
 "console.js:10473"

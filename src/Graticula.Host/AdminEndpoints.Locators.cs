@@ -20,11 +20,20 @@ namespace Graticula.Host;
 
 /// <summary>What making a point-address locator asks for — ADR-326 §5.1.</summary>
 /// <param name="Title">Its name.</param>
+/// <param name="Folder">The folder of the address points' service, or null for the root.</param>
+/// <param name="Service">The address points' service; null for a locator of streets alone.</param>
+/// <param name="Layer">Their layer's index.</param>
+/// <param name="Fields">Each role to the layer field that fills it.</param>
+/// <param name="Streets">The street lines with house numbers along them (ADR-380), or null for a locator of points alone.</param>
+internal sealed record LocatorRequest(
+    string? Title, string? Folder, string? Service, int? Layer, Dictionary<string, string>? Fields, LocatorStreetsRequest? Streets = null);
+
+/// <summary>The street lines of a locator — ADR-380 §5.1.</summary>
 /// <param name="Folder">The source service's folder, or null for the root.</param>
 /// <param name="Service">The source service.</param>
 /// <param name="Layer">The source layer's index.</param>
 /// <param name="Fields">Each role to the layer field that fills it.</param>
-internal sealed record LocatorRequest(string? Title, string? Folder, string? Service, int? Layer, Dictionary<string, string>? Fields);
+internal sealed record LocatorStreetsRequest(string? Folder, string? Service, int? Layer, Dictionary<string, string>? Fields);
 
 /// <summary>The portal's locator order — ADR-326 §5.7: <c>photon</c> and locator ids, first first.</summary>
 /// <param name="Order">The entries; empty for none.</param>
@@ -78,10 +87,8 @@ internal static partial class AdminEndpoints
 
                 LocatorDefinition? definition = LocatorDefinition.Read(
                     await documents.ContentAsync(document.Id, cancellation).ConfigureAwait(false), out _);
-                string? built = definition is null ? null
-                    : string.IsNullOrEmpty(definition.Folder) ? definition.Service : $"{definition.Folder}/{definition.Service}";
 
-                if (string.Equals(built, source, StringComparison.OrdinalIgnoreCase))
+                if (definition?.Sources.Any(s => string.Equals(s.QualifiedName, source, StringComparison.OrdinalIgnoreCase)) == true)
                 {
                     found.Add(LocatorSummary(context, document, definition, indexes.StateOf(document.Id)));
                 }
@@ -92,7 +99,7 @@ internal static partial class AdminEndpoints
     }
 
     private static object LocatorSummary(
-        HttpContext context, Document document, LocatorDefinition? definition, LocatorIndexState state, object? sourceSharing = null)
+        HttpContext context, Document document, LocatorDefinition? definition, LocatorIndexState state, object? sourceSharing = null, object? streetsSharing = null)
     {
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
@@ -105,12 +112,15 @@ internal static partial class AdminEndpoints
             mayManage = LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization),
             url = GeocodeServerEndpoints.LocatorAddress(
                 $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}", document.Id),
-            source = definition is null ? null : new { folder = definition.Folder, service = definition.Service, layer = definition.Layer },
-            fields = definition?.Fields,
+            source = definition?.Points is not { } points ? null : new { folder = points.Folder, service = points.Service, layer = points.Layer },
+            fields = definition?.Points?.Fields,
+            streets = definition?.Streets is not { } streets ? null
+                : new { folder = streets.Folder, service = streets.Service, layer = streets.Layer, fields = streets.Fields },
             index = state,
             modified = document.Modified,
-            // D-529: who the source layer is shared with, on GET /content/locators/{id} to whoever manages the locator.
+            // D-529: who each source layer is shared with, on GET /content/locators/{id} to whoever manages the locator.
             sourceSharing,
+            streetsSharing,
         };
     }
 
@@ -124,7 +134,7 @@ internal static partial class AdminEndpoints
     };
 
     /// <summary>
-    /// Makes a locator from a point layer and a field map, private to its maker, builds its index and adds it to the end
+    /// Makes a locator from a layer of points, one of street lines or both, and their field maps, private to its maker, builds its index and adds it to the end
     /// of the portal's locator order (ADR-326 §5.1, §5.7).
     /// </summary>
     private static async Task<IResult> CreateLocatorAsync(
@@ -151,7 +161,7 @@ internal static partial class AdminEndpoints
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
         Document document = await documents.CreateAsync(
-            title, "A point-address locator built from a layer of this organization's addresses.", current.Principal.Id,
+            title, "A locator built from layers of this organization's addresses.", current.Principal.Id,
             SharingScope.Private, SafeFileName(title) + ".json", Documents.LocatorKind, definition.ToJson(), cancellation).ConfigureAwait(false);
 
         // ADR-326 §5.7, INFERRED: a new locator joins the end of the portal's order; an administrator moves or removes it.
@@ -165,7 +175,7 @@ internal static partial class AdminEndpoints
         (IndexGeocoder? index, int status, string? why) = await indexes.GetAsync(document, definition, force: true, cancellation).ConfigureAwait(false);
 
         await AuditAsync(context, audit, "document.create", document.Id,
-            Detail(new { title, kind = "locator", service = serviceName, layer = definition.Layer, points = index?.Index.Count }),
+            Detail(new { title, kind = "locator", service = serviceName, points = index?.Index.Count, streets = index?.Index.SegmentCount }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
         return Results.Json(new
@@ -177,20 +187,60 @@ internal static partial class AdminEndpoints
     }
 
     /// <summary>
-    /// A locator's definition from what was sent — the same rule for making one and for changing one (ADR-326 §5.1, D-528):
-    /// a point layer the caller may read, and fields of that layer for the roles. The refusal is written when it is not.
+    /// A locator's definition from what was sent — the same rule for making one and for changing one (ADR-326 §5.1, D-528,
+    /// ADR-380 §5.1): a layer of points, one of lines or both, that the caller may read, and fields of them for the roles. The
+    /// refusal is written when it is not.
     /// </summary>
     private static async Task<(LocatorDefinition? Definition, string LayerName, string ServiceName, IResult? Refused)> LocatorDefinitionOfAsync(
         HttpContext context, LocatorRequest request, CatalogFallback catalog, ServiceContexts contexts, CancellationToken cancellation)
     {
-        if (string.IsNullOrWhiteSpace(request.Service) || request.Layer is null)
+        LocatorSource? points = null, streets = null;
+        List<string> layers = [], services = [];
+
+        if (request.Streets is null || !string.IsNullOrWhiteSpace(request.Service))
         {
-            return (null, "", "", Refuse(400, "Name the layer: its service, its folder if it has one, and its layer index."));
+            (points, string layer, IResult? refused) = await LocatorSourceOfAsync(
+                context, request.Folder, request.Service, request.Layer, request.Fields, lines: false, catalog, contexts, cancellation).ConfigureAwait(false);
+
+            if (points is null)
+            {
+                return (null, "", "", refused);
+            }
+
+            (layers, services) = ([layer], [points.QualifiedName]);
+        }
+
+        if (request.Streets is { } sent)
+        {
+            (streets, string layer, IResult? refused) = await LocatorSourceOfAsync(
+                context, sent.Folder, sent.Service, sent.Layer, sent.Fields, lines: true, catalog, contexts, cancellation).ConfigureAwait(false);
+
+            if (streets is null)
+            {
+                return (null, "", "", refused);
+            }
+
+            layers.Add(layer);
+            services.Add(streets.QualifiedName);
+        }
+
+        return (new LocatorDefinition(points, streets), layers[0], string.Join(", ", services.Distinct(StringComparer.OrdinalIgnoreCase)), null);
+    }
+
+    private static async Task<(LocatorSource? Source, string LayerName, IResult? Refused)> LocatorSourceOfAsync(
+        HttpContext context, string? inFolder, string? named, int? index, Dictionary<string, string>? mapped, bool lines, CatalogFallback catalog, ServiceContexts contexts,
+        CancellationToken cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(named) || index is null)
+        {
+            return (null, "", Refuse(400, lines
+                ? "Name the layer of the street lines: its service, its folder if it has one, and its layer index."
+                : "Name the layer: its service, its folder if it has one, and its layer index."));
         }
 
         Dictionary<string, string> fields = new(StringComparer.Ordinal);
 
-        foreach ((string role, string field) in request.Fields ?? [])
+        foreach ((string role, string field) in mapped ?? [])
         {
             if (!string.IsNullOrWhiteSpace(field))
             {
@@ -198,28 +248,28 @@ internal static partial class AdminEndpoints
             }
         }
 
-        if (LocatorDefinition.Refusal(fields) is { } wrong)
+        if ((lines ? LocatorDefinition.RefusalOfStreets(fields) : LocatorDefinition.RefusalOfPoints(fields)) is { } wrong)
         {
-            return (null, "", "", Refuse(400, wrong));
+            return (null, "", Refuse(400, wrong));
         }
 
         // The caller must be able to read the layer: ServiceLookup answers as the layer's own door would.
-        string? folder = string.IsNullOrWhiteSpace(request.Folder) ? null : request.Folder.Trim();
+        string? folder = string.IsNullOrWhiteSpace(inFolder) ? null : inFolder.Trim();
 
-        if (await ServiceLookup.ServiceAsync(context, catalog, request.Service.Trim(), cancellation, folder ?? string.Empty).ConfigureAwait(false)
+        if (await ServiceLookup.ServiceAsync(context, catalog, named.Trim(), cancellation, folder ?? string.Empty).ConfigureAwait(false)
             is not { } service)
         {
-            return (null, "", "", Results.Empty);
+            return (null, "", Results.Empty);
         }
 
-        if (service.LayerOrTable(request.Layer.Value) is not { } layer)
+        if (service.LayerOrTable(index.Value) is not { } layer)
         {
-            return (null, "", "", Refuse(404, $"'{service.QualifiedName}' has no layer {request.Layer.Value}."));
+            return (null, "", Refuse(404, $"'{service.QualifiedName}' has no layer {index.Value}."));
         }
 
-        if (layer.GeometryType is not (GeometryKind.Point or GeometryKind.MultiPoint))
+        if (LocatorIndexes.NotOfItsKind(layer, lines) is { } other)
         {
-            return (null, "", "", Refuse(400, $"'{layer.Definition.Name}' is not a point layer. A point-address locator is built from one point per address."));
+            return (null, "", Refuse(400, other));
         }
 
         (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
@@ -229,14 +279,14 @@ internal static partial class AdminEndpoints
         {
             if (described.Fields.FirstOrDefault(f => f.Name.Equals(field, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name })
             {
-                return (null, "", "", Refuse(400, $"'{field}', mapped to {role}, is not a field of '{layer.Definition.Name}'. Its fields are "
+                return (null, "", Refuse(400, $"'{field}', mapped to {role}, is not a field of '{layer.Definition.Name}'. Its fields are "
                     + string.Join(", ", described.Fields.Select(f => f.Name)) + "."));
             }
 
             actual[role] = name;
         }
 
-        return (new LocatorDefinition(service.Folder, service.Name, request.Layer.Value, actual), layer.Definition.Name, service.QualifiedName, null);
+        return (new LocatorSource(service.Folder, service.Name, index.Value, actual), layer.Definition.Name, null);
     }
 
     /// <summary>
@@ -265,7 +315,7 @@ internal static partial class AdminEndpoints
             return Refuse(403, $"Only the locator's owner, {document.OwnerName}, or an administrator can change '{document.Title}'.");
         }
 
-        (LocatorDefinition? definition, _, string serviceName, IResult? refused) =
+        (LocatorDefinition? definition, _, _, IResult? refused) =
             await LocatorDefinitionOfAsync(context, request, catalog, contexts, cancellation).ConfigureAwait(false);
 
         if (refused is not null || definition is null)
@@ -296,9 +346,10 @@ internal static partial class AdminEndpoints
             Detail(new
             {
                 kind = "locator",
-                from = new { service = $"{before.Folder}/{before.Service}".TrimStart('/'), layer = before.Layer, fields = before.Fields },
-                to = new { service = serviceName, layer = definition.Layer, fields = definition.Fields },
+                from = before.Sources.Select(b => new { service = b.QualifiedName, layer = b.Layer, fields = b.Fields }),
+                to = definition.Sources.Select(d => new { service = d.QualifiedName, layer = d.Layer, fields = d.Fields }),
                 points = index?.Index.Count,
+                streets = index?.Index.SegmentCount,
             }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
@@ -338,36 +389,46 @@ internal static partial class AdminEndpoints
 
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
-        // D-529: to whoever manages the locator, who its source layer is shared with, so Studio can say who the locator
-        // answers that the layer does not. ADR-326 §3: a locator answers from its own index, so a reader of the locator
+        // D-529: to whoever manages the locator, who its source layers are shared with, so Studio can say who the locator
+        // answers that a layer does not. ADR-326 §3: a locator answers from its own index, so a reader of the locator
         // who cannot open the layer still finds its addresses one at a time — the owner's choice, said where it is made.
-        if (!LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization)
-            || await indexes.LayerAsync(definition!, cancellation).ConfigureAwait(false) is not { Layer: { } layer })
+        if (!LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization))
         {
             return Results.Json(LocatorSummary(context, document, definition, indexes.StateOf(document.Id)));
         }
 
-        // The groups by name, as the share dialog names the locator's — only to a reader who may manage the layer too;
-        // to anyone else the layer's groups are counted, not named.
-        bool managesLayer = LayerAccess.MayManage(layer.Owner, current.Principal, current.Authorization);
-        List<string> names = [];
+        return Results.Json(LocatorSummary(context, document, definition, indexes.StateOf(document.Id),
+            await SharingOfAsync(definition.Points).ConfigureAwait(false), await SharingOfAsync(definition.Streets).ConfigureAwait(false)));
 
-        if (managesLayer && layer.SharedWith.Length > 0)
+        async Task<object?> SharingOfAsync(LocatorSource? source)
         {
-            HashSet<Guid> wanted = [.. layer.SharedWith];
-            names = [.. (await groups.ListAsync(current.Principal.Id, all: true, cancellation).ConfigureAwait(false))
-                .Where(g => wanted.Contains(g.Id)).Select(g => g.Name)];
+            if (source is null || await indexes.LayerAsync(source, cancellation).ConfigureAwait(false) is not { Layer: { } layer })
+            {
+                return null;
+            }
+
+            // The groups by name, as the share dialog names the locator's — only to a reader who may manage the layer too;
+            // to anyone else the layer's groups are counted, not named.
+            bool managesLayer = LayerAccess.MayManage(layer.Owner, current.Principal, current.Authorization);
+            List<string> names = [];
+
+            if (managesLayer && layer.SharedWith.Length > 0)
+            {
+                HashSet<Guid> wanted = [.. layer.SharedWith];
+                names = [.. (await groups.ListAsync(current.Principal.Id, all: true, cancellation).ConfigureAwait(false))
+                    .Where(g => wanted.Contains(g.Id)).Select(g => g.Name)];
+            }
+
+            return new
+            {
+                sharing = ScopeWord(layer.Sharing),
+                groups = names,
+                groupsUnnamed = managesLayer ? 0 : layer.SharedWith.Length,
+
+                // Whether this reader may change the layer's sharing, so Studio offers "Share the layer…" only to them.
+                mayManage = managesLayer,
+            };
         }
-
-        return Results.Json(LocatorSummary(context, document, definition, indexes.StateOf(document.Id), new
-        {
-            sharing = ScopeWord(layer.Sharing),
-            groups = names,
-            groupsUnnamed = managesLayer ? 0 : layer.SharedWith.Length,
-
-            // Whether this reader may change the layer's sharing, so Studio offers "Share the layer…" only to them.
-            mayManage = managesLayer,
-        }));
     }
 
     /// <summary>A scope in the words a document's sharing is written in (Studio's <c>MAP_SCOPES</c>).</summary>

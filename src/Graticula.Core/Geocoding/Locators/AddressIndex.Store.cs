@@ -22,7 +22,7 @@ public sealed partial class AddressIndex
     private const string Magic = "GRATICULA-ADDRESS-INDEX";
 
     /// <summary>Bumped whenever what is written changes; an older file is then built again rather than misread.</summary>
-    private const int Format = 1;
+    private const int Format = 2;
 
     /// <summary>Writes the index (D-525).</summary>
     /// <param name="stream">Where to.</param>
@@ -93,6 +93,29 @@ public sealed partial class AddressIndex
         Put(w, _cellKeys);
         Put(w, _cellStart);
         Put(w, _cellPoints);
+
+        Put(w, _segmentIds);
+        Put(w, _segmentStart);
+        Put(w, _lineX);
+        Put(w, _lineY);
+        Put(w, _sideSegment);
+        Put(w, _sideWhich);
+        Put(w, _sideFrom);
+        Put(w, _sideTo);
+        Put(w, _sideParity);
+        Put(w, _sidePostal);
+        Put(w, _sideGroup);
+        Put(w, _groupSideStart);
+        Put(w, _groupSideCount);
+        Put(w, _groupX);
+        Put(w, _groupY);
+        Put(w, _groupBox);
+        Put(w, _nodeX);
+        Put(w, _nodeY);
+        PutLists(w, _nodeGroups);
+        Put(w, _segmentCellKeys);
+        Put(w, _segmentCellStart);
+        Put(w, _segmentCells);
         w.Write(Magic);
     }
 
@@ -200,6 +223,32 @@ public sealed partial class AddressIndex
         _cellStart = Take<int>(r);
         _cellPoints = Take<int>(r);
 
+        _segmentIds = Take<long>(r);
+        _segmentStart = Take<int>(r);
+        _lineX = Take<double>(r);
+        _lineY = Take<double>(r);
+        _sideSegment = Take<int>(r);
+        _sideWhich = Take<byte>(r);
+        _sideFrom = Take<int>(r);
+        _sideTo = Take<int>(r);
+        _sideParity = Take<AddressParity>(r);
+        _sidePostal = Take<int>(r);
+        _sideGroup = Take<int>(r);
+        _groupSideStart = Take<int>(r);
+        _groupSideCount = Take<int>(r);
+        _groupX = Take<double>(r);
+        _groupY = Take<double>(r);
+        _groupBox = Take<GeocodeBox>(r);
+        _nodeX = Take<double>(r);
+        _nodeY = Take<double>(r);
+        _nodeGroups = TakeLists(r);
+        _segmentCellKeys = Take<long>(r);
+        _segmentCellStart = Take<int>(r);
+        _segmentCells = Take<int>(r);
+        (_segmentSideStart, _segmentSides) = SidesOfSegments(_sideSegment, _segmentIds.Length);
+        _groupNodes = Turned(_nodeGroups, _groupName.Length);
+        (_nodeCellKeys, _nodeCellStart, _nodeCells) = Grid(Enumerable.Range(0, _nodeX.Length).Select(i => (CellKey(_nodeX[i], _nodeY[i]), i)));
+
         int n2 = _pointIds.Length;
 
         // What a truncated or mismatched file would leave inconsistent: refused rather than answered from.
@@ -207,6 +256,9 @@ public sealed partial class AddressIndex
             || _x.Length != n2 || _y.Length != n2 || _house.Length != n2 || _street.Length != n2 || _full.Length != n2
             || _cellPoints.Length != n2 || _fullStart.Length == 0 || _fullPointStart.Length != _fullStart.Length
             || _streetNamesOfWord.Length != _vocabulary.Length || _fullNamesOfWord.Length != _vocabulary.Length
+            || _segmentStart.Length != _segmentIds.Length + 1 || _lineX.Length != _segmentStart[^1] || _lineY.Length != _lineX.Length
+            || _sideFrom.Length != _sideSegment.Length || _sideTo.Length != _sideSegment.Length || _sideWhich.Length != _sideSegment.Length
+            || _groupSideStart.Length != _groupName.Length || _groupX.Length != _groupName.Length || _nodeGroups.Length != _nodeX.Length
             || _groupsOfName.Length != names || _localitiesOfName.Length != names)
         {
             throw new InvalidDataException("The address index file is not whole.");

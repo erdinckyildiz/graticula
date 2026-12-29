@@ -105,15 +105,28 @@ internal static partial class GeocodeServerEndpoints
             index,
             document.Title,
             document.Title,
-            $"Finds addresses in '{document.Title}': {index.Index.Count} address points of this organization's own layer, "
-            + "matched by a point-address locator this server builds (ADR-326). Turkish and English addresses, misspellings "
-            + "and abbreviations are matched; house numbers are found where the layer has them, never interpolated.",
+            Described(document.Title, index.Index),
             string.Empty,
             indexes.Settings.MaxBatchSize,
             indexes.Settings.SuggestedBatchSize,
-            Strict: true);
+            Strict: true,
+            Streets: index.Index.SegmentCount > 0);
 
         return await next(invocation).ConfigureAwait(false);
+    }
+
+    /// <summary>What the service says of itself: what it holds, and how a number is found in it.</summary>
+    private static string Described(string title, AddressIndex index)
+    {
+        string holds = string.Join(" and ", new[]
+        {
+            index.Count > 0 || index.SegmentCount == 0 ? $"{index.Count} address points" : null,
+            index.SegmentCount > 0 ? $"{index.SegmentCount} street lines" : null,
+        }.OfType<string>());
+        return $"Finds addresses in '{title}': {holds} of this organization's own layers, matched by a locator this server builds (ADR-326, ADR-380). "
+            + "Turkish and English addresses, misspellings and abbreviations are matched. "
+            + (index.SegmentCount == 0 ? "House numbers are found where the layer has them."
+                : "A house number without a point of its own is put along its street, between the ends of the street's address range, and two street names find where they meet.");
     }
 
     private static IResult Failure(int status, string message) =>
@@ -124,7 +137,6 @@ internal static partial class GeocodeServerEndpoints
     /// <summary>A parameter this engine does not implement, and the value it accepts as meaning nothing, if any.</summary>
     private readonly record struct NotServed(string Name, string? Harmless, string Why);
 
-    private const string NoRanges = "this locator holds address points and no street ranges — interpolation was not chosen (ADR-326 §5.8)";
     private const string OneCountry = "this locator's addresses are one organization's own and carry no country to filter by";
     private const string OneLocation = "each address here has one point, so there is no street-side location to choose";
     private const string OneLabel = "this locator writes one label for each address";
@@ -137,10 +149,8 @@ internal static partial class GeocodeServerEndpoints
         new("postalExt", null, "this locator matches postal codes whole"),
         // matchOutOfRange and locationType are not here, and no list below has them. locationType chooses between an
         // address's rooftop and street-side points, and each address here has one point, answered for either value.
-        // matchOutOfRange says what to do with a number outside a street range, and a locator with no
-        // ranges does the same with either value. The ArcGIS API for Python sends it on every geocode (observed
-        // 2026-12-08), as it sends locationType=street, so refusing either refused that client outright.
-        new("interpolatePointAddress", null, NoRanges),
+        // The ArcGIS API for Python sends both locationType=street and matchOutOfRange on every geocode (observed
+        // 2026-12-08), so refusing either refused that client outright. matchOutOfRange is read since ADR-380.
         new("preferredLabelValues", null, OneLabel),
         new("searchWithin", null, NotBuilt),
         new("start", null, NotBuilt),
@@ -150,7 +160,8 @@ internal static partial class GeocodeServerEndpoints
         new("returnMatchNarrative", "false", NotBuilt),
         new("comprehensiveZoneMatch", "false", NotBuilt),
         new("returnPrimaryMatchID", "false", NotBuilt),
-        new("excludeIntersectionType", null, "this locator has no intersections"),
+        // The one type there is to leave out is `virtual`, streets that nearly meet, and an intersection here is where lines do meet.
+        new("excludeIntersectionType", "virtual", "the only type of intersection that can be left out is 'virtual'"),
     ];
 
     private static readonly NotServed[] SuggestUnimplemented =

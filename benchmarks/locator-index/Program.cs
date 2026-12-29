@@ -13,6 +13,12 @@ using System.Globalization;
 using Graticula.Geocoding;
 using Graticula.Geocoding.Locators;
 
+if (args.Contains("--streets"))
+{
+    Streets.Run(args.FirstOrDefault(a => int.TryParse(a, out _)) is { } wanted ? int.Parse(wanted, CultureInfo.InvariantCulture) : 500_000);
+    return;
+}
+
 int target = args.FirstOrDefault(a => int.TryParse(a, out _)) is { } n ? int.Parse(n, CultureInfo.InvariantCulture) : 1_000_000;
 bool full = args.Contains("--full") || args.Contains("--full-only");
 bool fullOnly = args.Contains("--full-only");

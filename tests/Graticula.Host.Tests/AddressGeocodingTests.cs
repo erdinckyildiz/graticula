@@ -35,7 +35,7 @@ public sealed class AddressGeocodingTests
         }
 
         public Task<GeocodePlace?> ReverseAsync(
-            double longitude, double latitude, double? radiusMeters, string? language, CancellationToken cancellationToken) =>
+            double longitude, double latitude, double? radiusMeters, string? language, IReadOnlySet<GeocodePlaceKind>? kinds, CancellationToken cancellationToken) =>
             Task.FromResult<GeocodePlace?>(null);
     }
 

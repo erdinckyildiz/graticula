@@ -35,7 +35,26 @@ public sealed partial class AddressIndex
     private const int MaximumPrefix = 200;
 
     /// <summary>One candidate before it is written as a place.</summary>
-    private readonly record struct Candidate(double Score, GeocodePlaceKind Kind, int Point, int Group, int Locality);
+    private readonly record struct Candidate(double Score, GeocodePlaceKind Kind, int Point, int Group, int Locality)
+    {
+        /// <summary>The side a number was put on; for one between two points, the lower neighbour's number.</summary>
+        public int Side { get; init; } = -1;
+
+        /// <summary>Where two streets meet.</summary>
+        public int Node { get; init; } = -1;
+
+        /// <summary>The street that crosses it; for a number between two points, the higher neighbour's number.</summary>
+        public int Other { get; init; } = -1;
+
+        /// <summary>Where a number was put.</summary>
+        public double X { get; init; }
+
+        /// <summary>Where a number was put.</summary>
+        public double Y { get; init; }
+
+        /// <summary>The number that was put there.</summary>
+        public string? Number { get; init; }
+    }
 
     /// <summary>Finds the places a request names, best first — ADR-326 §5.5.</summary>
     /// <param name="search">The request.</param>
@@ -60,7 +79,7 @@ public sealed partial class AddressIndex
         double askedWeight = asked.Words.Sum(w => Weight(w.Kind)) + (asked.HouseNumber is null ? 0 : HouseWeight)
             + (asked.Unit is null ? 0 : UnitWeight);
 
-        Dictionary<(int Point, int Group, int Locality), Candidate> best = [];
+        Dictionary<(int Point, int Group, int Locality, int Where), Candidate> best = [];
 
         void Keep(Candidate c)
         {
@@ -69,7 +88,9 @@ public sealed partial class AddressIndex
                 return;
             }
 
-            (int, int, int) key = c.Point >= 0 ? (c.Point, -1, -1) : (-1, c.Group, c.Locality);
+            (int, int, int, int) key = c.Point >= 0 ? (c.Point, -1, -1, 0)
+                : c.Node >= 0 ? (-1, Math.Min(_groupName[c.Group], _groupName[c.Other]), Math.Max(_groupName[c.Group], _groupName[c.Other]), 1 + c.Node)
+                : c.Number is not null ? (-1, c.Group, -2 - (int)c.Kind, c.Side) : (-1, c.Group, c.Locality, -1);
 
             if (!best.TryGetValue(key, out Candidate had) || had.Score < c.Score)
             {
@@ -77,7 +98,7 @@ public sealed partial class AddressIndex
             }
         }
 
-        foreach (Candidate c in Streets(asked, matches, askedWeight))
+        foreach (Candidate c in Streets(asked, matches, askedWeight, search))
         {
             Keep(c);
         }
@@ -90,6 +111,16 @@ public sealed partial class AddressIndex
         foreach (Candidate c in Localities(asked, matches, askedWeight))
         {
             Keep(c);
+        }
+
+        foreach (Candidate c in Intersections(search.Text))
+        {
+            Keep(c);
+        }
+
+        if (_sideSegment.Length > 0)
+        {
+            OnlyOnce(best);
         }
 
         IEnumerable<Candidate> all = best.Values;
@@ -137,9 +168,13 @@ public sealed partial class AddressIndex
     {
         GeocodePlaceKind.Subaddress => 0,
         GeocodePlaceKind.House => 1,
-        GeocodePlaceKind.Street => 2,
-        GeocodePlaceKind.Postcode => 3,
-        _ => 4,
+        GeocodePlaceKind.StreetInt => 2,
+        GeocodePlaceKind.PointAddressInt => 3,
+        GeocodePlaceKind.StreetAddress => 4,
+        GeocodePlaceKind.StreetAddressExt => 5,
+        GeocodePlaceKind.Street => 6,
+        GeocodePlaceKind.Postcode => 7,
+        _ => 8,
     };
 
     /// <summary>The index's words a request word matches, each with how well: exactly, as a prefix, or fuzzily.</summary>
@@ -212,7 +247,7 @@ public sealed partial class AddressIndex
 
     // ------------------------------------------------------------------------------------------------- streets
 
-    private IEnumerable<Candidate> Streets(ParsedAddress asked, Dictionary<int, double>[] matches, double askedWeight)
+    private IEnumerable<Candidate> Streets(ParsedAddress asked, Dictionary<int, double>[] matches, double askedWeight, GeocodeSearch search)
     {
         // How many of the request's words each street carries — in its name or its localities — so that when a common
         // word names thousands of streets, the ones the rest of the request agrees with are the ones scored.
@@ -275,7 +310,7 @@ public sealed partial class AddressIndex
 
         foreach (int g in chosen)
         {
-            foreach (Candidate c in ScoreStreet(g, asked, matches, askedWeight))
+            foreach (Candidate c in ScoreStreet(g, asked, matches, askedWeight, search))
             {
                 yield return c;
             }
@@ -289,7 +324,7 @@ public sealed partial class AddressIndex
     /// A street's candidates: the street itself (<c>StreetName</c>), and the address point the request's house number
     /// names on it when there is one — both, so a filter for either finds it (ADR-326 §5.5).
     /// </summary>
-    private List<Candidate> ScoreStreet(int g, ParsedAddress asked, Dictionary<int, double>[] matches, double askedWeight)
+    private List<Candidate> ScoreStreet(int g, ParsedAddress asked, Dictionary<int, double>[] matches, double askedWeight, GeocodeSearch search)
     {
         List<Target> targets = [];
         AddressWord[] streetWords = _nameWords[_groupName[g]];
@@ -357,7 +392,7 @@ public sealed partial class AddressIndex
 
             string number = asked.Words[i].Text;
 
-            if (_postalCodes.Contains(number) && HasPostal(start, count, number))
+            if (_postalCodes.Contains(number) && (HasPostal(start, count, number) || SideHasPostal(g, number)))
             {
                 used[i] = true;
                 matched += WordWeight;
@@ -374,7 +409,7 @@ public sealed partial class AddressIndex
             }
         }
 
-        int point = _groupMiddle[g];
+        int point = -1;
         GeocodePlaceKind kind = GeocodePlaceKind.Street;
         double streetMatched = matched;
 
@@ -439,7 +474,49 @@ public sealed partial class AddressIndex
             found.Add(new Candidate(Score(matched, of), kind, point, g, -1));
         }
 
+        // A number that has a point of its own is there, and nowhere else on its street (ADR-380 §5.4).
+        if (house is null || (point >= 0 && S(_house[point]) == house)
+            || !int.TryParse(AddressText.BaseNumber(house), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int asNumber))
+        {
+            return found;
+        }
+
+        // Letters after the number (12a) are not in a range: the number is found, the letter is not.
+        double whole = AddressText.BaseNumber(house) == house ? 1.0 : 0.8;
+
+        // Between two numbered points comes before along the street's range, and one answer is enough (ADR-380 §5.4).
+        bool put = false;
+
+        if (search.BetweenPoints && point < 0 && (search.Kinds is not { Count: > 0 } wanted || wanted.Contains(GeocodePlaceKind.PointAddressInt))
+            && BetweenPoints(g, asNumber) is { } between)
+        {
+            put = true;
+            found.Add(new Candidate(Score(streetMatched + (whole * HouseWeight), of), GeocodePlaceKind.PointAddressInt, -1, g, -1)
+            {
+                X = between.X, Y = between.Y, Side = between.Low, Other = between.High, Number = house,
+            });
+        }
+
+        foreach ((int side, double part, GeocodePlaceKind how, double weight) in put ? [] : OnSides(g, asNumber, search.OutOfRange))
+        {
+            (double x, double y) = Along(_sideSegment[side], part, _sideWhich[side]);
+            found.Add(new Candidate(Score(streetMatched + (weight * whole * HouseWeight), of), how, -1, g, -1) { X = x, Y = y, Side = side, Number = house });
+        }
+
         return found;
+    }
+
+    private bool SideHasPostal(int g, string folded)
+    {
+        for (int i = _groupSideStart[g]; i < _groupSideStart[g] + _groupSideCount[g]; i++)
+        {
+            if (S(_sidePostal[i]) is { } p && AddressText.Fold(p).Replace(" ", string.Empty, StringComparison.Ordinal) == folded)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool HasPostal(int start, int count, string folded)
@@ -738,7 +815,9 @@ public sealed partial class AddressIndex
 
     private (double X, double Y) PositionOf(Candidate c) =>
         c.Point >= 0 ? (_x[c.Point], _y[c.Point])
-        : c.Group >= 0 ? (_x[_groupMiddle[c.Group]], _y[_groupMiddle[c.Group]])
+        : c.Node >= 0 ? (_nodeX[c.Node], _nodeY[c.Node])
+        : c.Number is not null ? (c.X, c.Y)
+        : c.Group >= 0 ? (_groupX[c.Group], _groupY[c.Group])
         : (_localityX[c.Locality], _localityY[c.Locality]);
 
     /// <summary>The display names of a street's or a point's mahalle, ilçe and il.</summary>
@@ -774,14 +853,18 @@ public sealed partial class AddressIndex
             };
         }
 
+        if (c.Node >= 0 || c.Number is not null)
+        {
+            return StreetPlace(c, status);
+        }
+
         if (c.Group >= 0)
         {
             int g = c.Group;
             (string? neighborhood, string? district, string? city) = LocalitiesOf(g);
-            GeocodeBox box = BoxOf(_groupStart[g], _groupCount[g], 0.0005);
+            GeocodeBox box = Pad(_groupBox[g], 0.0005);
 
-            return new GeocodePlace(x, y, GeocodePlaceKind.Street, "S" + AddressText.StableHash(
-                string.Join('|', NameText(_groupName[g]), Key(_groupNeighborhood[g]), Key(_groupDistrict[g]), Key(_groupCity[g]))))
+            return new GeocodePlace(x, y, GeocodePlaceKind.Street, "S" + AddressText.StableHash(GroupKey(g)))
             {
                 Street = S(_groupDisplay[g]),
                 Neighborhood = neighborhood,
@@ -863,34 +946,49 @@ public sealed partial class AddressIndex
         return string.Join(' ', words);
     }
 
-    private GeocodeBox BoxOf(int start, int count, double pad)
-    {
-        double w = double.MaxValue, s = double.MaxValue, e = double.MinValue, n = double.MinValue;
-
-        for (int i = start; i < start + count; i++)
-        {
-            w = Math.Min(w, _x[i]);
-            s = Math.Min(s, _y[i]);
-            e = Math.Max(e, _x[i]);
-            n = Math.Max(n, _y[i]);
-        }
-
-        return Pad(new GeocodeBox(w, s, e, n), pad);
-    }
-
     private static GeocodeBox Pad(GeocodeBox box, double pad) =>
         new(box.West - pad, box.South - pad, box.East + pad, box.North + pad);
 
     // ------------------------------------------------------------------------------------------------- reverse
 
-    /// <summary>The address point nearest a position, within a distance — ADR-326 §5.6.</summary>
+    /// <summary>
+    /// The address of a position, within a distance — ADR-326 §5.6, ADR-380 §5.6: a point that is near, else the number on the nearest
+    /// street, else a point that is farther. An intersection only where one is asked for.
+    /// </summary>
     /// <param name="longitude">Longitude, WGS 84.</param>
     /// <param name="latitude">Latitude, WGS 84.</param>
     /// <param name="radiusMeters">How far to look.</param>
-    /// <returns>The point as a place, or null when none is that near.</returns>
-    public GeocodePlace? Reverse(double longitude, double latitude, double radiusMeters)
+    /// <param name="kinds">The kinds wanted, or null for an address of either sort.</param>
+    /// <returns>The place, or null when there is none that near.</returns>
+    public GeocodePlace? Reverse(double longitude, double latitude, double radiusMeters, IReadOnlySet<GeocodePlaceKind>? kinds = null)
     {
-        if (_pointIds.Length == 0 || !(radiusMeters > 0))
+        if (!(radiusMeters > 0))
+        {
+            return null;
+        }
+
+        bool any = kinds is not { Count: > 0 };
+        (GeocodePlace Place, double Metres)? point = any || kinds!.Contains(GeocodePlaceKind.House) || kinds.Contains(GeocodePlaceKind.Subaddress)
+            ? NearestPoint(longitude, latitude, radiusMeters) : null;
+
+        if (point is { } near && near.Metres <= PointBeforeStreetMetres)
+        {
+            return near.Place;
+        }
+
+        if (!any && kinds!.Contains(GeocodePlaceKind.StreetInt) && NearestIntersection(longitude, latitude, radiusMeters) is { } meeting)
+        {
+            return meeting;
+        }
+
+        return (_segmentIds.Length > 0 && (any || kinds!.Contains(GeocodePlaceKind.StreetAddress) || kinds.Contains(GeocodePlaceKind.Street))
+            ? NearestStreet(longitude, latitude, radiusMeters, any || kinds!.Contains(GeocodePlaceKind.StreetAddress), any || kinds!.Contains(GeocodePlaceKind.Street)) : null)
+            is { } street && (point is null || street.Metres < point.Value.Metres) ? street.Place : point?.Place;
+    }
+
+    private (GeocodePlace Place, double Metres)? NearestPoint(double longitude, double latitude, double radiusMeters)
+    {
+        if (_pointIds.Length == 0)
         {
             return null;
         }
@@ -936,7 +1034,7 @@ public sealed partial class AddressIndex
         }
 
         GeocodePlaceKind kind = _house[bestPoint] >= 0 ? GeocodePlaceKind.House : GeocodePlaceKind.Street;
-        return Place(new Candidate(100, kind, bestPoint, -1, -1), "M") with { Kind = kind, Score = null, Status = null };
+        return (Place(new Candidate(100, kind, bestPoint, -1, -1), "M") with { Kind = kind, Score = null, Status = null }, bestMetres);
     }
 
     /// <summary>The great-circle distance between two positions, in metres.</summary>

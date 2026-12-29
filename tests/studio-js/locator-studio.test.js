@@ -167,3 +167,51 @@ test("L6: each role's hint is an example value, not a field name", () => {
   assert.equal(hints.district, "Çankaya");
   assert.equal(hints.city, "Ankara");
 });
+
+// ADR-380: a locator of street lines with house-number ranges.
+const numbers = name => ({ name, type: "esriFieldTypeInteger" });
+
+test("street line fields are guessed to their roles, whoever named them", () => {
+  const roles = names => L.lcGuessRoles(names.map(numbers), true);
+  assert.deepEqual(roles(["yol_adi", "sol_bas", "sol_son", "sag_bas", "sag_son", "mahalle", "ilce", "il"]), {
+    street: "yol_adi", fromLeft: "sol_bas", toLeft: "sol_son", fromRight: "sag_bas", toRight: "sag_son", neighborhood: "mahalle", district: "ilce", city: "il",
+  });
+  const ends = { fromLeft: 1, toLeft: 2, fromRight: 3, toRight: 4 };
+  for (const names of [["L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD"], ["LFROMADD", "LTOADD", "RFROMADD", "RTOADD"], ["LFROMHN", "LTOHN", "RFROMHN", "RTOHN"],
+    ["FromAddr_L", "ToAddr_L", "FromAddr_R", "ToAddr_R"], ["FRADDL", "TOADDL", "FRADDR", "TOADDR"], ["L_REFADDR", "L_NREFADDR", "R_REFADDR", "R_NREFADDR"],
+    ["FROMLEFT", "TOLEFT", "FROMRIGHT", "TORIGHT"], ["left_from", "left_to", "right_from", "right_to"]]) {
+    assert.deepEqual(roles(["FULLNAME", ...names]), { street: "FULLNAME", ...Object.fromEntries(Object.entries(ends).map(([role, at]) => [role, names[at - 1]])) }, names[0]);
+  }
+  assert.deepEqual(roles(["ST_NAME", "FromAddr_L", "ToAddr_L", "FromAddr_R", "ToAddr_R", "Parity_L", "Parity_R", "ZIP_L", "ZIP_R", "City_L", "City_R"]), {
+    street: "ST_NAME", fromLeft: "FromAddr_L", toLeft: "ToAddr_L", fromRight: "FromAddr_R", toRight: "ToAddr_R",
+    parityLeft: "Parity_L", parityRight: "Parity_R", postal: "ZIP_L", postalRight: "ZIP_R", city: "City_L", cityRight: "City_R",
+  });
+});
+
+test("half a range, or a right side with no numbers of its own, is not guessed", () => {
+  assert.deepEqual(L.lcGuessRoles(["name", "sol_bas", "zip_r"].map(text), true), { street: "name" });
+});
+
+test("a street mapping needs a name, whole ranges, and the right side's numbers before its places", () => {
+  assert.equal(L.lcStreetProblem({}).role, "street");
+  assert.equal(L.lcStreetProblem({ street: "s" }), null);
+  assert.equal(L.lcStreetProblem({ street: "s", fromLeft: "a" }).role, "toLeft");
+  assert.equal(L.lcStreetProblem({ street: "s", toRight: "a" }).role, "fromRight");
+  assert.equal(L.lcStreetProblem({ street: "s", fromLeft: "a", toLeft: "b" }), null);
+  assert.equal(L.lcStreetProblem({ street: "s", fromLeft: "a", toLeft: "b", cityRight: "c" }).role, "cityRight");
+  assert.match(L.lcStreetProblem({ street: "s", fromLeft: "a", toLeft: "a" }).text, /two roles/);
+});
+
+test("the index line counts street lines and intersections only where there are some", () => {
+  const at = { state: "ready", builtAt: "2026-12-29T10:00:00Z", buildMilliseconds: 5 };
+  assert.match(L.lcIndexLine({ ...at, points: 1200, streets: 3 }), /^1,200 address points, 3 streets; built /);
+  assert.match(L.lcIndexLine({ ...at, points: 0, streets: 3, segments: 5, intersections: 2 }), /^3 streets, 5 street lines, 2 intersections; built /);
+  assert.match(L.lcIndexLine({ ...at, points: 2, streets: 3, segments: 5, intersections: 2 }), /^2 address points, 3 streets, 5 street lines, 2 intersections; built /);
+});
+
+test("of two source layers the notice is about the one fewer people can open", () => {
+  const layers = [{ layer: "a", sharing: { sharing: "organization" } }, { layer: "b", sharing: { sharing: "private" } }];
+  assert.equal(L.lcWorst({ sharing: "org", groups: [] }, layers).layer, "b");
+  assert.equal(L.lcWorst({ sharing: "public", groups: [] }, layers).layer, "b");
+  assert.equal(L.lcWorst({ sharing: "private", groups: [] }, layers), null);
+});

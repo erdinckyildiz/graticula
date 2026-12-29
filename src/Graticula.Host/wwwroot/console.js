@@ -29442,7 +29442,7 @@ function drawItemKinds() {
       <button type="button" class="newtile" id="kindLocator">
         <span class="glyph">${icon("locator")}</span>
         <span><b>Locator</b>
-          <span>Find addresses in a point layer of your own — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
+          <span>Find addresses in your own layers of address points or street lines — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
       </button>
       <button type="button" class="newtile" id="kindStream">
         <span class="glyph">${icon("featurelayer")}</span>

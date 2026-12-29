@@ -69,6 +69,12 @@ public static class GeocodeServerWriter
         ("PlaceName", "esriFieldTypeString", "PlaceName"),
         ("AddNum", "esriFieldTypeString", "AddNum"),
         ("StName", "esriFieldTypeString", "StName"),
+        ("AddNumFrom", "esriFieldTypeString", "AddNumFrom"),
+        ("AddNumTo", "esriFieldTypeString", "AddNumTo"),
+        ("AddRange", "esriFieldTypeString", "AddRange"),
+        ("Side", "esriFieldTypeString", "Side"),
+        ("StName1", "esriFieldTypeString", "StName1"),
+        ("StName2", "esriFieldTypeString", "StName2"),
         ("Nbrhd", "esriFieldTypeString", "Nbrhd"),
         ("District", "esriFieldTypeString", "District"),
         ("City", "esriFieldTypeString", "City"),
@@ -107,13 +113,14 @@ public static class GeocodeServerWriter
     /// </remarks>
     /// <param name="description">The <c>serviceDescription</c>, or null for the Photon sentence (ADR-326 §5.2).</param>
     /// <param name="copyright">The <c>copyrightText</c>; OpenStreetMap's attribution unless another is given.</param>
+    /// <param name="connectors">The words between two streets by which this engine knows an intersection, or null where it has none (ADR-380).</param>
     public static Dictionary<string, object?> ServiceDocument(
         double currentVersion, string engine, int maxBatchSize = 0, int suggestedBatchSize = 0,
-        string? description = null, string copyright = Attribution)
+        string? description = null, string copyright = Attribution, string? connectors = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(engine);
-
-        return new Dictionary<string, object?>(StringComparer.Ordinal)
+        object[] candidates = [.. CandidateFields.Select(f => Field(f.Name, f.Type, f.Alias, f.Type == "esriFieldTypeString" ? 200 : null))];
+        Dictionary<string, object?> document = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["currentVersion"] = currentVersion,
             ["serviceDescription"] = description ??
@@ -122,8 +129,8 @@ public static class GeocodeServerWriter
                 + "well; house numbers only where OpenStreetMap has them.",
             ["addressFields"] = AddressFields.Select(name => Field(name, "esriFieldTypeString", name, 100)).ToArray(),
             ["singleLineAddressField"] = Field(SingleLineField, "esriFieldTypeString", "Single Line Input", 200),
-            ["candidateFields"] = CandidateFields.Select(f => Field(f.Name, f.Type, f.Alias, f.Type == "esriFieldTypeString" ? 200 : null)).ToArray(),
-            ["intersectionCandidateFields"] = Array.Empty<object>(),
+            ["candidateFields"] = candidates,
+            ["intersectionCandidateFields"] = connectors is null ? [] : candidates,
             ["spatialReference"] = SpatialReference(4326),
             ["locatorProperties"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
@@ -138,9 +145,16 @@ public static class GeocodeServerWriter
                 ["WritePercentAlongField"] = "FALSE",
             },
             ["capabilities"] = "Geocode,ReverseGeocode,Suggest",
-            ["categories"] = CategoryTree(),
+            ["categories"] = CategoryTree(connectors is not null),
             ["copyrightText"] = copyright,
         };
+
+        if (connectors is not null)
+        {
+            ((Dictionary<string, object?>)document["locatorProperties"]!)["IntersectionConnectors"] = connectors;
+        }
+
+        return document;
     }
 
     /// <summary>A field description, as the service resource lists them.</summary>
@@ -182,6 +196,10 @@ public static class GeocodeServerWriter
         GeocodePlaceKind.Street => "StreetName",
         GeocodePlaceKind.Postcode => "Postal",
         GeocodePlaceKind.Subaddress => "Subaddress",
+        GeocodePlaceKind.StreetAddress => "StreetAddress",
+        GeocodePlaceKind.StreetAddressExt => "StreetAddressExt",
+        GeocodePlaceKind.StreetInt => "StreetInt",
+        GeocodePlaceKind.PointAddressInt => "PointAddressInt",
         _ => "Locality",
     };
 
@@ -190,6 +208,7 @@ public static class GeocodeServerWriter
     {
         string? line = (place.Street, place.HouseNumber) switch
         {
+            ({ Length: > 0 } street, _) when place.CrossStreet is { Length: > 0 } cross => $"{street} & {cross}",
             ({ Length: > 0 } street, { Length: > 0 } number) when NumberFirst(street) => $"{number} {street}",
             ({ Length: > 0 } street, { Length: > 0 } number) => $"{street} {number}",
             ({ Length: > 0 } street, _) => street,
@@ -430,7 +449,14 @@ public static class GeocodeServerWriter
                 ? place.Name ?? string.Empty
                 : string.Empty,
             ["AddNum"] = place.HouseNumber ?? string.Empty,
-            ["StName"] = place.Street ?? string.Empty,
+            // The reference: an intersection's streets are StName1 and StName2, and its StName is empty.
+            ["StName"] = place.CrossStreet is null ? place.Street ?? string.Empty : string.Empty,
+            ["AddNumFrom"] = place.AddNumFrom ?? string.Empty,
+            ["AddNumTo"] = place.AddNumTo ?? string.Empty,
+            ["AddRange"] = place is { AddNumFrom: { } from, AddNumTo: { } to } ? $"{from}-{to}" : string.Empty,
+            ["Side"] = place.Side ?? string.Empty,
+            ["StName1"] = place.CrossStreet is null ? string.Empty : place.Street ?? string.Empty,
+            ["StName2"] = place.CrossStreet ?? string.Empty,
             ["Nbrhd"] = place.Neighborhood ?? string.Empty,
             ["District"] = place.District ?? string.Empty,
             ["City"] = place.City ?? string.Empty,
@@ -622,8 +648,22 @@ public static class GeocodeServerWriter
             ["POI"] = new HashSet<GeocodePlaceKind> { GeocodePlaceKind.PointOfInterest },
         };
 
+    /// <summary>What a locator with streets of its own means by the same categories, and <i>Intersection</i>, which only it has (ADR-380 §5.5).</summary>
+    public static IReadOnlyDictionary<string, IReadOnlySet<GeocodePlaceKind>> StreetCategories { get; } =
+        new Dictionary<string, IReadOnlySet<GeocodePlaceKind>>(Categories, StringComparer.OrdinalIgnoreCase)
+        {
+            ["Address"] = new HashSet<GeocodePlaceKind>
+            {
+                GeocodePlaceKind.House, GeocodePlaceKind.Subaddress, GeocodePlaceKind.PointAddressInt, GeocodePlaceKind.StreetAddress,
+                GeocodePlaceKind.StreetAddressExt, GeocodePlaceKind.StreetInt, GeocodePlaceKind.Street,
+            },
+            ["Point Address"] = new HashSet<GeocodePlaceKind> { GeocodePlaceKind.House, GeocodePlaceKind.PointAddressInt },
+            ["Street Address"] = new HashSet<GeocodePlaceKind> { GeocodePlaceKind.StreetAddress, GeocodePlaceKind.StreetAddressExt },
+            ["Intersection"] = new HashSet<GeocodePlaceKind> { GeocodePlaceKind.StreetInt },
+        };
+
     /// <summary>The service resource's <c>categories</c>: the mapped ones, nested as the reference nests them.</summary>
-    private static object[] CategoryTree()
+    private static object[] CategoryTree(bool streets)
     {
         static object Leaf(string name) => new Dictionary<string, object?>(StringComparer.Ordinal) { ["name"] = name };
 
@@ -635,7 +675,8 @@ public static class GeocodeServerWriter
 
         return
         [
-            Node("Address", "Subaddress", "Point Address", "Street Address", "Street Name"),
+            streets ? Node("Address", "Subaddress", "Point Address", "Street Address", "Intersection", "Street Name")
+                : Node("Address", "Subaddress", "Point Address", "Street Address", "Street Name"),
             Node("Postal", "Primary Postal"),
             Leaf("Populated Place"),
             Leaf("POI"),
@@ -646,9 +687,11 @@ public static class GeocodeServerWriter
     /// <param name="raw">The parameter as sent — one name or several separated by commas.</param>
     /// <param name="kinds">The kinds, or null when no category was sent.</param>
     /// <param name="refusal">Why it was refused, or null.</param>
+    /// <param name="streets">Whether the engine has streets with numbers (ADR-380).</param>
     /// <returns>Whether every name was one this service can apply.</returns>
-    public static bool TryCategories(string? raw, out IReadOnlySet<GeocodePlaceKind>? kinds, out string? refusal)
+    public static bool TryCategories(string? raw, out IReadOnlySet<GeocodePlaceKind>? kinds, out string? refusal, bool streets = false)
     {
+        IReadOnlyDictionary<string, IReadOnlySet<GeocodePlaceKind>> known = streets ? StreetCategories : Categories;
         kinds = null;
         refusal = null;
 
@@ -662,7 +705,7 @@ public static class GeocodeServerWriter
 
         foreach (string name in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (Categories.TryGetValue(name, out IReadOnlySet<GeocodePlaceKind>? these))
+            if (known.TryGetValue(name, out IReadOnlySet<GeocodePlaceKind>? these))
             {
                 union.UnionWith(these);
             }
@@ -676,7 +719,7 @@ public static class GeocodeServerWriter
         {
             refusal = $"This service cannot filter by the categor{(unknown.Count == 1 ? "y" : "ies")} "
                 + $"{string.Join(", ", unknown.Select(u => $"'{u}'"))}. It filters by "
-                + $"{string.Join(", ", Categories.Keys)} — the ones an OpenStreetMap place can honestly be sorted into.";
+                + $"{string.Join(", ", known.Keys)}.";
             return false;
         }
 
@@ -745,7 +788,8 @@ public static class GeocodeServerWriter
 
         double half = place.Kind switch
         {
-            GeocodePlaceKind.House or GeocodePlaceKind.PointOfInterest => 0.001,
+            GeocodePlaceKind.House or GeocodePlaceKind.PointOfInterest or GeocodePlaceKind.StreetAddress or GeocodePlaceKind.StreetAddressExt
+                or GeocodePlaceKind.StreetInt or GeocodePlaceKind.PointAddressInt => 0.001,
             GeocodePlaceKind.Street => 0.005,
             _ => 0.02,
         };

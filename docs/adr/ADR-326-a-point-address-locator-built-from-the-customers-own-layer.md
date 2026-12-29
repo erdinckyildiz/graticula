@@ -6,7 +6,7 @@
 | **Confidence** | `MEDIUM` — the wire format is ADR-258's, already read by the Maps SDK and the ArcGIS API for Python; the engine behind it is new, and its numbers are in §4 only once condition 1 has run |
 | **Decided** | 2026-12-08, by owner decision. Asked how band 2's own locator should be built, the owner answered *"Nokta adres bulucu, kendi katmanından"* — a point-address locator, from one's own layer: a `GeocodeServer` built from a hosted or registered layer of address points by mapping its fields. **That it is a point-address locator over the customer's layer, served beside Photon and not replacing it, and that street-range interpolation is not built, is the owner's.** The store, the index, the normalisation, the score and every point marked INFERRED (§5.9) are this ADR's. |
 | **Supersedes** | — (**reopens [Q-84](../open-questions.md)** and amends [v1-scope](../v1-scope.md) §3d, §5.8 below; the registers are amended by the lead, not here) |
-| **Superseded by** | — |
+| **Superseded by** | [ADR-380](ADR-380-a-locator-finds-numbers-along-streets.md), for §5.8's street ranges and intersections |
 
 ---
 
@@ -301,8 +301,8 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 
 ### 5.8 What is out, and v1-scope
 
-- **Out: street-range interpolation** (`StreetAddress`; the owner did not choose it), **intersections**, a street
-  centreline locator, POIs, a multi-role or composite locator, and a country beyond the layer's own data.
+- **Out: ~~street-range interpolation~~** (`StreetAddress`; the owner did not choose it), ~~**intersections**, a street
+  centreline locator~~ *(in since 2026-12-29 by [ADR-380](ADR-380-a-locator-finds-numbers-along-streets.md))*, POIs, a multi-role or composite locator, and a country beyond the layer's own data.
 - [v1-scope](../v1-scope.md) §3d's *geocoding* stays on its list as an engine for anything beyond this; **a point-address
   locator over a layer of this server is in**, by owner decision 2026-12-08. Q-84's recommendation — *the first: build the
   engine and require the customer to bring their own reference data* — is what this builds. The registers are the
