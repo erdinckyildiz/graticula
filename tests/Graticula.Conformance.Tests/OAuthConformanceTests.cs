@@ -398,14 +398,16 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
         Assert.Equal(499, challenged.GetProperty("error").GetProperty("code").GetInt32());
     }
 
-    /// <summary>The RustGIS extension ships registered, at any port of 127.0.0.1 and nowhere else — ADR-391.</summary>
+    /// <summary>The RustGIS extension and the QGIS plugin ship registered, at any port of 127.0.0.1 and nowhere else — ADR-391, ADR-393.</summary>
     [Theory]
-    [InlineData("http://127.0.0.1:54321/", true)]
-    [InlineData("http://localhost:54321/", false)]
-    [InlineData("http://127.0.0.1:54321/elsewhere", false)]
-    [InlineData("https://127.0.0.1:54321/", false)]
-    [InlineData("http://192.0.2.1/", false)]
-    public async Task The_RustGIS_extension_is_answered_at_this_machine_only(string redirect, bool admitted)
+    [InlineData("graticula-rustgis", "http://127.0.0.1:54321/", true)]
+    [InlineData("graticula-rustgis", "http://localhost:54321/", false)]
+    [InlineData("graticula-rustgis", "http://127.0.0.1:54321/elsewhere", false)]
+    [InlineData("graticula-rustgis", "https://127.0.0.1:54321/", false)]
+    [InlineData("graticula-rustgis", "http://192.0.2.1/", false)]
+    [InlineData("graticula-qgis", "http://127.0.0.1:7071/", true)]
+    [InlineData("graticula-qgis", "http://localhost:7071/", false)]
+    public async Task A_desktop_extension_is_answered_at_this_machine_only(string app, string redirect, bool admitted)
     {
         string root = await RequireServerAsync();
         using HttpClient browser = new(new HttpClientHandler
@@ -415,7 +417,7 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
         });
 
         using HttpResponseMessage page = await browser.GetAsync(
-            $"{root}/sharing/rest/oauth2/authorize?client_id=graticula-rustgis&response_type=code"
+            $"{root}/sharing/rest/oauth2/authorize?client_id={app}&response_type=code"
             + $"&redirect_uri={Uri.EscapeDataString(redirect)}&code_challenge={new string('x', 43)}&code_challenge_method=S256");
 
         Assert.Equal(admitted ? HttpStatusCode.OK : HttpStatusCode.BadRequest, page.StatusCode);

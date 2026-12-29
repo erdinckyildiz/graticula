@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(169);
+    public static SchemaVersion ComponentSchemaVersion => new(170);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -197,7 +197,20 @@ public static class PlatformMigrations
         AStreamProcessesWhatItReceivesV167,
         AnAnnouncementMayBeDismissedV168,
         AGroupMayBeCarriedV169,
+        TheQgisPluginSignsInV170,
     ]);
+
+    /// <summary>The QGIS plugin is an app that people sign in to with their browser — ADR-393.</summary>
+    /// <remarks><b>Expand</b>, and migration 166's row for another client: an administrator's own row under this id stays.</remarks>
+    private static Migration TheQgisPluginSignsInV170 => Migration.Expand(
+        new SchemaVersion(170),
+        "The QGIS plugin is registered to sign people in with their browser (ADR-393).",
+
+        """
+        insert into oauth_app (client_id, title, redirect_uris, builtin)
+        values ('graticula-qgis', 'Graticula for QGIS', array['http://127.0.0.1/'], true)
+        on conflict do nothing
+        """);
 
     /// <summary>
     /// A layer of camera points may hold oriented imagery — ADR-374: what its images are, and the registered data store they
