@@ -48,6 +48,10 @@ public sealed class NotAFileIsNotPostGisTests
         // store's file refusal, Oracle's store chosen below it (ADR-207). (The tile branch went with ADR-206.)
         ["src/Graticula.Host/LayerConnections.cs"] = 3,
 
+        // ADR-394: a database is read as PostgreSQL's only after the SQL locators, Oracle's among them; and a path is
+        // compared with a file location's own.
+        ["src/Graticula.Host/ServiceSources.cs"] = 2,
+
         // The relationship refusal, which names Oracle beside it.
         ["src/Graticula.Host/RelationshipEndpoints.cs"] = 3,
 

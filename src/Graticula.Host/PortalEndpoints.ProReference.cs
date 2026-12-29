@@ -119,6 +119,50 @@ internal static partial class PortalEndpoints
                         : [],
                 });
 
+            // ADR-394: which registered source a described connection is.
+            case "data/find":
+            {
+                if (!context.Features.Get<RequestPrincipal>()!.Authorization.Allows(Graticula.Platform.Identity.Privilege.ContentRegisterDataStore))
+                {
+                    return AdminError(403, "Looking for a data store takes the privilege that registers one (content:registerDataStore).");
+                }
+
+                Func<string, string?> asked = await AnalysisEndpoints.ParametersOfAsync(context, cancellation).ConfigureAwait(false);
+                (IReadOnlyList<(Guid, bool)>? matches, string? why) = await ServiceSources
+                    .FindAsync(context.RequestServices.GetRequiredService<IAdminCatalog>(), asked("inputDatastore"), cancellation).ConfigureAwait(false);
+                return matches is null ? AdminError(400, why!) : Results.Ok(ServiceSources.Answer(matches));
+            }
+
+            // ADR-394: the file of every service's sources. It is written when it is downloaded, so `generate` has nothing to do.
+            case "services/serviceDatastoreRelationships" or "services/serviceDatastoreRelationships/generate"
+                or "services/serviceDatastoreRelationships/download":
+            {
+                if (!context.Features.Get<RequestPrincipal>()!.Authorization.Allows(Graticula.Platform.Identity.Privilege.AdminManageServer))
+                {
+                    return AdminError(403, "Every service's data stores are said to the server administrator (admin:manageServer).");
+                }
+
+                if (trimmed.EndsWith("/download", StringComparison.Ordinal))
+                {
+                    return Results.File(System.Text.Encoding.UTF8.GetBytes(await ServiceSources.FileAsync(context, cancellation).ConfigureAwait(false)),
+                        "text/csv; charset=utf-8", "serviceDatastoreRelationships.csv");
+                }
+
+                if (trimmed.EndsWith("/generate", StringComparison.Ordinal))
+                {
+                    return HttpMethods.IsPost(context.Request.Method)
+                        ? Results.Ok(new { status = "success" })
+                        : AdminError(405, "'generate' is a POST.");
+                }
+
+                return Results.Ok(new
+                {
+                    fileName = "serviceDatastoreRelationships.csv",
+                    format = "CSV",
+                    generatedOn = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                });
+            }
+
             case "data/validateDataItem":
                 return Results.Ok(new { status = "success" });
 

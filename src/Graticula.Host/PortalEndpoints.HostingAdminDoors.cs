@@ -88,6 +88,36 @@ internal static partial class PortalEndpoints
                 // Stopped is stopped at once here: every face answers 503 from the moment the status is written.
                 return Results.Ok(new { configuredState = state, realTimeState = state });
 
+            // ADR-394: what the service reads, worked out now — so there is nothing for `buildDatastoreRelationships` to build,
+            // and it says success because the relationships are as built as they can be.
+            case "datastores" or "buildDatastoreRelationships":
+            {
+                RequestPrincipal reader = context.Features.Get<RequestPrincipal>()!;
+
+                if (!LayerAccess.MayManage(target.Service?.Owner ?? target.Coverage?.Owner, reader.Principal, reader.Authorization))
+                {
+                    return AdminError(403, "What a service reads is said to its owner and to an administrator.");
+                }
+
+                if (operation != "datastores")
+                {
+                    return HttpMethods.IsPost(context.Request.Method)
+                        ? Results.Ok(new { status = "success" })
+                        : AdminError(405, "'buildDatastoreRelationships' is a POST.");
+                }
+
+                Guid? id = target.Service?.Id ?? target.Coverage?.ServiceId;
+                return id is { } one && await ServiceSourcesEndpoints.AnswerAsync(context, one, cancellation).ConfigureAwait(false) is { } answer
+                    && answer.Reading.Stores.Count > 0
+                    ? Results.Ok(new
+                    {
+                        datastores = ServiceSources.Stores(answer.Reading),
+                        datasets = ServiceSources.Datasets(answer.Reading),
+                        layers = ServiceSources.Layers(answer.Reading),
+                    })
+                    : Results.Ok(new { });
+            }
+
             case "start" or "stop":
                 return await AdminStartOrStopAsync(context, target, operation == "start", system, coverages, cancellation)
                     .ConfigureAwait(false);

@@ -9935,3 +9935,11 @@ html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
 .newkind input { margin-block-start: 3px; flex: none; }
 .newkind b, .newkind .hint { display: block; }
 .newkind .hint { margin: 0; }
+
+/* The services that read a data source (ADR-394). */
+.sourceuses { list-style: none; margin: 0; padding: 0; }
+.sourceuses li { padding-block: var(--gap-2); border-block-end: 1px solid var(--rule); }
+.sourceuses li:last-child { border-block-end: 0; }
+.sourceuses a { display: inline-block; min-block-size: 24px; }
+[data-source-uses] .cardonly { pointer-events: none; }
+.sourceuses a, .sourceuses .rowmeta { overflow-wrap: anywhere; }

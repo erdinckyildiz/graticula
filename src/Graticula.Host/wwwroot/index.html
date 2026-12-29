@@ -1003,6 +1003,7 @@
           </table>
         </div>
         <div id="sourcesPager"></div>
+        <p class="hint" id="sourcesFile" hidden><a href="/admin/datasources/relationships.csv" download>Services and the sources they read (CSV)</a></p>
         <div id="probe"></div>
       </div>
 
@@ -4312,6 +4313,15 @@
   and the row's `overflow: hidden` would clip it.
 -->
 <div id="pubmenu" role="menu" hidden></div>
+
+<!-- The services that read one data source — ADR-394, opened from its Layers count. -->
+<dialog id="sourceUses" aria-labelledby="sourceUsesTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="sourceUsesTitle" tabindex="-1">Services</h3>
+    <button class="tiny ghost" id="sourceUsesClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="sourceUsesBody" tabindex="0" role="region" aria-labelledby="sourceUsesTitle"></div>
+</dialog>
 
 <dialog id="pubsymbol" aria-labelledby="pubsymTitle">
   <header class="dialoghead" role="none">

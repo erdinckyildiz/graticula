@@ -392,6 +392,11 @@ const spaced = word => String(word)
 const nf = new Intl.NumberFormat();
 const num = value => nf.format(value ?? 0);
 
+/** A sentence with something put in it, in the reader's language: `sentence("{0} rows", n)`. Mark where it goes `translate="no"`. */
+const sentence = (key, ...values) => window.GraticulaI18n?.t
+  ? window.GraticulaI18n.t(key, ...values)
+  : key.replace(/\{(\d)\}/g, (_, i) => values[Number(i)]);
+
 function bytes(value) {
   if (!value) return "0<small>B</small>";
   const units = ["B", "KB", "MB", "GB"];
@@ -26168,6 +26173,8 @@ async function loadSources() {
   if ($("cSources")) $("cSources").textContent = dataSources.length;
 
   $("sourcesPager").innerHTML = pagerFor("sources", dataSources.length);
+  // The file names every service, so it is the server administrator's (ADR-394).
+  $("sourcesFile").hidden = !may("admin:manageServer") || dataSources.length === 0;
 
   $("sources").innerHTML = dataSources.length === 0
     ? `<tr><td colspan="4" class="empty">None registered.</td></tr>`
@@ -26182,7 +26189,11 @@ async function loadSources() {
         <td class="val">${d.sealedWithAnotherKey
           ? `<span class="bad-inline">sealed with a key this build does not hold</span>`
           : breakAtSeparators(d.summary || "—")}</td>
-        <td class="num">${num(d.layerCount)}<span class="cardonly"> layer${d.layerCount === 1 ? "" : "s"}</span></td>
+        <td class="num">${d.layerCount > 0
+          ? `<button type="button" class="tiny" data-source-uses="${h(d.id)}" data-source-name="${h(d.name)}"
+              title="The services that read this source"
+              aria-label="${h(sentence("{0} — the services that read {1}", num(d.layerCount), d.name))}">${num(d.layerCount)}<span class="cardonly"> layer${d.layerCount === 1 ? "" : "s"}</span></button>`
+          : `${num(d.layerCount)}<span class="cardonly"> layers</span>`}</td>
         <td class="acts"><button class="tiny" data-probe="${h(d.id)}"
             data-probe-name="${h(d.name)}">Test connection</button>
           ${d.name === "datastore" || !d.quiesced ? "" : ` <button class="tiny primary" data-source-resume="${h(d.id)}"
@@ -26307,6 +26318,41 @@ function sourceHeldSays(held, shares) {
  * @param {number} layers how many layers depend on it
  * @returns {Promise<void>} when it is held, or refused
  */
+/**
+ * The services that read a data source, by name with the tables each reads — ADR-394. A service somebody else owns is
+ * counted and not named, for a reader who registers sources and manages only their own services.
+ *
+ * @param {string} id the source
+ * @param {string} name its name, for the title
+ */
+async function showSourceUses(id, name) {
+  const dialog = $("sourceUses");
+  $("sourceUsesTitle").textContent = sentence("Services that read {0}", name);
+  $("sourceUsesTitle").translate = false;
+  $("sourceUsesBody").innerHTML = `<p class="hint" role="status">Loading…</p>`;
+  if (!dialog.open) dialog.showModal();
+  $("sourceUsesTitle").focus();
+
+  let answer;
+  try {
+    answer = await api(`/admin/datasources/${encodeURIComponent(id)}/services`);
+  } catch (e) {
+    $("sourceUsesBody").innerHTML = `<p class="bad-inline" role="alert">${h(e.message)}</p>`;
+    return;
+  }
+
+  const qualified = s => (s.folder ? `${s.folder}/${s.name}` : s.name);
+  const others = answer.others === 0 ? ""
+    : answer.services.length === 0
+      ? `<p class="hint" translate="no">${h(sentence("Services that others own and read it: {0}", num(answer.others)))}</p>`
+      : `<p class="hint" translate="no">${h(sentence("Others' services that read it as well: {0}", num(answer.others)))}</p>`;
+  $("sourceUsesBody").innerHTML = answer.services.length === 0 && answer.others === 0
+    ? `<p class="hint">No service reads it.</p>`
+    : `<ul class="plainlist sourceuses">${answer.services.map(s => `<li>
+        <a href="${h(surfaceHref("server", `service/${encodeURIComponent(qualified(s))}`))}" translate="no" dir="auto">${h(qualified(s))}</a>
+        <div class="rowmeta" translate="no">${s.tables.map(x => `<bdi>${h(x)}</bdi>`).join(" · ")}</div></li>`).join("")}</ul>${others}`;
+}
+
 /**
  * Server › Data sources › ⋯ › Publisher address — ADR-299 condition 4: the address ArcGIS Pro reaches this database at,
  * when it is not the one this server uses (a container name here, <code>localhost,55499</code> on a publisher's
@@ -34059,6 +34105,11 @@ async function handleClick(event) {
     return;
   }
 
+  if (d.sourceUses) {
+    await showSourceUses(d.sourceUses, d.sourceName);
+    return;
+  }
+
   if (d.sourcePublisher) {
     askPublisherAddress(d.sourcePublisher, d.sourceName, d.sourceSummary, d.sourceAddress);
     return;
@@ -34147,6 +34198,11 @@ async function handleClick(event) {
   // <b>Any other click closes it.</b> A menu that outlives the thing it was opened over is a
   // menu that acts on something else.
   if (!$("pubmenu")?.hidden) pubMenuShut();
+
+  if (t.id === "sourceUsesClose") {
+    $("sourceUses").close();
+    return;
+  }
 
   if (t.id === "pubsymClose" || t.id === "pubsymDone" || t.id === "pubsymReset") {
     const dialog = $("pubsymbol");

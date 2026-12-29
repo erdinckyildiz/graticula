@@ -3779,6 +3779,7 @@ public static class Program
         Graticula.Host.Network.NaServerEndpoints.Map(app);
         // ADR-325: the raster analysis service, where a portal's helperServices.rasterAnalytics says it is.
         RasterAnalysisEndpoints.Map(app);
+        ServiceSourcesEndpoints.Map(app);
 
         // ADR-265: the print service, where a portal's helperServices.printTask says it is.
         PrintEndpoints.Map(app);
