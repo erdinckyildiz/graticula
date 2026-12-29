@@ -215,7 +215,7 @@ public static class PlatformMigrations
 
     /// <summary>The RustGIS extension is an app that people sign in to with their browser — ADR-391.</summary>
     /// <remarks>
-    /// <b>One row, and not over an administrator's.</b> The address is this machine's, at whatever port the extension got.
+    /// <b>One row, and not over an administrator's.</b> The address is this machine's, at whatever port the extension got. The table's key is the organisation and the id, so the conflict names no column.
     /// </remarks>
     private static Migration TheRustGisExtensionSignsInV166 => Migration.Expand(
         new SchemaVersion(166),
@@ -224,7 +224,7 @@ public static class PlatformMigrations
         """
         insert into oauth_app (client_id, title, redirect_uris, builtin)
         values ('graticula-rustgis', 'Graticula for RustGIS', array['http://127.0.0.1/'], true)
-        on conflict (client_id) do nothing
+        on conflict do nothing
         """);
 
     /// <summary>
