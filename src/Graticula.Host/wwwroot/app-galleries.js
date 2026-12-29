@@ -107,6 +107,18 @@ const AG_APPS = {
     glyph: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>',
     page: "/studio/workflow.html", tile: "kindWorkflow", oneDoor: true,
   },
+  // ADR-388 §5.6: knowledge graphs, opened at their chart.
+  knowledge: {
+    kind: "knowledge", title: "Knowledge graphs", one: "knowledge graph", many: "knowledge graphs",
+    mine: "My knowledge graphs", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "People, things, places and papers, and what ties them to one another.",
+    make: "New knowledge graph",
+    none: "You have no knowledge graphs yet.", noneShared: "No knowledge graph is shared with you.",
+    noneOrganization: "Nobody else in the organization has a knowledge graph.",
+    noneFavorite: "No knowledge graph is among your favorites. Add one from a card's menu.",
+    glyph: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="8" r="3"/><circle cx="9" cy="18" r="3"/><path d="M8.9 6.5l6.2 1M7 8.8l1.3 6.3M15.9 10.2l-4.8 5.6"/>',
+    page: "/studio/knowledge.html", tile: "kindKnowledge", oneDoor: true,
+  },
 };
 
 /** Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js). */
@@ -127,6 +139,8 @@ const AG_SAYS = {
     none: "No notebook matches “{0}”.", one: "1 notebook", many: "{0} notebooks" },
   workflows: { search: "Search workflows", reading: "Reading your workflows…", failed: "Your workflows could not be read: {0}",
     none: "No workflow matches “{0}”.", one: "1 workflow", many: "{0} workflows" },
+  knowledge: { search: "Search knowledge graphs", reading: "Reading your knowledge graphs…", failed: "Your knowledge graphs could not be read: {0}",
+    none: "No knowledge graph matches “{0}”.", one: "1 knowledge graph", many: "{0} knowledge graphs" },
 };
 const agSay = (key, value = "") => String(AG_SAYS[agState.app][key]).replace("{0}", value);
 

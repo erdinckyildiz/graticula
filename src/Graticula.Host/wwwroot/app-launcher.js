@@ -44,6 +44,8 @@
       icon: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/>' },
     { key: "workflow", name: "Workflows", href: "/studio/workflows", says: "Your workflows, the jobs in them and a new one",
       icon: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>' },
+    { key: "knowledge", name: "Knowledge graphs", href: "/studio/knowledge", says: "Your knowledge graphs, and a new one",
+      icon: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="8" r="3"/><circle cx="9" cy="18" r="3"/><path d="M8.9 6.5l6.2 1M7 8.8l1.3 6.3M15.9 10.2l-4.8 5.6"/>' },
   ];
 
   const style = document.createElement("style");

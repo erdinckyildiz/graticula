@@ -1,0 +1,62 @@
+/*
+  Studio's knowledge graph page — ADR-388 §5.6. What it shares with the workflow page is in workflow.css, whose tokens these are.
+*/
+.knowledge #wfMain { max-width: none; }
+.knowledge #wfTabs { overflow-x: auto; max-width: 100%; }
+
+.kgExplore { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(280px, 360px); gap: 16px; align-items: start; min-width: 0; } .kgExplore > * { min-width: 0; }
+.kgFind h3, .kgOne h3, .kgOne h4 { margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
+.kgOne { padding: 14px 16px; border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface); } .kgOne h3 { font-size: 18px; margin-block: 6px 10px; } .kgOne h3:focus { outline: none; } .kgOne h4 { margin-block: 18px 6px; }
+@media (min-width: 1101px) and (min-height: 500px) { .kgOne, .kgFind { max-height: calc(100vh - 100px); overflow-y: auto; } .kgFind { padding: 3px; margin: -3px; } }
+.kgList { list-style: none; margin: 0 0 16px; padding: 0; } .kgList li { border-block-end: 1px solid var(--rule); }
+.kgList button { width: 100%; display: flex; gap: 8px; align-items: center; padding: 6px 6px; border: 0; border-inline-start: 4px solid transparent; border-radius: 0; background: none; text-align: start; } .kgList button:hover { background: var(--surface-2); color: inherit; border-color: transparent; } .kgList button[aria-current] { background: var(--accent-soft); border-inline-start-color: var(--accent); }
+.kgName { flex: 1; min-width: 0; overflow-wrap: anywhere; } .kgList .wfHint { font-size: 12px; }
+/* The dot of a type: its colour, and the first letter of its name, so that the colour alone does not say it. */
+.kgDot { flex: none; display: inline-flex; align-items: center; justify-content: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: var(--kg, var(--c8)); color: var(--surface); font-size: 12px; font-weight: 600; line-height: 1; }
+.kgKind { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.kgLegend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-block: 8px 0; } .kgLegend .kgKind { color: var(--ink); }
+
+.kgBox { position: relative; }
+.kgTools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-end: 8px; } .kgTools .kgZoom { min-width: 34px; padding: 0; font-size: 18px; line-height: 1; } .kgTools select { max-width: 220px; }
+#kgChart { block-size: calc(100vh - 230px); min-block-size: 380px; border: 1px solid var(--rule-strong); border-radius: var(--round); background: var(--surface); overflow: hidden; touch-action: none; }
+#kgChart svg { display: block; width: 100%; height: 100%; cursor: grab; font: 12px var(--sans); user-select: none; -webkit-user-select: none; } #kgChart svg.dragging { cursor: grabbing; }
+.kgBlank { position: absolute; inset-inline: 0; inset-block-start: 38%; text-align: center; color: var(--muted); padding: 0 24px; pointer-events: none; }
+.kgNode { cursor: pointer; } .kgNode circle { stroke: var(--surface); stroke-width: 2; } .kgNode .kgLetter { fill: var(--surface); font-weight: 600; font-size: 14px; text-anchor: middle; } .kgNode .kgCalled { fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.kgNode .kgRing { fill: none; stroke: none; } .kgNode:hover .kgRing { stroke: var(--control-edge); stroke-width: 2; } .kgNode[data-on] .kgRing { stroke: var(--accent); stroke-width: 3.5; } .kgNode[data-on] .kgCalled { font-weight: 600; }
+.kgLink { cursor: pointer; } .kgLink path { fill: none; stroke: var(--control-edge); stroke-width: 1.3; } .kgLink .kgHit { stroke: transparent; stroke-width: 14; } .kgLink:hover path:not(.kgHit) { stroke: var(--accent); } .kgLink[data-way] path:not(.kgHit) { stroke: var(--accent); stroke-width: 3; } .kgLink[data-on] path:not(.kgHit) { stroke: var(--accent); stroke-width: 3; }
+.kgLink text { fill: var(--muted); font-size: 11px; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; } .kgLink[data-on] text { fill: var(--ink); } .kgTip { fill: var(--control-edge); } .kgTip.near { fill: var(--accent); }
+
+.kgValues { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: 5px 14px; margin: 0; } .kgValues dt { color: var(--muted); max-width: 140px; overflow-wrap: anywhere; } .kgValues dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.kgActs { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 14px; }
+.kgTie { display: block; } .kgTie h5 { margin: 10px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+
+.kgRows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; } .kgBar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; } .kgBar .wfField { margin: 0; } .kgBar select { min-width: 160px; max-width: 280px; } .kgBar input { min-width: 180px; }
+.kgTable { overflow: auto; scroll-padding-block: 48px 12px; max-block-size: calc(100vh - 210px); min-block-size: 160px; border: 1px solid var(--rule); border-radius: var(--round); background: var(--surface); } .kgTable:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kgTable table { border-collapse: collapse; width: 100%; font-size: 13px; } .kgTable :is(th, td) { padding: 7px 12px; text-align: start; vertical-align: top; border-block-end: 1px solid var(--rule); max-width: 340px; overflow-wrap: break-word; } .kgTable td :is([dir=ltr], .kgWhen):not(a) { white-space: nowrap; } .kgTable thead th { position: sticky; inset-block-start: 0; background: var(--surface-2); white-space: nowrap; z-index: 1; font-weight: 600; vertical-align: middle; } .kgTable thead button { border: 0; background: none; padding: 0; min-height: 28px; font-weight: 600; } .kgTable tbody th { font-weight: 500; } .kgTable td.number { font-variant-numeric: tabular-nums; }
+.kgCut { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#kgPlaces { block-size: calc(100vh - 230px); min-block-size: 320px; }
+
+.kgAsk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; } .kgAsk > * { min-width: 0; } #kgText { width: 100%; min-block-size: 130px; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; }
+.kgHelp { font-size: 13px; } .kgHelp h3 { margin: 0 0 6px; font-size: 14px; } .kgHelp h3:not(:first-child) { margin-block-start: 18px; } .kgHelp ul { margin: 0; padding-inline-start: 18px; } .kgHelp li { margin-block-end: 4px; overflow-wrap: anywhere; } .kgHelp code { font-family: var(--mono); font-size: 12.5px; } .kgHelp .kgProps { color: var(--muted); }
+.kgNotes { margin: 8px 0 0; padding: 8px 12px; background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: var(--round); } .kgNotes p { margin: 0; }
+
+.kgTypes { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 760px); gap: 20px; align-items: start; } .kgTypes > * { min-width: 0; } .kgTypes .wfSteps { margin-block-end: 8px; } .kgTypes h3 { margin: 0 0 8px; font-size: 15px; } .kgTypes .wfSteps + p { margin-block: 0 20px; } .kgCount { margin-inline-start: auto; color: var(--muted); font-weight: 400; font-size: 13px; }
+.kgProperty { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(130px, 1fr) auto auto; gap: 6px 8px; align-items: center; padding-block: 8px; border-block-end: 1px solid var(--rule); } .kgProperty > * { min-width: 0; } .kgProperty .wfCheck { margin: 0; align-items: center; } .kgProperty .wfCheck input { margin: 0; } .kgProperty > textarea, .kgProperty > .wfHint { grid-column: 1 / -1; margin: 0; }
+.kgEnds { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 20px; } .kgEnds fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; } .kgEnds legend { padding: 0; margin-block-end: 4px; }
+.kgPicked { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--accent-line); border-radius: var(--round); background: var(--accent-soft); }
+.kgMap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; align-items: center; margin-block-end: 12px; } .kgMap > * { min-width: 0; } .kgMap select { width: 100%; } .kgMap label { overflow-wrap: anywhere; }
+progress { width: 100%; accent-color: var(--accent); }
+
+@media (max-width: 1100px) { .kgExplore { grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.4fr); } .kgBox { grid-column: 1 / -1; grid-row: 1; } #kgChart { block-size: 52vh; min-block-size: 300px; } }
+@media (max-width: 700px) { .kgExplore, .kgAsk, .kgTypes { grid-template-columns: minmax(0, 1fr); } .kgBox { grid-row: auto; } .kgFind { grid-row: 1; } .kgBox { grid-row: 2; } .kgProperty { grid-template-columns: minmax(0, 1fr) auto; } .kgBar > .wfField { flex: 1 1 100%; } .kgBar select { max-width: none; } }
+@media (max-height: 420px) { #kgChart, #kgPlaces { block-size: 220px; min-block-size: 200px; } .kgTable { max-block-size: 200px; } }
+@media (pointer: coarse) { .kgList button { min-height: 44px; } }
+@media (forced-colors: active) { .kgDot { background: Canvas; color: CanvasText; border: 1.5px solid CanvasText; } .kgNode circle:not(.kgRing) { fill: Canvas !important; stroke: CanvasText; } .kgNode text, .kgLink text { fill: CanvasText !important; stroke: none; } .kgLink path:not(.kgHit) { stroke: CanvasText; } .kgNode[data-on] .kgRing, .kgLink[data-on] path:not(.kgHit) { stroke: Highlight; } .kgTip { fill: CanvasText; } .kgList button[aria-current] { border-inline-start: 6px solid Highlight; } }
+#kgChart:focus { outline: none; }
+.kgNode .kgCalled { font-size: calc(12px * var(--larger, 1)); transform: translateY(calc((var(--larger, 1) - 1) * 10px)); }
+#kgWorld.far .kgLink:not([data-on], [data-way], :hover) text { display: none; }
+#kgLayers { max-block-size: 210px; overflow-y: auto; border: 1px solid var(--rule); border-radius: var(--round); } #kgLayers:empty { display: none; }
+.kgLink text { font-size: calc(9.5px * var(--larger, 1)); }
+.kgArrow { display: inline-block; } [dir=rtl] .kgArrow { transform: scaleX(-1); }
+@media (max-width: 700px) { #kgOn .kgList { max-block-size: 220px; overflow-y: auto; } }
+@media (max-width: 700px) and (max-height: 420px) { #kgOn .kgList { max-block-size: 120px; } }

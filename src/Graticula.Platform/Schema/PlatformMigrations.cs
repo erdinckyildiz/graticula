@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(172);
+    public static SchemaVersion ComponentSchemaVersion => new(173);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -200,7 +200,200 @@ public static class PlatformMigrations
         TheQgisPluginSignsInV170,
         ANotebookMayBeRunV171,
         AWorkflowHasJobsV172,
+        AGraphHasEntitiesV173,
     ]);
+
+    /// <summary>
+    /// A graph has entities and relationships — ADR-388: what a <c>Knowledge Graph</c> item's types describe, and the functions a
+    /// question's values are compared and reckoned with.
+    /// </summary>
+    /// <remarks>
+    /// <b>The functions read only what they are given</b>, so that they may stand in an index and in a parallel plan. <b>Expand</b>: a
+    /// node older than this has no door to these tables. The item's removal takes them with it, into the recycle bin and back.
+    /// </remarks>
+    private static Migration AGraphHasEntitiesV173 => Migration.Expand(
+        new SchemaVersion(173),
+        "A graph has entities and relationships, and questions are asked of them (ADR-388).",
+
+        """
+        create table if not exists knowledge_entity (
+            id             uuid        not null primary key,
+            tenant_id      uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id        uuid        not null references document (item_id) on delete cascade,
+            type           text        not null,
+            properties     jsonb       not null default '{}'::jsonb,
+            key_value      text,
+            words          tsvector    not null default ''::tsvector,
+            created_by     text        not null default '',
+            created_at     timestamptz not null default now(),
+            changed_by     text        not null default '',
+            changed_at     timestamptz not null default now(),
+            version        bigint      not null default 1
+        )
+        """,
+
+        "alter table knowledge_entity enable row level security",
+
+        "alter table knowledge_entity force row level security",
+
+        "drop policy if exists tenant_floor on knowledge_entity",
+
+        """
+        create policy tenant_floor on knowledge_entity
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists knowledge_entity_of_type on knowledge_entity (item_id, type, id)",
+
+        "create unique index if not exists knowledge_entity_key on knowledge_entity (item_id, type, key_value) where key_value is not null",
+
+        "create index if not exists knowledge_entity_properties on knowledge_entity using gin (properties jsonb_path_ops)",
+
+        "create index if not exists knowledge_entity_words on knowledge_entity using gin (words)",
+
+        """
+        create table if not exists knowledge_relation (
+            id             uuid        not null primary key,
+            tenant_id      uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id        uuid        not null references document (item_id) on delete cascade,
+            type           text        not null,
+            origin_id      uuid        not null references knowledge_entity (id) on delete cascade,
+            destination_id uuid        not null references knowledge_entity (id) on delete cascade,
+            properties     jsonb       not null default '{}'::jsonb,
+            created_by     text        not null default '',
+            created_at     timestamptz not null default now(),
+            changed_by     text        not null default '',
+            changed_at     timestamptz not null default now(),
+            version        bigint      not null default 1
+        )
+        """,
+
+        "alter table knowledge_relation enable row level security",
+
+        "alter table knowledge_relation force row level security",
+
+        "drop policy if exists tenant_floor on knowledge_relation",
+
+        """
+        create policy tenant_floor on knowledge_relation
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists knowledge_relation_of_type on knowledge_relation (item_id, type, id)",
+
+        "create index if not exists knowledge_relation_origin on knowledge_relation (origin_id, type)",
+
+        "create index if not exists knowledge_relation_destination on knowledge_relation (destination_id, type)",
+
+        """
+        create or replace function kg_number(j jsonb) returns numeric language sql immutable parallel safe as $$
+            select case jsonb_typeof(j) when 'number' then (j #>> '{}')::numeric end
+        $$
+        """,
+
+        """
+        create or replace function kg_tidy(n numeric) returns numeric language sql immutable parallel safe as $$
+            select case when n = trunc(n) and scale(n) > 0 then round(n, 1) else trim_scale(n) end
+        $$
+        """,
+
+        """
+        create or replace function kg_text(j jsonb) returns text language sql immutable parallel safe as $$
+            select case jsonb_typeof(j) when 'string' then j #>> '{}' end
+        $$
+        """,
+
+        """
+        create or replace function kg_properties(j jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'object' then case when j ? 'object' and j ? 'properties' then j -> 'properties' else j end end
+        $$
+        """,
+
+        """
+        create or replace function kg_property(j jsonb, k text) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'object' then nullif(case when j ? 'object' and j ? 'properties' then j -> 'properties' -> k else j -> k end, 'null'::jsonb) end
+        $$
+        """,
+
+        """
+        create or replace function kg_keys(j jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'object' then (select coalesce(jsonb_agg(k order by k), '[]'::jsonb) from jsonb_object_keys(j) k) end
+        $$
+        """,
+
+        """
+        create or replace function kg_size(j jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case jsonb_typeof(j) when 'array' then to_jsonb(jsonb_array_length(j)) when 'string' then to_jsonb(length(j #>> '{}')) when 'object' then case when j ->> 'object' = 'path' then to_jsonb(jsonb_array_length(j -> 'path') / 2) end end
+        $$
+        """,
+
+        """
+        create or replace function kg_at(j jsonb, n jsonb) returns jsonb language sql immutable parallel safe as $$
+            select nullif(case when jsonb_typeof(j) = 'array' and jsonb_typeof(n) = 'number' and abs((n #>> '{}')::numeric) < 1000000000 then j -> (n #>> '{}')::numeric::integer when jsonb_typeof(n) = 'string' then kg_property(j, n #>> '{}') end, 'null'::jsonb)
+        $$
+        """,
+
+        """
+        create or replace function kg_slice(j jsonb, a numeric, b numeric) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'array' then (
+                select coalesce(jsonb_agg(x order by i), '[]'::jsonb) from jsonb_array_elements(j) with ordinality e(x, i)
+                where i > case when coalesce(a, 0) < 0 then jsonb_array_length(j) + a else coalesce(a, 0) end
+                  and i <= case when b < 0 then jsonb_array_length(j) + b else coalesce(b, jsonb_array_length(j)) end) end
+        $$
+        """,
+
+        """
+        create or replace function kg_in(x jsonb, l jsonb) returns boolean language sql immutable parallel safe as $$
+            select case when l is null then null when jsonb_typeof(l) <> 'array' then x = l when jsonb_array_length(l) = 0 then false when x is null then null
+                when exists (select 1 from jsonb_array_elements(l) e(v) where v = x) then true
+                when exists (select 1 from jsonb_array_elements(l) e(v) where jsonb_typeof(v) = 'null') then null else false end
+        $$
+        """,
+
+        """
+        create or replace function kg_compare(a jsonb, b jsonb) returns integer language sql immutable parallel safe as $$
+            select case when jsonb_typeof(a) <> jsonb_typeof(b) then null
+                when jsonb_typeof(a) = 'number' then sign(kg_number(a) - kg_number(b))::integer
+                when jsonb_typeof(a) in ('string', 'boolean') then case when (a #>> '{}') collate "C" < (b #>> '{}') collate "C" then -1 when a = b then 0 else 1 end end
+        $$
+        """,
+
+        """
+        create or replace function kg_add(a jsonb, b jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case when a is null or b is null then null
+                when jsonb_typeof(a) = 'number' and jsonb_typeof(b) = 'number' then to_jsonb(kg_number(a) + kg_number(b))
+                when jsonb_typeof(a) = 'array' and jsonb_typeof(b) = 'array' then a || b
+                when jsonb_typeof(a) = 'array' then a || jsonb_build_array(b) when jsonb_typeof(b) = 'array' then jsonb_build_array(a) || b
+                when jsonb_typeof(a) = 'string' or jsonb_typeof(b) = 'string' then to_jsonb((a #>> '{}') || (b #>> '{}')) end
+        $$
+        """,
+
+        """
+        create or replace function kg_reckon(op text, a numeric, b numeric) returns jsonb language sql immutable parallel safe as $$
+            select to_jsonb(case op when '-' then a - b when '*' then a * b
+                when '/' then case when scale(a) = 0 and scale(b) = 0 then trunc(a / nullif(b, 0)) else kg_tidy(a / nullif(b, 0)) end
+                when '%' then a % nullif(b, 0)
+                when '^' then case when abs(b) <= 100 and abs(a) <= 1e15 and (a > 0 or b = trunc(b)) and (a <> 0 or b >= 0) then kg_tidy(power(a, b)) end end)
+        $$
+        """,
+
+        """
+        create or replace function kg_to_number(j jsonb, whole boolean) returns jsonb language sql immutable parallel safe as $$
+            select to_jsonb(case when whole then trunc(n) else n end) from (select case when jsonb_typeof(j) in ('number', 'string')
+                and (j #>> '{}') ~ '^\s*[+-]?(\d{1,60}(\.\d{0,60})?|\.\d{1,60})([eE][+-]?\d{1,2})?\s*$' then (j #>> '{}')::numeric end n) v
+        $$
+        """,
+
+        """
+        create or replace function kg_in_box(j jsonb, west numeric, south numeric, east numeric, north numeric) returns boolean language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j -> 'bbox') = 'array' then
+                (case when west <= east then kg_number(j #> '{bbox,0}') <= east and kg_number(j #> '{bbox,2}') >= west
+                      else kg_number(j #> '{bbox,0}') <= east or kg_number(j #> '{bbox,2}') >= west end)
+                and kg_number(j #> '{bbox,1}') <= north and kg_number(j #> '{bbox,3}') >= south end
+        $$
+        """);
 
     /// <summary>
     /// A workflow has jobs — ADR-387: the jobs made from its templates, what happened to each, the files added to them, and who

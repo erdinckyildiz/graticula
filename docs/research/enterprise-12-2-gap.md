@@ -109,7 +109,7 @@ Both are band 1.
 | Notebooks | ~~Missing~~ **2026-12-29:** a `Notebook` item runs on the server, cell by cell or whole, and on a schedule ([ADR-385](../adr/ADR-385-a-notebook-runs-on-the-server.md)); no packages installed from one, no containers | ADR-385 §5.9 |
 | Sites (Enterprise Sites, Hub) | ~~Missing~~ **2026-12-29:** sites and pages run and are made in Studio, with search, item pages, downloads and feeds ([ADR-386](../adr/ADR-386-studio-runs-and-builds-sites.md)); no events, followers, initiatives or host names of a site's own | ADR-386 §5.9 |
 | Workflow Manager | ~~Missing~~ **2026-12-29:** a `Workflow` item's jobs go through steps people and the server do ([ADR-387](../adr/ADR-387-a-workflow-moves-jobs-through-steps.md)); the item and the REST interface are ours, not Workflow Manager's; no mail, timers or reports | ADR-387 §5.8 |
-| Knowledge graph | Missing | No decision |
+| Knowledge graph | ~~Missing~~ **2026-12-30:** a `Knowledge Graph` item's entities and relationships are kept in the platform database and asked in a part of openCypher ([ADR-388](../adr/ADR-388-a-knowledge-graph-is-kept-in-postgresql.md)); the item and the REST interface are ours, not ArcGIS Knowledge's | ADR-388 §5.8 |
 | Offline sync | Built: on-demand and preplanned areas in Field Maps, Download Map and Sync in Pro | ADR-288 ~~`REQUIRES PROTOTYPE`~~ `ACCEPTED` 2026-11-22; D-401 repaid |
 | Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321); **2026-12-16:** Studio's own Experience Builder runtime and builder decided (ADR-361): the runtime draws an experience's pages and its first widget set; the builder places, moves, resizes and sets them on a fixed page, saves the draft and publishes. ~~StoryMaps and Instant Apps are still stored, not run~~ **2026-12-29:** stories, briefings, collections and Instant Apps are drawn and made in Studio (ADR-384) | ADR-264, ADR-320, ADR-321, ADR-361, ADR-384 |
 | Survey123 field app | Not measured (own XLSForm client, ADR-287) | ADR-287 |
@@ -191,7 +191,8 @@ reopens an ADR or a scope line gets its own ADR before any code is written.
 - ~~Notebooks~~ **2026-12-29:** ADR-385.
 - ~~Hub and Sites~~ **2026-12-29:** ADR-386.
 - ~~Workflow Manager~~ **2026-12-29:** ADR-387.
-- **Knowledge graph, ~~Workflow Manager~~, ~~Hub~~, ~~StoryMaps hosting~~ and ~~Notebooks~~ (XL each):** each is a product of its
+- ~~Knowledge graph~~ **2026-12-30:** ADR-388.
+- **~~Knowledge graph~~, ~~Workflow Manager~~, ~~Hub~~, ~~StoryMaps hosting~~ and ~~Notebooks~~ (XL each):** each is a product of its
   own.
 - **MCP (M):** v1-scope §3d keeps it out, although protocol-surface.md calls it cheap. That tension is recorded
   here rather than decided.

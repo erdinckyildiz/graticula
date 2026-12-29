@@ -641,6 +641,10 @@ public static class Program
                 services,
                 services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
 
+        // ADR-388: the entities and relationships of knowledge graphs.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.Knowledge.IKnowledgeStore>(services =>
+            new PostgresKnowledgeStore(services.GetRequiredService<NpgsqlDataSource>()));
+
         // ADR-387: the jobs of workflows, and what they ask of the server.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IWorkflowStore>(services =>
             new PostgresWorkflowStore(services.GetRequiredService<NpgsqlDataSource>()));
@@ -3735,6 +3739,7 @@ public static class Program
         Graticula.Host.Forms.FormEndpoints.Map(app);  // ADR-287: forms as items, published to hosted layers
         Notebooks.NotebookEndpoints.Map(app);  // ADR-385: notebooks run here
         Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
+        Knowledge.KnowledgeEndpoints.Map(app);  // ADR-388: what is in knowledge graphs
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(
             app, app.Services.GetService<Graticula.Host.Geocoding.GeocoderSettings>());  // ADR-258: absent unless configured

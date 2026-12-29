@@ -201,6 +201,17 @@ public static class Documents
     /// <returns>Whether it is.</returns>
     public static bool IsWorkflow(DocumentKind kind) => kind == Workflow;
 
+    // ADR-388: a graph, the types its entities and relationships are of. They themselves are in tables of their own.
+    private static readonly DocumentKind Knowledge = new("knowledge", "application/json", KnowledgeType, ".json");
+
+    /// <summary>The item type of a knowledge graph — ADR-388 §5.1.</summary>
+    public const string KnowledgeType = "Knowledge Graph";
+
+    /// <summary>Whether a document is a knowledge graph (ADR-388).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsKnowledge(DocumentKind kind) => kind == Knowledge;
+
     // ADR-344 §5.3: a set of MCP tools offered at an address of its own, /mcp/{id}. Its content is { "tools": [names] }.
     // Graticula's own type: ArcGIS 12.2's MCP catalogs are server items whose type its public documentation does not name.
     private static readonly DocumentKind McpCatalog = new("mcpcatalog", "application/json", McpCatalogType, ".json");
@@ -354,7 +365,7 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Apps { get; } =
         [Dashboard, WebExperience, WebMappingApplication, Form, StoryMap, WebScene, FeatureServiceLink, MapServiceLink,
-         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage, Workflow];
+         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage, Workflow, Knowledge];
 
     /// <summary>The app or link kind an ArcGIS item type names, or null for one that is not (ADR-264).</summary>
     /// <param name="arcGisType">The item type as a portal client sends it.</param>

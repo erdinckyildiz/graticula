@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>fed82202</code> · 2026-12-29 23:11</p>
+<p class="stamp">Generated from commit <code>2979917e</code> · 2026-12-29 23:26</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">363</div><div class="kpi-l">ADRs</div><div class="kpi-n">108 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">905/989</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">72 live · 12 deferred with their decision</div></div>
+<div class="kpi "><div class="kpi-v">364</div><div class="kpi-l">ADRs</div><div class="kpi-n">108 accepted outright</div></div>
+<div class="kpi good"><div class="kpi-v">906/991</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">73 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8866</div><div class="kpi-l">tests</div><div class="kpi-n">1021 source files, 458,922 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8867</div><div class="kpi-l">tests</div><div class="kpi-n">1021 source files, 459,113 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">114 items</span></div><p><b>72 ADR conditions</b> outstanding across 54 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">115 items</span></div><p><b>73 ADR conditions</b> outstanding across 55 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -185,6 +185,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-385 · A notebook runs on the server, as </div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-386 · Studio runs and builds sites</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-387 · A workflow moves jobs through step</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-388 · A knowledge graph is kept in Postg</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>Review gates (§66)</h2>
@@ -562,6 +563,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">385</td><td>A notebook runs on the server, as the member who runs it</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on running cells (measured on a local server) · MEDIUM on the ArcGIS side of it,…</td><td class="num">1/2</td></tr>
 <tr><td class="id">386</td><td>Studio runs and builds sites</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on reading the items (measured on public ones) · MEDIUM on what Studio writes, which…</td><td class="num">1/2</td></tr>
 <tr><td class="id">387</td><td>A workflow moves jobs through steps</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the engine and the rights it runs with (tested, and walked) · MEDIUM on whether…</td><td class="num">1/2</td></tr>
+<tr><td class="id">388</td><td>A knowledge graph is kept in PostgreSQL and asked in openCypher</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on where it is kept and who may read it (tested) · MEDIUM on which part of…</td><td class="num">1/2</td></tr>
 <tr><td class="id">390</td><td>A publish request declares its fields&#x27; types</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">391</td><td>The RustGIS extension signs in with the browser</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">392</td><td>A marker&#x27;s outline and a point&#x27;s or line&#x27;s name are drawn</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
@@ -739,7 +741,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.5%"></div></div><div class="bar-n">1341</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:31.3%"></div></div><div class="bar-n">1117</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:18.6%"></div></div><div class="bar-n">663</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:17.8%"></div></div><div class="bar-n">635</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:17.8%"></div></div><div class="bar-n">636</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:14.4%"></div></div><div class="bar-n">513</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:8.9%"></div></div><div class="bar-n">318</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:3.7%"></div></div><div class="bar-n">132</div></div>
@@ -798,6 +800,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>2979917e</code><time>2026-12-29</time><span>A job that waits for another says which, and a refused coordinate is not hidden (ADR-387 condition 1)</span></li>
 <li><code>fed82202</code><time>2026-12-29</time><span>A failed workflow step waits on somebody, and nothing is given to who cannot open it (ADR-387)</span></li>
 <li><code>bb8f4415</code><time>2026-12-29</time><span>A site&#x27;s page takes its new name when the site is published, in its item and in its draft (ADR-386 condition 1 discharged)</span></li>
 <li><code>fb6b16ef</code><time>2026-12-29</time><span>A workflow moves jobs through steps, some done by people and some by the server (ADR-387)</span></li>
@@ -811,7 +814,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>3bd0b026</code><time>2026-12-29</time><span>A group&#x27;s content goes in one file and comes out of it in another group (ADR-383), and the notices&#x27; review is closed (ADR-382)</span></li>
 <li><code>99e6a251</code><time>2026-12-29</time><span>An organization&#x27;s banner and access notices, and the project&#x27;s announcements (ADR-382)</span></li>
 <li><code>eb1725b8</code><time>2026-12-29</time><span>Stream processing: the interface review&#x27;s fifteen findings repaired (ADR-381 condition 3)</span></li>
-<li><code>a5148663</code><time>2026-12-29</time><span>A stream reads feeds and applies its owner&#x27;s rules: motion, places, computed fields, alerts and a history (ADR-381)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

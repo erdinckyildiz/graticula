@@ -124,7 +124,7 @@ internal static partial class PortalEndpoints
             return PortalError(400, $"A {kind.ArcGisType} item is added with its 'text', its 'url', or both.");
         }
 
-        if ((AppTextRefusal(text, limit) ?? NotebookRefusal(kind, text) ?? (text.Length == 0 ? null : Workflows.WorkflowDesk.Refusal(kind, text)) ?? (url is null ? null : AppUrlRefusal(url))) is { } why)
+        if ((AppTextRefusal(text, limit) ?? NotebookRefusal(kind, text) ?? (text.Length == 0 ? null : Workflows.WorkflowDesk.Refusal(kind, text) ?? Knowledge.KnowledgeEndpoints.Refusal(kind, text)) ?? (url is null ? null : AppUrlRefusal(url))) is { } why)
         {
             return PortalError(400, $"The {kind.ArcGisType} was not added: {why}");
         }

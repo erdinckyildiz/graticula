@@ -655,7 +655,8 @@ internal static partial class PortalEndpoints
 
         if (app && (await AppFileTextAsync(form, limit, cancellation).ConfigureAwait(false) ?? given("text")) is { } text)
         {
-            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text) ?? Workflows.WorkflowDesk.Refusal(document.Kind, text)) is { } notJson)
+            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text) ?? Workflows.WorkflowDesk.Refusal(document.Kind, text) ?? Knowledge.KnowledgeEndpoints.Refusal(document.Kind, text)
+                ?? await Knowledge.KnowledgeEndpoints.FitAsync(services, document, text, cancellation).ConfigureAwait(false)) is { } notJson)
             {
                 return PortalError(400, $"'{document.Title}' was not changed: {notJson}");
             }
