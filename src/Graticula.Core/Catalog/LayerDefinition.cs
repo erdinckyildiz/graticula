@@ -215,6 +215,23 @@ public sealed partial class LayerDefinition
     /// <summary>The quoted, schema-qualified table.</summary>
     public string QuotedTable => $"{Quote(SchemaName)}.{Quote(TableName)}";
 
+    /// <summary>
+    /// How this layer's table is read when it is a class of an enterprise geodatabase whose table read plainly would
+    /// answer wrongly, or null for a plain table — ADR-389. A layer with one is read only.
+    /// </summary>
+    public GeodatabaseReading? Geodatabase { get; init; }
+
+    /// <summary>The relation a layer's rows are read from: the table, or what <see cref="Geodatabase"/> makes of it.</summary>
+    /// <param name="openEnd">See <see cref="GeodatabaseReading.Relation"/>.</param>
+    /// <param name="shape">See <see cref="GeodatabaseReading.Relation"/>.</param>
+    /// <param name="also">See <see cref="GeodatabaseReading.Relation"/>.</param>
+    /// <returns>The relation, without an alias.</returns>
+    public string ReadFrom(string openEnd, Func<string, string>? shape = null, string? also = null) =>
+        Geodatabase?.Relation(this, openEnd, shape, also) ?? QuotedTable;
+
+    /// <summary>The column a shape is read from: the table's, or the one computed from an <c>ST_GEOMETRY</c> column.</summary>
+    public string? ShapeColumn => Geodatabase is { StGeometry: true } && !IsTable ? GeodatabaseReading.ComputedShape : GeometryColumn;
+
     private static string RequireIdentifier(string value, string parameter)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value, parameter);

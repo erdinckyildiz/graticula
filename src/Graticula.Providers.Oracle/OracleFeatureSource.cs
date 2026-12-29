@@ -96,7 +96,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
         }
 
         _connectionString = OracleConnections.For(locator, pooling: true);
-        _tableKey = OracleLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn;
+        _tableKey = OracleLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn + "." + layer.Geodatabase?.Rows;
         _layer = layer;
         _projector = projector;
         _timeout = statementTimeout ?? DefaultStatementTimeout;
@@ -113,7 +113,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
     public static void Forget(string locator, LayerDefinition layer)
     {
         ArgumentNullException.ThrowIfNull(layer);
-        Tables.TryRemove(OracleLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn, out _);
+        Tables.TryRemove(OracleLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn + "." + layer.Geodatabase?.Rows, out _);
     }
 
     /// <summary>The relations an Oracle layer answers itself; the rest are the geometry engine's (EngineRelations).</summary>
@@ -124,7 +124,10 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
 
     private string Shape => LayerDefinition.Quote(_layer.RequireGeometryColumn());
 
-    private string From => _layer.QuotedTable;
+    private string From => OracleGeodatabase.Relation(_layer);
+
+    /// <summary>Whether the shape is Esri's <c>ST_GEOMETRY</c>, which Oracle's own spatial functions do not read — ADR-389.</summary>
+    private bool Esri => _layer.Geodatabase is { StGeometry: true };
 
     /// <summary>
     /// What a query reads: the table, or — with a <c>historicMoment</c> — the layer's history as it was then (ADR-207,
@@ -144,6 +147,10 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
     /// The shape as Oracle's WKB can carry it: itself on a layer of x and y, and flattened (<c>SDO_CS.MAKE_2D</c>) on
     /// one with Z or M, whose own WKB is not WKB (<see cref="SdoShape"/>).
     /// </summary>
+    private string Binary(OracleTable table, string at = "") => Esri
+        ? $"sde.st_asbinary({at}{Shape})"
+        : $"sdo_util.to_wkbgeometry({Flat(table).Replace(Shape, at + Shape, StringComparison.Ordinal)})";
+
     private string Flat(OracleTable table) => table.Ordinates == GeometryOrdinates.None ? Shape : $"sdo_cs.make_2d({Shape})";
 
     /// <inheritdoc />
@@ -240,7 +247,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
             // A centroid is the output shape's label point, so the shape is read for it even when it is not returned.
             sql.Append(inlinePoints
                 ? $", {PointOrdinate(1)} as g, {PointOrdinate(2)} as gy"
-                : shaped && !twoPass ? $", sdo_util.to_wkbgeometry({Flat(table)}) as g" : ", null as g");
+                : shaped && !twoPass ? $", {Binary(table)} as g" : ", null as g");
 
             // Z and M come from the shape's parts, because Oracle's WKB of a shape with them is not WKB (SdoShape).
             if (parted && !twoPass)
@@ -404,7 +411,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
 
         sql.Append(points
             ? $"{PointOrdinate(1)}, {PointOrdinate(2)}"
-            : $"sdo_util.to_wkbgeometry({Flat(table).Replace(Shape, "t." + Shape, StringComparison.Ordinal)})");
+            : Binary(table, "t."));
 
         if (parted)
         {
@@ -495,6 +502,13 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
         Bounded(async token =>
         {
             await using OracleConnection connection = await OpenAsync(token).ConfigureAwait(false);
+
+            // A geodatabase class is not edited here (ADR-389), and its rows are a subquery's, which have no change number.
+            if (_layer.Geodatabase is not null)
+            {
+                return null;
+            }
+
             await using OracleCommand command = new(
                 $"select to_char(ora_rowscn) from {From} where {Id} = :id", connection) { BindByName = true };
 
@@ -522,7 +536,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
                 -- COALESCE stops at the first value, so a table that was analysed is not counted.
                 select coalesce((select num_rows from all_tables where owner = :o and table_name = :t),
                                 (select count(*) from {From})),
-                       (select avg(dbms_lob.getlength(sdo_util.to_wkbgeometry({Flat(table)})))
+                       (select avg(dbms_lob.getlength({Binary(table)}))
                           from (select {Shape} from {From} where {Shape} is not null and rownum <= 200))
                   from dual
                 """, connection) { BindByName = true };
@@ -556,7 +570,8 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
             c.Name, c.Type, c.Nullable && !string.Equals(c.Name, _layer.IdentityColumn, StringComparison.Ordinal), c.MaxLength))];
 
         // ADR-205 phase 2: editable where the connected user may write the table, and read-only otherwise.
-        bool writable = await OracleConnections.CanWriteAsync(connection, _layer.SchemaName, _layer.TableName, cancellationToken)
+        // A geodatabase class is read only here, whatever the grant says (ADR-389).
+        bool writable = _layer.Geodatabase is null && await OracleConnections.CanWriteAsync(connection, _layer.SchemaName, _layer.TableName, cancellationToken)
             .ConfigureAwait(false);
 
         HistoryKept? kept = await OracleFeatureHistory.KeptAsync(connection, _layer, cancellationToken).ConfigureAwait(false);
@@ -585,15 +600,22 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
     /// <summary>The table's extent, as its spatial index holds it (<c>SDO_TUNE.EXTENT_OF</c>), so no row is read.</summary>
     private async Task<Envelope?> ExtentOfTableAsync(OracleConnection connection, CancellationToken cancellationToken)
     {
+        // Esri's index keeps no extent a reader may ask for, so the four sides are read from the shapes (ADR-389).
         await using OracleCommand command = new(
-            "select t.x, t.y from table(sdo_util.getvertices(sdo_tune.extent_of(:t, :c))) t", connection)
+            Esri
+                ? $"select x, y from (select min(sde.st_minx({Shape})) a, min(sde.st_miny({Shape})) b, max(sde.st_maxx({Shape})) c, "
+                  + $"max(sde.st_maxy({Shape})) d from {From} where {Shape} is not null) unpivot ((x, y) for corner in ((a, b), (c, d)))"
+                : "select t.x, t.y from table(sdo_util.getvertices(sdo_tune.extent_of(:t, :c))) t", connection)
         {
             BindByName = true,
             CommandTimeout = (int)Math.Ceiling(_timeout.TotalSeconds),
         };
 
-        command.Parameters.Add("t", OracleDbType.Varchar2, _layer.SchemaName + "." + _layer.TableName, System.Data.ParameterDirection.Input);
-        command.Parameters.Add("c", OracleDbType.Varchar2, _layer.RequireGeometryColumn(), System.Data.ParameterDirection.Input);
+        if (!Esri)
+        {
+            command.Parameters.Add("t", OracleDbType.Varchar2, _layer.SchemaName + "." + _layer.TableName, System.Data.ParameterDirection.Input);
+            command.Parameters.Add("c", OracleDbType.Varchar2, _layer.RequireGeometryColumn(), System.Data.ParameterDirection.Input);
+        }
 
         List<(double X, double Y)> corners = [];
 
@@ -701,7 +723,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
         Filters filters = await FiltersAsync(connection, query, table, cancellationToken).ConfigureAwait(false);
         Statement statement = new(filters);
 
-        statement.Sql.Append("select sdo_util.to_wkbgeometry(").Append(Flat(table)).Append(") from ").Append(Source(query, table)).Append(" t");
+        statement.Sql.Append("select ").Append(Binary(table)).Append(" from ").Append(Source(query, table)).Append(" t");
         statement.AppendWhere();
 
         Envelope extent = Envelope.Empty;
@@ -1102,7 +1124,8 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
                         reader.IsDBNull(2) ? null : Convert.ToInt32(reader.GetDecimal(2)),
                         reader.IsDBNull(3) ? null : Convert.ToInt32(reader.GetDecimal(3)));
 
-                if (type == FieldType.Unknown)
+                // ADR-389: the columns a geodatabase keeps its versions and its archive in are not the class's fields.
+                if (type == FieldType.Unknown || (_layer.Geodatabase is not null && GeodatabaseReading.Keeps(reader.GetString(0))))
                 {
                     continue;
                 }
@@ -1129,6 +1152,14 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
             OracleTable plain = new(columns, _layer.Srid, GeometryOrdinates.None, false, null);
             Tables[_tableKey] = (DateTimeOffset.UtcNow, plain);
             return plain;
+        }
+
+        // An ST_GEOMETRY is in no Oracle metadata: its reference is the layer's, and its shapes are read flat (ADR-389).
+        if (Esri)
+        {
+            OracleTable esri = new(columns, _layer.Srid, GeometryOrdinates.None, false, null);
+            Tables[_tableKey] = (DateTimeOffset.UtcNow, esri);
+            return esri;
         }
 
         int? srid = null;
@@ -1406,7 +1437,7 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
         statement.Sql.Append("select ").Append(Id).Append(table.Points
             ? $", coalesce(t.{Shape}.sdo_point.x, sdo_geom.sdo_min_mbr_ordinate(t.{Shape}, 1)), "
               + $"coalesce(t.{Shape}.sdo_point.y, sdo_geom.sdo_min_mbr_ordinate(t.{Shape}, 2))"
-            : $", sdo_util.to_wkbgeometry({Flat(table)})").Append(" from ").Append(relation).Append(" t");
+            : $", {Binary(table)}").Append(" from ").Append(relation).Append(" t");
         statement.AppendWhere();
 
         List<long> matched = [];
@@ -1472,6 +1503,11 @@ public sealed class OracleFeatureSource : IFeatureSource, IFeatureSummaries, IFe
         parameters.Add((name + "b", box.MinY));
         parameters.Add((name + "c", box.MaxX));
         parameters.Add((name + "d", box.MaxY));
+
+        if (Esri)
+        {
+            return $"sde.st_envintersects({Shape}, :{name}a, :{name}b, :{name}c, :{name}d) = 1";
+        }
 
         return $"sdo_filter({Shape}, sdo_geometry(2003, {srid.ToString(CultureInfo.InvariantCulture)}, null, "
             + $"sdo_elem_info_array(1, 1003, 3), sdo_ordinate_array(:{name}a, :{name}b, :{name}c, :{name}d))) = 'TRUE'";

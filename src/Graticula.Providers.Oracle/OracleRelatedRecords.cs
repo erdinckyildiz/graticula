@@ -72,8 +72,8 @@ public sealed class OracleRelatedRecords : IRelatedRecords
         }
 
         string sql =
-            $"select o.{id} as oid{columns} from {_origin.QuotedTable} o "
-            + $"join {_related.QuotedTable} r on r.{LayerDefinition.Quote(relatedKey)} = o.{LayerDefinition.Quote(originKey)} "
+            $"select o.{id} as oid{columns} from {OracleGeodatabase.Relation(_origin)} o "
+            + $"join {OracleGeodatabase.Relation(_related)} r on r.{LayerDefinition.Quote(relatedKey)} = o.{LayerDefinition.Quote(originKey)} "
             + $"where o.{id} in (select j.v from json_table(:ids, '$[*]' columns (v number path '$')) j) "
             + "order by 1 fetch first :limit rows only";
 

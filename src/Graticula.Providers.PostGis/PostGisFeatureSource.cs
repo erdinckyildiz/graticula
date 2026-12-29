@@ -265,7 +265,8 @@ public sealed class PostGisFeatureSource
     /// </remarks>
     public async Task<string?> VersionOfAsync(long identity, CancellationToken cancellationToken)
     {
-        if (_layer.IntegerIdentityColumn is not { } column)
+        // A geodatabase class is not edited here (ADR-389), and its rows are a subquery's, which have no version.
+        if (_layer.IntegerIdentityColumn is not { } column || _layer.Geodatabase is not null)
         {
             return null;
         }
@@ -391,6 +392,12 @@ public sealed class PostGisFeatureSource
     /// </remarks>
     public async Task<string?> CacheValidatorAsync(CancellationToken cancellationToken)
     {
+        // A versioned class's edits move its delta tables' counters, not the table's (ADR-389).
+        if (_layer.Geodatabase is { Rows: GeodatabaseRows.Versioned })
+        {
+            return null;
+        }
+
         const string Sql = """
             select case when pg_catalog.pg_is_in_recovery()
                           or pg_catalog.current_setting('track_counts') <> 'on' then null
@@ -552,7 +559,7 @@ public sealed class PostGisFeatureSource
     /// let a spatial filter or an extent through to a table has already said something to its client that is not true
     /// (ADR-213). The ArcGIS face drops a table's spatial filter before it gets here, as ArcGIS does.
     /// </remarks>
-    private string Geometry => _layer.GeometryColumn ?? throw new InvalidOperationException(
+    private string Geometry => _layer.ShapeColumn ?? throw new InvalidOperationException(
         $"'{_layer.Name}' is a table and has no geometry to filter, measure or draw (ADR-213).");
 
     private int FilterSrid(FeatureQuery query) => query.FilterSrid ?? _layer.Srid;
@@ -640,6 +647,11 @@ public sealed class PostGisFeatureSource
         if (spatial && query.Spatial is { } relation)
         {
             clauses.Add(SpatialClause(relation, query));
+        }
+
+        if (spatial && query.HistoricMoment is null && StoredBox(query) is { } stored)
+        {
+            clauses.Add(stored);
         }
 
         if (query.Identities.Count > 0)
@@ -933,8 +945,44 @@ public sealed class PostGisFeatureSource
     /// </remarks>
     private string From(FeatureQuery query) =>
         query.HistoricMoment is null
-            ? _layer.QuotedTable
+            ? _layer.Geodatabase is null ? _layer.QuotedTable : PostGisGeodatabase.Named(_layer, "graticula_class")
             : PostGisFeatureHistory.AtMoment(_layer, MomentParameter, HistoricBox(query));
+
+    /// <summary>
+    /// The query's spatial filter as a box test on a stored <c>ST_GEOMETRY</c> column, so that its index is used and only the
+    /// rows left are turned into geometries — ADR-389. Null for every other layer, and for a box the layer's projection
+    /// cannot hold.
+    /// </summary>
+    private string? StoredBox(FeatureQuery query)
+    {
+        if (_layer.Geodatabase is not { StGeometry: true })
+        {
+            return null;
+        }
+
+        List<string> boxes = [];
+
+        if (query.BoundingBox is { } box && !Graticula.Features.WideFilters.IsWide(box, FilterSrid(query), _layer.Srid))
+        {
+            boxes.Add(ToLayerReference($"st_makeenvelope(@minx, @miny, @maxx, @maxy, {Literal(FilterSrid(query))})", query));
+        }
+
+        if (query.Spatial is { } spatial
+            && !Graticula.Features.WideFilters.IsWide(spatial.Geometry.Envelope, FilterSrid(query), _layer.Srid))
+        {
+            string filter = FilterReference(query);
+
+            boxes.Add(
+                spatial.Distance <= 0 ? filter
+                : Graticula.Geometries.AxisOrder.IsGeographic(_layer.Srid) ? GeographicWidening(filter)
+                : Graticula.Features.EngineRelations.IsWebMercator(_layer.Srid) ? MercatorWidening(filter)
+                : $"st_expand({filter}, @distance)");
+        }
+
+        return boxes.Count == 0
+            ? null
+            : string.Join(" and ", boxes.Select(b => PostGisGeodatabase.Near(_layer, b)));
+    }
 
     /// <summary>
     /// The query's spatial filter as a box test on the history's own geometry column, or null.
@@ -1797,7 +1845,13 @@ public sealed class PostGisFeatureSource
             //
             // <b>Nor is an `xid`</b>: it is the row version a view layer carries as `xmin`, because a PostgreSQL view
             // has no system columns and the writer's optimistic concurrency reads one (ADR-113).
-            if (type is "geometry" or "geography" or "xid")
+            if (type is "geometry" or "geography" or "xid" or "st_geometry")
+            {
+                continue;
+            }
+
+            // ADR-389: the columns a geodatabase keeps its versions and its archive in are not the class's fields.
+            if (_layer.Geodatabase is not null && GeodatabaseReading.Keeps(reader.GetString(0)))
             {
                 continue;
             }
@@ -1809,7 +1863,8 @@ public sealed class PostGisFeatureSource
                 reader.IsDBNull(3) ? null : reader.GetInt32(3)));
         }
 
-        return (fields, writable, ordinates, indexed);
+        // ADR-389: a geodatabase class is read only here, whatever the grant says.
+        return (fields, _layer.Geodatabase is null ? writable : false, ordinates, indexed);
     }
 
     /// <summary>
@@ -1832,10 +1887,13 @@ public sealed class PostGisFeatureSource
     /// </remarks>
     private async Task<Envelope?> ReadExtentAsync(CancellationToken cancellationToken)
     {
-        Envelope? estimated = await TryExtentAsync(
-            $"select st_estimatedextent({Literal(_layer.SchemaName)}, {Literal(_layer.TableName)}, "
-            + $"{Literal(Geometry)})::text",
-            cancellationToken).ConfigureAwait(false);
+        // An ST_GEOMETRY column has no statistics PostGIS reads, and a versioned class's edits are in other tables (ADR-389).
+        Envelope? estimated = _layer.Geodatabase is { StGeometry: true } or { Rows: GeodatabaseRows.Versioned }
+            ? null
+            : await TryExtentAsync(
+                $"select st_estimatedextent({Literal(_layer.SchemaName)}, {Literal(_layer.TableName)}, "
+                + $"{Literal(Geometry)})::text",
+                cancellationToken).ConfigureAwait(false);
 
         if (estimated is not null)
         {
@@ -1844,7 +1902,7 @@ public sealed class PostGisFeatureSource
 
         return await TryExtentAsync(
             $"select st_extent(g)::text from (select {LayerDefinition.Quote(Geometry)} "
-            + $"as g from {_layer.QuotedTable} limit 10000) s",
+            + $"as g from {PostGisGeodatabase.Named(_layer, "graticula_class")} limit 10000) s",
             cancellationToken).ConfigureAwait(false);
     }
 

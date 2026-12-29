@@ -908,7 +908,7 @@ internal static class Program
         // <b>ADR-065: the geodatabase's domains and this table's subtypes</b>, which GDAL's binding
         // cannot hand over and the catalogue's own XML can. Read once per layer, and an archive whose
         // catalogue cannot be read imports as it did before — `catalogUnread` says why.
-        GeodatabaseCatalog catalog = GeodatabaseCatalog.Read(Vsi(archive), DriverOf(source));
+        Graticula.Platform.Admin.GeodatabaseDefinitions catalog = GeodatabaseCatalog.Read(Vsi(archive), DriverOf(source));
 
         List<object> fields = [];
         Dictionary<string, string?> ownDomains = new(StringComparer.OrdinalIgnoreCase);

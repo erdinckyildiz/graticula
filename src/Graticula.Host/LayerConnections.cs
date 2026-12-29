@@ -565,6 +565,7 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(layer);
+        RefuseIfGeodatabase(layer, "edited");
 
         // <b>ADR-205 phase 2, ADR-208: another engine's table is edited by its own writer</b>, under the rules the
         // PostGIS one applies (EditColumns), behind the same quiesce. Not wrapped in TilePurgingWriter: a registered
@@ -638,6 +639,7 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(layer);
         ArgumentNullException.ThrowIfNull(columns);
+        RefuseIfGeodatabase(layer, "given columns");
 
         if (_quiesce?.Holding(layer.ConnectionString) is { } held)
         {
@@ -776,6 +778,11 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(edits);
+
+        foreach (LayerEdit edit in edits)
+        {
+            RefuseIfGeodatabase(edit.Layer, "edited");
+        }
 
         // ADR-311 §5.11: before the transaction begins, for the webhooks' changesUrl — on the database's clock where a layer
         // tracks its changes (D-471), the clock its history stamps.
@@ -1417,6 +1424,23 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         !layer.Definition.IsHosted && layer.AttachmentsIn == AttachmentPlaces.Datastore
             ? new AttachmentRemovingWriter(writer, (deleted, cancellation) => RemoveOrphanedAttachmentsAsync(layer, deleted, cancellation))
             : writer;
+
+    /// <summary>
+    /// Refuses to write to a class of an enterprise geodatabase, whichever door the write came through — ADR-389 §5.4.
+    /// </summary>
+    /// <remarks>
+    /// <b>Beside the capabilities, not instead of them.</b> A layer that is not writable offers no editing, so a client that
+    /// reads the layer's document never gets here; one that does not is refused before a statement is written rather than by
+    /// what a direct edit of a branch-versioned table does to its history.
+    /// </remarks>
+    private static void RefuseIfGeodatabase(PublishedLayer layer, string what)
+    {
+        if (layer.Definition.Geodatabase is not null)
+        {
+            throw new QueryNotSupportedException(
+                $"Layer '{layer.Definition.Name}' cannot be {what}: {GeodatabaseSources.ReadOnly}.");
+        }
+    }
 
     private static void RefuseIfFile(PublishedLayer layer, string what)
     {

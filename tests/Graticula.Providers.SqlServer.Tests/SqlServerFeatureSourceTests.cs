@@ -242,7 +242,7 @@ public sealed class SqlServerFeatureSourceTests : IAsyncLifetime
     }
 
     /// <summary>A projector for a test that never asks for another reference.</summary>
-    private sealed class StillProjector : IProjector
+    internal sealed class StillProjector : IProjector
     {
         public Task<(IReadOnlyList<Geometry> Projected, ProjectionProvenance Provenance)> ProjectAsync(
             IReadOnlyList<Geometry> geometries, int fromSrid, int toSrid, CancellationToken cancellationToken) =>

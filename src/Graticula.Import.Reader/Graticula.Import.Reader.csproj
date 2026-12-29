@@ -115,5 +115,12 @@
     -->
     <ProjectReference Include="..\Graticula.Raster.Tiff\Graticula.Raster.Tiff.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!--
+      ADR-389: the XML of a geodatabase's items is read by one file, compiled here for a file geodatabase and in the platform
+      for an enterprise one. The file rather than the project, so this process loads nothing else of the server.
+    -->
+    <Compile Include="..\Graticula.Platform\Admin\GeodatabaseDefinitions.cs" Link="GeodatabaseDefinitions.cs" />
+  </ItemGroup>
 
 </Project>

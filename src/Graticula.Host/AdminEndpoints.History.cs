@@ -526,6 +526,11 @@ internal static partial class AdminEndpoints
                 + "which has neither (ADR-066).";
         }
 
+        if (layer.Definition.Geodatabase is not null)
+        {
+            return "A history is a trigger and a table beside the layer's, and this layer's table is a geodatabase's: "
+                + GeodatabaseSources.ReadOnly + ".";
+        }
 
         if (layer.Definition.IntegerIdentityColumn is null)
         {

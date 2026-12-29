@@ -163,18 +163,18 @@ public sealed class OracleDataSourceProbe : IDataSourceProbe
         List<SourceTable> tables = [];
         List<SkippedTable> skipped = [];
 
-        // ADR-217 condition 2: what publish refuses is not offered, and the sentence is the one it answers.
-        IReadOnlyDictionary<string, string> refused = await GeodatabaseRefusalsAsync(connection, cancellation).ConfigureAwait(false);
+        // ADR-389: a class a geodatabase versions or archives, or whose shape is Esri's ST_GEOMETRY, is offered as what a
+        // publish makes of it, and one that cannot be read is skipped with the publish's own sentence (ADR-217 condition 2).
+        IReadOnlyDictionary<string, OracleGeodatabase.Found> classes =
+            await OracleGeodatabase.ListAsync(connection, null, cancellation).ConfigureAwait(false);
+        HashSet<string> offered = [];
 
         foreach (var row in found)
         {
             string name = $"{row.Owner}.{row.Table}";
 
-            if (refused.TryGetValue(name.ToUpperInvariant(), out string? geodatabase))
-            {
-                skipped.Add(new SkippedTable(name, geodatabase));
-                continue;
-            }
+            classes.TryGetValue(OracleGeodatabase.Key(row.Owner, row.Table), out OracleGeodatabase.Found? known);
+            offered.Add(OracleGeodatabase.Key(row.Owner, row.Table));
 
             if (row.Srid is not { } srid)
             {
@@ -191,7 +191,12 @@ public sealed class OracleDataSourceProbe : IDataSourceProbe
                 continue;
             }
 
-            if (row.Key is not { } key || !await IsWholeNumberAsync(connection, row.Owner, row.Table, key, cancellation).ConfigureAwait(false))
+            // A geodatabase's object id has an index and no primary key on a class that keeps its history in the table.
+            string? wanted = known is null
+                ? row.Key
+                : GeodatabaseClasses.Describe(name, row.Column, known.Columns, known.Registration).Column ?? row.Key;
+
+            if (wanted is not { } key || !await IsWholeNumberAsync(connection, row.Owner, row.Table, key, cancellation).ConfigureAwait(false))
             {
                 skipped.Add(new SkippedTable(name,
                     "It has no single-column primary key of a whole-number type, which ArcGIS needs as the object id."));
@@ -203,7 +208,7 @@ public sealed class OracleDataSourceProbe : IDataSourceProbe
             string? type = GeometryTypeOf(row.Gtype)
                 ?? await SampledGeometryTypeAsync(connection, row.Owner, row.Table, row.Column, cancellation).ConfigureAwait(false);
 
-            tables.Add(new SourceTable(
+            await OfferAsync(connection, new SourceTable(
                 row.Owner,
                 row.Table,
                 row.Column,
@@ -212,18 +217,46 @@ public sealed class OracleDataSourceProbe : IDataSourceProbe
                 key,
                 key,
                 [key],
-                Writable: await OracleConnections.CanWriteAsync(connection, row.Owner, row.Table, cancellation).ConfigureAwait(false)));
+                Writable: await OracleConnections.CanWriteAsync(connection, row.Owner, row.Table, cancellation).ConfigureAwait(false)),
+                known, tables, skipped, cancellation).ConfigureAwait(false);
         }
+
+        // <b>A geodatabase's own classes that Oracle's spatial metadata does not name</b>: every one in Esri's ST_GEOMETRY, and
+        // a versioned or archived table with no shape, whose object id is no primary key.
+        HashSet<string> views = [.. classes.Values
+            .Where(k => k.Registration is { Versioned: true, View: not null })
+            .Select(k => OracleGeodatabase.Key(k.Schema, k.Registration!.View!))];
+
+        foreach ((string key, OracleGeodatabase.Found known) in classes)
+        {
+            if (views.Contains(key) || !offered.Add(key))
+            {
+                continue;
+            }
+
+            string? shape = known.Columns
+                .Where(k => string.Equals(k.Type, GeodatabaseClasses.StGeometry, StringComparison.OrdinalIgnoreCase))
+                .Select(k => k.Name).FirstOrDefault();
+
+            if (shape is null && known.Columns.Any(k => k.Type == "SDO_GEOMETRY"))
+            {
+                continue;
+            }
+
+            await OfferAsync(connection, new SourceTable(
+                known.Schema, known.Table, shape, 0, null, null, null, [],
+                Writable: await OracleConnections.CanWriteAsync(connection, known.Schema, known.Table, cancellation).ConfigureAwait(false)),
+                known, tables, skipped, cancellation).ConfigureAwait(false);
+        }
+
+        HashSet<long> registered = [.. classes.Values.Where(k => k.Registration is not null).Select(k => k.Registration!.Id)];
+        tables.RemoveAll(t => GeodatabaseClasses.IsBookkeeping(t.TableName, registered));
 
         foreach (SourceTable plain in await PlainTablesAsync(connection, cancellation).ConfigureAwait(false))
         {
-            string name = $"{plain.SchemaName}.{plain.TableName}";
+            string key = OracleGeodatabase.Key(plain.SchemaName, plain.TableName);
 
-            if (refused.TryGetValue(name.ToUpperInvariant(), out string? geodatabase))
-            {
-                skipped.Add(new SkippedTable(name, geodatabase));
-            }
-            else
+            if (!views.Contains(key) && !GeodatabaseClasses.IsBookkeeping(plain.TableName, registered) && offered.Add(key))
             {
                 tables.Add(plain);
             }
@@ -233,72 +266,54 @@ public sealed class OracleDataSourceProbe : IDataSourceProbe
     }
 
     /// <summary>
-    /// Every table an enterprise geodatabase in this database versions or archives, keyed by owner and table in upper
-    /// case, with the sentence a publish of it answers — ADR-217 condition 2. Two reads for the whole database, the
-    /// marker columns and the registry's versioned classes, as <see cref="OracleTableChecks.GeodatabaseRefusalAsync"/>
-    /// reads them for one table; the sentence is <see cref="GeodatabaseClasses.Refusal"/>'s, so the listing and the
-    /// publish cannot say two things.
+    /// Offers a table as a geodatabase has it — ADR-389: what a publish makes of it and the object id the geodatabase keeps —
+    /// or lists it as skipped with the reason it cannot be read.
     /// </summary>
-    private static async Task<IReadOnlyDictionary<string, string>> GeodatabaseRefusalsAsync(
-        OracleConnection connection, CancellationToken cancellation)
+    private static async Task OfferAsync(
+        OracleConnection connection, SourceTable table, OracleGeodatabase.Found? found, List<SourceTable> tables, List<SkippedTable> skipped,
+        CancellationToken cancellation)
     {
-        Dictionary<string, (string Owner, string Table, List<string> Columns, long? Versioned)> marked = new(StringComparer.Ordinal);
-
-        string markers = string.Join(", ", GeodatabaseClasses.MarkerColumns.Select(m => $"'{m}'"));
-
-        await using (OracleCommand command = new(
-            $"select owner, table_name, column_name from all_tab_columns where upper(column_name) in ({markers})", connection))
-        await using (OracleDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false))
+        if (found is null)
         {
-            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+            tables.Add(table);
+            return;
+        }
+
+        string name = $"{table.SchemaName}.{table.TableName}";
+        GeodatabaseClass said = GeodatabaseClasses.Describe(name, table.GeometryColumn, found.Columns, found.Registration);
+
+        if (said.Refusal is { } why)
+        {
+            skipped.Add(new SkippedTable(name, why));
+            return;
+        }
+
+        if ((said.Column ?? table.CandidateObjectIdColumn) is not { } id
+            || !await IsWholeNumberAsync(connection, table.SchemaName, table.TableName, id, cancellation).ConfigureAwait(false))
+        {
+            skipped.Add(new SkippedTable(name, "It has no whole-number object id column, which ArcGIS needs."));
+            return;
+        }
+
+        table = table with { CandidateObjectIdColumn = id, IdentityCandidates = [id] };
+
+        if (said.Reading is { StGeometry: true })
+        {
+            (int? srid, string? kind, string? unread) = await OracleGeodatabase
+                .ShapeAsync(connection, table.SchemaName, table.TableName, table.GeometryColumn!, cancellation).ConfigureAwait(false);
+
+            if (srid is not { } reference)
             {
-                string key = $"{reader.GetString(0)}.{reader.GetString(1)}".ToUpperInvariant();
-
-                if (!marked.TryGetValue(key, out var entry))
-                {
-                    marked[key] = entry = (reader.GetString(0), reader.GetString(1), [], null);
-                }
-
-                entry.Columns.Add(reader.GetString(2));
+                skipped.Add(new SkippedTable(name, unread!));
+                return;
             }
+
+            table = table with { Srid = reference, GeometryType = kind };
         }
 
-        // The registry an Oracle geodatabase keeps as SDE.TABLE_REGISTRY, readable only where granted.
-        try
-        {
-            await using OracleCommand command = new(
-                """
-                select r.owner, r.table_name, r.registration_id from sde.table_registry r
-                 where exists (select 1 from all_tables a where a.owner = r.owner and a.table_name = 'A' || r.registration_id)
-                """, connection);
-            await using OracleDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
-
-            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
-            {
-                string key = $"{reader.GetString(0)}.{reader.GetString(1)}".ToUpperInvariant();
-                long id = Convert.ToInt64(reader.GetValue(2), System.Globalization.CultureInfo.InvariantCulture);
-
-                marked[key] = marked.TryGetValue(key, out var entry)
-                    ? entry with { Versioned = id }
-                    : (reader.GetString(0), reader.GetString(1), [], id);
-            }
-        }
-        catch (OracleException)
-        {
-            // No geodatabase registry here, or not readable: the columns still say what they say.
-        }
-
-        Dictionary<string, string> refused = new(StringComparer.Ordinal);
-
-        foreach ((string key, var entry) in marked)
-        {
-            if (GeodatabaseClasses.Refusal($"{entry.Owner}.{entry.Table}", entry.Columns, entry.Versioned) is { } why)
-            {
-                refused[key] = why;
-            }
-        }
-
-        return refused;
+        tables.Add(said.Reading is { } reading
+            ? table with { Geodatabase = GeodatabaseClasses.Says(reading), Writable = false }
+            : table);
     }
 
     /// <summary>

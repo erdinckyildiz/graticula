@@ -72,8 +72,8 @@ public sealed class SqlServerRelatedRecords : IRelatedRecords
         }
 
         string sql =
-            $"select top (@limit) o.{id} as oid{columns} from {_origin.QuotedTable} o "
-            + $"join {_related.QuotedTable} r on r.{LayerDefinition.Quote(relatedKey)} = o.{LayerDefinition.Quote(originKey)} "
+            $"select top (@limit) o.{id} as oid{columns} from {SqlServerGeodatabase.Relation(_origin)} o "
+            + $"join {SqlServerGeodatabase.Relation(_related)} r on r.{LayerDefinition.Quote(relatedKey)} = o.{LayerDefinition.Quote(originKey)} "
             + $"where o.{id} in (select cast(j.value as bigint) from openjson(@ids) j) "
             + "order by 1";
 

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Graticula.Api.ArcGis;
 using Graticula.Geometries;
 using Graticula.Cartography;
+using Graticula.Catalog;
 using Graticula.Platform.Admin;
 using Graticula.Platform.Catalog;
 using Graticula.Platform.Postgres;
@@ -8172,9 +8173,11 @@ internal static partial class AdminEndpoints
         // <b>Every GeoParquet layer checked against its file — ADR-066 — on this route as on
         // `POST /admin/layers`.</b> D-46 is why it is said twice: a second way in that does not
         // carry what the first way carries is the defect that route's own guards were added for.
-        foreach (CompositionNode node in composed!)
+        for (int at = 0; at < composed!.Count; at++)
         {
-            foreach (LayerPublication layer in node.Children ?? (node.Layer is { } one ? [one] : []))
+            List<LayerPublication> read = [];
+
+            foreach (LayerPublication layer in composed[at].Children ?? (composed[at].Layer is { } one ? [one] : []))
             {
                 if (await TableSourceRefusalAsync(catalog, layer, cancellation).ConfigureAwait(false) is { } notHere)
                 {
@@ -8182,11 +8185,16 @@ internal static partial class AdminEndpoints
                     return;
                 }
 
-                if (await GeodatabaseRefusalAsync(catalog, layer, cancellation).ConfigureAwait(false) is { } versioned)
+                (LayerPublication asRead, string? versioned) =
+                    await GeodatabaseSources.ForPublishAsync(catalog, layer, cancellation).ConfigureAwait(false);
+
+                if (versioned is not null)
                 {
                     await Refuse(context, 422, versioned).ConfigureAwait(false);
                     return;
                 }
+
+                read.Add(asRead);
 
                 if (await NoPostgisRefusalAsync(catalog, layer, cancellation).ConfigureAwait(false) is { } noPostgis)
                 {
@@ -8201,6 +8209,11 @@ internal static partial class AdminEndpoints
                     return;
                 }
             }
+
+            // ADR-389: each layer goes on as its table is read, which for a geodatabase's class is not as it is stored.
+            composed[at] = composed[at].Children is not null
+                ? composed[at] with { Children = read }
+                : composed[at].Layer is not null ? composed[at] with { Layer = read[0] } : composed[at];
         }
 
         if (catalog is not PostgresAdminCatalog postgres)
@@ -8280,9 +8293,18 @@ internal static partial class AdminEndpoints
             // exists whatever this finds.
             List<object> visibleRanges = [];
 
+            // ADR-389 §5.5: what each layer's geodatabase says of its fields, and what of that could not be carried.
+            List<object> geodatabase = [];
+
             foreach ((string layerName, _) in made.Layers)
             {
                 await WarmThumbnailAsync(layerName, made.Name, layers, warmer, cancellation).ConfigureAwait(false);
+
+                if (await CarryGeodatabaseAsync(context, layerName, made.Name, layers, contexts, catalog, cancellation)
+                        .ConfigureAwait(false) is { } carried)
+                {
+                    geodatabase.Add(new { name = layerName, carried });
+                }
 
                 visibleRanges.Add(new
                 {
@@ -8320,6 +8342,7 @@ internal static partial class AdminEndpoints
                 layers = made.Layers.Select(l => new { name = l.Name, id = l.Index }),
                 groups = made.Groups.Select(g => new { name = g.Name, id = g.Index }),
                 visibleRanges,
+                geodatabase,
 
                 // <b>Said back, because the caller asked for a replacement and a create looks
                 // identical from here.</b> `replace: true` on a free name creates one — the
@@ -9692,91 +9715,6 @@ internal static partial class AdminEndpoints
     /// where the publisher can still do something about it. <b>One rule for both doors</b> — a single layer and a
     /// composition — because a guard on one and not the other is D-46.
     /// </remarks>
-    /// <summary>
-    /// Why a registered table cannot be published because an enterprise geodatabase versions or archives it — ADR-217,
-    /// the ArcGIS veteran's N6 — or null: a hosted layer, a file, a table nothing marks, or a database that could not be
-    /// asked.
-    /// </summary>
-    private static async Task<string?> GeodatabaseRefusalAsync(
-        IAdminCatalog catalog, LayerPublication publication, CancellationToken cancellation)
-    {
-        // Asked of the databases a geodatabase lives in — PostgreSQL, SQL Server and Oracle — and of no file.
-        if (await catalog.ConnectionStringOfAsync(publication.DataSourceId, cancellation).ConfigureAwait(false)
-                is not { Length: > 0 } connection
-            || GeoParquetLocator.KindOf(connection) is not (DataSourceKinds.PostGis or DataSourceKinds.SqlServer or DataSourceKinds.Oracle))
-        {
-            return null;
-        }
-
-        return await GeodatabaseRefusalOfAsync(connection, publication.SchemaName, publication.TableName, cancellation)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>The same question of a table by its source's connection — ADR-217; also the scan of what was published before it.</summary>
-    internal static async Task<string?> GeodatabaseRefusalOfAsync(
-        string connection, string schemaName, string tableName, CancellationToken cancellation)
-    {
-        if (SqlEngines.For(connection) is { } sql)
-        {
-            return await sql.GeodatabaseRefusalAsync(connection, schemaName, tableName, cancellation)
-                .ConfigureAwait(false);
-        }
-
-        // PostgreSQL: the columns, and the registry a geodatabase keeps as sde.sde_table_registry.
-        try
-        {
-            await using NpgsqlConnection open = new(StoreHosts.ForConnection(connection));
-            await open.OpenAsync(cancellation).ConfigureAwait(false);
-
-            List<string> columns = [];
-
-            await using (NpgsqlCommand command = new(
-                "select column_name from information_schema.columns where table_schema = @s and table_name = @t", open))
-            {
-                command.Parameters.AddWithValue("s", schemaName);
-                command.Parameters.AddWithValue("t", tableName);
-                await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
-
-                while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
-                {
-                    columns.Add(reader.GetString(0));
-                }
-            }
-
-            long? versioned = null;
-
-            await using (NpgsqlCommand command = new(
-                """
-                select r.registration_id from sde.sde_table_registry r
-                 where to_regclass('sde.sde_table_registry') is not null
-                   and lower(r.owner) = lower(@s) and lower(r.table_name) = lower(@t)
-                   and to_regclass(quote_ident(@s) || '.a' || r.registration_id) is not null
-                """, open))
-            {
-                command.Parameters.AddWithValue("s", schemaName);
-                command.Parameters.AddWithValue("t", tableName);
-
-                try
-                {
-                    if (await command.ExecuteScalarAsync(cancellation).ConfigureAwait(false) is { } id and not DBNull)
-                    {
-                        versioned = Convert.ToInt64(id, System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                }
-                catch (PostgresException missing) when (missing.SqlState is "42P01" or "3F000" or "42501")
-                {
-                    // No geodatabase registry here, or not readable: the columns still say what they say.
-                }
-            }
-
-            return GeodatabaseClasses.Refusal($"{schemaName}.{tableName}", columns, versioned);
-        }
-        catch (Exception e) when (e is NpgsqlException or ArgumentException or InvalidOperationException or TimeoutException)
-        {
-            return null;
-        }
-    }
-
     private static async Task<string?> TableSourceRefusalAsync(
         IAdminCatalog catalog, LayerPublication publication, CancellationToken cancellation)
     {
@@ -9970,12 +9908,15 @@ internal static partial class AdminEndpoints
 
             await using NpgsqlDataSource source = StoreHosts.Build(builder);
 
-            return await GeometryValidity.MeasureAsync(
-                source,
-                publication.SchemaName,
-                publication.TableName,
-                column,
-                cancellation).ConfigureAwait(false);
+            // ADR-389: a geodatabase's class is measured as it is read, not with every row it ever had.
+            LayerDefinition asRead = GeodatabaseSources.Definition(publication);
+
+            return asRead.Geodatabase is null
+                ? await GeometryValidity.MeasureAsync(
+                    source, publication.SchemaName, publication.TableName, column, cancellation).ConfigureAwait(false)
+                : await GeometryValidity.MeasureAsync(
+                    source, PostGisGeodatabase.Relation(asRead), LayerDefinition.Quote(asRead.ShapeColumn!), cancellation)
+                    .ConfigureAwait(false);
         }
         catch (Exception e) when (e is NpgsqlException or ArgumentException
             or InvalidOperationException or TimeoutException)
@@ -10039,6 +9980,20 @@ internal static partial class AdminEndpoints
 
             await using NpgsqlDataSource source = StoreHosts.Build(builder);
 
+            // ADR-389: Esri's shape type keeps the geodatabase's own number for a reference, looked up in its own register.
+            if (publication.Geodatabase is { StGeometry: true })
+            {
+                await using NpgsqlConnection open = await source.OpenConnectionAsync(cancellation).ConfigureAwait(false);
+                (int? held, _, _) = await PostgresGeodatabase.ShapeAsync(
+                    open, publication.SchemaName, publication.TableName, column, cancellation).ConfigureAwait(false);
+
+                return held is not { } stored
+                    ? null
+                    : new DeclaredReference(publication.Srid, stored, stored == publication.Srid
+                        ? null
+                        : $"the column holds EPSG:{stored} and this asked for EPSG:{publication.Srid}");
+            }
+
             return await DeclaredReference.MeasureAsync(
                 source,
                 publication.SchemaName,
@@ -10052,6 +10007,28 @@ internal static partial class AdminEndpoints
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Gives a layer just published from an enterprise geodatabase the labels, domains and subtypes kept there — ADR-389.
+    /// </summary>
+    private static async Task<object?> CarryGeodatabaseAsync(
+        HttpContext context,
+        string layerName,
+        string serviceName,
+        PostgresLayerCatalog layers,
+        ServiceContexts contexts,
+        IAdminCatalog catalog,
+        CancellationToken cancellation)
+    {
+        IReadOnlyList<PublishedLayer> named = await layers.NamedAsync(layerName, cancellation).ConfigureAwait(false);
+
+        return named.FirstOrDefault(l => string.Equals(l.ServiceName, serviceName, StringComparison.OrdinalIgnoreCase))
+                is { Definition.IsHosted: false } layer
+            ? await GeodatabaseSources.CarryAsync(
+                layer, contexts, catalog, context.RequestServices.GetRequiredService<IFieldDomainStore>(),
+                context.Features.Get<RequestPrincipal>()?.Principal.Id, cancellation).ConfigureAwait(false)
+            : null;
     }
 
     private static async Task PublishAsync(
@@ -10180,7 +10157,10 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        if (await GeodatabaseRefusalAsync(catalog, publication, cancellation).ConfigureAwait(false) is { } versioned)
+        (publication, string? versioned) =
+            await GeodatabaseSources.ForPublishAsync(catalog, publication, cancellation).ConfigureAwait(false);
+
+        if (versioned is not null)
         {
             await Refuse(context, 422, versioned).ConfigureAwait(false);
             return;
@@ -10314,6 +10294,9 @@ internal static partial class AdminEndpoints
             // ADR-071: its picture is drawn now, in the background, rather than by its first viewer.
             warmer.Enqueue(published.Id);
 
+            object? geodatabase = await CarryGeodatabaseAsync(
+                context, publication.Name, published.ServiceName, layers, contexts, catalog, cancellation).ConfigureAwait(false);
+
             object visibleRange = await SuggestAndStoreAsync(
                 publication.Name, published.ServiceName, layers, contexts, catalog, projector, cancellation)
                 .ConfigureAwait(false);
@@ -10388,6 +10371,10 @@ internal static partial class AdminEndpoints
 
                     // ADR-070: the scales it was given, measured from the data.
                     visibleRange,
+
+                    // ADR-389: how a geodatabase's class is read, and what its definitions gave the layer's fields.
+                    reads = publication.Geodatabase is { } reading ? GeodatabaseClasses.Says(reading) : null,
+                    geodatabase,
                 },
                 statusCode: StatusCodes.Status201Created).ExecuteAsync(context).ConfigureAwait(false);
         }
@@ -12754,6 +12741,9 @@ internal static partial class AdminEndpoints
 
             arcGisServable = t.CandidateObjectIdColumn is not null,
             t.Writable,
+
+            // ADR-389: what the table is to an enterprise geodatabase and which of its rows are read, in a few words.
+            t.Geodatabase,
         }),
     };
 

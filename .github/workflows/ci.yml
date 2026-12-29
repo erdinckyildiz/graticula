@@ -302,6 +302,7 @@ jobs:
         run: |
           python -m pip install --quiet oracledb
           python tools/oracle-test-seed.py
+          GRATICULA_TEST_ORACLE_SYSTEM=ci-system-oracle-1 python tools/oracle-geodatabase-seed.py
 
       - name: build
         run: dotnet build tests/Graticula.Providers.Oracle.Tests -c Release

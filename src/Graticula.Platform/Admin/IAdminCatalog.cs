@@ -89,7 +89,11 @@ public sealed record LayerPublication(
     int? ParentLayerIndex = null,
     int? CacheSeconds = null,
     string? Folder = null,
-    string? Symbology = null);
+    string? Symbology = null)
+{
+    /// <summary>How the table is read when it is a class of an enterprise geodatabase — ADR-389 — or null.</summary>
+    public Graticula.Catalog.GeodatabaseReading? Geodatabase { get; init; }
+}
 
 /// <summary>
 /// A publish named a data source this server does not have.
@@ -839,6 +843,14 @@ public interface IAdminCatalog
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>Whether the layer had a note to keep.</returns>
     Task<bool> KeepVisibleRangeAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Records how a layer's table is read when it is a class of an enterprise geodatabase — ADR-389.</summary>
+    /// <param name="layerId">The layer.</param>
+    /// <param name="reading">How, or null for a plain table.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Whether a layer was updated.</returns>
+    Task<bool> SetGeodatabaseAsync(
+        Guid layerId, Graticula.Catalog.GeodatabaseReading? reading, CancellationToken cancellationToken);
 
     /// <summary>
     /// Replaces a layer's per-column overrides — ADR-063.

@@ -183,20 +183,22 @@ public sealed class SqlServerDataSourceProbe : IDataSourceProbe
         List<SourceTable> tables = [];
         List<SkippedTable> skipped = [];
 
-        // ADR-217 condition 2: what publish refuses is not offered, and the sentence is the one it answers.
-        IReadOnlyDictionary<string, string> refused = await GeodatabaseRefusalsAsync(connection, cancellation).ConfigureAwait(false);
+        // ADR-389: a class a geodatabase versions or archives is offered as what a publish makes of it, and one that cannot
+        // be read is listed as skipped with the publish's own sentence (ADR-217 condition 2).
+        IReadOnlyDictionary<string, SqlServerGeodatabase.Found> classes =
+            await SqlServerGeodatabase.ListAsync(connection, null, cancellation).ConfigureAwait(false);
+        List<SourceTable> listed = [];
 
         foreach (var row in found)
         {
-            if (refused.TryGetValue($"{row.Schema}.{row.Table}".ToLowerInvariant(), out string? why))
-            {
-                skipped.Add(new SkippedTable($"{row.Schema}.{row.Table}", why));
-                continue;
-            }
+            // A geodatabase's object id has an index and no primary key on a class that keeps its history in the table.
+            string? id = classes.TryGetValue(SqlServerGeodatabase.Key(row.Schema, row.Table), out SqlServerGeodatabase.Found? known)
+                ? GeodatabaseClasses.Describe(row.Table, row.Column, known.Columns, known.Registration).Column
+                : null;
 
             try
             {
-                await DescribeAsync(connection, row, tables, skipped, cancellation).ConfigureAwait(false);
+                await DescribeAsync(connection, id is null ? row : row with { Key = id }, listed, skipped, cancellation).ConfigureAwait(false);
             }
             catch (SqlException e) when (e.Number == 208)
             {
@@ -205,15 +207,32 @@ public sealed class SqlServerDataSourceProbe : IDataSourceProbe
             }
         }
 
-        foreach (SourceTable plain in await PlainTablesAsync(connection, cancellation).ConfigureAwait(false))
+        listed.AddRange(await PlainTablesAsync(connection, cancellation).ConfigureAwait(false));
+
+        HashSet<string> views = [.. classes.Values
+            .Where(k => k.Registration is { Versioned: true, View: not null })
+            .Select(k => SqlServerGeodatabase.Key(k.Schema, k.Registration!.View!))];
+
+        HashSet<long> registered = [.. classes.Values.Where(k => k.Registration is not null).Select(k => k.Registration!.Id)];
+
+        foreach (SourceTable table in listed)
         {
-            if (refused.TryGetValue($"{plain.SchemaName}.{plain.TableName}".ToLowerInvariant(), out string? why))
+            string key = SqlServerGeodatabase.Key(table.SchemaName, table.TableName);
+
+            if (views.Contains(key) || GeodatabaseClasses.IsBookkeeping(table.TableName, registered))
             {
-                skipped.Add(new SkippedTable($"{plain.SchemaName}.{plain.TableName}", why));
+                continue;
+            }
+
+            (SourceTable offered, string? why) = AsClass(table, classes.GetValueOrDefault(key));
+
+            if (why is null)
+            {
+                tables.Add(offered);
             }
             else
             {
-                tables.Add(plain);
+                skipped.Add(new SkippedTable($"{table.SchemaName}.{table.TableName}", why));
             }
         }
 
@@ -221,67 +240,33 @@ public sealed class SqlServerDataSourceProbe : IDataSourceProbe
     }
 
     /// <summary>
-    /// Every table an enterprise geodatabase in this database versions or archives, keyed by schema and table in lower
-    /// case, with the sentence a publish of it answers — ADR-217 condition 2. Two reads for the whole database, the
-    /// marker columns and the registry's versioned classes, as <see cref="SqlServerTableChecks.GeodatabaseRefusalAsync"/>
-    /// reads them for one table; the sentence is <see cref="GeodatabaseClasses.Refusal"/>'s, so the listing and the
-    /// publish cannot say two things.
+    /// A table as a geodatabase has it — ADR-389: what a publish makes of it and the object id the geodatabase keeps, or the
+    /// reason it cannot be read.
     /// </summary>
-    private static async Task<IReadOnlyDictionary<string, string>> GeodatabaseRefusalsAsync(
-        SqlConnection connection, CancellationToken cancellation)
+    private static (SourceTable Table, string? Refusal) AsClass(
+        SourceTable table, SqlServerGeodatabase.Found? found)
     {
-        Dictionary<string, (string Schema, string Table, List<string> Columns, long? Versioned)> marked = new(StringComparer.Ordinal);
-
-        string markers = string.Join(", ", GeodatabaseClasses.MarkerColumns.Select(m => $"'{m}'"));
-
-        await using (SqlCommand command = new(
-            $"select TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME from INFORMATION_SCHEMA.COLUMNS where upper(COLUMN_NAME) in ({markers})",
-            connection))
-        await using (SqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false))
+        if (found is null)
         {
-            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
-            {
-                string key = $"{reader.GetString(0)}.{reader.GetString(1)}".ToLowerInvariant();
-
-                if (!marked.TryGetValue(key, out var entry))
-                {
-                    marked[key] = entry = (reader.GetString(0), reader.GetString(1), [], null);
-                }
-
-                entry.Columns.Add(reader.GetString(2));
-            }
+            return (table, null);
         }
 
-        await using (SqlCommand command = new(
-            """
-            if object_id(N'sde.SDE_table_registry') is not null
-                select r.owner, r.table_name, r.registration_id from sde.SDE_table_registry r
-                 where object_id(quotename(r.owner) + N'.' + quotename(N'a' + cast(r.registration_id as nvarchar(20)))) is not null
-            """, connection))
-        await using (SqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false))
-        {
-            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
-            {
-                string key = $"{reader.GetString(0)}.{reader.GetString(1)}".ToLowerInvariant();
-                long id = Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture);
+        GeodatabaseClass said = GeodatabaseClasses.Describe(
+            $"{table.SchemaName}.{table.TableName}", table.GeometryColumn, found.Columns, found.Registration);
 
-                marked[key] = marked.TryGetValue(key, out var entry)
-                    ? entry with { Versioned = id }
-                    : (reader.GetString(0), reader.GetString(1), [], id);
-            }
+        if (said.Refusal is { } why)
+        {
+            return (table, why);
         }
 
-        Dictionary<string, string> refused = new(StringComparer.Ordinal);
-
-        foreach ((string key, var entry) in marked)
+        if (said.Column is { } id)
         {
-            if (GeodatabaseClasses.Refusal($"{entry.Schema}.{entry.Table}", entry.Columns, entry.Versioned) is { } why)
-            {
-                refused[key] = why;
-            }
+            table = table with { CandidateObjectIdColumn = id, IdentityCandidates = [id] };
         }
 
-        return refused;
+        return (said.Reading is { } reading
+            ? table with { Geodatabase = GeodatabaseClasses.Says(reading), Writable = false }
+            : table, null);
     }
 
     /// <summary>One listed geometry table: offered, or skipped with the reason.</summary>

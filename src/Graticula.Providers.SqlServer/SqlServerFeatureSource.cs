@@ -89,7 +89,7 @@ public sealed class SqlServerFeatureSource : IFeatureSource, IFeatureSummaries, 
         }
 
         _connectionString = SqlServerConnections.For(locator, pooling: true);
-        _tableKey = SqlServerLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn;
+        _tableKey = SqlServerLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn + "." + layer.Geodatabase?.Rows;
         _layer = layer;
         _projector = projector;
         _timeout = statementTimeout ?? DefaultStatementTimeout;
@@ -106,7 +106,7 @@ public sealed class SqlServerFeatureSource : IFeatureSource, IFeatureSummaries, 
     public static void Forget(string locator, LayerDefinition layer)
     {
         ArgumentNullException.ThrowIfNull(layer);
-        Tables.TryRemove(SqlServerLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn, out _);
+        Tables.TryRemove(SqlServerLocator.DatabaseKey(locator) + "|" + layer.SchemaName + "." + layer.TableName + "." + layer.GeometryColumn + "." + layer.Geodatabase?.Rows, out _);
     }
 
     /// <summary>The relations a SQL Server layer answers itself; the rest are the geometry engine's (EngineRelations).</summary>
@@ -117,7 +117,7 @@ public sealed class SqlServerFeatureSource : IFeatureSource, IFeatureSummaries, 
 
     private string Shape => "t." + LayerDefinition.Quote(_layer.RequireGeometryColumn());
 
-    private string From => _layer.QuotedTable;
+    private string From => SqlServerGeodatabase.Relation(_layer);
 
     /// <summary>
     /// What a query reads: the table, or — with a <c>historicMoment</c> — the layer's history as it was then (ADR-207,
@@ -318,7 +318,8 @@ public sealed class SqlServerFeatureSource : IFeatureSource, IFeatureSummaries, 
         List<FieldDescription> fields = [.. table.Columns.Select(c => new FieldDescription(
             c.Name, c.Type, c.Nullable && !string.Equals(c.Name, _layer.IdentityColumn, StringComparison.Ordinal), c.MaxLength))];
 
-        bool writable = await SqlServerConnections.CanWriteAsync(connection, _layer.SchemaName, _layer.TableName, cancellationToken).ConfigureAwait(false);
+        // ADR-389: a geodatabase class is read only here, whatever the grant says.
+        bool writable = _layer.Geodatabase is null && await SqlServerConnections.CanWriteAsync(connection, _layer.SchemaName, _layer.TableName, cancellationToken).ConfigureAwait(false);
 
         Envelope? extent = _layer.IsTable ? null : await ExtentOfTableAsync(connection, table, cancellationToken).ConfigureAwait(false);
 
@@ -855,6 +856,12 @@ public sealed class SqlServerFeatureSource : IFeatureSource, IFeatureSummaries, 
                 if (_layer.GeometryColumn is { } shape && string.Equals(name, shape, StringComparison.Ordinal))
                 {
                     geography = string.Equals(type, "geography", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+
+                // ADR-389: the columns a geodatabase keeps its versions and its archive in are not the class's fields.
+                if (_layer.Geodatabase is not null && GeodatabaseReading.Keeps(name))
+                {
                     continue;
                 }
 

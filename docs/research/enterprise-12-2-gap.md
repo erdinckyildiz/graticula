@@ -38,7 +38,7 @@ group, role and sharing model.
 
 Three kinds of shop are stopped on the first day:
 
-- shops that use a utility network, branch versioning or an enterprise geodatabase (SDE);
+- ~~shops that use a utility network, branch versioning or an enterprise geodatabase (SDE)~~ (a hosted utility network since 2026-12-28, ADR-370; hosted branch versions since 2026-12-27, ADR-369; a geodatabase read as it stands since 2026-12-30, ADR-389);
 - shops that license Pro through the portal;
 - shops that host Dashboards or Experience Builder apps in the portal.
 
@@ -110,6 +110,7 @@ Both are band 1.
 | Sites (Enterprise Sites, Hub) | ~~Missing~~ **2026-12-29:** sites and pages run and are made in Studio, with search, item pages, downloads and feeds ([ADR-386](../adr/ADR-386-studio-runs-and-builds-sites.md)); no events, followers, initiatives or host names of a site's own | ADR-386 §5.9 |
 | Workflow Manager | ~~Missing~~ **2026-12-29:** a `Workflow` item's jobs go through steps people and the server do ([ADR-387](../adr/ADR-387-a-workflow-moves-jobs-through-steps.md)); the item and the REST interface are ours, not Workflow Manager's; no mail, timers or reports | ADR-387 §5.8 |
 | Knowledge graph | ~~Missing~~ **2026-12-30:** a `Knowledge Graph` item's entities and relationships are kept in the platform database and asked in a part of openCypher ([ADR-388](../adr/ADR-388-a-knowledge-graph-is-kept-in-postgresql.md)); the item and the REST interface are ours, not ArcGIS Knowledge's | ADR-388 §5.8 |
+| Enterprise geodatabase, `ST_GEOMETRY` | ~~Refused where versioned or archived (ADR-217); `ST_GEOMETRY` not read~~ **2026-12-30:** branch-versioned, archived and traditionally versioned classes answer their rows as they stand now, on PostgreSQL, SQL Server and Oracle, with labels, domains and subtypes ([ADR-389](../adr/ADR-389-a-geodatabase-class-is-read-as-it-stands-now.md)); read only, default version only, not yet measured against a geodatabase ArcGIS made | ADR-389 §5.8 |
 | Offline sync | Built: on-demand and preplanned areas in Field Maps, Download Map and Sync in Pro | ADR-288 ~~`REQUIRES PROTOTYPE`~~ `ACCEPTED` 2026-11-22; D-401 repaid |
 | Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321); **2026-12-16:** Studio's own Experience Builder runtime and builder decided (ADR-361): the runtime draws an experience's pages and its first widget set; the builder places, moves, resizes and sets them on a fixed page, saves the draft and publishes. ~~StoryMaps and Instant Apps are still stored, not run~~ **2026-12-29:** stories, briefings, collections and Instant Apps are drawn and made in Studio (ADR-384) | ADR-264, ADR-320, ADR-321, ADR-361, ADR-384 |
 | Survey123 field app | Not measured (own XLSForm client, ADR-287) | ADR-287 |
@@ -183,9 +184,9 @@ reopens an ADR or a scope line gets its own ADR before any code is written.
 ### Band 3: recorded, stays out
 
 - ~~**Branch versioning (XL):** Q-41, ADR-217.~~ Built for hosted services 2026-12-27, ADR-369.
-- **Utility and trace network service (XL).**
-- **Parcel fabric service (XL).**
-- **SDE and ST_GEOMETRY (XL):** ADR-205.
+- ~~**Utility and trace network service (XL).**~~ 2026-12-28, ADR-370.
+- ~~**Parcel fabric service (XL).**~~ 2026-12-28, ADR-371.
+- ~~**SDE and ST_GEOMETRY (XL):** ADR-205.~~ Read only since 2026-12-30, ADR-389.
 - **Pro licensing:** ADR-285.
 - ~~StoryMaps hosting~~ **2026-12-29:** stories, briefings, collections and Instant Apps run and are made in Studio ([ADR-384](../adr/ADR-384-studio-runs-and-builds-stories-and-instant-apps.md)).
 - ~~Notebooks~~ **2026-12-29:** ADR-385.

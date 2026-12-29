@@ -162,5 +162,5 @@ public sealed class PostGisRelatedRecords : IRelatedRecords
     }
 
     private static string Qualified(LayerDefinition layer) =>
-        $"{LayerDefinition.Quote(layer.SchemaName)}.{LayerDefinition.Quote(layer.TableName)}";
+        PostGisGeodatabase.Relation(layer);
 }

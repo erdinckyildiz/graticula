@@ -467,6 +467,29 @@ def refusals():
 
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
+    # What an enterprise geodatabase's class is to a listing and a publish (GeodatabaseClasses.cs, GeodatabaseSources.cs,
+    # Postgres/Oracle/SqlServerGeodatabase.cs; ADR-389).
+    "Branch versioned: the default version is read",
+    "Archived: the current rows are read",
+    "Versioned: the default version is read",
+    "Esri ST_GEOMETRY",
+    "'{0}' is branch versioned in an enterprise geodatabase, and this account cannot see all of the columns its default "
+    "version is told from: the object id, GDB_FROM_DATE and GDB_IS_DELETE. Grant select on the whole table (ADR-389).",
+    "'{0}' is versioned in an enterprise geodatabase (registration {1}): its edits are kept in delta tables beside it, and it "
+    "is read through its versioned view, '{2}', which is not there or which this account may not read. Make the view with "
+    "ArcGIS Pro's Create Versioned View tool, or grant select on it (ADR-389).",
+    "'{0}' is a column the geodatabase numbers its own history with, and a feature's number in it changes with every edit. "
+    "Name the class's object id, '{1}' instead.",
+    "Its column {0} holds no shape yet, and a geodatabase's reference is read from one.",
+    "Its shapes are in the geodatabase's spatial reference {0}, which names no EPSG code this server could look up.",
+    "It has no whole-number object id column, which ArcGIS needs.",
+    "The geodatabase's labels, domains and subtypes could not be read, so the layer has its column names.",
+    "The edits of '{0}' are not tracked: {1}.",
+    "Layer '{0}' cannot be edited: {1}.",
+    "it is read from an enterprise geodatabase whose table keeps more than the rows a reader sees, or a shape type only "
+    "ArcGIS writes, so it is served read only (ADR-389). Edit it with ArcGIS, or import it to have a copy that can be edited here",
+    "An attachment is an edit of its feature, and this layer has none: {0}.",
+    "A history is a trigger and a table beside the layer's, and this layer's table is a geodatabase's: {0}.",
     # What a knowledge graph answers (Knowledge/*.cs, Cypher*.cs, PostgresKnowledgeStore.cs; ADR-388).
     "You may read this graph and not change it.",
     "There is no entity “{0}” for the relationship.",

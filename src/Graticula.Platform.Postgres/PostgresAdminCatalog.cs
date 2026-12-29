@@ -277,13 +277,13 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                   (id, data_source_id, name, schema_name, table_name, geometry_column,
                    identity_column, object_id_column, srid, geometry_type,
                    service_id, layer_index, parent_layer_index, cache_seconds,
-                   symbology, symbology_updated_at)
+                   symbology, symbology_updated_at, geodatabase)
                 values
                   (gen_random_uuid(), @source, @name, @schema, @table, @geometry,
                    @identity, @objectid, @srid, @type,
                    @service, @index, @parent, @cache,
                    @symbology::text,
-                   case when @symbology::text is null then null else now() end)
+                   case when @symbology::text is null then null else now() end, @geodatabase::jsonb)
                 """,
                 connection,
                 transaction);
@@ -318,6 +318,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                 // geometry type that is neither a type nor its absence.
                 Value = layer.GeometryType is { } kind ? kind.ToString() : DBNull.Value,
             });
+            insert.Parameters.AddWithValue(
+                "geodatabase", (object?)GeodatabaseClasses.Write(layer.Geodatabase) ?? DBNull.Value);
             insert.Parameters.AddWithValue("service", serviceId);
             insert.Parameters.AddWithValue("index", at);
             insert.Parameters.AddWithValue("parent", (object?)parent ?? DBNull.Value);
@@ -672,7 +674,7 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
               (id, data_source_id, name, schema_name, table_name, geometry_column,
                identity_column, object_id_column, srid, geometry_type,
                service_id, layer_index, parent_layer_index, cache_seconds,
-               symbology, symbology_updated_at)
+               symbology, symbology_updated_at, geodatabase)
             select
                @id, @source, @name, @schema, @table, @geometry,
                @identity, @objectid, @srid, @type,
@@ -680,7 +682,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                -- <b>The drawing it was given, which this statement dropped until 2026-10-29</b>: LayerPublication
                -- carried a Symbology that only the composing publish read, so an analysis's drawn result arrived
                -- in one flat colour. Stamped only when there is one, as the composing publish stamps it.
-               @symbology::text, case when @symbology::text is null then null else now() end
+               @symbology::text, case when @symbology::text is null then null else now() end,
+               @geodatabase::jsonb
             from slot
             -- <b>The folder comes back with the index</b>, because the caller may have asked
             -- for one it did not get: a datastore publish naming 'turkiye' lands in 'hosted',
@@ -709,6 +712,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
             Value = (object?)publication.GeometryColumn ?? DBNull.Value,
         });
         command.Parameters.AddWithValue("identity", publication.IdentityColumn);
+        command.Parameters.AddWithValue(
+            "geodatabase", (object?)GeodatabaseClasses.Write(publication.Geodatabase) ?? DBNull.Value);
         command.Parameters.AddWithValue("srid", publication.Srid);
         command.Parameters.Add(new NpgsqlParameter("type", NpgsqlDbType.Text)
         {
@@ -903,6 +908,20 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
 
         command.Parameters.AddWithValue("id", layerId);
         command.Parameters.AddWithValue("field", (object?)field ?? DBNull.Value);
+
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> SetGeodatabaseAsync(
+        Guid layerId, Graticula.Catalog.GeodatabaseReading? reading, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            "update layer set geodatabase = @reading::jsonb, updated_at = now() where id = @id");
+
+        command.Parameters.AddWithValue("id", layerId);
+        command.Parameters.AddWithValue(
+            "reading", NpgsqlTypes.NpgsqlDbType.Text, (object?)GeodatabaseClasses.Write(reading) ?? DBNull.Value);
 
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
     }

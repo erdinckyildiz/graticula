@@ -338,7 +338,7 @@ public sealed class PostGisTileSource : ITileSource
         // position, so it is escaped rather than quoted as an identifier.
         string safeName = layerName.Replace("'", "''", StringComparison.Ordinal);
 
-        string column = LayerDefinition.Quote(_layer.RequireGeometryColumn());
+        string column = LayerDefinition.Quote(_layer.ShapeColumn ?? _layer.RequireGeometryColumn());
 
         // <b>Native to the tile's grid, which is Web Mercator unless the service chose another</b> —
         // ADR-096. For a Mercator service every expression below is the text it was before schemes existed.
@@ -362,6 +362,9 @@ public sealed class PostGisTileSource : ITileSource
         bool wide = _scheme.IsWebMercator
             && Graticula.Features.WideFilters.IsWide(new Graticula.Geometries.Envelope(0, 0, span, span), _scheme.Srid, _layer.Srid);
 
+        // ADR-389: an ST_GEOMETRY column's own index answers for the box too.
+        string? near = PostGisGeodatabase.Near(_layer, filterBox, "t.") is { } stored ? " and " + stored : null;
+
         string outputGeometry = native
             ? $"t.{column}"
             : $"ST_Transform(t.{column}, {_scheme.Srid.ToString(CultureInfo.InvariantCulture)})";
@@ -377,10 +380,10 @@ public sealed class PostGisTileSource : ITileSource
                  select ST_AsMVTGeom(
                             {Generalised("o.g", SimplifyWhen(_scheme))},
                             bounds.geom, {Extent}, {Buffer}, true) as geom{columns}
-                 from {LayerDefinition.Quote(_layer.SchemaName)}.{LayerDefinition.Quote(_layer.TableName)} t,
+                 from {PostGisGeodatabase.Named(_layer, "t")},
                       bounds,
                       lateral (select {outputGeometry} as g) o
-                 where {(wide ? "o.g && bounds.geom" : $"t.{column} && {filterBox}")}
+                 where {(wide ? "o.g && bounds.geom" : $"t.{column} && {filterBox}{near}")}
                    and {LargeEnough("o.g")}
              )
              select ST_AsMVT(tile.*, '{safeName}', {Extent}, 'geom') from tile

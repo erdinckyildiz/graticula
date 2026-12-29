@@ -76,6 +76,8 @@ public sealed class TilePipelineVersionTests
     /// its own question.
     /// </remarks>
     private const string RecordedHash =
+        // <b>Moved 2026-12-30 for ADR-389, and the version deliberately did not move.</b> `PostGisTileSource` reads a class of
+        // an enterprise geodatabase through the relation of its current rows. Every other layer's relation is its table, as before.
         // <b>Moved 2026-12-28 with the version, to 5.</b> A tile of the first levels over a layer in a local projection is
         // filled, where it was empty.
         // <b>Moved 2026-12-25 for ADR-366, and the version deliberately did not move.</b> The services directory's
@@ -244,7 +246,7 @@ public sealed class TilePipelineVersionTests
         // <b>Moved again 2026-11-16 for ADR-300, and the version did not move.</b> The tile statement leads with the
         // reader's `SET graticula.username` (ReaderSession), which returns no rows; and `Tileable` answers false for a
         // per-reader view, which only takes such a view out of tile lists. No tile, key or encoder byte changed.
-        "d21014abce34b4dce41bc192a4b6d1ceab637787f63ce0a7a068e06fd3407ab4";
+        "53821dd710fa25efbfc828716312034a2bca253af47db55a3436281c0325329e";
 
     /// <summary>The generation that hash belongs to.</summary>
     private const int RecordedVersion = 5;

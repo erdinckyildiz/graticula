@@ -3580,6 +3580,11 @@ internal static class HostedDataEndpoints
         LayerConnections connections,
         CancellationToken cancellation, WebhookRaiser? webhooks = null)
     {
+        if (found.Definition.Geodatabase is not null)
+        {
+            return new(409, $"The edits of '{found.Definition.Name}' are not tracked: {GeodatabaseSources.ReadOnly}.", []);
+        }
+
         (_, LayerDescription table) = await contexts.TableAsync(found, cancellation)
             .ConfigureAwait(false);
 

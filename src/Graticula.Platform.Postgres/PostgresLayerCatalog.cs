@@ -194,7 +194,11 @@ public sealed class PostgresLayerCatalog
 
         -- ADR-374, migration 163: what its images are, and where they are read from. On the end, read by name.
         l.oriented_imagery::text as oriented_imagery,
-        l.image_store
+        l.image_store,
+
+        -- ADR-389, migration 174: how the table is read when it is a class of an enterprise geodatabase, or null. On the
+        -- end, read by name.
+        l.geodatabase::text as geodatabase
         """;
 
     /// <summary>The joins a layer read needs: a layer, its source, its service.</summary>
@@ -507,7 +511,10 @@ public sealed class PostgresLayerCatalog
             srid: reader.GetInt32(5),
             identityColumn: reader.GetString(6),
             integerIdentityColumn: reader.IsDBNull(7) ? null : reader.GetString(7),
-            isHosted: reader.GetBoolean(8));
+            isHosted: reader.GetBoolean(8))
+        {
+            Geodatabase = Graticula.Platform.Admin.GeodatabaseClasses.Read(Nullable(reader, "geodatabase")),
+        };
 
         GeometryKind? geometryType = null;
 

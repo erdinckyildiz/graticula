@@ -28,7 +28,8 @@ and segfaults under emulation (measured, both 2022 and 2025) — and then:
 2. **As a registered database** — the customer's own Oracle, read in place, as a registered PostGIS database is
    ([ADR-095](ADR-095-registered-postgis-layers-serve-vector-tiles.md)) and as ArcGIS Enterprise references data in a
    registered enterprise geodatabase.
-3. **No SDE.** Graticula does not install, read or depend on Esri's geodatabase schema or its `ST_GEOMETRY`.
+3. **No SDE.** Graticula does not install, ~~read~~ or depend on Esri's geodatabase schema or its `ST_GEOMETRY`. *(Read,
+   read only, since 2026-12-30: [ADR-389](ADR-389-a-geodatabase-class-is-read-as-it-stands-now.md).)*
 4. **Versioning is undecided** — *"versiyonlu da olabilir, olmayabilir de"*. Branch versioning was asked for and then
    left for later; nothing here builds it, and nothing here may make it harder.
 5. **Graticula first; ArcGIS Pro opening the same tables directly is a prize, not a requirement.**

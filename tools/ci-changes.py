@@ -40,7 +40,7 @@ EVERY_BUILD = ("Directory.Build.props", "Directory.Build.targets", "Directory.Pa
 
 PROVIDERS = {
     "oracle": ("tests/Graticula.Providers.Oracle.Tests/Graticula.Providers.Oracle.Tests.csproj",
-               ["tools/oracle-test-seed.py"]),
+               ["tools/oracle-test-seed.py", "tools/oracle-geodatabase-seed.py"]),
     "mysql": ("tests/Graticula.Providers.MySql.Tests/Graticula.Providers.MySql.Tests.csproj", []),
     "sqlserver": ("tests/Graticula.Providers.SqlServer.Tests/Graticula.Providers.SqlServer.Tests.csproj", []),
 }

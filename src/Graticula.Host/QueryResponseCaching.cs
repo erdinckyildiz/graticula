@@ -343,6 +343,7 @@ internal static class QueryResponseCaching
             layer.Definition.IdentityColumn,
             layer.Definition.IntegerIdentityColumn,
             layer.Definition.IsHosted,
+            layer.Definition.Geodatabase,
             layer.DataSourceName,
             layer.GeometryType,
             layer.ServedSrid,
@@ -402,6 +403,7 @@ internal static class QueryResponseCaching
             [nameof(PublishedLayer.KeepsAttachments)] = "derived from AttachmentsIn and the definition (ADR-207)",
             [nameof(LayerDefinition.HasIntegerIdentity)] = "derived from IntegerIdentityColumn",
             [nameof(LayerDefinition.QuotedTable)] = "derived from SchemaName and TableName",
+            [nameof(LayerDefinition.ShapeColumn)] = "derived from GeometryColumn and Geodatabase (ADR-389)",
         };
 
     private static string ComputeETag(PublishedLayer layer, string? queryString, string version)

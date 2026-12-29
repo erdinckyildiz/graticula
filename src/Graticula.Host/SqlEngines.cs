@@ -85,10 +85,18 @@ internal interface ISqlEngine
     void ColumnsChanged(PublishedLayer layer);
 
     /// <summary>
-    /// Why a table cannot be published because an enterprise geodatabase versions or archives it — ADR-217 — or null,
-    /// also when it could not be asked.
+    /// What a table is to the enterprise geodatabase it may be in — ADR-217, ADR-389: how it is read, or why it is not; a
+    /// null when it could not be asked.
     /// </summary>
-    Task<string?> GeodatabaseRefusalAsync(string locator, string schema, string table, CancellationToken cancellationToken);
+    Task<GeodatabaseClass?> GeodatabaseAsync(
+        string locator, string schema, string table, string? geometryColumn, CancellationToken cancellationToken);
+
+    /// <summary>The labels, domains and subtypes a geodatabase keeps of a table, or null when there are none to read — ADR-389.</summary>
+    Task<GeodatabaseDefinitions?> GeodatabaseDefinitionsAsync(
+        string locator, string schema, string table, CancellationToken cancellationToken);
+
+    /// <summary>What a layer's rows are read from, in this engine's words: its table, or a geodatabase class's rows now.</summary>
+    string Relation(LayerDefinition layer);
 }
 
 /// <summary>The registered SQL engines, chosen by locator — ADR-208.</summary>
@@ -166,8 +174,15 @@ internal sealed class OracleEngine : ISqlEngine
 
     public void ColumnsChanged(PublishedLayer layer) => OracleFeatureSource.Forget(layer.ConnectionString, layer.Definition);
 
-    public Task<string?> GeodatabaseRefusalAsync(string locator, string schema, string table, CancellationToken cancellationToken) =>
-        OracleTableChecks.GeodatabaseRefusalAsync(locator, schema, table, cancellationToken);
+    public Task<GeodatabaseClass?> GeodatabaseAsync(
+        string locator, string schema, string table, string? geometryColumn, CancellationToken cancellationToken) =>
+        OracleGeodatabase.DescribeAsync(locator, schema, table, geometryColumn, cancellationToken);
+
+    public Task<GeodatabaseDefinitions?> GeodatabaseDefinitionsAsync(
+        string locator, string schema, string table, CancellationToken cancellationToken) =>
+        OracleGeodatabase.DefinitionsAsync(locator, schema, table, cancellationToken);
+
+    public string Relation(LayerDefinition layer) => OracleGeodatabase.Relation(layer);
 }
 
 internal sealed class MySqlEngine : ISqlEngine
@@ -235,8 +250,15 @@ internal sealed class MySqlEngine : ISqlEngine
     public void ColumnsChanged(PublishedLayer layer) => MySqlFeatureSource.Forget(layer.ConnectionString, layer.Definition);
 
     // ArcGIS keeps no enterprise geodatabase in MySQL, so nothing here can be one (ADR-217).
-    public Task<string?> GeodatabaseRefusalAsync(string locator, string schema, string table, CancellationToken cancellationToken) =>
-        Task.FromResult<string?>(null);
+    public Task<GeodatabaseClass?> GeodatabaseAsync(
+        string locator, string schema, string table, string? geometryColumn, CancellationToken cancellationToken) =>
+        Task.FromResult<GeodatabaseClass?>(GeodatabaseClass.Plain);
+
+    public Task<GeodatabaseDefinitions?> GeodatabaseDefinitionsAsync(
+        string locator, string schema, string table, CancellationToken cancellationToken) =>
+        Task.FromResult<GeodatabaseDefinitions?>(null);
+
+    public string Relation(LayerDefinition layer) => layer.QuotedTable;
 }
 
 internal sealed class SqlServerEngine : ISqlEngine
@@ -303,7 +325,14 @@ internal sealed class SqlServerEngine : ISqlEngine
 
     public void ColumnsChanged(PublishedLayer layer) => SqlServerFeatureSource.Forget(layer.ConnectionString, layer.Definition);
 
-    public Task<string?> GeodatabaseRefusalAsync(string locator, string schema, string table, CancellationToken cancellationToken) =>
-        SqlServerTableChecks.GeodatabaseRefusalAsync(locator, schema, table, cancellationToken);
+    public Task<GeodatabaseClass?> GeodatabaseAsync(
+        string locator, string schema, string table, string? geometryColumn, CancellationToken cancellationToken) =>
+        SqlServerGeodatabase.DescribeAsync(locator, schema, table, geometryColumn, cancellationToken);
+
+    public Task<GeodatabaseDefinitions?> GeodatabaseDefinitionsAsync(
+        string locator, string schema, string table, CancellationToken cancellationToken) =>
+        SqlServerGeodatabase.DefinitionsAsync(locator, schema, table, cancellationToken);
+
+    public string Relation(LayerDefinition layer) => SqlServerGeodatabase.Relation(layer);
 }
 

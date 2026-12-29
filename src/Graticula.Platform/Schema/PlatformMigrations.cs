@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(173);
+    public static SchemaVersion ComponentSchemaVersion => new(174);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -201,7 +201,19 @@ public static class PlatformMigrations
         ANotebookMayBeRunV171,
         AWorkflowHasJobsV172,
         AGraphHasEntitiesV173,
+        ALayerMayBeAGeodatabaseClassV174,
     ]);
+
+    /// <summary>
+    /// A layer may be a class of an enterprise geodatabase — ADR-389: which of its table's rows are the class's rows now, and
+    /// whether its shape is Esri's <c>ST_GEOMETRY</c>. Null for every other layer.
+    /// </summary>
+    /// <remarks><b>Expand</b>: a node older than this reads such a layer's table plainly until it is upgraded.</remarks>
+    private static Migration ALayerMayBeAGeodatabaseClassV174 => Migration.Expand(
+        new SchemaVersion(174),
+        "A layer may be a versioned, archived or ST_GEOMETRY class of an enterprise geodatabase (ADR-389).",
+
+        "alter table layer add column if not exists geodatabase jsonb");
 
     /// <summary>
     /// A graph has entities and relationships — ADR-388: what a <c>Knowledge Graph</c> item's types describe, and the functions a

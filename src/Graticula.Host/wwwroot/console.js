@@ -26089,6 +26089,8 @@ function pubDraw() {
         </div>`;
 
         if (!can) html += `<div class="pubwhy">${h(why)}</div>`;
+        // ADR-389: which rows of a geodatabase's class the layer will read, before it is dragged anywhere.
+        else if (t.geodatabase) html += `<div class="pubwhy">${h(t.geodatabase)}</div>`;
       }
     }
   }
@@ -27906,7 +27908,8 @@ function drawProbeRows() {
     ? `<tr><td colspan="6" class="empty">No table matches what you typed.</td></tr>`
     : pageOf("probeRows", shown).map(t => `<tr>
         <td class="val">${h(t.schemaName)}</td>
-        <td class="name" translate="no">${h(t.tableName)}</td>
+        <td class="name"><span translate="no">${h(t.tableName)}</span>${t.geodatabase
+          ? `<span class="rowmeta" style="display:block">${h(t.geodatabase)}</span>` : ""}</td>
         <td class="val">${h(t.geometryType)} · ${h(t.geometryColumn)}${t.ordinates
           ? ` <span class="bad-inline">${h(t.ordinates)}, served flat</span>` : ""}</td>
         <td class="num">${h(t.srid)}</td>
@@ -30216,6 +30219,7 @@ function showChosenTable() {
         ? `<code>${h(t.objectIdColumn)}</code>${wideObjectId(t) ? ` <span class="warn-inline">${WIDE_OBJECT_ID}</span>` : ""}`
         : `<span class="bad-inline">none — see below</span>`}</dd>
       <dt>Writable</dt><dd>${t.writable ? "yes" : "read only"}</dd>
+      ${t.geodatabase ? `<dt>Geodatabase</dt><dd>${h(t.geodatabase)}</dd>` : ""}
     </dl>`
     + (t.objectIdColumn
       ? `<p class="hint"><code>${h(t.objectIdColumn)}</code> is an integer column that identifies
@@ -30230,6 +30234,22 @@ function showChosenTable() {
   // rebuilt for every table.
   const use = $("rUseOid");
   if (use) use.onclick = () => { $("rIdentity").value = t.objectIdColumn; };
+}
+
+/** What a published layer was given by its geodatabase's own definitions, and what of them did not fit — ADR-389. */
+function carriedFromGeodatabase(carried) {
+  if (!carried) return [];
+
+  const given = [
+    carried.labels ? `Field labels: ${num(carried.labels)}` : "",
+    carried.domains.length ? `Fields with a domain: ${num(carried.domains.length)}` : "",
+    carried.subtypes ? `Subtype field: ${carried.subtypes}` : "",
+  ].filter(Boolean);
+
+  return [
+    ...given.map(line => `<span class="val">${h(line)}</span>`),
+    ...carried.notCarried.map(line => `<span class="val">${h(line)}</span>`),
+  ];
 }
 
 async function publishRegistered(event) {
@@ -30271,6 +30291,10 @@ async function publishRegistered(event) {
     // ADR-074: what happened to the elevation, in the report of the publish that
     // did it — the one moment the person deciding where this data lives is looking.
     created.elevation ? `<span class="val">${h(created.elevation)}</span>` : "",
+
+    // ADR-389: a geodatabase's class says how it is read, and what its labels, domains and subtypes gave the fields.
+    created.reads ? `<span class="val">${h(created.reads)}</span>` : "",
+    ...carriedFromGeodatabase(created.geodatabase),
   ]);
 
   await section("layers", loadLayers, "layers");
