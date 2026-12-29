@@ -1596,6 +1596,9 @@ def a_serving_assembly_that_reaches_for_the_network():
         # ADR-374: pictures of an oriented imagery layer, from a store in a bucket that an administrator registered or an
         # address a layer names. Refused for a private address unless Graticula:WebhooksAllowPrivate is set.
         "src/Graticula.Host/OrientedImagery/ImageStores.cs",
+        # ADR-387: a step of a workflow that posts to an address, which whoever saved the workflow gave. Nothing is posted until a
+        # job comes to such a step; a private address is refused unless Graticula:WebhooksAllowPrivate is set.
+        "src/Graticula.Host/Workflows/WorkflowRunner.cs",
         # ADR-381: a stream's feed, an address its owner gives and this server reads or listens to, and the addresses its
         # alerts are posted to. Nothing is read until somebody makes a feed; a private address is refused unless
         # Graticula:FeedsAllowPrivate, or for an alert Graticula:WebhooksAllowPrivate, is set.

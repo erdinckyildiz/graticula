@@ -190,6 +190,17 @@ public static class Documents
     /// <returns>Whether it is.</returns>
     public static bool IsSite(DocumentKind kind) => kind == Site || kind == HubSite;
 
+    // ADR-387: a workflow, the templates its jobs are created from. Its jobs are in tables of their own.
+    private static readonly DocumentKind Workflow = new("workflow", "application/json", WorkflowType, ".json");
+
+    /// <summary>The item type of a workflow, which is Graticula's own — ADR-387 §5.1.</summary>
+    public const string WorkflowType = "Workflow";
+
+    /// <summary>Whether a document is a workflow (ADR-387).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsWorkflow(DocumentKind kind) => kind == Workflow;
+
     // ADR-344 §5.3: a set of MCP tools offered at an address of its own, /mcp/{id}. Its content is { "tools": [names] }.
     // Graticula's own type: ArcGIS 12.2's MCP catalogs are server items whose type its public documentation does not name.
     private static readonly DocumentKind McpCatalog = new("mcpcatalog", "application/json", McpCatalogType, ".json");
@@ -343,7 +354,7 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Apps { get; } =
         [Dashboard, WebExperience, WebMappingApplication, Form, StoryMap, WebScene, FeatureServiceLink, MapServiceLink,
-         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage];
+         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage, Workflow];
 
     /// <summary>The app or link kind an ArcGIS item type names, or null for one that is not (ADR-264).</summary>
     /// <param name="arcGisType">The item type as a portal client sends it.</param>

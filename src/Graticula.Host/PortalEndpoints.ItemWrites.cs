@@ -344,7 +344,7 @@ internal static partial class PortalEndpoints
 
         if (item.Document is { } file)
         {
-            if (await UpdateDocumentAsync(file, Given, form, documentLimit, readLimit, documents, context.RequestServices, cancellation).ConfigureAwait(false) is { } why)
+            if (await UpdateDocumentAsync(context, file, Given, form, documentLimit, readLimit, documents, context.RequestServices, cancellation).ConfigureAwait(false) is { } why)
             {
                 return why;
             }
@@ -536,7 +536,7 @@ internal static partial class PortalEndpoints
     /// whole before any is written, by the console's own rules (ADR-188). Null when it is done, or the refusal.
     /// </summary>
     private static async Task<IResult?> UpdateDocumentAsync(
-        Document document, Func<string, string?> given, IFormCollection form, long limit, long packageLimit, IDocumentStore documents,
+        HttpContext context, Document document, Func<string, string?> given, IFormCollection form, long limit, long packageLimit, IDocumentStore documents,
         IServiceProvider services, CancellationToken cancellation)
     {
         string title = given("title") is { Length: > 0 } named ? named : document.Title;
@@ -655,7 +655,7 @@ internal static partial class PortalEndpoints
 
         if (app && (await AppFileTextAsync(form, limit, cancellation).ConfigureAwait(false) ?? given("text")) is { } text)
         {
-            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text)) is { } notJson)
+            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text) ?? Workflows.WorkflowDesk.Refusal(document.Kind, text)) is { } notJson)
             {
                 return PortalError(400, $"'{document.Title}' was not changed: {notJson}");
             }
@@ -707,6 +707,7 @@ internal static partial class PortalEndpoints
                     .ConfigureAwait(false)
                 : await documents.ReplaceAsync(document.Id, replaced.FileName, replaced.Kind, replaced.Content, cancellation)
                     .ConfigureAwait(false);
+            await Workflows.WorkflowDesk.SavedAsync(context, document, replaced.Content, cancellation).ConfigureAwait(false);
 
             // ADR-268, before the owner's own picture below, which then takes the slot as an owner's.
             await DocumentPictures.DrawAsync(services, document with { Kind = replaced.Kind }, replaced.Content,

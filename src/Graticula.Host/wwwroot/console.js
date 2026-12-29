@@ -220,6 +220,7 @@ const ICONS = {
   locator: '<path d="M8 14.2s-4.4-4.3-4.4-7.6a4.4 4.4 0 0 1 8.8 0c0 3.3-4.4 7.6-4.4 7.6z"/><circle cx="8" cy="6.5" r="1.6"/>',
   // ADR-223: a toolbox — two overlapping areas over a ground line, the sign the analysis tools have in the map's rail.
   analysis: '<circle cx="6" cy="6.8" r="3.2"/><circle cx="10.4" cy="9.6" r="3.6"/><path d="M1.6 14.2h12.8"/>',
+  workflow: '<rect x="5" y="1.8" width="6" height="3.6" rx=".8"/><rect x="1.4" y="10.6" width="6" height="3.6" rx=".8"/><rect x="8.6" y="10.6" width="6" height="3.6" rx=".8"/><path d="M8 5.4V8M4.4 10.6V8h7.2v2.6"/>',
 
   table: '<rect x="2.2" y="3.2" width="11.6" height="9.6" rx="1.1"/>'
        + '<path d="M2.2 6.3h11.6M6.6 6.3v6.5"/>',
@@ -3991,7 +3992,7 @@ function route() {
   // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
   // `#/experiences` is Experience Builder's home (ADR-361 §5.9).
   // `#/stories` and `#/instantapps` are StoryMaps' and Instant Apps' homes (ADR-384 §5.7).
-  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks", "sites"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
+  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks", "sites", "workflows"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
     showAppGallery(rest[0], rest[1]);
     return;
   }
@@ -29518,6 +29519,11 @@ function drawItemKinds() {
         <span><b>Notebook</b>
           <span>Python run on the server, cell by cell, over your layers and images, with words, charts and maps between — a Jupyter notebook.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindWorkflow">
+        <span class="glyph">${icon("workflow")}</span>
+        <span><b>Workflow</b>
+          <span>Jobs that go from step to step: who does what, what is asked and written down, and what the server does by itself in between.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindLocator">
         <span class="glyph">${icon("locator")}</span>
         <span><b>Locator</b>
@@ -36104,7 +36110,7 @@ $("analyzeDialog")?.addEventListener("close", () => {
 const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Microsoft Powerpoint", "CSV", "Image",
   // ADR-263, ADR-264: an export's file, and an app kept for the client that reads it.
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
-  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Notebook", "Document Link",
+  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Notebook", "Workflow", "Document Link",
   // ADR-386: a site and its pages, of ArcGIS Enterprise and of ArcGIS Hub.
   "Site Application", "Site Page", "Hub Site Application", "Hub Page",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
@@ -36147,7 +36153,7 @@ const DOC_KINDS = {
   streamservice: "Stream service",
   networkservice: "Network analysis service",
   mcpcatalog: "MCP catalog",
-  notebook: "Notebook",
+  notebook: "Notebook", workflow: "Workflow",
   site: "Site", hubsite: "Site", sitepage: "Site page", hubpage: "Site page",
 };
 
@@ -36244,6 +36250,8 @@ const DOC_ART = (() => {
     notebook: panel(20, 5, 80, 70) + `<path d="M30 5 V75" class="s2"/>` + [16, 32, 48, 64].map(y => `<path d="M15 ${y} H25" class="s4"/>`).join("")
       + line(36, 13, 30, "a4") + line(36, 20, 52) + `<rect x="36" y="28" width="56" height="16" rx="2" class="a2"/>` + line(40, 34, 26, "a4")
       + [36, 46, 56, 66, 76].map((x, i) => `<rect x="${x}" y="${70 - [9, 16, 12, 20, 14][i]}" width="7" height="${[9, 16, 12, 20, 14][i]}" class="a4"/>`).join(""),
+    workflow: `<path d="M60 20 V31 M60 31 H30 V36 M60 31 H90 V36 M30 50 V57 H60 V60 M90 50 V57 H60" class="s4"/><rect x="42" y="6" width="36" height="14" rx="3" class="a4"/>`
+      + `<rect x="12" y="36" width="36" height="14" rx="3" class="a3"/><rect x="72" y="36" width="36" height="14" rx="3" class="a3"/><rect x="42" y="60" width="36" height="14" rx="7" class="a4"/>`,
     site: siteArt, hubsite: siteArt, sitepage: siteArt, hubpage: siteArt,
     webexperience: browser(`<rect x="12" y="21" width="28" height="48" rx="2" class="a2"/>` + line(16, 26, 18, "a4") + line(16, 33, 14) + line(16, 39, 16)
       + `<rect x="44" y="21" width="64" height="48" rx="2" class="a3"/><path d="M44 52 L62 40 L76 50 L92 36 L108 46 L108 69 L44 69 Z" class="a4"/>`),
@@ -36355,13 +36363,14 @@ async function showDocumentItem(id) {
   await folderOfItem(doc);
   if (docOpen !== doc) return;
   // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
-  $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b>${h(doc.title)}</b>` : doc.variant
+  $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b>${h(doc.title)}</b>`
+    : doc.kind === "workflow" ? `<a href="#/workflows">Workflows</a> › <b>${h(doc.title)}</b>` : doc.variant
     ? `<a href="#/${/^site/.test(doc.variant) ? "sites" : doc.variant === "instantapp" ? "instantapps" : "stories"}">${/^site/.test(doc.variant) ? "Sites" : doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b>${h(doc.title)}</b>`
     : (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
   // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
-  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience" || doc.kind === "notebook" || doc.variant) {
+  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience" || doc.kind === "notebook" || doc.kind === "workflow" || doc.variant) {
     for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
   }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
@@ -36409,6 +36418,8 @@ async function showDocumentItem(id) {
     ${doc.variant === "instantapp" ? `<a class="btn primary" id="docOpenInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}">Open app</a>` : ""}
     ${doc.variant === "instantapp" && doc.manages ? `<a class="btn" id="docEditInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}#mode=edit">Configure app</a>` : ""}
     ${doc.kind === "notebook" ? `<a class="btn primary" id="docOpenNotebook" data-keep href="/studio/notebook.html?id=${encodeURIComponent(doc.id)}">Open notebook</a>` : ""}
+    ${doc.kind === "workflow" ? `<a class="btn primary" id="docOpenWorkflow" data-keep href="/studio/workflow.html?id=${encodeURIComponent(doc.id)}">Open workflow</a>` : ""}
+    ${doc.kind === "workflow" && doc.manages ? `<a class="btn" id="docEditWorkflow" data-keep href="/studio/workflow.html?id=${encodeURIComponent(doc.id)}#design">Edit design</a>` : ""}
     ${doc.kind === "form" && (formsOpenToMe() || doc.sharing === "public") ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
@@ -36416,7 +36427,7 @@ async function showDocumentItem(id) {
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "notebook" || doc.variant || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "notebook" || doc.kind === "workflow" || doc.variant || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
     ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
@@ -36638,6 +36649,8 @@ function drawDocSide() {
       ? "An ArcGIS Experience Builder experience. Studio draws and builds it from its own JSON (ADR-361), and ArcGIS Experience Builder can open the same item."
       : doc.kind === "notebook"
       ? "A Jupyter notebook. Python runs it on the server as whoever opens it; what its cells answered is kept in it."
+      : doc.kind === "workflow"
+      ? "The steps a job goes through, who does each and what is written down on the way. Open it to create jobs and to do what waits on you."
       : doc.kind === "storymap"
       ? "An ArcGIS StoryMaps story. Studio draws and writes it from its own JSON, and ArcGIS StoryMaps can open the same item."
       : doc.variant === "site"
@@ -36696,6 +36709,7 @@ function drawDocAbout(editing = false) {
       : doc.kind === "form" ? "No summary yet. A line on what this form asks and who fills it in makes it easier to find."
       : doc.kind === "locator" ? "No summary yet. A line on which addresses this finds and who uses it makes it easier to find."
       : doc.kind === "notebook" ? "No summary yet. A line on what this notebook works out makes it easier to find."
+      : doc.kind === "workflow" ? "No summary yet. A line on which jobs go through this workflow makes it easier to find."
       : doc.variant === "site" ? "No summary yet. A line on what this site offers and to whom makes it easier to find."
       : doc.app ? "No summary yet. A line on what this app shows and who uses it makes it easier to find."
       : docIsNet(doc) ? "No summary yet. A line on which streets this routes over and who uses it makes it easier to find."
@@ -36712,6 +36726,7 @@ function drawDocAbout(editing = false) {
         : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
         : doc.kind === "notebook" ? "What the notebook works out, from which layers, and when it is run."
+        : doc.kind === "workflow" ? "Which jobs go through it, who does them and who decides."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title and details</button>` : ""}

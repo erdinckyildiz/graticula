@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(171);
+    public static SchemaVersion ComponentSchemaVersion => new(172);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -199,7 +199,145 @@ public static class PlatformMigrations
         AGroupMayBeCarriedV169,
         TheQgisPluginSignsInV170,
         ANotebookMayBeRunV171,
+        AWorkflowHasJobsV172,
     ]);
+
+    /// <summary>
+    /// A workflow has jobs — ADR-387: the jobs made from its templates, what happened to each, the files added to them, and who
+    /// saved the workflow as it is, with whose rights the server does what a job asks of it.
+    /// </summary>
+    /// <remarks>
+    /// <b>A job keeps the template it was created from</b>, as text, so that changing the workflow changes no job already under way.
+    /// The item's removal takes the jobs with it, into the recycle bin and back. <b>Expand</b>: a node older than this has no door to
+    /// these tables, and does nothing for the jobs in them.
+    /// </remarks>
+    private static Migration AWorkflowHasJobsV172 => Migration.Expand(
+        new SchemaVersion(172),
+        "A workflow has jobs, moved through its steps by people and by the server (ADR-387).",
+
+        """
+        create table if not exists workflow_author (
+            item_id      uuid        not null primary key references document (item_id) on delete cascade,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            hash         text        not null
+        )
+        """,
+
+        "alter table workflow_author enable row level security",
+
+        "alter table workflow_author force row level security",
+
+        "drop policy if exists tenant_floor on workflow_author",
+
+        """
+        create policy tenant_floor on workflow_author
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists workflow_job (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id      uuid        not null references document (item_id) on delete cascade,
+            template_id  text        not null,
+            template     text        not null,
+            author_id    uuid,
+            number       integer     not null,
+            title        text        not null,
+            status       text        not null check (status in ('open', 'held', 'done', 'cancelled')),
+            priority     text        not null,
+            creator      text        not null,
+            assigned     jsonb       not null,
+            due          date,
+            fields       jsonb       not null default '{}'::jsonb,
+            answers      jsonb       not null default '{}'::jsonb,
+            location     text,
+            at           jsonb       not null default '[]'::jsonb,
+            waits_on     text[]      not null default '{}',
+            working      boolean     not null default false,
+            parent_id    uuid,
+            origin       text        not null default '',
+            version      bigint      not null default 1,
+            created_at   timestamptz not null default now(),
+            changed_at   timestamptz not null default now(),
+            closed_at    timestamptz,
+            unique (item_id, number)
+        )
+        """,
+
+        "alter table workflow_job enable row level security",
+
+        "alter table workflow_job force row level security",
+
+        "drop policy if exists tenant_floor on workflow_job",
+
+        """
+        create policy tenant_floor on workflow_job
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists workflow_job_waits on workflow_job using gin (waits_on)",
+
+        "create index if not exists workflow_job_working on workflow_job (changed_at) where working",
+
+        "create index if not exists workflow_job_parent on workflow_job (parent_id) where parent_id is not null",
+
+        """
+        create table if not exists workflow_event (
+            id           bigserial   not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            job_id       uuid        not null references workflow_job (id) on delete cascade,
+            kind         text        not null,
+            by_name      text        not null default '',
+            step         text,
+            said         text,
+            created_at   timestamptz not null default now()
+        )
+        """,
+
+        "alter table workflow_event enable row level security",
+
+        "alter table workflow_event force row level security",
+
+        "drop policy if exists tenant_floor on workflow_event",
+
+        """
+        create policy tenant_floor on workflow_event
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists workflow_event_of_job on workflow_event (job_id, id)",
+
+        """
+        create table if not exists workflow_file (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            job_id       uuid        not null references workflow_job (id) on delete cascade,
+            name         text        not null,
+            size         bigint      not null,
+            by_name      text        not null,
+            content      bytea       not null,
+            created_at   timestamptz not null default now()
+        )
+        """,
+
+        "alter table workflow_file enable row level security",
+
+        "alter table workflow_file force row level security",
+
+        "drop policy if exists tenant_floor on workflow_file",
+
+        """
+        create policy tenant_floor on workflow_file
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists workflow_file_of_job on workflow_file (job_id)");
 
     /// <summary>
     /// A notebook may be run on this server — ADR-385: the sessions people open and the runs made whole, the cells sent to each

@@ -641,6 +641,13 @@ public static class Program
                 services,
                 services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
 
+        // ADR-387: the jobs of workflows, and what they ask of the server.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IWorkflowStore>(services =>
+            new PostgresWorkflowStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<Workflows.WorkflowRunner>(
+            services, new PostgresWorkflowStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool))));
+        builder.Services.AddHostedService(services => services.GetRequiredService<Workflows.WorkflowRunner>());
+
         // ADR-383: a group's content, packed into a file and unpacked from one. The portal's endpoints run a small one themselves.
         builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<GroupPackages>(
             services, services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
@@ -3727,6 +3734,7 @@ public static class Program
         RelationshipEndpoints.Map(app);
         Graticula.Host.Forms.FormEndpoints.Map(app);  // ADR-287: forms as items, published to hosted layers
         Notebooks.NotebookEndpoints.Map(app);  // ADR-385: notebooks run here
+        Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(
             app, app.Services.GetService<Graticula.Host.Geocoding.GeocoderSettings>());  // ADR-258: absent unless configured

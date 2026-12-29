@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Graticula.Platform.Identity;
 
 namespace Graticula.Host;
 
@@ -33,6 +34,9 @@ internal static partial class SiteFeeds
     /// <param name="Summary">Its summary.</param>
     /// <param name="Publisher">The organisation's name.</param>
     internal sealed record Site(string Title, string Address, string Summary, string Publisher);
+
+    /// <summary>The word for what everybody may read, which an item's access and DCAT's accessLevel both use.</summary>
+    private static readonly string Open = SharingScope.Public.ToString().ToLowerInvariant();
 
     [GeneratedRegex(@"\{\{\s*(?<path>[^}|]*?)\s*(?:\|\|\s*(?<other>[^}]*?)\s*)?\}\}")]
     private static partial Regex Placeholder();
@@ -205,7 +209,7 @@ internal static partial class SiteFeeds
                 ["publisher"] = new JsonObject { ["@type"] = "org:Organization", ["name"] = site.Publisher },
                 ["contactPoint"] = new JsonObject { ["@type"] = "vcard:Contact", ["fn"] = Text(entry.Item, "owner") },
                 // The schema's own two words: a harvester is anonymous and reads what is public; a member may read more.
-                ["accessLevel"] = Text(entry.Item, "access") == "public" ? "public" : "non-public",
+                ["accessLevel"] = Text(entry.Item, "access") == Open ? Open : "non-public",
             };
 
             if (Extent(entry.Item) is { } spatial)

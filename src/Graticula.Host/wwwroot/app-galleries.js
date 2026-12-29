@@ -94,6 +94,19 @@ const AG_APPS = {
     glyph: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/>',
     page: "/studio/notebook.html", tile: "kindNotebook", oneDoor: true,
   },
+  // ADR-387 §5.6: workflows, opened at their jobs; the design is a tab of the same page.
+  workflows: {
+    kind: "workflow", title: "Workflows", one: "workflow", many: "workflows",
+    mine: "My workflows", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Jobs that go from step to step, with who does each and what is written down on the way.",
+    more: ["/studio/workflow.html", "See the jobs that wait on you"],
+    make: "New workflow",
+    none: "You have no workflows yet.", noneShared: "No workflow is shared with you.",
+    noneOrganization: "Nobody else in the organization has a workflow.",
+    noneFavorite: "No workflow is among your favorites. Add one from a card's menu.",
+    glyph: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>',
+    page: "/studio/workflow.html", tile: "kindWorkflow", oneDoor: true,
+  },
 };
 
 /** Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js). */
@@ -112,6 +125,8 @@ const AG_SAYS = {
     none: "No site matches “{0}”.", one: "1 site", many: "{0} sites" },
   notebooks: { search: "Search notebooks", reading: "Reading your notebooks…", failed: "Your notebooks could not be read: {0}",
     none: "No notebook matches “{0}”.", one: "1 notebook", many: "{0} notebooks" },
+  workflows: { search: "Search workflows", reading: "Reading your workflows…", failed: "Your workflows could not be read: {0}",
+    none: "No workflow matches “{0}”.", one: "1 workflow", many: "{0} workflows" },
 };
 const agSay = (key, value = "") => String(AG_SAYS[agState.app][key]).replace("{0}", value);
 
@@ -141,6 +156,7 @@ async function showAppGallery(app, scope) {
   document.title = `${a.title} · Graticula Studio`;
   $("agTitle").textContent = a.title;
   $("agAbout").textContent = a.about;
+  if (a.more) { const way = document.createElement("a"); [way.href, way.textContent] = a.more; $("agAbout").append(" ", way); }
   $("agNew").textContent = a.make;
   $("agFilter").value = agState.filter;
   const search = agSay("search");

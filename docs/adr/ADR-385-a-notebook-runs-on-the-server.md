@@ -145,5 +145,5 @@ ADR-223 (the sandbox and its fence), ADR-264 (a document whose content is JSON),
 
 ## 10. Conditions
 
-1. The page passes the interface review (ADR-034).
+1. The page passes the interface review (ADR-034). **DISCHARGED 2026-12-29**: a second round found every repair of the first holding.
 2. A notebook runs in the published server image, behind the fence, with matplotlib in it.

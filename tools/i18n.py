@@ -467,6 +467,31 @@ def refusals():
 
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
+    "Reopen the job first.",
+    # What a workflow's jobs answer and how their steps fail (Workflows/*.cs; ADR-387).
+    "There is no workflow here that you may open.",
+    "Changing this job is for those who work on it and for the workflow's managers.",
+    "That is for the workflow's managers.",
+    "That is for whoever created the job or has it, and for the workflow's managers.",
+    "The job is no longer at that step: somebody may have finished it.",
+    "The job is on hold: resume it first.",
+    "The job is over: reopen it to change it.",
+    "Trying a step again is for whoever has the job and for the workflow's managers.",
+    "{0} has taken this step.",
+    "This step is not yours to do.",
+    "{0} is a number.",
+    "{0} is at most 1,000 characters.",
+    "{0} is needed to create the job.",
+    "{0} may not be left empty.",
+    "There is no member '{0}' who may sign in.",
+    "A job has at most {0} files.",
+    "Only the groups the workflow names create jobs in it.",
+    "No path from this step fits the job.",
+    "It is not known with whose rights to do this. Open the workflow's design and save it, then create the job again.",
+    "'{0}' saved this workflow and may no longer sign in, so nothing is done for them. Somebody else has to save it.",
+    "{0} answered {1}.",
+    "{0} could not be reached: {1}",
+    "The address answered something that is not JSON, or more than 1 MB of it, so nothing of it could be kept in the job's fields.",
     "The cell was stopped.",
     # What a notebook answers (Notebooks/*.cs, PortalEndpoints.Tasks.cs; ADR-385).
     "A cell did not stop when it was asked to, so its Python was ended. Start it again to go on.",
@@ -635,8 +660,15 @@ def extract():
     for name in sorted(os.listdir(WWW)):  # said through t() and never matched against a page's text (i18n.js, compile)
         if name.endswith(".js") and name != "i18n.js":
             with open(os.path.join(WWW, name), encoding="utf-8") as f:
-                for text in re.findall(r'[Tt]\("(\{\d\} [a-z]+ \{\d\})"', f.read()):
+                for text in re.findall(r'(?:\b[Tt]\(|\btl\(|[:?] ?\[)"(\{\d\} [a-z]+ \{\d\})"', f.read()):
                     catalog.setdefault(text, set()).add(name)
+                f.seek(0)
+                # What a script says through tl() is words whatever they look like — "{0} KB", "contains the text {0}" —
+                # save one word in lower case: as an exact key it would match a field's name on every page (2026-12-29).
+                for text in re.findall(r'\btl\("((?:[^"\\\n]|\\.)+)"', f.read()):
+                    text = json.loads(f'"{text}"')
+                    if re.search(r"[A-Za-z]{2}", text) and not re.fullmatch(r"[a-z]+", text):
+                        catalog.setdefault(text, set()).add(name)
     for text in SERVER_SAYS:
         catalog.setdefault(text, {"ErrorResponse.cs"})
     os.makedirs(LOCALES, exist_ok=True)

@@ -42,6 +42,8 @@
       icon: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>' },
     { key: "notebook", name: "Notebooks", href: "/studio/notebooks", says: "Your Python notebooks, and a new one",
       icon: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/>' },
+    { key: "workflow", name: "Workflows", href: "/studio/workflows", says: "Your workflows, the jobs in them and a new one",
+      icon: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>' },
   ];
 
   const style = document.createElement("style");
