@@ -41,7 +41,7 @@ body.designing #stBar { display: none; }
 #sbMore { font-size: 18px; }
 
 #sbHalt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 16px; margin-inline-end: calc(-1 * var(--panel)); background: var(--alert-soft); border-block-end: 1px solid var(--alert-line); font: 14px/1.45 var(--sans); } #sbHalt p { margin: 0; flex: 1 1 320px; color: var(--alert); font-weight: 600; } #sbHalt span { color: var(--ink); }
-body.halted :is(#sbPanel, .sbAdd, #sbUndo, #sbRest, #sbMore, #sbTools) { display: none; } body.halted { --panel: 0px; }
+body.halted :is(#sbPanel, .sbAdd, .sbHandle, #sbPublish, #sbUndo, #sbRest, #sbMore, #sbTools) { display: none; } body.halted { --panel: 0px; }
 
 /* ---- the panel ---- */
 #sbPanel { position: fixed; z-index: 44; inset-block: 48px 0; inset-inline-end: 0; width: var(--panel); overflow-y: auto; background: var(--surface); border-inline-start: 1px solid var(--rule-strong); }
@@ -137,6 +137,8 @@ body.designing .stDeck { height: calc(100vh - 48px); }
   html:has(#sbPanel:not(.shut)) { scroll-padding-block-end: calc(46vh + 12px); }
   .sbPanelBar { position: sticky; inset-block-start: 0; z-index: 2; display: flex; justify-content: flex-end; padding: 6px 12px; background: var(--surface); border-block-end: 1px solid var(--rule); }
   .sbPanelIn { padding-block-start: 10px; }
+  /* Going back through the panel, what takes the focus stops short of the bar that stays at its top. */
+  #sbPanel { scroll-padding-block-start: 64px; }
   body.designing .stDeck { height: calc(100vh - 48px); }
   #sbPanelShow { display: inline-block; }
   .sbView { grid-template-columns: minmax(0, 1fr); }

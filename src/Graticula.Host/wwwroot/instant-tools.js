@@ -168,10 +168,10 @@
       const draw = focus => {
         body.replaceChildren();
         if (allSites.length) {
-          const s = choice([["", t("Every site")], ...allSites.map(r => [String(r.id), named(r, plan.site.name), true]).sort(byName)], now.site);
+          const s = choice([["", t("Every campus")], ...allSites.map(r => [String(r.id), named(r, plan.site.name), true]).sort(byName)], now.site);
           s.addEventListener("change", () => { Object.assign(now, { site: s.value, facility: "", level: "" }); see(allSites.find(r => String(r.id) === s.value)); draw("site"); apply(); });
           s.dataset.is = "site";
-          add(body, labelled("Site", s));
+          add(body, labelled("Campus", s));
         }
         const within = allFacilities.filter(r => !now.site || String(r.a[plan.facility.site]) === now.site);
         if (within.length) {

@@ -296,6 +296,7 @@ internal static partial class PortalEndpoints
         MapGroupPackages(app);  // ADR-383: a group's content in a file — PortalEndpoints.GroupPackages.cs
         MapItemExport(app);  // ADR-263: item.export — PortalEndpoints.ItemExport.cs
         MapAppItems(app);    // ADR-264: apps, links and item resources — PortalEndpoints.AppItems.cs
+        MapSites(app);       // ADR-386: sites by name, and their feeds — PortalEndpoints.Sites.cs
         MapTasks(app);       // ADR-385: tasks run on a schedule — PortalEndpoints.Tasks.cs
         MapUserResources(app); // ADR-321 §5.7, D-504: a member's app resources — PortalEndpoints.UserResources.cs
         MapItemMetadataAndComments(app); // ADR-267: metadata and comments — PortalEndpoints.ItemMetadataComments.cs

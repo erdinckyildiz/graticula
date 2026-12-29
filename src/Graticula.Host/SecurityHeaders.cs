@@ -168,7 +168,7 @@ internal static class SecurityHeaders
     /// frame them, because a story shows a dashboard and an experience shows a story. A page of this origin can already
     /// do anything such a page can, so a frame from here gives nothing away.
     /// </remarks>
-    private static readonly string[] ContentPages = ["/studio/story.html", "/studio/experience.html", "/studio/dashboard.html"];
+    private static readonly string[] ContentPages = ["/studio/story.html", "/studio/site.html", "/studio/experience.html", "/studio/dashboard.html"];
 
     internal static bool IsContentPage(PathString path) =>
         Array.Exists(ContentPages, page => path.Equals(page, StringComparison.OrdinalIgnoreCase));

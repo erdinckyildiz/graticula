@@ -3991,7 +3991,7 @@ function route() {
   // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
   // `#/experiences` is Experience Builder's home (ADR-361 §5.9).
   // `#/stories` and `#/instantapps` are StoryMaps' and Instant Apps' homes (ADR-384 §5.7).
-  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
+  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks", "sites"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
     showAppGallery(rest[0], rest[1]);
     return;
   }
@@ -29508,6 +29508,11 @@ function drawItemKinds() {
         <span><b>Instant app</b>
           <span>Your map or scene in a ready layout with the tools you choose, no building needed — an ArcGIS Instant Apps item.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindSite">
+        <span class="glyph">${icon("document")}</span>
+        <span><b>Site</b>
+          <span>A web site of your maps, apps and data at an address of its own, with pages, a search and downloads — an ArcGIS Enterprise Sites item.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindNotebook">
         <span class="glyph">${icon("analysis")}</span>
         <span><b>Notebook</b>
@@ -36100,6 +36105,8 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   // ADR-263, ADR-264: an export's file, and an app kept for the client that reads it.
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
   "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Notebook", "Document Link",
+  // ADR-386: a site and its pages, of ArcGIS Enterprise and of ArcGIS Hub.
+  "Site Application", "Site Page", "Hub Site Application", "Hub Page",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
   "Web Scene", "Scene Service",
   // ADR-322 (D-511): a network analysis service is a document whose content is its definition; its page is network-studio.js's.
@@ -36141,6 +36148,7 @@ const DOC_KINDS = {
   networkservice: "Network analysis service",
   mcpcatalog: "MCP catalog",
   notebook: "Notebook",
+  site: "Site", hubsite: "Site", sitepage: "Site page", hubpage: "Site page",
 };
 
 /** A document whose content is a service's definition rather than a file: no file to replace, no size (ADR-324, ADR-326). */
@@ -36213,6 +36221,9 @@ const DOC_ART = (() => {
   const line = (x, y, w, cls = "a3") => `<rect x="${x}" y="${y}" width="${w}" height="3" rx="1.5" class="${cls}"/>`;
   const browser = inner => `<rect x="6" y="6" width="108" height="68" rx="4" class="a1"/><rect x="6" y="6" width="108" height="10" rx="4" class="a2"/>`
     + `<circle cx="12" cy="11" r="1.6" class="a4"/><circle cx="17" cy="11" r="1.6" class="a4"/><circle cx="22" cy="11" r="1.6" class="a4"/>${inner}`;
+  // A site: its bar, a banner with a search, and four of its items under it (ADR-386).
+  const siteArt = browser(`<rect x="12" y="20" width="96" height="24" rx="2" class="a3"/>` + line(40, 25, 40, "a4") + `<rect x="34" y="33" width="52" height="7" rx="2" class="a1"/>`
+    + [12, 37, 62, 87].map(x => `<rect x="${x}" y="49" width="21" height="14" rx="2" class="a2"/>` + line(x, 66, 15, "a4")).join(""));
   const blocks = `<path d="M10 66 L60 52 L110 66 L60 78 Z" class="a2"/>`
     + `<path d="M30 60 L30 34 L42 30 L54 34 L54 64 L42 68 Z" class="a3"/><path d="M42 30 L54 34 L54 64 L42 68 Z" class="a4"/>`
     + `<path d="M60 58 L60 20 L72 16 L84 20 L84 62 L72 66 Z" class="a3"/><path d="M72 16 L84 20 L84 62 L72 66 Z" class="a4"/>`
@@ -36233,6 +36244,7 @@ const DOC_ART = (() => {
     notebook: panel(20, 5, 80, 70) + `<path d="M30 5 V75" class="s2"/>` + [16, 32, 48, 64].map(y => `<path d="M15 ${y} H25" class="s4"/>`).join("")
       + line(36, 13, 30, "a4") + line(36, 20, 52) + `<rect x="36" y="28" width="56" height="16" rx="2" class="a2"/>` + line(40, 34, 26, "a4")
       + [36, 46, 56, 66, 76].map((x, i) => `<rect x="${x}" y="${70 - [9, 16, 12, 20, 14][i]}" width="7" height="${[9, 16, 12, 20, 14][i]}" class="a4"/>`).join(""),
+    site: siteArt, hubsite: siteArt, sitepage: siteArt, hubpage: siteArt,
     webexperience: browser(`<rect x="12" y="21" width="28" height="48" rx="2" class="a2"/>` + line(16, 26, 18, "a4") + line(16, 33, 14) + line(16, 39, 16)
       + `<rect x="44" y="21" width="64" height="48" rx="2" class="a3"/><path d="M44 52 L62 40 L76 50 L92 36 L108 46 L108 69 L44 69 Z" class="a4"/>`),
     webscene: blocks, slpk: blocks, "3tz": blocks, meshlayer: blocks,
@@ -36344,7 +36356,7 @@ async function showDocumentItem(id) {
   if (docOpen !== doc) return;
   // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
   $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b>${h(doc.title)}</b>` : doc.variant
-    ? `<a href="#/${doc.variant === "instantapp" ? "instantapps" : "stories"}">${doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b>${h(doc.title)}</b>`
+    ? `<a href="#/${/^site/.test(doc.variant) ? "sites" : doc.variant === "instantapp" ? "instantapps" : "stories"}">${/^site/.test(doc.variant) ? "Sites" : doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b>${h(doc.title)}</b>`
     : (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
@@ -36392,6 +36404,8 @@ async function showDocumentItem(id) {
     ${doc.kind === "webexperience" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}${doc.manages ? "&amp;draft=true" : ""}">Open experience</a>` : ""}
     ${doc.kind === "storymap" && doc.manages ? `<a class="btn primary" id="docEditStory" data-keep href="/studio/story.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit story</a>` : ""}
     ${doc.kind === "storymap" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenStory" data-keep href="/studio/story.html?id=${encodeURIComponent(doc.id)}">Open story</a>` : ""}
+    ${/^site/.test(doc.variant || "") && doc.manages ? `<a class="btn primary" id="docEditSite" data-keep href="/studio/site.html?id=${encodeURIComponent(doc.id)}#mode=edit">${doc.variant === "site" ? "Edit site" : "Edit page"}</a>` : ""}
+    ${/^site/.test(doc.variant || "") ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenSite" data-keep href="/studio/site.html?id=${encodeURIComponent(doc.id)}">${doc.variant === "site" ? "Open site" : "Open page"}</a>` : ""}
     ${doc.variant === "instantapp" ? `<a class="btn primary" id="docOpenInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}">Open app</a>` : ""}
     ${doc.variant === "instantapp" && doc.manages ? `<a class="btn" id="docEditInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}#mode=edit">Configure app</a>` : ""}
     ${doc.kind === "notebook" ? `<a class="btn primary" id="docOpenNotebook" data-keep href="/studio/notebook.html?id=${encodeURIComponent(doc.id)}">Open notebook</a>` : ""}
@@ -36626,6 +36640,10 @@ function drawDocSide() {
       ? "A Jupyter notebook. Python runs it on the server as whoever opens it; what its cells answered is kept in it."
       : doc.kind === "storymap"
       ? "An ArcGIS StoryMaps story. Studio draws and writes it from its own JSON, and ArcGIS StoryMaps can open the same item."
+      : doc.variant === "site"
+      ? "A web site of pages, maps and the items of its groups. Studio draws and builds it from its own JSON, and ArcGIS Enterprise Sites and ArcGIS Hub keep the same kind of item."
+      : doc.variant === "sitepage"
+      ? "A page of a site. It has the header, the colours and the footer of the site it is in."
       : doc.variant === "instantapp"
       ? "An ArcGIS Instant Apps app. Studio draws and configures it from its own JSON, and ArcGIS Instant Apps can open the same item."
       : doc.link
@@ -36678,6 +36696,7 @@ function drawDocAbout(editing = false) {
       : doc.kind === "form" ? "No summary yet. A line on what this form asks and who fills it in makes it easier to find."
       : doc.kind === "locator" ? "No summary yet. A line on which addresses this finds and who uses it makes it easier to find."
       : doc.kind === "notebook" ? "No summary yet. A line on what this notebook works out makes it easier to find."
+      : doc.variant === "site" ? "No summary yet. A line on what this site offers and to whom makes it easier to find."
       : doc.app ? "No summary yet. A line on what this app shows and who uses it makes it easier to find."
       : docIsNet(doc) ? "No summary yet. A line on which streets this routes over and who uses it makes it easier to find."
       : doc.kind === "streamservice" ? "No summary yet. A line on what this stream carries and who sends it makes it easier to find."

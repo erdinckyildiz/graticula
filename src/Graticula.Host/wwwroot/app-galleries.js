@@ -70,6 +70,18 @@ const AG_APPS = {
     glyph: '<path d="M13 2L5 13h6l-1 9 8-12h-6z"/>',
     page: "/studio/experience.html", tile: "kindInstantApp",
   },
+  // ADR-386 §5.8: sites, of ArcGIS Enterprise's kind and of ArcGIS Hub's; a site's pages are found in its builder.
+  sites: {
+    kind: "site", variant: "site", anyKind: true, title: "Sites", one: "site", many: "sites",
+    mine: "My sites", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Web sites of your maps, apps and data, each with its pages, its search and its downloads.",
+    make: "New site",
+    none: "You have no sites yet.", noneShared: "No site is shared with you.",
+    noneOrganization: "Nobody else in the organization has a site.",
+    noneFavorite: "No site is among your favorites. Add one from a card's menu.",
+    glyph: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+    page: "/studio/site.html", tile: "kindSite",
+  },
   // ADR-385 §5.7: notebooks, opened on the page that runs them; there is no second door for editing.
   notebooks: {
     kind: "notebook", title: "Notebooks", one: "notebook", many: "notebooks",
@@ -96,6 +108,8 @@ const AG_SAYS = {
     none: "No story matches “{0}”.", one: "1 story", many: "{0} stories" },
   instantapps: { search: "Search instant apps", reading: "Reading your instant apps…", failed: "Your instant apps could not be read: {0}",
     none: "No instant app matches “{0}”.", one: "1 app", many: "{0} apps" },
+  sites: { search: "Search sites", reading: "Reading your sites…", failed: "Your sites could not be read: {0}",
+    none: "No site matches “{0}”.", one: "1 site", many: "{0} sites" },
   notebooks: { search: "Search notebooks", reading: "Reading your notebooks…", failed: "Your notebooks could not be read: {0}",
     none: "No notebook matches “{0}”.", one: "1 notebook", many: "{0} notebooks" },
 };
@@ -157,7 +171,7 @@ async function showAppGallery(app, scope) {
       typeof loadFavorites === "function" ? loadFavorites() : null,
       a.kind === "notebook" ? api("/content/notebooks").catch(() => null) : null]);
     agState.on = new Set((running?.open || []).map(o => o.item));
-    agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind && (!a.variant || d.variant === a.variant));
+    agState.docs = (answer?.documents || []).filter(d => (a.anyKind || d.kind === a.kind) && (!a.variant || d.variant === a.variant));
     agState.mayCreate = answer?.mayCreate !== false;
     if (!agState.mayCreate) $("agNew").hidden = true;
   } catch (e) {
@@ -431,11 +445,11 @@ function agCard(d) {
     <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}${a.kind === "form" && d.url
       ? `<span class="agrecords" data-ag-records="${h(d.id)}"></span>` : ""}</div>
     <div class="agbody">
-      <h2><a href="${a.kind === "form" ? item : a.page ? `${a.page}?id=${id}` : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
+      <h2><a href="${a.kind === "form" ? item : a.page ? `${a.page}?id=${id}` : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" id="agt-${h(d.id)}" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
       <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}${which ? ` <span class="hint">${which}</span>` : ""}${agState.on?.has(d.id) ? ' <span class="hint">Python is on</span>' : ""}</div>
     </div>
-    <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
+    <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-labelledby="agt-${h(d.id)}"><span class="aglinks">${ways.map(([label, href, key]) =>
       `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${a.kind === "form" ? agIcon(key) : ""}<span>${label}</span></a>`).join("")}</span>${
       a.kind === "form" ? `<button type="button" class="agfav" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v" aria-pressed="${agFavorite(d)}"
         aria-label="${h(`Favorite: ${title}`)}" title="Favorite">${AG_STAR}</button>` : ""}${agMenu(d, title)}</nav>

@@ -37,6 +37,9 @@
       icon: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M8 8h7M8 12h5"/>' },
     { key: "instant", name: "Instant apps", href: "/studio/instantapps", says: "Your instant apps, and a new one",
       icon: '<path d="M13 2L5 13h6l-1 9 8-12h-6z"/>' },
+    // ADR-386 §5.8: ArcGIS Enterprise Sites' home.
+    { key: "site", name: "Sites", href: "/studio/sites", says: "Your web sites, and a new one",
+      icon: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>' },
     { key: "notebook", name: "Notebooks", href: "/studio/notebooks", says: "Your Python notebooks, and a new one",
       icon: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/>' },
   ];

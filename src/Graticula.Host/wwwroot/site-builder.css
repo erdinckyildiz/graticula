@@ -1,0 +1,26 @@
+/*
+  Studio's site builder — ADR-386 §5.6: what story-builder.css does not have. The bar, the panel, the dialogs and the
+  fields are that file's; here are the marks on sections, cards, the header and the footer.
+*/
+body.site.designing #shHead, body.site.designing #shFoot, .shSection { position: relative; }
+body.designing .shPlace { padding-block-end: 90px; }
+body.designing .shSection { outline: 1px dashed transparent; outline-offset: -1px; } body.designing .shSection:hover { outline-color: var(--st-muted); }
+#stMain [data-card]:not(.sbChosen):hover { outline: 1px dashed var(--st-muted); outline-offset: 4px; }
+#stMain [data-card]:focus-visible { outline: 3px solid var(--st-accent); outline-offset: 4px; }
+#stMain [data-card][tabindex] { cursor: pointer; } #stMain [data-card] { scroll-margin-block: 90px; min-height: 24px; }
+#stMain .is-space { background: repeating-linear-gradient(-45deg, transparent 0 7px, color-mix(in srgb, var(--st-muted) 28%, transparent) 7px 8px); }
+#stMain .is-banner.sbChosen, #stMain .shSection.sbChosen { outline: 2px solid var(--st-accent) !important; outline-offset: -3px; } #stMain .is-banner:is(:hover, :focus-visible) { outline-offset: -3px; }
+:is(#shHead, #shFoot).sbChosen { outline: 2px solid currentColor; outline-offset: -4px; }
+.sbHandle { position: absolute; inset-block-start: 4px; inset-inline-start: 4px; z-index: 6; min-height: 28px; padding: 3px 10px; border: 1px solid #7e889a; border-radius: 4px; background: #fff; color: #101826; font: 600 12.5px/1.4 var(--sans); }
+.sbHandle:hover, .sbChosen > .sbHandle { background: #1257c2; border-color: #fff; color: #fff; }
+/* The mark of a section stands in a row of its own, over nothing the author wrote. */
+body.designing .shSection { padding-block-start: 42px; } body.site.designing :is(#shHead, #shFoot) { padding-block-start: 36px; }
+.sbBetween { max-width: 1170px; margin-inline: auto; padding: 8px 16px; }
+body.site #stMain .sbAdd { border: 1px dashed #5b6678; background: #fff; color: #44506a; font-weight: 400; } body.site #stMain .sbAdd:hover { border-style: solid; border-color: #1257c2; color: #1257c2; }
+body.site #stMain .sbHandle { min-height: 28px; padding: 3px 10px; border: 1px solid #7e889a; background: #fff; color: #101826; font: 600 12.5px/1.4 var(--sans); } body.site #stMain :is(.sbHandle:hover, .sbChosen > .sbHandle) { background: #1257c2; border-color: #fff; color: #fff; }
+.shSection .sbAdd.card { margin-block-start: 16px; } .shSection.fluid .sbAdd.card { width: calc(100% - 32px); margin: 10px 16px; }
+.sbGroups { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; max-height: 280px; overflow-y: auto; } .sbGroups legend { padding: 0; margin-block-end: 6px; font-weight: 600; font-size: 13px; } .sbGroups .sbField { margin-block-end: 6px; } .sbGroups span { overflow-wrap: anywhere; }
+#sbPanel .sbHint { overflow-wrap: anywhere; } #sbPanel .sbGroup > p { margin: 0 0 10px; overflow-wrap: anywhere; } #sbPanel .sbGroup .sbHint { margin-block-start: 4px; }
+#sbPanel .sbField.check { margin-block-end: 10px; }
+@media (pointer: coarse) { .sbHandle, body.site #stMain .sbHandle { min-height: 40px; } body.designing .shSection { padding-block-start: 54px; } body.site.designing :is(#shHead, #shFoot) { padding-block-start: 48px; } }
+@media (forced-colors: active) { .sbHandle { forced-color-adjust: none; } :is(#shHead, #shFoot).sbChosen { outline-color: Highlight; } }

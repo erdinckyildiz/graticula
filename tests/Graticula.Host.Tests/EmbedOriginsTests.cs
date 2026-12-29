@@ -92,6 +92,7 @@ public sealed class EmbedOriginsTests
     public void A_content_page_shows_the_allowed_sites_in_frames_pictures_and_videos_and_asks_them_nothing()
     {
         Assert.True(SecurityHeaders.IsContentPage("/studio/story.html"));
+        Assert.True(SecurityHeaders.IsContentPage("/studio/site.html"));
         Assert.True(SecurityHeaders.IsContentPage("/studio/experience.html"));
         Assert.False(SecurityHeaders.IsContentPage("/studio/index.html"));
         Assert.False(SecurityHeaders.IsContentPage("/server/story.html"));

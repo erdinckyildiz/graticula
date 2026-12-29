@@ -1964,9 +1964,10 @@
   /**
    * HTML from a dashboard, kept to formatting (ADR-320 §5.3): an allow-list of elements and attributes, no script, no
    * handler, no frame, links only http, https, mailto or relative. Written as a tokenizer rather than with the DOM so
-   * that it runs, and is tested, in Node.
+   * that it runs, and is tested, in Node. `classes`, where a page has any use for them (a site's text, ADR-386), turns an
+   * author's class into one of the page's own, or into nothing.
    */
-  function sanitizeHtml(html) {
+  function sanitizeHtml(html, { classes = null } = {}) {
     const source = String(html ?? "");
     let out = "";
     let at = 0;
@@ -1997,6 +1998,7 @@
         const key = a[1].toLowerCase();
         let value = a[2] === undefined ? "" : a[2].replace(/^["']|["']$/g, "");
         value = value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+        if (key === "class" && classes) { const own = classes(value); if (own) attrs.push(`class="${escapeHtml(own)}"`); continue; }
         if (!ALLOWED_ATTRS.has(key)) continue;
         if (key === "href") { const u = safeUrl(value); if (!u) continue; value = u; }
         if (key === "src") { if (name !== "img") continue; const u = safeUrl(value, true); if (!u) continue; value = u; }

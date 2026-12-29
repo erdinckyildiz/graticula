@@ -143,7 +143,7 @@ public static class Documents
 
     /// <summary>
     /// Which kind of its item type an app is, by its type keywords — ADR-384 §5.7: <c>story</c>, <c>briefing</c> or
-    /// <c>collection</c> for a StoryMap, <c>instantapp</c> for a Web Mapping Application made with Instant Apps.
+    /// <c>collection</c> for a StoryMap, <c>site</c> or <c>sitepage</c> for either type of one (ADR-386), <c>instantapp</c> for a Web Mapping Application made with Instant Apps.
     /// </summary>
     /// <param name="document">The document.</param>
     /// <returns>The kind, or null where the item type says it all.</returns>
@@ -158,6 +158,16 @@ public static class Documents
             return Has("storymapbriefing") || Has("alphabriefing") ? "briefing" : Has("storymapcollection") ? "collection" : "story";
         }
 
+        if (document.Kind == Site || document.Kind == HubSite)
+        {
+            return "site";
+        }
+
+        if (document.Kind == SitePage || document.Kind == HubPage)
+        {
+            return "sitepage";
+        }
+
         return document.Kind == WebMappingApplication && Has("instantApp") ? "instantapp" : null;
     }
 
@@ -168,6 +178,17 @@ public static class Documents
     /// <param name="kind">The document's kind.</param>
     /// <returns>Whether it is.</returns>
     public static bool IsNotebook(DocumentKind kind) => kind == Notebook;
+
+    // ADR-386: a site and its pages, as ArcGIS Enterprise Sites and ArcGIS Hub write them — one document, two item types each.
+    private static readonly DocumentKind Site = new("site", "application/json", "Site Application", ".json");
+    private static readonly DocumentKind SitePage = new("sitepage", "application/json", "Site Page", ".json");
+    private static readonly DocumentKind HubSite = new("hubsite", "application/json", "Hub Site Application", ".json");
+    private static readonly DocumentKind HubPage = new("hubpage", "application/json", "Hub Page", ".json");
+
+    /// <summary>Whether a document is a site, of either of its item types (ADR-386).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsSite(DocumentKind kind) => kind == Site || kind == HubSite;
 
     // ADR-344 §5.3: a set of MCP tools offered at an address of its own, /mcp/{id}. Its content is { "tools": [names] }.
     // Graticula's own type: ArcGIS 12.2's MCP catalogs are server items whose type its public documentation does not name.
@@ -322,7 +343,7 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Apps { get; } =
         [Dashboard, WebExperience, WebMappingApplication, Form, StoryMap, WebScene, FeatureServiceLink, MapServiceLink,
-         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook];
+         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage];
 
     /// <summary>The app or link kind an ArcGIS item type names, or null for one that is not (ADR-264).</summary>
     /// <param name="arcGisType">The item type as a portal client sends it.</param>
