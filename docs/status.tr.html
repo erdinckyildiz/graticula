@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>0458fdf4</code> · 2026-12-29 12:28</p>
+<p class="stamp">Şu commit’ten üretildi: <code>fd7991ad</code> · 2026-12-29 12:53</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">350</div><div class="kpi-l">ADR</div><div class="kpi-n">103 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">891/968</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">65 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi good"><div class="kpi-v">892/968</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">64 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">açık borç</div><div class="kpi-n">430 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8621</div><div class="kpi-l">test</div><div class="kpi-n">972 kaynak dosya, 438,952 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8635</div><div class="kpi-l">test</div><div class="kpi-n">973 kaynak dosya, 440,010 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">106 madde</span></div><p><b>65 ADR conditions</b> outstanding across 46 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">105 madde</span></div><p><b>64 ADR conditions</b> outstanding across 46 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -143,7 +143,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-352 · A server tells graticula.com that </div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-360 · Studio takes Portal&#x27;s shape, in it</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-365 · CI tests a change once, and by wha</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
-<div class="bar"><div class="bar-l">ADR-378 · A hosted service may be a linear r</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-079 · A web map is a saved document, and</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
@@ -177,6 +176,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-374 · A layer of camera points may hold </div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-375 · Scene Viewer: light of its own, wh</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-376 · The analysis tasks ArcGIS has are </div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-378 · A hosted service may be a linear r</div><div class="bar-t"><div class="bar-f" style="width:25%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>İnceleme kapıları (§66)</h2>
@@ -544,7 +544,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">375</td><td>Scene Viewer: light of its own, what stands behind, the place under the pointer, and a welcome</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">1/2</td></tr>
 <tr><td class="id">376</td><td>The analysis tasks ArcGIS has are run here</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/3</td></tr>
 <tr><td class="id">377</td><td>A layer&#x27;s drawing is changed through `updateDefinition`</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
-<tr><td class="id">378</td><td>A hosted service may be a linear referencing system</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the operations and their parameters (read from ArcGIS&#x27;s public pages) · MEDIUM on…</td><td class="num">0/2</td></tr>
+<tr><td class="id">378</td><td>A hosted service may be a linear referencing system</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on the operations and their parameters (read from ArcGIS&#x27;s public pages) · MEDIUM on…</td><td class="num">1/2</td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -714,7 +714,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3455</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.8%"></div></div><div class="bar-n">1305</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:38.2%"></div></div><div class="bar-n">1319</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:31.9%"></div></div><div class="bar-n">1103</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:19.2%"></div></div><div class="bar-n">663</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:18.3%"></div></div><div class="bar-n">631</div></div>
@@ -776,6 +776,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>fd7991ad</code><time>2026-12-29</time><span>A hosted service may be a linear referencing system, for LRServer (ADR-378)</span></li>
 <li><code>0458fdf4</code><time>2026-12-29</time><span>A classBreaks renderer keeps and serves its default symbol (ADR-377)</span></li>
 <li><code>dbc5ecf1</code><time>2026-12-29</time><span>A drawingInfo&#x27;s labels are named among the losses when a layer does not keep them (ADR-377)</span></li>
 <li><code>c8e0cb58</code><time>2026-12-29</time><span>A layer&#x27;s updateDefinition stores a drawingInfo, so an ArcGIS client can publish symbols (ADR-377)</span></li>
@@ -789,7 +790,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>2761ad0e</code><time>2026-12-28</time><span>A hosted service serves a parcel fabric: ParcelFabricServer, its set-up, its load, and its face to ArcGIS Pro (ADR-371)</span></li>
 <li><code>a8eaba7d</code><time>2026-12-28</time><span>The parcel fabric&#x27;s engine: building, dividing, merging, history, least squares and topology (ADR-371, first part)</span></li>
 <li><code>86a3b6c0</code><time>2026-12-28</time><span>The network dialog says a finished work of another service inside the open dialog too; ADR-370 condition 2 is discharged</span></li>
-<li><code>afe8920f</code><time>2026-12-28</time><span>The network dialog: names that another attribute has take nothing from it, and work goes to the service it was begun for (ADR-370, ux round 3)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

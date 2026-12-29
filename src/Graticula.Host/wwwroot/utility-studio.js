@@ -1518,6 +1518,8 @@
   document.addEventListener("input", event => {
     const t = event.target;
     if (!(t instanceof Element) || !t.closest("#untDialog")) return;
+    // What is typed counts before the field is left: Escape asks about it too. A search is no change.
+    if (unt?.draft && t.dataset.untFind === undefined && !/^unt-rule-(find|filter)$/.test(t.id) && t.type !== "file") unt.touched = true;
     if (unt?.draft && t.dataset.untFind !== undefined) {
       const i = Number(t.dataset.untFind), s = unt.draft.sources[i];
       unt.finds.set(s.sourceId, t.value);

@@ -242,13 +242,15 @@
   let lnrLast = "";
 
   /** A line in a live region that is already on the page, emptied first so the same sentence twice is said twice. */
-  function lnrSay(message, bad = false) {
+  function lnrSay(message, bad = false, heard = false) {
     lnrLast = message;
     const line = $("lnrSays");
     clearTimeout(lnrSaying);
     if (!line) return;
     line.textContent = "";
     line.classList.toggle("bad-inline", !!bad);
+    // What the page shows already is only read out here; the line keeps its room, so the buttons stay where they are.
+    line.style.clipPath = heard ? "inset(50%)" : "";
     if (message) lnrSaying = setTimeout(() => { if ($("lnrSays") === line) line.textContent = message; }, 30);
   }
 
@@ -448,7 +450,7 @@
         ${off ? `<div><dt>Events not on their route</dt><dd id="lnrOff">${num(off)}</dd></div>` : ""}
         ${s.edits && follows && s.behind ? `<div><dt>Route edits to apply to events</dt><dd id="lnrBehind">${num(s.behind)}</dd></div>` : ""}</dl>
       ${s.edits && follows && s.behind ? `<p class="hint">Events keep their old place until they are updated. What each event layer does after an edit is part of the set-up.</p>` : ""}
-      ${off ? `<p class="hint">These events name a route that is not there, or a measure that is not on it. Add the route, or correct the event; then it is placed.</p>` : ""}
+      ${off ? `<p class="hint">These events name a route that is not there, or a measure that is not on it. When you add the route, they are placed. If the route is there, correct the event.</p>` : ""}
       <div class="row">${s.edits && follows && s.behind ? `<button type="button" class="primary" id="lnrFollow" data-lnr-act>Update the events</button>` : ""}
         ${routes ? `<button type="button" id="lnrFind" data-lnr-act>Find a place on a route</button>` : ""}
         <a class="btn" href="webmap.html?service=${encodeURIComponent(lnrService(s))}" target="_blank" rel="noopener">Open in Map Viewer<span class="sr-only"> (new tab)</span></a></div>
@@ -918,14 +920,16 @@
     form.fieldMap = JSON.stringify(map);
     let said = [], result = {};
     if (!await lnrDo(button, routes ? "Adding the routes…" : "Adding the events…", async at => { ({ said, result } = await lnrJob(at, operation, form)); at.touched = false; }, routes ? "The routes were added." : "The events were added.")) return;
-    const count = Number(said[0]?.match(/\d+/)?.[0] || 0), notes = said.slice(1);
+    const count = Number(said[0]?.match(/\d+/)?.[0] || 0), notes = said.slice(1), placed = Number(result.placedEvents || 0);
     const sum = routes ? (count === 1 ? "1 route was added." : `${num(count)} routes were added.`) : (count === 1 ? "1 event was added." : `${num(count)} events were added.`);
+    const found = !placed ? "" : placed === 1 ? "1 event that waited for its route is on the map now." : `${num(placed)} events that waited for their route are on the map now.`;
     if (lnr !== s || (s.page !== "routes" && s.page !== "events")) return;
     s.touched = false;
-    if (!notes.length) { await lnrMain(sum, routes && !s.events.length ? "lnrFind" : routes ? "lnrAddEvents" : "lnrFind"); return; }
+    if (!notes.length) { await lnrMain([sum, found].filter(Boolean).map(lnrWord).join(" "), routes && !s.events.length ? "lnrFind" : routes ? "lnrAddEvents" : "lnrFind"); return; }
     // Something was left out or not placed: it is said here in the place of the form, before the page with the numbers.
     const nowhere = (result.noRoute || 0) + (result.noMatch || 0), partly = result.partialMatch || 0, all = Math.max(result.issueCount || 0, notes.length);
     const lines = [
+      found,
       nowhere ? (nowhere === count ? "None of them has a place on the map." : nowhere === 1 ? "1 of them has no place on the map." : `${num(nowhere)} of them have no place on the map.`) : "",
       partly ? (partly === 1 ? "1 of them is only partly on its route." : `${num(partly)} of them are only partly on their route.`) : ""].filter(Boolean);
     const what = [
@@ -934,16 +938,17 @@
       partly ? "Only partly on the route: the event is drawn where the route has its measures." : ""].filter(Boolean);
     $("lnrBody").innerHTML = `<div class="untwarn" id="lnrNotes" tabindex="-1"><p><b>${h(sum)}</b>${lines.map(x => ` <b>${h(x)}</b>`).join("")}</p>
       ${what.length ? `<ul>${what.map(x => `<li>${h(x)}</li>`).join("")}</ul>` : ""}</div>
-      <h4>What to look at</h4><ul class="lnrnotes">${notes.map(n => `<li><span>${h(n)}</span></li>`).join("")}</ul>
+      <h4>What to look at</h4>
       ${all > notes.length ? `<p class="hint">${h(`The first ${num(notes.length)} of ${num(all)} are listed.`)}</p>` : ""}
-      ${result.issues && (all > notes.length || notes.some(n => n.includes("…"))) ? `<div class="row"><button type="button" id="lnrIssues">Download the full list</button></div>` : ""}`;
+      ${result.issues && (all > notes.length || notes.some(n => n.includes("…"))) ? `<div class="row"><button type="button" id="lnrIssues">Download the full list</button></div>` : ""}
+      <ul class="lnrnotes">${notes.map(n => `<li><span>${h(n)}</span></li>`).join("")}</ul>`;
     s.issues = result.issues;
     s.byHand = {};
     $("lnrBody").scrollTop = 0;
     const next = routes && s.events.length && count > 0;
     $("lnrActions").innerHTML = `<button type="button" id="${routes ? "lnrAddRoutes" : "lnrAddEvents"}" data-lnr-act>${routes ? "Add more routes" : "Add more events"}</button>
       ${next ? `<button type="button" id="lnrAddEvents" data-lnr-act>Add events</button>` : ""} <button type="button" class="primary" id="lnrBack" data-lnr-act>Done</button>`;
-    lnrSay([sum, ...lines].map(lnrWord).join(" "));
+    lnrSay([sum, ...lines].map(lnrWord).join(" "), false, true);
     $("lnrNotes").focus();
   }
 

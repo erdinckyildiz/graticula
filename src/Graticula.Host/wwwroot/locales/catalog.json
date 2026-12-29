@@ -301,8 +301,8 @@
 "assistant-studio.js:611"
 ],
 "(new tab)": [
-"lrs-studio.js:445",
-"lrs-studio.js:552",
+"lrs-studio.js:447",
+"lrs-studio.js:554",
 "parcels-studio.js:378"
 ],
 "(no address yet)": [
@@ -546,11 +546,14 @@
 "1 entry in the service document, which counts a group layer and what is nested under it": [
 "console.js:9364"
 ],
+"1 event that waited for its route is on the map now.": [
+"lrs-studio.js:925"
+],
 "1 event was added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "1 event was updated.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "1 experience": [
 "app-galleries.js:59"
@@ -573,13 +576,13 @@
 "console.js:18719"
 ],
 "1 intersection was found.": [
-"lrs-studio.js:483"
+"lrs-studio.js:485"
 ],
 "1 is nearest to where the flow begins.": [
 "utility-studio.js:1098"
 ],
 "1 is not on its route": [
-"lrs-studio.js:462"
+"lrs-studio.js:464"
 ],
 "1 is not reviewed yet.": [
 "versions-studio.js:660"
@@ -615,10 +618,10 @@
 "oriented-studio.js:337"
 ],
 "1 of them has no place on the map.": [
-"lrs-studio.js:929"
+"lrs-studio.js:933"
 ],
 "1 of them is only partly on its route.": [
-"lrs-studio.js:930"
+"lrs-studio.js:934"
 ],
 "1 photograph has no location and is left out.": [
 "oriented-studio.js:339"
@@ -661,7 +664,7 @@
 "assistant-studio.js:611"
 ],
 "1 route was added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "1 row": [
 "dashboard.js:2287",
@@ -1233,7 +1236,7 @@
 "experience-builder.js:4651"
 ],
 "A fixed length": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "A folder holds pages in a menu. It has no page of its own to place widgets on: choose a page under it to edit.": [
 "experience.js:15944"
@@ -1290,7 +1293,7 @@
 "experience-builder.js:4320"
 ],
 "A gap in a route adds": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "A generated appearance is an answer, so the columns say so instead of opening on a form.": [
 "console.js:11895"
@@ -1415,7 +1418,7 @@
 "lrs-studio.js:186"
 ],
 "A linear referencing system says where something is by a route and the distance along it, such as kilometre 12.4 of a road. It keeps the routes and their history, and places what happens on them: accidents, speed limits, pipe sections. ArcGIS Pro's linear referencing tools edit it.": [
-"lrs-studio.js:266"
+"lrs-studio.js:268"
 ],
 "A link cannot fill this kind of question.": [
 "forms/fill.js:341",
@@ -1716,7 +1719,7 @@
 "webmap-assistant.js:167"
 ],
 "A point on a route": [
-"lrs-studio.js:671"
+"lrs-studio.js:673"
 ],
 "A point on the map, or the reader's own location": [
 "experience-builder.js:3061"
@@ -1841,7 +1844,7 @@
 "console.js:33301"
 ],
 "A route whose ID is there already": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "A row for each class": [
 "hosted-tasks.json"
@@ -1980,7 +1983,7 @@
 "console.js:36506"
 ],
 "A stretch of a route": [
-"lrs-studio.js:671"
+"lrs-studio.js:673"
 ],
 "A string is never closed": [
 "forms/xlsform-eval.js:193"
@@ -2446,7 +2449,7 @@
 ],
 "Action": [
 "console.js:35670",
-"lrs-studio.js:464"
+"lrs-studio.js:466"
 ],
 "Actions": [
 "collab-studio.js:331",
@@ -2517,7 +2520,7 @@
 ],
 "Add a field": [
 "analysis-forms.js:218",
-"lrs-studio.js:631"
+"lrs-studio.js:633"
 ],
 "Add a figure": [
 "join-studio.js:211"
@@ -2579,7 +2582,7 @@
 "console.js:32262"
 ],
 "Add a network": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Add a network attribute": [
 "utility-studio.js:1076"
@@ -2626,7 +2629,7 @@
 "form-designer.js:1062"
 ],
 "Add a rule": [
-"lrs-studio.js:637",
+"lrs-studio.js:639",
 "utility-studio.js:1146"
 ],
 "Add a screen": [
@@ -2721,7 +2724,7 @@
 "dashboard-designer.js:214"
 ],
 "Add an event layer": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Add an image": [
 "analysis-forms.js:206"
@@ -2730,7 +2733,7 @@
 "experience-builder.js:3151"
 ],
 "Add an intersection layer": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Add as one map image": [
 "webmap.js:2544"
@@ -2787,9 +2790,9 @@
 "dashboard-designer.js:498"
 ],
 "Add events": [
-"lrs-studio.js:469",
-"lrs-studio.js:794",
-"lrs-studio.js:798"
+"lrs-studio.js:471",
+"lrs-studio.js:796",
+"lrs-studio.js:800"
 ],
 "Add favorite": [
 "console.js:10592",
@@ -2858,10 +2861,10 @@
 "index.html:2666"
 ],
 "Add more events": [
-"lrs-studio.js:944"
+"lrs-studio.js:949"
 ],
 "Add more routes": [
-"lrs-studio.js:944"
+"lrs-studio.js:949"
 ],
 "Add my position": [
 "forms/fill.js:264",
@@ -2895,9 +2898,9 @@
 "webmap-form.js:186"
 ],
 "Add routes": [
-"lrs-studio.js:469",
-"lrs-studio.js:781",
-"lrs-studio.js:785"
+"lrs-studio.js:471",
+"lrs-studio.js:783",
+"lrs-studio.js:787"
 ],
 "Add rule": [
 "utility-studio.js:1177"
@@ -3090,13 +3093,13 @@
 "webmap.js:5498"
 ],
 "Adding the events…": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "Adding the features…": [
 "console.js:33572"
 ],
 "Adding the routes…": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "Adding {0} ({1})…": [
 "console.js:41693"
@@ -3693,19 +3696,19 @@
 "experience-builder.js:441"
 ],
 "An event can then also say how far it is from an intersection, another event or a coordinate.": [
-"lrs-studio.js:679"
+"lrs-studio.js:681"
 ],
 "An event is": [
-"lrs-studio.js:671"
+"lrs-studio.js:673"
 ],
 "An event layer holds what lies on routes: a point at a measure, or a line from one measure to another. Add your own fields on the layer's page afterwards.": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "An event may run over several routes of a line": [
-"lrs-studio.js:674"
+"lrs-studio.js:676"
 ],
 "An event that stays in place gets a new measure. One that moves with its measure goes where that measure is now.": [
-"lrs-studio.js:673"
+"lrs-studio.js:675"
 ],
 "An experience keeps at least one page.": [
 "experience-builder.js:1521"
@@ -3764,7 +3767,7 @@
 "console.js:41814"
 ],
 "An intersection layer has a point wherever a route crosses another route, or a feature of another layer.": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "An old primary that came back. Read-only, and nothing writes to it.": [
 "store-ha.js:50"
@@ -4486,7 +4489,7 @@
 "utility-studio.js:1252"
 ],
 "Asset types: {0}": [
-"utility-studio.js:1526"
+"utility-studio.js:1528"
 ],
 "Assignees": [
 "console.js:6999",
@@ -4510,7 +4513,7 @@
 "index.html:1259"
 ],
 "At both ends": [
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "At each feature's address": [
 "oriented-studio.js:206"
@@ -4601,12 +4604,12 @@
 "At the end": [
 "experience-builder.js:2857",
 "experience-builder.js:3342",
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "At the start": [
 "experience-builder.js:2857",
 "experience-builder.js:3342",
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "At the top": [
 "experience-builder.js:2857"
@@ -5021,7 +5024,7 @@
 "console.js:115"
 ],
 "Bearer {0}": [
-"lrs-studio.js:954",
+"lrs-studio.js:959",
 "oriented-source.js:29",
 "scene-welcome.js:31"
 ],
@@ -5899,8 +5902,8 @@
 "dashboard-designer.js:1929"
 ],
 "Change the networks and layers": [
-"lrs-studio.js:467",
-"lrs-studio.js:564"
+"lrs-studio.js:469",
+"lrs-studio.js:566"
 ],
 "Change the parcel types": [
 "parcels-studio.js:397",
@@ -6352,7 +6355,7 @@
 "assistant-settings.js:186"
 ],
 "Choose a network": [
-"lrs-studio.js:627"
+"lrs-studio.js:629"
 ],
 "Choose a number field in the Charts panel.": [
 "webmap-charts.js:419"
@@ -6563,7 +6566,7 @@
 "stream-core.js:106"
 ],
 "Choose the field.": [
-"lrs-studio.js:890"
+"lrs-studio.js:892"
 ],
 "Choose the fields that must match.": [
 "join-studio.js:134"
@@ -6591,7 +6594,7 @@
 "collab-studio.js:632"
 ],
 "Choose the layer or table with the events.": [
-"lrs-studio.js:887"
+"lrs-studio.js:889"
 ],
 "Choose the layer whose selected records {0} reports on, in its settings.": [
 "experience.js:14073"
@@ -6606,7 +6609,7 @@
 "experience.js:10248"
 ],
 "Choose the lines to make routes of.": [
-"lrs-studio.js:887"
+"lrs-studio.js:889"
 ],
 "Choose the network attribute of the total, or remove the total.": [
 "utility-studio.js:347"
@@ -7412,7 +7415,7 @@
 "hosted-tasks.json"
 ],
 "Compared as": [
-"lrs-studio.js:658"
+"lrs-studio.js:660"
 ],
 "Compares found objects with known ones.": [
 "hosted-tasks.json"
@@ -8362,7 +8365,7 @@
 "console.js:29105"
 ],
 "Crossed with": [
-"lrs-studio.js:691"
+"lrs-studio.js:693"
 ],
 "Crosses": [
 "arcade.js:3390",
@@ -8733,7 +8736,7 @@
 "experience-builder.js:3229"
 ],
 "Decimals of a measure": [
-"lrs-studio.js:634"
+"lrs-studio.js:636"
 ],
 "Decline": [
 "assistant-studio.js:991",
@@ -9254,17 +9257,17 @@
 "hosted-tasks.json"
 ],
 "Derived": [
-"lrs-studio.js:458"
+"lrs-studio.js:460"
 ],
 "Derived from": [
-"lrs-studio.js:458",
-"lrs-studio.js:627"
+"lrs-studio.js:460",
+"lrs-studio.js:629"
 ],
 "Derived from the document, in the three renderer families a client understands —": [
 "console.js:11895"
 ],
 "Derived: one route for each line of another network": [
-"lrs-studio.js:625"
+"lrs-studio.js:627"
 ],
 "Descending": [
 "dashboard-designer.js:1308",
@@ -9299,7 +9302,7 @@
 "collab-studio.js:606"
 ],
 "Description (optional)": [
-"lrs-studio.js:581",
+"lrs-studio.js:583",
 "scene.js:1867",
 "versions-studio.js:419"
 ],
@@ -9677,7 +9680,7 @@
 "hosted-tasks.json"
 ],
 "Distances from a reference point": [
-"lrs-studio.js:678"
+"lrs-studio.js:680"
 ],
 "Distances that vary (HDBSCAN)": [
 "hosted-tasks.json"
@@ -9890,7 +9893,7 @@
 "experience.js:5704"
 ],
 "Download the full list": [
-"lrs-studio.js:939"
+"lrs-studio.js:943"
 ],
 "Download the invitation for {0}": [
 "collab-studio.js:413"
@@ -9920,7 +9923,7 @@
 "console.js:34812"
 ],
 "Downloading the list…": [
-"lrs-studio.js:953"
+"lrs-studio.js:958"
 ],
 "Downloading the records…": [
 "forms/fill.js:450",
@@ -10393,7 +10396,7 @@
 "console.js:24861"
 ],
 "Each line becomes a route. A copy of the line is kept as its centreline.": [
-"lrs-studio.js:781"
+"lrs-studio.js:783"
 ],
 "Each machine keeps its own server directories:": [
 "console.js:46289"
@@ -10447,7 +10450,7 @@
 "experience-builder.js:5921"
 ],
 "Each route is measured by itself, as in a road network.": [
-"lrs-studio.js:626"
+"lrs-studio.js:628"
 ],
 "Each row shows": [
 "dashboard-designer.js:1302"
@@ -10671,7 +10674,7 @@
 "console.js:15938"
 ],
 "Editing": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Editing and export": [
 "console.js:12714"
@@ -11057,7 +11060,7 @@
 "lrs-studio.js:177"
 ],
 "End the old one when the new one begins": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "End their session": [
 "versions-studio.js:537"
@@ -11066,10 +11069,10 @@
 "versions-studio.js:847"
 ],
 "End those that a new one covers": [
-"lrs-studio.js:874"
+"lrs-studio.js:876"
 ],
 "End those with the same ID": [
-"lrs-studio.js:875"
+"lrs-studio.js:877"
 ],
 "End your other session?": [
 "versions-studio.js:847"
@@ -11103,7 +11106,7 @@
 "console.js:44571"
 ],
 "Engineering routes one after another make a line, and an event may run over several of them. You can then add a derived network, which measures each line from end to end.": [
-"lrs-studio.js:626"
+"lrs-studio.js:628"
 ],
 "English": [
 "console.js:42217"
@@ -11369,11 +11372,11 @@
 "console.js:45169"
 ],
 "Event layer": [
-"lrs-studio.js:796"
+"lrs-studio.js:798"
 ],
 "Event layers": [
-"lrs-studio.js:460",
-"lrs-studio.js:578"
+"lrs-studio.js:462",
+"lrs-studio.js:580"
 ],
 "Events": [
 "console.js:45218",
@@ -11381,19 +11384,19 @@
 "console.js:45393"
 ],
 "Events keep their old place until they are updated. What each event layer does after an edit is part of the set-up.": [
-"lrs-studio.js:450"
+"lrs-studio.js:452"
 ],
 "Events not on their route": [
-"lrs-studio.js:448"
+"lrs-studio.js:450"
 ],
 "Events now": [
-"lrs-studio.js:447"
+"lrs-studio.js:449"
 ],
 "Events that are there already": [
-"lrs-studio.js:851"
+"lrs-studio.js:853"
 ],
 "Events that name a route by your own number will not find it. Choose this only if your events do not exist yet.": [
-"lrs-studio.js:629"
+"lrs-studio.js:631"
 ],
 "Every": [
 "hosted-tasks.json"
@@ -12290,7 +12293,7 @@
 "console.js:7247"
 ],
 "Field for": [
-"lrs-studio.js:830"
+"lrs-studio.js:832"
 ],
 "Field group group_{0} added. Name it and tick its fields.": [
 "contingent-studio.js:511"
@@ -12353,46 +12356,46 @@
 "hosted-tasks.json"
 ],
 "Field with its name": [
-"lrs-studio.js:697"
+"lrs-studio.js:699"
 ],
 "Field with the ID of the route it ends on": [
-"lrs-studio.js:848"
+"lrs-studio.js:850"
 ],
 "Field with the end date": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "Field with the event's ID": [
-"lrs-studio.js:849"
+"lrs-studio.js:851"
 ],
 "Field with the first measure": [
-"lrs-studio.js:836",
-"lrs-studio.js:846"
+"lrs-studio.js:838",
+"lrs-studio.js:848"
 ],
 "Field with the last measure": [
-"lrs-studio.js:836",
-"lrs-studio.js:846"
+"lrs-studio.js:838",
+"lrs-studio.js:848"
 ],
 "Field with the line's name": [
-"lrs-studio.js:833"
+"lrs-studio.js:835"
 ],
 "Field with the measure": [
-"lrs-studio.js:847"
+"lrs-studio.js:849"
 ],
 "Field with the parcel's name": [
 "parcels-studio.js:587"
 ],
 "Field with the place on the line": [
-"lrs-studio.js:833"
+"lrs-studio.js:835"
 ],
 "Field with the route's ID": [
-"lrs-studio.js:831",
-"lrs-studio.js:845"
+"lrs-studio.js:833",
+"lrs-studio.js:847"
 ],
 "Field with the route's name": [
-"lrs-studio.js:832"
+"lrs-studio.js:834"
 ],
 "Field with the start date": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "Field with the stated area": [
 "parcels-studio.js:588"
@@ -12412,7 +12415,7 @@
 "utility-studio.js:1006"
 ],
 "Fields of the route ID": [
-"lrs-studio.js:630"
+"lrs-studio.js:632"
 ],
 "Fields of the same name become one; the others are kept apart.": [
 "analysis.js:343"
@@ -12676,8 +12679,8 @@
 "console.js:7567"
 ],
 "Find a place on a route": [
-"lrs-studio.js:453",
-"lrs-studio.js:512"
+"lrs-studio.js:455",
+"lrs-studio.js:514"
 ],
 "Find a tool": [
 "analysis.js:165"
@@ -12689,7 +12692,7 @@
 "console.js:29399"
 ],
 "Find again": [
-"lrs-studio.js:466"
+"lrs-studio.js:468"
 ],
 "Find an asset type": [
 "utility-studio.js:1019"
@@ -12713,7 +12716,7 @@
 "dashboard.js:3526"
 ],
 "Find intersections": [
-"lrs-studio.js:466"
+"lrs-studio.js:468"
 ],
 "Find it in My content": [
 "raster-save.js:242"
@@ -12743,7 +12746,7 @@
 "hosted-tasks.json"
 ],
 "Find the intersections again after routes are added or edited.": [
-"lrs-studio.js:463"
+"lrs-studio.js:465"
 ],
 "FindCentroids": [
 "analysis.js:39",
@@ -12755,7 +12758,7 @@
 "graticula-scene-tools.js:820"
 ],
 "Finding the intersections…": [
-"lrs-studio.js:484"
+"lrs-studio.js:486"
 ],
 "Finding the route…": [
 "experience.js:12282",
@@ -12853,7 +12856,7 @@
 "experience.js:6229"
 ],
 "First is": [
-"lrs-studio.js:657"
+"lrs-studio.js:659"
 ],
 "First line": [
 "utility-studio.js:1160"
@@ -13119,10 +13122,10 @@
 "parcels-studio.js:479"
 ],
 "For example Speed limits or Accidents.": [
-"lrs-studio.js:669"
+"lrs-studio.js:671"
 ],
 "For example a road number. Events name their route by it.": [
-"lrs-studio.js:629"
+"lrs-studio.js:631"
 ],
 "For example:": [
 "forms/fill.js:3412",
@@ -13259,7 +13262,7 @@
 "experience.js:6534"
 ],
 "Found in {0} places, listed above.": [
-"lrs-studio.js:555"
+"lrs-studio.js:557"
 ],
 "Found where the shape is: {0}.": [
 "experience.js:6802"
@@ -13271,7 +13274,7 @@
 "raster-save.js:394"
 ],
 "Found. The place is listed above.": [
-"lrs-studio.js:555"
+"lrs-studio.js:557"
 ],
 "Found: {0}, within {1}.": [
 "experience.js:6801"
@@ -13322,7 +13325,7 @@
 "hosted-tasks.json"
 ],
 "From 0 to the line's length": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "From 1 to 200; Show more lists the next page.": [
 "experience-builder.js:3156"
@@ -13382,7 +13385,7 @@
 "experience-builder.js:4617"
 ],
 "From two fields": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "From view to view": [
 "experience-builder.js:5019"
@@ -13770,7 +13773,7 @@
 "webmap.js:4058"
 ],
 "Give the name or the ID of a route.": [
-"lrs-studio.js:534"
+"lrs-studio.js:536"
 ],
 "Give the network a name.": [
 "lrs-studio.js:92"
@@ -15216,7 +15219,7 @@
 "experience.js:12540"
 ],
 "In the order they are loaded": [
-"lrs-studio.js:833"
+"lrs-studio.js:835"
 ],
 "In the picture": [
 "webmap-oriented.js:344"
@@ -15422,9 +15425,9 @@
 "arcade.js:3399"
 ],
 "Intersections": [
-"lrs-studio.js:463",
 "lrs-studio.js:465",
-"lrs-studio.js:578"
+"lrs-studio.js:467",
+"lrs-studio.js:580"
 ],
 "Intersects": [
 "analysis.js:66",
@@ -15892,7 +15895,7 @@
 "console.js:37103"
 ],
 "It works in a service with versions: whoever edits a route in a version locks it for the others until the version is posted.": [
-"lrs-studio.js:598"
+"lrs-studio.js:600"
 ],
 "Italian": [
 "console.js:42219"
@@ -16094,7 +16097,7 @@
 "experience-builder.js:2893"
 ],
 "Its owner or an administrator can set one up.": [
-"lrs-studio.js:432",
+"lrs-studio.js:434",
 "parcels-studio.js:366",
 "utility-studio.js:761"
 ],
@@ -16161,7 +16164,7 @@
 "experience-builder.js:1425"
 ],
 "Its straight length": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "Its style could not be read from {0}: this page reads only from its own server.": [
 "webmap.js:677"
@@ -16350,7 +16353,7 @@
 "hosted-tasks.json"
 ],
 "Keep heights": [
-"lrs-studio.js:597"
+"lrs-studio.js:599"
 ],
 "Keep history:": [
 "console.js:11547"
@@ -16392,7 +16395,7 @@
 "analysis.js:348"
 ],
 "Keep stations, such as 12+50": [
-"lrs-studio.js:676"
+"lrs-studio.js:678"
 ],
 "Keep the areas": [
 "hosted-tasks.json"
@@ -16413,7 +16416,7 @@
 "lrs-studio.js:178"
 ],
 "Keep the measure on the derived network too": [
-"lrs-studio.js:677"
+"lrs-studio.js:679"
 ],
 "Keep the newest": [
 "index.html:1263"
@@ -16437,7 +16440,7 @@
 "experience-builder.js:3071"
 ],
 "Keep the route's name with each event": [
-"lrs-studio.js:675"
+"lrs-studio.js:677"
 ],
 "Keep the same tilt": [
 "oriented-viewer.js:909"
@@ -16452,7 +16455,7 @@
 "Keep them": [
 "experience.js:10581",
 "join-studio.js:147",
-"lrs-studio.js:874"
+"lrs-studio.js:876"
 ],
 "Keep them overlapping": [
 "hosted-tasks.json"
@@ -16973,7 +16976,7 @@
 "graticula-scene-tools.js:723"
 ],
 "Latitude, longitude": [
-"lrs-studio.js:552",
+"lrs-studio.js:554",
 "oriented-viewer.js:827"
 ],
 "Latvian": [
@@ -17004,7 +17007,7 @@
 "form-designer.js:1659"
 ],
 "Layer or table": [
-"lrs-studio.js:797"
+"lrs-studio.js:799"
 ],
 "Layer settings": [
 "scene.js:326",
@@ -17152,7 +17155,7 @@
 "console.js:5868"
 ],
 "Leave": [
-"lrs-studio.js:967",
+"lrs-studio.js:972",
 "parcels-studio.js:676",
 "utility-studio.js:1467"
 ],
@@ -17222,7 +17225,7 @@
 "dashboard.js:541"
 ],
 "Leave the new one out": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "Leave the preview": [
 "experience.js:16269"
@@ -17234,7 +17237,7 @@
 "console.js:947"
 ],
 "Leave without saving?": [
-"lrs-studio.js:967",
+"lrs-studio.js:972",
 "parcels-studio.js:676",
 "utility-studio.js:1467"
 ],
@@ -17310,7 +17313,7 @@
 "arcade.js:2691"
 ],
 "Length (0 for any)": [
-"lrs-studio.js:647"
+"lrs-studio.js:649"
 ],
 "Length in": [
 "analysis.js:354"
@@ -17501,26 +17504,26 @@
 ],
 "Linear referencing": [
 "index.html:3990",
-"lrs-studio.js:266",
-"lrs-studio.js:303"
+"lrs-studio.js:268",
+"lrs-studio.js:305"
 ],
 "Linear referencing is set up.": [
-"lrs-studio.js:747",
-"lrs-studio.js:750"
+"lrs-studio.js:749",
+"lrs-studio.js:752"
 ],
 "Linear referencing is set up. Add routes to it.": [
-"lrs-studio.js:750"
+"lrs-studio.js:752"
 ],
 "Linear referencing system": [
-"lrs-studio.js:290"
+"lrs-studio.js:292"
 ],
 "Linear referencing was removed.": [
-"lrs-studio.js:490"
+"lrs-studio.js:492"
 ],
 "Lines": [
 "console.js:14771",
 "hosted-tasks.json",
-"lrs-studio.js:462"
+"lrs-studio.js:464"
 ],
 "Lines and junctions with a direction: rivers, railways.": [
 "utility-studio.js:980"
@@ -17658,7 +17661,7 @@
 "experience-builder.js:3182"
 ],
 "Loading the fields…": [
-"lrs-studio.js:808",
+"lrs-studio.js:810",
 "parcels-studio.js:570"
 ],
 "Loading the forms…": [
@@ -17700,8 +17703,8 @@
 "experience-builder.js:4316"
 ],
 "Loading the routes…": [
-"lrs-studio.js:337",
-"lrs-studio.js:972"
+"lrs-studio.js:339",
+"lrs-studio.js:977"
 ],
 "Loading the scene…": [
 "experience.js:2217",
@@ -17732,7 +17735,7 @@
 ],
 "Loading your layers…": [
 "join-studio.js:50",
-"lrs-studio.js:762",
+"lrs-studio.js:764",
 "parcels-studio.js:532"
 ],
 "Loadings table": [
@@ -17793,7 +17796,7 @@
 "locator-order.js:172"
 ],
 "Lock routes while they are edited": [
-"lrs-studio.js:598"
+"lrs-studio.js:600"
 ],
 "Locked. Nobody can delete this group, including an administrator.": [
 "console.js:34211"
@@ -17883,7 +17886,7 @@
 "webmap-trace.js:312"
 ],
 "Looking for it…": [
-"lrs-studio.js:539"
+"lrs-studio.js:541"
 ],
 "Looking for pictures…": [
 "scene-oriented.js:62",
@@ -18001,7 +18004,7 @@
 "assistant-studio.js:183"
 ],
 "Made by the server": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Made from": [
 "console.js:36409"
@@ -18546,7 +18549,7 @@
 "console.js:12554"
 ],
 "Measure on the route": [
-"lrs-studio.js:515"
+"lrs-studio.js:517"
 ],
 "MeasureToCoordinate": [
 "arcade.js:3209",
@@ -18557,9 +18560,9 @@
 "console.js:29084"
 ],
 "Measured in": [
-"lrs-studio.js:445",
-"lrs-studio.js:459",
-"lrs-studio.js:622"
+"lrs-studio.js:447",
+"lrs-studio.js:461",
+"lrs-studio.js:624"
 ],
 "Measured, not saved: {0} Press Set to keep it.": [
 "console.js:31544"
@@ -18578,7 +18581,7 @@
 "webmap.js:3286"
 ],
 "Measures": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "Measures how far water runs, or falls, from each cell to a stream.": [
 "hosted-tasks.json"
@@ -18988,7 +18991,7 @@
 "hosted-tasks.json"
 ],
 "More settings": [
-"lrs-studio.js:574"
+"lrs-studio.js:576"
 ],
 "More than one place matches stop no. {0}. Choose one.": [
 "experience.js:12275"
@@ -19473,17 +19476,17 @@
 "console.js:21332"
 ],
 "Name of the layer": [
-"lrs-studio.js:669",
-"lrs-studio.js:692"
+"lrs-studio.js:671",
+"lrs-studio.js:694"
 ],
 "Name of the network": [
-"lrs-studio.js:621"
+"lrs-studio.js:623"
 ],
 "Name of the record": [
 "parcels-studio.js:549"
 ],
 "Name of the rule": [
-"lrs-studio.js:654"
+"lrs-studio.js:656"
 ],
 "Name of the subnetwork": [
 "webmap-trace.js:248"
@@ -19495,7 +19498,7 @@
 "console.js:17135"
 ],
 "Name or ID of the route": [
-"lrs-studio.js:514"
+"lrs-studio.js:516"
 ],
 "Name or tag": [
 "experience.js:8399"
@@ -19553,7 +19556,7 @@
 "console.js:2661"
 ],
 "Named by": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "Named by the Windows account": [
 "console.js:2433"
@@ -19688,8 +19691,8 @@
 ],
 "Network": [
 "index.html:4010",
-"lrs-studio.js:445",
-"lrs-studio.js:460"
+"lrs-studio.js:447",
+"lrs-studio.js:462"
 ],
 "Network Analysis Service": [
 "console.js:10329",
@@ -19719,8 +19722,8 @@
 "network-studio.js:520"
 ],
 "Networks": [
-"lrs-studio.js:445",
-"lrs-studio.js:578"
+"lrs-studio.js:447",
+"lrs-studio.js:580"
 ],
 "Never": [
 "collab-studio.js:303",
@@ -19761,8 +19764,8 @@
 "index.html:3432"
 ],
 "New event layer": [
-"lrs-studio.js:653",
-"lrs-studio.js:668"
+"lrs-studio.js:655",
+"lrs-studio.js:670"
 ],
 "New experience": [
 "app-galleries.js:44",
@@ -19814,7 +19817,7 @@
 "index.html:2356"
 ],
 "New intersection layer": [
-"lrs-studio.js:691"
+"lrs-studio.js:693"
 ],
 "New item": [
 "console.js:29390",
@@ -19862,9 +19865,9 @@
 "experience.js:8954"
 ],
 "New network": [
-"lrs-studio.js:619",
-"lrs-studio.js:620",
-"lrs-studio.js:664"
+"lrs-studio.js:621",
+"lrs-studio.js:622",
+"lrs-studio.js:666"
 ],
 "New network analysis service": [
 "network-studio.js:157"
@@ -19986,7 +19989,7 @@
 "No": [
 "console.js:29025",
 "console.js:35949",
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "No \"{0}\" event on a Collection.": [
 "graticula-scene.js:195"
@@ -20050,7 +20053,7 @@
 ],
 "No asset type has such a name.": [
 "utility-studio.js:1031",
-"utility-studio.js:1526"
+"utility-studio.js:1528"
 ],
 "No attachments.": [
 "popup-elements.js:406"
@@ -20200,7 +20203,7 @@
 "experience-builder.js:3902"
 ],
 "No event had to change.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "No experience is among your favorites. Add one from a card's menu.": [
 "app-galleries.js:47"
@@ -20482,7 +20485,7 @@
 "experience.js:10252"
 ],
 "No linear referencing system": [
-"lrs-studio.js:290"
+"lrs-studio.js:292"
 ],
 "No listed combination has {0}.": [
 "contingent.js:422"
@@ -20701,7 +20704,7 @@
 "experience.js:6884"
 ],
 "No routes cross.": [
-"lrs-studio.js:483"
+"lrs-studio.js:485"
 ],
 "No rows in this layer yet.": [
 "console.js:9819"
@@ -20770,7 +20773,7 @@
 "index.html:1188"
 ],
 "No start date": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "No stream service is named. Open one from its item page in Content.": [
 "stream.js:369"
@@ -20801,7 +20804,7 @@
 "console.js:21321"
 ],
 "No such route: check the field with the route's ID, or add the route.": [
-"lrs-studio.js:932"
+"lrs-studio.js:936"
 ],
 "No summary yet.": [
 "console.js:773"
@@ -21035,7 +21038,7 @@
 "form-info.js:333"
 ],
 "None of them has a place on the map.": [
-"lrs-studio.js:929"
+"lrs-studio.js:933"
 ],
 "None of them matches": [
 "console.js:655"
@@ -21059,7 +21062,7 @@
 "console.js:42274"
 ],
 "None yet": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "None yet.": [
 "console.js:16568",
@@ -21366,7 +21369,7 @@
 "console.js:28454"
 ],
 "Not kept": [
-"lrs-studio.js:678"
+"lrs-studio.js:680"
 ],
 "Not kept warm.": [
 "console.js:22729"
@@ -21702,7 +21705,7 @@
 "utility-studio.js:823"
 ],
 "Not within the measures: the route is there, but its measures do not reach the event. Check the unit and the field with the measure.": [
-"lrs-studio.js:933"
+"lrs-studio.js:937"
 ],
 "Not written: {0}": [
 "experience-builder.js:5849",
@@ -22156,7 +22159,7 @@
 "Numbers": [
 "console.js:28114",
 "console.js:28115",
-"lrs-studio.js:658"
+"lrs-studio.js:660"
 ],
 "Numbers the stretches of a stream network between its junctions.": [
 "hosted-tasks.json"
@@ -22634,7 +22637,7 @@
 "console.js:20281"
 ],
 "One feature for each route.": [
-"lrs-studio.js:784"
+"lrs-studio.js:786"
 ],
 "One feature for each value": [
 "hosted-tasks.json"
@@ -22792,7 +22795,7 @@
 "experience.js:4692"
 ],
 "One row for each event, with the ID of its route.": [
-"lrs-studio.js:797"
+"lrs-studio.js:799"
 ],
 "One setting needs fixing — {0}: {1}": [
 "dashboard-designer.js:1167"
@@ -22928,7 +22931,7 @@
 "webmap-popup-designer.js:379"
 ],
 "Only partly on the route: the event is drawn where the route has its measures.": [
-"lrs-studio.js:934"
+"lrs-studio.js:938"
 ],
 "Only people added on Members": [
 "console.js:2436"
@@ -23164,8 +23167,8 @@
 "oriented-studio.js:407"
 ],
 "Open linear referencing": [
-"lrs-studio.js:292",
-"lrs-studio.js:303"
+"lrs-studio.js:294",
+"lrs-studio.js:305"
 ],
 "Open link": [
 "console.js:36194",
@@ -23536,7 +23539,7 @@
 "utility-studio.js:1040"
 ],
 "Otherwise a route keeps the measures it has, whatever its new length.": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Otherwise each of them decides for itself.": [
 "collab-studio.js:774"
@@ -23706,7 +23709,7 @@
 "console.js:6816"
 ],
 "Pad to this length": [
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "Padding colour": [
 "experience-builder.js:3370"
@@ -25050,7 +25053,7 @@
 "console.js:32530"
 ],
 "Put together from several fields": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Put version {0} back": [
 "console.js:20712"
@@ -25730,7 +25733,7 @@
 "locator-studio.js:757"
 ],
 "Recalculate the measures when a line is redrawn more accurately": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Receive only": [
 "collab-studio.js:564"
@@ -26229,11 +26232,11 @@
 "scene.js:409"
 ],
 "Remove linear referencing": [
-"lrs-studio.js:467",
-"lrs-studio.js:489"
+"lrs-studio.js:469",
+"lrs-studio.js:491"
 ],
 "Remove linear referencing?": [
-"lrs-studio.js:489"
+"lrs-studio.js:491"
 ],
 "Remove link": [
 "webmap-popup-rich.js:44"
@@ -26381,7 +26384,7 @@
 "Remove this layer": [
 "console.js:15853",
 "console.js:15895",
-"lrs-studio.js:684"
+"lrs-studio.js:686"
 ],
 "Remove this link": [
 "experience-builder.js:1509"
@@ -26390,7 +26393,7 @@
 "console.js:16667"
 ],
 "Remove this network": [
-"lrs-studio.js:642"
+"lrs-studio.js:644"
 ],
 "Remove this network attribute": [
 "utility-studio.js:1084"
@@ -26526,7 +26529,7 @@
 "utility-studio.js:1275"
 ],
 "Removed. Nothing changes until you save.": [
-"lrs-studio.js:1006"
+"lrs-studio.js:1011"
 ],
 "Removed. {0} signs in with their password and can set up a new second factor.": [
 "console.js:17542"
@@ -26537,7 +26540,7 @@
 "webmap-charts.js:265"
 ],
 "Removed: {0}. Nothing changes until you save.": [
-"lrs-studio.js:1006"
+"lrs-studio.js:1011"
 ],
 "Removed: {0}. Rules removed with it: {1}.": [
 "utility-studio.js:1275"
@@ -26575,7 +26578,7 @@
 "collab-studio.js:680"
 ],
 "Removing linear referencing…": [
-"lrs-studio.js:490"
+"lrs-studio.js:492"
 ],
 "Removing the network…": [
 "utility-studio.js:869"
@@ -26668,7 +26671,7 @@
 "console.js:4245"
 ],
 "Replace events?": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "Replace every feature of '{0}' with the features in {1}? The features and attachments it has now cannot be recovered.": [
 "console.js:33547"
@@ -26687,16 +26690,16 @@
 "console.js:47070"
 ],
 "Replace routes?": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "Replace slices": [
 "hosted-tasks.json"
 ],
 "Replace the old one and its history": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "Replace those with the same ID": [
-"lrs-studio.js:875"
+"lrs-studio.js:877"
 ],
 "Replace with {0}": [
 "console.js:25205"
@@ -27091,7 +27094,7 @@
 "experience.js:12327"
 ],
 "Route IDs": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Route by": [
 "experience.js:11810"
@@ -27100,7 +27103,7 @@
 "hosted-tasks.json"
 ],
 "Route edits to apply to events": [
-"lrs-studio.js:449"
+"lrs-studio.js:451"
 ],
 "Route found.": [
 "experience.js:12393"
@@ -27128,11 +27131,11 @@
 ],
 "Routes": [
 "lrs-studio.js:38",
-"lrs-studio.js:445",
-"lrs-studio.js:458"
+"lrs-studio.js:447",
+"lrs-studio.js:460"
 ],
 "Routes and events then have elevations. It cannot be changed later.": [
-"lrs-studio.js:597"
+"lrs-studio.js:599"
 ],
 "Routes are found by the route service {0}.": [
 "experience-builder.js:3949"
@@ -27144,16 +27147,16 @@
 "lrs-studio.js:190"
 ],
 "Routes joined into lines (pipelines)": [
-"lrs-studio.js:624"
+"lrs-studio.js:626"
 ],
 "Routes now": [
-"lrs-studio.js:445"
+"lrs-studio.js:447"
 ],
 "Routes of": [
-"lrs-studio.js:693"
+"lrs-studio.js:695"
 ],
 "Routes on lines": [
-"lrs-studio.js:458"
+"lrs-studio.js:460"
 ],
 "Routes start at": [
 "hosted-tasks.json"
@@ -27487,7 +27490,7 @@
 "utility-studio.js:1378"
 ],
 "Save with fewer networks or layers?": [
-"lrs-studio.js:742"
+"lrs-studio.js:744"
 ],
 "Save with fewer parcel types?": [
 "parcels-studio.js:517"
@@ -27758,7 +27761,7 @@
 "parcels-studio.js:518"
 ],
 "Saving the set-up…": [
-"lrs-studio.js:743",
+"lrs-studio.js:745",
 "utility-studio.js:1381"
 ],
 "Saving the tasks…": [
@@ -27791,7 +27794,7 @@
 "collab-studio.js:42"
 ],
 "Say which networks of routes you keep, such as all roads, and what happens on them, such as accidents and speed limits. The server adds a layer for each. It also adds a few layers of its own, such as centrelines and calibration points.": [
-"lrs-studio.js:432"
+"lrs-studio.js:434"
 ],
 "Say which of its layers are lines and devices, and what may connect to what. The features stay where they are. The server adds a few layers of its own to the service, for associations, subnetworks and errors.": [
 "utility-studio.js:761"
@@ -28482,7 +28485,7 @@
 "webmap-charts.js:149"
 ],
 "Separate routes (roads)": [
-"lrs-studio.js:624"
+"lrs-studio.js:626"
 ],
 "Separate with commas.": [
 "console.js:10631"
@@ -28500,7 +28503,7 @@
 "hosted-tasks.json"
 ],
 "Separator": [
-"lrs-studio.js:632"
+"lrs-studio.js:634"
 ],
 "September": [
 "popup-card.js:51"
@@ -28752,13 +28755,13 @@
 "utility-studio.js:974"
 ],
 "Set up all the same": [
-"lrs-studio.js:737",
+"lrs-studio.js:739",
 "parcels-studio.js:512"
 ],
 "Set up linear referencing": [
-"lrs-studio.js:266",
-"lrs-studio.js:292",
-"lrs-studio.js:436"
+"lrs-studio.js:268",
+"lrs-studio.js:294",
+"lrs-studio.js:438"
 ],
 "Set up parcels": [
 "parcels-studio.js:181",
@@ -28769,7 +28772,7 @@
 "parcels-studio.js:512"
 ],
 "Set up routes in Web Mercator?": [
-"lrs-studio.js:737"
+"lrs-studio.js:739"
 ],
 "Set up the network": [
 "utility-studio.js:991"
@@ -28793,7 +28796,7 @@
 "index.html:463"
 ],
 "Set-up": [
-"lrs-studio.js:467",
+"lrs-studio.js:469",
 "parcels-studio.js:397",
 "utility-studio.js:791"
 ],
@@ -28801,7 +28804,7 @@
 "arcade.js:3402"
 ],
 "Setting up linear referencing…": [
-"lrs-studio.js:743"
+"lrs-studio.js:745"
 ],
 "Setting up the network…": [
 "utility-studio.js:1381"
@@ -28831,7 +28834,7 @@
 "dashboard-designer.js:1335"
 ],
 "Several are separated by commas.": [
-"lrs-studio.js:656"
+"lrs-studio.js:658"
 ],
 "Several lines": [
 "form-designer.js:217"
@@ -28874,8 +28877,8 @@
 ],
 "Shape": [
 "hosted-tasks.json",
-"lrs-studio.js:460",
-"lrs-studio.js:462"
+"lrs-studio.js:462",
+"lrs-studio.js:464"
 ],
 "Shape against value, percent": [
 "hosted-tasks.json"
@@ -29166,7 +29169,7 @@
 ],
 "Show on the map": [
 "assistant-studio.js:804",
-"lrs-studio.js:552",
+"lrs-studio.js:554",
 "parcels-studio.js:408"
 ],
 "Show only the chosen time on open": [
@@ -30680,7 +30683,7 @@
 ],
 "Status:": [
 "change-tracking-studio.js:116",
-"lrs-studio.js:266",
+"lrs-studio.js:268",
 "oriented-studio.js:201"
 ],
 "Stay in place": [
@@ -30751,7 +30754,7 @@
 "console.js:30846"
 ],
 "Still in use": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "Still making the report. Maps and photographs take longer; the file downloads when it is ready.": [
 "experience.js:14213"
@@ -32684,13 +32687,13 @@
 "console.js:44850"
 ],
 "The events are updated.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "The events that have the same IDs are deleted with their history.": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "The events were added.": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "The example text in the answer boxes is hard to read: its contrast is {0}:1, and 4.5:1 is the least that reads well.": [
 "form-designer.js:1899"
@@ -32781,7 +32784,7 @@
 "form-info.js:612"
 ],
 "The fields could not be loaded.": [
-"lrs-studio.js:815",
+"lrs-studio.js:817",
 "parcels-studio.js:578"
 ],
 "The fields this layer lacks are added to it: task type, assignee, status, priority, due date, description and notes.": [
@@ -32886,7 +32889,7 @@
 "webmap-charts.js:427"
 ],
 "The first {0} of {1} are listed.": [
-"lrs-studio.js:938"
+"lrs-studio.js:942"
 ],
 "The first {0} of {1} categories are drawn.": [
 "webmap-charts.js:431"
@@ -32901,7 +32904,7 @@
 "dashboard.js:1355"
 ],
 "The fixed length": [
-"lrs-studio.js:636"
+"lrs-studio.js:638"
 ],
 "The flight is over.": [
 "experience.js:9598"
@@ -33043,7 +33046,7 @@
 "console.js:40861"
 ],
 "The greatest value": [
-"lrs-studio.js:657"
+"lrs-studio.js:659"
 ],
 "The grid a client asks for tiles in. Web Mercator draws over every web basemap; a national grid such as TUREF / TM30 draws over a basemap in that grid, in ArcGIS Pro or a map in the same reference. Changing it empties this service's cached tiles, and clients load the service again to follow.": [
 "console.js:12714"
@@ -33192,7 +33195,7 @@
 "console.js:11895"
 ],
 "The intersections are found.": [
-"lrs-studio.js:484"
+"lrs-studio.js:486"
 ],
 "The invitation expired before the response was imported. Download the invitation again and ask the guest to accept it.": [
 "collab-studio.js:95"
@@ -33506,7 +33509,7 @@
 "utility-studio.js:453"
 ],
 "The line's name": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "The lines do not meet; the profile joins them in a straight line ({0}).": [
 "experience.js:10328"
@@ -33532,7 +33535,7 @@
 "forms/fill.js:938"
 ],
 "The list could not be downloaded. The server keeps it for an hour.": [
-"lrs-studio.js:955"
+"lrs-studio.js:960"
 ],
 "The list could not be read: {0}": [
 "scene.js:1363"
@@ -33597,7 +33600,7 @@
 "console.js:11895"
 ],
 "The lowest value": [
-"lrs-studio.js:657"
+"lrs-studio.js:659"
 ],
 "The map could not be drawn.": [
 "console.js:38875",
@@ -33784,7 +33787,7 @@
 "console.js:38652"
 ],
 "The multiple": [
-"lrs-studio.js:636"
+"lrs-studio.js:638"
 ],
 "The name and the kind moved to the page head.": [
 "console.js:10388"
@@ -33812,7 +33815,7 @@
 "network-studio.js:520"
 ],
 "The network and the shape are set when the layer is made. To change them, remove the layer and add another.": [
-"lrs-studio.js:672"
+"lrs-studio.js:674"
 ],
 "The network could not be read.": [
 "utility-studio.js:724"
@@ -33821,7 +33824,7 @@
 "utility-studio.js:811"
 ],
 "The network is measured in:": [
-"lrs-studio.js:824"
+"lrs-studio.js:826"
 ],
 "The network is off.": [
 "utility-studio.js:853"
@@ -33889,7 +33892,7 @@
 "experience-builder.js:4875"
 ],
 "The number (WKID) of a projected coordinate system, such as 5254 for TUREF / TM30. It cannot be changed later.": [
-"lrs-studio.js:583",
+"lrs-studio.js:585",
 "parcels-studio.js:466"
 ],
 "The number of matches is always shown, as": [
@@ -34540,7 +34543,7 @@
 "experience-builder.js:2914"
 ],
 "The route": [
-"lrs-studio.js:655"
+"lrs-studio.js:657"
 ],
 "The route is cleared, and the stops are as they were at the start.": [
 "experience.js:12459"
@@ -34557,22 +34560,22 @@
 "experience.js:12240"
 ],
 "The route's ID": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "The route's name": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "The routes and events can no longer be edited as such. Every layer and feature stays. If you set it up here again, it starts from what it is now.": [
-"lrs-studio.js:489"
+"lrs-studio.js:491"
 ],
 "The routes could not be read.": [
-"lrs-studio.js:396"
+"lrs-studio.js:398"
 ],
 "The routes that have the same IDs are deleted with their history.": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "The routes were added.": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "The row of": [
 "forms/fill.js:5096"
@@ -34614,7 +34617,7 @@
 "hosted-tasks.json"
 ],
 "The same route": [
-"lrs-studio.js:848"
+"lrs-studio.js:850"
 ],
 "The same three shapes the contents tree draws": [
 "console.js:26058"
@@ -34848,10 +34851,10 @@
 "parcels-studio.js:544"
 ],
 "The server makes its routes, measured from one end of the line to the other.": [
-"lrs-studio.js:626"
+"lrs-studio.js:628"
 ],
 "The server makes one": [
-"lrs-studio.js:849"
+"lrs-studio.js:851"
 ],
 "The server offers no analysis for this layer.": [
 "analysis.js:155"
@@ -34860,7 +34863,7 @@
 "index.html:3183"
 ],
 "The server places each row on its route by the measures it has. The shape that a layer has is not used.": [
-"lrs-studio.js:794"
+"lrs-studio.js:796"
 ],
 "The server refused it (error {0}).": [
 "console.js:36672"
@@ -34996,8 +34999,8 @@
 "versions-studio.js:856"
 ],
 "The set-up is saved.": [
-"lrs-studio.js:747",
-"lrs-studio.js:750",
+"lrs-studio.js:749",
+"lrs-studio.js:752",
 "utility-studio.js:1381"
 ],
 "The set-up, the saved traces and what was validated are lost. The features stay, and so do the layers that the server added. This cannot be undone.": [
@@ -35362,10 +35365,10 @@
 "dashboard-core.js:462"
 ],
 "The unit, the kind and the route IDs cannot be changed, because the network has 1 route.": [
-"lrs-studio.js:623"
+"lrs-studio.js:625"
 ],
 "The unit, the kind and the route IDs cannot be changed, because the network has {0} routes.": [
-"lrs-studio.js:623"
+"lrs-studio.js:625"
 ],
 "The uploaded image goes with it into the recycle bin, where it waits 14 days and can be restored.": [
 "console.js:33716"
@@ -35660,7 +35663,7 @@
 "experience-builder.js:5378"
 ],
 "Then load routes and events from layers that you have already.": [
-"lrs-studio.js:432"
+"lrs-studio.js:434"
 ],
 "Then make parcels of polygons that you have already.": [
 "parcels-studio.js:366"
@@ -35772,7 +35775,7 @@
 "collab-studio.js:122"
 ],
 "There is no such route in this network.": [
-"lrs-studio.js:542"
+"lrs-studio.js:544"
 ],
 "There is no such synchronization, or it is older than the last 200.": [
 "collab-studio.js:123"
@@ -35828,20 +35831,20 @@
 "forms/fill.js:416",
 "forms/fill.js:931"
 ],
-"These events name a route that is not there, or a measure that is not on it. Add the route, or correct the event; then it is placed.": [
-"lrs-studio.js:451"
+"These events name a route that is not there, or a measure that is not on it. When you add the route, they are placed. If the route is there, correct the event.": [
+"lrs-studio.js:453"
 ],
 "These features have no shape to show.": [
 "webmap-assistant.js:525"
 ],
 "These fields are filled in too, because the layer has them under the same names:": [
-"lrs-studio.js:852"
+"lrs-studio.js:854"
 ],
 "These files were": [
 "console.js:41843"
 ],
 "These leave linear referencing: {0}. Their layers and features stay in the service, and no longer follow the routes.": [
-"lrs-studio.js:742"
+"lrs-studio.js:744"
 ],
 "These name a column this table does not have, so they change nothing. That is what renaming or dropping a column in the database leaves behind: the label stays with the old name. Remove them, or give the label to the column's new name above.": [
 "console.js:21103"
@@ -36626,10 +36629,10 @@
 "assistant-studio.js:1249"
 ],
 "This network makes its own route IDs. An event finds its route only by the ID that the server made.": [
-"lrs-studio.js:844"
+"lrs-studio.js:846"
 ],
 "This network makes its own route IDs. The IDs in your layer are not kept, and events cannot name a route by them.": [
-"lrs-studio.js:831"
+"lrs-studio.js:833"
 ],
 "This note goes away by itself after 30 days.": [
 "collab-studio.js:316"
@@ -36744,10 +36747,10 @@
 "console.js:3331"
 ],
 "This route has no measures yet.": [
-"lrs-studio.js:547"
+"lrs-studio.js:549"
 ],
 "This route has no such measure. Its measures go from {0} to {1}.": [
-"lrs-studio.js:547"
+"lrs-studio.js:549"
 ],
 "This scene does not exist, or it is not shared with you.": [
 "scene.js:2881"
@@ -36863,7 +36866,7 @@
 "experience-builder.js:5272"
 ],
 "This service had a linear referencing system. The form starts from it, and its layers are used again under the same names.": [
-"lrs-studio.js:579"
+"lrs-studio.js:581"
 ],
 "This service has a network. A linear referencing system is set up in a service of its own.": [
 "lrs-studio.js:187"
@@ -36886,7 +36889,7 @@
 "console.js:1443"
 ],
 "This service has no linear referencing system.": [
-"lrs-studio.js:431"
+"lrs-studio.js:433"
 ],
 "This service has no map to show.": [
 "console.js:18862",
@@ -36922,7 +36925,7 @@
 "parcels-studio.js:363"
 ],
 "This service is in degrees, and routes are measured in a plane. Set them up in a service with a projected coordinate system.": [
-"lrs-studio.js:429"
+"lrs-studio.js:431"
 ],
 "This service is no longer in your content.": [
 "console.js:9997"
@@ -37131,7 +37134,7 @@
 "experience.js:12965"
 ],
 "Those that the lines have": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "Thousands separator for {0}": [
 "webmap.js:4903"
@@ -38346,7 +38349,7 @@
 "console.js:37199"
 ],
 "Up to 5 characters, such as a hyphen. Leave it empty for none.": [
-"lrs-studio.js:632"
+"lrs-studio.js:634"
 ],
 "Up to date": [
 "store-ha.js:119",
@@ -38356,7 +38359,7 @@
 "form-designer.js:2002"
 ],
 "Up to the next multiple": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "Up to three bands, separated by commas, such as 4, 3, 2.": [
 "hosted-tasks.json"
@@ -38389,7 +38392,7 @@
 "scene.js:1872"
 ],
 "Update the events": [
-"lrs-studio.js:452"
+"lrs-studio.js:454"
 ],
 "Update the transpose": [
 "hosted-tasks.json"
@@ -38410,7 +38413,7 @@
 "console.js:33572"
 ],
 "Updating the events…": [
-"lrs-studio.js:474"
+"lrs-studio.js:476"
 ],
 "Updating the subnetworks…": [
 "utility-studio.js:859"
@@ -38629,7 +38632,7 @@
 "forms/fill.js:438"
 ],
 "Use the unit your data has. It cannot be changed once there are routes.": [
-"lrs-studio.js:622"
+"lrs-studio.js:624"
 ],
 "Use the web map's time settings": [
 "experience-builder.js:6237"
@@ -38875,7 +38878,7 @@
 ],
 "Values of": [
 "console.js:21245",
-"lrs-studio.js:655"
+"lrs-studio.js:657"
 ],
 "Values of {0}: {1}": [
 "console.js:21076"
@@ -38887,7 +38890,7 @@
 "dashboard-designer.js:1527"
 ],
 "Values that always win (optional)": [
-"lrs-studio.js:659"
+"lrs-studio.js:661"
 ],
 "Values that mean no data": [
 "hosted-tasks.json"
@@ -39164,11 +39167,11 @@
 "console.js:31574"
 ],
 "Wait until the fields are loaded.": [
-"lrs-studio.js:888",
+"lrs-studio.js:890",
 "parcels-studio.js:597"
 ],
 "Wait until this is over:": [
-"lrs-studio.js:1015",
+"lrs-studio.js:1020",
 "parcels-studio.js:697"
 ],
 "Wait until this is over: {0}": [
@@ -39471,7 +39474,7 @@
 "console.js:11895"
 ],
 "What an event does when its route is edited": [
-"lrs-studio.js:673"
+"lrs-studio.js:675"
 ],
 "What changes": [
 "console.js:2279"
@@ -39750,7 +39753,7 @@
 "hosted-tasks.json"
 ],
 "What to look at": [
-"lrs-studio.js:935"
+"lrs-studio.js:939"
 ],
 "What to measure": [
 "oriented-viewer.js:950"
@@ -39778,7 +39781,7 @@
 "console.js:5423"
 ],
 "What you filled in is lost.": [
-"lrs-studio.js:967",
+"lrs-studio.js:972",
 "parcels-studio.js:676"
 ],
 "What you own, and what other people have shared with you.": [
@@ -39959,7 +39962,7 @@
 "index.html:3041"
 ],
 "Where several routes lie on the same road, these rules are tried one after another, for example the lowest road class.": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Where the answers go": [
 "console.js:37550"
@@ -40065,7 +40068,7 @@
 "console.js:39828"
 ],
 "Which route comes first": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Which streets it routes over, how current they are and who should use it.": [
 "console.js:36576"
@@ -40287,7 +40290,7 @@
 "app-galleries.js:545"
 ],
 "With the character": [
-"lrs-studio.js:649"
+"lrs-studio.js:651"
 ],
 "With the geometry": [
 "console.js:33614"
@@ -40537,7 +40540,7 @@
 "hosted-tasks.json"
 ],
 "Write the measure as a number without thousands separators, such as 1234.5.": [
-"lrs-studio.js:535"
+"lrs-studio.js:537"
 ],
 "Write the page colour as #rrggbb, such as #f4f6f8.": [
 "form-designer.js:1874"
@@ -40753,7 +40756,7 @@
 "experience.js:15267"
 ],
 "You can go on working; it does not stop.": [
-"lrs-studio.js:1074",
+"lrs-studio.js:1079",
 "parcels-studio.js:739"
 ],
 "You can look around this scene, play its slides and use its tools; only its owner can change it.": [
@@ -40775,7 +40778,7 @@
 "parcels-studio.js:389"
 ],
 "You can view the routes. To load or update them, you need edit access to the service.": [
-"lrs-studio.js:455"
+"lrs-studio.js:457"
 ],
 "You can view the versions. To make or edit one, you need edit access to the service.": [
 "versions-studio.js:389"
@@ -40823,7 +40826,7 @@
 "analysis.js:268"
 ],
 "You have no such layer. Add one to Content first.": [
-"lrs-studio.js:773"
+"lrs-studio.js:775"
 ],
 "You have none in Content": [
 "analysis-forms.js:314"
@@ -41139,7 +41142,7 @@
 "index.html:467"
 ],
 "Your own, from a field": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Your profile, {0}": [
 "dashboard.js:483"
@@ -44588,7 +44591,7 @@
 "console.js:20653"
 ],
 "the field": [
-"lrs-studio.js:650"
+"lrs-studio.js:652"
 ],
 "the field app on the tablets": [
 "console.js:1816"
@@ -44790,7 +44793,7 @@
 "console.js:24881"
 ],
 "the rule": [
-"lrs-studio.js:654"
+"lrs-studio.js:656"
 ],
 "the scene alone": [
 "scene.js:2714"
@@ -45687,7 +45690,7 @@
 "console.js:3099"
 ],
 "{0} are not on their route": [
-"lrs-studio.js:462"
+"lrs-studio.js:464"
 ],
 "{0} are not reviewed yet.": [
 "versions-studio.js:660"
@@ -45984,11 +45987,14 @@
 "{0} entries were dropped": [
 "console.js:35918"
 ],
+"{0} events that waited for their route are on the map now.": [
+"lrs-studio.js:925"
+],
 "{0} events were added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "{0} events were updated.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "{0} experiences": [
 "app-galleries.js:59"
@@ -46302,7 +46308,7 @@
 "mcp-catalog-studio.js:189"
 ],
 "{0} intersections were found.": [
-"lrs-studio.js:483"
+"lrs-studio.js:485"
 ],
 "{0} into the empty place": [
 "experience-builder.js:2651"
@@ -47144,13 +47150,13 @@
 "console.js:28792"
 ],
 "{0} of them are only partly on their route.": [
-"lrs-studio.js:930"
+"lrs-studio.js:934"
 ],
 "{0} of them do not say which way the camera looked: their pictures open, but nothing can be marked or measured in them.": [
 "oriented-studio.js:337"
 ],
 "{0} of them have no place on the map.": [
-"lrs-studio.js:929"
+"lrs-studio.js:933"
 ],
 "{0} of this gallery's basemaps are not on this portal, so they are not listed.": [
 "dashboard.js:3407"
@@ -47451,7 +47457,7 @@
 "experience.js:8151"
 ],
 "{0} routes were added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "{0} rows": [
 "console.js:39123",
@@ -48371,7 +48377,7 @@
 "console.js:33162"
 ],
 "{0}: {1} You can go on working; it does not stop.": [
-"utility-studio.js:1552"
+"utility-studio.js:1554"
 ],
 "{0}: {1} icon{2}, {3} × {4} px": [
 "console.js:8663"

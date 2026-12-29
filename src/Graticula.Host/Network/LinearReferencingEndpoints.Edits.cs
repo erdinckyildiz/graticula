@@ -57,11 +57,13 @@ internal static partial class LinearReferencingEndpoints
         EditNotes? notes = option == "none" ? null : Notes(call, null);
         LrsHabits habits = await call.Systems.Store.HabitsAsync(call.Service.Id, call.User, call.Cancellation).ConfigureAwait(false) ?? Usual;
         IReadOnlyList<LrsLock> used = [];
+        int placed = 0;
         (Saying? say, DateTimeOffset moment, IReadOnlyDictionary<Guid, long> added) = await call.Systems.EditAsync(call.Lrs, call.User, async editor =>
         {
             editor.CalibratesSilently = habits.Calibration == "exclude";
             Saying? said = await does(editor).ConfigureAwait(false);
             await editor.DeriveAsync(null, call.Cancellation).ConfigureAwait(false);
+            placed = await editor.PlaceWaitingAsync(call.Cancellation).ConfigureAwait(false);
             used = await RequireLocksAsync(call, editor, bypasses).ConfigureAwait(false);
             return said;
         }, notes, call.Cancellation).ConfigureAwait(false);
@@ -72,6 +74,11 @@ internal static partial class LinearReferencingEndpoints
         }
 
         JsonObject answer = [];
+
+        if (placed > 0)
+        {
+            answer["placedEvents"] = placed;
+        }
 
         if (await call.YesAsync("returnEditMoment").ConfigureAwait(false))
         {

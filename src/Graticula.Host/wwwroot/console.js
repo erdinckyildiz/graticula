@@ -2204,7 +2204,7 @@ document.addEventListener("change", event => {
 window.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector(":popover-open")) return;
   const open = document.querySelectorAll("dialog:modal");
-  const front = event.target instanceof Element && event.target.closest("dialog:modal") || (open.length === 1 ? open[0] : null);
+  const front = event.target instanceof Element && event.target.closest("dialog:modal") || (open.length > 1 && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("dialog:modal")) || open[open.length - 1];
   if (!front) return;
   event.preventDefault();
   if (!event.repeat && front.dispatchEvent(new Event("cancel", { cancelable: true }))) front.close();
