@@ -343,4 +343,19 @@ public sealed class CimEsriTests
                 ["symbol"] = JsonNode.Parse(symbol),
             },
         };
+
+    /// <summary>Labels sent with a <c>drawingInfo</c> are not kept, and the write says so; empty ones are nothing to say.</summary>
+    [Theory]
+    [InlineData("""[{"labelExpression":"[name]"}]""", 1)]
+    [InlineData("[]", 0)]
+    [InlineData("null", 0)]
+    public void Labels_that_are_not_kept_are_named(string labels, int expected)
+    {
+        SymbologyWrite read = SymbologyConversion.Read(
+            """{"renderer":{"type":"simple","symbol":{"type":"esriSLS","style":"esriSLSSolid","color":[1,2,3,255],"width":1}},"labelingInfo":"""
+            + labels + "}",
+            GeometryKind.LineString);
+
+        Assert.Equal(expected, read.Losses.Count(l => l.Contains("labelingInfo", StringComparison.Ordinal)));
+    }
 }

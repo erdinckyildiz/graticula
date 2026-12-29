@@ -101,6 +101,12 @@ public static class CimEsri
             Fold(built, Math.Clamp(100 - transparency, 0, 100) / 100.0);
         }
 
+        // Named, because the reader before CIM became canonical named it and this one dropped it in silence (ADR-377).
+        if (drawingInfo["labelingInfo"] is JsonArray { Count: > 0 })
+        {
+            losses.Add("`labelingInfo` was not stored: a layer here keeps no labels of its own. A web map does.");
+        }
+
         return new CimWrite(built, losses);
     }
 
