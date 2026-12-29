@@ -113,7 +113,7 @@
     "The host at {0} could not be reached.", "The host refused the request.", "The host answered without the item's package.",
     "The host's answer is longer than this server reads.",
     "The host answered {0} without a collaboration's answer. Its address may lead to another server.",
-    "'{0}' does not resolve, so nothing can be delivered to it.", "'{0}' does not resolve to any address.",
+    "'{0}' does not resolve, so it cannot be reached.", "'{0}' does not resolve to any address.",
     "'{0}' resolves to {1}, which is a private, loopback or link-local address. A collaboration connects from inside this server's network, so an address there is refused unless the deployment sets {2}.",
     "A collaboration connects over HTTPS; the URL must start with https://.",
     "this server does not trust its certificate. Install the certificate's authority on this machine, or name its file in Graticula:CollaborationCertificateAuthority.",

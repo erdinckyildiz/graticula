@@ -18,9 +18,8 @@ namespace Graticula.Host.Streams;
 /// <para>
 /// <b>The where clause is the server's one parser</b> (<see cref="WhereClause"/>) checked against the stream's fields,
 /// and evaluated here on each observation. What the reference names — <c>AND OR NOT</c>, the six comparisons,
-/// <c>IS [NOT] NULL</c>, <c>IN</c>, <c>LIKE</c>, field against field — is evaluated; a function, arithmetic or a cast,
-/// which the parser accepts for a query, is refused by name, as is a bare boolean field (a stream's fields have no
-/// boolean type).
+/// <c>IS [NOT] NULL</c>, <c>IN</c>, <c>LIKE</c>, field against field — is evaluated, and since ADR-381 the functions, arithmetic,
+/// casts and <c>CASE</c> that a feature layer's clause may have (<see cref="StreamExpression"/>).
 /// </para>
 /// <para>
 /// <b>The envelope is kept in the stream's reference</b>, so an observation is tested as it arrives, before it is
@@ -129,7 +128,7 @@ internal sealed class StreamFilter
         AttributePredicate? predicate = ReferenceEquals(where, Keep) ? Where : null;
         if (!ReferenceEquals(where, Keep) && whereText is not null)
         {
-            predicate = ParseWhere(definition, whereText, errors);
+            predicate = StreamWhere.Parse(definition, whereText, errors);
         }
 
         JsonNode? geometryJson = ReferenceEquals(geometry, KeepNode) ? GeometryJson : geometry;
@@ -152,29 +151,6 @@ internal sealed class StreamFilter
     public static readonly JsonNode KeepNode = JsonValue.Create("\u0000keep")!;
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-
-    private static AttributePredicate? ParseWhere(StreamDefinition definition, string text, List<string> errors)
-    {
-        if (string.Equals(text, "1=1", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        IReadOnlyDictionary<string, FieldType> types = definition.ParserTypes();
-        if (!WhereClause.TryParse(text, types.Keys.ToList(), name => "\"" + name + "\"", out ParsedWhere parsed, out string? error, types))
-        {
-            errors.Add($"The where clause cannot be read: {error}");
-            return null;
-        }
-
-        if (parsed.Predicate is { } predicate && StreamWhere.Unsupported(predicate) is { } refused)
-        {
-            errors.Add(refused);
-            return null;
-        }
-
-        return parsed.Predicate;
-    }
 
     private static HashSet<string>? ParseOutFields(StreamDefinition definition, string text, List<string> errors)
     {
@@ -298,7 +274,31 @@ internal sealed class StreamFilter
 /// <summary>Evaluates a parsed where clause on one observation — ADR-324 §5.5.</summary>
 internal static class StreamWhere
 {
-    /// <summary>Why a clause cannot be evaluated on a stream, naming what it used; null when it can.</summary>
+    /// <summary>Reads a clause over a stream's fields; null when it is empty, or when it cannot be read and <paramref name="errors"/> says why.</summary>
+    public static AttributePredicate? Parse(StreamDefinition definition, string? text, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(text) || string.Equals(text, "1=1", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        IReadOnlyDictionary<string, FieldType> types = definition.ParserTypes();
+        if (!WhereClause.TryParse(text, types.Keys.ToList(), name => "\"" + name + "\"", out ParsedWhere parsed, out string? error, types))
+        {
+            errors.Add($"The where clause cannot be read: {error}");
+            return null;
+        }
+
+        if (parsed.Predicate is { } predicate && Unsupported(predicate) is { } refused)
+        {
+            errors.Add(refused);
+            return null;
+        }
+
+        return parsed.Predicate;
+    }
+
+    /// <summary>Whether a clause has a test no stream can answer; the grammar has none today, and a new one is refused, not ignored.</summary>
     /// <param name="predicate">The parsed clause.</param>
     /// <returns>The refusal, or null.</returns>
     public static string? Unsupported(AttributePredicate predicate) => predicate switch
@@ -307,14 +307,11 @@ internal static class StreamWhere
         AttributePredicate.Disjunction d => Unsupported(d.Left) ?? Unsupported(d.Right),
         AttributePredicate.Negation n => Unsupported(n.Operand),
         AttributePredicate.Comparison or AttributePredicate.IsNull or AttributePredicate.Matches or AttributePredicate.Between
-            or AttributePredicate.OneOf or AttributePredicate.MatchesNothing => null,
-        AttributePredicate.ExpressionComparison e when Plain(e.Left) && Plain(e.Right) => null,
-        _ => "A stream's where clause compares fields with values or with each other (=, <>, <, <=, >, >=, IS NULL, IN, "
-            + "LIKE, AND, OR, NOT); functions, arithmetic and casts are not evaluated on a stream.",
+            or AttributePredicate.OneOf or AttributePredicate.MatchesNothing or AttributePredicate.ExpressionComparison
+            or AttributePredicate.ExpressionIsNull or AttributePredicate.ExpressionMatches or AttributePredicate.ExpressionBetween
+            or AttributePredicate.ExpressionOneOf => null,
+        _ => "A stream's where clause has a test that is not evaluated on a stream.",
     };
-
-    private static bool Plain(ScalarExpression expression) =>
-        expression is ScalarExpression.ColumnValue or ScalarExpression.Constant;
 
     /// <summary>Whether an observation satisfies a clause <see cref="Unsupported"/> accepted.</summary>
     /// <param name="predicate">The clause.</param>
@@ -338,19 +335,21 @@ internal static class StreamWhere
                 && o.Values.Any(candidate => Compare(v, candidate, false) == 0) != o.Negated,
             AttributePredicate.MatchesNothing => false,
             AttributePredicate.ExpressionComparison e =>
-                Compare(Operand(feature, e.Left), Operand(feature, e.Right), false) is { } order && Is(e.Operator, order),
+                Compare(StreamExpression.Value(e.Left, feature), StreamExpression.Value(e.Right, feature), false) is { } order && Is(e.Operator, order),
+            AttributePredicate.ExpressionIsNull n => (StreamExpression.Value(n.Operand, feature) is null) != n.Negated,
+            AttributePredicate.ExpressionMatches m => StreamExpression.Text(StreamExpression.Value(m.Operand, feature)) is { } text
+                && Like(text, m.Pattern, false) != m.Negated,
+            AttributePredicate.ExpressionBetween b => StreamExpression.Value(b.Operand, feature) is { } v
+                && StreamExpression.Value(b.Low, feature) is { } low && StreamExpression.Value(b.High, feature) is { } high
+                && (Compare(v, low, false) is >= 0 && Compare(v, high, false) is <= 0) != b.Negated,
+            AttributePredicate.ExpressionOneOf o => StreamExpression.Value(o.Operand, feature) is { } v
+                && o.Values.Any(candidate => Compare(v, candidate, false) == 0) != o.Negated,
             _ => false,
         };
     }
 
-    private static object? Operand(StreamFeature feature, ScalarExpression expression) => expression switch
-    {
-        ScalarExpression.ColumnValue column => Value(feature, column.Column),
-        ScalarExpression.Constant constant => constant.Value,
-        _ => null,
-    };
-
-    private static object? Value(StreamFeature feature, string column)
+    /// <summary>An observation's value for a field, whatever case its name is written in.</summary>
+    internal static object? Value(StreamFeature feature, string column)
     {
         if (string.Equals(column, StreamDefinition.ObjectIdField, StringComparison.OrdinalIgnoreCase))
         {
@@ -380,7 +379,7 @@ internal static class StreamWhere
     };
 
     /// <summary>Orders two values, or null when either is null or they cannot be compared.</summary>
-    private static int? Compare(object? left, object? right, bool ignoreCase)
+    internal static int? Compare(object? left, object? right, bool ignoreCase)
     {
         if (left is null || right is null)
         {

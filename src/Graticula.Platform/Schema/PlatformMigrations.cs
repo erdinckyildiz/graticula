@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(166);
+    public static SchemaVersion ComponentSchemaVersion => new(167);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -194,6 +194,7 @@ public static class PlatformMigrations
         AServiceHasASummaryOfItsOwnV164,
         AServiceMayBeLinearlyReferencedV165,
         TheRustGisExtensionSignsInV166,
+        AStreamProcessesWhatItReceivesV167,
     ]);
 
     /// <summary>
@@ -212,6 +213,108 @@ public static class PlatformMigrations
         "alter table layer add column if not exists oriented_imagery jsonb",
 
         "alter table layer add column if not exists image_store uuid");
+
+    /// <summary>
+    /// A stream processes what it receives — ADR-381: its rules, where each of its tracks was last and what has been said of it, and
+    /// the alerts that were raised.
+    /// </summary>
+    /// <remarks>
+    /// <b>The rules are not in the stream's document</b>, whose content everyone it is shared with may read: a feed's address, a
+    /// webhook's and the layers looked in are its owner's. The two secrets are sealed together. A track's <c>state</c> is what the
+    /// processor needs of it and nothing a client reads. <b>Expand</b>: a node older than this delivers a stream as it was sent.
+    /// </remarks>
+    private static Migration AStreamProcessesWhatItReceivesV167 => Migration.Expand(
+        new SchemaVersion(167),
+        "A stream may read a feed, compute on what it receives and raise alerts (ADR-381).",
+
+        """
+        create table if not exists stream_rules (
+            stream_id   uuid        not null primary key references document (item_id) on delete cascade,
+            tenant_id   uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition  jsonb       not null,
+            version     bigint      not null default 1,
+            origin      text        not null default '',
+            secret      bytea,
+            key_version integer,
+            next_at     timestamptz,
+            feed        jsonb       not null default '{}'::jsonb,
+            changed_at  timestamptz not null default now()
+        )
+        """,
+
+        "alter table stream_rules enable row level security",
+
+        "alter table stream_rules force row level security",
+
+        "drop policy if exists tenant_floor on stream_rules",
+
+        """
+        create policy tenant_floor on stream_rules
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists stream_rules_next on stream_rules (next_at) where next_at is not null",
+
+        """
+        create table if not exists stream_track (
+            stream_id  uuid        not null references stream_rules (stream_id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            track      text        not null,
+            heard_at   timestamptz not null,
+            state      jsonb       not null,
+            primary key (stream_id, track)
+        )
+        """,
+
+        "alter table stream_track enable row level security",
+
+        "alter table stream_track force row level security",
+
+        "drop policy if exists tenant_floor on stream_track",
+
+        """
+        create policy tenant_floor on stream_track
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists stream_track_heard on stream_track (stream_id, heard_at)",
+
+        """
+        create table if not exists stream_alert (
+            id         bigint      generated always as identity primary key,
+            stream_id  uuid        not null references stream_rules (stream_id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name       text        not null,
+            kind       text        not null,
+            track      text        not null,
+            area       text,
+            raised_at  timestamptz not null default now(),
+            observed_at timestamptz,
+            detail     jsonb       not null default '{}'::jsonb,
+            delivery   text        check (delivery in ('waiting', 'sent', 'failed')),
+            attempts   integer     not null default 0,
+            next_at    timestamptz,
+            error      text
+        )
+        """,
+
+        "alter table stream_alert enable row level security",
+
+        "alter table stream_alert force row level security",
+
+        "drop policy if exists tenant_floor on stream_alert",
+
+        """
+        create policy tenant_floor on stream_alert
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists stream_alert_recent on stream_alert (stream_id, id desc)",
+
+        "create index if not exists stream_alert_due on stream_alert (next_at) where delivery = 'waiting'");
 
     /// <summary>The RustGIS extension is an app that people sign in to with their browser — ADR-391.</summary>
     /// <remarks>

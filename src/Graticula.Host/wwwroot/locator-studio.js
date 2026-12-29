@@ -16,7 +16,7 @@
   const lcRoles = [
     { role: "houseNumber", label: "House number", hint: "12, 12/A" },
     { role: "street", label: "Street", hint: "Lale Sokak" },
-    { role: "unit", label: "Unit", hint: "Daire 4" },
+    { role: "unit", label: "Apartment or unit", hint: "Daire 4" },
     { role: "neighborhood", label: "Neighborhood", hint: "Kavaklıdere Mah." },
     { role: "district", label: "District", hint: "Çankaya" },
     { role: "city", label: "City", hint: "Ankara" },
@@ -84,7 +84,7 @@
 
   /** What each kind of candidate is called on screen, for the codes the service answers in Addr_type. */
   const lcTypeWords = {
-    PointAddress: "Address point", Subaddress: "Unit", StreetName: "Street",
+    PointAddress: "Address point", Subaddress: "Apartment or unit", StreetName: "Street",
     StreetAddress: "Number on the street", StreetAddressExt: "Just past the street's numbers", StreetInt: "Intersection",
     PointAddressInt: "Between two address points", Locality: "Place", Postal: "Postal code",
   };

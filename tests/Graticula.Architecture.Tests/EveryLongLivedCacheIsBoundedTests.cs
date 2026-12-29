@@ -122,6 +122,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["ArcGisAppendEndpoints.Uploads"] = "at most MaximumUploads waiting, each for an hour (ADR-105)",
         // ADR-135, 2026-10-02: a minute's request counts, emptied every minute and capped, because a path's name is the client's.
         ["ServiceUsageCounter._counts"] = "emptied every minute when written, and at most MaximumServicesAMinute names a minute",
+        ["StreamLayers._held"] = "at most 64 layers' polygons, each at most 20,000 and read again after a minute; the one read longest ago goes first (ADR-381 §5.4)",
+        ["StreamRunner._reads"] = "one per feed being read now, at most eight; a read takes itself out when it ends (ADR-381 §5.2)",
+        ["StreamRunner._sockets"] = "one per stream that listens to a socket; closed and forgotten when its rules change or go (ADR-381 §5.2)",
         ["CollaborationChannel._seen"] = "at most MostNonces (100,000) request numbers, each for ten minutes; past that a request is refused (ADR-372 §5.4)",
         ["CollaborationSync._failed"] = "one per item a synchronisation could not send in the last hour — a count of items (ADR-372 §5.5)",
         ["CollaborationSync._running"] = "one per collaboration this deployment is a guest of, forgotten when it is gone (ADR-372 §5.5)",

@@ -65,6 +65,13 @@ Optional: `Graticula__Port` (8443), `Graticula__Listen` (0.0.0.0),
 `Graticula__CertificatePassword`, `Graticula__StatePath`,
 `Graticula__TileCachePath`.
 
+**Addresses that people name.** A stream may read a feed from an address
+([ADR-381](adr/ADR-381-a-stream-reads-feeds-and-applies-its-owners-rules.md)), and a webhook posts to one
+([ADR-266](adr/ADR-266-a-webhook-tells-another-system-what-changed.md)). Both go only to public addresses over HTTPS or WSS, so allow
+outbound port 443 where they are used. `Graticula__FeedsAllowPrivate=true` lets feeds be read from this deployment's own network,
+over plain HTTP too, and `Graticula__WebhooksAllowPrivate=true` does the same for webhooks. A feed shows what the address answers to the person who
+set it: turn the first on only where everybody who may make a stream may also see that network.
+
 **No map library is fetched from outside the deployment.** Studio draws 2D maps with OpenLayers and scenes with
 CesiumJS, both served by this server, and makes no request to Esri or to Cesium's own service
 ([ADR-366](adr/ADR-366-graticula-js-replaces-the-arcgis-maps-sdk.md)), so an air-gapped deployment

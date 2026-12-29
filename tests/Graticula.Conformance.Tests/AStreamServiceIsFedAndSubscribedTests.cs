@@ -556,4 +556,79 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
             await DeleteAsync(root, token, user, id);
         }
     }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> RulesAsync(HttpMethod method, string root, string? token, string path, object? body = null)
+    {
+        using HttpRequestMessage request = new(method, root + path);
+        if (body is not null)
+        {
+            request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+        }
+
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        using HttpResponseMessage response = await Http.SendAsync(request);
+        string text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
+    }
+
+    /// <summary>
+    /// ADR-381: a stream computes, leaves out and raises alerts on what is POSTed to it, tells only its owner how, and keeps a
+    /// secret it was given to itself.
+    /// </summary>
+    [Fact]
+    public async Task What_is_posted_is_processed_by_the_streams_rules()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        string rules = $"/content/streams/{id}/rules";
+
+        try
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await RulesAsync(HttpMethod.Get, root, null, rules)).Status);
+            (HttpStatusCode none, JsonElement empty) = await RulesAsync(HttpMethod.Get, root, token, rules);
+            Assert.Equal((HttpStatusCode.OK, 0), (none, empty.GetProperty("version").GetInt32()));
+
+            (HttpStatusCode refused, JsonElement why) = await RulesAsync(HttpMethod.Put, root, token, rules, new { rules = new { keep = "nosuch > 1" } });
+            Assert.Equal(HttpStatusCode.BadRequest, refused);
+            Assert.Contains("nosuch", why.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+
+            (HttpStatusCode saved, JsonElement answer) = await RulesAsync(HttpMethod.Put, root, token, rules, new
+            {
+                rules = new
+                {
+                    keep = "speed >= 0",
+                    calculate = new[] { new { field = "mph", expression = "round(speed * 0.621371, 1)" } },
+                    alerts = new[] { new { name = "Fast", when = "match", where = "mph > 60" } },
+                },
+                webhookSecret = "conformance-secret",
+                version = 0,
+            });
+            Assert.True(saved == HttpStatusCode.OK, answer.ToString());
+            Assert.DoesNotContain("conformance-secret", answer.ToString(), StringComparison.Ordinal);
+            Assert.Contains(answer.GetProperty("definition").GetProperty("fields").EnumerateArray(), f => f.GetProperty("name").GetString() == "mph");
+            Assert.Equal(HttpStatusCode.Conflict, (await RulesAsync(HttpMethod.Put, root, token, rules, new { rules = new { }, version = 0 })).Status);
+
+            using ClientWebSocket socket = await SubscribeAsync(root, id, token);
+            Listener listener = new(socket);
+            (HttpStatusCode sent, JsonElement taken) = await BroadcastAsync(root, token, id, """
+                [{"geometry":{"x":29,"y":41},"attributes":{"track_id":"a","speed":-1}},
+                 {"geometry":{"x":29,"y":41},"attributes":{"track_id":"b","speed":100}}]
+                """);
+            Assert.Equal((HttpStatusCode.OK, 2, 1), (sent, taken.GetProperty("received").GetInt32(), taken.GetProperty("dropped").GetInt32()));
+            JsonElement? heard = await listener.NextAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(62.1, heard!.Value.GetProperty("attributes").GetProperty("mph").GetDouble());
+
+            JsonElement alert = Assert.Single((await RulesAsync(HttpMethod.Get, root, token, $"/content/streams/{id}/alerts")).Body.GetProperty("alerts").EnumerateArray().ToList());
+            Assert.Equal(("Fast", "b"), (alert.GetProperty("name").GetString(), alert.GetProperty("track").GetString()));
+            Assert.Equal(HttpStatusCode.NoContent, (await RulesAsync(HttpMethod.Delete, root, token, rules)).Status);
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
 }

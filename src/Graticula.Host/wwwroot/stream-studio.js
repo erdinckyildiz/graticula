@@ -14,6 +14,7 @@
   let sstSchema = null;      // { geometryType, fields, left, trackIdField, startTimeField }
   let sstLayer = null;       // { service, layer } when the schema came from a hosted layer
   let sstLayers = null;      // the hosted feature services, once listed
+  let sstFeed = null;        // { feed, secret } when the schema came from an address (ADR-381 §5.2)
 
   function sstToken() {
     try { return sessionStorage.getItem("gis-token"); } catch { return null; }
@@ -42,7 +43,21 @@
         <input type="text" id="sstTitle" maxlength="250" autocomplete="off" aria-describedby="sstTitleSays">
         <span class="hint bad-inline" id="sstTitleSays" hidden></span></div>
       <div class="stacked"><label for="sstFrom">Fields</label>
-        <select id="sstFrom" aria-describedby="sstFields">${templates}<option value="layer">From one of my hosted layers…</option></select></div>
+        <select id="sstFrom" aria-describedby="sstFields">${templates}<option value="layer">From one of my hosted layers…</option><option value="address">From an address the server reads…</option></select></div>
+      <div id="sstAddressRow" hidden>
+        <div class="stacked"><label for="sstUrl">Web address</label>
+          <input type="text" id="sstUrl" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" translate="no" aria-describedby="sstUrlHint sstUrlSays">
+          <span class="hint" id="sstUrlHint">An https:// address of JSON, GeoJSON, Esri features, CSV or RSS, read every minute, or a wss:// address that stays open.</span>
+          <span class="hint bad-inline" id="sstUrlSays" hidden></span></div>
+        <details class="sstMore"><summary>Key or password</summary>
+          <div class="stacked"><label for="sstSecret">Secret</label>
+            <input type="password" id="sstSecret" maxlength="2000" autocomplete="new-password" aria-describedby="sstSecretHint">
+            <span class="hint" id="sstSecretHint">Kept encrypted and never shown again. Sent in the header below, or where the address says {secret}.</span></div>
+          <div class="stacked"><label for="sstHeader">Header to send it in</label>
+            <input type="text" id="sstHeader" maxlength="100" placeholder="X-Api-Key" autocomplete="off" spellcheck="false" translate="no"></div>
+        </details>
+        <p><button type="button" id="sstRead">Read the address</button></p>
+      </div>
       <div class="stacked" id="sstLayerRow" hidden><label for="sstLayer">Hosted layer</label>
         <select id="sstLayer"><option value="">Loading your layers…</option></select></div>
       <p class="hint" id="sstFields"></p>
@@ -68,6 +83,12 @@
     });
     $("sstFrom").addEventListener("change", sstFromChanged);
     $("sstLayer").addEventListener("change", sstLayerChanged);
+    // What was read is of the address as it was: another address is read again before a stream is made of it.
+    for (const id of ["sstUrl", "sstSecret", "sstHeader"]) $(id).addEventListener("input", () => {
+      sstBadUrl("");
+      sstSay("");
+      if (sstFeed) { sstFeed = null; sstSchema = null; sstShowSchema(); }
+    });
   }
 
   /** The title field, with the dialog scrolled to its top first: on a short phone it opened scrolled past it. */
@@ -80,15 +101,55 @@
     const t = S().TEMPLATES[key];
     sstSchema = { geometryType: t.geometryType, fields: t.fields, left: [], trackIdField: t.trackIdField, startTimeField: t.startTimeField };
     sstLayer = null;
+    sstFeed = null;
     sstShowSchema();
+  }
+
+  function sstBadUrl(text) {
+    if (text) $("sstUrl").setAttribute("aria-invalid", "true"); else $("sstUrl").removeAttribute("aria-invalid");
+    $("sstUrlSays").textContent = text;
+    $("sstUrlSays").hidden = !text;
+  }
+
+  /** Reads the address once and takes the stream's fields from what it answers. */
+  async function sstRead(button) {
+    if (button.getAttribute("aria-disabled") === "true") return;
+    const url = $("sstUrl").value.trim();
+    if (!/^(https?|wss?):\/\/./i.test(url)) {
+      sstBadUrl("Enter an address that starts with https:// or wss://.");
+      $("sstUrl").focus();
+      return;
+    }
+    button.setAttribute("aria-disabled", "true");
+    const secret = $("sstSecret").value || null, header = $("sstHeader").value.trim();
+    const feed = { url, everySeconds: 60, ...(header ? { headerName: header } : {}) };
+    sstSay(/^ws/i.test(url) ? "Listening for up to 10 seconds…" : "Reading the address…");
+    try {
+      const response = await fetch("/content/streams/try-feed", {
+        method: "POST", headers: { ...sstHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ feed, feedSecret: secret }) });
+      const got = await response.json().catch(() => null);
+      if (!response.ok || !got || got.error) throw new Error((got && got.error && got.error.message) || `The server answered ${response.status}.`);
+      if ($("sstFrom")?.value !== "address" || $("sstUrl").value.trim() !== url) return;
+      if (!got.fields.length) throw new Error("The address answered, and its list is empty, so its fields are not known. Read it again when it has entries.");
+      if (!got.geometryType) throw new Error("The answer has no positions this page can find by their names. Make the stream from a template, then name its values under Processing.");
+      sstSchema = S().fromFeed(got);
+      sstFeed = { feed: { ...feed, map: S().feedMap(got) }, secret };
+      sstShowSchema();
+      sstSay(`Read. Entries: ${got.count}.`);
+    } catch (e) {
+      if ($("sstSays")) sstSay(e.message, true);
+    } finally {
+      button.removeAttribute("aria-disabled");
+    }
   }
 
   /** The schema's fields said in one line, and the track choice filled from them. */
   function sstShowSchema() {
     const fields = sstSchema ? sstSchema.fields : [];
-    const line = fields.length ? `${S().count(fields.length, "field", "fields")}: ${fields.map(f => f.name).join(", ")}.` : "No field a stream can carry.";
-    const left = sstSchema && sstSchema.left.length ? ` Left out, as a stream cannot carry their type: ${sstSchema.left.join(", ")}.` : "";
-    $("sstFields").textContent = line + left;
+    const line = !sstSchema && $("sstFrom").value === "address" ? "The fields are taken from what the address answers." : fields.length ? `Fields: ${fields.map(f => f.name).join(", ")}.` : "No field a stream can carry.";
+    const left = sstSchema && sstSchema.left.length ? `Left out, as a stream cannot carry their type: ${sstSchema.left.join(", ")}.` : "";
+    // Two sentences, each a node of its own, so that each is translated.
+    $("sstFields").innerHTML = `<span>${sstEscape(line)}</span>${left ? ` <span>${sstEscape(left)}</span>` : ""}`;
     const choices = S().trackChoices(fields);
     $("sstTrack").innerHTML = choices.length
       ? choices.map(n => `<option value="${sstEscape(n)}"${sstSchema && n === sstSchema.trackIdField ? " selected" : ""}>${sstEscape(n)}</option>`).join("")
@@ -100,15 +161,17 @@
   async function sstFromChanged() {
     const value = $("sstFrom").value;
     sstSay("");
+    $("sstLayerRow").hidden = value !== "layer";
+    $("sstAddressRow").hidden = value !== "address";
     if (value.startsWith("template:")) {
-      $("sstLayerRow").hidden = true;
       sstUseTemplate(value.slice("template:".length));
       return;
     }
-    $("sstLayerRow").hidden = false;
     sstSchema = null;
     sstLayer = null;
+    sstFeed = null;
     sstShowSchema();
+    if (value === "address") return;
     if (sstLayers) return;
     try {
       const listed = await (await fetch("/rest/services/hosted?f=json", { headers: sstHeaders() })).json();
@@ -141,10 +204,20 @@
     }
   }
 
+  function sstNoTitle() {
+    // Said under the field it is about, and read with it (UX review 2026-12-08, m10).
+    $("sstTitleSays").textContent = "Give the stream a title.";
+    $("sstTitleSays").hidden = false;
+    $("sstTitle").setAttribute("aria-invalid", "true");
+    sstFocusTitle();
+  }
+
   async function sstCreate(button) {
+    if (!$("sstTitle").value.trim()) { sstNoTitle(); return; }
     if (!sstSchema) {
-      sstSay("Choose a template or a layer.", true);
-      $("sstFrom").focus();
+      const address = $("sstFrom").value === "address";
+      sstSay(address ? "Read the address first." : "Choose a template or a layer.", true);
+      $(address ? "sstRead" : "sstFrom").focus();
       return;
     }
     const body = S().definition({
@@ -155,15 +228,7 @@
     });
     const said = S().problems(body);
     if (said.length) {
-      if (!body.title) {
-        // Said under the field it is about, and read with it (UX review 2026-12-08, m10).
-        $("sstTitleSays").textContent = said[0];
-        $("sstTitleSays").hidden = false;
-        $("sstTitle").setAttribute("aria-invalid", "true");
-        sstFocusTitle();
-      } else {
-        sstSay(said[0], true);
-      }
+      sstSay(said[0], true);
       return;
     }
     button.disabled = true;
@@ -177,6 +242,16 @@
         const error = answer && answer.error;
         throw new Error((error && [error.message, ...(error.details || [])].join(" ")) || `${response.status}`);
       }
+      if (sstFeed) {
+        // The stream is there whatever becomes of this, so its page is opened either way and says what is wrong.
+        const saved = await fetch(`/content/streams/${encodeURIComponent(answer.id)}/rules`, {
+          method: "PUT", headers: { ...sstHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({ rules: { feed: sstFeed.feed }, feedSecret: sstFeed.secret, version: 0 }) }).catch(() => null);
+        if (!saved || !saved.ok) {
+          location.assign(`/studio/stream.html?id=${encodeURIComponent(answer.id)}&feed=unsaved`);
+          return;
+        }
+      }
       location.assign(`/studio/stream.html?id=${encodeURIComponent(answer.id)}`);
     } catch (e) {
       sstSay(`The stream was not created: ${String(e.message).replace(/\.+$/, "")}.`, true);
@@ -185,7 +260,7 @@
   }
 
   document.addEventListener("click", event => {
-    const t = event.target instanceof Element ? event.target.closest("#kindStream, #sstBack, #sstCancel, #sstCreate") : null;
+    const t = event.target instanceof Element ? event.target.closest("#kindStream, #sstBack, #sstCancel, #sstCreate, #sstRead") : null;
     if (!t) return;
     if (t.id === "kindStream") sstDraw();
     else if (t.id === "sstBack") {
@@ -193,5 +268,6 @@
       if (typeof drawAddItem === "function") { itemStep = "item"; drawAddItem(); } // eslint-disable-line no-undef
     } else if (t.id === "sstCancel") $("addItem").close();
     else if (t.id === "sstCreate") sstCreate(t);
+    else if (t.id === "sstRead") sstRead(t);
   });
 })();

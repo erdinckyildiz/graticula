@@ -285,7 +285,12 @@ internal sealed record HostSettings(
     // Off, for the reason a webhook's is: an organisation's administrator names the address and this server connects to it
     // from inside the network. A model served beside the server — Ollama, vLLM — is the case for turning it on; with it on,
     // plain HTTP is allowed to such an address and only to one.
-    bool AssistantAllowPrivate = false)
+    bool AssistantAllowPrivate = false,
+
+    // <b>Whether a stream's feed may read a private, loopback or link-local address — ADR-381 §5.2.</b> Off, and a setting of its
+    // own rather than the webhooks': a webhook only posts, and a feed shows whoever made it what the address answered. A device
+    // gateway beside the server is the case for turning it on; with it on, plain HTTP is allowed to such an address and only to one.
+    bool FeedsAllowPrivate = false)
 {
     /// <summary>What may be built from one uploaded file: the defaults with this deployment's counts.</summary>
     public ImportLimits Import => ImportLimits.Default with
@@ -722,7 +727,8 @@ internal sealed record HostSettings(
             Math.Max(1L, keys.Value("DocumentMaxMB", Graticula.Platform.Catalog.Documents.DefaultMaximumBytes / 1048576)) * 1048576,
             Math.Max(0, keys.Value("PinnedServiceLimit", 50)),
             keys.Value("WebhooksAllowPrivate", false),
-            keys.Value("AssistantAllowPrivate", false))
+            keys.Value("AssistantAllowPrivate", false),
+            keys.Value("FeedsAllowPrivate", false))
         {
             ServerDirectories = serverDirectories,
             // ADR-274: the largest scene layer package kept as a file; never below the document limit, which a package

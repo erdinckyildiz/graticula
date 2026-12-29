@@ -40,8 +40,11 @@ internal sealed partial class SiteSingletons : IAsyncDisposable
     /// <summary>The sweeps that run once per site, by the name each is locked under.</summary>
     public static readonly IReadOnlyList<string> Names =
     [
-        Backup, LogRetention, HistoryRetention, AttachmentSweep, RecycleBinExpiry, CoveragePyramids, SceneRebuilds, ScenePackageFiles, MapAreaPackageFiles, MapAreaRefresh, InstallationReport, Collaborations,
+        Backup, LogRetention, HistoryRetention, AttachmentSweep, RecycleBinExpiry, CoveragePyramids, SceneRebuilds, ScenePackageFiles, MapAreaPackageFiles, MapAreaRefresh, InstallationReport, Collaborations, StreamRules,
     ];
+
+    /// <summary>The feeds streams read, and their silent tracks and alerts (ADR-381).</summary>
+    public const string StreamRules = "stream-rules";
 
     /// <summary>What a guest of a collaboration sends and fetches when it is due (ADR-372).</summary>
     public const string Collaborations = "collaborations";

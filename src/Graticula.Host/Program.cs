@@ -1141,6 +1141,16 @@ public static class Program
         builder.Services.AddHostedService(services => services.GetRequiredService<Graticula.Host.Streams.StreamHub>());
         builder.Services.AddSingleton<Graticula.Host.Streams.StreamLatestWriter>();
 
+        // ADR-381: what a stream does with what it receives. The runner is a poller, so it asks on the pollers' pool and writes on
+        // the platform's, which carries the stream's organisation.
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamRulesStore>();
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamLayers>();
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamPipeline>();
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamFeedReader>();
+        builder.Services.AddHostedService(services => ActivatorUtilities.CreateInstance<Graticula.Host.Streams.StreamRunner>(
+            services, new Graticula.Host.Streams.StreamRulesStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool)),
+            services.GetRequiredService<Graticula.Host.Streams.StreamRulesStore>()));
+
         // ADR-012 phase 2: what one request leaves for the next is kept where every node of a site reads it; nowhere on a
         // node of its own.
         SiteHandoff.Root = settings.ServerDirectories is { } sharedDirectories
@@ -3731,6 +3741,7 @@ public static class Program
         // ADR-269: a scene layer package served as a SceneServer.
         SceneServerEndpoints.Map(app);
         Graticula.Host.Streams.StreamServerEndpoints.Map(app);  // ADR-324: stream services, fed over HTTP
+        Graticula.Host.Streams.StreamRulesEndpoints.Map(app);  // ADR-381: what a stream does with what it receives
         WmsEndpoints.Map(app);
         MapServerEndpoints.Map(app);
         ExportOutputs.Map(app);

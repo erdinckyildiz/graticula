@@ -104,7 +104,7 @@ internal static class WebhookTargets
         }
         catch (Exception e) when (e is SocketException or ArgumentException)
         {
-            error = $"'{host}' does not resolve, so nothing can be delivered to it.";
+            error = $"'{host}' does not resolve, so it cannot be reached.";
             return false;
         }
 
@@ -191,7 +191,8 @@ internal static class WebhookTargets
             ? [literal]
             : await Dns.GetHostAddressesAsync(host, cancellation).ConfigureAwait(false);
 
-        bool plainHttp = context.InitialRequestMessage.RequestUri?.Scheme == Uri.UriSchemeHttp;
+        // A socket's address is ws:// or wss://, and the first is as plain as http://.
+        bool plainHttp = context.InitialRequestMessage.RequestUri?.Scheme is "http" or "ws";
 
         if (addresses.Length == 0)
         {
@@ -235,6 +236,10 @@ internal sealed record OutboundRule(string Subject, string Setting, string Crede
     /// <summary>The assistant's endpoint when it is an OpenAI-compatible server: ADR-348.</summary>
     public static OutboundRule Assistant { get; } =
         new("The assistant connects", "Graticula:AssistantAllowPrivate", "enter the key in its own field.");
+
+    /// <summary>A stream's feed: ADR-381 §5.2.</summary>
+    public static OutboundRule Feed { get; } =
+        new("A feed is read", "Graticula:FeedsAllowPrivate", "enter the secret in its own field.");
 }
 
 /// <summary>A delivery refused at the moment of connecting, because its target is one a webhook may not reach.</summary>

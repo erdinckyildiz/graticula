@@ -112,10 +112,13 @@
 "'{0}' does not hold a date, so it cannot be compared with a date.": [
 "console.js:40855"
 ],
+"'{0}' does not hold numbers.": [
+"ErrorResponse.cs"
+],
 "'{0}' does not resolve to any address.": [
 "collab-studio.js:116"
 ],
-"'{0}' does not resolve, so nothing can be delivered to it.": [
+"'{0}' does not resolve, so it cannot be reached.": [
 "collab-studio.js:116"
 ],
 "'{0}' has '{1}' open, so it cannot be reconciled now.": [
@@ -148,6 +151,9 @@
 "'{0}' holds a date and '{1}' is not one.": [
 "console.js:40869"
 ],
+"'{0}' holds the observation's time, so no rule writes to it.": [
+"ErrorResponse.cs"
+],
 "'{0}' is being edited by '{1}'.": [
 "utility-studio.js:462",
 "versions-studio.js:134"
@@ -175,6 +181,9 @@
 ],
 "'{0}' is not a function this server evaluates in a where clause.": [
 "console.js"
+],
+"'{0}' is not a header a feed may send.": [
+"ErrorResponse.cs"
 ],
 "'{0}' is not a number.": [
 "arcade.js:147"
@@ -210,12 +219,18 @@
 "'{0}' keeps heights or measures, and the layers of a fabric here are flat. Copy it into a new parcel type instead.": [
 "parcels-studio.js:120"
 ],
+"'{0}' names the track, so no rule writes to it.": [
+"ErrorResponse.cs"
+],
 "'{0}' needs a variable.": [
 "arcade.js:429",
 "arcade.js:439"
 ],
 "'{0}' resolves to {1}, which is a private, loopback or link-local address. A collaboration connects from inside this server's network, so an address there is refused unless the deployment sets {2}.": [
 "collab-studio.js:117"
+],
+"'{0}' resolves to {1}, which is a private, loopback or link-local address. A feed is read from inside this server's network, so an address there is refused unless the deployment sets Graticula:FeedsAllowPrivate.": [
+"ErrorResponse.cs"
 ],
 "'{0}' was expected": [
 "arcade.js:247"
@@ -885,7 +900,7 @@
 "hosted-tasks.json"
 ],
 ": one from": [
-"stream.html:156"
+"stream.html:231"
 ],
 "; plain": [
 "index.html:4388"
@@ -1208,6 +1223,9 @@
 ],
 "A field left empty keeps each record's own value.": [
 "experience.js:11216"
+],
+"A field left empty takes the value of its own name.": [
+"stream-rules.js:205"
 ],
 "A field name has up to 31 letters, digits and _, and starts with a letter.": [
 "lrs-studio.js:103"
@@ -1997,6 +2015,9 @@
 "A stream begins at": [
 "hosted-tasks.json"
 ],
+"A stream may have at most 20 of each.": [
+"stream-rules.js:558"
+],
 "A stream of observations, fed over HTTP.": [
 "ErrorResponse.cs"
 ],
@@ -2103,6 +2124,24 @@
 ],
 "A trace that meets an edit which is not validated stops with an error, or leaves the edit out.": [
 "utility-studio.js:775"
+],
+"A track enters an area": [
+"stream-rules-core.js:76"
+],
+"A track has been inside an area": [
+"stream-rules-core.js:78"
+],
+"A track has been outside every area": [
+"stream-rules-core.js:79"
+],
+"A track is not heard from": [
+"stream-rules-core.js:81"
+],
+"A track leaves an area": [
+"stream-rules-core.js:77"
+],
+"A track stands still": [
+"stream-rules-core.js:80"
 ],
 "A unique-value renderer is the list of a field's distinct values and a class-breaks renderer is a set of bounds computed from its distribution. This form knew how to draw a class and not how to find one: it made one class whose value was the empty string, or one bound of zero and an \"Add a class\" button that added one to it. The values were always a query away and nothing asked. -->": [
 "console.js:11895"
@@ -2521,6 +2560,9 @@
 "Add a comment": [
 "console.js:47104"
 ],
+"Add a computed field": [
+"stream-rules.js:282"
+],
 "Add a condition": [
 "analysis-forms.js:222",
 "dashboard-designer.js:1536",
@@ -2624,6 +2666,9 @@
 "console.js:17627",
 "form-attachments.js:148"
 ],
+"Add a place": [
+"stream-rules.js:281"
+],
 "Add a point at the map's centre": [
 "dashboard.js:3585",
 "experience.js:5715",
@@ -2718,6 +2763,9 @@
 ],
 "Add a workspace first.": [
 "collab-studio.js:699"
+],
+"Add an alert": [
+"stream-rules.js:284"
 ],
 "Add an alternative (or)": [
 "dashboard-designer.js:1540"
@@ -3188,7 +3236,7 @@
 "forms/fill.js:2493"
 ],
 "Address to POST to": [
-"stream.html:147"
+"stream.html:222"
 ],
 "Addresses": [
 "console.js:19396",
@@ -3293,6 +3341,13 @@
 ],
 "AggregatePoints": [
 "analysis.js:28"
+],
+"Alert": [
+"stream-rules-core.js:152",
+"stream-rules.js:256"
+],
+"Alerts": [
+"stream-rules.js:284"
 ],
 "Align to the centre": [
 "experience-builder.js:2832"
@@ -3629,6 +3684,9 @@
 "An address can be typed too.": [
 "experience.js:7837"
 ],
+"An address is read every 10 seconds to every 24 hours.": [
+"stream-rules-core.js:119"
+],
 "An address must be": [
 "index.html:3106"
 ],
@@ -3729,6 +3787,21 @@
 "An empty place was added. Choose a widget in Insert to put in it. Not saved yet.": [
 "experience-builder.js:441"
 ],
+"An entry has no '{0}', which the stream needs.": [
+"ErrorResponse.cs"
+],
+"An entry has no position.": [
+"ErrorResponse.cs"
+],
+"An entry has no position: name the values that hold its longitude and latitude.": [
+"ErrorResponse.cs"
+],
+"An entry's position is not a longitude and a latitude; name the reference of its x and y.": [
+"ErrorResponse.cs"
+],
+"An entry's shape is a {0} and the stream's is {1}.": [
+"ErrorResponse.cs"
+],
 "An event can then also say how far it is from an intersection, another event or a coordinate.": [
 "lrs-studio.js:681"
 ],
@@ -3773,6 +3846,12 @@
 "An https file has no bucket settings; they are for": [
 "console.js:27266"
 ],
+"An https:// address is read every so often; a wss:// address stays open. Leave it empty to read nothing.": [
+"stream-rules.js:207"
+],
+"An https:// address of JSON, GeoJSON, Esri features, CSV or RSS, read every minute, or a wss:// address that stays open.": [
+"stream-studio.js:41"
+],
 "An icon and its words": [
 "experience-builder.js:2921"
 ],
@@ -3802,6 +3881,9 @@
 ],
 "An intersection layer has a point wherever a route crosses another route, or a feature of another layer.": [
 "lrs-studio.js:580"
+],
+"An observation meets a condition": [
+"stream-rules-core.js:75"
 ],
 "An old primary that came back. Read-only, and nothing writes to it.": [
 "store-ha.js:50"
@@ -3891,6 +3973,9 @@
 ],
 "Anomaly over time": [
 "hosted-tasks.json"
+],
+"Another alert has this name.": [
+"stream-rules-core.js:135"
 ],
 "Another field group is already named “{0}”. A name is used once, whatever its case.": [
 "contingent-studio.js:320"
@@ -4094,6 +4179,10 @@
 "Anywhere": [
 "experience.js:4385"
 ],
+"Apartment or unit": [
+"locator-studio.js:19",
+"locator-studio.js:87"
+],
 "App": [
 "index.html:3128"
 ],
@@ -4230,6 +4319,9 @@
 ],
 "Area in": [
 "analysis.js:354"
+],
+"Area layer": [
+"stream-rules.js:259"
 ],
 "Area of each feature": [
 "hosted-tasks.json"
@@ -5925,6 +6017,9 @@
 "Change photo": [
 "console.js:17627"
 ],
+"Change processing": [
+"stream-rules.js:61"
+],
 "Change role": [
 "console.js:16759",
 "console.js:16804",
@@ -6361,6 +6456,9 @@
 "Choose a layer whose fields can be read.": [
 "locator-studio.js:698"
 ],
+"Choose a layer, or make one.": [
+"stream-rules-core.js:143"
+],
 "Choose a layer.": [
 "analysis-forms.js:525"
 ],
@@ -6433,6 +6531,10 @@
 "Choose a polygon layer": [
 "analysis-forms.js:224"
 ],
+"Choose a polygon layer.": [
+"stream-rules-core.js:123",
+"stream-rules-core.js:137"
+],
 "Choose a query": [
 "experience.js:4303"
 ],
@@ -6458,7 +6560,7 @@
 "console.js:30148"
 ],
 "Choose a template or a layer.": [
-"stream-studio.js:146"
+"stream-studio.js:219"
 ],
 "Choose a type under": [
 "form-designer.js:754"
@@ -6619,6 +6721,9 @@
 ],
 "Choose the field that names each track.": [
 "stream-core.js:106"
+],
+"Choose the field to take.": [
+"stream-rules-core.js:124"
 ],
 "Choose the field.": [
 "lrs-studio.js:892"
@@ -7246,6 +7351,9 @@
 "Close the tools": [
 "index.html:3361"
 ],
+"Close without saving your changes?": [
+"stream-rules.js:505"
+],
 "Close {0}": [
 "experience.js:3122"
 ],
@@ -7431,6 +7539,9 @@
 "Comes in from": [
 "experience-builder.js:1693"
 ],
+"Comma-separated values": [
+"stream-rules.js:218"
+],
 "Comment deleted": [
 "console.js:44959"
 ],
@@ -7534,8 +7645,29 @@
 "Compute statistics again": [
 "hosted-tasks.json"
 ],
+"Computed field": [
+"stream-rules.js:249"
+],
+"Computed fields": [
+"stream-rules.js:282"
+],
+"Computed for each observation, in this order. A field the stream does not have is added to it.": [
+"stream-rules.js:282"
+],
+"Computed from each track's last observation. A speed or a heading the observation already has is kept. Leave a field empty to leave it out; a field the stream does not have is added to it.": [
+"stream-rules.js:235"
+],
 "Computed from the first {0} records of its layer; the layer has more.": [
 "dashboard.js:1111"
+],
+"Computes 1 field.": [
+"stream-rules-core.js:47"
+],
+"Computes how each track moves.": [
+"stream-rules-core.js:44"
+],
+"Computes {0} fields.": [
+"stream-rules-core.js:47"
 ],
 "Concatenate": [
 "arcade.js:1485",
@@ -7544,7 +7676,8 @@
 ],
 "Condition": [
 "experience-builder.js:5916",
-"webmap-trace.js:209"
+"stream-rules.js:262",
+"stream-rules.js:304"
 ],
 "Condition on values": [
 "analysis-forms.js:153"
@@ -7605,7 +7738,7 @@
 ],
 "Connecting…": [
 "console.js:27607",
-"stream.html:137"
+"stream.html:196"
 ],
 "Connection": [
 "assistant-settings.js:509",
@@ -7840,7 +7973,7 @@
 "console.js:22566"
 ],
 "Copy address": [
-"stream.html:149"
+"stream.html:224"
 ],
 "Copy an image": [
 "hosted-tasks.json"
@@ -7888,7 +8021,7 @@
 "collab-studio.js:63"
 ],
 "Copy sample request": [
-"stream.html:153"
+"stream.html:228"
 ],
 "Copy the MCP address": [
 "index.html:1625"
@@ -8304,7 +8437,7 @@
 "console.js:9215"
 ],
 "Create stream": [
-"stream-studio.js:57"
+"stream-studio.js:72"
 ],
 "Create the feature first; its photos and files are added here once it is saved.": [
 "form-attachments.js:207"
@@ -8904,6 +9037,9 @@
 "Degrees and minutes": [
 "graticula-scene-tools.js:703"
 ],
+"Degrees clockwise from north.": [
+"stream-rules.js:238"
+],
 "Degrees, minutes and seconds": [
 "experience-builder.js:3160",
 "experience-builder.js:3225",
@@ -8983,6 +9119,9 @@
 "Delete now": [
 "console.js:5434",
 "console.js:5466"
+],
+"Delete rows older than (days)": [
+"stream-rules.js:288"
 ],
 "Delete service": [
 "console.js:33901"
@@ -9286,6 +9425,9 @@
 ],
 "Deliveries": [
 "console.js:45243"
+],
+"Delivery failed; it is tried again.": [
+"stream-rules.js:82"
 ],
 "Demand at each location": [
 "hosted-tasks.json"
@@ -10426,6 +10568,9 @@
 "EPSG:{0} — this server can project to it": [
 "console.js:23480"
 ],
+"Each alert is POSTed there as JSON, and tried again when it is not taken.": [
+"stream-rules.js:264"
+],
 "Each answer is a place. See them on Data's map.": [
 "console.js:38254"
 ],
@@ -10500,6 +10645,9 @@
 ],
 "Each name shown when its button is pointed at": [
 "experience-builder.js:2875"
+],
+"Each observation is given a value of the polygon it is in.": [
+"stream-rules.js:281"
 ],
 "Each of the three opens with *this* layer, and it took a revision to say so.": [
 "console.js:9016"
@@ -11297,12 +11445,20 @@
 "forms/fill.js:1675",
 "forms/fill.js:405"
 ],
+"Enter an address that starts with https:// or wss://.": [
+"stream-rules-core.js:118",
+"stream-studio.js:119"
+],
 "Enter an address that starts with https://.": [
 "experience.js:8590",
-"experience.js:9265"
+"experience.js:9265",
+"stream-rules-core.js:141"
 ],
 "Enter an address to search from.": [
 "experience.js:7009"
+],
+"Enter an address.": [
+"stream-rules.js:415"
 ],
 "Enter an email address, such as name@example.com.": [
 "forms/fill.js:1683",
@@ -11347,6 +11503,9 @@
 "Enter the destination, or choose it on the map.": [
 "experience.js:12096"
 ],
+"Enter the feed's secret: its header, or {secret} in its address or message, has nothing to send.": [
+"ErrorResponse.cs"
+],
 "Enter the full address, starting with https://, in at most 2,048 characters.": [
 "console.js:45444"
 ],
@@ -11379,6 +11538,9 @@
 ],
 "Entra ID: this one, with group object IDs unless it is told to send names. AD FS: http://schemas.xmlsoap.org/claims/Group, once a rule sends it.": [
 "console.js:2661"
+],
+"Entries that fit the stream: {0}. Left out: {1}.": [
+"stream-rules.js:429"
 ],
 "EnvelopeIntersects": [
 "arcade.js:2775",
@@ -11434,6 +11596,9 @@
 ],
 "Esri JSON": [
 "console.js:33626"
+],
+"Esri features": [
+"stream-rules.js:218"
 ],
 "Estimate": [
 "console.js:20055"
@@ -11518,6 +11683,9 @@
 ],
 "Every day up to today": [
 "experience-builder.js:6339"
+],
+"Every entry fits the stream. Entries: {0}.": [
+"stream-rules.js:427"
 ],
 "Every existing feature will have the new field empty. A column added to a table that already holds rows cannot be required.": [
 "console.js:9734"
@@ -11633,6 +11801,9 @@
 ],
 "Every number field of the layer is drawn. A series' Field can still be changed.": [
 "dashboard-designer.js:1761"
+],
+"Every observation is written to a hosted layer as a row of its own.": [
+"stream-rules.js:286"
 ],
 "Every origin may read this server's services": [
 "console.js:29114"
@@ -12496,6 +12667,9 @@
 "Fields and asset types": [
 "utility-studio.js:1006"
 ],
+"Fields computed above can be used. The rest are not sent to anybody.": [
+"stream-rules.js:283"
+],
 "Fields of the route ID": [
 "lrs-studio.js:632"
 ],
@@ -12543,7 +12717,8 @@
 "join-studio.js:283"
 ],
 "Fields: {0}.": [
-"console.js:30304"
+"console.js:30304",
+"stream-studio.js:149"
 ],
 "Field…": [
 "dashboard-designer.js:1950"
@@ -12817,6 +12992,9 @@
 ],
 "Find one to join": [
 "console.js:43251"
+],
+"Find out": [
+"stream-rules.js:218"
 ],
 "Find outliers": [
 "hosted-tasks.json"
@@ -13179,6 +13357,9 @@
 "For anything the fields above cannot say — an SSL mode, a timeout, an application name. Filling this in replaces every field above it.": [
 "console.js:27266"
 ],
+"For at least (minutes)": [
+"stream-rules.js:260"
+],
 "For best results, the image should be 200 × 200 pixels, and at most a megabyte.": [
 "index.html:3447"
 ],
@@ -13421,6 +13602,9 @@
 "From 20 to 400.": [
 "experience-builder.js:1447"
 ],
+"From an address the server reads…": [
+"stream-studio.js:41"
+],
 "From another organization": [
 "console.js:1079"
 ],
@@ -13455,7 +13639,7 @@
 "locator-studio.js:44"
 ],
 "From one of my hosted layers…": [
-"stream-studio.js:40"
+"stream-studio.js:41"
 ],
 "From the image's values (default)": [
 "console.js:42787"
@@ -13897,7 +14081,8 @@
 "network-studio.js:97"
 ],
 "Give the stream a title.": [
-"stream-core.js:103"
+"stream-core.js:103",
+"stream-studio.js:209"
 ],
 "Give the webhook a name of at most 256 characters.": [
 "console.js:45442"
@@ -14415,6 +14600,10 @@
 "Header text colour": [
 "form-designer.js:1718"
 ],
+"Header to send it in": [
+"stream-rules.js:215",
+"stream-studio.js:41"
+],
 "Heading": [
 "experience-builder.js:3051",
 "stream-core.js:33"
@@ -14682,6 +14871,9 @@
 "History is kept by the database beside the layer's own table, and this server makes that kind of change only in its own datastore. This layer's data lives in a database it does not own, so it cannot keep a history here (ADR-002 §4.2).": [
 "console.js:12596"
 ],
+"History is kept for 1 to 36,500 days.": [
+"stream-rules-core.js:145"
+],
 "History is off.": [
 "console.js:20788",
 "console.js:21559"
@@ -14771,7 +14963,8 @@
 "console.js:29063"
 ],
 "Hosted layer": [
-"stream-studio.js:40"
+"stream-rules.js:287",
+"stream-studio.js:41"
 ],
 "Hot where points are dense. A heat map shows density, so you can't click it for one point.": [
 "webmap.js:1525"
@@ -14912,6 +15105,9 @@
 ],
 "How tall this picture is drawn, in points": [
 "console.js:15863"
+],
+"How the answer is written": [
+"stream-rules.js:205"
 ],
 "How the operation ended could not be read: {0}": [
 "backups-restore.js:296"
@@ -16431,11 +16627,17 @@
 "Keep a file people find in Content and download. A table with coordinates belongs in Feature layer instead.": [
 "console.js:37021"
 ],
+"Keep a history": [
+"stream-rules.js:286"
+],
 "Keep a shape chosen after each drawing": [
 "experience-builder.js:3244"
 ],
 "Keep all": [
 "console.js:11547"
+],
+"Keep an observation when": [
+"stream-rules.js:283"
 ],
 "Keep answers": [
 "experience.js:15626"
@@ -16444,7 +16646,7 @@
 "analysis.js:331"
 ],
 "Keep each track's latest observation in this layer": [
-"stream-studio.js:40"
+"stream-studio.js:41"
 ],
 "Keep every point": [
 "hosted-tasks.json"
@@ -16479,6 +16681,9 @@
 ],
 "Keep old versions for:": [
 "console.js:11547"
+],
+"Keep only some observations": [
+"stream-rules.js:283"
 ],
 "Keep or cancel the connection you are editing first.": [
 "assistant-settings.js:713",
@@ -16603,8 +16808,20 @@
 "Keeps chosen variables, times and depths.": [
 "hosted-tasks.json"
 ],
+"Keeps every observation in {0}.": [
+"stream-rules-core.js:53"
+],
+"Keeps one day of history in {0}.": [
+"stream-rules-core.js:52"
+],
+"Keeps only observations where {0}.": [
+"stream-rules-core.js:48"
+],
 "Keeps the cells inside or outside an area.": [
 "hosted-tasks.json"
+],
+"Keeps {0} days of history in {1}.": [
+"stream-rules-core.js:52"
 ],
 "Kept as attachments: {0}.": [
 "console.js:37559"
@@ -16625,6 +16842,10 @@
 ],
 "Kept as written.": [
 "dashboard-designer.js:1517"
+],
+"Kept encrypted and never shown again. Sent in the header below, or where the address says {secret}.": [
+"stream-rules.js:214",
+"stream-studio.js:41"
 ],
 "Kept for": [
 "console.js:22802"
@@ -16691,6 +16912,10 @@
 ],
 "Key created": [
 "index.html:2990"
+],
+"Key or password": [
+"stream-rules.js:205",
+"stream-studio.js:41"
 ],
 "Key {0} is live for {1}.": [
 "console.js:2065"
@@ -17052,6 +17277,9 @@
 "Latest": [
 "webmap-form.js:380"
 ],
+"Latest alerts": [
+"stream.html:211"
+],
 "Latest, any age": [
 "index.html:2097"
 ],
@@ -17066,6 +17294,9 @@
 ],
 "Latitude and longitude in degrees, UTM or MGRS, for example:": [
 "experience.js:7837"
+],
+"Latitude or y": [
+"stream-rules.js:221"
 ],
 "Latitude then longitude, as decimals or as degrees, minutes and seconds with N, S, E or W.": [
 "graticula-scene-tools.js:130"
@@ -17306,6 +17537,9 @@
 "Leave it deleted": [
 "versions-studio.js:593"
 ],
+"Leave it empty to keep them all.": [
+"stream-rules.js:288"
+],
 "Leave it empty to use the service name.": [
 "network-studio.js:199"
 ],
@@ -17331,6 +17565,9 @@
 ],
 "Leave the user name and password out of the address; the receiver checks the signature instead.": [
 "console.js:45532"
+],
+"Leave these empty when the answer has geometries, or names like lon and lat.": [
+"stream-rules.js:205"
 ],
 "Leave this group": [
 "console.js:947"
@@ -17396,7 +17633,7 @@
 "experience.js:7379"
 ],
 "Left out, as a stream cannot carry their type: {0}.": [
-"stream-studio.js:90"
+"stream-studio.js:150"
 ],
 "Left out:": [
 "console.js:6829"
@@ -17708,6 +17945,13 @@
 "Listed services": [
 "assistant-studio.js:182"
 ],
+"Listening for up to 10 seconds…": [
+"stream-rules.js:418",
+"stream-studio.js:126"
+],
+"Listens to {0}.": [
+"stream-rules-core.js:43"
+],
 "Listing the members…": [
 "console.js:7094"
 ],
@@ -17737,7 +17981,7 @@
 "console.js:42231"
 ],
 "Live feed": [
-"stream.html:136"
+"stream.html:195"
 ],
 "Live keys and secrets": [
 "index.html:2950"
@@ -17952,6 +18196,9 @@
 "Longitude and latitude in degrees, UTM or MGRS, for example:": [
 "experience.js:7837"
 ],
+"Longitude or x": [
+"stream-rules.js:220"
+],
 "Longitude, latitude": [
 "graticula-scene-tools.js:703"
 ],
@@ -17981,6 +18228,9 @@
 "Look to, degrees": [
 "hosted-tasks.json"
 ],
+"Look up a place": [
+"stream-rules.js:281"
+],
 "Looking for a feature…": [
 "webmap-trace.js:312"
 ],
@@ -18001,6 +18251,12 @@
 ],
 "Looking up the stops…": [
 "experience.js:12263"
+],
+"Looks up 1 place.": [
+"stream-rules-core.js:46"
+],
+"Looks up {0} places.": [
+"stream-rules-core.js:46"
 ],
 "Loop": [
 "cim-symbols.js:272",
@@ -18108,6 +18364,9 @@
 "Made from": [
 "console.js:36423"
 ],
+"Made, and chosen above. Save to begin writing to it.": [
+"stream-rules.js:461"
+],
 "Main organization": [
 "console.js:43881"
 ],
@@ -18143,6 +18402,9 @@
 ],
 "Make a new key": [
 "console.js:2545"
+],
+"Make a new layer for this": [
+"stream-rules.js:120"
 ],
 "Make a second record with this name?": [
 "parcels-studio.js:601"
@@ -18251,7 +18513,8 @@
 "webmap-trace.js:484"
 ],
 "Making the layer…": [
-"oriented-studio.js:361"
+"oriented-studio.js:361",
+"stream-rules.js:449"
 ],
 "Making the report…": [
 "experience.js:14212"
@@ -18396,7 +18659,7 @@
 "forms/fill.js:3762"
 ],
 "Map of the stream's tracks": [
-"stream.html:160"
+"stream.html:235"
 ],
 "Map only": [
 "experience-builder.js:3700",
@@ -18888,6 +19151,9 @@
 "Message": [
 "console.js:35607"
 ],
+"Message to send once connected": [
+"stream-rules.js:210"
+],
 "Message to the assistant": [
 "index.html:267",
 "webmap.html:1105"
@@ -18928,6 +19194,9 @@
 ],
 "Metres per unit is a number above 0, at most 1000.": [
 "console.js:40754"
+],
+"Metres since the last observation.": [
+"stream-rules.js:239"
 ],
 "Metric": [
 "dashboard.js:3570",
@@ -19382,6 +19651,9 @@
 "Moving dots": [
 "cim-symbols.js:300"
 ],
+"Moving less than (metres)": [
+"stream-rules.js:261"
+],
 "MultiLineString": [
 "cim-symbols.js:597",
 "console.js:29681",
@@ -19553,6 +19825,9 @@
 "Name at least one field.": [
 "lrs-studio.js:112"
 ],
+"Name both the x and the y value, or neither.": [
+"stream-rules-core.js:120"
+],
 "Name contains": [
 "experience.js:9766"
 ],
@@ -19628,6 +19903,16 @@
 ],
 "Name shown to readers": [
 "experience-builder.js:5267"
+],
+"Name the alert.": [
+"stream-rules-core.js:134"
+],
+"Name the area by": [
+"stream-rules.js:259"
+],
+"Name the field to write to.": [
+"stream-rules-core.js:125",
+"stream-rules-core.js:128"
 ],
 "Name the network.": [
 "utility-studio.js:315"
@@ -20035,7 +20320,7 @@
 "graticula-scene-tools.js:492"
 ],
 "New stream service": [
-"stream-studio.js:37"
+"stream-studio.js:38"
 ],
 "New style…": [
 "console.js:11895",
@@ -20325,6 +20610,9 @@
 "No elevation surface yet": [
 "experience-builder.js:3902"
 ],
+"No entry fits the stream.": [
+"stream-rules.js:428"
+],
 "No event had to change.": [
 "lrs-studio.js:480"
 ],
@@ -20381,7 +20669,7 @@
 "webmap.js:5853"
 ],
 "No field a stream can carry.": [
-"stream-studio.js:89"
+"stream-studio.js:149"
 ],
 "No fields are shown here.": [
 "popup-elements.js:213"
@@ -20689,7 +20977,7 @@
 "console.js:37599"
 ],
 "No observations yet.": [
-"stream.html:139"
+"stream.html:198"
 ],
 "No operational layers yet. Clicking, searching and filtering work on those; the basemap is drawn, not read.": [
 "webmap.js:1359"
@@ -20978,7 +21266,7 @@
 "console.js:40079"
 ],
 "No text or whole-number field": [
-"stream-studio.js:95"
+"stream-studio.js:156"
 ],
 "No tile cache: this layer is registered from a database or files this server does not own, and is served as features, as ArcGIS serves registered data. Tiles come from the datastore only. To get tiles, import a copy into the datastore.": [
 "console.js:12657"
@@ -21405,6 +21693,9 @@
 "console.js:40549",
 "console.js:47257"
 ],
+"Not delivered.": [
+"stream-rules.js:82"
+],
 "Not downloaded: the connection to the server was lost. Try again.": [
 "console.js:20423",
 "console.js:42635"
@@ -21594,7 +21885,8 @@
 "experience-builder.js:6639"
 ],
 "Not read yet.": [
-"index.html:676"
+"index.html:676",
+"stream-rules-core.js:63"
 ],
 "Not ready to save: {0}": [
 "webmap.js:5905"
@@ -22341,13 +22633,16 @@
 "oriented-studio.js:94"
 ],
 "Observations are POSTed to the stream over HTTP and pushed to every map that subscribes. The next page shows the address to POST to and a sample request.": [
-"stream-studio.js:40"
+"stream-studio.js:41"
+],
+"Observations are sent on as they come. They can also be read from an address, computed on, filtered, kept as a history, and watched for alerts.": [
+"stream.html:204"
 ],
 "Observations that make a change": [
 "hosted-tasks.json"
 ],
 "Observations with the same value are one moving thing: a vehicle, a sensor.": [
-"stream-studio.js:40"
+"stream-studio.js:41"
 ],
 "Observed": [
 "stream-core.js:34",
@@ -23024,6 +23319,9 @@
 "Only for European public bodies that publish under the INSPIRE directive; most services leave this empty. With a metadata record, this {0}'s own WMS is an INSPIRE View service{1}, as ArcGIS Server's INSPIRE extensions make them.": [
 "console.js:42286"
 ],
+"Only for JSON with more than one list: the names on the way to it, with dots.": [
+"stream-rules.js:219"
+],
 "Only images in the map's view": [
 "experience.js:9767"
 ],
@@ -23163,6 +23461,10 @@
 ],
 "Only what the map shows now": [
 "analysis-forms.js:295"
+],
+"Only when (optional)": [
+"stream-rules.js:262",
+"stream-rules.js:304"
 ],
 "Only when somebody presses Synchronize": [
 "collab-studio.js:948"
@@ -23467,6 +23769,9 @@
 "Opening the camera…": [
 "forms/fill.js:2590",
 "forms/fill.js:349"
+],
+"Opening the connection…": [
+"stream-rules-core.js:63"
 ],
 "Opening the job…": [
 "console.js:30725"
@@ -23844,7 +24149,7 @@
 "analysis-forms.js:153"
 ],
 "POST Esri JSON or GeoJSON features to this address. Each is checked against the stream's fields, and a request with one bad feature sends none.": [
-"stream.html:144"
+"stream.html:219"
 ],
 "Pace": [
 "experience-builder.js:1694"
@@ -24402,6 +24707,9 @@
 "Place the text at the map's centre": [
 "experience.js:5972"
 ],
+"Place to look up": [
+"stream-rules.js:244"
+],
 "Place {0} of {1}.": [
 "experience-builder.js:4630"
 ],
@@ -24632,6 +24940,9 @@
 ],
 "Polygon barriers": [
 "hosted-tasks.json"
+],
+"Polygon layer": [
+"stream-rules.js:245"
 ],
 "PolygonSymbol3D": [
 "graticula-scene.js:294"
@@ -24967,6 +25278,10 @@
 "Pro's layers at this address are matched to this source when the database and the user are the same. This server keeps reading it at {0}.": [
 "console.js:26332"
 ],
+"Processing": [
+"stream.html:203",
+"stream.html:239"
+],
 "Processing templates": [
 "experience-builder.js:99"
 ],
@@ -25176,7 +25491,7 @@
 "console.js:46445"
 ],
 "Put a token in": [
-"stream.html:156"
+"stream.html:231"
 ],
 "Put back": [
 "console.js:20552"
@@ -25329,6 +25644,9 @@
 "Quick": [
 "experience-builder.js:1694"
 ],
+"RSS or Atom": [
+"stream-rules.js:218"
+],
 "Radar chart": [
 "webmap-charts.js:18"
 ],
@@ -25352,8 +25670,23 @@
 "Raise image {0}, {1}: draw it over the one above": [
 "console.js:41842"
 ],
+"Raise it when": [
+"stream-rules.js:258"
+],
+"Raised": [
+"stream-rules-core.js:156"
+],
 "Raised by (metres)": [
 "scene.js:420"
+],
+"Raised for": [
+"stream-rules-core.js:153"
+],
+"Raises 1 alert.": [
+"stream-rules-core.js:49"
+],
+"Raises {0} alerts.": [
+"stream-rules-core.js:49"
 ],
 "Raising the ceiling lets {0} role's privileges work as far as a {1} may; {2} role still decides what {3} may do.": [
 "console.js:16838"
@@ -25464,11 +25797,23 @@
 "Read at": [
 "console.js:29130"
 ],
+"Read at {0}. Entries: {1}. Sent on: {2}.": [
+"stream-rules-core.js:69"
+],
+"Read at {0}. Entries: {1}. Sent on: {2}. Left out: {3}.": [
+"stream-rules-core.js:70"
+],
 "Read at {0}. Read again every 5 seconds.": [
 "store-ha.js:273"
 ],
+"Read at {0}. The answer had no entries.": [
+"stream-rules-core.js:68"
+],
 "Read by": [
 "console.js:27836"
+],
+"Read from an address": [
+"stream-rules.js:279"
 ],
 "Read from its owner's server": [
 "collab-studio.js:1058",
@@ -25476,6 +25821,12 @@
 ],
 "Read from the service document — this is what a client is told, whatever a form elsewhere says.": [
 "console.js:8277"
+],
+"Read it every": [
+"stream-rules.js:208"
+],
+"Read it now": [
+"stream-rules.js:205"
 ],
 "Read its warnings": [
 "console.js:18045",
@@ -25491,6 +25842,12 @@
 "Read only": [
 "console.js:40628",
 "form-designer.js:1224"
+],
+"Read the address": [
+"stream-studio.js:41"
+],
+"Read the address first.": [
+"stream-studio.js:219"
 ],
 "Read the data": [
 "console.js:11895",
@@ -25531,6 +25888,9 @@
 ],
 "Read-only until it is rewound": [
 "store-ha.js:144"
+],
+"Read. Entries: {0}.": [
+"stream-studio.js:138"
 ],
 "Read:": [
 "utility-studio.js:1408",
@@ -25629,6 +25989,10 @@
 "Reading the Inbox's settings…": [
 "console.js:39627"
 ],
+"Reading the address…": [
+"stream-rules.js:418",
+"stream-studio.js:126"
+],
 "Reading the answers…": [
 "console.js:37717",
 "console.js:37719",
@@ -25700,7 +26064,7 @@
 ],
 "Reading the layer's fields…": [
 "locator-studio.js:633",
-"stream-studio.js:131"
+"stream-studio.js:194"
 ],
 "Reading the layers you can see…": [
 "webmap.js:3796"
@@ -25857,6 +26221,21 @@
 ],
 "Reads what is shared with them. No role can give them more.": [
 "console.js:16735"
+],
+"Reads {0} every hour.": [
+"stream-rules-core.js:34"
+],
+"Reads {0} every minute.": [
+"stream-rules-core.js:35"
+],
+"Reads {0} every {1} hours.": [
+"stream-rules-core.js:34"
+],
+"Reads {0} every {1} minutes.": [
+"stream-rules-core.js:35"
+],
+"Reads {0} every {1} seconds.": [
+"stream-rules-core.js:36"
 ],
 "Ready to print again.": [
 "experience.js:5565"
@@ -26142,7 +26521,8 @@
 "console.js:27266"
 ],
 "Reference (WKID)": [
-"console.js:6677"
+"console.js:6677",
+"stream-rules.js:222"
 ],
 "Reference removed": [
 "collab-studio.js:63"
@@ -26532,8 +26912,14 @@
 "Remove them": [
 "index.html:670"
 ],
+"Remove this alert": [
+"stream-rules.js:266"
+],
 "Remove this class": [
 "console.js:15527"
+],
+"Remove this field": [
+"stream-rules.js:252"
 ],
 "Remove this filter": [
 "experience-builder.js:5749"
@@ -26566,7 +26952,8 @@
 ],
 "Remove this place": [
 "experience-builder.js:1105",
-"experience-builder.js:2813"
+"experience-builder.js:2813",
+"stream-rules.js:247"
 ],
 "Remove this query": [
 "experience-builder.js:5923"
@@ -26768,7 +27155,7 @@
 "console.js:41359"
 ],
 "Rename or delete…": [
-"console.css:5240"
+"console.css:5242"
 ],
 "Rename service": [
 "console.js:25595"
@@ -27504,7 +27891,7 @@
 "hosted-tasks.json"
 ],
 "Sample request": [
-"stream.html:152"
+"stream.html:227"
 ],
 "Samples": [
 "hosted-tasks.json"
@@ -27807,6 +28194,9 @@
 "Saved. The Inbox is on: each person signed in gets up to {0} records that the filter chooses for them.": [
 "console.js:39914"
 ],
+"Saved. The stream has new fields.": [
+"stream-rules.js:481"
+],
 "Saved. This group admits members of any organization on this server. Add them on Members.": [
 "console.js:45670"
 ],
@@ -27942,6 +28332,12 @@
 ],
 "Say how high the ground is.": [
 "oriented-studio.js:273"
+],
+"Say how many metres count as standing still.": [
+"stream-rules-core.js:139"
+],
+"Say how many minutes.": [
+"stream-rules-core.js:140"
 ],
 "Say the address of the elevation service.": [
 "oriented-studio.js:273"
@@ -28317,10 +28713,14 @@
 ],
 "Secret": [
 "console.js:1814",
-"index.html:4392"
+"index.html:4392",
+"stream-rules.js:213"
 ],
 "Secret access key": [
 "console.js:27266"
+],
+"Secret to sign the deliveries with (optional)": [
+"stream-rules.js:285"
 ],
 "Section": [
 "experience-builder.js:313",
@@ -28382,7 +28782,7 @@
 "experience.js:15533"
 ],
 "Select all": [
-"console.css:7017",
+"console.css:7019",
 "form-multichoice.js:112",
 "index.html:2706"
 ],
@@ -28549,12 +28949,15 @@
 "Send it as an ArcGIS token:": [
 "index.html:3000"
 ],
+"Send it to an address (optional)": [
+"stream-rules.js:264"
+],
 "Send now": [
 "forms/fill.html:45",
 "forms/fill.js:402"
 ],
 "Send observations": [
-"stream.html:143"
+"stream.html:218"
 ],
 "Send only": [
 "collab-studio.js:564"
@@ -28930,6 +29333,10 @@
 "Set up parcels in Web Mercator?": [
 "parcels-studio.js:512"
 ],
+"Set up processing": [
+"stream-rules.js:61",
+"stream.html:208"
+],
 "Set up routes in Web Mercator?": [
 "lrs-studio.js:739"
 ],
@@ -29205,7 +29612,7 @@
 "hosted-tasks.json"
 ],
 "Show": [
-"console.css:7067",
+"console.css:7069",
 "console.js:24492",
 "console.js:34995"
 ],
@@ -29309,6 +29716,9 @@
 "experience.js:4342",
 "experience.js:8411",
 "experience.js:9777"
+],
+"Show more alerts": [
+"stream.html:214"
 ],
 "Show more conflicts": [
 "versions-studio.js:664"
@@ -30134,6 +30544,9 @@
 "Some of this service's tables are this server's and some are not": [
 "console.js:9326"
 ],
+"Some services want one before they send anything. {secret} is replaced with the secret.": [
+"stream-rules.js:211"
+],
 "Some settings in this link were not used": [
 "forms/fill.html:80",
 "forms/fill.js:402"
@@ -30150,6 +30563,9 @@
 "Somebody in Planners, which is itself in All-GIS, is then in All-GIS here too. Active Directory only: it asks the directory one more question at each sign-in (LDAP_MATCHING_RULE_IN_CHAIN), which OpenLDAP does not answer.": [
 "console.js:2638"
 ],
+"Somebody saved this stream's rules since you opened them. Open them again to see what they are now.": [
+"ErrorResponse.cs"
+],
 "Somebody who did not sign in": [
 "console.js:39222"
 ],
@@ -30161,6 +30577,9 @@
 ],
 "Something is missing from it; it is": [
 "console.js:40240"
+],
+"Something is missing or cannot be used. It is marked in the form.": [
+"stream-rules.js:394"
 ],
 "Something was edited meanwhile. Validate again.": [
 "parcels-studio.js:430"
@@ -30326,6 +30745,9 @@
 ],
 "Speed (pt a second)": [
 "webmap-symbols.js:108"
+],
+"Speed and heading": [
+"stream-rules.js:280"
 ],
 "Speed field": [
 "network-studio.js:250",
@@ -31620,8 +32042,8 @@
 "form-info.js:47"
 ],
 "Switch to": [
-"console.css:6873",
-"console.css:7293"
+"console.css:6875",
+"console.css:7295"
 ],
 "Switching to the restored database": [
 "backups-restore.js:46"
@@ -31803,6 +32225,9 @@
 ],
 "Take out of the tabs": [
 "dashboard-designer.js:1395"
+],
+"Take this field": [
+"stream-rules.js:245"
 ],
 "Taken": [
 "index.html:1248"
@@ -32179,7 +32604,7 @@
 "console.js:36427"
 ],
 "That layer's geometry is not one a stream carries; choose another.": [
-"stream-studio.js:138"
+"stream-studio.js:201"
 ],
 "That line is chosen already.": [
 "experience.js:10216"
@@ -32298,11 +32723,32 @@
 "The actions it offers": [
 "experience-builder.js:3405"
 ],
+"The address answered an error: {0}": [
+"ErrorResponse.cs"
+],
+"The address answered {0} and points elsewhere; name the address it points to.": [
+"ErrorResponse.cs"
+],
+"The address answered {0}.": [
+"ErrorResponse.cs"
+],
+"The address answered, and its list is empty, so its fields are not known. Read it again when it has entries.": [
+"stream-studio.js:133"
+],
+"The address answered, and its list is empty.": [
+"stream-rules.js:426"
+],
 "The address could not be looked up. Try again, or type a coordinate.": [
 "experience.js:8309"
 ],
 "The address could not be looked up: {0}": [
 "experience.js:7013"
+],
+"The address could not be reached: {0}": [
+"ErrorResponse.cs"
+],
+"The address did not answer in {0} seconds.": [
+"ErrorResponse.cs"
 ],
 "The address is on the clipboard.": [
 "console.js:33060"
@@ -32317,11 +32763,50 @@
 "forms/fill.js:2289",
 "forms/fill.js:2382"
 ],
+"The alert '{0}': {1}": [
+"ErrorResponse.cs"
+],
 "The analysis made {0}": [
 "assistant-studio.js:233"
 ],
+"The answer has no 'features'.": [
+"ErrorResponse.cs"
+],
+"The answer has no lines.": [
+"ErrorResponse.cs"
+],
+"The answer has no positions this page can find by their names. Make the stream from a template, then name its values under Processing.": [
+"stream-studio.js:134"
+],
+"The answer has nothing at '{0}'.": [
+"ErrorResponse.cs"
+],
+"The answer is XML and not RSS or Atom; its root is '{0}'.": [
+"ErrorResponse.cs"
+],
+"The answer is a web page and not data.": [
+"ErrorResponse.cs"
+],
+"The answer is empty.": [
+"ErrorResponse.cs"
+],
+"The answer is larger than {0} MB.": [
+"ErrorResponse.cs"
+],
+"The answer is not JSON: {0}": [
+"ErrorResponse.cs"
+],
+"The answer is not RSS or Atom: {0}": [
+"ErrorResponse.cs"
+],
+"The answer is not a list.": [
+"ErrorResponse.cs"
+],
 "The answer was cut off at its length limit.": [
 "assistant-studio.js:413"
+],
+"The answer's first line does not name columns.": [
+"ErrorResponse.cs"
 ],
 "The answers could not be read.": [
 "console.js:37973"
@@ -32678,6 +33163,9 @@
 "The connection was lost before the server answered.": [
 "console.js:41668"
 ],
+"The connection was lost: {0}": [
+"ErrorResponse.cs"
+],
 "The connection worked, so what is left is choosing one.": [
 "console.js:27161"
 ],
@@ -32883,6 +33371,9 @@
 "The expression answered {0}, not a Boolean.": [
 "form-info.js:406"
 ],
+"The expression for '{0}': {1}": [
+"ErrorResponse.cs"
+],
 "The expression on {0} was not applied.": [
 "webmap.js:5645"
 ],
@@ -32938,6 +33429,9 @@
 "The features could not be read: {0}": [
 "webmap-charts.js:543"
 ],
+"The feed's address is on another server now, and its secret is not sent there unless you enter it again.": [
+"ErrorResponse.cs"
+],
 "The field groups could not be read: {0}": [
 "contingent-studio.js:85"
 ],
@@ -32949,6 +33443,9 @@
 ],
 "The field {0} is in the form twice.": [
 "form-info.js:612"
+],
+"The fields are taken from what the address answers.": [
+"stream-studio.js:149"
 ],
 "The fields could not be loaded.": [
 "lrs-studio.js:817",
@@ -33045,6 +33542,9 @@
 "The first is the address its people sign in at. Each needs a DNS record that points at this server, and a certificate that covers it.": [
 "console.js:44026",
 "index.html:2184"
+],
+"The first one, as the stream would send it:": [
+"stream-rules.js:430"
 ],
 "The first {0} are listed.": [
 "oriented-viewer.js:905"
@@ -33464,6 +33964,9 @@
 "The last point was taken back.": [
 "oriented-viewer.js:685"
 ],
+"The last read, at {0}, failed.": [
+"stream-rules-core.js:65"
+],
 "The last run {0}{1}: {2}.{3}": [
 "console.js:20074"
 ],
@@ -33501,7 +34004,7 @@
 ],
 "The layer could not be read: {0}.": [
 "locator-studio.js:659",
-"stream-studio.js:140"
+"stream-studio.js:203"
 ],
 "The layer could not use this condition: {0}": [
 "experience.js:3039"
@@ -33584,6 +34087,9 @@
 "The layer this widget follows is not the form's own layer, so its records cannot be put in a report.": [
 "experience.js:14105"
 ],
+"The layer was not made.": [
+"stream-rules.js:464"
+],
 "The layer whose records this form opens cannot be read.": [
 "experience.js:15467"
 ],
@@ -33626,6 +34132,9 @@
 ],
 "The layer's title": [
 "scene.js:908"
+],
+"The layers could not be listed": [
+"stream-rules.js:129"
 ],
 "The layers of a network are kept in one coordinate system. '{0}' is in {1}, others are in {2}.": [
 "utility-studio.js:459"
@@ -34591,6 +35100,9 @@
 "The reader's page has a button that pauses it, and it waits while the reader is in it.": [
 "experience-builder.js:5023"
 ],
+"The receiver checks the x-esriHook-Signature header with it.": [
+"stream-rules.js:285"
+],
 "The record could not be read:": [
 "forms/fill.js:394",
 "forms/fill.js:6565",
@@ -34944,7 +35456,7 @@
 "The server answered {0}.": [
 "console.js:23821",
 "console.js:41668",
-"stream.js:42"
+"stream-rules.js:34"
 ],
 "The server answered, but not as an OpenAI-compatible server. Check that the address ends in its version, such as /v1.": [
 "assistant-settings.js:87"
@@ -35037,6 +35549,9 @@
 ],
 "The server places each row on its route by the measures it has. The shape that a layer has is not used.": [
 "lrs-studio.js:796"
+],
+"The server reads the address itself and sends what it finds on as the stream's observations.": [
+"stream-rules.js:205"
 ],
 "The server refused it (error {0}).": [
 "console.js:36685"
@@ -35237,6 +35752,12 @@
 "The smallest and largest value of the index, such as 0, 100.": [
 "hosted-tasks.json"
 ],
+"The socket opened, and sent nothing in 10 seconds.": [
+"ErrorResponse.cs"
+],
+"The socket sent a message larger than 1 MB.": [
+"ErrorResponse.cs"
+],
 "The solid variant, and the comment on that class already said so.": [
 "console.js:11895"
 ],
@@ -35285,14 +35806,23 @@
 "console.js:11895",
 "console.js:15941"
 ],
+"The stream has no field '{0}'.": [
+"ErrorResponse.cs"
+],
 "The stream has no fields.": [
 "stream-core.js:105"
+],
+"The stream has no time field, so rows are kept until you delete them.": [
+"stream-rules.js:288"
 ],
 "The stream service could not be opened: {0}.": [
 "stream.js:379"
 ],
+"The stream was made, and its address was not saved. Enter it again under Processing.": [
+"stream-rules.js:569"
+],
 "The stream was not created: {0}.": [
-"stream-studio.js:182"
+"stream-studio.js:257"
 ],
 "The streets fall into {0} unconnected parts; the largest has {1} of the {2}, and a stop in another part cannot reach a stop in it.": [
 "network-studio.js:128"
@@ -35840,6 +36370,9 @@
 ],
 "Then make parcels of polygons that you have already.": [
 "parcels-studio.js:366"
+],
+"Then say nothing of the same track for (minutes)": [
+"stream-rules.js:263"
 ],
 "There are no categories yet.": [
 "console.js:17070"
@@ -37005,6 +37538,9 @@
 "This server is set up for Windows sign-in. Sign-in can be tried from a computer signed in to the domain.": [
 "console.js:33141"
 ],
+"This server is trying as many feeds as it does at once. Try again in a moment.": [
+"ErrorResponse.cs"
+],
 "This server names one database host, so the database has no copy to take over if it is lost. To add a standby, start a second PostgreSQL that streams from the first, then name both hosts, the primary first:": [
 "index.html:1189"
 ],
@@ -37047,6 +37583,9 @@
 "This server's tools could not be read: {0}": [
 "experience-builder.js:5272"
 ],
+"This service could not be read.": [
+"stream-rules.js:150"
+],
 "This service had a linear referencing system. The form starts from it, and its layers are used again under the same names.": [
 "lrs-studio.js:581"
 ],
@@ -37064,6 +37603,9 @@
 ],
 "This service has been answered from expired tiles {0} times since the server started, the last {1}.": [
 "console.js:19750"
+],
+"This service has no layer for the stream's kind of shape.": [
+"stream-rules.js:156"
 ],
 "This service has no layer to draw, so there is no map to show.": [
 "console.js:1005",
@@ -37083,6 +37625,9 @@
 ],
 "This service has no parcel fabric.": [
 "parcels-studio.js:365"
+],
+"This service has no polygon layer.": [
+"stream-rules.js:156"
 ],
 "This service holds a coverage": [
 "console.js:12714"
@@ -37767,10 +38312,11 @@
 ],
 "Track": [
 "experience.js:7571",
-"experience.js:7740"
+"experience.js:7740",
+"stream-rules-core.js:154"
 ],
 "Track id field": [
-"stream-studio.js:40"
+"stream-studio.js:41"
 ],
 "TrackAccelerationAt": [
 "arcade.js:3413"
@@ -37821,7 +38367,7 @@
 "arcade.js:3416"
 ],
 "Tracks: the chosen one first, then the latest. The arrow keys move between them; choose one to find it on the map.": [
-"stream.html:140"
+"stream.html:199"
 ],
 "Train a classifier": [
 "hosted-tasks.json"
@@ -38113,6 +38659,9 @@
 "Turns, as a cube": [
 "experience-builder.js:5019"
 ],
+"Two alerts are called '{0}'.": [
+"ErrorResponse.cs"
+],
 "Two classes use": [
 "console.js:42177"
 ],
@@ -38387,6 +38936,9 @@
 "Unit for lengths: {0}. The last: {1}.": [
 "experience.js:6311"
 ],
+"Unit of speed": [
+"stream-rules.js:237"
+],
 "Unit of that distance": [
 "experience-builder.js:5967"
 ],
@@ -38394,7 +38946,8 @@
 "parcels-studio.js:589"
 ],
 "Unit of time": [
-"experience.js:12544"
+"experience.js:12544",
+"stream-rules.js:209"
 ],
 "Unit, {0}": [
 "dashboard-designer.js:1524"
@@ -39067,6 +39620,9 @@
 "Values go round in a circle": [
 "hosted-tasks.json"
 ],
+"Values in the answer:": [
+"stream-rules.js:431"
+],
 "Values of": [
 "console.js:21245",
 "lrs-studio.js:657"
@@ -39494,7 +40050,9 @@
 "experience-builder.js:5088"
 ],
 "Web address": [
-"experience-builder.js:4594"
+"experience-builder.js:4594",
+"stream-rules.js:206",
+"stream-studio.js:41"
 ],
 "Web app": [
 "scene.html:655"
@@ -39666,6 +40224,9 @@
 ],
 "What an event does when its route is edited": [
 "lrs-studio.js:675"
+],
+"What came at {0} could not be read.": [
+"stream-rules-core.js:67"
 ],
 "What changes": [
 "console.js:2279"
@@ -40158,6 +40719,9 @@
 "Where the answers go": [
 "console.js:37562"
 ],
+"Where the list is": [
+"stream-rules.js:219"
+],
 "Where the pictures are": [
 "oriented-studio.js:206"
 ],
@@ -40249,6 +40813,9 @@
 "Which observers see it": [
 "hosted-tasks.json"
 ],
+"Which of its layers": [
+"stream-rules.js:114"
+],
 "Which of my layers were changed this week?": [
 "assistant-studio.js:502"
 ],
@@ -40269,6 +40836,9 @@
 ],
 "Which terminals are joined inside the device. Without paths, all of them are.": [
 "utility-studio.js:1061"
+],
+"Which value goes in which field": [
+"stream-rules.js:205"
 ],
 "Which way the ground faces. Flat ground has no direction and is left transparent.": [
 "console.js:42717"
@@ -40638,6 +41208,9 @@
 "Write a condition, or clear the filter.": [
 "experience.js:3032"
 ],
+"Write a condition.": [
+"stream-rules-core.js:138"
+],
 "Write a group as the directory names it — its name, as GIS-Admins, or its whole DN.": [
 "console.js:2887"
 ],
@@ -40656,6 +41229,9 @@
 "Write an expression, such as r * 2.": [
 "raster-save.js:117"
 ],
+"Write an expression.": [
+"stream-rules-core.js:129"
+],
 "Write globalId as a GlobalID: 32 letters and digits in five groups joined by hyphens.": [
 "forms/fill.js:387",
 "forms/fill.js:6708"
@@ -40671,6 +41247,12 @@
 "Write it as latitude,longitude: a latitude between -90 and 90, then a longitude between -180 and 180.": [
 "forms/fill.js:327",
 "forms/fill.js:6663"
+],
+"Write it to": [
+"stream-rules.js:246"
+],
+"Write it to a hosted layer (optional)": [
+"stream-rules.js:265"
 ],
 "Write mode as new, edit or view.": [
 "forms/fill.js:383",
@@ -40724,6 +41306,9 @@
 "forms/fill.js:336",
 "forms/fill.js:6832"
 ],
+"Write the distance to": [
+"stream-rules.js:239"
+],
 "Write the expression first.": [
 "webmap-popup-panel.js:155"
 ],
@@ -40732,6 +41317,9 @@
 ],
 "Write the header text colour as #rrggbb, such as #ffffff.": [
 "form-designer.js:1873"
+],
+"Write the heading to": [
+"stream-rules.js:238"
 ],
 "Write the images": [
 "hosted-tasks.json"
@@ -40748,6 +41336,9 @@
 ],
 "Write the seconds before a new form starts, from 0 to 300.": [
 "forms/fill.js:6668"
+],
+"Write the speed to": [
+"stream-rules.js:236"
 ],
 "Write the time as HH:MM.": [
 "forms/fill.js:337",
@@ -41017,7 +41608,7 @@
 "console.js:45937"
 ],
 "You have no hosted layers": [
-"stream-studio.js:118"
+"stream-studio.js:181"
 ],
 "You have no other {0} to use here.": [
 "analysis.js:268"
@@ -41223,13 +41814,13 @@
 "index.html:2300"
 ],
 "Your hosted layers could not be listed: {0}.": [
-"stream-studio.js:121"
+"stream-studio.js:184"
 ],
 "Your items in this folder": [
 "console.js:36386"
 ],
 "Your layers could not be listed": [
-"stream-studio.js:120"
+"stream-studio.js:183"
 ],
 "Your layers could not be read: {0}": [
 "join-studio.js:68"
@@ -42595,7 +43186,7 @@
 "console.js:27266"
 ],
 "for an account that may edit this item, or that is in a group it is shared with for updating.": [
-"stream.html:156"
+"stream.html:231"
 ],
 "for every name under a host. With none listed, a style may use only this server's own resources.": [
 "index.html:1832"
@@ -43187,7 +43778,7 @@
 "console.js:30920"
 ],
 "item": [
-"console.css:7518"
+"console.css:7520"
 ],
 "item(s) in the recycle bin": [
 "console.js:12892"
@@ -43197,7 +43788,7 @@
 "forms/fill.js:2040"
 ],
 "items": [
-"console.css:7140"
+"console.css:7142"
 ],
 "item{0} shared here, read by the {1} {2} in this group.": [
 "console.js:878"
@@ -43434,15 +44025,15 @@
 "hosted-tasks.json"
 ],
 "member": [
-"console.css:7517"
+"console.css:7519"
 ],
 "memberOf lists the groups a person is directly in.": [
 "console.js:2638"
 ],
 "members": [
-"console.css:7139",
-"console.css:7142",
-"console.css:7516"
+"console.css:7141",
+"console.css:7144",
+"console.css:7518"
 ],
 "members of other organizations": [
 "webmap.js:3957"
@@ -43892,8 +44483,8 @@
 "experience.js:12469"
 ],
 "owner": [
-"console.css:7138",
-"console.css:7514"
+"console.css:7140",
+"console.css:7516"
 ],
 "owner is": [
 "console.js:29086"
@@ -44630,8 +45221,8 @@
 "console.js:11293"
 ],
 "template:": [
-"stream-studio.js:103",
-"stream-studio.js:105"
+"stream-studio.js:166",
+"stream-studio.js:167"
 ],
 "terms of use": [
 "assistant-studio.js:267",
@@ -44875,7 +45466,7 @@
 "console.js:41320"
 ],
 "the map loads when a layer is shown": [
-"console.css:1323"
+"console.css:1325"
 ],
 "the maximum": [
 "contingent-studio.js:343"
@@ -45554,8 +46145,8 @@
 "console.js:40420"
 ],
 "you are": [
-"console.css:7141",
-"console.css:7515"
+"console.css:7143",
+"console.css:7517"
 ],
 "you are in": [
 "console.js:535"
@@ -46140,6 +46731,9 @@
 ],
 "{0} empty service{1} not listed — they hold nothing to share.": [
 "console.js:1477"
+],
+"{0} entered {1}.": [
+"stream-rules-core.js:100"
 ],
 "{0} entries in the service document, which counts a group layer and what is nested under it": [
 "console.js:9364"
@@ -46738,6 +47332,9 @@
 "{0} is not drawn in Studio yet. Its settings are kept as they came.": [
 "experience-builder.js:3375"
 ],
+"{0} is not heard from.": [
+"stream-rules-core.js:105"
+],
 "{0} is not in the file.": [
 "experience.js:5623"
 ],
@@ -46945,6 +47542,15 @@
 "{0} is smaller than a cell; give a longer one or a smaller cell size.": [
 "analysis-forms.js:631"
 ],
+"{0} is standing still.": [
+"stream-rules-core.js:104"
+],
+"{0} is staying in {1}.": [
+"stream-rules-core.js:102"
+],
+"{0} is staying outside.": [
+"stream-rules-core.js:103"
+],
 "{0} is still running; it will appear in Content when it is done.": [
 "analysis.js:699"
 ],
@@ -47117,6 +47723,9 @@
 "{0} layer{1}.": [
 "webmap.js:2524"
 ],
+"{0} left {1}.": [
+"stream-rules-core.js:101"
+],
 "{0} lets you search for its members.": [
 "console.js:44677"
 ],
@@ -47167,6 +47776,9 @@
 ],
 "{0} means": [
 "webmap-form.js:375"
+],
+"{0} meets the condition.": [
+"stream-rules-core.js:106"
 ],
 "{0} member(s) are taken out of it; nothing else changes.": [
 "console.js:17112"
@@ -49153,7 +49765,7 @@
 "console.js:45963"
 ],
 "← Content": [
-"stream.html:131"
+"stream.html:190"
 ],
 "← Item": [
 "stream.js:373"

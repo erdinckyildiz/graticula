@@ -49,9 +49,9 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
         $"{request.Scheme}://{request.Host}{request.PathBase}/rest/services/{latest.Service.Trim('/')}/FeatureServer/{latest.Layer}";
 
     /// <summary>The layer, when the catalogue has it.</summary>
-    private static async Task<PublishedLayer?> LayerAsync(HttpContext context, StreamLatest latest, CancellationToken cancellation)
+    private static async Task<PublishedLayer?> LayerAsync(IServiceProvider services, StreamLatest latest, CancellationToken cancellation)
     {
-        CatalogFallback catalog = context.RequestServices.GetRequiredService<CatalogFallback>();
+        CatalogFallback catalog = services.GetRequiredService<CatalogFallback>();
         string[] parts = latest.Service.Trim('/').Split('/', 2);
         (string? folder, string name) = parts.Length == 2 ? (parts[0], parts[1]) : (null, parts[0]);
         CatalogAnswer answer = await catalog.FindServiceAsync(folder, name, cancellation).ConfigureAwait(false);
@@ -65,7 +65,7 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
     public static async Task<string?> RefusalAsync(
         HttpContext context, StreamDefinition definition, StreamLatest latest, CancellationToken cancellation)
     {
-        PublishedLayer? layer = await LayerAsync(context, latest, cancellation).ConfigureAwait(false);
+        PublishedLayer? layer = await LayerAsync(context.RequestServices, latest, cancellation).ConfigureAwait(false);
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
         if (layer is null
             || !LayerAccess.Evaluate(layer.Sharing, layer.Owner, current.Principal, current.Authorization, layer.SharedWith).IsAllowed())
@@ -92,14 +92,15 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
     }
 
     /// <summary>Writes each track's latest observation from a POST: the last one of each track in it.</summary>
-    /// <param name="context">The POST.</param>
+    /// <param name="services">The services.</param>
+    /// <param name="editor">Who the rows are written by: whoever sent the observations, or the stream's owner for a feed.</param>
     /// <param name="stream">The stream.</param>
     /// <param name="definition">Its definition, which names the layer.</param>
     /// <param name="features">The observations accepted, in the stream's reference.</param>
     /// <param name="cancellation">Cancellation.</param>
     /// <returns>How many rows were inserted and updated; (0, 0) when the write failed, which is logged.</returns>
     public async Task<(int Inserted, int Updated)> WriteAsync(
-        HttpContext context, Document stream, StreamDefinition definition, IReadOnlyList<StreamFeature> features,
+        IServiceProvider services, string editor, Document stream, StreamDefinition definition, IReadOnlyList<StreamFeature> features,
         CancellationToken cancellation)
     {
         if (definition.Latest is not { } latest || features.Count == 0)
@@ -113,20 +114,20 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
         try
         {
             // D-515: the site's lock on this stream, released when the transaction ends with the connection's return.
-            if (context.RequestServices.GetService<NpgsqlDataSource>() is { } store)
+            if (services.GetService<NpgsqlDataSource>() is { } store)
             {
                 siteLock = await LockAsync(store, stream.Id, cancellation).ConfigureAwait(false);
             }
 
-            PublishedLayer? layer = await LayerAsync(context, latest, cancellation).ConfigureAwait(false);
+            PublishedLayer? layer = await LayerAsync(services, latest, cancellation).ConfigureAwait(false);
             if (layer is null || !layer.Definition.HasIntegerIdentity)
             {
                 NotWritten(log, stream.Id, $"the layer {latest.Service}/{latest.Layer} is not there");
                 return (0, 0);
             }
 
-            ServiceContexts contexts = context.RequestServices.GetRequiredService<ServiceContexts>();
-            LayerConnections connections = context.RequestServices.GetRequiredService<LayerConnections>();
+            ServiceContexts contexts = services.GetRequiredService<ServiceContexts>();
+            LayerConnections connections = services.GetRequiredService<LayerConnections>();
             (IFeatureSource source, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
 
             string trackField = definition.Field(definition.TrackIdField)!.Name;
@@ -160,7 +161,7 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
             IFeatureWriter writer = connections.WriterFor(layer, described.Fields, described.Tracking, described.Subtypes);
             EditOutcome outcome = await writer.ApplyAsync(
                 new EditBatch(adds, updates, [], RollbackOnFailure: false,
-                    Editor: context.Features.Get<RequestPrincipal>()!.QualifiedName), cancellation).ConfigureAwait(false);
+                    Editor: editor), cancellation).ConfigureAwait(false);
 
             int inserted = outcome.Adds.Count(r => r.Succeeded);
             int updated = outcome.Updates.Count(r => r.Succeeded);
@@ -186,6 +187,109 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
             }
 
             gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Adds a row for each of these to a hosted layer — a stream's history, and its alerts (ADR-381 §5.6). The values the layer has
+    /// a column for are written, and a failure is logged and told, not thrown: the observations have already gone on.
+    /// </summary>
+    /// <returns>What went wrong, or null.</returns>
+    public async Task<string?> AppendAsync(
+        IServiceProvider services, RequestPrincipal owner, Document stream, StreamLatest named, int wkid, IReadOnlyList<StreamFeature> rows,
+        CancellationToken cancellation)
+    {
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        string? wrong;
+
+        try
+        {
+            (PublishedLayer? layer, wrong) = await StreamLayers.FindAsync(services, owner, named, edit: true, cancellation).ConfigureAwait(false);
+
+            if (layer is not null)
+            {
+                (_, LayerDescription described) = await services.GetRequiredService<ServiceContexts>().GetAsync(layer, cancellation).ConfigureAwait(false);
+                IFeatureWriter writer = services.GetRequiredService<LayerConnections>().WriterFor(layer, described.Fields, described.Tracking, described.Subtypes);
+                EditOutcome outcome = await writer.ApplyAsync(new EditBatch(
+                    [.. rows.Select(r => new FeatureAdd(Columns(r, described), layer.GeometryType is null ? null : r.Geometry, wkid))], [], [],
+                    RollbackOnFailure: false, Editor: owner.QualifiedName), cancellation).ConfigureAwait(false);
+                wrong = outcome.Adds.Where(a => !a.Succeeded).Select(a => a.Error?.ToString()).FirstOrDefault();
+            }
+        }
+#pragma warning disable CA1031
+        catch (Exception failure) when (failure is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            wrong = failure.Message;
+        }
+
+        if (wrong is not null)
+        {
+            NotWritten(log, stream.Id, wrong);
+        }
+
+        return wrong;
+    }
+
+    /// <summary>Deletes a history's rows older than so many days, by the stream's time field; some thousands at a time.</summary>
+    public static async Task<string?> ForgetAsync(
+        IServiceProvider services, RequestPrincipal owner, StreamLatest named, string timeField, DateTimeOffset before, CancellationToken cancellation)
+    {
+        (PublishedLayer? layer, string? refused) = await StreamLayers.FindAsync(services, owner, named, edit: true, cancellation).ConfigureAwait(false);
+
+        if (layer is null)
+        {
+            return refused;
+        }
+
+        (IFeatureSource source, LayerDescription described) = await services.GetRequiredService<ServiceContexts>().GetAsync(layer, cancellation).ConfigureAwait(false);
+
+        if (!described.Fields.Any(f => string.Equals(f.Name, timeField, StringComparison.OrdinalIgnoreCase) && f.Type == FieldType.Date))
+        {
+            return $"'{named.Service}' layer {named.Layer} has no date field '{timeField}', so its rows have no age.";
+        }
+
+        Dictionary<string, FieldType> types = described.Fields.ToDictionary(f => f.Name, f => f.Type, StringComparer.Ordinal);
+
+        if (!WhereClause.TryParse($"{timeField} < {before.ToUnixTimeMilliseconds()}", types.Keys.ToList(), Graticula.Catalog.LayerDefinition.Quote,
+                out ParsedWhere where, out string? unread, types))
+        {
+            return unread;
+        }
+
+        const int Some = 5000;
+        IFeatureWriter writer = services.GetRequiredService<LayerConnections>().WriterFor(layer, described.Fields, described.Tracking, described.Subtypes);
+
+        while (true)
+        {
+            List<long> old = [];
+
+            await foreach (Feature row in source.ReadAsync(new FeatureQuery(Some, includeGeometry: false, where: where), cancellation).ConfigureAwait(false))
+            {
+                if (long.TryParse(row.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id))
+                {
+                    old.Add(id);
+                }
+            }
+
+            if (old.Count > 0)
+            {
+                EditOutcome outcome = await writer.ApplyAsync(new EditBatch([], [], old, RollbackOnFailure: false, Editor: owner.QualifiedName), cancellation).ConfigureAwait(false);
+
+                if (outcome.Deletes.FirstOrDefault(d => !d.Succeeded) is { Error: { } error })
+                {
+                    return error;
+                }
+            }
+
+            if (old.Count < Some)
+            {
+                return null;
+            }
         }
     }
 

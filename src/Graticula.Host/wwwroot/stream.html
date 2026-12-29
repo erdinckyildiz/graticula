@@ -78,7 +78,7 @@
   #svMain { display: grid; grid-template-columns: 380px minmax(0, 1fr); min-height: 0; }
   #svSide { overflow: auto; padding: 16px; background: var(--surface); border-inline-end: 1px solid var(--rule); }
   #svSide h2 { font-size: 14px; margin: 18px 0 6px; }
-  #svSide h2:first-child { margin-top: 0; }
+  #svSide > h2:first-child { margin-top: 0; }
   #svSide p { margin: 6px 0; color: var(--muted); }
   #svSide code { font-family: var(--mono); font-size: .95em; }
   .svCopyRow { display: flex; gap: 6px; align-items: stretch; }
@@ -103,6 +103,65 @@
   #svMap { position: relative; min-height: 0; background: var(--map-bg); }
   #svProblem { grid-column: 1 / -1; align-self: start; margin: 24px; padding: 14px 16px; background: var(--alert-soft); border: 1px solid var(--alert-line);
                border-radius: var(--round-lg); color: var(--ink); max-width: 640px; }
+
+  #svSide .bad, #srDialog .bad { color: var(--alert); }
+  #srSummary { margin: 6px 0; padding-inline-start: 18px; }
+  #srSummary li { margin: 2px 0; overflow-wrap: anywhere; }
+  #srAlertList { list-style: none; margin: 6px 0; padding: 0; border-top: 1px solid var(--rule); }
+  #srAlertList li { display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+  #srAlertList time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #srAlertList span { flex-basis: 100%; }
+  #srAlertList .srWhy { color: var(--muted); font-size: 12.5px; }
+  #srAlertsHead:focus, #srHead:focus { outline: 0; }
+
+  /* What the stream does with what it receives (ADR-381). */
+  #srDialog { width: min(720px, calc(100vw - 24px)); height: min(860px, calc(100dvh - 24px)); padding: 0; border: 1px solid var(--rule-strong); border-radius: var(--round-lg);
+              background: var(--surface); color: var(--ink); box-shadow: var(--float); }
+  #srDialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  #srDialog::backdrop { background: rgba(16, 24, 38, .42); }
+  :root[data-theme="dark"] #srDialog::backdrop { background: rgba(0, 0, 0, .6); }
+  .srHeadRow, .srFootRow { display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
+  .srHeadRow { border-bottom: 1px solid var(--rule); }
+  .srHeadRow h2 { flex: 1; font-size: 16px; margin: 0; }
+  .srFootRow { border-top: 1px solid var(--rule); flex-wrap: wrap; justify-content: flex-end; }
+  #srSays { flex: 1 1 240px; margin: 0; overflow-wrap: anywhere; }
+  #srForm { overflow: auto; padding: 0 16px 16px; scroll-padding: 12px; }
+  .srSection { border-bottom: 1px solid var(--rule); }
+  .srSection > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; list-style: none; }
+  .srSection > summary::-webkit-details-marker { display: none; }
+  .srSection > summary::before { content: ""; width: 7px; height: 7px; flex: none; margin-inline: 3px 4px; border-inline-end: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); }
+  [dir="rtl"] .srSection > summary::before { transform: rotate(45deg); }
+  .srSection[open] > summary::before, [dir="rtl"] .srSection[open] > summary::before { transform: rotate(45deg); }
+  .srOn { font-weight: 400; font-size: 12.5px; color: var(--accent-ink); background: var(--accent-soft); border-radius: 9px; padding: 1px 8px; }
+  .srBody { padding: 0 0 14px; }
+  .srField { display: flex; flex-direction: column; gap: 3px; margin: 10px 0 0; min-width: 0; flex: 1 1 160px; }
+  .srField label, .srMap label { font-weight: 500; }
+  #srDialog input, #srDialog select { min-height: 36px; font: 13.5px var(--sans); }
+  #srDialog input[translate="no"] { font-family: var(--mono); font-size: 12.5px; }
+  #srDialog select { width: 100%; border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface-2); color: inherit; padding: 4px 8px; }
+  #srDialog [aria-invalid="true"] { border-color: var(--alert); }
+  .srLine { display: flex; flex-wrap: wrap; gap: 0 12px; }
+  .srLine > div:not(.srField) { flex: 1 1 160px; min-width: 0; }
+  .srHint { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .srBad { margin: 2px 0 0; color: var(--alert); font-size: 12.5px; }
+  .srRow { border: 1px solid var(--rule-strong); border-radius: var(--round-lg); margin: 12px 0 0; padding: 4px 12px 12px; min-width: 0; }
+  .srRow legend { padding: 0 6px; color: var(--muted); font-size: 12.5px; }
+  .srRemove { margin-top: 12px; }
+  #srDialog button.quiet { border-color: transparent; background: transparent; color: var(--accent-ink); padding-inline: 6px; }
+  #srDialog button.quiet:hover { text-decoration: underline; }
+  #srDialog button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #srDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
+  .srMake { margin: 4px 0 0; }
+  .srMore { margin: 12px 0 0; }
+  .srMore > summary { cursor: pointer; min-height: 28px; color: var(--accent-ink); }
+  .srMap { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr); gap: 6px 10px; align-items: center; margin-top: 8px; }
+  .srMap label { overflow-wrap: anywhere; font: 12.5px var(--mono); }
+  #srTried p { margin: 6px 0; overflow-wrap: anywhere; }
+  .srSample { margin: 6px 0; border: 1px solid var(--rule); border-radius: var(--round); }
+  .srSample div { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr); gap: 10px; padding: 4px 8px; border-bottom: 1px solid var(--rule); }
+  .srSample div:last-child { border-bottom: 0; }
+  .srSample dt { color: var(--muted); overflow-wrap: anywhere; }
+  .srSample dd { margin: 0; overflow-wrap: anywhere; }
 
   /* The map's own buttons, at least 40 px whatever the width — the rules webmap.html carries (UX sweep M2). */
   .ol-zoom { top: 12px; left: 12px; right: auto; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
@@ -140,6 +199,22 @@
       <ul id="svTracks" tabindex="-1" aria-label="Tracks: the chosen one first, then the latest. The arrow keys move between them; choose one to find it on the map."></ul>
       <p id="svSelected" hidden></p>
 
+      <div id="srPart" hidden>
+        <h2 id="srPartHead">Processing</h2>
+        <p id="srNone">Observations are sent on as they come. They can also be read from an address, computed on, filtered, kept as a history, and watched for alerts.</p>
+        <ul id="srSummary" aria-labelledby="srPartHead"></ul>
+        <p id="srFeed" hidden></p>
+        <p id="srProblem" class="bad" hidden></p>
+        <p><button type="button" id="srOpen" aria-haspopup="dialog">Set up processing</button></p>
+        <p id="srSaid" role="status" aria-live="polite"></p>
+        <div id="srAlerts" hidden>
+          <h2 id="srAlertsHead" tabindex="-1">Latest alerts</h2>
+          <p id="srAlertsNone">None yet.</p>
+          <ul id="srAlertList" aria-labelledby="srAlertsHead"></ul>
+          <p><button type="button" id="srAlertsMore" hidden>Show more alerts</button></p>
+        </div>
+      </div>
+
       <h2 id="svSendHead">Send observations</h2>
       <p>POST Esri JSON or GeoJSON features to this address. Each is checked against the stream's fields, and a request
         with one bad feature sends none.</p>
@@ -160,7 +235,20 @@
     <div id="svMap" role="region" aria-label="Map of the stream's tracks"></div>
   </main>
 </div>
+<dialog id="srDialog" aria-labelledby="srHead">
+  <div class="srHeadRow"><h2 id="srHead" tabindex="-1">Processing</h2><button type="button" id="srX">Close</button></div>
+  <form id="srForm" novalidate></form>
+  <div class="srFootRow">
+    <p id="srSays" role="status" aria-live="polite"></p>
+    <button type="button" id="srCancel">Cancel</button>
+    <button type="button" class="primary" id="srSave">Save</button>
+  </div>
+  <datalist id="srNames"></datalist>
+  <datalist id="srFoundNames"></datalist>
+</dialog>
 <script src="stream-core.js"></script>
+<script src="stream-rules-core.js"></script>
+<script src="stream-rules.js" defer></script>
 <script src="stream.js" defer></script>
 </body>
 </html>
