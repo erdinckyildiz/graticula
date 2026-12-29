@@ -118,11 +118,11 @@ public sealed class PortalContentAddsAreStudiosImportTests
     {
         PortalEndpoints.DataPublish asked = PortalEndpoints.PublishParametersOf(
             "{\"name\":\"iller\",\"locationType\":\"coordinates\",\"latitudeFieldName\":\"enlem\","
-            + "\"longitudeFieldName\":\"boylam\",\"sourceSR\":{\"wkid\":102100,\"latestWkid\":3857},\"maxRecordCount\":2000}",
+            + "\"longitudeFieldName\":\"boylam\",\"sourceSR\":{\"wkid\":102100,\"latestWkid\":3857},\"maxRecordCount\":2000,\"layerInfo\":{\"fields\":[1]}}",
             out string? error)!;
 
         Assert.Null(error);
-        Assert.Equal(new PortalEndpoints.DataPublish("iller", "coordinates", "boylam", "enlem", 3857), asked);
+        Assert.Equal(new PortalEndpoints.DataPublish("iller", "coordinates", "boylam", "enlem", 3857, FieldTypes: "[1]"), asked);
 
         Assert.Equal(new PortalEndpoints.DataPublish(null, null, null, null, null), PortalEndpoints.PublishParametersOf(null, out _));
         Assert.Null(PortalEndpoints.PublishParametersOf("[1]", out error));

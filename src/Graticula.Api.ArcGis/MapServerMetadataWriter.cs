@@ -158,6 +158,7 @@ public static class MapServerMetadataWriter
     /// <param name="timeInfo">The layer's timeInfo, as the FeatureServer document writes it, or null.</param>
     /// <param name="archivingInfo">The layer's archivingInfo, as the FeatureServer document writes it, or null.</param>
     /// <param name="copyrightText">The service's credits — copyright and attribution — or null for none.</param>
+    /// <param name="ordinates">The ordinates its geometries carry beyond X and Y.</param>
     /// <returns>The document.</returns>
     public static object Layer(
         FeatureServerMetadataWriter.ServiceLayer layer,
@@ -170,7 +171,8 @@ public static class MapServerMetadataWriter
         string? objectIdField = null,
         object? timeInfo = null,
         object? archivingInfo = null,
-        string? copyrightText = null)
+        string? copyrightText = null,
+        Graticula.Geometries.GeometryOrdinates ordinates = Graticula.Geometries.GeometryOrdinates.None)
     {
         ArgumentNullException.ThrowIfNull(fields);
 
@@ -185,6 +187,11 @@ public static class MapServerMetadataWriter
             parentLayerId = layer.ParentId ?? -1,
             description = string.Empty,
             geometryType = GeometryName(layer.GeometryType),
+
+            // What the FeatureServer document of the same layer says. A client told nothing asks for both, and GeoJSON
+            // with a measure is refused: RustGIS 0.13 could add no layer of a map service (2026-12-29).
+            hasZ = (ordinates & Graticula.Geometries.GeometryOrdinates.Z) != 0,
+            hasM = (ordinates & Graticula.Geometries.GeometryOrdinates.M) != 0,
             copyrightText = copyrightText ?? string.Empty,
             parentLayer = (object?)null,
             subLayers = Array.Empty<object>(),

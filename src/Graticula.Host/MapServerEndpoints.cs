@@ -315,7 +315,8 @@ internal static class MapServerEndpoints
             layer.Definition.IntegerIdentityColumn,
             FeatureServerMetadataWriter.TimeInfo(time is null ? null : (time.Field, time.From, time.Until)),
             FeatureServerMetadataWriter.ArchivingInfo(described),
-            layer.ServiceCopyrightText);
+            layer.ServiceCopyrightText,
+            described.StoredOrdinates);
 
         return (BranchVersioning.ApplyToLayer(context, document, layer), described);
     }

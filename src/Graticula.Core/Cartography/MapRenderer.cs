@@ -500,7 +500,7 @@ public sealed class MapRenderer
         }
 
         _labels.Offer(new LabelCandidate(
-            content, symbol, _transform.X(anchor.X), _transform.Y(anchor.Y)));
+            content, symbol, _transform.X(anchor.X), _transform.Y(anchor.Y) - (text.Rise * symbol.Size)));
 
         return true;
     }

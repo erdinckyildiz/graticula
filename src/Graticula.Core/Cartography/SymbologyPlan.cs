@@ -159,7 +159,34 @@ public sealed class SymbologyPlan
     /// <summary>The compilation itself.</summary>
     private static SymbologyPlan Compiled(string document)
     {
+        SymbologyPlan plan = CompiledRenderer(document);
 
+        // <b>Labels last, over whichever plan the renderer made — ADR-379.</b> A dot density or a chart has no
+        // MapLibre form, and its labels are the same label.
+        if (LayerLabels.Of(document) is not { } labels)
+        {
+            return plan;
+        }
+
+        List<PlanLayer> layers = [.. plan.Layers];
+        HashSet<string> fields = new(plan.Fields, StringComparer.Ordinal);
+        double margin = plan.Margin;
+
+        foreach (JsonObject one in LayerLabels.StyleLayers(labels, "layer", forServer: true))
+        {
+            if (CompileLayer(one, ref margin, []) is { } text)
+            {
+                text.Fields(fields);
+                layers.Add(text);
+            }
+        }
+
+        return new SymbologyPlan(layers, [.. fields], margin);
+    }
+
+    /// <summary>The renderer's own compilation, without the labels beside it.</summary>
+    private static SymbologyPlan CompiledRenderer(string document)
+    {
         JsonNode root;
 
         try
@@ -502,6 +529,7 @@ public sealed class SymbologyPlan
                             ? StyleExpression.Compile(halo)
                             : Constant(1))
                     {
+                        Rise = Static(layout["text-offset"] is JsonArray { Count: 2 } moved ? moved[1] : null) is { } down ? -down : 0,
                         MinimumZoom = minimum,
                         MaximumZoom = maximum,
                     };

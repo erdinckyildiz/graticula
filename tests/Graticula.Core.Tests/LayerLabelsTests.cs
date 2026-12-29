@@ -1,0 +1,108 @@
+using System.Linq;
+using System.Text.Json.Nodes;
+
+using Graticula.Cartography;
+using Graticula.Features;
+using Graticula.Geometries;
+
+using Xunit;
+
+namespace Graticula.Core.Tests;
+
+/// <summary>ADR-379: a layer keeps its labels beside its renderer, serves them and draws them.</summary>
+public sealed class LayerLabelsTests
+{
+    private const string Renderer =
+        """{"type":"simple","symbol":{"type":"esriSMS","style":"esriSMSCircle","color":[1,2,3,255],"size":8}}""";
+
+    private const string Named =
+        """
+        [{"labelExpressionInfo":{"expression":"$feature[\"NAME\"]"},"minScale":500000,"maxScale":0,
+          "symbol":{"type":"esriTS","color":[10,20,30,255],"haloColor":[255,255,255,255],"haloSize":1.5,
+                    "font":{"family":"Arial","size":12,"weight":"bold"}}}]
+        """;
+
+    private static readonly FieldDescription[] Columns =
+    [
+        new("name", FieldType.Text, true, 50), new("pop", FieldType.Integer, true, null),
+    ];
+
+    private static SymbologyWrite Store(string labels, string? replaces = null) => SymbologyConversion.Read(
+        $$"""{"renderer":{{Renderer}},"labelingInfo":{{labels}} }""", GeometryKind.Point, Columns, replaces: replaces);
+
+    [Fact]
+    public void Labels_are_stored_and_served_with_the_columns_own_name()
+    {
+        SymbologyWrite stored = Store(Named);
+        Assert.Empty(stored.Losses);
+
+        JsonNode served = SymbologyConversion.ToDrawingInfo(stored.Canonical, "towns", GeometryKind.Point).DrawingInfo["labelingInfo"]![0]!;
+
+        Assert.Equal("$feature[\"name\"]", (string?)served["labelExpressionInfo"]!["expression"]);
+        Assert.Equal("[name]", (string?)served["labelExpression"]);
+        Assert.Equal("esriServerPointLabelPlacementAboveRight", (string?)served["labelPlacement"]);
+        Assert.Equal(500_000, (double)served["minScale"]!);
+        Assert.Equal("bold", (string?)served["symbol"]!["font"]!["weight"]);
+        Assert.Equal([10, 20, 30, 255], served["symbol"]!["color"]!.AsArray().Select(c => (int)c!));
+    }
+
+    [Fact]
+    public void Labels_are_drawn_by_the_map_and_named_in_the_tile_style()
+    {
+        string stored = Store(Named).Canonical;
+
+        SymbologyPlan plan = SymbologyPlan.Compile(stored);
+        Assert.True(plan.HasLabels);
+        Assert.Contains("name", plan.Fields);
+        PlanLayer.Text text = Assert.IsType<PlanLayer.Text>(plan.Layers[^1]);
+        Assert.Equal(0.6, text.Rise);
+        Assert.NotNull(text.MinimumZoom);
+
+        JsonObject style = SymbologyConversion.ToStyle(stored, "towns", GeometryKind.Point).Style["layers"]!.AsArray()
+            .OfType<JsonObject>().Single(l => (string?)l["type"] == "symbol");
+        Assert.Equal("{name}", (string?)style["layout"]!["text-field"]);
+        Assert.Equal(16, (double)style["layout"]!["text-size"]!);
+        Assert.Equal("rgba(10,20,30,1)", (string?)style["paint"]!["text-color"]);
+        Assert.Equal(["name"], LayerLabels.Fields(LayerLabels.Of(stored)));
+    }
+
+    /// <summary>A renderer saved from a page that knows nothing of labels does not remove them; an empty list does.</summary>
+    [Fact]
+    public void A_document_that_says_nothing_about_labels_leaves_them()
+    {
+        string stored = Store(Named).Canonical;
+        string renderer = $$"""{"renderer":{{Renderer}} }""";
+
+        string kept = SymbologyConversion.Read(renderer, GeometryKind.Point, replaces: stored).Canonical;
+        Assert.NotNull(LayerLabels.Of(kept));
+
+        Assert.Null(LayerLabels.Of(Store("[]", stored).Canonical));
+        Assert.Null(LayerLabels.Of(Store("null", stored).Canonical));
+
+        // The canonical document is read back as it is, labels and all.
+        SymbologyWrite again = SymbologyConversion.Read(stored, GeometryKind.Point, Columns);
+        Assert.Equal(stored, again.Canonical);
+        Assert.Empty(again.Losses);
+    }
+
+    [Theory]
+    [InlineData("""[{"labelExpression":"[name]","where":"pop > 5"}]""", "pop > 5")]
+    [InlineData("""[{"labelExpressionInfo":{"expression":"Upper($feature.name)"}}]""", "one field's value")]
+    [InlineData("""[{"labelExpression":"[nothing]"}]""", "no such field")]
+    public void A_label_that_cannot_be_drawn_is_left_out_and_named(string labels, string said)
+    {
+        SymbologyWrite stored = Store(labels);
+
+        Assert.Contains(said, Assert.Single(stored.Losses), System.StringComparison.Ordinal);
+        Assert.Null(LayerLabels.Of(stored.Canonical));
+        Assert.Null(SymbologyConversion.ToDrawingInfo(stored.Canonical, "towns", GeometryKind.Point).DrawingInfo["labelingInfo"]);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("[5]")]
+    [InlineData("""[{"labelExpression":"[name]","minScale":10,"maxScale":500}]""")]
+    [InlineData("""[{"labelExpression":"[name]","symbol":{"font":{"size":-1}}}]""")]
+    public void Labels_that_are_not_labels_are_refused(string labels) =>
+        Assert.Throws<SymbologyException>(() => Store(labels));
+}

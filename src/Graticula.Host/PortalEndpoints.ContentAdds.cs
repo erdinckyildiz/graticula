@@ -348,12 +348,12 @@ internal static partial class PortalEndpoints
     /// <summary>What a <c>publishParameters</c> document asks of a data item's publish.</summary>
     internal sealed record DataPublish(
         string? Name, string? LocationType, string? X, string? Y, int? Srid,
-        string? AddressTemplate = null, string? AddressFields = null, string? SourceCountry = null);
+        string? AddressTemplate = null, string? AddressFields = null, string? SourceCountry = null, string? FieldTypes = null);
 
     /// <summary>
     /// Reads <c>publishParameters</c>: the service <c>name</c>, the CSV's <c>locationType</c> and its
-    /// <c>longitudeFieldName</c> and <c>latitudeFieldName</c>, and <c>sourceSR</c> — the rest is ArcGIS's own
-    /// presentation and is passed over (INFERRED, ADR-257 §5).
+    /// <c>longitudeFieldName</c> and <c>latitudeFieldName</c>, <c>sourceSR</c>, and the types in <c>layerInfo.fields</c>
+    /// (ADR-390) — the rest is ArcGIS's own presentation and is passed over (INFERRED, ADR-257 §5).
     /// </summary>
     internal static DataPublish? PublishParametersOf(string? json, out string? error)
     {
@@ -393,7 +393,11 @@ internal static partial class PortalEndpoints
 
             return new DataPublish(
                 Text(root, "name"), Text(root, "locationType"), Text(root, "longitudeFieldName"), Text(root, "latitudeFieldName"), srid,
-                Text(root, "addressTemplate"), fields, Text(root, "sourceCountry"));
+                Text(root, "addressTemplate"), fields, Text(root, "sourceCountry"),
+                root.TryGetProperty("layerInfo", out JsonElement layer) && layer.ValueKind == JsonValueKind.Object
+                && layer.TryGetProperty("fields", out JsonElement types) && types.ValueKind == JsonValueKind.Array
+                    ? types.GetRawText()
+                    : null);
         }
         catch (JsonException bad)
         {
@@ -477,6 +481,11 @@ internal static partial class PortalEndpoints
         if (asked.Srid is { } srid)
         {
             fields["srid"] = srid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (asked.FieldTypes is { } types)
+        {
+            fields["fieldTypes"] = types;
         }
 
         if (asked.LocationType is { } located && located.Equals("address", StringComparison.OrdinalIgnoreCase))
