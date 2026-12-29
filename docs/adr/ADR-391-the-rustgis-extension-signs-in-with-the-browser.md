@@ -18,7 +18,8 @@ account is at an organisation's own provider (ADR-088) has no password here, so 
 The browser sign-in is ADR-076's. An app has to be registered for it, and an administrator would have to do that on every
 server before anybody could use the extension.
 
-**INFERRED:** the owner asked on 2026-12-29 that the extension leave nothing out, not for this. It is the author's reading.
+~~**INFERRED:** the owner asked on 2026-12-29 that the extension leave nothing out, not for this. It is the author's reading.~~
+**Confirmed by the owner 2026-12-29** (*"üç sunucu değişikliğini de onaylıyorum"*).
 
 ## 2. Alternatives considered
 

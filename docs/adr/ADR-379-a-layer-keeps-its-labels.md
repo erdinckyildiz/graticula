@@ -18,8 +18,8 @@ A map could label a layer (ADR-117). A layer could not label itself: its documen
 The product owner asked that the RustGIS extension leave nothing out (2026-12-29). A layer published from a desktop with
 its names on it arrived with none.
 
-**INFERRED:** the owner asked for the extension to be complete, not for labels in the server. The server's part is the
-author's reading of that request.
+~~**INFERRED:** the owner asked for the extension to be complete, not for labels in the server. The server's part is the
+author's reading of that request.~~ **Confirmed by the owner 2026-12-29** (*"üç sunucu değişikliğini de onaylıyorum"*).
 
 ## 2. Alternatives considered
 
@@ -66,8 +66,8 @@ engines. This server draws one field's value in one font. The REST form says all
 2. A class with an Arcade expression that is more than one field, with a `where`, or with a field that the layer does not
    have is left out and named in `losses`. What moves, turns or backs a label is not kept, and is named too.
 3. A document that has no `labelingInfo` member leaves the labels as they are. `null` or an empty list removes them.
-   **INFERRED:** ArcGIS replaces `drawingInfo` whole. Here the pages that save a renderer do not know of labels, and a saved
-   colour must not remove names.
+   ArcGIS replaces `drawingInfo` whole. Here the pages that save a renderer do not know of labels, and a saved colour must
+   not remove names. **Confirmed by the owner 2026-12-29** (*"üç sunucu değişikliğini de onaylıyorum"*).
 4. The labels are served in `drawingInfo.labelingInfo` by both layer documents, drawn by map images and WMS, and published in
    the vector tile style as `symbol` layers. A server without glyphs publishes no such layer, because a style with text and no
    `glyphs` is refused whole.
