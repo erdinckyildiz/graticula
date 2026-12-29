@@ -157,6 +157,7 @@ public sealed class MapRenderer
             StyleExpression.Context context = new(_renderer._attributes, _renderer._zoom);
 
             bool painted = false;
+            _renderer._reach = 0;
 
             foreach (PlanLayer layer in _layers)
             {
@@ -418,6 +419,9 @@ public sealed class MapRenderer
         return _labels.Draw(_canvas);
     }
 
+    /// <summary>How far this feature's marker reaches from its point, in pixels. Its label is the last thing applied.</summary>
+    private double _reach;
+
     private bool Apply(PlanLayer layer, Geometry geometry, in StyleExpression.Context context)
     {
         // <b>Before `Resolve`, because a heat layer has nothing to resolve.</b> A pixel's colour
@@ -468,9 +472,11 @@ public sealed class MapRenderer
                 return true;
 
             case MapSymbol.Marker marker:
+                _reach = Math.Max(_reach, marker.Radius + (marker.OutlineWidth / 2));
                 return Markers(geometry, marker);
 
             case MapSymbol.Picture picture:
+                _reach = Math.Max(_reach, Math.Max(picture.Width, picture.Height) / 2);
                 return Pictures(geometry, picture);
 
             case MapSymbol.Label label:
@@ -501,7 +507,14 @@ public sealed class MapRenderer
         }
 
         _labels.Offer(new LabelCandidate(
-            content, symbol, _transform.X(anchor.X), _transform.Y(anchor.Y) - (text.Rise * symbol.Size)));
+            content,
+            symbol,
+            _transform.X(anchor.X) + (text.Offset.Across * symbol.Size),
+            _transform.Y(anchor.Y) + (text.Offset.Down * symbol.Size))
+        {
+            Side = text.Side,
+            Clearance = text.ClearsMarker ? _reach : 0,
+        });
 
         return true;
     }
