@@ -4206,13 +4206,6 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        if (await catalog.FindLayerForSymbologyAsync(owned.Id, cancellation).ConfigureAwait(false)
-            is not { } layer)
-        {
-            await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
-            return;
-        }
-
         // <b>Bounded, and it says when it hit the bound.</b> The read is capped so an unbounded
         // body cannot be allocated before it is measured — but the first version simply stopped
         // at the cap and handed on what it had, so a document one character too long arrived at
@@ -4255,6 +4248,87 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        // <b>`?pictures=keep` keeps a picture this server cannot use as a loss instead of refusing it</b> —
+        // ADR-099 §5.1, for `graticula tools migrate`, which carries a real server's drawing across and must
+        // not lose a whole layer's appearance because one class names its picture by URL. The URL is kept,
+        // never fetched. Anybody else is refused with the reason, as before.
+        bool keep = string.Equals(
+            context.Request.Query["pictures"].ToString(), "keep", StringComparison.OrdinalIgnoreCase);
+
+        if (await StoreSymbologyAsync(
+                context, owned, body, keep, catalog, audit, published, contexts, thumbnails, cancellation)
+                .ConfigureAwait(false) is not { } stored)
+        {
+            return;
+        }
+
+        (SymbolisedLayer layer, SymbologyWrite written, DerivedDrawingInfo derived, string[] losses) = stored;
+
+        await Results.Json(new
+        {
+            name = layer.Name,
+            service = layer.ServiceName,
+            serviceFolder = layer.ServiceFolder,
+            geometry = layer.Geometry.ToString(),
+            from = written.Source,
+            bytes = written.Canonical.Length,
+            replaced = layer.Symbology is not null,
+            symbology = System.Text.Json.JsonSerializer.Deserialize<
+                System.Text.Json.JsonElement>(written.Canonical),
+            drawingInfo = derived.DrawingInfo,
+            losses,
+            styleLosses = TileStyleLosses(written.Canonical, layer.Name, layer.Geometry, losses),
+            note = losses.Length == 0
+                ? "Nothing was lost: both faces draw what you sent."
+                : "Stored. The list above is what did not survive — read it now rather than "
+                    + "from a client's rendering later.",
+        }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>What a symbology write stored, and what of it did not survive.</summary>
+    /// <param name="Layer">The layer as it was before the write.</param>
+    /// <param name="Written">The canonical document.</param>
+    /// <param name="Derived">What the feature face draws from it.</param>
+    /// <param name="Losses">Both lists of losses: the reading's, then the feature face's.</param>
+    internal sealed record StoredSymbology(
+        SymbolisedLayer Layer, SymbologyWrite Written, DerivedDrawingInfo Derived, string[] Losses);
+
+    /// <summary>
+    /// Stores a drawing on a layer the caller is known to manage, with everything that follows from it: the
+    /// webhook, the kept picture and the audit record.
+    /// </summary>
+    /// <remarks>
+    /// <b>One body behind two doors</b> — <c>PUT /admin/layers/{name}/symbology</c>, and a hosted layer's
+    /// ArcGIS <c>updateDefinition</c> (ADR-377). The caller has asked the privilege and whose layer it is; this
+    /// asks neither. It writes the refusal itself, and answers null when it did.
+    /// </remarks>
+    internal static async Task<StoredSymbology?> StoreSymbologyAsync(
+        HttpContext context,
+        PublishedLayer owned,
+        string body,
+        bool keepUnusablePictures,
+        IAdminCatalog catalog,
+        IAuditLog audit,
+        PostgresLayerCatalog published,
+        ServiceContexts contexts,
+        ThumbnailWarmer thumbnails,
+        CancellationToken cancellation)
+    {
+        string name = owned.Definition.Name;
+
+        // A table draws nothing, so it has no symbology to read or write (ADR-213).
+        if (await RefusedAsTableAsync(context, owned).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        if (await catalog.FindLayerForSymbologyAsync(owned.Id, cancellation).ConfigureAwait(false)
+            is not { } layer)
+        {
+            await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
+            return null;
+        }
+
         /*
           <b>The layer's columns, so a ramp told to read words is reported rather than drawn —
           [D-218](../../docs/architecture-debt.md)'s open half.</b> The console's form refuses the
@@ -4269,46 +4343,36 @@ internal static partial class AdminEndpoints
         */
         IReadOnlyList<Graticula.Features.FieldDescription>? columns = null;
 
-        if (await published.FindAsync(name, cancellation).ConfigureAwait(false) is { } known)
+        try
         {
-            try
-            {
-                (_, Graticula.Features.LayerDescription shape) =
-                    await contexts.GetAsync(known, cancellation).ConfigureAwait(false);
+            (_, Graticula.Features.LayerDescription shape) =
+                await contexts.GetAsync(owned, cancellation).ConfigureAwait(false);
 
-                columns = shape.Fields;
-            }
-            catch (Exception e) when (e is Npgsql.NpgsqlException or InvalidOperationException)
-            {
-                // Nothing to check against. The write goes ahead and says what it always said.
-            }
+            columns = shape.Fields;
+        }
+        catch (Exception e) when (e is Npgsql.NpgsqlException or InvalidOperationException)
+        {
+            // Nothing to check against. The write goes ahead and says what it always said.
         }
 
         SymbologyWrite written;
 
         try
         {
-            // <b>`?pictures=keep` keeps a picture this server cannot use as a loss instead of refusing it</b> —
-            // ADR-099 §5.1, for `graticula tools migrate`, which carries a real server's drawing across and must
-            // not lose a whole layer's appearance because one class names its picture by URL. The URL is kept,
-            // never fetched. Anybody else is refused with the reason, as before.
-            bool keep = string.Equals(
-                context.Request.Query["pictures"].ToString(), "keep", StringComparison.OrdinalIgnoreCase);
-
             written = SymbologyConversion.Read(
-                body, layer.Geometry, columns, PicturesDrawnBy(layer.Symbology), keep);
+                body, layer.Geometry, columns, PicturesDrawnBy(layer.Symbology), keepUnusablePictures);
         }
         catch (SymbologyException e)
         {
             await Refuse(context, 400, e.Message).ConfigureAwait(false);
-            return;
+            return null;
         }
 
         if (!await catalog.SetSymbologyAsync(owned.Id, written.Canonical, cancellation)
                 .ConfigureAwait(false))
         {
             await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
-            return;
+            return null;
         }
 
         await RaiseLayerDefinitionChangedAsync(context, owned, cancellation, "drawingInfo").ConfigureAwait(false);
@@ -4339,25 +4403,7 @@ internal static partial class AdminEndpoints
             }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
-        await Results.Json(new
-        {
-            name = layer.Name,
-            service = layer.ServiceName,
-            serviceFolder = layer.ServiceFolder,
-            geometry = layer.Geometry.ToString(),
-            from = written.Source,
-            bytes = written.Canonical.Length,
-            replaced = layer.Symbology is not null,
-            symbology = System.Text.Json.JsonSerializer.Deserialize<
-                System.Text.Json.JsonElement>(written.Canonical),
-            drawingInfo = derived.DrawingInfo,
-            losses,
-            styleLosses = TileStyleLosses(written.Canonical, layer.Name, layer.Geometry, losses),
-            note = losses.Length == 0
-                ? "Nothing was lost: both faces draw what you sent."
-                : "Stored. The list above is what did not survive — read it now rather than "
-                    + "from a client's rendering later.",
-        }).ExecuteAsync(context).ConfigureAwait(false);
+        return new StoredSymbology(layer, written, derived, losses);
     }
 
     /// <summary>

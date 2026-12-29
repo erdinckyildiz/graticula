@@ -322,9 +322,10 @@ internal static partial class ArcGisAdminEndpoints
     }
 
     /// <summary>
-    /// A layer's <c>updateDefinition</c> — <b>contingent values only</b> (ADR-312 §5.5, amended 2026-12-10, D-475). Every
-    /// other key is refused by name: a layer's fields, domains, subtypes and drawing are changed on its Studio pages here,
-    /// and a caller told <c>success</c> about a half-applied definition builds on the half that is not there.
+    /// A layer's <c>updateDefinition</c> — contingent values (ADR-312 §5.5), what its images are (ADR-374) or how it is
+    /// drawn (ADR-377), <b>one at a time</b>. Every other key is refused by name: a layer's fields, domains and subtypes are
+    /// changed on its Studio pages here, and a caller told <c>success</c> about a half-applied definition builds on the half
+    /// that is not there.
     /// </summary>
     private static async Task UpdateLayerDefinitionAsync(
         HttpContext context,
@@ -335,6 +336,7 @@ internal static partial class ArcGisAdminEndpoints
         ServiceContexts contexts,
         IAdminCatalog catalog,
         IAuditLog audit,
+        ThumbnailWarmer thumbnails,
         CancellationToken cancellation)
     {
         if (await LayerAsync(context, services, layers, serviceName, layerId, "change the definition of", cancellation)
@@ -373,6 +375,17 @@ internal static partial class ArcGisAdminEndpoints
             }
 
             using JsonDocument document = JsonDocument.Parse(text);
+
+            // ADR-377: how the layer is drawn, alone in its request as the two above are.
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.EnumerateObject().Count() == 1
+                && document.RootElement.TryGetProperty("drawingInfo", out JsonElement drawing))
+            {
+                await UpdateDrawingAsync(
+                    context, found, drawing, catalog, audit, layers, contexts, thumbnails, cancellation).ConfigureAwait(false);
+                return;
+            }
+
             said = document.RootElement.ValueKind == JsonValueKind.Object
                 ? string.Join(", ", document.RootElement.EnumerateObject().Select(p => p.Name))
                 : string.Empty;
@@ -386,9 +399,50 @@ internal static partial class ArcGisAdminEndpoints
         await RefuseAsync(
             context, 400,
             (said.Length == 0 ? "'updateDefinition' must be a JSON object. " : $"'updateDefinition' carries {said}. ")
-            + "A layer's updateDefinition here changes contingentValuesDefinition or orientedImageryInfo, one at a time; a layer's fields, domains, subtypes "
-            + "and drawing are changed on its pages in Studio, and the service's properties by the service's updateDefinition. "
+            + "A layer's updateDefinition here changes contingentValuesDefinition, orientedImageryInfo or drawingInfo, one at a time; a layer's fields, "
+            + "domains and subtypes are changed on its pages in Studio, and the service's properties by the service's updateDefinition. "
             + "Nothing was applied.").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Stores a <c>drawingInfo</c> a client sent through <c>updateDefinition</c> — ADR-377. The answer is ArcGIS's
+    /// <c>success</c>, with <c>losses</c> beside it when something sent is not drawn: the write is a success, and a
+    /// caller who is not told what fell out of it finds out from a map.
+    /// </summary>
+    private static async Task UpdateDrawingAsync(
+        HttpContext context,
+        PublishedLayer layer,
+        JsonElement drawing,
+        IAdminCatalog catalog,
+        IAuditLog audit,
+        PostgresLayerCatalog layers,
+        ServiceContexts contexts,
+        ThumbnailWarmer thumbnails,
+        CancellationToken cancellation)
+    {
+        if (drawing.ValueKind != JsonValueKind.Object
+            || !drawing.TryGetProperty("renderer", out JsonElement renderer)
+            || renderer.ValueKind != JsonValueKind.Object)
+        {
+            await RefuseAsync(
+                context, 400,
+                "'drawingInfo' must be an object with a 'renderer' object. The generated appearance is put back on the "
+                + "layer's page in Studio. Nothing was applied.").ConfigureAwait(false);
+            return;
+        }
+
+        if (await AdminEndpoints.StoreSymbologyAsync(
+                context, layer, drawing.GetRawText(), keepUnusablePictures: false, catalog, audit, layers, contexts,
+                thumbnails, cancellation).ConfigureAwait(false) is not { } stored)
+        {
+            return;
+        }
+
+        IResult answer = stored.Losses.Length == 0
+            ? Results.Json(new { success = true })
+            : Results.Json(new { success = true, losses = stored.Losses });
+
+        await answer.ExecuteAsync(context).ConfigureAwait(false);
     }
 
     private static async Task TruncateAsync(
