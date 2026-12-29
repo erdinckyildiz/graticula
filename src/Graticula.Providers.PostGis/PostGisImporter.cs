@@ -2111,7 +2111,7 @@ public sealed partial class PostGisImporter
 
             // A date the source declared and every value read as (DeclaredDates, 2026-11-20): the instant, in UTC.
             case FieldType.Date when value.ValueKind == JsonValueKind.String
-                && OgrDateText.TryParse(value.GetString(), out DateTimeOffset instant):
+                && DateText.TryParse(value.GetString(), out DateTimeOffset instant):
                 await writer.WriteAsync(instant.UtcDateTime, NpgsqlDbType.TimestampTz, cancellationToken)
                     .ConfigureAwait(false);
                 break;

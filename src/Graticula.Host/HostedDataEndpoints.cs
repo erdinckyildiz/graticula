@@ -341,6 +341,21 @@ internal static class HostedDataEndpoints
             }
         }
 
+        // ADR-390: the types the request declares, for what the file cannot say of its own columns.
+        if (form["fieldTypes"].ToString() is { Length: > 0 } declared)
+        {
+            try
+            {
+                using JsonDocument types = JsonDocument.Parse(declared);
+                DeclaredTypes.Declare(types.RootElement, dataset!.Columns);
+            }
+            catch (JsonException e)
+            {
+                await Fail(context, 400, $"'fieldTypes' is not JSON: {e.Message}").ConfigureAwait(false);
+                return;
+            }
+        }
+
         SharingScope sharing = ParseSharing(form["sharing"].ToString());
 
         if (sharing == SharingScope.Public

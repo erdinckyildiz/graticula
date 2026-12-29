@@ -92,4 +92,46 @@ public sealed class DeclaredDatesTests
 
         Assert.Equal(FieldType.Text, label.Type);
     }
+
+    private static FieldType Declared(string type, params object?[] values)
+    {
+        InferredColumn column = new() { Name = "x" };
+
+        foreach (object? value in values)
+        {
+            column.Observe(JsonSerializer.SerializeToElement(value));
+        }
+
+        DeclaredTypes.Declare(JsonSerializer.SerializeToElement(new[] { new { name = "x", type } }), [column]);
+        return column.Type;
+    }
+
+    [Fact]
+    public void A_publish_request_declares_what_GeoJSON_cannot_say()
+    {
+        Assert.Equal(FieldType.Date, Declared("esriFieldTypeDate", "2026-12-29", "2026-12-29T14:00:00+03:00", null));
+        Assert.Equal(FieldType.Double, Declared("esriFieldTypeDouble", 1, 2));
+        Assert.Equal(FieldType.Text, Declared("esriFieldTypeString", new object?[] { null }));
+    }
+
+    [Fact]
+    public void A_declared_type_the_values_do_not_have_is_not_taken()
+    {
+        Assert.Equal(FieldType.Text, Declared("esriFieldTypeDate", "2026-12-29", "soon"));
+        Assert.Equal(FieldType.Text, Declared("esriFieldTypeDouble", 1, "n/a"));
+        Assert.Equal(FieldType.Integer, Declared("esriFieldTypeDate", 5));
+        Assert.Equal(FieldType.Integer, Declared("esriFieldTypeBlob", 5));
+    }
+
+    [Theory]
+    [InlineData("2026-12-29", "2026-12-29T00:00:00+00:00")]
+    [InlineData("2026-12-29T14:05", "2026-12-29T14:05:00+00:00")]
+    [InlineData("2026-12-29T14:05:06.25", "2026-12-29T14:05:06.25+00:00")]
+    [InlineData("2026-12-29T14:05:06+03:00", "2026-12-29T11:05:06+00:00")]
+    [InlineData("2026-12-29T14:05:06Z", "2026-12-29T14:05:06+00:00")]
+    public void An_ISO_date_reads_as_the_instant_it_names(string text, string instant)
+    {
+        Assert.True(DateText.TryParse(text, out DateTimeOffset value));
+        Assert.Equal(DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture), value);
+    }
 }
