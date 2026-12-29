@@ -56,6 +56,13 @@
    * 2026-12-16 ("genel ayarlarda dil ne ise o olacak"), which reversed ADR-351's order.
    */
   function choose() {
+    // An app its author offers in several languages (ADR-384 §5.7), in the one its reader chose: this page only.
+    var app = /\/experience\.html$/.test((root.location && root.location.pathname) || "") && /[?&]id=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(root.location.search);
+    if (app) {
+      var here = null;
+      try { here = root.localStorage && root.localStorage.getItem("graticula-page-lang:" + app[1]); } catch (e) { here = null; }
+      if (here && LANGUAGES[here]) return here;
+    }
     if (ORG.language) return ORG.language;
     var kept = null;
     try { kept = root.localStorage && root.localStorage.getItem(STORE); } catch (e) { kept = null; }

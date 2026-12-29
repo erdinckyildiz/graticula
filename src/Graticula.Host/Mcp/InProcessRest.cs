@@ -105,6 +105,7 @@ internal sealed class InProcessRest : IRestDispatcher
     private readonly int _ceiling;
     private readonly RequestPrincipal? _actingAs;
     private readonly string _agent;
+    private readonly bool _synchronising;
 
     /// <summary>Most bytes of one answer kept — ADR-341 §5.3.</summary>
     public const int AnswerCeiling = 4 * 1024 * 1024;
@@ -132,8 +133,10 @@ internal sealed class InProcessRest : IRestDispatcher
     /// <param name="ceiling">Most bytes kept of an answer, or null for <see cref="AnswerCeiling"/>.</param>
     /// <param name="actingAs">Whose rights every request has; null for the outer request's own token.</param>
     /// <param name="agent">What the requests call themselves in the log.</param>
+    /// <param name="synchronising">Whether the work is a collaboration's, which may write what only its synchronisation writes.</param>
     public InProcessRest(
-        HttpContext outer, RequestDelegate pipeline, TimeSpan? timeout, int? ceiling, RequestPrincipal? actingAs, string agent)
+        HttpContext outer, RequestDelegate pipeline, TimeSpan? timeout, int? ceiling, RequestPrincipal? actingAs, string agent,
+        bool synchronising = true)
     {
         ArgumentNullException.ThrowIfNull(outer);
         ArgumentNullException.ThrowIfNull(pipeline);
@@ -144,6 +147,7 @@ internal sealed class InProcessRest : IRestDispatcher
         _ceiling = ceiling ?? AnswerCeiling;
         _actingAs = actingAs;
         _agent = agent;
+        _synchronising = synchronising;
     }
 
     /// <inheritdoc/>
@@ -226,7 +230,11 @@ internal sealed class InProcessRest : IRestDispatcher
         else
         {
             inner.Items[Authentication.ActingKey] = _actingAs;
-            inner.Items[Authentication.SynchronisingKey] = true;
+
+            if (_synchronising)
+            {
+                inner.Items[Authentication.SynchronisingKey] = true;
+            }
         }
 
         try

@@ -63,7 +63,9 @@ the language only.**
    else English.~~ **Changed 2026-12-16 by owner decision:** *"genel ayarlarda dil ne ise o olacak. profile göre dil mi
    gösterilir"* — the language set here is the language. **The organization's language, when it has set one; else the
    reader's choice kept in this browser; else the browser's language; else English.** Numbers: the reader's style, else
-   the organization's, else the language's own.
+   the organization's, else the language's own. **One page goes before all of this:** an Instant App whose author offers
+   several languages keeps the one its reader chooses there, for that app only
+   ([ADR-384](ADR-384-studio-runs-and-builds-stories-and-instant-apps.md) §5.9 (l), `INFERRED`).
 4. **Organization › Settings › General** has a card *Language and number format*, shown to whoever holds
    `admin:manageServer`. **My profile** has a card with the reader's two selects, on one's own profile only; "Default
    (…)" names what the organization chose. ~~**The account menu** keeps the language select, and the sign-in page keeps

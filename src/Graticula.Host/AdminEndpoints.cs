@@ -1122,6 +1122,7 @@ internal static partial class AdminEndpoints
             JobKind.Analysis => "analysis.run",
             JobKind.Tool => "tool.run",
             JobKind.GroupPackage => "group.package",
+            JobKind.Notebook => "notebook.run",
             _ => "unknown",
         },
         status = job.Status.ToString().ToLowerInvariant(),

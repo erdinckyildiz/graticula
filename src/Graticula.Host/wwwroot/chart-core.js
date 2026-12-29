@@ -497,7 +497,8 @@
     }
     const [by, way] = choice.sort.split("-");
     const sign = way === "desc" ? -1 : 1;
-    categories.sort((p, q) => sign * (by === "value" ? p.total - q.total : compare(p.raw, q.raw, p.label, q.label)));
+    // Rows an author typed, in a chart that names no order, stay as typed (a story's, ADR-384).
+    if (!info.asGiven || isObject(chart.orderOptions)) categories.sort((p, q) => sign * (by === "value" ? p.total - q.total : compare(p.raw, q.raw, p.label, q.label)));
     const all = categories.length;
     if (kind === "pie") {
       const positive = categories.filter(c => c.values[0] > 0);

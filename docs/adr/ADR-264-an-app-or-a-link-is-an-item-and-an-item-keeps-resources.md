@@ -12,6 +12,9 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Reopened for StoryMap and Instant Apps on 2026-12-29 by [ADR-384](ADR-384-studio-runs-and-builds-stories-and-instant-apps.md).** §3.3 no longer holds for the
+> `StoryMap` type, nor for a `Web Mapping Application` made with Instant Apps: Studio draws and builds both. *Added rather than rewritten.*
+
 > **Reopened for Dashboards on 2026-11-24 by [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md), owner
 > decision (*"Kendi çalıştırıcımız, ArcGIS JSON'unu okur"*).** §3.3 — *kept, not run* — no longer holds for the
 > `Dashboard` type: Studio draws and designs a Dashboard item from its own JSON at `/studio/dashboard.html`. It still

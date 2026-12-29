@@ -668,3 +668,27 @@ test("a measurement said in a unit: metric and imperial pick the size, a named u
   assert.equal(D.measureText("area", 250, "metric", "ar"), "250 م²");
   assert.equal(D.measureText("area", 250, "metric", "tr"), "250 m²");
 });
+
+test("a page of another site is framed only where the list names that site", () => {
+  const here = "https://maps.example.org/studio/dashboard.html", list = ["https://video.example.com", "https://*.city.gov", "https://box.example.com:8443"];
+  const may = url => D.siteAllowed(list, url, here);
+  assert.equal(may("/studio/story.html?id=1"), true);
+  assert.equal(may("https://video.example.com/watch"), true);
+  assert.equal(may("https://a.b.city.gov/x"), true);
+  assert.equal(may("https://city.gov/x"), false);
+  assert.equal(may("https://notcity.gov/x"), false);
+  assert.equal(may("https://box.example.com/x"), false);
+  assert.equal(may("https://box.example.com:8443/x"), true);
+  assert.equal(may("http://video.example.com/watch"), false);
+  assert.equal(may("https://video.example.com.evil.org/"), false);
+  assert.equal(may("javascript:alert(1)"), false);
+});
+
+test("two documents that say the same are the same, whatever order their keys came in", () => {
+  assert.ok(D.same({ a: 1, b: [1, { c: null }], d: undefined }, { b: [1, { c: null }], a: 1 }));
+  assert.ok(!D.same({ a: 1 }, { a: 1, b: 2 }));
+  assert.ok(!D.same([1, 2], [2, 1]));
+  assert.ok(!D.same({ a: [] }, { a: {} }));
+  assert.ok(!D.same({ a: "x" }, { a: "y" }));
+  assert.ok(!D.same(null, {}));
+});

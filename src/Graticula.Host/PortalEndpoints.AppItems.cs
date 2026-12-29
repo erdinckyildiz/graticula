@@ -77,6 +77,25 @@ internal static partial class PortalEndpoints
         }
     }
 
+    /// <summary>An app's JSON sent as its <c>file</c>, as a client adds a notebook's <c>.ipynb</c> (ADR-385 §5.1), or null.</summary>
+    /// <remarks>One byte past the limit is read, so that what is too large is refused by <see cref="AppTextRefusal"/> and not cut.</remarks>
+    private static async Task<string?> AppFileTextAsync(IFormCollection form, long limit, CancellationToken cancellation)
+    {
+        if (form.Files.GetFile("file") is not { Length: > 0 } file)
+        {
+            return null;
+        }
+
+        byte[] bytes = new byte[Math.Min(file.Length, limit + 1)];
+        await using Stream stream = file.OpenReadStream();
+        await stream.ReadExactlyAsync(bytes, cancellation).ConfigureAwait(false);
+        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetString(bytes).TrimStart('\uFEFF');
+    }
+
+    /// <summary>Why a notebook's text is not a notebook, or null: for one, and for every other kind (ADR-385 §5.1).</summary>
+    private static string? NotebookRefusal(DocumentKind kind, string text) =>
+        Documents.IsNotebook(kind) && Notebooks.NotebookDocument.Read(text).Why is { } why ? why : null;
+
     /// <summary>Why an address cannot be an item's — not an absolute http or https address — or null.</summary>
     internal static string? AppUrlRefusal(string url) =>
         url.Length > 2048 ? "a URL is at most 2,048 characters."
@@ -97,7 +116,7 @@ internal static partial class PortalEndpoints
 
         IServiceProvider services = context.RequestServices;
         long limit = services.GetRequiredService<HostSettings>().DocumentMaximumBytes;
-        string text = First(form, context, "text") ?? string.Empty;
+        string text = await AppFileTextAsync(form, limit, cancellation).ConfigureAwait(false) ?? First(form, context, "text") ?? string.Empty;
         string? url = First(form, context, "url") is { Length: > 0 } given ? given.Trim() : null;
 
         if (text.Length == 0 && url is null)
@@ -105,7 +124,7 @@ internal static partial class PortalEndpoints
             return PortalError(400, $"A {kind.ArcGisType} item is added with its 'text', its 'url', or both.");
         }
 
-        if ((AppTextRefusal(text, limit) ?? (url is null ? null : AppUrlRefusal(url))) is { } why)
+        if ((AppTextRefusal(text, limit) ?? NotebookRefusal(kind, text) ?? (url is null ? null : AppUrlRefusal(url))) is { } why)
         {
             return PortalError(400, $"The {kind.ArcGisType} was not added: {why}");
         }
@@ -261,7 +280,8 @@ internal static partial class PortalEndpoints
         // Never a page: a resource is whatever its writer said it was, so it is not sniffed or framed.
         context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'";
-        return Results.File(found.Content, Inert(found.Resource.MediaType));
+        // With ranges: a browser asks a video for pieces, and Safari plays none that answers without them (ADR-384 §5.3).
+        return Results.File(found.Content, Inert(found.Resource.MediaType), enableRangeProcessing: true);
     }
 
     /// <summary>

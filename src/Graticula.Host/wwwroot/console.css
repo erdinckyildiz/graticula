@@ -7679,7 +7679,7 @@ html[data-session="none"]:root #main > header { display: none; }
   :root #view-settings .settingcard { max-width: none; }
   :root #view-settings .settingcard .hint { max-width: none; font-size: 12.5px; }
   :root #view-settings .settingcard > .row:has(#setSave) { justify-content: flex-start; }
-  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #groundSave,
+  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #contentOriginsSave, :root #view-settings #groundSave,
   :root #view-settings #groundDiscard, :root #view-settings #groundSaveBar { display: none; }
   :root #view-settings > #generalSaveBar {
     position: sticky; bottom: 0; z-index: 3; margin: var(--gap-5) calc(-1 * var(--gap-5)) 0; padding: var(--gap-3) var(--gap-5);
@@ -7829,7 +7829,7 @@ html[data-session="none"]:root #main > header { display: none; }
 
   /* System › General: one bar at the foot; it stays in view. */
   :root #view-settings > #generalSaveBar { position: sticky; bottom: 0; z-index: 3; margin: var(--gap-4) calc(-1 * var(--gap-3)) 0; }
-  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #groundSave,
+  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #contentOriginsSave, :root #view-settings #groundSave,
   :root #view-settings #groundDiscard, :root #view-settings #groundSaveBar { display: none; }
   :root #generalSaveBar button { min-height: 44px; }
 
@@ -9916,3 +9916,22 @@ html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
 #gpkDialog .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
 #gpkDialog .dialogfoot .fill:empty { display: none; }
 #gpkDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
+
+/* New item: one of several kinds of a thing, each with what it is for (New story, New instant app — ADR-384 §5.7). */
+.newkinds { border: 0; margin: 12px 0; padding: 0; min-inline-size: 0; }
+.newkinds legend { padding: 0; margin-block-end: 6px; font-weight: 600; }
+.newkinds.tall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px; }
+.newkinds.tall legend { grid-column: 1 / -1; }
+.newgroup { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; grid-auto-rows: max-content; gap: 6px; }
+.newgroupname { grid-column: 1 / -1; margin: 8px 0 0; color: var(--muted); font-weight: 600; font-size: 13px; }
+.newsketch { flex: none; color: var(--accent-ink, var(--accent)); line-height: 0; }
+/* What a dialog answers stands over its buttons, where it is seen however far its body is scrolled. */
+.dialogfoot:has(> .footsays) { flex-wrap: wrap; }
+.footsays { flex: 1 1 100%; margin: 0; } .footsays:empty { display: none; }
+.newkind { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.newkinds:not(.tall) .newkind + .newkind { margin-block-start: 6px; }
+.newkind:has(input:checked) { border-color: var(--accent); background: var(--accent-soft, transparent); }
+.newkind:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.newkind input { margin-block-start: 3px; flex: none; }
+.newkind b, .newkind .hint { display: block; }
+.newkind .hint { margin: 0; }

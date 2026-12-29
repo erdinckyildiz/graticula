@@ -2621,6 +2621,12 @@
       this._weatherTick = () => { restore(); w.scene.requestRenderMode = true; };
     }
 
+    /**
+     * Whether left and right are the screen's in every language: a page whose own boxes are placed so — an experience or
+     * an app — says it with `data-corners="fixed"`, and the view's buttons then never come over them in Arabic.
+     */
+    _fixedCorners() { return !!this.container.closest('[data-corners="fixed"]'); }
+
     /** An element in one of the view's four corners — `top-left` by default — stacked in the order added. */
     _uiAdd(el, position) {
       if (!el) return;
@@ -2631,7 +2637,7 @@
         b.className = "gjsSceneUi";
         b.dataset.corner = corner;
         const [v, hz] = corner === "manual" ? ["top", "left"] : corner.split("-");
-        b.style.cssText = `position:absolute;inset-block-${v === "top" ? "start" : "end"}:${v === "top" ? 8 : 42}px;inset-inline-${hz === "left" ? "start" : "end"}:8px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:${hz === "left" ? "flex-start" : "flex-end"}`;
+        b.style.cssText = `position:absolute;inset-block-${v === "top" ? "start" : "end"}:${v === "top" ? 8 : 42}px;${this._fixedCorners() ? hz : `inset-inline-${hz === "left" ? "start" : "end"}`}:8px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:${(hz === "left") !== (this._fixedCorners() && getComputedStyle(this.container).direction === "rtl") ? "flex-start" : "flex-end"}`;
         if (getComputedStyle(this.container).position === "static") this.container.style.position = "relative";
         // Before the globe, whose credits would otherwise come between two corners in the tab order (ux round 93).
         const globe = this.container.querySelector(":scope > .cesium-widget");
@@ -2739,7 +2745,7 @@
       // Beside the column of buttons in its corner, never over it (ux round 93).
       const side = corner => { const c = this.view.container.querySelector(`:scope > .gjsSceneUi[data-corner="${corner}"]`); return c && c.children.length ? c.offsetWidth + 16 : 0; };
       const end = side("top-right"), start = side("top-left");
-      this.el.style.insetInlineEnd = end ? `${end + 8}px` : "";
+      if (this.view._fixedCorners && this.view._fixedCorners()) { this.el.style.insetInlineEnd = "auto"; this.el.style.right = `${end + 8}px`; } else this.el.style.insetInlineEnd = end ? `${end + 8}px` : "";
       // Nor over the other corner's column, on a narrow view.
       this.el.style.maxWidth = end || start ? `min(360px, calc(100% - ${end + start + 16}px))` : "";
       this.el.hidden = false;
@@ -2759,6 +2765,7 @@
     const css = document.createElement("style");
     css.id = "gjs-scene-css";
     css.textContent = `
+.cesium-widget-credits :is(.cesium-credit-textContainer,.cesium-credit-expand-link){display:inline-block;unicode-bidi:isolate;margin-inline:4px}
 .gjsPopup{position:absolute;inset-block-start:8px;inset-inline-end:8px;z-index:5;max-width:min(360px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;
   background:var(--surface,#fff);color:var(--text,#1f2933);border:1px solid var(--line,#c9d2cc);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:13px}
 .gjsPopup header{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 10px;border-block-end:1px solid var(--line,#c9d2cc);position:sticky;top:0;background:inherit}

@@ -205,7 +205,7 @@ internal static class TenantRouting
     internal static readonly string[] SystemOnly =
     [
         "/admin/tenants", "/admin/backups", "/admin/logs/server", "/admin/health", "/admin/usage", "/admin/routes", "/admin/site",
-        "/admin/settings/style-origins", "/admin/settings/geometry-service", "/admin/settings/ground",
+        "/admin/settings/style-origins", "/admin/settings/content-origins", "/admin/settings/geometry-service", "/admin/settings/ground",
         // ADR-322 §5.8: the routing service the portal names, kept as a server setting beside the geometry service.
         "/admin/settings/network-service",
         // D-486: the authorities a client certificate chains to belong to the transport, which is the machine's.

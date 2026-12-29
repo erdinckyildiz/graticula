@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's notebooks — ADR-385. A Notebook item opened, changed and run: `?id=` names the item. Its cells run in a Python
+  process this server holds for the reader, and what they answer comes back through the server's own store.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="notebook.css">
+</head>
+<body class="notebook">
+<a class="nbSkip" href="#nbCells">Skip to the cells</a>
+<header id="nbHead">
+  <div id="nbBar">
+    <a id="nbHome" href="/studio/notebooks">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26"/></g></svg>
+      <span class="vh">Notebooks in Graticula Studio</span></a>
+    <h1 id="nbTitle" translate="no" dir="auto"></h1>
+    <span id="nbSaved"></span>
+    <span class="nbEnd">
+      <a id="nbSignIn" href="/studio/" hidden>Sign in</a>
+      <button type="button" id="nbSchedule" hidden>Schedule</button>
+      <button type="button" id="nbRuns" hidden>Whole runs</button>
+      <a id="nbItem" href="/studio/content" hidden>Item details</a>
+      <button type="button" id="nbCopy" hidden>Save a copy</button>
+      <button type="button" class="primary" id="nbSave" hidden>Save</button>
+    </span>
+  </div>
+  <div id="nbTools" role="toolbar" aria-label="Cells" hidden></div>
+</header>
+<p id="nbSays" role="status" aria-live="polite">Loading the notebook&hellip;</p>
+<p id="nbHeard" class="vh" aria-live="polite"></p>
+<main id="nbCells" tabindex="-1"></main>
+<script src="number-text.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="cim-symbols.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
+<script src="graticula.js" defer></script>
+<script src="notebook-core.js" defer></script>
+<script src="notebook.js" defer></script>
+</body>
+</html>

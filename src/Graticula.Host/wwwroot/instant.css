@@ -1,0 +1,209 @@
+/*
+  Instant Apps — ADR-384 §5.7: the widgets only an app has (instant-widgets.js), in the experience's own theme colours,
+  and the settings beside the preview (instant-builder.js), in Studio's. Sizes and places are logical.
+*/
+.giApp { --gi-accent: var(--primary); }
+.giBox { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--light); color: var(--dark-800); font-size: 14px; line-height: 1.45; }
+.xbCtlBody .giBox { height: auto; overflow: visible; }
+:is(.giBox, .giItems, .giCover, .giWelcome, .giTogether) [hidden] { display: none !important; }
+:is(.giBox, .giItems) :is(h3, p, ul, ol, figure) { margin: 0; }
+:is(.giBox, .giItems) :is(ul, ol) { list-style: none; padding: 0; }
+:is(.giBox, .giItems) h3 { font-weight: 600; font-size: 15px; line-height: 1.35; font-family: inherit; }
+.giHint { color: var(--dark-600); font-size: 13px; margin: 0; }
+.giStack { display: flex; flex-direction: column; gap: 12px; }
+.giRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:is(.giBox, .giItems) button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--dark-400); border-radius: 4px; background: var(--light); color: var(--dark-800); cursor: pointer; }
+:is(.giBox, .giItems) button:hover:not([aria-disabled="true"]) { border-color: var(--primary); }
+:is(.giBox, .giItems) button[aria-disabled="true"] { color: var(--dark-500); border-color: var(--light-500); cursor: default; }
+:is(.giBox, .giItems, .giTogether, .giCover, .giWelcome) :is(button, input, select, summary, a):focus-visible { outline: 2px solid var(--primary, #1257c2); outline-offset: 2px; }
+.giCover a:focus-visible { outline-color: currentColor !important; }
+:is(.giBox, .giItems) :is(input:not([type=checkbox], [type=range]), select) { font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--dark-400); border-radius: 4px; background: var(--light); color: var(--dark-800); max-width: 100%; }
+.giButton { align-self: flex-start; }
+/* What is shown and the way back stay in sight while the choices scroll. */
+.giTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -12px; z-index: 1; background: var(--light); padding-block: 0 8px; }
+.giTop .giButton { align-self: center; }
+.giSet, .giRange, .giValues { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.giSet { display: flex; flex-direction: column; gap: 10px; } .giSet > legend { font-weight: 600; padding: 0; margin-block-end: 8px; }
+:is(.giRange, .giValues) > legend { padding: 0; margin-block-end: 4px; }
+.giRange { display: flex; flex-wrap: wrap; gap: 8px; }
+.giEnd { display: flex; flex-direction: column; gap: 2px; flex: 1 1 110px; min-width: 0; font-size: 13px; }
+.giCheck { display: flex; gap: 8px; align-items: flex-start; min-height: 28px; padding-block: 3px; cursor: pointer; } .giCheck input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--primary); }
+.giChecks { max-height: 220px; overflow: auto; border: 1px solid var(--light-500); border-radius: 4px; padding: 4px 8px; }
+.gi-feature { padding: 8px; }
+.gi-feature .dbPopup { position: static; width: auto; max-width: none; max-height: none; box-shadow: none; border: 0; }
+.gi-number-slider { justify-content: center; gap: 6px; padding-block: 8px; border-block-start: 1px solid var(--light-500); }
+.giSlider > .giRow:first-child { justify-content: space-between; } .giSlider output { font-weight: 600; }
+.giSlider input[type=range] { flex: 1 1 160px; min-width: 0; height: 28px; margin: 0; accent-color: var(--primary); }
+.giEnds { display: flex; justify-content: space-between; font-size: 12px; color: var(--dark-600); } .giSlider .giEnds { padding-inline-start: 84px; }
+.giClasses { display: flex; flex-direction: column; gap: 4px; }
+:is(.giBox) .giClass { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; }
+.giClass > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+:is(.giBox) .giClass[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); font-weight: 600; }
+.giSwatch { flex: none; display: inline-flex; min-width: 22px; justify-content: center; } .giCount { color: var(--dark-600); font-weight: 400; }
+.giPager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .giAt { min-width: 70px; text-align: center; } .giPager select { flex: 1 1 140px; min-width: 0; }
+.giOrder { display: flex; flex-direction: column; gap: 4px; overflow: auto; flex: 1 1 0; min-height: 160px; padding: 2px !important; position: relative; }
+:is(.giBox) .giRank { scroll-margin-block: 64px 8px; display: flex; gap: 12px; align-items: center; width: 100%; text-align: start; padding: 8px 10px; }
+.giRank b, .giRank .giHint { display: block; overflow-wrap: anywhere; } .giRank .giNo { font-weight: 600; font-size: 20px; line-height: 1; font-family: inherit; min-width: 30px; text-align: center; }
+:is(.giBox) .giRank[aria-current] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.giChart { border-block-start: 1px solid var(--light-500); padding-block-start: 10px; } .giChart figcaption { font-weight: 600; margin-block-end: 4px; }
+.giPlot { --surface: var(--light); --ink: var(--dark-800); min-height: 40px; }
+.giPlot .cplot { display: block; direction: ltr; max-width: 100%; } .giPlot .cplot text { font-size: 12px; fill: var(--dark-600); font-family: inherit; }
+.giPlot .cplot :is(.cbig, .caxis) { fill: var(--dark-800); } .giPlot .cplot .cbig { font-size: 26px; font-weight: 600; }
+.giPlot .cplot .cgrid { stroke: var(--light-500); } .giPlot .cplot .chit { fill: transparent; } .giPlot .cmark.pick { cursor: pointer; }
+.giPlot svg:has(.cmark.on) .cmark.pick:not(.on) { opacity: .35; }
+.giPlot .cmark.pick:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.giKeys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; } .giKeys i { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; vertical-align: -1px; border-radius: 2px; }
+.giChart summary { cursor: pointer; padding: 6px 0; font-size: 13px; } .giTable { overflow: auto; max-height: 260px; }
+.giTable table { border-collapse: collapse; width: 100%; font-size: 13px; } .giTable :is(th, td) { border-block-end: 1px solid var(--light-500); padding: 4px 8px; text-align: start; } .giTable td { text-align: end; }
+.giPic img { max-width: 100%; display: block; border-radius: 4px; background: var(--light-300); min-height: 60px; } .giPic figcaption { font-size: 12px; color: var(--dark-600); overflow-wrap: anywhere; margin-block-start: 4px; }
+.giInset { height: 150px; border: 1px solid var(--light-500); border-radius: 4px; overflow: hidden; } .giInset > .dbWidget { height: 100%; padding: 0; margin: 0; border: 0; } .giInset .ol-attribution { display: none; }
+.giInsetBox figcaption { margin-block-start: 4px; }
+.giTogether { background: var(--light); color: var(--dark-800); border: 1px solid var(--light-500); border-radius: 4px; padding: 2px 10px; width: max-content; max-width: 100%; box-sizing: border-box; }
+.gi-exhibit { border: 1px solid var(--light-500); border-radius: 6px; box-shadow: 0 2px 10px rgb(0 0 0 / .18); } .giSlide { flex: 1 1 0; min-height: 0; overflow: auto; } .giSlide .giWords > :first-child { margin-block-start: 4px; } .giWords p { margin-block: 0 8px; }
+.gi-exhibit > .giPager { flex: none; }
+.giTip { position: absolute; inset-block-start: 0; left: 0; z-index: 3; pointer-events: none; max-width: 240px; padding: 3px 8px; border-radius: 4px; background: var(--dark-900, #111); color: var(--light); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The map fills its place, its panel folds at the line between them, and what an owner is offered covers nothing. */
+.giApp .xbDash > .dbWidget:has(.dbMap) { padding: 0; border: 0; border-radius: 0; box-shadow: none; } .giApp .dbMap, .giApp .dbMap .ol-viewport { border-radius: 0; }
+.giApp .giAbout .xbText { padding: 12px 16px; box-sizing: border-box; justify-content: flex-start; } .xbCtlBody .giAbout .xbText { padding: 0 4px; }
+.giApp .xbSidebar.across > .xbPane { order: 0; } .giApp .xbSidebar.across > .xbToggle { order: 1; } .giApp .xbSidebar.across > .xbToggle ~ *, .giApp .xbSidebar.across > .xbPane + .xbPane { order: 2; }
+.giApp .xbSidebar.across > .xbToggle { position: static; translate: none; height: auto; align-self: stretch; flex: none; border-block: 0; border-radius: 0; }
+.giApp .xbSidebar.across > .xbToggle:hover { background: var(--light-200); }
+.giApp .xbSidebar.across > .xbPane.folds { border: 0; }
+.giApp .xbSidebar.across:has(> .xbPane + .xbPane.folds) > .xbToggle::before { display: inline-block; scale: -1 1; }
+[dir="rtl"] .giApp .xbSidebar.across > .xbToggle::before { display: inline-block; scale: -1 1; } [dir="rtl"] .giApp .xbSidebar.across:has(> .xbPane + .xbPane.folds) > .xbToggle::before { scale: 1 1; }
+.giApp .dbMapTools { top: auto; bottom: 28px; }
+.giApp [data-kind="common/search"] > .xbPanel { height: auto; max-height: 340px; padding: 5px; border: 1px solid var(--light-500); border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / .2); }
+.giApp [data-kind="common/search"] .dbSearch { margin: 0; } .giApp [data-kind="common/search"] .dbSearch label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.giApp [data-kind="common/search"] .dbToolNote:empty { display: none; } .giApp [data-kind="common/search"] .dbResults { margin: 0; }
+.giApp .xbNear [data-near="pick"]:not([aria-pressed="true"]) { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+/* At 400% zoom, or on a phone held sideways, the page is long enough for its map and its table, and it scrolls. */
+@media (max-height: 420px) { body:has(> .giApp) { height: auto !important; overflow: auto; } body > #xbApp.giApp { height: 520px !important; min-height: 520px !important; flex: none !important; } }
+.giApp .xbHeader .xbShare { height: 100%; justify-content: center; align-items: flex-end; overflow: visible; } [dir="rtl"] .giApp .xbHeader .xbShare { align-items: flex-start; }
+body.hasEdit:has(> .giApp) { display: flex; flex-direction: column; height: 100dvh; } body.hasEdit > .giApp { flex: 1 1 0; min-height: 0 !important; height: auto !important; padding: 0 !important; }
+body:has(> .giApp) > #xbEditNav { flex: none; display: flex; justify-content: flex-end; padding: 6px 12px; background: var(--surface, #fff); border-block-start: 1px solid #cfd7e3; } :root[data-theme="dark"] body:has(> .giApp) > #xbEditNav { background: #0f1828; border-color: #2b3a55; }
+body:has(> .giApp) > #xbEditNav > #xbEdit { position: static; box-shadow: none; }
+
+/* A set of items: its tabs, its list, one at a time or cards. */
+.giItems { height: 100%; display: flex; flex-direction: column; background: var(--light); color: var(--dark-800); font-size: 14px; line-height: 1.45; }
+.giItems > .giHint { padding: 8px 16px; }
+.giStage { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; overflow: auto; background: var(--light-200); }
+.giStage > iframe, .giFile, .giFile iframe { width: 100%; height: 100%; border: 0; display: block; } .giFile { display: grid; place-items: center; overflow: auto; } .giFile img { max-width: 100%; max-height: 100%; }
+.giStage > .giHint { padding: 24px; }
+.giTabs { display: flex; overflow-x: auto; flex: none; border-block-end: 1px solid var(--light-500); padding-inline: 8px; }
+.giItems .giTabs button { border: 0; border-block-end: 3px solid transparent; border-radius: 0; white-space: nowrap; padding: 10px 14px; min-height: 44px; } .giItems .giTabs button[aria-selected="true"] { border-block-end-color: var(--gi-accent); font-weight: 600; }
+.giItems .giTabs button:focus-visible { outline-offset: -3px; }
+.giSays { padding: 8px 16px; max-height: 5.8em; overflow: auto; flex: none; }
+.giItems.beside { flex-direction: row; } .giNav { flex: 0 0 280px; min-height: 0; overflow: auto; border-inline-end: 1px solid var(--light-500); }
+.giItems .giSide button { width: 100%; text-align: start; border: 0; border-block-end: 1px solid var(--light-500); border-radius: 0; display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 48px; } .giItems .giSide button[aria-current] { box-shadow: inset 0 0 0 2px var(--gi-accent); font-weight: 600; }
+.giSide button:focus-visible { outline-offset: -4px !important; }
+.giThumb { flex: none; width: 60px; aspect-ratio: 3 / 2; background: var(--light-300); border-radius: 3px; overflow: hidden; display: grid; place-items: center; color: var(--dark-600); } .giThumb > svg { width: 24px; height: 24px; } .giCard .giThumb > svg { width: 44px; height: 44px; } .giThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.giFoot { flex: none; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; border-block-start: 1px solid var(--light-500); } .giFoot .giSays { padding: 0; flex: 1 1 200px; } .giFoot .giPager { margin-inline-start: auto; }
+.giGallery { padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 12px; height: 100%; box-sizing: border-box; } .giGallery .giEnd { flex: 0 1 260px; }
+.giCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+.giItems .giCard { width: 100%; height: 100%; text-align: start; padding: 0 0 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; } .giCard .giThumb { width: 100%; border-radius: 0; } .giCard > :not(.giThumb) { padding-inline: 12px; overflow-wrap: anywhere; text-align: match-parent; }
+.giKind { font-size: 12px; margin-block-start: auto; }
+.giOne { display: flex; flex-direction: column; height: 100%; } .giOne > .giRow { padding: 8px 12px; }
+
+/* The header's words, the cover and the welcome. */
+.giHead .xbText { padding-block: 0; } .giHead .xbText p { margin: 0; } .giHead .xbText p:first-child { font-size: 18px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .giHead .xbText p + p { font-size: 13px; line-height: 1.3; }
+.giHead .xbText a { color: inherit; }
+.giNoWay button[data-route], .giNoWay .xbNearRoute { display: none; }
+.giCover { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: #fff; background-size: cover; background-position: center; }
+.giCover[open] { display: grid; align-items: center; } .giCover.pictured .giCoverText { background: rgb(0 0 0 / .55); }
+.giCoverText { max-width: min(640px, 100%); box-sizing: border-box; padding: 32px; border-radius: 6px; max-height: 100dvh; overflow: auto; } .giCoverText.at-center { justify-self: center; text-align: center; } .giCoverText.at-start { justify-self: start; margin-inline-start: 6vw; } .giCoverText.at-end { justify-self: end; margin-inline-end: 6vw; }
+.giCover h2 { font-size: clamp(28px, 5vw, 48px); line-height: 1.15; margin: 0 0 12px; overflow-wrap: anywhere; } .giCover .giSub { font-size: 20px; line-height: 1.4; margin: 0 0 12px; } .giCover a { color: inherit; }
+.giEnter { font-weight: 600; font-size: 16px; line-height: 1.3; font-family: inherit; min-height: 44px; padding: 10px 26px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; background: #ffffff; color: #101826; margin-block-start: 12px; }
+.giCover .giEnter:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 3px #101826; }
+.giWelcome { max-width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; border: 0; border-radius: 8px; padding: 24px; background: var(--surface, #fff); color: var(--ink, #101826); overflow: auto; font-size: 15px; line-height: 1.5; } .giWelcome h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
+:is(.giCover, .giWelcome).still { position: fixed; inset: 0; z-index: 1000; } .giWelcome.still { margin: auto; height: fit-content; box-shadow: 0 0 0 100vmax rgb(10 17 32 / .5); }
+.giWelcome::backdrop { background: rgb(10 17 32 / .5); } .giWelcome .giEnter { background: #1257c2; color: #fff; } .giFootRow { margin: 8px 0 0; } .giWelcome img { max-width: 100%; height: auto; }
+
+@media (pointer: coarse) { :is(.giBox, .giItems) :is(button, select, input:not([type=checkbox], [type=range])) { min-height: 44px; } .giCheck { min-height: 44px; align-items: center; } }
+@media (max-width: 599px) {
+  .giItems.beside { flex-direction: column; } .giNav { flex: 0 0 auto; max-height: 34%; border-inline-end: 0; border-block-end: 1px solid var(--light-500); }
+  .giSlider .giEnds { padding-inline-start: 0; }
+  /* The panel scrolls, not a list inside it; its Previous and Next stay in sight. */
+  .giOrder { flex: none; overflow: visible; } .gi-countdown, .xbWidget:has(> .gi-countdown) { overflow: visible; } .gi-countdown > :first-child { position: sticky; top: 0; z-index: 1; background: var(--light); padding-block: 4px; }
+}
+
+/* The further tools: instant-tools.js. */
+.giGlass { position: absolute; inset-block-start: 0; left: 0; width: 170px; height: 170px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px #14191f; pointer-events: none; z-index: 5; box-sizing: border-box; }
+.giGlass[hidden], .giPictures[hidden] { display: none; }
+.giField { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .giField > label { font-weight: 600; font-size: 13px; }
+.giBox .giField :is(input, select) { width: 100%; box-sizing: border-box; }
+.gi-buffer .giRange { display: flex; gap: 10px; } .gi-buffer .giRange > * { flex: 1 1 0; }
+.giFoundIn { list-style: none; margin: 0; padding: 0; } .giFoundIn li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-block-end: 1px solid var(--light-500); } .giFoundIn li span { min-width: 0; overflow-wrap: anywhere; } .giFoundIn:empty { display: none; }
+.giPictures { position: relative; height: 320px; display: flex; border: 1px solid var(--light-500);
+  --surface: var(--light); --surface-2: var(--light-200); --surface-3: var(--light-300); --ink: var(--dark-800); --muted: var(--dark-600); --rule: var(--light-500); --rule-strong: var(--light-800);
+  --accent: var(--gi-accent); --accent-ink: var(--gi-accent); --accent-soft: var(--light-300); --bad: #a5342a; background: var(--light); color: var(--dark-800); }
+.giPictures > .oiv { flex: 1 1 0; min-height: 0; }
+.giPictures.large { position: fixed; inset: 0; height: auto; z-index: 900; }
+
+/* ---- the settings ---- */
+/* TOKENS-FROM: console.css, which the experience's own theme covers on the page itself. */
+#giBuild, .gbDialog {
+  color-scheme: light;
+  --paper: #f4f6f9; --surface: #ffffff; --surface-2: #f1f4f8; --surface-3: #e7ecf3; --ink: #101826; --muted: #566275; --rule: #e3e8ef; --rule-strong: #cfd7e3; --control-edge: #7e889a;
+  --accent: #1565d8; --accent-soft: #e8f0fe; --accent-ink: #1257c2; --on-accent: #ffffff; --alert: #a5342a; --round: 5px;
+  font: 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; color: var(--ink);
+}
+:root[data-theme="dark"] :is(#giBuild, .gbDialog) {
+  color-scheme: dark;
+  --paper: #0a1120; --surface: #0f1828; --surface-2: #142034; --surface-3: #1b2840; --ink: #e6ebf4; --muted: #9aa7bd; --rule: #1f2b40; --rule-strong: #2b3a55; --control-edge: #62739a;
+  --accent: #2563eb; --accent-soft: #11264a; --accent-ink: #6aa6ff; --on-accent: #ffffff; --alert: #f58a7f;
+}
+#giBuild { display: grid; grid-template: auto minmax(0, 1fr) / 360px minmax(0, 1fr); height: 100dvh; background: var(--paper); }
+:is(#giBuild, .gbDialog) [hidden] { display: none !important; }
+:is(#giBuild, .gbDialog) button { font-weight: 500; font-size: 13px; line-height: 1.4; font-family: inherit; min-height: 32px; padding: 5px 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--control-edge); border-radius: var(--round); cursor: pointer; }
+:is(#giBuild, .gbDialog) button:hover { border-color: var(--accent); color: var(--accent-ink); }
+#giBuild button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } #giBuild button[aria-disabled="true"] { opacity: .5; cursor: default; }
+:is(#giBuild, .gbDialog) :is(input:not([type=checkbox], [type=color]), select) { font: inherit; width: 100%; box-sizing: border-box; min-height: 34px; padding: 5px 9px; background: var(--surface); color: var(--ink); border: 1px solid var(--control-edge); border-radius: var(--round); }
+#giBuild input[aria-invalid] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
+:is(#giBuild, .gbDialog) input[type=checkbox] { width: 17px; height: 17px; margin: 1px 0 0; flex: none; accent-color: var(--accent); } #giBuild input[type=color] { width: 56px; height: 34px; padding: 2px; border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface); }
+:is(#giBuild, .gbDialog) :is(button, input, select, summary, a, .gbRich):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#gbBar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; background: var(--surface); border-block-end: 1px solid var(--rule-strong); }
+#gbHome { display: grid; place-items: center; min-width: 32px; min-height: 32px; font-size: 20px; text-decoration: none; color: var(--ink); } [dir="rtl"] #gbHome { transform: scaleX(-1); }
+#gbBar h1 { font-weight: 600; font-size: 16px; line-height: 1.3; font-family: inherit; margin: 0; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gbSays { flex: 1 1 0; min-width: 0; margin: 0; color: var(--muted); font-size: 13px; } #gbSays.bad { color: var(--alert); font-weight: 600; }
+.gbBarEnd { display: flex; align-items: center; gap: 14px; flex: none; } .gbBarEnd a { color: var(--accent-ink); display: inline-flex; align-items: center; min-height: 32px; } @media (pointer: coarse) { .gbBarEnd a { min-height: 44px; min-width: 44px; justify-content: center; } }
+#gbPanel { background: var(--surface); border-inline-end: 1px solid var(--rule-strong); overflow: auto; padding: 14px 16px 40px; }
+#gbStage { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; } #gbFrame { flex: 1 1 0; min-height: 0; width: 100%; border: 1px solid var(--rule-strong); background: #fff; }
+#gbStage[data-as="phone"] #gbFrame { width: 390px; max-width: 100%; max-height: 780px; }
+.gbField { margin-block-end: 12px; } .gbField > label, .gbLabel { display: block; font-weight: 600; font-size: 13px; margin-block-end: 4px; } .gbField p { margin: 0 0 6px; }
+.gbField.check > label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 14px; margin: 0; min-height: 24px; cursor: pointer; } .gbField.check { margin-block-end: 8px; }
+.gbHint { color: var(--muted); font-size: 13px; margin: 4px 0 0; } .gbWhy { color: var(--alert); font-size: 13px; font-weight: 600; margin: 6px 0 0; } #giBuild [aria-invalid="true"] { border-color: var(--alert); } .gbSource { padding-block-end: 4px; }
+.gbPart { border-block-start: 1px solid var(--rule); } .gbPart > summary { padding: 11px 0; font-weight: 600; cursor: pointer; } .gbPartIn { padding: 2px 0 10px; }
+.gbSet { border: 1px solid var(--rule-strong); border-radius: var(--round); margin: 0 0 12px; padding: 8px 12px 10px; min-inline-size: 0; } .gbSet > legend { font-weight: 600; font-size: 13px; padding-inline: 4px; } .gbSet h4 { margin: 10px 0 6px; font-size: 13px; } .gbSet > .gbHint { margin-block-end: 8px; }
+.gbThree { display: flex; flex-wrap: wrap; gap: 0 10px; } .gbThree > .gbField { flex: 1 1 84px; min-width: 0; }
+.gbRow { display: flex; align-items: center; gap: 8px; margin-block: 10px 6px; } .gbRowName { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .gbRowTools { display: flex; gap: 4px; flex: none; } #giBuild .gbRowTools button { min-width: 32px; padding: 4px; }
+.gbAdd { border-block-start: 1px solid var(--rule); margin-block-start: 10px; padding-block-start: 10px; }
+.gbTools { display: flex; gap: 4px; margin-block-end: 4px; } #giBuild .gbTools button { min-width: 32px; padding: 4px; }
+.gbRich { min-height: 84px; max-height: 260px; overflow: auto; padding: 8px 10px; border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface); } .gbRich p { margin: 0 0 6px; }
+.gbDialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; border: 0; border-radius: 8px; padding: 18px 20px; background: var(--surface); } .gbDialog::backdrop { background: rgb(10 17 32 / .5); } .gbDialog h2 { margin: 0 0 12px; font-size: 17px; }
+.gbFound { list-style: none; margin: 8px 0; padding: 0; max-height: 46vh; overflow: auto; } .gbDialog .gbFound button { width: 100%; text-align: start; border: 0; border-block-end: 1px solid var(--rule); border-radius: 0; padding: 9px 6px; } .gbFound span { display: block; color: var(--muted); font-size: 12px; } .gbFound b { display: block; overflow-wrap: anywhere; } .gbDialog .gbFound button:focus-visible { outline-offset: -2px; }
+.gbWords { margin-block: 8px; } .gbWords > .gbHint { margin-block: 2px 8px; } .gbWords > summary { cursor: pointer; font-weight: 600; min-height: 24px; padding-block: 4px; }
+.gbFoot { display: flex; justify-content: flex-end; margin: 12px 0 0; }
+@media (pointer: coarse) { :is(#giBuild, .gbDialog) :is(button, select, input:not([type=checkbox])) { min-height: 44px; } .gbField.check > label { min-height: 44px; align-items: center; } }
+#gbBar h1:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#gbTurns { display: none; flex: none; } #gbTurns button { border-radius: 0; } #gbTurns button:first-child { border-start-start-radius: var(--round); border-end-start-radius: var(--round); } #gbTurns button:last-child { border-start-end-radius: var(--round); border-end-end-radius: var(--round); margin-inline-start: -1px; }
+#giBuild #gbTurns button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); position: relative; font-weight: 600; }
+/* A narrow window has room for one of the two: the bar stays, and each scrolls in its own place under it. */
+@media (max-width: 860px) {
+  #giBuild { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  #gbBar { flex-wrap: wrap; gap: 6px 10px; padding: 6px 10px; } #gbBar h1 { flex: 1 1 0; min-width: 0; max-width: none; }
+  #gbTurns { display: flex; order: 2; } .gbBarEnd { gap: 10px; } #gbSays { order: 4; flex: 1 1 100%; } #gbSays:empty { display: none; }
+  #gbTurns { flex: 1 1 100%; } #gbTurns button { flex: 1 1 0; }
+  #gbPanel, #gbStage { grid-area: 2 / 1; min-width: 0; border-inline-end: 0; } #gbStage { padding: 0; } #gbFrame { border: 0; }
+  /* Not drawn but kept at its size: the preview's map goes on as it was. */
+  #giBuild[data-shows="settings"] > #gbStage, #giBuild[data-shows="preview"] > #gbPanel { visibility: hidden; }
+}
+/* Too low a window for a bar that stays: the page scrolls as one. */
+@media (max-height: 420px) and (max-width: 860px) {
+  #giBuild { height: auto; min-height: 100dvh; grid-template-rows: auto auto; } #gbPanel { overflow: visible; }
+  #giBuild[data-shows="settings"] > #gbStage, #giBuild[data-shows="preview"] > #gbPanel { display: none; } #gbStage { height: 520px; }
+}
+
+/* The swipe's card grows up from its corner, so its slider and its two lists can be reached, and it stands above the divider that is dragged past it. */
+.giApp .xbCell:has(> .xbWidget > .xbSwipe) { height: auto !important; bottom: 32px !important; z-index: 7; } .giApp .xbWidget:has(> .xbSwipe) { height: auto; }
+.giApp .xbSwipe.xbSwipe { height: auto; max-height: 260px; padding: 10px 12px; background: var(--surface, #fff); border: 1px solid var(--dark-400); border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / .2); }

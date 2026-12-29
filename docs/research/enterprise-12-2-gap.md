@@ -106,9 +106,10 @@ Both are band 1.
 | Own locator from customer address data | ~~Missing (Photon/OSM only, ADR-258)~~ **2026-12-08:** a point layer becomes a `GeocodeServer` ([ADR-326](../adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)). **2026-12-29:** a layer of street lines with number ranges, alone or beside the points, and intersections ([ADR-380](../adr/ADR-380-a-locator-finds-numbers-along-streets.md)) | ~~Out of scope, v1-scope §3d, Q-84~~ Both reopened by ADR-326 |
 | Network analysis service | ~~Missing (algorithms in grapy, ADR-239)~~ **2026-12-08:** route, service area and closest facility over a line layer, solved here ([ADR-322](../adr/ADR-322-a-network-analysis-service-over-a-line-layer.md)); optionally from a Valhalla the operator runs ([ADR-323](../adr/ADR-323-an-optional-valhalla-adapter-behind-naserver.md)) | Decided 2026-12-08 |
 | Stream services | ~~Missing~~ **2026-12-08:** a `StreamServer` fed over HTTP and pushed over WebSockets, across a site's nodes ([ADR-324](../adr/ADR-324-a-stream-service-is-fed-over-http.md)). **2026-12-29:** feeds, computed fields, filters, alerts and a history for each stream ([ADR-381](../adr/ADR-381-a-stream-reads-feeds-and-applies-its-owners-rules.md)); no brokers and no joins between streams | Decided 2026-12-08. GeoEvent is deprecated (last release 12.3) |
-| Knowledge graph, Notebooks, Workflow Manager, Hub | Missing | No decision (`supportsHostedNotebooks = false`) |
+| Notebooks | ~~Missing~~ **2026-12-29:** a `Notebook` item runs on the server, cell by cell or whole, and on a schedule ([ADR-385](../adr/ADR-385-a-notebook-runs-on-the-server.md)); no packages installed from one, no containers | ADR-385 §5.9 |
+| Knowledge graph, Workflow Manager, Hub | Missing | No decision |
 | Offline sync | Built: on-demand and preplanned areas in Field Maps, Download Map and Sync in Pro | ADR-288 ~~`REQUIRES PROTOTYPE`~~ `ACCEPTED` 2026-11-22; D-401 repaid |
-| Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321); **2026-12-16:** Studio's own Experience Builder runtime and builder decided (ADR-361): the runtime draws an experience's pages and its first widget set; the builder places, moves, resizes and sets them on a fixed page, saves the draft and publishes. StoryMaps and Instant Apps are still stored, not run | ADR-264, ADR-320, ADR-321 |
+| Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321); **2026-12-16:** Studio's own Experience Builder runtime and builder decided (ADR-361): the runtime draws an experience's pages and its first widget set; the builder places, moves, resizes and sets them on a fixed page, saves the draft and publishes. ~~StoryMaps and Instant Apps are still stored, not run~~ **2026-12-29:** stories, briefings, collections and Instant Apps are drawn and made in Studio (ADR-384) | ADR-264, ADR-320, ADR-321, ADR-361, ADR-384 |
 | Survey123 field app | Not measured (own XLSForm client, ADR-287) | ADR-287 |
 | Map Viewer: Arcade, form authoring, charts | Built | Form authoring and a clean-room Arcade core in the browser (ADR-313). Charts, 2026-12-27 (ADR-367) |
 | HA and multi-machine | ~~Phases 0–1~~ The server tier is built: ADR-012 phases 0–4 (two nodes, shared directories, Caddy, rolling upgrade), all discharged by 2026-11-01. **The store's own availability is missing** — ADR-012 left it "decided separately" | ADR-012, D-391; ADR-319 (store failover, group 2) |
@@ -184,7 +185,9 @@ reopens an ADR or a scope line gets its own ADR before any code is written.
 - **Parcel fabric service (XL).**
 - **SDE and ST_GEOMETRY (XL):** ADR-205.
 - **Pro licensing:** ADR-285.
-- **Knowledge graph, Workflow Manager, Hub, StoryMaps hosting and Notebooks (XL each):** each is a product of its
+- ~~StoryMaps hosting~~ **2026-12-29:** stories, briefings, collections and Instant Apps run and are made in Studio ([ADR-384](../adr/ADR-384-studio-runs-and-builds-stories-and-instant-apps.md)).
+- ~~Notebooks~~ **2026-12-29:** ADR-385.
+- **Knowledge graph, Workflow Manager, Hub, ~~StoryMaps hosting~~ and ~~Notebooks~~ (XL each):** each is a product of its
   own.
 - **MCP (M):** v1-scope §3d keeps it out, although protocol-surface.md calls it cheap. That tension is recorded
   here rather than decided.

@@ -49,6 +49,7 @@ internal static partial class AdminEndpoints
         app.MapPut("/admin/settings/ground", SetServerGroundAsync);
         app.MapGet("/admin/settings/style-origins", StyleOriginsAsync);
         app.MapPut("/admin/settings/style-origins", SetStyleOriginsAsync);
+        MapContentOrigins(app);     // ADR-384 — AdminEndpoints.ContentOrigins.cs
         app.MapGet("/admin/settings/geometry-service", GeometryServiceAsync);
         app.MapPut("/admin/settings/geometry-service", SetGeometryServiceAsync);
         MapBasemapGallery(app);

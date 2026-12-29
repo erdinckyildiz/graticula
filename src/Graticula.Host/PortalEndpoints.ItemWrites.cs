@@ -253,6 +253,9 @@ internal static partial class PortalEndpoints
                     new Microsoft.AspNetCore.Http.Features.FormOptions
                     {
                         MultipartBodyLengthLimit = item.Document is not null ? readLimit + (1024 * 1024) : 128L * 1024 * 1024,
+
+                        // As every other form (Program.cs): the framework's own 4 MB refused an app's JSON that addItem took.
+                        ValueLengthLimit = 48 * 1024 * 1024,
                     },
                     cancellation).ConfigureAwait(false);
             }
@@ -596,7 +599,7 @@ internal static partial class PortalEndpoints
             replacement = (Documents.CleanFileName(large.FileName, kind!), kind!, []);
             replacementFile = kept;
         }
-        else if (form.Files.GetFile("file") is { } file)
+        else if (!Documents.IsApp(document.Kind) && form.Files.GetFile("file") is { } file)
         {
             if (file.Length == 0 || file.Length > limit)
             {
@@ -650,9 +653,9 @@ internal static partial class PortalEndpoints
         string? url = document.Url;
         IReadOnlyList<string>? keywords = document.TypeKeywords;
 
-        if (app && given("text") is { } text)
+        if (app && (await AppFileTextAsync(form, limit, cancellation).ConfigureAwait(false) ?? given("text")) is { } text)
         {
-            if (AppTextRefusal(text, limit) is { } notJson)
+            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text)) is { } notJson)
             {
                 return PortalError(400, $"'{document.Title}' was not changed: {notJson}");
             }

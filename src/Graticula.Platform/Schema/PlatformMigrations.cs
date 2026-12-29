@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(170);
+    public static SchemaVersion ComponentSchemaVersion => new(171);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -198,7 +198,129 @@ public static class PlatformMigrations
         AnAnnouncementMayBeDismissedV168,
         AGroupMayBeCarriedV169,
         TheQgisPluginSignsInV170,
+        ANotebookMayBeRunV171,
     ]);
+
+    /// <summary>
+    /// A notebook may be run on this server — ADR-385: the sessions people open and the runs made whole, the cells sent to each
+    /// with what they answered, and what is run on a schedule.
+    /// </summary>
+    /// <remarks>
+    /// <b>A session's id is its job's</b>, and its cells are a queue in the store, so that any node answers a request about a process
+    /// another one holds. A cell's <c>version</c> grows with every change, which is how a page asks for what is new.
+    /// <b>Expand</b>, with migration 61's consequence: a node older than this does not know the job's kind.
+    /// </remarks>
+    private static Migration ANotebookMayBeRunV171 => Migration.Expand(
+        new SchemaVersion(171),
+        "A notebook may be run here, by a person or on a schedule (ADR-385).",
+
+        "alter table job drop constraint if exists job_kind_known",
+
+        """
+        alter table job add constraint job_kind_known
+          check (kind in ('geodatabase.inspect', 'geodatabase.import', 'tile.seed', 'tile.export', 'feature.export',
+                          'analysis.run', 'tool.run', 'group.package', 'notebook.run'))
+        """,
+
+        """
+        create table if not exists portal_task (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            title        text        not null,
+            type         text        not null,
+            item_id      uuid        not null references document (item_id) on delete cascade,
+            cron         text        not null,
+            parameters   jsonb       not null default '{}'::jsonb,
+            most         integer     check (most > 0),
+            times        integer     not null default 0,
+            active       boolean     not null default true,
+            origin       text        not null default '',
+            created_at   timestamptz not null default now(),
+            changed_at   timestamptz not null default now(),
+            last_run_at  timestamptz
+        )
+        """,
+
+        "alter table portal_task enable row level security",
+
+        "alter table portal_task force row level security",
+
+        "drop policy if exists tenant_floor on portal_task",
+
+        """
+        create policy tenant_floor on portal_task
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists portal_task_of_member on portal_task (principal_id)",
+
+        """
+        create table if not exists notebook_session (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id      uuid        not null references document (item_id) on delete cascade,
+            principal_id uuid        not null references principal (id) on delete cascade,
+            whole        boolean     not null,
+            state        text        not null default 'starting' check (state in ('starting', 'ready', 'ended')),
+            why          text,
+            origin       text        not null default '',
+            parameters   jsonb,
+            keep         boolean     not null default false,
+            task_id      uuid,
+            stop_asked   boolean     not null default false,
+            failed       boolean     not null default false,
+            created_at   timestamptz not null default now(),
+            ended_at     timestamptz
+        )
+        """,
+
+        "alter table notebook_session enable row level security",
+
+        "alter table notebook_session force row level security",
+
+        "drop policy if exists tenant_floor on notebook_session",
+
+        """
+        create policy tenant_floor on notebook_session
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists notebook_session_of_item on notebook_session (item_id, created_at desc)",
+
+        "create index if not exists notebook_session_of_task on notebook_session (task_id, created_at desc) where task_id is not null",
+
+        "create sequence if not exists notebook_cell_version",
+
+        """
+        create table if not exists notebook_cell (
+            session_id   uuid        not null references notebook_session (id) on delete cascade,
+            sequence     integer     not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            cell         text        not null,
+            code         text        not null,
+            state        text        not null default 'queued' check (state in ('queued', 'running', 'ok', 'error', 'stopped', 'skipped')),
+            count        integer,
+            outputs      jsonb       not null default '[]'::jsonb,
+            seconds      double precision,
+            version      bigint      not null default nextval('notebook_cell_version'),
+            primary key (session_id, sequence)
+        )
+        """,
+
+        "alter table notebook_cell enable row level security",
+
+        "alter table notebook_cell force row level security",
+
+        "drop policy if exists tenant_floor on notebook_cell",
+
+        """
+        create policy tenant_floor on notebook_cell
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>The QGIS plugin is an app that people sign in to with their browser — ADR-393.</summary>
     /// <remarks><b>Expand</b>, and migration 166's row for another client: an administrator's own row under this id stays.</remarks>

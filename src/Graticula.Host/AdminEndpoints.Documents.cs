@@ -691,6 +691,9 @@ internal static partial class AdminEndpoints
             url = document.Url,
             app = Documents.IsApp(document.Kind),
             link = Documents.IsLink(document.Kind),
+            // ADR-384 §5.7: which of a type's kinds an app is — a story, a briefing or a collection, an instant app — read
+            // from its type keywords, because ArcGIS gives them one item type.
+            variant = Documents.VariantOf(document),
             size = document.Size,
             created = document.Created,
             modified = document.Modified,

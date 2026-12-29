@@ -577,6 +577,9 @@ async function showFormDesigner(id) {
     // ADR-362 §5.8: the form as it was before each change, and as it was before each undo.
     past: [],
     future: [],
+    // The form as the server last gave it, so that a saving can tell whether somebody else changed it since.
+    read: read.model,
+    over: false,
     shown: kept || JSON.stringify(read.model),
     lastFrom: null,
     lastAt: 0,
@@ -2062,13 +2065,25 @@ async function fdSave() {
   button.disabled = true;
   fdSay("Saving…");
   const body = JSON.stringify(state.model);
+  const now = () => api(`/admin/forms/${encodeURIComponent(state.id)}`);
   try {
+    // Two people, or two tabs: the second to save is told before the first one's work is written over.
+    if (!state.over && !window.GraticulaDashboard.same((await now()).model, state.read)) {
+      if (fdState !== state) return;
+      state.over = true;
+      fdDrawBar();
+      fdSay("Not saved: this form was changed in another tab or by someone else since you opened it. Press Save again to put yours in its place, or reload the page to go on from theirs.");
+      button.focus();
+      return;
+    }
     const saved = await api(`/admin/forms/${encodeURIComponent(state.id)}/model`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body,
     });
     if (fdState !== state) return;
+    state.over = false;
+    now().then(r => { state.read = r.model; }, () => { state.over = true; });
     state.saved = body;
     state.dirty = false;
     state.changedSincePublished = !!saved?.changedSincePublished;

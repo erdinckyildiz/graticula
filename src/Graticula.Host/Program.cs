@@ -632,6 +632,15 @@ public static class Program
                 services,
                 services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
 
+        // ADR-385: notebooks, each one's process held by a job; its cells and what they answered are in the store.
+        builder.Services.AddSingleton(services => Notebooks.NotebookSettings.From(services.GetRequiredService<IConfiguration>()));
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.INotebookStore>(services =>
+            new PostgresNotebookStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddHostedService(services =>
+            ActivatorUtilities.CreateInstance<Notebooks.NotebookRunner>(
+                services,
+                services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
+
         // ADR-383: a group's content, packed into a file and unpacked from one. The portal's endpoints run a small one themselves.
         builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<GroupPackages>(
             services, services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
@@ -947,6 +956,7 @@ public static class Program
 
         // ADR-094: the external origins a style may fetch from, in the same store.
         builder.Services.AddSingleton<StyleOriginList>();
+        builder.Services.AddSingleton<ContentOriginList>(); // ADR-384 §5.4
         // ADR-269: each node's copy of the scene layer packages it serves.
         // ADR-274: scene layer packages above the document limit, as files in the server directories; an upload that
         // died is swept at start.
@@ -2547,6 +2557,26 @@ public static class Program
             ? Results.Redirect($"/studio/experience.html?id={Uri.EscapeDataString(id)}{(string.Equals(draft, "true", StringComparison.OrdinalIgnoreCase) ? "&draft=true" : "")}")
             : Results.NotFound());
 
+        // <b>A story's, a briefing's, a collection's and an Instant App's ArcGIS addresses — ADR-384 §5.8.</b> ArcGIS opens
+        // them at `/apps/storymaps/stories/{id}` in Enterprise and `/stories/{id}` on storymaps.arcgis.com, and an Instant
+        // App at `/apps/instant/{template}/index.html?appid={id}`. The item is the same, so the link still opens it.
+        foreach (string kind in (string[])["stories", "briefings", "collections"])
+        {
+            app.MapGet($"/apps/storymaps/{kind}/{{id}}", OpenStory);
+            app.MapGet($"/{kind}/{{id}}", OpenStory);
+        }
+
+        app.MapGet("/apps/instant/{template}/index.html", OpenInstantApp);
+        app.MapGet("/apps/instant/{template}", OpenInstantApp);
+
+        static IResult OpenStory(string id) => System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,64}$")
+            ? Results.Redirect($"/studio/story.html?id={Uri.EscapeDataString(id)}")
+            : Results.NotFound();
+
+        static IResult OpenInstantApp(string? appid) => appid is not null && System.Text.RegularExpressions.Regex.IsMatch(appid, "^[A-Za-z0-9_-]{1,64}$")
+            ? Results.Redirect($"/studio/experience.html?id={Uri.EscapeDataString(appid)}")
+            : Results.NotFound();
+
         MapEndpoints(app);
 
         // <b>The two siblings, read once at boot — which is what
@@ -3696,6 +3726,7 @@ public static class Program
         AttachmentEndpoints.Map(app);
         RelationshipEndpoints.Map(app);
         Graticula.Host.Forms.FormEndpoints.Map(app);  // ADR-287: forms as items, published to hosted layers
+        Notebooks.NotebookEndpoints.Map(app);  // ADR-385: notebooks run here
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(
             app, app.Services.GetService<Graticula.Host.Geocoding.GeocoderSettings>());  // ADR-258: absent unless configured

@@ -12,6 +12,10 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Amended 2026-12-29 by [ADR-384](ADR-384-studio-runs-and-builds-stories-and-instant-apps.md) §5.4.** An embedded page, picture or video of a site the administrator
+> allows is shown in its place; any other site's is still a link. This origin may frame the dashboard page. The designer tells the author
+> before it writes over a change made in another tab or by somebody else (§5.6 there). *Added rather than rewritten.*
+
 ---
 
 ## 1. Context

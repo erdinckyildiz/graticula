@@ -47,6 +47,41 @@ const AG_APPS = {
     noneFavorite: "No experience is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
   },
+  // ADR-384 §5.7: StoryMaps' home — stories, briefings and collections — and Instant Apps'.
+  stories: {
+    kind: "storymap", title: "Stories", one: "story", many: "stories",
+    mine: "My stories", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Words, pictures, maps and charts told in order: stories, briefings and collections.",
+    make: "New story",
+    none: "You have no stories yet.", noneShared: "No story is shared with you.",
+    noneOrganization: "Nobody else in the organization has a story.",
+    noneFavorite: "No story is among your favorites. Add one from a card's menu.",
+    glyph: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M8 8h7M8 12h5"/>',
+    page: "/studio/story.html", tile: "kindStory",
+  },
+  instantapps: {
+    kind: "webmappingapplication", variant: "instantapp", title: "Instant apps", one: "app", many: "apps",
+    mine: "My apps", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "A map or a scene with the tools you choose around it, made by answering a few questions.",
+    make: "New app",
+    none: "You have no instant apps yet.", noneShared: "No instant app is shared with you.",
+    noneOrganization: "Nobody else in the organization has an instant app.",
+    noneFavorite: "No instant app is among your favorites. Add one from a card's menu.",
+    glyph: '<path d="M13 2L5 13h6l-1 9 8-12h-6z"/>',
+    page: "/studio/experience.html", tile: "kindInstantApp",
+  },
+  // ADR-385 §5.7: notebooks, opened on the page that runs them; there is no second door for editing.
+  notebooks: {
+    kind: "notebook", title: "Notebooks", one: "notebook", many: "notebooks",
+    mine: "My notebooks", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Python run on the server, cell by cell, over your layers and images.",
+    make: "New notebook",
+    none: "You have no notebooks yet.", noneShared: "No notebook is shared with you.",
+    noneOrganization: "Nobody else in the organization has a notebook.",
+    noneFavorite: "No notebook is among your favorites. Add one from a card's menu.",
+    glyph: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/>',
+    page: "/studio/notebook.html", tile: "kindNotebook", oneDoor: true,
+  },
 };
 
 /** Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js). */
@@ -57,6 +92,12 @@ const AG_SAYS = {
     none: "No dashboard matches “{0}”.", one: "1 dashboard", many: "{0} dashboards" },
   experiences: { search: "Search experiences", reading: "Reading your experiences…", failed: "Your experiences could not be read: {0}",
     none: "No experience matches “{0}”.", one: "1 experience", many: "{0} experiences" },
+  stories: { search: "Search stories", reading: "Reading your stories…", failed: "Your stories could not be read: {0}",
+    none: "No story matches “{0}”.", one: "1 story", many: "{0} stories" },
+  instantapps: { search: "Search instant apps", reading: "Reading your instant apps…", failed: "Your instant apps could not be read: {0}",
+    none: "No instant app matches “{0}”.", one: "1 app", many: "{0} apps" },
+  notebooks: { search: "Search notebooks", reading: "Reading your notebooks…", failed: "Your notebooks could not be read: {0}",
+    none: "No notebook matches “{0}”.", one: "1 notebook", many: "{0} notebooks" },
 };
 const agSay = (key, value = "") => String(AG_SAYS[agState.app][key]).replace("{0}", value);
 
@@ -113,7 +154,7 @@ async function showAppGallery(app, scope) {
     // Survey123's favourites (June 2024) are the member's own list, the one Content's Favorites scope reads.
     const [answer] = await Promise.all([api("/content/documents"),
       typeof loadFavorites === "function" ? loadFavorites() : null]);
-    agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind);
+    agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind && (!a.variant || d.variant === a.variant));
     agState.mayCreate = answer?.mayCreate !== false;
   } catch (e) {
     agState.docs = null;
@@ -173,6 +214,7 @@ function agInstall() {
     #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* ADR-362 §5.14: Survey123's tile — the number of records on the picture, and an icon by each way in. */
     #agGrid .agthumb { position: relative; }
+    #agGrid .agthumb .agsketch { line-height: 0; color: var(--accent-ink, var(--accent)); } #agGrid .agthumb.agnopic .agsketch svg { width: 96px; height: 64px; }
     #agGrid .agrecords { position: absolute; inset-block-end: 8px; inset-inline-start: 8px; padding: 2px 8px; border-radius: 999px;
       background: rgba(16, 24, 38, .82); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; }
     #agGrid .agrecords:empty { display: none; }
@@ -363,14 +405,18 @@ function agCard(d) {
   const id = encodeURIComponent(d.id);
   const item = pathOf(`#/item/${id}`);
   const tab = t => pathOf(`#/item/${id}?tab=${t}`);
-  const picture = d.thumbnail
+  const instant = agState.app === "instantapps" && window.GraticulaInstant || null, template = instant ? instant.templateOf(d) : "";
+  const picture = !d.thumbnail && instant && instant.TEMPLATES[template] ? `<span class="agsketch">${instant.sketchOf(template)}</span>` : d.thumbnail
     ? `<img src="${h(d.thumbnail)}" alt="" loading="lazy">`
     : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
         stroke-linejoin="round" aria-hidden="true" focusable="false">${a.glyph}</svg>`;
   const published = a.kind === "form" ? (d.url ? "Published" : "Not published") : "";
+  const which = d.variant === "briefing" ? "Briefing" : d.variant === "collection" ? "Collection" : instant && instant.TEMPLATES[template] ? instant.TEMPLATES[template].name : "";
   const ways = a.kind === "form"
     ? [["Overview", item, "o"], ...(d.manages ? [["Design", pathOf(`#/item/${id}/design`), "d"]] : []),
        ["Analyze", tab("analyze"), "a"], ["Data", tab("data"), "t"], ...(d.manages ? [["Collaborate", tab("collaborate"), "c"]] : [])]
+    : a.page
+    ? [["Open", `${a.page}?id=${id}`, "o"], ...(d.manages && !a.oneDoor ? [["Edit", `${a.page}?id=${id}#mode=edit`, "e"]] : []), ["Details", item, "i"]]
     : a.kind === "webexperience"
     ? [["Open", `/studio/experience.html?id=${id}`, "o"], ...(d.manages ? [["Edit", `/studio/experience.html?id=${id}&draft=true#mode=edit`, "e"]] : []),
        ["Details", item, "i"]]
@@ -381,9 +427,9 @@ function agCard(d) {
     <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}${a.kind === "form" && d.url
       ? `<span class="agrecords" data-ag-records="${h(d.id)}"></span>` : ""}</div>
     <div class="agbody">
-      <h2><a href="${a.kind === "form" ? item : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
+      <h2><a href="${a.kind === "form" ? item : a.page ? `${a.page}?id=${id}` : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
-      <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}</div>
+      <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}${which ? ` <span class="hint">${which}</span>` : ""}</div>
     </div>
     <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
       `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${a.kind === "form" ? agIcon(key) : ""}<span>${label}</span></a>`).join("")}</span>${
@@ -467,6 +513,7 @@ function agClick(event) {
   if (t.closest("#agNew, [data-ag-new]")) {
     if (agState.app === "dashboards") { agNewItem("kindDashboard"); return; }
     if (agState.app === "experiences") { agNewItem("kindExperience"); return; }
+    if (AG_APPS[agState.app].tile) { agNewItem(AG_APPS[agState.app].tile); return; }
     agOpenMake();
     return;
   }

@@ -3011,4 +3011,24 @@ async function scStart() {
   }
 }
 
+/**
+ * A story's hold on the scene it frames (ADR-384): the page of this origin around the embed view gives it a place — a
+ * viewpoint as ArcGIS writes one — and turns its layers on and off, now or once the scene is open.
+ */
+if (SC_EMBED) {
+  const wait = () => (scState.opened ? Promise.resolve() : new Promise(done => { const at = setInterval(() => { if (scState.opened) { clearInterval(at); done(); } }, 100); }));
+  let turn = 0;
+  const apply = async (asked, animate) => {
+    const mine = ++turn;
+    await wait();
+    if (mine !== turn) return;
+    const said = new Map((asked.layers || []).map(l => [String(l.id), l.visible !== false]));
+    if (said.size) for (const l of scState.scene.allLayers.toArray()) if (said.has(String(l.id))) l.visible = said.get(String(l.id));
+    if (asked.viewpoint) await scState.view.goTo(SCN.viewpoint(asked.viewpoint), { animate: animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches }).catch(() => {});
+  };
+  /** Where the reader of this frame is, and its layers as they are on or off: what a story's builder keeps. */
+  const read = () => (scState.opened ? { viewpoint: scState.view.viewpoint.toJSON(), layers: scState.scene.allLayers.toArray().map(l => ({ id: String(l.id), title: l.title || "", visible: l.visible !== false })) } : null);
+  window.GraticulaSceneFrame = { start: v => apply(v, false), apply: v => apply(v, true), read, opened: wait };
+}
+
 scStart();

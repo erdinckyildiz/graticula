@@ -3990,7 +3990,8 @@ function route() {
   // <b>Studio's Forms and Dashboards apps — `#/forms`, `#/forms/shared` or `#/forms/organization`, `#/dashboards` (ADR-353, ADR-362 §5.23)</b>, the galleries
   // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
   // `#/experiences` is Experience Builder's home (ADR-361 §5.9).
-  if ((rest[0] === "forms" || rest[0] === "dashboards" || rest[0] === "experiences") && surface === "studio" && typeof showAppGallery === "function") {
+  // `#/stories` and `#/instantapps` are StoryMaps' and Instant Apps' homes (ADR-384 §5.7).
+  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
     showAppGallery(rest[0], rest[1]);
     return;
   }
@@ -28302,6 +28303,7 @@ async function loadSettings() {
 
   // Whether the ground is what new maps start on is a question about one organization's default basemap, so it is
   // answered only on a server of one; with several, each organization chooses for itself.
+  loadContentOrigins();
   if (!isMultiTenant()) {
     api("/admin/settings/basemaps").then(r => { basemapsSaved = r || null; drawGroundInUse(); }).catch(() => {});
   }
@@ -28651,6 +28653,7 @@ function generalWaiting() {
   return {
     size: !!size && size.value.trim() !== (size.dataset.was ?? ""),
     origins: !!origins && !origins.disabled && lines(origins.value) !== (origins.dataset.was ?? ""),
+    content: !!$("contentOrigins") && !$("contentOrigins").disabled && lines($("contentOrigins").value) !== ($("contentOrigins").dataset.was ?? ""),
     ground: !!$("groundSave") && !$("groundSave").disabled,
   };
 }
@@ -28673,7 +28676,7 @@ function drawGeneralBar() {
   // What was just kept is said until something is typed or chosen again (the listeners below clear it); a card still
   // answering leaves the count at what is waiting, and the sentence is "Saved" once the last has.
   if (n > 0) {
-    $("generalDirty").textContent = `${n} unsaved ${n === 1 ? "change" : "changes"}`;
+    $("generalDirty").textContent = n === 1 ? "1 unsaved change" : `${n} unsaved changes`;
   } else {
     $("generalDirty").textContent = generalJustSaved ? "Saved" : "No unsaved changes";
   }
@@ -28930,10 +28933,13 @@ function drawStyleOrigins(r) {
   $("styleOrigins").disabled = false;
   $("styleOriginsSave").disabled = false;
   drawGeneralBar();
-  $("styleOriginsSource").textContent = (origins.length
-    ? r.changedAt ? `${origins.length} allowed, set on ${day(r.changedAt)}. ` : `${origins.length} allowed. `
-    : "None allowed. ")
-    + `Up to ${r.most || 50}. Every page of this console allows the same origins, so its maps draw those styles too.`;
+  originsSource("styleOriginsSource", origins, r, "None allowed.", "Every page of this console allows the same origins, so its maps draw those styles too.");
+}
+
+/** What is under a list of sites: how many and since when, how many there may be, and what else is to know — each its own sentence. */
+function originsSource(id, origins, r, none, more = "") {
+  const says = [origins.length ? r.changedAt ? `${origins.length} allowed, set on ${day(r.changedAt)}.` : `${origins.length} allowed.` : none, `The list may hold ${r.most || 50}.`, more];
+  $(id).replaceChildren(...says.filter(Boolean).flatMap((words, i) => { const s = document.createElement("span"); s.textContent = words; return i ? [" ", s] : [s]; }));
 }
 
 function styleOriginsSay(text, refusal = false) {
@@ -28953,12 +28959,61 @@ async function saveStyleOrigins() {
       body: JSON.stringify({ origins }),
     }) || {};
     drawStyleOrigins(r);
-    styleOriginsSay((origins.length ? "Saved." : "Saved: styles may use only this server's own resources.")
-      + (r.removedNote ? ` ${r.removedNote}` : "")
-      + " Pages already open keep the old list until they are reloaded.");
+    styleOriginsSay(origins.length ? "Saved." : "Saved: styles may use only this server's own resources.");
+    for (const words of [r.removedNote ? "A style that names a site you removed is no longer served." : "", "Pages already open keep the old list until they are reloaded."]) {
+      if (!words) continue;
+      const s = document.createElement("span");
+      s.textContent = words;
+      $("styleOriginsSays").append(" ", s);
+    }
   } catch (e) {
     styleOriginsSay(e.message, true);
     $("styleOrigins").focus();
+  }
+}
+
+/** Sites in stories and apps — ADR-384 §5.4: the style sources' card again, over its own list. */
+async function loadContentOrigins() {
+  contentOriginsSay("");
+  $("contentOrigins").disabled = true;
+  $("contentOriginsSave").disabled = true;
+  try {
+    drawContentOrigins(await api("/admin/settings/content-origins") || {});
+  } catch (e) {
+    contentOriginsSay(e.message, true);
+  }
+}
+
+function drawContentOrigins(r) {
+  const origins = r.origins || [];
+  $("contentOrigins").value = origins.join("\n");
+  $("contentOrigins").dataset.was = origins.join("\n");
+  $("contentOrigins").disabled = false;
+  $("contentOriginsSave").disabled = false;
+  drawGeneralBar();
+  originsSource("contentOriginsSource", origins, r, "None allowed: another site's page is shown as a link.");
+}
+
+function contentOriginsSay(text, refusal = false) {
+  const says = $("contentOriginsSays");
+  says.textContent = text;
+  says.classList.toggle("bad-inline", refusal);
+  if (refusal) $("contentOrigins").setAttribute("aria-invalid", "true");
+  else $("contentOrigins").removeAttribute("aria-invalid");
+}
+
+async function saveContentOrigins() {
+  const origins = $("contentOrigins").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  try {
+    drawContentOrigins(await api("/admin/settings/content-origins", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ origins }),
+    }) || {});
+    contentOriginsSay("Saved. Pages already open keep the old list until they are reloaded.");
+  } catch (e) {
+    contentOriginsSay(e.message, true);
+    $("contentOrigins").focus();
   }
 }
 
@@ -29442,6 +29497,21 @@ function drawItemKinds() {
         <span class="glyph">${icon("document")}</span>
         <span><b>Experience</b>
           <span>A page of text, pictures, buttons, a map, tables and charts you build by placing widgets — an ArcGIS Experience Builder item.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindStory">
+        <span class="glyph">${icon("document")}</span>
+        <span><b>Story</b>
+          <span>Words, pictures, maps and charts told in order, a briefing of slides, or a collection of them — an ArcGIS StoryMaps item.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindInstantApp">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Instant app</b>
+          <span>Your map or scene in a ready layout with the tools you choose, no building needed — an ArcGIS Instant Apps item.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindNotebook">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Notebook</b>
+          <span>Python run on the server, cell by cell, over your layers and images, with words, charts and maps between — a Jupyter notebook.</span></span>
       </button>
       <button type="button" class="newtile" id="kindLocator">
         <span class="glyph">${icon("locator")}</span>
@@ -32851,6 +32921,7 @@ async function handleClick(event) {
     $("generalDirty").textContent = "Saving…";
     if (waiting.size) $("setSave").click();
     if (waiting.origins) $("styleOriginsSave").click();
+    if (waiting.content) $("contentOriginsSave").click();
     if (waiting.ground) $("groundSave").click();
     $("generalDirty").focus();
     return;
@@ -32861,6 +32932,7 @@ async function handleClick(event) {
     const waiting = generalWaiting();
     if (waiting.size) { $("setPageSize").value = $("setPageSize").dataset.was ?? ""; settingsSay(""); }
     if (waiting.origins) { $("styleOrigins").value = $("styleOrigins").dataset.was ?? ""; styleOriginsSay(""); }
+    if (waiting.content) { $("contentOrigins").value = $("contentOrigins").dataset.was ?? ""; contentOriginsSay(""); }
     if (waiting.ground) $("groundDiscard").click();
     drawGeneralBar();
     $("generalDirty").focus();
@@ -32950,6 +33022,11 @@ async function handleClick(event) {
     groundSay("Every service unticked. Save to draw OpenStreetMap's tiles under the data.");
     drawGroundLists();
     document.querySelector("#groundList input")?.focus();
+    return;
+  }
+
+  if (t.id === "contentOriginsSave") {
+    await saveContentOrigins();
     return;
   }
 
@@ -36022,7 +36099,7 @@ $("analyzeDialog")?.addEventListener("close", () => {
 const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Microsoft Powerpoint", "CSV", "Image",
   // ADR-263, ADR-264: an export's file, and an app kept for the client that reads it.
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
-  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Document Link",
+  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Notebook", "Document Link",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
   "Web Scene", "Scene Service",
   // ADR-322 (D-511): a network analysis service is a document whose content is its definition; its page is network-studio.js's.
@@ -36063,6 +36140,7 @@ const DOC_KINDS = {
   streamservice: "Stream service",
   networkservice: "Network analysis service",
   mcpcatalog: "MCP catalog",
+  notebook: "Notebook",
 };
 
 /** A document whose content is a service's definition rather than a file: no file to replace, no size (ADR-324, ADR-326). */
@@ -36152,6 +36230,9 @@ const DOC_ART = (() => {
       + `<rect x="32" y="60" width="22" height="9" rx="3" class="a4"/>`,
     storymap: `<rect x="6" y="6" width="108" height="40" rx="4" class="a3"/><path d="M6 40 L36 22 L58 36 L80 18 L114 40 L114 42 a4 4 0 0 1 -4 4 H10 a4 4 0 0 1 -4 -4 Z" class="a4"/>`
       + line(30, 54, 60, "a4") + line(20, 62, 80) + line(26, 69, 68),
+    notebook: panel(20, 5, 80, 70) + `<path d="M30 5 V75" class="s2"/>` + [16, 32, 48, 64].map(y => `<path d="M15 ${y} H25" class="s4"/>`).join("")
+      + line(36, 13, 30, "a4") + line(36, 20, 52) + `<rect x="36" y="28" width="56" height="16" rx="2" class="a2"/>` + line(40, 34, 26, "a4")
+      + [36, 46, 56, 66, 76].map((x, i) => `<rect x="${x}" y="${70 - [9, 16, 12, 20, 14][i]}" width="7" height="${[9, 16, 12, 20, 14][i]}" class="a4"/>`).join(""),
     webexperience: browser(`<rect x="12" y="21" width="28" height="48" rx="2" class="a2"/>` + line(16, 26, 18, "a4") + line(16, 33, 14) + line(16, 39, 16)
       + `<rect x="44" y="21" width="64" height="48" rx="2" class="a3"/><path d="M44 52 L62 40 L76 50 L92 36 L108 46 L108 69 L44 69 Z" class="a4"/>`),
     webscene: blocks, slpk: blocks, "3tz": blocks, meshlayer: blocks,
@@ -36262,11 +36343,13 @@ async function showDocumentItem(id) {
   await folderOfItem(doc);
   if (docOpen !== doc) return;
   // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
-  $("docCrumb").innerHTML = (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
+  $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b>${h(doc.title)}</b>` : doc.variant
+    ? `<a href="#/${doc.variant === "instantapp" ? "instantapps" : "stories"}">${doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b>${h(doc.title)}</b>`
+    : (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
   // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
-  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience") {
+  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience" || doc.kind === "notebook" || doc.variant) {
     for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
   }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
@@ -36307,14 +36390,19 @@ async function showDocumentItem(id) {
     ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
     ${doc.kind === "webexperience" && doc.manages ? `<a class="btn primary" id="docEditExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}&amp;draft=true#mode=edit">Edit experience</a>` : ""}
     ${doc.kind === "webexperience" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}${doc.manages ? "&amp;draft=true" : ""}">Open experience</a>` : ""}
+    ${doc.kind === "storymap" && doc.manages ? `<a class="btn primary" id="docEditStory" data-keep href="/studio/story.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit story</a>` : ""}
+    ${doc.kind === "storymap" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenStory" data-keep href="/studio/story.html?id=${encodeURIComponent(doc.id)}">Open story</a>` : ""}
+    ${doc.variant === "instantapp" ? `<a class="btn primary" id="docOpenInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}">Open app</a>` : ""}
+    ${doc.variant === "instantapp" && doc.manages ? `<a class="btn" id="docEditInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}#mode=edit">Configure app</a>` : ""}
+    ${doc.kind === "notebook" ? `<a class="btn primary" id="docOpenNotebook" data-keep href="/studio/notebook.html?id=${encodeURIComponent(doc.id)}">Open notebook</a>` : ""}
     ${doc.kind === "form" && (formsOpenToMe() || doc.sharing === "public") ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "webexperience" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "webexperience" && !doc.variant && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "notebook" || doc.variant || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
     ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
@@ -36534,6 +36622,12 @@ function drawDocSide() {
       ? "An ArcGIS Dashboards dashboard. Studio draws it from its own JSON (ADR-320), and ArcGIS Dashboards can open the same item."
       : doc.kind === "webexperience"
       ? "An ArcGIS Experience Builder experience. Studio draws and builds it from its own JSON (ADR-361), and ArcGIS Experience Builder can open the same item."
+      : doc.kind === "notebook"
+      ? "A Jupyter notebook. Python runs it on the server as whoever opens it; what its cells answered is kept in it."
+      : doc.kind === "storymap"
+      ? "An ArcGIS StoryMaps story. Studio draws and writes it from its own JSON, and ArcGIS StoryMaps can open the same item."
+      : doc.variant === "instantapp"
+      ? "An ArcGIS Instant Apps app. Studio draws and configures it from its own JSON, and ArcGIS Instant Apps can open the same item."
       : doc.link
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does
@@ -36583,6 +36677,7 @@ function drawDocAbout(editing = false) {
       : doc.kind === "webscene" ? "No summary yet. A line on what this scene shows and who uses it makes it easier to find."
       : doc.kind === "form" ? "No summary yet. A line on what this form asks and who fills it in makes it easier to find."
       : doc.kind === "locator" ? "No summary yet. A line on which addresses this finds and who uses it makes it easier to find."
+      : doc.kind === "notebook" ? "No summary yet. A line on what this notebook works out makes it easier to find."
       : doc.app ? "No summary yet. A line on what this app shows and who uses it makes it easier to find."
       : docIsNet(doc) ? "No summary yet. A line on which streets this routes over and who uses it makes it easier to find."
       : doc.kind === "streamservice" ? "No summary yet. A line on what this stream carries and who sends it makes it easier to find."
@@ -36597,6 +36692,7 @@ function drawDocAbout(editing = false) {
         : doc.kind === "locator" ? "Which addresses it finds, where its layer comes from and how current it is."
         : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
+        : doc.kind === "notebook" ? "What the notebook works out, from which layers, and when it is run."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title and details</button>` : ""}

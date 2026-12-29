@@ -1656,6 +1656,8 @@
       view.animate({ ...home, duration: calm });
       says.textContent = t("The map is back where it opened.");
     });
+    // An Instant App's own location button stands with these, where its tools at the other side never reach (ux review, ADR-384).
+    if (state.instant && tools.canLocate && navigator.geolocation) { target.querySelector(".dbMapTools")?.remove(); const b = button("xbMapHere", t("My location"), '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>', () => Dash.locate(ctx, b)); }
     if (tools.canCompass) {
       const b = button("xbMapCompass", t("Reset map to north"), '<path d="M12 2l4 10h-8z" fill="currentColor"/><path d="M12 22l-4-10h8z"/>', () => {
         view.animate({ rotation: 0, duration: calm });
@@ -5589,7 +5591,7 @@
         const size = ctx.map.getSize();
         const conditions = D.mapLayerConditions(Dash.state.model, mapId, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
         // An image layer as the page draws it: with the raster function and the images its widgets chose (step 98).
-        const layers = [...ctx.layers.values()].filter(l => l.layer && l.layer.getVisible() && l.url).map(l => l.image
+        const layers = [...ctx.layers.values()].filter(l => l.layer && (l.source || l.image) && l.layer.getVisible() && l.url).map(l => l.image
           ? imagePrinted(l.op.id, l.op.title, l.url, l.layer.getOpacity(), l.image.getParams())
           : ({ id: l.op.id, title: l.op.title, url: l.url, opacity: l.layer.getOpacity(),
             where: D.and((l.op.layerDefinition || {}).definitionExpression || "", conditions[l.op.id] || ""),
@@ -6544,10 +6546,17 @@
       // Around a point, a distance is needed; around a line or an area, none means what it touches.
       const around = where.point || where.shape;
       const tooFar = around && dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1] > NEAR_MAX;
-      const bad = where.point ? !(dist.value > 0) : where.shape ? !(dist.value >= 0) : false;
-      if (around && (bad || tooFar)) {
+      // A widget whose author gives no distance, and shows none to change, looks up what is at the place itself: a zone lookup.
+      const atPlace = where.point && !dist.input && !(dist.value > 0);
+      const bad = where.point ? !atPlace && !(dist.value > 0) : where.shape ? !(dist.value >= 0) : false;
+      // The least and the most an Instant App's author set, in their own unit, whatever unit the reader chose (ADR-384 §5.7).
+      const limits = (w.instant && w.instant.limits) || {}, sizeIn = u => (X.NEAR_UNITS[u] || X.NEAR_UNITS.kilometers)[1];
+      const metresAsked = dist.value * sizeIn(dist.unit), least = (limits.least || 0) * sizeIn(limits.unit), most = (limits.most || 0) * sizeIn(limits.unit);
+      const out = around && dist.input && !bad && ((least > 0 && metresAsked < least * 0.999999) || (most > 0 && metresAsked > most * 1.000001));
+      if (around && (bad || tooFar || out)) {
         const notNumber = dist.input && String(dist.input.value).trim() !== "" && !Number.isFinite(dist.value);
-        const text = notNumber ? t("Enter a number, such as 2 or 0.5.") : tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit))
+        const text = out ? (least > 0 && most > 0 ? t("Enter a distance between {0} and {1}.", lengthText(least, dist.unit), lengthText(most, dist.unit)) : most > 0 ? t("Enter a distance of at most {0}.", lengthText(most, dist.unit)) : t("Enter a distance of at least {0}.", lengthText(least, dist.unit)))
+          : notNumber ? t("Enter a number, such as 2 or 0.5.") : tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit))
           : where.shape ? t("Enter a distance of 0 or more.") : t("Enter a distance greater than 0.");
         if (dist.input && fieldError) {
           fieldError.textContent = text;
@@ -6597,7 +6606,7 @@
       };
       if (where.point) {
         const ll = ol.proj.toLonLat(where.point, view.getProjection());
-        src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular(ll, metres, 64).transform("EPSG:4326", view.getProjection()), area: true }));
+        if (!atPlace) src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular(ll, metres, 64).transform("EPSG:4326", view.getProjection()), area: true }));
         src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(where.point), here: true }));
       }
       if (where.shape) src.addFeature(new ol.Feature({ geometry: where.shape, here: true }));
@@ -6794,15 +6803,15 @@
           parts.push(t(o.noResults || "No results found."));
           // Said once, in the status line, not again in empty groups (ux review 22, N3).
           results.replaceChildren();
-          if (where.point || where.shape) parts.push(" ", t("Try a larger distance."));
+          if ((where.point && !atPlace) || where.shape) parts.push(" ", t("Try a larger distance."));
           const area = src.getFeatures().find(f => f.get("area"));
           if (area) view.fit(area.getGeometry().getExtent(), { padding: [32, 32, 32, 32], duration: 300 });
         }
-        else if (counts.length === 1) parts.push(where.point || (where.shape && metres > 0) ? t("Found: {0}, within {1}.", total.toLocaleString(lang), lengthText(metres, dist.unit))
+        else if (counts.length === 1) parts.push(atPlace ? t("Found at this place: {0}.", total.toLocaleString(lang)) : where.point || (where.shape && metres > 0) ? t("Found: {0}, within {1}.", total.toLocaleString(lang), lengthText(metres, dist.unit))
           : where.shape ? t("Found where the shape is: {0}.", total.toLocaleString(lang)) : t("Found in this map area: {0}.", total.toLocaleString(lang)));
         else {
           // Each analysis is counted by itself: one feature can be the answer of two.
-          parts.push(where.point || (where.shape && metres > 0) ? t("Within {0}:", lengthText(metres, dist.unit)) : where.shape ? t("Where the shape is:") : t("In this map area:"));
+          parts.push(atPlace ? t("At this place:") : where.point || (where.shape && metres > 0) ? t("Within {0}:", lengthText(metres, dist.unit)) : where.shape ? t("Where the shape is:") : t("In this map area:"));
           counts.forEach(([label, n], i) => parts.push(" ", { own: label }, `: ${n.toLocaleString(lang)}`, i === counts.length - 1 ? "." : ","));
         }
       }
@@ -13794,6 +13803,20 @@
     timelineStart(w, wrap, uid, label, hold).finally(() => { if (hold) hold.release(); }).catch(e => { wrap.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; });
   };
 
+  /**
+   * The conditions the page's own widgets put on its maps' layers, by widget: `{ mapId, where }`, `where` a layer's id →
+   * its SQL. A map asks for them when it reads its layers — a Timeline's time, and an app's filters (ADR-384 §5.7).
+   */
+  function mapConditions() {
+    if (!(Dash.state.timelines instanceof Map)) Dash.state.timelines = new Map();
+    const all = Dash.state.timelines;
+    Dash.state.layerTime = (id, l) => {
+      const parts = [...all.values()].filter(r => r.mapId === id && r.where.get(String(l.op.id))).map(r => r.where.get(String(l.op.id)));
+      return parts.length > 1 ? parts.map(p => `(${p})`).join(" AND ") : parts[0] || "";
+    };
+    return all;
+  }
+
   /** The map a Timeline follows: the one it names, else the page's first. */
   function timelineMapId(w) {
     const m = state.model;
@@ -13826,6 +13849,7 @@
       if (!ctx) { wrap.innerHTML = `<p class="xbBox">${h(t("{0} follows a map, and there is none drawn here.", label))}</p>`; return; }
       timed = [...ctx.layers.values()].filter(l => l.info && l.info.timeInfo && l.info.timeInfo.startTimeField).map(l => ({ layer: l, ti: l.info.timeInfo }));
     }
+    if (!timed.length && state.instant && state.instant.without()) return;
     if (!timed.length) { wrap.innerHTML = `<p class="xbBox">${h(t("No layer here has time, so {0} has nothing to show.", label))}</p>`; return; }
     const o = X.timelineOptions(w, ctx ? ctx.webmap : null);
     const extent = X.timeExtentOf(timed.map(x => x.ti));
@@ -13897,12 +13921,7 @@
     };
     if (ctx) {
       // The map asks each of its layers for its time when it filters them; another map's layers are not this one's.
-      const timelines = Dash.state.timelines instanceof Map ? Dash.state.timelines : (Dash.state.timelines = new Map());
-      timelines.set(w.id, { mapId: ctx.widget.id, where });
-      Dash.state.layerTime = (id, l) => {
-        const parts = [...timelines.values()].filter(r => r.mapId === id && r.where.get(l.op.id)).map(r => r.where.get(l.op.id));
-        return parts.length > 1 ? parts.map(p => `(${p})`).join(" AND ") : parts[0] || "";
-      };
+      mapConditions().set(w.id, { mapId: ctx.widget.id, where });
     }
     const stop = () => {
       if (!playing) return;
@@ -14513,7 +14532,7 @@
       b.dataset.opens = id;
       b.setAttribute("aria-expanded", "false");
       b.setAttribute("aria-controls", `xbCtl-${w.id}-${id}`);
-      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf(X.kindOf(x.uri))}</svg><span${showLabel ? "" : ' class="xbSr"'} translate="no">${h(name)}</span>`;
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf((x.instant && x.instant.icon) || X.kindOf(x.uri))}</svg><span${showLabel ? "" : ' class="xbSr"'} translate="no">${h(name)}</span>`;
       // The widget's own icon where it has one (§5.35 step 67): an SVG as a mask in the text's colour, an uploaded
       // picture as it is; else the one this page draws for its kind.
       const own = isObj(x.icon) ? x.icon : null;
@@ -15753,7 +15772,16 @@
     const url = c.embedType === "url" ? D.safeUrl(String(c.staticUrl || c.expression || c.url || "")) : null;
     if (!url || !/^(https?:|\/)/i.test(url)) { frame.innerHTML = `<p class="xbBox">${h(t("No address to show yet."))}</p>`; return; }
     const own = ownUrl(url);
-    if (!own) { offsite(frame, "A page from another site is embedded here.", url); return; }
+    if (!own) {
+      // A site the administrator allows is shown in its place (ADR-384 §5.4); any other is a link.
+      Dash.readSites().then(() => {
+        if (!Dash.mayShow(url)) { offsite(frame, "A page from another site is embedded here.", url); return; }
+        const f = Dash.framed(url, D.stripTags(w.label || "") || t("Embedded content"));
+        f.className = "xbEmbed";
+        frame.appendChild(f);
+      });
+      return;
+    }
     const f = document.createElement("iframe");
     f.className = "xbEmbed";
     f.src = own.href;
@@ -16114,7 +16142,10 @@
     state.mode = mode;
   }
 
+  const NOT_YET = { title: "This page is not published yet", words: "Its author is still working on it. Come back later." };
+
   async function start() {
+    if (!ITEM_ID && QUERY.get("instant") && window.GraticulaInstant) { await startLoose(QUERY.get("instant")); return; }
     if (!ITEM_ID || !/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) {
       say("This page opens an experience: its address needs ?id= and the experience item's id.", true);
       return;
@@ -16124,12 +16155,11 @@
     try {
       state.item = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}`, { f: "json" });
     } catch (e) {
-      say(e.status === 403 || e.status === 401 || e.status === 498
-        ? (state.me && state.me.authenticated ? "This experience is not shared with you." : "This experience is not shared publicly. Sign in to Studio to open it.")
-        : e.status === 404 || e.status === 400 ? "There is no experience with this id." : `The experience could not be read: ${e.message}`, true);
+      Dash.closed(Dash.closedFor(e, state.me), $("xbApp"));
       return;
     }
-    if (state.item.type !== "Web Experience") {
+    const app = window.GraticulaInstant && window.GraticulaInstant.isInstant(state.item);
+    if (!app && state.item.type !== "Web Experience") {
       say(`This item is a ${state.item.type || "different kind of item"}, not an experience.`, true);
       return;
     }
@@ -16137,6 +16167,7 @@
       const doc = await api(`/content/documents/${encodeURIComponent(ITEM_ID)}`);
       state.manages = !!(doc && doc.manages);
     } catch { state.manages = false; }
+    if (app) { await startApp(); return; }
 
     // The published configuration is the item's data; the draft is the resource the builder saves (format §1).
     let data = null;
@@ -16148,6 +16179,8 @@
       try { draft = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/resources/config/config.json`); } catch { draft = null; }
     }
     state.hasDraft = !!(draft && draft.pages);
+    // The draft as it was read, so that a saving can tell whether somebody else wrote it since.
+    state.draftRead = state.hasDraft ? JSON.parse(JSON.stringify(draft)) : null;
     // What is published, as text, so the builder can tell whether the draft differs from it.
     state.publishedText = published ? JSON.stringify(published) : null;
     state.published = !!published;
@@ -16156,10 +16189,158 @@
     else if (WANT_DRAFT && state.hasDraft && state.manages) { state.raw = draft; state.draft = true; }
     else if (published) state.raw = published;
     else if (state.hasDraft && state.manages) { state.raw = draft; state.draft = true; }
-    else { say(state.manages ? "This experience is empty." : "This experience has not been published yet.", true); return; }
+    else { Dash.closed(state.manages ? { title: "This experience is empty" } : NOT_YET, $("xbApp")); return; }
 
     if (!editing) await readTranslation();
     themeMode(storedMode());
+    drawFirst(editing);
+  }
+
+  // ------------------------------------------------------------------------------------------ instant apps
+
+  /** A web map's layers as an app's settings and its widgets name them: title, address, document, whether people may add. */
+  async function layersOf(mapId) {
+    if (!mapId) return [];
+    const webmap = await Dash.webmapOf(mapId);
+    return Promise.all(Dash.operationalLayers(webmap).map(async op => {
+      const out = { id: String(op.id), title: op.title || String(op.id), op, url: "", info: null, creates: false };
+      if (!op.url || !/\/(FeatureServer|MapServer)(\/\d+)?\/?$/i.test(op.url)) return out;
+      out.url = Dash.layerUrl(op.url, op.layerId);
+      try { out.info = await Dash.layerInfoOf(out.url); } catch { /* a layer that cannot be read is still named */ }
+      out.creates = !!out.info && /Create|Editing/i.test(String(out.info.capabilities || ""));
+      return out;
+    }));
+  }
+
+  /**
+   * An Instant App (ADR-384 §5.7): its answers made into an experience (instant-core.js) and drawn as one, with the
+   * widgets only apps have (instant-widgets.js). `give` is another set of answers: the settings' preview, or a map in a
+   * set of items, neither of which is what an item says.
+   */
+  function noMap(e) {
+    const known = !!(state.me && state.me.authenticated);
+    Dash.closed([400, 401, 403, 404, 498, 499].includes(e.status)
+      ? { title: "The map of this app cannot be opened", words: known ? "It was deleted, or it is not shared with you. Ask the app's owner to share it." : "It was deleted, or it is not shared publicly.", act: known ? "" : "signin" }
+      : Dash.closedFor(e, state.me), $("xbApp"));
+  }
+  /**
+   * The page's own words in the language a reader chose for the app, where Studio has it: i18n.js reads the choice as
+   * the page loads, so the page is loaded again once. An app without a choice of languages leaves no trace of one.
+   */
+  function pageSpeaks() {
+    if (!ITEM_ID) return false;
+    const key = `graticula-page-lang:${ITEM_ID}`, all = state.instant.languages;
+    try {
+      const wants = all.length > 1 && all[0].value !== state.locale ? String(state.locale || "").toLowerCase().split("-")[0] : "";
+      const has = window.GraticulaI18n && window.GraticulaI18n.languages[wants] ? wants : "";
+      if ((localStorage.getItem(key) || "") === has) return false;
+      if (has) localStorage.setItem(key, has); else localStorage.removeItem(key);
+      if ((localStorage.getItem(key) || "") !== has) return false;
+      location.reload();
+      return true;
+    } catch { return false; }
+  }
+  // Read as the page opens, before the focus goes back and clears it: another language is not another visit, and has no cover again.
+  const LANGUAGE_CHOSEN = (() => { try { return /^opens:/.test(sessionStorage.getItem("graticula-xb-refocus") || ""); } catch { return false; } })();
+  async function showApp(template, values, { open = null } = {}) {
+    const I = window.GraticulaInstant;
+    const lack = I.missing(template, values), nothing = { map: "This app has no map yet", scene: "This app has no scene yet", maps: "This app has no maps yet", items: "This app has no items yet" }[lack];
+    if (nothing) { Dash.closed({ title: nothing, words: window.GraticulaInstantFrame ? "Choose it in the settings." : "Its author has not finished it." }, $("xbApp")); return false; }
+    if (!state.instantWidgets) {
+      state.instantWidgets = window.GraticulaInstantWidgets.install(DRAW, {
+        state, h, t, heard, whenMap, whenScene, isScene, conditions: mapConditions, mayShow: Dash.mayShow, token: () => token, geometryInLayer,
+        // The languages an app is written in: the reader's choice is kept for the app, and the page is drawn again in it.
+        language: () => ({ main: state.instant.languages.length ? state.instant.languages[0].value : "", now: state.locale || "", all: state.instant.languages, choose(value, from) {
+          state.instantLocale = value;
+          if (ITEM_ID) keep("locale", value === state.instant.languages[0].value ? "" : value);
+          state.instant.lay();
+          if (ITEM_ID) {
+            const q = new URLSearchParams(location.search);
+            if (q.has("locale")) { q.delete("locale"); history.replaceState(history.state, "", `${location.pathname}?${q}${location.hash}`); }
+            try { sessionStorage.setItem("graticula-xb-refocus", `opens:${from}`); } catch { /* private mode */ }
+            if (pageSpeaks()) return;
+            try { sessionStorage.removeItem("graticula-xb-refocus"); } catch { /* private mode */ }
+          }
+          state.instantRedraw(); state.instant.drawn("");
+          document.querySelector(`[data-opens="${CSS.escape(from)}"]`)?.focus();
+          heard(t("Language: {0}", (state.instant.languages.find(l => l.value === value) || {}).label || value));
+        } }),
+      });
+      await Dash.readSites();
+    }
+    let layers = [];
+    try { if (!I.sceneOf(template, values) && values.webmap) layers = (await layersOf(values.webmap)).filter(l => l.info && l.info.geometryType); }
+    catch (e) { noMap(e); return false; }
+    let out = null;
+    state.instant = {
+      template, values, noBar: false, languages: values.languageSwitcher === true ? I.languagesOf(values) : [],
+      lay() {
+        const mine = this.languages, wants = state.instantLocale ?? (QUERY.get("locale") || kept("locale") || "");
+        state.locale = mine.length ? (mine.find(l => l.value === wants) || mine[0]).value : "";
+        out = I.toExperience(template, I.inLanguage(values, state.locale), { title: (state.item && state.item.title) || "", small: X.sizeFor(window.innerWidth) === "SMALL", layers, t: tw, noBar: this.noBar });
+        // The widgets are numbered again: what the last ones asked of the maps' layers is asked again by these.
+        if (Dash.state && Dash.state.timelines instanceof Map) Dash.state.timelines.clear();
+        state.raw = out.raw;
+        themeMode(QUERY.get("theme") === "dark" ? "dark" : out.theme);
+        const accent = out.colours.accent;
+        if (accent) $("xbApp").style.setProperty("--gi-accent", accent); else $("xbApp").style.removeProperty("--gi-accent");
+      },
+      /** A slider with nothing to move through is left out, once: its author is told why instead, in the settings and here. */
+      without() { if (this.noBar || state.manages || window.GraticulaInstantFrame) return false; this.noBar = true; this.lay(); setTimeout(() => state.instantRedraw && state.instantRedraw()); return true; },
+      drawn(what = "") { state.instantWidgets.drawn(out.raw, { open: what }); },
+    };
+    $("xbApp").classList.add("giApp");
+    state.instant.lay();
+    if (open === "keep") state.instantKept = state.instantKept || new Map(); else state.instantKept = new Map();
+    return true;
+  }
+
+  async function startApp() {
+    const I = window.GraticulaInstant;
+    let data = null;
+    try { data = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/data`, { f: "json" }); } catch { data = null; }
+    const said = I.read(data), published = Object.keys(said.values).length > 0;
+    const live = I.templateOf(state.item) || "basic", next = said.draftTemplate || live;
+    if (EDITING() && state.manages && window.GraticulaInstantBuilder) { window.GraticulaInstantBuilder.open({ ...page, template: next, live, data, layersOf, tn, t, heard }); return; }
+    const draft = (WANT_DRAFT || !published) && state.manages && said.draft;
+    if (!published && !draft) { Dash.closed(state.manages ? { title: "This app is empty", words: "Configure it to choose what it shows." } : NOT_YET, $("xbApp")); drawEditLink(); return; }
+    state.draft = !!draft;
+    if (await showApp(draft ? next : live, draft || said.values)) { if (pageSpeaks()) return; drawFirst(false); state.instant.drawn(LANGUAGE_CHOSEN ? "" : null); }
+    else drawEditLink();
+  }
+
+  /** A map or a scene in a template, with no item of its own: `?instant=basic&webmap=…&tools=legend,-home`. */
+  async function startLoose(template) {
+    const I = window.GraticulaInstant, id = k => (/^[A-Za-z0-9_-]{1,64}$/.test(QUERY.get(k) || "") ? QUERY.get(k) : "");
+    const values = { header: false, ...(id("webscene") ? { webscene: id("webscene"), type: "webscene" } : { webmap: id("webmap") }) };
+    for (const k of (QUERY.get("tools") || "").split(",")) if (/^-?[A-Za-z]{2,40}$/.test(k)) values[k.replace(/^-/, "")] = !k.startsWith("-");
+    try { state.me = await api("/rest/whoami"); } catch { state.me = null; }
+    if (state.me && state.me.authenticated && !token) await exchangeSession();
+    // The settings' preview: the page around it, of this server, gives the answers, and gives them again as they change.
+    const from = QUERY.get("preview") === "true" && window.parent !== window ? (() => { try { return window.parent.GraticulaInstantBuilder || null; } catch { return null; } })() : null;
+    if (from) {
+      state.item = { id: "", title: from.title(), type: "Web Mapping Application" };
+      let first = true, turn = 0;
+      const again = async (now, open) => {
+        const me = ++turn;
+        state.item.title = from.title();
+        if (!(await showApp(template, now, { open })) || me !== turn) return;
+        say("");
+        if (first) { first = false; drawFirst(false); } else render();
+        state.instant.drawn(open === "cover" || open === "welcome" ? open : "");
+      };
+      window.GraticulaInstantFrame = { apply: again, view: () => { for (const v of viewsNow.values()) if (v.ctx) return v.ctx; return null; } };
+      from.ready(window);
+      return;
+    }
+    const source = values.webscene || values.webmap;
+    try { state.item = { ...(await api(`/sharing/rest/content/items/${encodeURIComponent(source)}`, { f: "json" })) }; }
+    catch (e) { noMap(e); return; }
+    if (await showApp(I.TEMPLATES[template] ? template : "basic", values)) { drawFirst(false); state.instant.drawn(null); }
+  }
+
+  /** The first drawing of the page, and what redraws it: another size of window, another page in the address. */
+  function drawFirst(editing) {
     if (editing && window.GraticulaExperienceBuilder) { state.designing = true; window.GraticulaExperienceBuilder.open(page); }
     render();
     if (!editing) urlSelection().catch(() => { /* the page is shown without it */ });
@@ -16167,6 +16348,7 @@
     try {
       const back = sessionStorage.getItem("graticula-xb-refocus") || "";
       sessionStorage.removeItem("graticula-xb-refocus");
+      if (back.startsWith("opens:")) document.querySelector(`[data-opens="${CSS.escape(back.slice(6))}"]`)?.focus();
       if (back.startsWith("lang:")) document.querySelector(`.xbLangBtn[data-lang-of="${CSS.escape(back.slice(5))}"]`)?.focus();
     } catch { /* private mode */ }
     let last = state.size;
@@ -16194,7 +16376,14 @@
       // A widget may draw its controls a moment later (a map's); a second try then.
       if (!put()) requestAnimationFrame(() => setTimeout(put, 120));
     };
-    window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; redrawKeepingFocus(); } });
+    state.instantRedraw = redrawKeepingFocus;
+    window.addEventListener("resize", () => {
+      if (state.designing) return;
+      const now = X.sizeFor(window.innerWidth);
+      if (now === last) return;
+      last = now;
+      if (state.instant) { state.instant.lay(); redrawKeepingFocus(); state.instant.drawn(); } else redrawKeepingFocus();
+    });
     window.addEventListener("hashchange", () => {
       if (pageFromAddress() !== state.page) { render(); return; }
       // The same page under another name — its folder — is still the page shown; the address says it by its own.
@@ -16448,12 +16637,13 @@
   function drawEditLink() {
     let link = $("xbEdit");
     document.body.classList.toggle("hasEdit", !!(state.manages && !state.designing));
-    if (!state.manages || state.designing) { if (link) (link.closest("#xbEditNav") || link).remove(); return; }
+    // An app inside another page is that page's part: it is configured on its own.
+    if (!state.manages || state.designing || (state.instant && window.top !== window.self)) { document.body.classList.remove("hasEdit"); if (link) (link.closest("#xbEditNav") || link).remove(); return; }
     if (!link) {
       link = document.createElement("a");
       link.id = "xbEdit";
       link.href = `/studio/experience.html?id=${encodeURIComponent(ITEM_ID)}&draft=true#mode=edit`;
-      link.textContent = t("Edit this experience");
+      link.textContent = t(state.item && state.item.type === "Web Mapping Application" ? "Configure this app" : "Edit this experience");
       // In a landmark of its own, so that no part of the page is outside one (step 47, axe `region`).
       const nav = document.createElement("nav");
       nav.id = "xbEditNav";

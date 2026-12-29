@@ -1921,6 +1921,27 @@
     c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /** A URL the sanitiser lets through: http, https, mailto, or relative to this page. */
+  /**
+   * Whether a page or a picture of another site may be shown here: its site is on the administrator's list (ADR-384
+   * §5.4), by the rule the browser's policy reads the list by. This server's own always may.
+   */
+  /** Two documents that say the same, whatever order their keys came back in. */
+  function same(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+    const x = Object.keys(a).filter(k => a[k] !== undefined), y = Object.keys(b).filter(k => b[k] !== undefined);
+    return x.length === y.length && x.every(k => Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]));
+  }
+  function siteAllowed(sites, url, here) {
+    let u;
+    try { u = new URL(url, here); } catch { return false; }
+    if (u.origin === new URL(here).origin) return true;
+    return (sites || []).some(s => {
+      const m = /^https:\/\/(\*\.)?([^/:]+)(?::(\d+))?$/.exec(s);
+      return !!m && u.protocol === "https:" && (u.port || "443") === (m[3] || "443") && (m[1] ? u.hostname.endsWith("." + m[2]) : u.hostname === m[2]);
+    });
+  }
+
   function safeUrl(url, forImage = false) {
     const text = String(url || "").trim().replace(/[\u0000-\u001f\s]+/g, "");
     if (!text) return null;
@@ -2865,7 +2886,7 @@
     plan, colourOf, categoryLabel, chartSpec, chartPoints, chartTable, stackedSpans, periodKey, periodLabel, periodRange, seriesKind, gaugeSpec, indicatorSpec, indicatorSettings, indicatorIcon, themeFromResource, widgetColours, tableColumns,
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, isYearField, thresholdColour,
-    sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
+    sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl, siteAllowed, same,
     emptySelection, renamedFilter, constraintMoment, shifted, addressValues, urlSelection, urlSelections, dateOptions, downloads, csv, fileName,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement, placeWidget, duplicateWidget, treeSide, sharedGapSide,
     isStackType, currentSeriesKind, chartMode, seriesDrawnAs, seriesJson, splitChart, setChartCategory, renameChartStatistic,

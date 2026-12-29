@@ -12,6 +12,10 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Amended 2026-12-29 by [ADR-384](ADR-384-studio-runs-and-builds-stories-and-instant-apps.md).** The experience page also draws Instant Apps (§5.7 there), shows the pages of
+> sites the administrator allows, and may be framed by this origin (§5.4 there). The designer tells the author before it writes over
+> somebody else's change (§5.6 there). *Added rather than rewritten.*
+
 ---
 
 ## 1. Context

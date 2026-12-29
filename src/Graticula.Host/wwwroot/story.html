@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-dashboard-embed>
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's stories, briefings and collections — ADR-384. A StoryMap item drawn from its own document: `?id=` names the
+  item, `draft=true` its draft for whoever may change it, and `#mode=edit` opens the builder over the same page.
+  Its maps are the dashboard runtime's (dashboard.js, embedded), as an experience's are.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="webmap-popup.css">
+<link rel="stylesheet" href="story.css">
+</head>
+<body class="story">
+<a class="stSkip" href="#stMain">Skip to the story</a>
+<header id="stBar">
+  <a id="stHome" href="/studio/stories">
+    <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26"/></g></svg>
+    <span class="vh">Stories in Graticula Studio</span></a>
+  <span id="stBarTitle" translate="no" dir="auto"></span>
+  <nav id="stNav" aria-label="In this story" hidden></nav>
+  <button id="stParts" type="button" aria-expanded="false" aria-controls="stNav" hidden>Parts</button>
+  <span class="stBarEnd">
+    <a id="stSignIn" href="/studio/" hidden>Sign in</a>
+    <a id="stItem" href="/studio/content" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Item details</span></a>
+    <a id="stEdit" href="#mode=edit" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><span>Edit</span></a>
+  </span>
+</header>
+<p id="stSays" role="status" aria-live="polite">Loading the story&hellip;</p>
+<p id="stHeard" class="vh" aria-live="polite"></p>
+<div id="stBuild" hidden></div>
+<main id="stMain" tabindex="-1"></main>
+<script src="arcade.js" defer></script>
+<script src="arcade-featureset.js" defer></script>
+<script src="number-text.js" defer></script>
+<script src="form-info.js" defer></script>
+<script src="popup-arcade.js" defer></script>
+<script src="popup-elements.js" defer></script>
+<script src="popup-card.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="cim-symbols.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
+<script src="graticula.js" defer></script>
+<script src="chart-core.js" defer></script>
+<script src="dashboard.js" defer></script>
+<script src="story-core.js" defer></script>
+<script src="story-builder.js" defer></script>
+<script src="story.js" defer></script>
+</body>
+</html>

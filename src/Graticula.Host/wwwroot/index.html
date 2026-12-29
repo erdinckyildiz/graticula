@@ -1913,9 +1913,9 @@
       <h4>Style sources</h4>
       <p class="hint">Other servers a vector tile style may fetch tiles, fonts or icons from, such as a basemap
         vendor. A style is fetched by every viewer's browser, so only an administrator decides where it may send
-        them. Write each as <code>https://host</code>, <code>https://host:port</code> or
-        <code>https://*.host</code> for every name under a host. With none listed, a style may use only this
-        server's own resources.</p>
+        them. With none listed, a style may use only this server's own resources.</p>
+      <p class="hint"><span>Write one as:</span> <code>https://host</code> · <code>https://host:port</code> · <code>https://*.host</code>
+        <span>The last allows every name under a host.</span></p>
 
       <label class="q" for="styleOrigins">Allowed origins, one a line</label>
       <textarea id="styleOrigins" rows="4" disabled spellcheck="false" autocomplete="off"
@@ -1927,6 +1927,29 @@
       </div>
 
       <p class="hint" id="styleOriginsSays" aria-live="polite"></p>
+    </div>
+
+    <!-- ADR-384 §5.4: the other sites whose pages, pictures and videos a story, an experience or a dashboard may show. -->
+    <div class="panel pad settingcard">
+      <h4>Sites in stories and apps</h4>
+      <p class="hint">Other websites whose pages, pictures and videos a story, an experience, an instant app or a dashboard
+        may show inside itself, such as a video site. Every reader's browser asks that site for them, so only an
+        administrator decides which. Anything from a site not listed is shown as a link.</p>
+      <p class="hint"><span>Write one as:</span> <code>https://host</code> · <code>https://host:port</code> · <code>https://*.host</code>
+        <span>The last allows every name under a host.</span></p>
+      <p class="hint"><span>For YouTube videos add:</span> <code>https://www.youtube-nocookie.com</code> · <span>For Vimeo videos add:</span>
+        <code>https://player.vimeo.com</code></p>
+
+      <label class="q" for="contentOrigins">Allowed sites, one a line</label>
+      <textarea id="contentOrigins" rows="4" disabled spellcheck="false" autocomplete="off"
+        aria-describedby="contentOriginsSource" placeholder="https://player.vimeo.com"></textarea>
+      <p class="hint" id="contentOriginsSource"></p>
+
+      <div class="row">
+        <button class="primary" id="contentOriginsSave" disabled>Save sites</button>
+      </div>
+
+      <p class="hint" id="contentOriginsSays" aria-live="polite"></p>
     </div>
 
     <!--
@@ -4643,6 +4666,11 @@
 <script src="dashboard-core.js" defer></script>
 <script src="dashboard-studio.js" defer></script>
 <script src="experience-studio.js" defer></script>
+<script src="story-core.js" defer></script>
+<script src="story-studio.js" defer></script>
+<script src="instant-core.js" defer></script>
+<script src="instant-studio.js" defer></script>
+<script src="notebook-studio.js" defer></script>
 <script src="network-studio.js" defer></script>
 <script src="join-studio.js" defer></script>
 <script src="group-packages.js" defer></script>

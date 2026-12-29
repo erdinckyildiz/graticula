@@ -32,6 +32,13 @@
     // Studio's own builder since ADR-361 §5.9; Esri's Developer Edition against this portal stays in deployment.md §9.
     { key: "exb", name: "Experience Builder", href: "/studio/experiences", says: "Your experiences, and a new one",
       icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>' },
+    // ADR-384 §5.7: StoryMaps' and Instant Apps' homes.
+    { key: "story", name: "Stories", href: "/studio/stories", says: "Your stories, briefings and collections, and a new one",
+      icon: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M8 8h7M8 12h5"/>' },
+    { key: "instant", name: "Instant apps", href: "/studio/instantapps", says: "Your instant apps, and a new one",
+      icon: '<path d="M13 2L5 13h6l-1 9 8-12h-6z"/>' },
+    { key: "notebook", name: "Notebooks", href: "/studio/notebooks", says: "Your Python notebooks, and a new one",
+      icon: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/>' },
   ];
 
   const style = document.createElement("style");

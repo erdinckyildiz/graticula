@@ -141,6 +141,34 @@ public static class Documents
     private static readonly DocumentKind Form = new("form", "application/json", "Form", ".json");
     private static readonly DocumentKind StoryMap = new("storymap", "application/json", "StoryMap", ".json");
 
+    /// <summary>
+    /// Which kind of its item type an app is, by its type keywords — ADR-384 §5.7: <c>story</c>, <c>briefing</c> or
+    /// <c>collection</c> for a StoryMap, <c>instantapp</c> for a Web Mapping Application made with Instant Apps.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The kind, or null where the item type says it all.</returns>
+    public static string? VariantOf(Document document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        bool Has(string keyword) => document.TypeKeywords?.Contains(keyword, StringComparer.OrdinalIgnoreCase) == true;
+
+        if (document.Kind == StoryMap)
+        {
+            return Has("storymapbriefing") || Has("alphabriefing") ? "briefing" : Has("storymapcollection") ? "collection" : "story";
+        }
+
+        return document.Kind == WebMappingApplication && Has("instantApp") ? "instantapp" : null;
+    }
+
+    // ADR-385: a Jupyter notebook. Its content is the .ipynb file, which is JSON, so it is read and written as an app's is.
+    private static readonly DocumentKind Notebook = new("notebook", "application/json", "Notebook", ".ipynb");
+
+    /// <summary>Whether a document is a notebook (ADR-385).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsNotebook(DocumentKind kind) => kind == Notebook;
+
     // ADR-344 §5.3: a set of MCP tools offered at an address of its own, /mcp/{id}. Its content is { "tools": [names] }.
     // Graticula's own type: ArcGIS 12.2's MCP catalogs are server items whose type its public documentation does not name.
     private static readonly DocumentKind McpCatalog = new("mcpcatalog", "application/json", McpCatalogType, ".json");
@@ -294,7 +322,7 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Apps { get; } =
         [Dashboard, WebExperience, WebMappingApplication, Form, StoryMap, WebScene, FeatureServiceLink, MapServiceLink,
-         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog];
+         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook];
 
     /// <summary>The app or link kind an ArcGIS item type names, or null for one that is not (ADR-264).</summary>
     /// <param name="arcGisType">The item type as a portal client sends it.</param>

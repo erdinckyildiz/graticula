@@ -13,6 +13,9 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Amended 2026-12-29 by [ADR-384](ADR-384-studio-runs-and-builds-stories-and-instant-apps.md) §5.6.** The form designer tells the author before it writes over a
+> change made in another tab or by somebody else. *Added rather than rewritten.*
+
 ---
 
 ## 1. Context

@@ -157,6 +157,37 @@ internal static class SecurityHeaders
         return ConsolePolicyWith(extra);
     }
 
+    private const string FrameSource = "frame-src 'self'";
+
+    /// <summary>
+    /// The pages that draw what members wrote — a story, an experience, a dashboard — and nothing else of Studio's.
+    /// </summary>
+    /// <remarks>
+    /// <b>Two rules of their own, ADR-384 §5.4.</b> They may show the sites an administrator allowed
+    /// (<see cref="ContentOriginList"/>) in a frame, a picture or a video, which no other page may; and this origin may
+    /// frame them, because a story shows a dashboard and an experience shows a story. A page of this origin can already
+    /// do anything such a page can, so a frame from here gives nothing away.
+    /// </remarks>
+    private static readonly string[] ContentPages = ["/studio/story.html", "/studio/experience.html", "/studio/dashboard.html"];
+
+    internal static bool IsContentPage(PathString path) =>
+        Array.Exists(ContentPages, page => path.Equals(page, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A surface's policy for a content page: the allowed sites added, and this origin's frames admitted.</summary>
+    /// <param name="policy">The console's policy.</param>
+    /// <param name="contentOrigins">The allowed sites, each already a valid policy source.</param>
+    /// <returns>The policy.</returns>
+    internal static string ContentPagePolicy(string policy, IReadOnlyList<string> contentOrigins)
+    {
+        string extra = contentOrigins is { Count: > 0 } ? " " + string.Join(' ', contentOrigins) : string.Empty;
+
+        return policy
+            .Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal)
+            .Replace(FrameSource, FrameSource + extra, StringComparison.Ordinal)
+            .Replace("img-src 'self'", "img-src 'self'" + extra, StringComparison.Ordinal)
+            .Replace("media-src 'self'", "media-src 'self'" + extra, StringComparison.Ordinal);
+    }
+
     private static string ConsolePolicyWith(string extra) =>
         "default-src 'none'; "
         // <b>'wasm-unsafe-eval', and not 'unsafe-eval' — ADR-269, 2026-11-05.</b> A scene layer's Draco geometry is
@@ -182,7 +213,7 @@ internal static class SecurityHeaders
         // <b>'self', since 2026-11-09 — ADR-287 §5.8.</b> The form designer shows its preview in a frame of
         // /forms/preview. 'self' admits only this origin, and every other page here refuses to be framed
         // (frame-ancestors 'none', X-Frame-Options DENY) — so what can actually load in a frame is that preview.
-        + "frame-src 'self'; "
+        + FrameSource + "; "
         + "form-action 'self'; "
         + "frame-ancestors 'none'; "
 
@@ -339,9 +370,9 @@ internal static class SecurityHeaders
         FormsPolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'" + string.Concat((embedOrigins ?? []).Select(o => " " + o)), StringComparison.Ordinal);
 
     /// <summary>A policy's <c>frame-ancestors</c> widened to the operator's list, for the embed address only.</summary>
+    /// <remarks>And to this origin since ADR-384: a story shows a scene in a frame of the embed view.</remarks>
     internal static string Framable(string policy, IReadOnlyList<string> embedOrigins) =>
-        embedOrigins.Count == 0 ? policy
-            : policy.Replace("frame-ancestors 'none'", "frame-ancestors " + string.Join(' ', embedOrigins), StringComparison.Ordinal);
+        policy.Replace("frame-ancestors 'none'", string.Join(' ', ["frame-ancestors 'self'", .. embedOrigins]), StringComparison.Ordinal);
 
     /// <summary>Stamps the headers on every response.</summary>
     /// <param name="app">The application.</param>
@@ -372,6 +403,17 @@ internal static class SecurityHeaders
                 {
                     surfacePolicy = ConsolePolicyFor([.. allowed.Select(o => o.Text)]);
                 }
+            }
+
+            bool contentPage = IsContentPage(context.Request.Path);
+
+            if (contentPage)
+            {
+                IReadOnlyList<Graticula.Api.ArcGis.StyleOrigin> sites =
+                    context.RequestServices.GetService(typeof(ContentOriginList)) is ContentOriginList contentOrigins
+                        ? await contentOrigins.CurrentAsync(context.RequestAborted).ConfigureAwait(false)
+                        : [];
+                surfacePolicy = ContentPagePolicy(surfacePolicy, [.. sites.Select(o => o.Text)]);
             }
 
             // <b>On starting, not here.</b> Headers set before the pipeline runs
@@ -413,15 +455,15 @@ internal static class SecurityHeaders
                 // ADR-275: the embed address, framed by the operator's sites, says so in frame-ancestors alone —
                 // X-Frame-Options cannot name a list, and a browser that reads both obeys the stricter.
                 bool formPage = IsFormPage(context.Request.Path);
-                bool embed = embedders.Count > 0
-                    && (context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase) || formPage);
+                bool sceneEmbed = context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase);
+                bool embed = embedders.Count > 0 && (sceneEmbed || formPage);
 
                 // ADR-287 §5.8: the form designer frames the form page's preview, from this origin and no other.
                 bool preview = context.Request.Path.Equals(FormPreviewPath, StringComparison.OrdinalIgnoreCase);
 
                 // ADR-361 §5.34: an experience's Survey123 widget frames a form's own page from this origin, so that page
                 // is framable by this origin whether or not the operator names other sites.
-                if (preview || (formPage && !embed))
+                if (preview || contentPage || ((formPage || sceneEmbed) && !embed))
                 {
                     Set(headers, "X-Frame-Options", "SAMEORIGIN");
                 }
@@ -445,7 +487,7 @@ internal static class SecurityHeaders
 
                 Set(headers, "Content-Security-Policy",
                     formPage ? FormPagePolicy(embedders)
-                    : embed ? Framable(surfacePolicy, embedders) : console ? surfacePolicy
+                    : sceneEmbed ? Framable(surfacePolicy, embedders) : console ? surfacePolicy
                     : preview ? FormsPolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal)
                     : IsFormClient(context.Request.Path) ? FormsPolicy : html ? HtmlPolicy : DocumentPolicy);
 

@@ -575,6 +575,8 @@
 .gjsWExpand{position:relative;display:flex;flex-direction:column;align-items:flex-end}
 .gjsWExpand>.gjsWPanel{position:absolute;inset-block-start:0;inset-inline-start:calc(100% + 6px);width:max-content;z-index:5}
 [data-corner$=right] .gjsWExpand>.gjsWPanel{inset-inline-start:auto;inset-inline-end:calc(100% + 6px)}
+[dir=rtl] [data-corners=fixed] [data-corner$=left] .gjsWExpand>.gjsWPanel{inset-inline-start:auto;inset-inline-end:calc(100% + 6px)}
+[dir=rtl] [data-corners=fixed] [data-corner$=right] .gjsWExpand>.gjsWPanel{inset-inline-end:auto;inset-inline-start:calc(100% + 6px)}
 [data-corner^=bottom] .gjsWExpand>.gjsWPanel{inset-block-start:auto;inset-block-end:0}
 .gjsWSr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .gjsWPanel .sc-results{list-style:none;margin:6px 0 0;padding:0}

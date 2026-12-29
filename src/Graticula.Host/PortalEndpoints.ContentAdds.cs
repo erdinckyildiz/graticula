@@ -168,7 +168,7 @@ internal static partial class PortalEndpoints
         }
 
         // ADR-264: an app or a link is added with its text, its address, or both, and no file.
-        if (Documents.AppOfType(type) is { } app && form.Files.GetFile("file") is null)
+        if (Documents.AppOfType(type) is { } app)
         {
             return await AddAppItemAsync(context, current, form, app, folder, cancellation).ConfigureAwait(false);
         }
