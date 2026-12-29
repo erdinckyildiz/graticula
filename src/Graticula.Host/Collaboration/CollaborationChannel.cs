@@ -341,8 +341,7 @@ internal sealed class CollaborationClient : IDisposable
             string why = failed.InnerException is System.Security.Authentication.AuthenticationException
                 ? "this server does not trust its certificate. Install the certificate's authority on this machine, or name its file in "
                     + "Graticula:CollaborationCertificateAuthority."
-                : failed.InnerException is WebhookTargetRefusedException refused ? refused.Message
-                : failed.Message;
+                : WebhookTargets.Said(failed);
             throw new CollaborationException($"The host at {request.RequestUri!.GetLeftPart(UriPartial.Authority)} could not be reached: {why}", failed);
         }
     }

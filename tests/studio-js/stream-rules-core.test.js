@@ -59,3 +59,13 @@ test("a new layer's name is one a service may have and nobody has", () => {
   assert.equal(R.layerName("巴士", "history", []), "stream_history");
   assert.equal(R.layerName("7 buses", "history", []), "stream_7_buses_history");
 });
+
+test("an alert whose newest tried delivery failed is said once, and one that has been delivered since is not", () => {
+  const rows = [
+    { name: "Hook", delivery: "waiting", attempts: 0 }, { name: "Hook", delivery: "waiting", attempts: 2, error: "It answered 500." }, { name: "Hook", delivery: "failed", attempts: 6, error: "old" },
+    { name: "Mended", delivery: "sent" }, { name: "Mended", delivery: "failed", error: "old" }, { name: "Quiet" },
+  ];
+  assert.deepEqual(R.failing(rows), [{ name: "Hook", given: false, why: "It answered 500." }]);
+  assert.equal(R.pending("+Buses_history"), true);
+  assert.equal(R.pending("hosted/Buses_history"), false);
+});

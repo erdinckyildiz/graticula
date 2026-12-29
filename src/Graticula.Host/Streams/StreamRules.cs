@@ -78,6 +78,13 @@ internal sealed record StreamAlertRule(
 /// <param name="Days">How long a row is kept, by the stream's time field; null for as long as the layer is.</param>
 internal sealed record StreamHistory(StreamLatest Layer, int? Days = null);
 
+/// <summary>Why rules cannot be saved, and where in them — ADR-381 §5.1: the form marks the place and goes to it.</summary>
+/// <param name="Message">Why.</param>
+/// <param name="Part">Which of the rules: <c>feed</c>, <c>motion</c>, <c>tags</c>, <c>calculate</c>, <c>keep</c>, <c>alerts</c> or <c>history</c>.</param>
+/// <param name="Row">Which of several, from 0.</param>
+/// <param name="Field">The field of the form, or null for the part as a whole.</param>
+internal sealed record StreamFault(string Message, string? Part = null, int? Row = null, string? Field = null);
+
 /// <summary>What a stream does with what it receives — ADR-381 §5.1. Its owner's, and never in the stream's document.</summary>
 /// <param name="Feed">Where observations are read from, or null.</param>
 /// <param name="Keep">The condition an observation must meet to go on, or null.</param>
@@ -144,7 +151,7 @@ internal sealed record StreamRules(
     /// <param name="rules">The rules, tidied.</param>
     /// <param name="with">The stream, with each field a rule writes to and it did not have.</param>
     /// <returns>The refusal, or null.</returns>
-    public static string? Tidy(StreamRules sent, StreamDefinition stream, out StreamRules rules, out StreamDefinition with)
+    public static StreamFault? Tidy(StreamRules sent, StreamDefinition stream, out StreamRules rules, out StreamDefinition with)
     {
         rules = sent with
         {
@@ -193,76 +200,80 @@ internal sealed record StreamRules(
             return feedRefused;
         }
 
+        StreamFault At(string message, string part, int? row = null, string? field = null) => new(message, part, row, field);
+
         bool points = stream.GeometryType == "esriGeometryPoint";
 
         if (rules.Motion is { } motion)
         {
             if (!points)
             {
-                return "Speed, heading and distance are computed for a stream of points.";
+                return At("Speed, heading and distance are computed for a stream of points.", "motion");
             }
 
             if (!PerMetreSecond.ContainsKey(motion.Unit!))
             {
-                return $"'{motion.Unit}' is not a unit of speed; use kmh, mph, ms or knots.";
+                return At($"'{motion.Unit}' is not a unit of speed; use kmh, mph, ms or knots.", "motion", null, "unit");
             }
 
-            string[] used = [.. new[] { motion.Speed, motion.Heading, motion.Distance }.OfType<string>()];
+            (string Name, string Input)[] used = [.. new[] { (motion.Speed, "speed"), (motion.Heading, "heading"), (motion.Distance, "distance") }.Where(u => u.Item1 is not null).Select(u => (u.Item1!, u.Item2))];
 
-            if (used.Distinct(StringComparer.OrdinalIgnoreCase).Count() != used.Length)
+            if (used.Select(u => u.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != used.Length)
             {
-                return "Speed, heading and distance need a field each.";
+                return At("Speed, heading and distance need a field each.", "motion", null, used[^1].Input);
             }
 
-            foreach (string name in used)
+            foreach ((string name, string input) in used)
             {
                 if (Writes(name, "esriFieldTypeDouble", number: true) is { } no)
                 {
-                    return no;
+                    return At(no, "motion", null, input);
                 }
             }
         }
 
         if (rules.Tags!.Count > MaximumEach || rules.Calculate!.Count > MaximumEach || rules.Alerts!.Count > MaximumEach)
         {
-            return $"A stream may have at most {MaximumEach} places, {MaximumEach} computed fields and {MaximumEach} alerts.";
+            return At($"A stream may have at most {MaximumEach} places, {MaximumEach} computed fields and {MaximumEach} alerts.",
+                rules.Tags.Count > MaximumEach ? "tags" : rules.Calculate!.Count > MaximumEach ? "calculate" : "alerts");
         }
 
-        foreach (StreamTag tag in rules.Tags)
+        foreach ((int row, StreamTag tag) in rules.Tags.Index())
         {
             if (!points)
             {
-                return "Places are looked up for a stream of points.";
+                return At("Places are looked up for a stream of points.", "tags", row);
             }
 
             if (tag.Layer?.Service is not { Length: > 0 } || tag.From.Length == 0 || tag.Field.Length == 0)
             {
-                return "A place needs a polygon layer, the field to take from it and the field to write to.";
+                return At("A place needs a polygon layer, the field to take from it and the field to write to.", "tags", row,
+                    tag.Layer?.Service is not { Length: > 0 } ? "service" : tag.From.Length == 0 ? "from" : "field");
             }
 
             if (Writes(tag.Field, "esriFieldTypeString", number: false) is { } no)
             {
-                return no;
+                return At(no, "tags", row, "field");
             }
         }
 
         with = stream with { Fields = [.. fields] };
 
-        foreach (StreamCalculation calculation in rules.Calculate)
+        foreach ((int row, StreamCalculation calculation) in rules.Calculate.Index())
         {
             if (calculation.Field.Length == 0)
             {
-                return "A computed field needs a name.";
+                return At("A computed field needs a name.", "calculate", row, "field");
             }
 
             if (StreamExpression.Read(calculation.Expression, with, out ScalarExpression? expression) is { } unread)
             {
-                return $"The expression for '{calculation.Field}': {unread}";
+                return At($"The expression for '{calculation.Field}': {unread}", "calculate", row, "expression");
             }
 
             if (Writes(calculation.Field, StreamExpression.FieldTypeOf(expression!), number: false) is { } no)
             {
-                return no;
+                return At(no, "calculate", row, "field");
             }
 
             with = stream with { Fields = [.. fields] };
@@ -270,7 +281,7 @@ internal sealed record StreamRules(
 
         if (StreamDefinition.Validate(with) is { } invalid)
         {
-            return invalid;
+            return At(invalid, "calculate");
         }
 
         List<string> errors = [];
@@ -278,65 +289,68 @@ internal sealed record StreamRules(
 
         if (errors.Count > 0)
         {
-            return "Which observations to keep: " + errors[0];
+            return At("Which observations to keep: " + StreamExpression.OfStream(errors[0], with), "keep", null, "keep");
         }
 
         HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
 
-        foreach (StreamAlertRule alert in rules.Alerts)
+        foreach ((int row, StreamAlertRule alert) in rules.Alerts.Index())
         {
-            if (Refused(alert, with, points, names) is { } no)
+            if (Refused(alert, with, points, names, out string field) is { } no)
             {
-                return no;
+                return At(no, "alerts", row, field);
             }
         }
 
         return rules.History switch
         {
-            { Days: < 1 or > 36_500 } => "History is kept for 1 to 36,500 days.",
-            { Days: not null } when stream.StartTimeField is null => "The stream has no time field, so its history has no age to be deleted by. Leave the days empty.",
+            { Days: < 1 or > 36_500 } => At("History is kept for 1 to 36,500 days.", "history", null, "days"),
+            { Days: not null } when stream.StartTimeField is null => At("The stream has no time field, so its history has no age to be deleted by. Leave the days empty.", "history", null, "days"),
             _ => null,
         };
     }
 
-    private static string? Refused(StreamFeed feed, StreamDefinition stream)
+    private static StreamFault? Refused(StreamFeed feed, StreamDefinition stream)
     {
         if (!feed.IsSocket && feed.EverySeconds is < ShortestSeconds or > LongestSeconds)
         {
-            return $"An address is read every {ShortestSeconds} seconds to every 24 hours.";
+            return new StreamFault($"An address is read every {ShortestSeconds} seconds to every 24 hours.", "feed", null, "every");
         }
 
         if (!Formats.Contains(feed.Format))
         {
-            return $"'{feed.Format}' is not a format a feed is read in; use {string.Join(", ", Formats)}.";
+            return new StreamFault($"'{feed.Format}' is not a format a feed is read in; use {string.Join(", ", Formats)}.", "feed", null, "format");
         }
 
         if (feed.XField is null != feed.YField is null)
         {
-            return "Name both the x and the y value, or neither.";
+            return new StreamFault("Name both the x and the y value, or neither.", "feed", null, feed.XField is null ? "xField" : "yField");
         }
 
         if (feed.HeaderName is { } header && (header.Length > 100 || header.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_'))
             || header.ToUpperInvariant() is "HOST" or "CONTENT-LENGTH" or "TRANSFER-ENCODING" or "CONNECTION" or "UPGRADE" or "COOKIE"))
         {
-            return $"'{header}' is not a header a feed may send.";
+            return new StreamFault($"'{header}' is not a header a feed may send.", "feed", null, "header");
         }
 
         if (feed.Message is { Length: > 4000 })
         {
-            return "The message sent to a socket is at most 4,000 characters.";
+            return new StreamFault("The message sent to a socket is at most 4,000 characters.", "feed", null, "message");
         }
 
         if (feed is { Message: not null, IsSocket: false })
         {
-            return "Only a ws:// or wss:// address is sent a message.";
+            return new StreamFault("Only a ws:// or wss:// address is sent a message.", "feed", null, "url");
         }
 
-        return feed.Map!.Keys.FirstOrDefault(k => stream.Field(k) is null) is { } unknown ? $"The stream has no field '{unknown}'." : null;
+        return feed.Map!.Keys.FirstOrDefault(k => stream.Field(k) is null) is { } unknown
+            ? new StreamFault($"The stream has no field '{unknown}'.", "feed") : null;
     }
 
-    private static string? Refused(StreamAlertRule alert, StreamDefinition stream, bool points, HashSet<string> names)
+    private static string? Refused(StreamAlertRule alert, StreamDefinition stream, bool points, HashSet<string> names, out string field)
     {
+        field = "name";
+
         if (alert.Name.Length is 0 or > 100)
         {
             return "An alert needs a name of at most 100 characters.";
@@ -349,10 +363,14 @@ internal sealed record StreamRules(
 
         string about = $"The alert '{alert.Name}'";
 
+        field = "when";
+
         if (!StreamAlertRule.Kinds.Contains(alert.When))
         {
             return $"{about}: '{alert.When}' is not something an alert is raised for; use {string.Join(", ", StreamAlertRule.Kinds)}.";
         }
+
+        field = "where";
 
         if (alert.When == "match" && alert.Where is null)
         {
@@ -364,6 +382,8 @@ internal sealed record StreamRules(
             return $"{about} is raised when nothing is heard, so there is no observation for a condition.";
         }
 
+        field = alert.Areal ? "service" : "when";
+
         if (alert.Areal && alert.Area is null)
         {
             return $"{about} needs a polygon layer.";
@@ -374,6 +394,8 @@ internal sealed record StreamRules(
             return $"{about} is about where a track is, which is known for a stream of points.";
         }
 
+        field = !double.IsFinite(alert.QuietMinutes) || alert.QuietMinutes is < 0 or > LongestMinutes ? "quiet" : "minutes";
+
         if (!double.IsFinite(alert.Minutes) || alert.Minutes is < 0 or > LongestMinutes || !double.IsFinite(alert.QuietMinutes) || alert.QuietMinutes is < 0 or > LongestMinutes)
         {
             return $"{about}: minutes are from 0 to {LongestMinutes.ToString("N0", CultureInfo.InvariantCulture)}.";
@@ -381,17 +403,21 @@ internal sealed record StreamRules(
 
         if (alert.When is "silent" or "idle" && alert.Minutes <= 0)
         {
+            field = "minutes";
             return $"{about} needs how many minutes.";
         }
+
+        field = "metres";
 
         if (alert.When == "idle" && (!double.IsFinite(alert.Metres) || alert.Metres is <= 0 or > 1_000_000))
         {
             return $"{about} needs how many metres count as standing still.";
         }
 
+        field = "where";
         List<string> errors = [];
         _ = StreamWhere.Parse(stream, alert.Where, errors);
-        return errors.Count > 0 ? $"{about}: {errors[0]}" : null;
+        return errors.Count > 0 ? $"{about}: {StreamExpression.OfStream(errors[0], stream)}" : null;
     }
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

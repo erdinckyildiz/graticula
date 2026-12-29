@@ -62,6 +62,9 @@ internal static class StreamRulesEndpoints
     private static IResult Error(int code, string message) =>
         Results.Json(new { error = new { code, message, details = Array.Empty<string>() } }, statusCode: code);
 
+    private static IResult Error(StreamFault fault) =>
+        Results.Json(new { error = new { code = 400, message = fault.Message, details = Array.Empty<string>(), part = fault.Part, row = fault.Row, field = fault.Field } }, statusCode: 400);
+
     /// <summary>The stream when this caller may manage it, or the answer that they may not.</summary>
     private static async Task<(Document? Stream, StreamDefinition? Definition, IResult? Refused)> ManagedAsync(HttpContext context, string id, CancellationToken cancellation)
     {
@@ -141,12 +144,12 @@ internal static class StreamRulesEndpoints
 
         if (request.Version is { } from && from != (before?.Version ?? 0))
         {
-            return Error(409, "Somebody saved this stream's rules since you opened them. Open them again to see what they are now.");
+            return Error(409, "Somebody saved this stream's rules since you opened them.");
         }
 
         if (StreamRules.Tidy(request.Rules, definition!, out StreamRules rules, out StreamDefinition with) is { } wrong)
         {
-            return Error(400, wrong);
+            return Error(wrong);
         }
 
         StreamSecrets held = StreamSecrets.Of(before, protector);
@@ -155,23 +158,23 @@ internal static class StreamRulesEndpoints
         {
             if (KeptElsewhere(request.FeedSecret, before?.Rules.Feed, feed, held.Feed) is { } elsewhere)
             {
-                return Error(400, elsewhere);
+                return Error(new StreamFault(elsewhere, "feed", null, "secret"));
             }
 
             if (StreamFeedReader.Check(feed, Kept(request.FeedSecret, held.Feed), settings.FeedsAllowPrivate, out _) is { } unread)
             {
-                return Error(400, "The feed: " + unread);
+                return Error(new StreamFault("The feed: " + unread, "feed", null, Asks(feed, Kept(request.FeedSecret, held.Feed))));
             }
 
             if (feed.Wkid is { } wkid && !await projector.KnowsAsync(wkid, cancellation).ConfigureAwait(false))
             {
-                return Error(400, $"The feed: {wkid} is not a spatial reference this server knows.");
+                return Error(new StreamFault($"The feed: {wkid} is not a spatial reference this server knows.", "feed", null, "wkid"));
             }
         }
 
         if (await LayersAsync(context.RequestServices, stream, with, rules, settings, cancellation).ConfigureAwait(false) is { } unusable)
         {
-            return Error(400, unusable);
+            return Error(unusable);
         }
 
         if (request.Check)
@@ -212,6 +215,11 @@ internal static class StreamRulesEndpoints
         return Results.Json(Answer(await store.FindAsync(key, cancellation).ConfigureAwait(false), with, protector));
     }
 
+    /// <summary>What a feed that cannot be read lacks: its secret where it sends one and has none, else its address.</summary>
+    private static string Asks(StreamFeed feed, string? secret) =>
+        secret is null && (feed.HeaderName is not null || feed.Url.Contains(StreamFeed.SecretMark, StringComparison.Ordinal)
+            || feed.Message?.Contains(StreamFeed.SecretMark, StringComparison.Ordinal) == true) ? "secret" : "url";
+
     private static string? Kept(string? sent, string? held) => sent is null ? held : sent.Length == 0 ? null : sent;
 
     /// <summary>
@@ -226,27 +234,27 @@ internal static class StreamRulesEndpoints
         Uri.TryCreate(feed.Url.Replace(StreamFeed.SecretMark, "secret", StringComparison.Ordinal), UriKind.Absolute, out Uri? url) ? url.Scheme + "://" + url.Authority : feed.Url;
 
     /// <summary>Whether the stream's owner may use the layers the rules name, and the addresses alerts go to may be posted to.</summary>
-    private static async Task<string?> LayersAsync(
+    private static async Task<StreamFault?> LayersAsync(
         IServiceProvider services, Document stream, StreamDefinition definition, StreamRules rules, HostSettings settings, CancellationToken cancellation)
     {
-        foreach (StreamAlertRule alert in rules.Alerts!.Where(a => a.Webhook is not null))
+        foreach ((int row, StreamAlertRule alert) in rules.Alerts!.Index())
         {
-            if (!WebhookTargets.TryCheck(alert.Webhook, settings.WebhooksAllowPrivate, out _, out string? refused))
+            if (alert.Webhook is not null && !WebhookTargets.TryCheck(alert.Webhook, settings.WebhooksAllowPrivate, out _, out string? refused))
             {
-                return $"The alert '{alert.Name}': {refused}";
+                return new StreamFault($"The alert '{alert.Name}': {refused}", "alerts", row, "webhook");
             }
         }
 
-        List<(StreamLatest Layer, bool Edit, string? Field, string About)> named =
+        List<(StreamLatest Layer, bool Edit, string? Field, string About, string Part, int? Row, string Input)> named =
         [
-            .. rules.Tags!.Select(t => (t.Layer, false, (string?)t.From, $"The place written to '{t.Field}'")),
-            .. rules.Alerts!.Where(a => a.Areal).Select(a => (a.Area!, false, a.AreaName, $"The alert '{a.Name}'")),
-            .. rules.Alerts!.Where(a => a.Layer is not null).Select(a => (a.Layer!, true, (string?)null, $"The alert '{a.Name}'")),
+            .. rules.Tags!.Select((t, i) => (t.Layer, false, (string?)t.From, $"The place written to '{t.Field}'", "tags", (int?)i, "service")),
+            .. rules.Alerts!.Index().Where(a => a.Item.Areal).Select(a => (a.Item.Area!, false, a.Item.AreaName, $"The alert '{a.Item.Name}'", "alerts", (int?)a.Index, "service")),
+            .. rules.Alerts!.Index().Where(a => a.Item.Layer is not null).Select(a => (a.Item.Layer!, true, (string?)null, $"The alert '{a.Item.Name}'", "alerts", (int?)a.Index, "to")),
         ];
 
         if (rules.History is { } history)
         {
-            named.Add((history.Layer, true, history.Days is null ? null : definition.StartTimeField, "The history"));
+            named.Add((history.Layer, true, history.Days is null ? null : definition.StartTimeField, "The history", "history", null, "to"));
         }
 
         if (named.Count == 0)
@@ -256,38 +264,39 @@ internal static class StreamRulesEndpoints
 
         if (await StreamLayers.OwnerAsync(services, stream, cancellation).ConfigureAwait(false) is not { } owner)
         {
-            return "The stream's owner is disabled, and its rules use layers as its owner does.";
+            return new StreamFault("The stream's owner is disabled, and its rules use layers as its owner does.");
         }
 
-        foreach ((StreamLatest named_, bool edit, string? field, string about) in named)
+        foreach ((StreamLatest named_, bool edit, string? field, string about, string part, int? row, string input) in named)
         {
+            StreamFault At(string why, string? where = null) => new($"{about}: {why}", part, row, where ?? input);
             (PublishedLayer? layer, string? refused) = await StreamLayers.FindAsync(services, owner, named_, edit, cancellation).ConfigureAwait(false);
 
             if (layer is null)
             {
-                return $"{about}: {refused}";
+                return At(refused!);
             }
 
             if (!edit && StreamLayers.NotPolygons(layer, named_) is { } not)
             {
-                return $"{about}: {not}";
+                return At(not);
             }
 
             if (edit && layer.GeometryType is { } kind && !Fits(definition, kind))
             {
-                return $"{about}: '{named_.Service}' layer {named_.Layer} does not hold the stream's kind of shape.";
+                return At($"'{named_.Service}' layer {named_.Layer} does not hold the stream's kind of shape.");
             }
 
             (_, LayerDescription described) = await services.GetRequiredService<ServiceContexts>().GetAsync(layer, cancellation).ConfigureAwait(false);
 
             if (field is not null && !described.Fields.Any(f => string.Equals(f.Name, field, StringComparison.OrdinalIgnoreCase)))
             {
-                return $"{about}: '{named_.Service}' layer {named_.Layer} has no field '{field}'.";
+                return At($"'{named_.Service}' layer {named_.Layer} has no field '{field}'.", edit ? null : "from");
             }
 
             if (edit && !described.Fields.Any(f => definition.Field(f.Name) is not null || StreamAlerts.Columns.Contains(f.Name, StringComparer.OrdinalIgnoreCase)))
             {
-                return $"{about}: '{named_.Service}' layer {named_.Layer} has none of the stream's fields, so its rows would be empty.";
+                return At($"'{named_.Service}' layer {named_.Layer} has none of the stream's fields, so its rows would be empty.");
             }
         }
 
@@ -381,7 +390,7 @@ internal static class StreamRulesEndpoints
 
         if (StreamRules.Tidy(new StreamRules(Feed: definition is null ? sent with { Map = null } : sent), any, out StreamRules rules, out _) is { } wrong)
         {
-            return Error(400, wrong);
+            return Error(wrong);
         }
 
         StreamFeed feed = rules.Feed!;
@@ -389,14 +398,14 @@ internal static class StreamRulesEndpoints
 
         if (KeptElsewhere(request.FeedSecret, row?.Rules.Feed, feed, held) is { } elsewhere)
         {
-            return Error(400, elsewhere);
+            return Error(new StreamFault(elsewhere, "feed", null, "secret"));
         }
 
         string? secret = Kept(request.FeedSecret, held);
 
         if (StreamFeedReader.Check(feed, secret, settings.FeedsAllowPrivate, out Uri? url) is { } unread)
         {
-            return Error(400, unread);
+            return Error(new StreamFault(unread, "feed", null, Asks(feed, secret)));
         }
 
         if (!await Trying.WaitAsync(TimeSpan.FromSeconds(10), cancellation).ConfigureAwait(false))
@@ -412,7 +421,7 @@ internal static class StreamRulesEndpoints
         }
         catch (StreamFeedException failed)
         {
-            return Error(400, failed.Message);
+            return Error(new StreamFault(failed.Message, "feed", null, failed.Field));
         }
         finally
         {

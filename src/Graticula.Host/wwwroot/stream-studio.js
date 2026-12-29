@@ -11,6 +11,8 @@
   const S = () => window.GraticulaStream;
   const sstEscape = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+  const LOST = "The server could not be reached. What you entered is still here; try again.";
+
   let sstSchema = null;      // { geometryType, fields, left, trackIdField, startTimeField }
   let sstLayer = null;       // { service, layer } when the schema came from a hosted layer
   let sstLayers = null;      // the hosted feature services, once listed
@@ -27,11 +29,12 @@
     return headers;
   }
 
-  function sstSay(text, bad) {
-    const says = $("sstSays");
+  function sstSay(text, bad, where = "sstSays") {
+    const says = $(where);
     if (!says) return;
     says.textContent = text;
     says.classList.toggle("bad-inline", !!bad);
+    if (text) says.scrollIntoView({ block: where === "sstSays" ? "nearest" : "center" });
   }
 
   function sstDraw() {
@@ -46,7 +49,7 @@
         <select id="sstFrom" aria-describedby="sstFields">${templates}<option value="layer">From one of my hosted layers…</option><option value="address">From an address the server reads…</option></select></div>
       <div id="sstAddressRow" hidden>
         <div class="stacked"><label for="sstUrl">Web address</label>
-          <input type="text" id="sstUrl" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" translate="no" aria-describedby="sstUrlHint sstUrlSays">
+          <input type="text" id="sstUrl" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" dir="ltr" translate="no" aria-describedby="sstUrlHint sstUrlSays">
           <span class="hint" id="sstUrlHint">An https:// address of JSON, GeoJSON, Esri features, CSV or RSS, read every minute, or a wss:// address that stays open.</span>
           <span class="hint bad-inline" id="sstUrlSays" hidden></span></div>
         <details class="sstMore"><summary>Key or password</summary>
@@ -54,9 +57,11 @@
             <input type="password" id="sstSecret" maxlength="2000" autocomplete="new-password" aria-describedby="sstSecretHint">
             <span class="hint" id="sstSecretHint">Kept encrypted and never shown again. Sent in the header below, or where the address says {secret}.</span></div>
           <div class="stacked"><label for="sstHeader">Header to send it in</label>
-            <input type="text" id="sstHeader" maxlength="100" placeholder="X-Api-Key" autocomplete="off" spellcheck="false" translate="no"></div>
+            <input type="text" id="sstHeader" maxlength="100" autocomplete="off" spellcheck="false" dir="ltr" translate="no" aria-describedby="sstHeaderHint">
+            <span class="hint" id="sstHeaderHint">X-Api-Key and Authorization are the usual ones.</span></div>
         </details>
         <p><button type="button" id="sstRead">Read the address</button></p>
+        <p class="hint" id="sstReadSays" role="status" aria-live="polite"></p>
       </div>
       <div class="stacked" id="sstLayerRow" hidden><label for="sstLayer">Hosted layer</label>
         <select id="sstLayer"><option value="">Loading your layers…</option></select></div>
@@ -66,7 +71,7 @@
         <span class="hint" id="sstTrackHint">Observations with the same value are one moving thing: a vehicle, a sensor.</span></div>
       <label class="check" id="sstLatestRow" hidden><input type="checkbox" id="sstLatest">
         <span>Keep each track's latest observation in this layer</span></label>
-      <p class="hint">Observations are POSTed to the stream over HTTP and pushed to every map that subscribes. The next
+      <p class="hint" id="sstPostHint">Observations are POSTed to the stream over HTTP and pushed to every map that subscribes. The next
         page shows the address to POST to and a sample request.</p>
       <p class="hint" id="sstSays" role="status" aria-live="polite"></p>`;
     $("addItemFoot").innerHTML = `
@@ -86,6 +91,7 @@
     // What was read is of the address as it was: another address is read again before a stream is made of it.
     for (const id of ["sstUrl", "sstSecret", "sstHeader"]) $(id).addEventListener("input", () => {
       sstBadUrl("");
+      sstSay("", false, "sstReadSays");
       sstSay("");
       if (sstFeed) { sstFeed = null; sstSchema = null; sstShowSchema(); }
     });
@@ -123,11 +129,13 @@
     button.setAttribute("aria-disabled", "true");
     const secret = $("sstSecret").value || null, header = $("sstHeader").value.trim();
     const feed = { url, everySeconds: 60, ...(header ? { headerName: header } : {}) };
-    sstSay(/^ws/i.test(url) ? "Listening for up to 10 seconds…" : "Reading the address…");
+    sstSay("");
+    sstSay(/^ws/i.test(url) ? "Listening for up to 10 seconds…" : "Reading the address…", false, "sstReadSays");
     try {
       const response = await fetch("/content/streams/try-feed", {
-        method: "POST", headers: { ...sstHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ feed, feedSecret: secret }) });
+        method: "POST", headers: { ...sstHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ feed, feedSecret: secret }) }).catch(() => { throw new Error(LOST); });
       const got = await response.json().catch(() => null);
+      if (got && got.error && got.error.field === "secret") $("sstAddressRow").querySelector("details").open = true;
       if (!response.ok || !got || got.error) throw new Error((got && got.error && got.error.message) || `The server answered ${response.status}.`);
       if ($("sstFrom")?.value !== "address" || $("sstUrl").value.trim() !== url) return;
       if (!got.fields.length) throw new Error("The address answered, and its list is empty, so its fields are not known. Read it again when it has entries.");
@@ -135,9 +143,9 @@
       sstSchema = S().fromFeed(got);
       sstFeed = { feed: { ...feed, map: S().feedMap(got) }, secret };
       sstShowSchema();
-      sstSay(`Read. Entries: ${got.count}.`);
+      sstSay(`Read. Entries: ${got.count}.`, false, "sstReadSays");
     } catch (e) {
-      if ($("sstSays")) sstSay(e.message, true);
+      sstSay(e.message, true, "sstReadSays");
     } finally {
       button.removeAttribute("aria-disabled");
     }
@@ -145,15 +153,17 @@
 
   /** The schema's fields said in one line, and the track choice filled from them. */
   function sstShowSchema() {
-    const fields = sstSchema ? sstSchema.fields : [];
-    const line = !sstSchema && $("sstFrom").value === "address" ? "The fields are taken from what the address answers." : fields.length ? `Fields: ${fields.map(f => f.name).join(", ")}.` : "No field a stream can carry.";
+    const fields = sstSchema ? sstSchema.fields : [], address = $("sstFrom").value === "address";
+    const line = !sstSchema && !address ? "The fields are taken from the layer." : !sstSchema ? "The fields are taken from what the address answers." : fields.length ? `Fields: ${fields.map(f => f.name).join(", ")}.` : "No field a stream can carry.";
     const left = sstSchema && sstSchema.left.length ? `Left out, as a stream cannot carry their type: ${sstSchema.left.join(", ")}.` : "";
     // Two sentences, each a node of its own, so that each is translated.
     $("sstFields").innerHTML = `<span>${sstEscape(line)}</span>${left ? ` <span>${sstEscape(left)}</span>` : ""}`;
     const choices = S().trackChoices(fields);
     $("sstTrack").innerHTML = choices.length
       ? choices.map(n => `<option value="${sstEscape(n)}"${sstSchema && n === sstSchema.trackIdField ? " selected" : ""}>${sstEscape(n)}</option>`).join("")
-      : `<option value="">No text or whole-number field</option>`;
+      : `<option value="">${sstSchema ? "No text or whole-number field" : address ? "Read the address first" : "Choose a layer first"}</option>`;
+    $("sstTrack").disabled = !choices.length;
+    $("sstPostHint").hidden = address;
     $("sstLatestRow").hidden = !sstLayer;
     if (!sstLayer) $("sstLatest").checked = false;
   }
@@ -161,6 +171,7 @@
   async function sstFromChanged() {
     const value = $("sstFrom").value;
     sstSay("");
+    sstSay("", false, "sstReadSays");
     $("sstLayerRow").hidden = value !== "layer";
     $("sstAddressRow").hidden = value !== "address";
     if (value.startsWith("template:")) {
@@ -236,7 +247,7 @@
     try {
       const response = await fetch("/content/streams", {
         method: "POST", headers: { ...sstHeaders(), "Content-Type": "application/json" }, body: JSON.stringify(body),
-      });
+      }).catch(() => { throw new Error(LOST); });
       const answer = await response.json().catch(() => null);
       if (!response.ok || !answer || answer.error || !answer.id) {
         const error = answer && answer.error;
@@ -248,6 +259,9 @@
           method: "PUT", headers: { ...sstHeaders(), "Content-Type": "application/json" },
           body: JSON.stringify({ rules: { feed: sstFeed.feed }, feedSecret: sstFeed.secret, version: 0 }) }).catch(() => null);
         if (!saved || !saved.ok) {
+          const why = saved ? ((await saved.json().catch(() => null)) || {}).error : null;
+          // Not the secret: it is typed again, and nothing keeps it here.
+          try { sessionStorage.setItem("graticula-stream-unsaved", JSON.stringify({ url: sstFeed.feed.url, header: sstFeed.feed.headerName, why: why ? why.message : LOST })); } catch { /* private mode */ }
           location.assign(`/studio/stream.html?id=${encodeURIComponent(answer.id)}&feed=unsaved`);
           return;
         }

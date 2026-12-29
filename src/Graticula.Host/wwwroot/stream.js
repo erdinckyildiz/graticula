@@ -263,7 +263,7 @@
     svPending = true;
     setTimeout(() => {
       svPending = false;
-      $("svCounts").textContent = `${S.count(svObservations, "observation", "observations")} from ${S.count(svLast.size, "track", "tracks")}.`;
+      $("svCounts").textContent = `Observations: ${svObservations}. Tracks: ${svLast.size}.`;
       svDrawList();
       svSaySelected();
       if (!svFitted && svSource.getFeatures().length) {

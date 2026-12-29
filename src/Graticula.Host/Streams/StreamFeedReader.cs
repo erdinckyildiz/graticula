@@ -34,10 +34,12 @@ internal sealed class StreamFeedException : Exception
 {
     /// <summary>Creates the exception.</summary>
     /// <param name="message">Why.</param>
-    public StreamFeedException(string message)
-        : base(message)
-    {
-    }
+    /// <param name="field">Which of the feed's fields it is about, or null.</param>
+    public StreamFeedException(string message, string? field = null)
+        : base(message) => Field = field;
+
+    /// <summary>Which of the feed's fields it is about: <c>url</c>, <c>secret</c>, or null.</summary>
+    public string? Field { get; }
 }
 
 /// <summary>
@@ -138,12 +140,17 @@ internal sealed class StreamFeedReader : IDisposable
 
             if ((int)answer.StatusCode is >= 300 and < 400)
             {
-                throw new StreamFeedException($"The address answered {(int)answer.StatusCode} and points elsewhere; name the address it points to.");
+                // Without its query, which may carry the key.
+                throw new StreamFeedException(answer.Headers.Location is { } to
+                    ? $"The address answered {(int)answer.StatusCode} and points to {new Uri(url, to).GetLeftPart(UriPartial.Path)}. Enter that address."
+                    : $"The address answered {(int)answer.StatusCode} and points elsewhere, and does not say where.", "url");
             }
 
             if (!answer.IsSuccessStatusCode)
             {
-                throw new StreamFeedException($"The address answered {(int)answer.StatusCode}.");
+                throw answer.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
+                    ? new StreamFeedException($"The address answered {(int)answer.StatusCode}: it wants a key, or does not take this one. Enter it under Key or password.", "secret")
+                    : new StreamFeedException($"The address answered {(int)answer.StatusCode}.", "url");
             }
 
             if (answer.Content.Headers.ContentLength > MaximumBytes)
@@ -173,8 +180,7 @@ internal sealed class StreamFeedReader : IDisposable
 
     private static string TooLarge => $"The answer is larger than {MaximumBytes / 1048576} MB.";
 
-    private static string Why(Exception failed) => failed.InnerException is WebhookTargetRefusedException refused ? refused.Message
-        : "The address could not be reached: " + (failed.InnerException ?? failed).Message;
+    private static string Why(Exception failed) => WebhookTargets.Said(failed);
 
     private static Encoding? Known(string charset)
     {

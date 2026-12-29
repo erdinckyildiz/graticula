@@ -180,7 +180,21 @@
     return name;
   }
 
-  const api = { span, seconds, host, isSocket, summary, shown, feedSays, KINDS, asks, alertSays, missing, ALERT_FIELDS, newLayer, layerName };
+  /** The alerts whose deliveries fail now, one line each: their newest tried delivery failed. `{ name, given, why }`. */
+  function failing(alerts) {
+    const seen = new Map();
+    for (const a of alerts) {
+      const tried = a.delivery === "sent" || a.delivery === "failed" || (a.delivery === "waiting" && a.attempts > 0);
+      if (tried && !seen.has(a.name)) seen.set(a.name, a.delivery === "sent" ? null : { name: a.name, given: a.delivery === "failed", why: String(a.error || "") });
+    }
+    return [...seen.values()].filter(Boolean);
+  }
+
+  /** A layer that is made when the rules are saved: its service name with a mark no service name has. */
+  const PENDING = "+";
+  const pending = service => String(service || "").startsWith(PENDING);
+
+  const api = { failing, PENDING, pending, span, seconds, host, isSocket, summary, shown, feedSays, KINDS, asks, alertSays, missing, ALERT_FIELDS, newLayer, layerName };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaStreamRules = api;

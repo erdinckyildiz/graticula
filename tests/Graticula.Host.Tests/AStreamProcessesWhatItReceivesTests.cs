@@ -182,7 +182,7 @@ public sealed class AStreamProcessesWhatItReceivesTests
     [InlineData("""{"feed":{"url":"https://x.test/","map":{"nosuch":"a"}}}""", "no field 'nosuch'")]
     [InlineData("""{"history":{"layer":{"service":"hosted/h","layer":0},"days":0}}""", "1 to 36,500")]
     public void Rules_that_cannot_be_carried_out_are_refused_in_a_sentence(string rules, string why) =>
-        Assert.Contains(why, StreamRules.Tidy(StreamRules.Read(rules)!, Bare, out _, out _), StringComparison.Ordinal);
+        Assert.Contains(why, StreamRules.Tidy(StreamRules.Read(rules)!, Bare, out _, out _)!.Message, StringComparison.Ordinal);
 
     [Fact]
     public void Rules_make_the_fields_they_write_to_and_come_back_as_they_were()

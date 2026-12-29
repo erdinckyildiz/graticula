@@ -56,7 +56,7 @@ internal static class StreamExpression
         // The where grammar has every expression in it, so an expression is the operand of a test that every value passes.
         if (!WhereClause.TryParse($"({written}) IS NOT NULL", types.Keys.ToList(), LayerDefinition.Quote, out ParsedWhere parsed, out string? error, types))
         {
-            return $"'{written}' cannot be read: {error}";
+            return $"'{written}' cannot be read: {OfStream(error ?? string.Empty, definition)}";
         }
 
         expression = parsed.Predicate switch
@@ -67,6 +67,14 @@ internal static class StreamExpression
         };
 
         return expression is null ? $"'{written}' is a condition, not a value." : null;
+    }
+
+    /// <summary>The where grammar's refusal said of a stream: it speaks of a layer and its document, and a stream has neither.</summary>
+    public static string OfStream(string error, StreamDefinition definition)
+    {
+        const string Layer = " is not a field of this layer.";
+        int at = error.IndexOf(Layer, StringComparison.Ordinal);
+        return at < 0 ? error : $"{error[..at]} is not a field of this stream. Its fields are: {string.Join(", ", definition.Fields.Select(f => f.Name))}.";
     }
 
     private static ExpressionKind KindOf(IReadOnlyDictionary<string, FieldType> types, string column) =>

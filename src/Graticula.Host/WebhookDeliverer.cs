@@ -509,7 +509,7 @@ internal sealed partial class WebhookDeliverer : BackgroundService
         {
             string reason = e is TaskCanceledException
                 ? $"The receiver did not answer within {WebhookTargets.RequestTimeout.TotalSeconds:0} seconds."
-                : Innermost(e).Message;
+                : WebhookTargets.Said(e);
 
             try
             {
@@ -536,15 +536,5 @@ internal sealed partial class WebhookDeliverer : BackgroundService
         {
             Deactivated(hook.Id, reason);
         }
-    }
-
-    private static Exception Innermost(Exception e)
-    {
-        while (e.InnerException is { } inner)
-        {
-            e = inner;
-        }
-
-        return e;
     }
 }

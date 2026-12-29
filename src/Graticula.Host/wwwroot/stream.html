@@ -107,6 +107,9 @@
   #svSide .bad, #srDialog .bad { color: var(--alert); }
   #srSummary { margin: 6px 0; padding-inline-start: 18px; }
   #srSummary li { margin: 2px 0; overflow-wrap: anywhere; }
+  #srFailing { list-style: none; margin: 6px 0; padding: 8px 10px; background: var(--alert-soft); border: 1px solid var(--alert-line); border-radius: var(--round); overflow-wrap: anywhere; }
+  #srFailing li + li { margin-top: 6px; }
+  #srFailing .srWhy { display: block; color: var(--ink); font-size: 12.5px; }
   #srAlertList { list-style: none; margin: 6px 0; padding: 0; border-top: 1px solid var(--rule); }
   #srAlertList li { display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
   #srAlertList time { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -125,13 +128,15 @@
   .srHeadRow h2 { flex: 1; font-size: 16px; margin: 0; }
   .srFootRow { border-top: 1px solid var(--rule); flex-wrap: wrap; justify-content: flex-end; }
   #srSays { flex: 1 1 240px; margin: 0; overflow-wrap: anywhere; }
+  #srSays:empty { flex-basis: 0; }
   #srForm { overflow: auto; padding: 0 16px 16px; scroll-padding: 12px; }
   .srSection { border-bottom: 1px solid var(--rule); }
   .srSection > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; list-style: none; }
   .srSection > summary::-webkit-details-marker { display: none; }
   .srSection > summary::before { content: ""; width: 7px; height: 7px; flex: none; margin-inline: 3px 4px; border-inline-end: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); }
   [dir="rtl"] .srSection > summary::before { transform: rotate(45deg); }
-  .srSection[open] > summary::before, [dir="rtl"] .srSection[open] > summary::before { transform: rotate(45deg); }
+  .srSection[open] > summary::before { transform: rotate(45deg); }
+  [dir="rtl"] .srSection[open] > summary::before { transform: rotate(-45deg); }
   .srOn { font-weight: 400; font-size: 12.5px; color: var(--accent-ink); background: var(--accent-soft); border-radius: 9px; padding: 1px 8px; }
   .srBody { padding: 0 0 14px; }
   .srField { display: flex; flex-direction: column; gap: 3px; margin: 10px 0 0; min-width: 0; flex: 1 1 160px; }
@@ -152,6 +157,10 @@
   #srDialog button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   #srDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
   .srMake { margin: 4px 0 0; }
+  .srKept { margin: 6px 0 0; color: var(--muted); }
+  .srCheck { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-top: 8px; font-weight: 500; cursor: pointer; }
+  #srDialog .srCheck input { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; accent-color: var(--accent); }
+  .srHint code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
   .srMore { margin: 12px 0 0; }
   .srMore > summary { cursor: pointer; min-height: 28px; color: var(--accent-ink); }
   .srMap { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr); gap: 6px 10px; align-items: center; margin-top: 8px; }
@@ -181,6 +190,7 @@
     #svMain { display: flex; flex-direction: column; }
     #svMap { order: -1; height: 45vh; flex: none; }
     #svSide { border-inline-end: 0; border-top: 1px solid var(--rule); overflow: visible; }
+    #srSays:not(:empty) { flex-basis: 100%; }
   }
 </style>
 </head>
@@ -210,6 +220,7 @@
         <div id="srAlerts" hidden>
           <h2 id="srAlertsHead" tabindex="-1">Latest alerts</h2>
           <p id="srAlertsNone">None yet.</p>
+          <ul id="srFailing" aria-label="Deliveries that fail" hidden></ul>
           <ul id="srAlertList" aria-labelledby="srAlertsHead"></ul>
           <p><button type="button" id="srAlertsMore" hidden>Show more alerts</button></p>
         </div>
@@ -220,14 +231,14 @@
         with one bad feature sends none.</p>
       <div class="svCopyRow">
         <label class="vh" for="svIngest">Address to POST to</label>
-        <input id="svIngest" type="text" readonly value="">
+        <input id="svIngest" type="text" dir="ltr" readonly value="">
         <button type="button" id="svCopyIngest" aria-label="Copy address">Copy</button>
       </div>
       <div class="svCurlHead">
         <h2 id="svCurlHead">Sample request</h2>
         <button type="button" id="svCopyCurl" aria-label="Copy sample request">Copy</button>
       </div>
-      <pre id="svCurl" aria-labelledby="svCurlHead" tabindex="0"></pre>
+      <pre id="svCurl" dir="ltr" aria-labelledby="svCurlHead" tabindex="0"></pre>
       <p>Put a token in <code>$TOKEN</code>: one from <code>/sharing/rest/generateToken</code> for an account that may
         edit this item, or that is in a group it is shared with for updating.</p>
       <p id="svCopied" role="status" aria-live="polite" class="vh"></p>
@@ -240,6 +251,8 @@
   <form id="srForm" novalidate></form>
   <div class="srFootRow">
     <p id="srSays" role="status" aria-live="polite"></p>
+    <button type="button" id="srTheirs" hidden>Discard mine and load theirs</button>
+    <button type="button" class="primary" id="srMine" hidden>Save mine over theirs</button>
     <button type="button" id="srCancel">Cancel</button>
     <button type="button" class="primary" id="srSave">Save</button>
   </div>

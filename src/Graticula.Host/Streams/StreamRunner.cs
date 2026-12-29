@@ -489,7 +489,7 @@ internal sealed partial class StreamRunner : BackgroundService
 #pragma warning restore CA1031
             {
                 error = failed is TaskCanceledException ? $"No answer in {WebhookTargets.RequestTimeout.TotalSeconds:0} seconds."
-                    : failed.InnerException is WebhookTargetRefusedException refused ? refused.Message : (failed.InnerException ?? failed).Message;
+                    : WebhookTargets.Said(failed);
             }
 
             DateTimeOffset? next = error is not null && again && alert.Attempts <= Backoff.Length ? _clock.GetUtcNow() + Backoff[alert.Attempts - 1] : null;

@@ -18,8 +18,12 @@
   let srBusy = false;
   let srStart = "";          // the form as it was opened, to know whether it was changed
   let srRow = 0;             // numbers the rows' ids
-  let srAlertsShown = 10;
+  let srAlertsShown = 5;
   let srFound = [];          // the values the last try found
+  let srMade = [];           // layers made by a save that was then refused
+  let srUnsaved = null;      // an address the New dialog could not save, to fill the form with
+
+  const LOST = "The server could not be reached. Your changes are still here; try again.";
 
   function srHeaders(json) {
     let token = null;
@@ -28,11 +32,13 @@
   }
 
   async function srJson(url, options = {}) {
-    const response = await fetch(url, { headers: srHeaders(!!options.body), cache: "no-store", ...options });
+    let response;
+    try { response = await fetch(url, { headers: srHeaders(!!options.body), cache: "no-store", ...options }); } catch { throw new Error(LOST); }
     const body = response.status === 204 ? {} : await response.json().catch(() => null);
     if (!response.ok || !body || body.error) {
       const error = new Error((body && body.error && body.error.message) || `The server answered ${response.status}.`);
       error.status = response.status;
+      error.at = body && body.error;
       throw error;
     }
     return body;
@@ -73,15 +79,18 @@
     $("srAlerts").hidden = !wanted;
     if (!wanted) return;
     let answer;
-    try { answer = await srJson(`/content/streams/${encodeURIComponent(ID)}/alerts?num=${srAlertsShown}`); } catch { return; }
+    try { answer = await srJson(`/content/streams/${encodeURIComponent(ID)}/alerts?num=${Math.max(50, srAlertsShown)}`); } catch { return; }
+    const failing = R.failing(answer.alerts).map(f => `<li class="bad"><b translate="no">${esc(f.name)}</b> <span>${f.given ? "Deliveries fail." : "Deliveries fail; they are tried again."}</span>${f.why ? `<span class="srWhy">${esc(f.why)}</span>` : ""}</li>`).join("");
+    if ($("srFailing").dataset.rows !== failing) { $("srFailing").dataset.rows = failing; $("srFailing").innerHTML = failing; }
+    $("srFailing").hidden = !failing;
     $("srAlertsNone").hidden = answer.alerts.length > 0;
-    $("srAlertsMore").hidden = !answer.more || srAlertsShown >= 500;
-    const rows = answer.alerts.map(a => {
+    $("srAlertsMore").hidden = srAlertsShown >= 500 || !(answer.more || answer.alerts.length > srAlertsShown);
+    const rows = answer.alerts.slice(0, srAlertsShown).map(a => {
       const when = new Date(a.raisedAt);
       const today = when.toDateString() === new Date().toDateString();
-      const sent = a.delivery === "failed" ? "Not delivered." : a.delivery === "waiting" && a.attempts ? "Delivery failed; it is tried again." : "";
+      const sent = a.delivery === "failed" ? "Not delivered." : a.delivery === "waiting" && a.attempts ? "Not delivered yet." : "";
       return `<li><b translate="no">${esc(a.name)}</b> <time datetime="${when.toISOString()}">${esc(today ? when.toLocaleTimeString() : when.toLocaleString())}</time>
-        <span>${esc(R.alertSays(a))}</span>${sent ? `<span class="bad">${sent}</span>${a.error ? `<span class="srWhy">${esc(a.error)}</span>` : ""}` : ""}</li>`;
+        <span>${esc(R.alertSays(a))}</span>${sent ? `<span class="srWhy">${sent}</span>` : ""}</li>`;
     }).join("");
     if ($("srAlertList").dataset.rows !== rows) { $("srAlertList").dataset.rows = rows; $("srAlertList").innerHTML = rows; }
   }
@@ -117,7 +126,7 @@
         <p class="srBad" id="srS${n}e" hidden></p></div>
       <div class="srField" data-which hidden><label for="srL${n}">Which of its layers</label><select id="srL${n}" data-f="layer"></select></div>
       ${fieldLabel ? `<div class="srField" data-fields hidden><label for="srF${n}">${fieldLabel}</label><select id="srF${n}" data-f="from"></select><p class="srBad" id="srF${n}e" hidden></p></div>` : ""}
-      ${kind === "row" ? `<p class="srMake"><button type="button" class="quiet" data-make>Make a new layer for this</button> <span role="status"></span></p>` : ""}</div>`;
+      ${kind === "row" ? `<p class="srMake"><button type="button" class="quiet" data-make>Make a new layer for this</button> <span role="status" class="srHint"></span></p>` : ""}</div>`;
   }
 
   async function srFillPicker(pick) {
@@ -132,7 +141,7 @@
     const held = pick.dataset.service;
     const all = pick.dataset.kind === "row" ? names.filter(n => n.startsWith("hosted/")) : names;
     service.innerHTML = `<option value="">${esc(service.dataset.none)}</option>`
-      + (held && !all.includes(held) ? `<option value="${esc(held)}" translate="no">${esc(R.shown(held))}</option>` : "")
+      + (R.pending(held) ? `<option value="${esc(held)}">${esc(`New layer: ${held.slice(1)}`)}</option>` : held && !all.includes(held) ? `<option value="${esc(held)}" translate="no">${esc(R.shown(held))}</option>` : "")
       + all.map(n => `<option value="${esc(n)}" translate="no">${esc(R.shown(n))}</option>`).join("");
     service.value = held;
     await srFillLayers(pick);
@@ -145,7 +154,8 @@
     which.hidden = true;
     if (fields) fields.hidden = true;
     srBadField(service, "");
-    if (!asked) { layer.innerHTML = ""; return; }
+    if (pick.dataset.kind === "row") srPut(pick.querySelector('.srMake [role="status"]'), R.pending(asked) ? "It is made when you save." : "");
+    if (!asked || R.pending(asked)) { layer.innerHTML = ""; return; }
     let docs;
     try { docs = await srLayersOf(asked); } catch (e) { srBadField(service, "This service could not be read.", e.message); return; }
     if (service.value !== asked) return;
@@ -183,7 +193,8 @@
 
   const srInput = (name, label, value, more = "", hint = "") => {
     const n = ++srRow;
-    return `<div class="srField"><label for="srI${n}">${label}</label><input id="srI${n}" data-f="${name}" value="${esc(value)}" autocomplete="off" spellcheck="false" ${more} aria-describedby="srI${n}e${hint ? ` srI${n}h` : ""}">
+    const own = (more.includes("autocomplete=") ? "" : 'autocomplete="off" ') + (more.includes('translate="no"') ? 'dir="ltr" ' : "");
+    return `<div class="srField"><label for="srI${n}">${label}</label><input id="srI${n}" data-f="${name}" value="${esc(value)}" spellcheck="false" ${own}${more} aria-describedby="srI${n}e${hint ? ` srI${n}h` : ""}">
       ${hint ? `<p class="srHint" id="srI${n}h">${hint}</p>` : ""}<p class="srBad" id="srI${n}e" hidden></p></div>`;
   };
 
@@ -193,6 +204,9 @@
   };
 
   const srPart = (key, title, on, body) => `<details class="srSection" data-part="${key}"${on ? " open" : ""}><summary><span>${title}</span><span class="srOn"${on ? "" : " hidden"}>On</span></summary><div class="srBody">${body}</div></details>`;
+
+  /** What there is to say of a secret that is kept, and the way to have none; with a button that is undone until saving. */
+  const srKept = (name, set) => set ? `<p class="srKept" data-kept="${name}"><span role="status">A secret is kept.</span> <button type="button" class="quiet" data-forget>Remove the secret</button></p>` : "";
 
   const srNumber = value => value === undefined || value === null || value === 0 ? "" : value;
 
@@ -210,45 +224,51 @@
       <div data-socket>${srInput("message", "Message to send once connected", feed && feed.message, 'type="text" maxlength="4000" translate="no"',
         "Some services want one before they send anything. {secret} is replaced with the secret.")}</div>
       <details class="srMore"${feed && (feed.headerName || srNow.feedSecretSet) ? " open" : ""}><summary>Key or password</summary><div>
-        ${srInput("secret", "Secret", "", `type="password" maxlength="2000" autocomplete="new-password" ${srNow.feedSecretSet ? 'placeholder="Kept. Type to replace it."' : ""}`,
+        ${srInput("secret", srNow.feedSecretSet ? "New secret" : "Secret", "", 'type="password" maxlength="2000" autocomplete="new-password"',
           "Kept encrypted and never shown again. Sent in the header below, or where the address says {secret}.")}
-        ${srInput("header", "Header to send it in", feed && feed.headerName, 'type="text" maxlength="100" placeholder="X-Api-Key" translate="no"')}
+        ${srKept("secret", srNow.feedSecretSet)}
+        ${srInput("header", "Header to send it in", feed && feed.headerName, 'type="text" maxlength="100" translate="no"', "X-Api-Key and Authorization are the usual ones.")}
       </div></details>
       <details class="srMore"${advanced ? " open" : ""}><summary>How the answer is written</summary><div>
         ${srSelect("format", "Format", (feed && feed.format) || "auto", [["auto", "Find out"], ["json", "JSON"], ["geojson", "GeoJSON"], ["features", "Esri features"], ["csv", "Comma-separated values"], ["rss", "RSS or Atom"]])}
-        ${srInput("path", "Where the list is", feed && feed.path, 'type="text" maxlength="200" placeholder="data.vehicles" translate="no"', "Only for JSON with more than one list: the names on the way to it, with dots.")}
+        ${srInput("path", "Where the list is", feed && feed.path, 'type="text" maxlength="200" translate="no"', "Only for JSON with more than one list: the names on the way to it with dots, as in data.vehicles.")}
         <div class="srLine">${srInput("xField", "Longitude or x", feed && feed.xField, 'type="text" maxlength="200" list="srFoundNames" translate="no"')}
         ${srInput("yField", "Latitude or y", feed && feed.yField, 'type="text" maxlength="200" list="srFoundNames" translate="no"')}
-        ${srInput("wkid", "Reference (WKID)", feed && feed.wkid, 'type="number" min="1" placeholder="4326"')}</div>
-        <p class="srHint">Leave these empty when the answer has geometries, or names like lon and lat.</p>
+        ${srInput("wkid", "Reference (WKID)", feed && feed.wkid, 'type="number" min="1"')}</div>
+        <p class="srHint">Leave these empty when the answer has geometries, or names like lon and lat. Without a reference, 4326 is meant.</p>
       </div></details>
       <details class="srMore"${Object.keys(map).length ? " open" : ""}><summary>Which value goes in which field</summary><div>
         <p class="srHint">A field left empty takes the value of its own name.</p>
-        <div class="srMap">${own.map(f => { const n = ++srRow; return `<label for="srI${n}" translate="no">${esc(f.name)}</label><input id="srI${n}" type="text" data-map="${esc(f.name)}" value="${esc(mapped(f.name))}" list="srFoundNames" autocomplete="off" spellcheck="false" translate="no">`; }).join("")}</div>
+        <div class="srMap">${own.map(f => { const n = ++srRow; return `<label for="srI${n}" translate="no">${esc(f.name)}</label><input id="srI${n}" type="text" data-map="${esc(f.name)}" value="${esc(mapped(f.name))}" list="srFoundNames" autocomplete="off" spellcheck="false" dir="ltr" translate="no">`; }).join("")}</div>
       </div></details>
       <p><button type="button" id="srTry">Read it now</button></p>
       <div id="srTried" role="status" aria-live="polite"></div>`;
   }
 
+  const srCompute = (name, label, on) => `<label class="srCheck"><input type="checkbox" data-c="${name}"${on ? " checked" : ""}><span>${label}</span></label>`;
+
   function srMotionForm(motion) {
     const m = motion || {};
-    return `<p class="srHint">Computed from each track's last observation. A speed or a heading the observation already has is kept. Leave a field empty to leave it out; a field the stream does not have is added to it.</p>
-      <div class="srLine">${srInput("speed", "Write the speed to", m.speed, 'type="text" maxlength="64" list="srNames" placeholder="speed" translate="no"')}
+    return `<p class="srHint">Computed from each track's last observation. A speed or a heading the observation already has is kept. A field the stream does not have is added to it.</p>
+      ${srCompute("speed", "Compute the speed", !!m.speed)}
+      <div class="srLine" data-computed="speed">${srInput("speed", "Write the speed to", m.speed || "speed", 'type="text" maxlength="64" list="srNames" translate="no"')}
       ${srSelect("unit", "Unit of speed", m.unit || "kmh", [["kmh", "km/h"], ["mph", "mph"], ["ms", "m/s"], ["knots", "knots"]])}</div>
-      <div class="srLine">${srInput("heading", "Write the heading to", m.heading, 'type="text" maxlength="64" list="srNames" placeholder="heading" translate="no"', "Degrees clockwise from north.")}
-      ${srInput("distance", "Write the distance to", m.distance, 'type="text" maxlength="64" list="srNames" placeholder="distance" translate="no"', "Metres since the last observation.")}</div>`;
+      ${srCompute("heading", "Compute the heading", !!m.heading)}
+      <div class="srLine" data-computed="heading">${srInput("heading", "Write the heading to", m.heading || "heading", 'type="text" maxlength="64" list="srNames" translate="no"', "Degrees clockwise from north.")}</div>
+      ${srCompute("distance", "Compute the distance", !!m.distance)}
+      <div class="srLine" data-computed="distance">${srInput("distance", "Write the distance to", m.distance || "distance", 'type="text" maxlength="64" list="srNames" translate="no"', "Metres since the last observation.")}</div>`;
   }
 
   const srRemove = label => `<button type="button" class="quiet srRemove" data-remove>${label}</button>`;
 
   const srTagRow = tag => `<fieldset class="srRow" data-row="tags"><legend>Place to look up</legend>
     ${srPicker("area", tag && tag.layer, tag && tag.from, "Polygon layer", "Take this field")}
-    ${srInput("field", "Write it to", tag && tag.field, 'type="text" maxlength="64" list="srNames" placeholder="zone" translate="no"')}
+    ${srInput("field", "Write it to", tag && tag.field, 'type="text" maxlength="64" list="srNames" translate="no"', "A field of the stream, or a new one's name.")}
     ${srRemove("Remove this place")}</fieldset>`;
 
   const srCalculationRow = c => `<fieldset class="srRow" data-row="calculate"><legend>Computed field</legend>
     ${srInput("field", "Field", c && c.field, 'type="text" maxlength="64" list="srNames" translate="no"')}
-    ${srInput("expression", "Expression", c && c.expression, `type="text" maxlength="1000" placeholder="${esc(srExample(true))}" translate="no"`)}
+    ${srInput("expression", "Expression", c && c.expression, `type="text" maxlength="1000" translate="no"`, srFor(true))}
     ${srRemove("Remove this field")}</fieldset>`;
 
   function srAlertRow(alert) {
@@ -258,13 +278,15 @@
       ${srSelect("when", "Raise it when", a.when, R.KINDS)}
       <div data-ask="area">${srPicker("area", a.area, a.areaName, "Area layer", "Name the area by")}</div>
       <div class="srLine"><div data-ask="minutes">${srInput("minutes", "For at least (minutes)", srNumber(a.minutes), 'type="number" min="0" step="any"')}</div>
-      <div data-ask="metres">${srInput("metres", "Moving less than (metres)", srNumber(a.metres), 'type="number" min="0" step="any" placeholder="50"')}</div></div>
-      <div data-ask="where">${srInput("where", a.when === "match" ? "Condition" : "Only when (optional)", a.where, `type="text" maxlength="1000" placeholder="${esc(srExample(false))}" translate="no"`)}</div>
+      <div data-ask="metres">${srInput("metres", "Moving less than (metres)", srNumber(a.metres) || 50, 'type="number" min="0" step="any"')}</div></div>
+      <div data-ask="where">${srInput("where", a.when === "match" ? "Condition" : "Only when (optional)", a.where, `type="text" maxlength="1000" translate="no"`, srFor(false))}</div>
       ${srInput("quiet", "Then say nothing of the same track for (minutes)", srNumber(a.quietMinutes), 'type="number" min="0" step="any"')}
-      ${srInput("webhook", "Send it to an address (optional)", a.webhook, 'type="text" inputmode="url" maxlength="2048" placeholder="https://" translate="no"', "Each alert is POSTed there as JSON, and tried again when it is not taken.")}
+      ${srInput("webhook", "Send it to an address (optional)", a.webhook, 'type="text" inputmode="url" maxlength="2048" translate="no"', "An https:// address. Each alert is POSTed there as JSON, and tried again when it is not taken.")}
       ${srPicker("row", a.layer, null, "Write it to a hosted layer (optional)", null, true)}
       ${srRemove("Remove this alert")}</fieldset>`;
   }
+
+  const srFor = expression => `For example: <code dir="ltr" translate="no">${esc(srExample(expression))}</code>`;
 
   /** An example with one of this stream's own numbers in it. */
   function srExample(expression) {
@@ -280,9 +302,9 @@
       srPart("motion", "Speed and heading", !!r.motion, srMotionForm(r.motion)),
       srPart("tags", "Look up a place", (r.tags || []).length > 0, `<p class="srHint">Each observation is given a value of the polygon it is in.</p>${rows("tags", r.tags, srTagRow, "Add a place")}`),
       srPart("calculate", "Computed fields", (r.calculate || []).length > 0, `<p class="srHint">Computed for each observation, in this order. A field the stream does not have is added to it.</p>${rows("calculate", r.calculate, srCalculationRow, "Add a computed field")}`),
-      srPart("keep", "Keep only some observations", !!r.keep, `${srInput("keep", "Keep an observation when", r.keep, `type="text" maxlength="2000" placeholder="${esc(srExample(false))}" translate="no"`, "Fields computed above can be used. The rest are not sent to anybody.")}`),
+      srPart("keep", "Keep only some observations", !!r.keep, `${srInput("keep", "Keep an observation when", r.keep, `type="text" maxlength="2000" translate="no"`, `<span>Fields computed above can be used. The rest are not sent to anybody.</span> <span>${srFor(false)}</span>`)}`),
       srPart("alerts", "Alerts", (r.alerts || []).length > 0, `${rows("alerts", r.alerts, srAlertRow, "Add an alert")}
-        <div id="srSigning">${srInput("signing", "Secret to sign the deliveries with (optional)", "", `type="password" maxlength="2000" autocomplete="new-password" ${srNow.webhookSecretSet ? 'placeholder="Kept. Type to replace it."' : ""}`, "The receiver checks the x-esriHook-Signature header with it.")}</div>`),
+        <div id="srSigning">${srInput("signing", srNow.webhookSecretSet ? "New secret to sign the deliveries with (optional)" : "Secret to sign the deliveries with (optional)", "", 'type="password" maxlength="2000" autocomplete="new-password"', "The receiver checks the x-esriHook-Signature header with it.")}${srKept("signing", srNow.webhookSecretSet)}</div>`),
       srPart("history", "Keep a history", !!r.history, `<p class="srHint">Every observation is written to a hosted layer as a row of its own.</p>
         ${srPicker("row", r.history && r.history.layer, null, "Hosted layer", null, true)}
         ${srNow.definition.startTimeField ? srInput("days", "Delete rows older than (days)", r.history && r.history.days || "", 'type="number" min="1" max="36500" step="1"', "Leave it empty to keep them all.") : `<p class="srHint">The stream has no time field, so rows are kept until you delete them.</p>`}`),
@@ -304,6 +326,7 @@
       const label = row.querySelector('[data-f="where"]').previousElementSibling, said = wants.needsWhere ? "Condition" : "Only when (optional)";
       if (label.textContent !== said) label.textContent = said;
     }
+    for (const box of srSection("motion").querySelectorAll("[data-computed]")) box.hidden = !srSection("motion").querySelector(`[data-c="${box.dataset.computed}"]`).checked;
     const feed = srSection("feed"), url = srValue(feed, "url"), socket = R.isSocket(url);
     feed.querySelector("[data-page]").hidden = socket;
     feed.querySelector("[data-socket]").hidden = !socket;
@@ -330,7 +353,8 @@
         xField: srValue(feed, "xField"), yField: srValue(feed, "yField"), wkid: srFigure(srValue(feed, "wkid")), headerName: srValue(feed, "header"), message: socket ? srValue(feed, "message") : "", map });
     }
     const motion = srSection("motion");
-    const moves = srSome({ speed: srValue(motion, "speed"), heading: srValue(motion, "heading"), distance: srValue(motion, "distance") });
+    // A box that is ticked with its field left empty writes to the field of its own name.
+    const moves = srSome(Object.fromEntries(["speed", "heading", "distance"].map(k => [k, motion.querySelector(`[data-c="${k}"]`).checked ? srValue(motion, k) || k : ""])));
     if (Object.keys(moves).length) rules.motion = { ...moves, unit: srValue(motion, "unit") };
     const rows = key => [...$("srForm").querySelectorAll(`[data-row="${key}"]`)];
     const tags = rows("tags").map(row => { const pick = row.querySelector(".srPick"); return srSome({ layer: srChosen(pick), from: srValue(pick, "from") || pick.dataset.from, field: srValue(row, "field") }); });
@@ -377,28 +401,68 @@
     $("srSays").classList.toggle("bad", !!bad);
   }
 
+  /** The form's field a part, a row and a name mean, or null. */
+  function srField(part, row, name) {
+    const section = srSection(part);
+    const box = !section ? null : row === null || row === undefined ? section : section.querySelectorAll("[data-row]")[row];
+    if (!box || !name) return null;
+    return name === "to" || (part === "history" && name === "service") ? box.querySelector('.srPick[data-kind="row"] [data-f="service"]') : box.querySelector(`[data-f="${name}"]`);
+  }
+
+  /** Marks a field with what is wrong, with the sections it is in open. */
+  function srMark(input, text, why) {
+    for (let d = input.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+    srBadField(input, text, why);
+  }
+
+  /** To a field, with what is said under it in view: the browser scrolls to the field alone. */
+  function srGo(input) {
+    input.focus({ preventScroll: true });
+    (input.closest(".srField") || input).scrollIntoView({ block: "center" });
+  }
+
+  /** What the server refused, at the field it is about when it says which; false when it does not. */
+  function srRefused(e) {
+    const at = e.at || {};
+    const input = at.part ? srField(at.part, at.row, at.field) : null;
+    if (!input) {
+      const section = at.part && srSection(at.part);
+      if (section) { section.open = true; section.scrollIntoView({ block: "start" }); }
+      return false;
+    }
+    srMark(input, e.message);
+    srGo(input);
+    return true;
+  }
+
   /** Marks what is missing and goes to the first; true when nothing is. */
   function srComplete(rules, only) {
     for (const input of $("srForm").querySelectorAll("[aria-invalid]")) srBadField(input, "");
     const missing = R.missing(rules).filter(m => !only || only === m.part);
     let first = null;
     for (const m of missing) {
-      const section = srSection(m.part);
-      const box = m.row === null ? section : section.querySelectorAll("[data-row]")[m.row];
-      const input = box && box.querySelector(`[data-f="${m.field}"]`);
+      const input = srField(m.part, m.row, m.field);
       if (!input) continue;
-      for (let d = input.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
-      srBadField(input, m.text);
+      srMark(input, m.text);
       first = first || input;
     }
-    if (first) { srSay("Something is missing or cannot be used. It is marked in the form.", true); first.focus(); }
+    if (first) { srSay("Something is missing or cannot be used. It is marked in the form.", true); srGo(first); }
     return !first;
   }
 
-  const srSecrets = () => ({
-    feedSecret: srValue(srSection("feed"), "secret") || null,
-    webhookSecret: srValue($("srSigning"), "signing") || null,
-  });
+  /** A secret as it is sent: the one typed, empty to have none, null to keep the one there is. */
+  const srSecret = (box, name) => {
+    const typed = box.querySelector(`[data-f="${name}"]`).value.trim(), kept = box.querySelector(`[data-kept="${name}"]`);
+    return typed || (kept && kept.dataset.gone === "yes" ? "" : null);
+  };
+  const srSecrets = () => ({ feedSecret: srSecret(srSection("feed"), "secret"), webhookSecret: srSecret($("srSigning"), "signing") });
+
+  function srForget(button) {
+    const kept = button.closest("[data-kept]"), gone = kept.dataset.gone !== "yes";
+    kept.dataset.gone = gone ? "yes" : "no";
+    kept.querySelector("span").textContent = gone ? "The secret is removed when you save." : "A secret is kept.";
+    button.textContent = gone ? "Keep the secret" : "Remove the secret";
+  }
 
   // ------------------------------------------------------------------------------------------------------ acts
 
@@ -431,51 +495,63 @@
         + (srFound.length ? `<p>Values in the answer: <span translate="no">${esc(srFound.join(", "))}</span></p>` : "");
     } catch (e) {
       $("srTried").innerHTML = `<p class="bad">${esc(e.message)}</p>`;
+      srRefused(e);
     }
     done();
   }
 
-  /** Makes a hosted layer with the stream's fields as they would be saved now, and chooses it in this picker. */
+  /** Chooses a layer that saving makes: until then nothing is made, so Cancel leaves nothing behind. */
   async function srMake(button) {
-    if (srBusy) return;
-    const pick = button.closest(".srPick"), said = button.parentElement.querySelector('[role="status"]');
+    const pick = button.closest(".srPick"), said = pick.querySelector('.srMake [role="status"]');
     const forAlert = !!button.closest('[data-row="alerts"]');
-    const rules = srRead();
-    // The layer is what is missing, so it is not asked for.
-    delete rules.history;
-    for (const alert of rules.alerts || []) delete alert.layer;
-    if (!srComplete(rules)) return;
-    const done = srBusyWith(button, "");
-    srPut(said, "Making the layer…");
-    try {
-      const { definition } = await srJson(RULES, { method: "PUT", body: JSON.stringify({ rules, ...srSecrets(), check: true }) });
-      const user = (await srJson("/sharing/rest/community/self?f=json")).username;
-      const name = R.layerName($("svTitle").textContent, forAlert ? "alerts" : "history", await srListServices());
+    let taken;
+    try { taken = await srListServices(); } catch (e) { srPut(said, "The layers could not be listed.", e.message); return; }
+    const waiting = [...$("srForm").querySelectorAll('.srPick[data-kind="row"]')].filter(p => p !== pick).map(p => srValue(p, "service")).filter(R.pending).map(v => v.slice(1));
+    Object.assign(pick.dataset, { service: R.PENDING + R.layerName($("svTitle").textContent, forAlert ? "alerts" : "history", taken.concat(waiting)), layer: "0" });
+    await srFillPicker(pick);
+    srAsk();
+  }
+
+  /** Makes the layers the form waits for, with the stream's fields as they are about to be saved, and names them in the rules. */
+  async function srMakeWaiting(rules) {
+    const picks = [...$("srForm").querySelectorAll('.srPick[data-kind="row"]')].filter(p => R.pending(srValue(p, "service")));
+    if (!picks.length) return rules;
+    // Asked first without them: a layer is not made for rules the server would refuse.
+    const without = { ...rules, alerts: (rules.alerts || []).map(a => a.layer && R.pending(a.layer.service) ? { ...a, layer: undefined } : a) };
+    if (rules.history && R.pending(rules.history.layer.service)) delete without.history;
+    const { definition } = await srJson(RULES, { method: "PUT", body: JSON.stringify({ rules: without, ...srSecrets(), check: true }) });
+    const user = (await srJson("/sharing/rest/community/self?f=json")).username;
+    // Listed again: a name that was free when it was chosen may have been taken since.
+    srServices = null;
+    await srListServices();
+    for (const pick of picks) {
+      const chosen = srValue(pick, "service").slice(1), taken = srServices.some(s => R.shown(s).toLowerCase() === chosen.toLowerCase());
+      const name = taken ? R.layerName(chosen, "2", srServices) : chosen, forAlert = !!pick.closest('[data-row="alerts"]');
       const made = await srJson(`/sharing/rest/content/users/${encodeURIComponent(user)}/createService`, {
         method: "POST", headers: { ...srHeaders(false), "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ f: "json", outputType: "featureService", createParameters: JSON.stringify(R.newLayer(name, definition, forAlert)) }).toString() });
       const service = `hosted/${made.name || name}`;
       srServices.push(service);
+      srMade.push(made.name || name);
       Object.assign(pick.dataset, { service, layer: "0" });
       await srFillPicker(pick);
-      srPut(said, "Made, and chosen above. Save to begin writing to it.");
-      srAsk();
-    } catch (e) {
-      srPut(said, "The layer was not made.", e.message);
     }
-    done();
+    return srRead();
   }
 
   async function srSave(button) {
     if (srBusy) return;
-    const rules = srRead();
+    let rules = srRead();
     if (!srComplete(rules)) return;
     const done = srBusyWith(button, "Saving…");
     try {
       const fields = srNow.definition.fields.length;
+      rules = await srMakeWaiting(rules);
       srNow = await srJson(RULES, { method: "PUT", body: JSON.stringify({ rules, ...srSecrets(), version: srNow.version }) });
       done();
       srStart = null;
+      srMade = [];
+      srUnsaved = null;
       $("srDialog").close();
       srDrawPanel();
       $("srSaid").textContent = srNow.definition.fields.length > fields ? "Saved. The stream has new fields." : "Saved.";
@@ -483,8 +559,35 @@
       if (srNow.definition.fields.length > fields) document.dispatchEvent(new CustomEvent("graticula-stream-changed"));
     } catch (e) {
       done();
-      srSay("Not saved.", true, e.message);
+      if (e.status === 409) { srConflict(true); return; }
+      if (srRefused(e)) srSay("Not saved. What is wrong is marked in the form.", true);
+      else srSay("Not saved.", true, e.message);
     }
+  }
+
+  /** Somebody saved in between: the two ways on, in the place of Save, with what each loses. */
+  function srConflict(on) {
+    for (const id of ["srMine", "srTheirs"]) $(id).hidden = !on;
+    for (const id of ["srSave", "srCancel"]) $(id).hidden = on;
+    if (!on) return;
+    srSay("Not saved. Somebody else saved this stream's processing while you were editing. Save yours and theirs is lost, or load theirs and your changes are lost.", true);
+    $("srMine").focus();
+  }
+
+  async function srResolve(button) {
+    if (srBusy) return;
+    const done = srBusyWith(button, button.id === "srMine" ? "Saving…" : "Loading…");
+    let theirs;
+    try { theirs = await srJson(RULES); } catch (e) { done(); srSay("Not saved.", true, e.message); return; }
+    done();
+    srConflict(false);
+    if (button.id === "srMine") { srNow.version = theirs.version; $("srSave").focus(); await srSave($("srSave")); return; }
+    srNow = theirs;
+    srDraw();
+    srStart = srForm();
+    $("srForm").scrollTop = 0;
+    $("srHead").focus();
+    srSay("This is what they saved.");
   }
 
   const srForm = () => JSON.stringify([srRead(), srSecrets()]);
@@ -496,10 +599,19 @@
     srSay("");
     $("srSaid").textContent = "";
     srDraw();
+    srConflict(false);
     $("srDialog").showModal();
     $("srForm").scrollTop = 0;
     $("srHead").focus();
     srStart = srForm();
+    if (srUnsaved && !srNow.rules.feed) {
+      // Filled in after the start was noted, so that closing asks about it.
+      const feed = srSection("feed");
+      feed.open = true;
+      feed.querySelector('[data-f="url"]').value = srUnsaved.url || "";
+      feed.querySelector('[data-f="header"]').value = srUnsaved.header || "";
+      srAsk();
+    }
   }
 
   const srMayClose = () => !srBusy && (srStart === null || srForm() === srStart || confirm("Close without saving your changes?"));
@@ -517,17 +629,23 @@
     dialog.addEventListener("cancel", event => { if (!srMayClose()) event.preventDefault(); });
     dialog.addEventListener("close", () => {
       // The browser gives the focus back without scrolling to it, and on a phone the button is below the map; what is saved may add lines above it.
+      if (srMade.length) {
+        $("srSaid").textContent = srMade.length === 1 ? `The layer ${srMade[0]} was made and stays in your content.` : `The layers ${srMade.join(", ")} were made and stay in your content.`;
+        srMade = [];
+      }
       $("srOpen").focus();
       $("srOpen").scrollIntoView({ block: "center" });
     });
     for (const id of ["srX", "srCancel"]) $(id).addEventListener("click", () => { if (srMayClose()) dialog.close(); });
     $("srSave").addEventListener("click", event => srSave(event.currentTarget));
+    for (const id of ["srMine", "srTheirs"]) $(id).addEventListener("click", event => srResolve(event.currentTarget));
     $("srForm").addEventListener("submit", event => event.preventDefault());
     $("srForm").addEventListener("click", event => {
       const button = event.target instanceof Element ? event.target.closest("button") : null;
       if (!button) return;
       if (button.id === "srTry") srTry(button);
       else if (button.hasAttribute("data-make")) srMake(button);
+      else if (button.hasAttribute("data-forget")) srForget(button);
       else if (button.dataset.add) srAdd(button);
       else if (button.hasAttribute("data-remove")) {
         const row = button.closest("[data-row]"), next = row.nextElementSibling || row.previousElementSibling, section = button.closest(".srSection");
@@ -566,7 +684,17 @@
   document.addEventListener("graticula-stream-ready", async () => {
     srWire();
     await srLoad();
-    if (new URLSearchParams(location.search).get("feed") === "unsaved") $("srSaid").textContent = "The stream was made, and its address was not saved. Enter it again under Processing.";
+    // Said once: the mark leaves the address, so a reload does not say it of a stream that has been set right since.
+    const asked = new URL(location.href);
+    if (asked.searchParams.get("feed") === "unsaved") {
+      asked.searchParams.delete("feed");
+      history.replaceState(history.state, "", asked);
+      if (srNow && !srNow.rules.feed) {
+        try { srUnsaved = JSON.parse(sessionStorage.getItem("graticula-stream-unsaved")); } catch { /* private mode */ }
+        srPut($("srSaid"), "The stream was made, and its address was not saved. Open Processing to save it again.", srUnsaved && srUnsaved.why);
+      }
+      try { sessionStorage.removeItem("graticula-stream-unsaved"); } catch { /* private mode */ }
+    }
     // The panel follows the feed and the alerts while the page is looked at.
     setInterval(() => { if (!document.hidden && srNow && !$("srPart").hidden && !$("srDialog").open) srLoad(); }, 10000);
   });

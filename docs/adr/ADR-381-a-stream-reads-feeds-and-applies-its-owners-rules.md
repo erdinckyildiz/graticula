@@ -169,4 +169,9 @@ ADR-324 (the stream, its door and its fan-out), ADR-266 (delivery and its addres
    Graticula.Host.Tests, `AStreamServiceIsFedAndSubscribedTests` in Graticula.Conformance.Tests and `stream-rules-core.test.js`.)*
 2. **Measured.** What the rules cost a POST. *(**DISCHARGED 2026-12-29**: §4.)*
 3. **Reviewed.** The Processing dialog, its panel and the new stream form pass the interface review (ADR-034).
+   **DISCHARGED 2026-12-29.** One round: none critical, 6 major, 9 minor, all fifteen repaired and measured again in
+   English at 1440, Turkish at 390 and Arabic at 1440. What changed in behaviour: a refusal names the rule and the field
+   it is about (`part`, `row`, `field` beside the message) and the form marks it; a save that somebody else's save came
+   before offers both ways on; a kept secret can be removed; a new layer is made by Save and not before it; a delivery
+   that fails is said once for its alert.
 4. **Real feeds.** A public feed over HTTPS and one over WSS run for a day on a deployed server without a gap that is ours.

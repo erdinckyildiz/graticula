@@ -40,6 +40,42 @@ namespace Graticula.Host;
 /// </remarks>
 internal static class WebhookTargets
 {
+    /// <summary>
+    /// Why a request to somebody else's server came to nothing, in a sentence of ours: the operating system's own is in its
+    /// language, not the reader's, and names neither the address nor what to do.
+    /// </summary>
+    /// <param name="failed">What was thrown.</param>
+    internal static string Said(Exception failed)
+    {
+        ArgumentNullException.ThrowIfNull(failed);
+        Exception inmost = failed;
+
+        for (Exception? at = failed; at is not null; at = at.InnerException)
+        {
+            switch (at)
+            {
+                case WebhookTargetRefusedException refused:
+                    return refused.Message;
+                case System.Security.Authentication.AuthenticationException:
+                    return "The server there has a certificate this server does not trust.";
+                case System.Net.Sockets.SocketException socket:
+                    return socket.SocketErrorCode switch
+                    {
+                        System.Net.Sockets.SocketError.ConnectionRefused => "Nothing takes connections at that address and port.",
+                        System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData or System.Net.Sockets.SocketError.TryAgain => "The server's name does not resolve.",
+                        System.Net.Sockets.SocketError.TimedOut => "The server did not take the connection in time.",
+                        System.Net.Sockets.SocketError.HostUnreachable or System.Net.Sockets.SocketError.NetworkUnreachable => "There is no way from this server's network to that one.",
+                        System.Net.Sockets.SocketError.ConnectionReset or System.Net.Sockets.SocketError.ConnectionAborted => "The server closed the connection before it answered.",
+                        _ => socket.Message,
+                    };
+            }
+
+            inmost = at;
+        }
+
+        return inmost.Message;
+    }
+
     /// <summary>How long a connection may take to open.</summary>
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
 
