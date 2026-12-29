@@ -1258,6 +1258,11 @@
 "A chart here has six sets of values at most.": [
 "story-builder.js:924"
 ],
+"A chart holds {0} entities. Take some off to put others on it.": [
+"knowledge.js",
+"knowledge.js:356",
+"knowledge.js:417"
+],
 "A chart holds {0} entities. {1} were not put on it.": [
 "knowledge.js",
 "knowledge.js:89"
@@ -1270,7 +1275,7 @@
 ],
 "A chart of {0} entities and {1} relationships. The lists beside it say the same.": [
 "knowledge.js",
-"knowledge.js:122"
+"knowledge.js:124"
 ],
 "A choice has nothing to choose from.": [
 "workflow-design.js:18"
@@ -1610,7 +1615,7 @@
 "experience-builder.js:2927"
 ],
 "A graph says first what its entities are, such as people, pipes or reports.": [
-"knowledge.js:546"
+"knowledge.js:639"
 ],
 "A group": [
 "workflow.js",
@@ -2252,7 +2257,7 @@
 "story-builder.js:62"
 ],
 "A question, in openCypher": [
-"knowledge.js:631"
+"knowledge.js:731"
 ],
 "A quoted column name is not closed.": [
 "console.js:41031"
@@ -2365,11 +2370,11 @@
 ],
 "A row says only one of the two.": [
 "knowledge-types.js",
-"knowledge-types.js:300"
+"knowledge-types.js:316"
 ],
 "A row whose “{0}” is in the graph already changes that entity.": [
 "knowledge-types.js",
-"knowledge-types.js:250"
+"knowledge-types.js:266"
 ],
 "A rule asks about a question before this one; there is none yet.": [
 "form-designer.js:1616"
@@ -3313,7 +3318,7 @@
 "story-builder.js:847"
 ],
 "Add a property": [
-"knowledge-types.js:66"
+"knowledge-types.js:68"
 ],
 "Add a provider": [
 "console.js:2480",
@@ -3409,13 +3414,13 @@
 "webmap-trace.js:212"
 ],
 "Add a type of entity": [
-"knowledge-types.js:42"
+"knowledge-types.js:44"
 ],
 "Add a type of relationship": [
-"knowledge-types.js:43"
+"knowledge-types.js:45"
 ],
 "Add a type to begin with. What is loaded from a layer or a table can make one by itself.": [
-"knowledge-types.js:61"
+"knowledge-types.js:63"
 ],
 "Add a value": [
 "console.js:21297",
@@ -3598,7 +3603,7 @@
 "hosted-tasks.json"
 ],
 "Add it": [
-"knowledge.js:425"
+"knowledge.js:515"
 ],
 "Add item": [
 "console.js:998",
@@ -3644,7 +3649,7 @@
 "forms/fill.js:3886"
 ],
 "Add one": [
-"knowledge.js:578"
+"knowledge.js:671"
 ],
 "Add one in Settings": [
 "console.js:775",
@@ -4468,7 +4473,7 @@
 "site-builder.js:353"
 ],
 "An address begins with https://": [
-"knowledge.js:380"
+"knowledge.js:462"
 ],
 "An address can be typed too.": [
 "experience.js:7846"
@@ -4842,8 +4847,8 @@
 "notebook.js:718"
 ],
 "Another one": [
-"knowledge-types.js:226",
-"knowledge.js:448"
+"knowledge-types.js:242",
+"knowledge.js:538"
 ],
 "Another organization": [
 "index.html:493"
@@ -4898,7 +4903,7 @@
 "Answer": [
 "analysis.js:690",
 "console.js:38427",
-"knowledge.js:671"
+"knowledge.js:780"
 ],
 "Answer AI clients at the MCP endpoint": [
 "index.html:1647"
@@ -5009,7 +5014,7 @@
 ],
 "Any type": [
 "knowledge-types.js",
-"knowledge-types.js:75"
+"knowledge-types.js:77"
 ],
 "Any user type can hold this role.": [
 "console.js:3354"
@@ -5164,6 +5169,9 @@
 ],
 "Ara": [
 "forms/fill.js:540"
+],
+"Arabic (Windows-1256)": [
+"knowledge-types.js:178"
 ],
 "ArcGIS": [
 "console.js:11902"
@@ -5328,7 +5336,7 @@
 "form-designer.js:1723"
 ],
 "Arrange": [
-"knowledge.js:267"
+"knowledge.js:310"
 ],
 "Arrangement": [
 "experience-builder.js:2997",
@@ -5475,7 +5483,7 @@
 "arcade.js:3405"
 ],
 "Ask": [
-"knowledge.js:632"
+"knowledge.js:732"
 ],
 "Ask about this map, or for analysis on it. Mark a point or a shape below to say “here”.": [
 "assistant-studio.js:830"
@@ -5688,7 +5696,7 @@
 "dashboard-designer.js:1307"
 ],
 "At most this many relationships": [
-"knowledge.js:502"
+"knowledge.js:595"
 ],
 "At most {0} PDF documents are made at once. Select fewer, choose one document for them all, or Word.": [
 "experience.js:14166"
@@ -6489,7 +6497,7 @@
 "site.js:311"
 ],
 "Browser's language": [
-"i18n.js:608"
+"i18n.js:615"
 ],
 "Browse…": [
 "index.html:3559"
@@ -6799,8 +6807,8 @@
 "workflow.js:26"
 ],
 "Called by": [
-"knowledge-types.js:245",
-"knowledge-types.js:70"
+"knowledge-types.js:261",
+"knowledge-types.js:72"
 ],
 "Calls": [
 "assistant-settings.js:474",
@@ -7077,6 +7085,9 @@
 "site-builder.js:652",
 "site-builder.js:656",
 "site-builder.js:682"
+],
+"Central European (Windows-1250)": [
+"knowledge-types.js:178"
 ],
 "Central feature": [
 "hosted-tasks.json"
@@ -7647,7 +7658,7 @@
 "org-theme.js:40"
 ],
 "Choose a column": [
-"knowledge-types.js:257"
+"knowledge-types.js:273"
 ],
 "Choose a feature on the map": [
 "experience.js:10572"
@@ -7957,7 +7968,7 @@
 "trace-core.js:82"
 ],
 "Choose an entity or a relationship on the chart to see what is written about it. Twice on an entity puts what it is tied to on the chart.": [
-"knowledge.js:328"
+"knowledge.js:395"
 ],
 "Choose an export package, a file that ends in .epk.": [
 "group-packages.js:242"
@@ -7984,6 +7995,9 @@
 ],
 "Choose another name.": [
 "console.js:41023"
+],
+"Choose another one if letters come out wrong below.": [
+"knowledge-types.js:237"
 ],
 "Choose another picture": [
 "story-builder.js:1014"
@@ -8082,7 +8096,7 @@
 "hosted-tasks.json"
 ],
 "Choose the column.": [
-"knowledge-types.js:272"
+"knowledge-types.js:288"
 ],
 "Choose the data": [
 "site-builder.js:533"
@@ -8660,6 +8674,9 @@
 "Click points along the line, or type them; then press Finish.": [
 "graticula-scene-tools.js:641"
 ],
+"Click the chart, or hold Ctrl, to zoom with the wheel.": [
+"knowledge.js:295"
+],
 "Click the corners of an area, or type them, then press Finish. Its area is measured flat, as a plan shows it, and its perimeter along the ground.": [
 "graticula-scene-tools.js:316"
 ],
@@ -8682,7 +8699,7 @@
 "story-builder.js:844"
 ],
 "Click the map for each corner, and twice for the last.": [
-"page-kit.js:210"
+"page-kit.js:226"
 ],
 "Click the map to mark the point, or use Mark the center. Escape stops.": [
 "webmap-assistant.js:285"
@@ -8697,7 +8714,7 @@
 "story-builder.js:812"
 ],
 "Click the map.": [
-"page-kit.js:210"
+"page-kit.js:226"
 ],
 "Click the scene to place a point.": [
 "experience.js:1590",
@@ -10313,6 +10330,9 @@
 "Cylinder": [
 "scene.js:664"
 ],
+"Cyrillic (Windows-1251)": [
+"knowledge-types.js:178"
+],
 "Czech": [
 "console.js:42407"
 ],
@@ -10687,7 +10707,7 @@
 "webmap.js:4929"
 ],
 "Default ({0})": [
-"i18n.js:637"
+"i18n.js:644"
 ],
 "Default Site Catalog": [
 "site-core.js:155"
@@ -10884,7 +10904,7 @@
 "console.js:45038"
 ],
 "Delete the entity?": [
-"knowledge.js:477"
+"knowledge.js:568"
 ],
 "Delete the expression {0}": [
 "webmap-popup-panel.js:94"
@@ -10914,7 +10934,7 @@
 "story-builder.js:1145"
 ],
 "Delete the relationship?": [
-"knowledge.js:477"
+"knowledge.js:568"
 ],
 "Delete the role '{0}'? Nobody holds it, so nothing loses a privilege.": [
 "console.js:32808"
@@ -11851,8 +11871,8 @@
 ],
 "Download as CSV": [
 "experience.js:10069",
-"knowledge.js:551",
-"knowledge.js:670"
+"knowledge.js:644",
+"knowledge.js:719"
 ],
 "Download data": [
 "dashboard.js:1049"
@@ -11920,6 +11940,10 @@
 ],
 "Downloaded 1 record.": [
 "forms/fill.js:5922"
+],
+"Downloaded so far: {0}": [
+"knowledge.js",
+"knowledge.js:714"
 ],
 "Downloaded {0} records.": [
 "forms/fill.js:5922"
@@ -12259,7 +12283,7 @@
 "Drawn as": [
 "dashboard-designer.js:1743",
 "dashboard-designer.js:1757",
-"page-kit.js:211"
+"page-kit.js:227"
 ],
 "Drawn by this server, which is what keeps ADR-051.": [
 "console.js:11902"
@@ -12728,7 +12752,7 @@
 ],
 "Edit “{0}”": [
 "knowledge.js",
-"knowledge.js:409"
+"knowledge.js:493"
 ],
 "Edit: {0}": [
 "collab-studio.js:392"
@@ -12916,7 +12940,7 @@
 "Edit…": [
 "console.js:26202",
 "console.js:45421",
-"knowledge.js:333"
+"knowledge.js:400"
 ],
 "Education": [
 "site-builder.js:640"
@@ -13067,7 +13091,7 @@
 "webmap-form.js:1352"
 ],
 "Empty the chart": [
-"knowledge.js:268"
+"knowledge.js:311"
 ],
 "Empty, it is the item's own.": [
 "story-builder.js:1209"
@@ -13428,27 +13452,27 @@
 "webmap-table-form.js:82"
 ],
 "Entities": [
-"knowledge-types.js:42",
+"knowledge-types.js:44",
 "knowledge.html:35"
 ],
 "Entities of a new type": [
 "knowledge-types.js",
-"knowledge-types.js:229"
+"knowledge-types.js:245"
 ],
 "Entities of the types its owner made, and the relationships between them. Whoever may open the item sees all of them; whoever may edit it changes them.": [
 "console.js:36686"
 ],
 "Entities of this chart that are not in the graph any more: {0}.": [
 "knowledge.js",
-"knowledge.js:529"
+"knowledge.js:622"
 ],
 "Entities: {0}": [
 "knowledge-types.js",
-"knowledge-types.js:229"
+"knowledge-types.js:245"
 ],
 "Entity": [
 "knowledge.js",
-"knowledge.js:586"
+"knowledge.js:679"
 ],
 "Entra ID calls it the Application (client) ID.": [
 "console.js:2589"
@@ -14021,7 +14045,7 @@
 "console.js:41016"
 ],
 "Examples": [
-"knowledge.js:632"
+"knowledge.js:732"
 ],
 "Excel": [
 "console.js:33736",
@@ -15101,8 +15125,8 @@
 "utility-studio.js:1019"
 ],
 "Find an entity": [
-"knowledge.js:250",
-"knowledge.js:252"
+"knowledge.js:292",
+"knowledge.js:294"
 ],
 "Find by name": [
 "site-builder.js:454",
@@ -15164,10 +15188,10 @@
 "lrs-studio.js:465"
 ],
 "Find the other entity first.": [
-"knowledge.js:457"
+"knowledge.js:548"
 ],
 "Find the way to…": [
-"knowledge.js:339"
+"knowledge.js:406"
 ],
 "FindCentroids": [
 "analysis.js:39",
@@ -15187,7 +15211,7 @@
 "experience.js:6886"
 ],
 "Finding where you are…": [
-"page-kit.js:209"
+"page-kit.js:225"
 ],
 "Finding your location took too long. Try again.": [
 "experience.js:7791",
@@ -15762,7 +15786,7 @@
 ],
 "Found: {0}": [
 "knowledge.js",
-"knowledge.js:576"
+"knowledge.js:669"
 ],
 "Found: {0}, within {1}.": [
 "experience.js:6810"
@@ -15841,7 +15865,7 @@
 "story-builder.js:1201"
 ],
 "From a layer": [
-"knowledge-types.js:217"
+"knowledge-types.js:226"
 ],
 "From an address the server reads…": [
 "stream-studio.js:44"
@@ -15924,7 +15948,7 @@
 ],
 "From “{0}”": [
 "knowledge.js",
-"knowledge.js:502"
+"knowledge.js:595"
 ],
 "From, to and start": [
 "instant-core.js:180"
@@ -16298,7 +16322,7 @@
 "mcp-catalog-studio.js:218"
 ],
 "Give the chart a name.": [
-"knowledge.js:512"
+"knowledge.js:605"
 ],
 "Give the collaboration a name.": [
 "collab-studio.js:615",
@@ -16441,7 +16465,7 @@
 ],
 "Give the type a name.": [
 "knowledge-types.js:14",
-"knowledge-types.js:271"
+"knowledge-types.js:287"
 ],
 "Give the webhook a name of at most 256 characters.": [
 "console.js:45620"
@@ -16542,7 +16566,7 @@
 "graticula-scene-tools.js:723"
 ],
 "Go back": [
-"page-kit.js:222"
+"page-kit.js:238"
 ],
 "Go east on {0}": [
 "experience-core.js:3082"
@@ -16633,7 +16657,7 @@
 "experience.js:464"
 ],
 "Go to your knowledge graphs": [
-"knowledge.js:711"
+"knowledge.js:820"
 ],
 "Go to your notebooks": [
 "notebook.js:1151"
@@ -16745,6 +16769,9 @@
 ],
 "Greek": [
 "console.js:42408"
+],
+"Greek (Windows-1253)": [
+"knowledge-types.js:178"
 ],
 "Green": [
 "console.js:42976",
@@ -17172,7 +17199,7 @@
 "experience.js:8561"
 ],
 "Help with questions": [
-"knowledge.js:634"
+"knowledge.js:734"
 ],
 "Help | https://example.com/help": [
 "dashboard-designer.js:465"
@@ -17647,7 +17674,7 @@
 "experience-builder.js:2272"
 ],
 "How they are tied: a person wrote a report.": [
-"knowledge-types.js:43"
+"knowledge-types.js:45"
 ],
 "How this layer is drawn": [
 "console.js:11902"
@@ -17656,7 +17683,7 @@
 "index.html:1203"
 ],
 "How to ask": [
-"knowledge.js:635"
+"knowledge.js:735"
 ],
 "How to combine": [
 "hosted-tasks.json"
@@ -18034,8 +18061,8 @@
 ],
 "In questions: {0}": [
 "knowledge-types.js",
-"knowledge-types.js:62",
-"knowledge-types.js:63"
+"knowledge-types.js:64",
+"knowledge-types.js:65"
 ],
 "In the app, choose to enter a setup key; it is time-based.{0}": [
 "console.js:34793"
@@ -18098,7 +18125,7 @@
 "console.js:28174"
 ],
 "In which order, and how many.": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "In {0}": [
 "webmap-form.js:272"
@@ -18472,9 +18499,9 @@
 "experience-builder.js:5915"
 ],
 "It begins at": [
-"knowledge-types.js:260",
-"knowledge-types.js:65",
-"knowledge.js:332"
+"knowledge-types.js:276",
+"knowledge-types.js:67",
+"knowledge.js:399"
 ],
 "It cannot be made {0} where it is.": [
 "dashboard-designer.js:2340",
@@ -18558,9 +18585,9 @@
 "console.js:33278"
 ],
 "It ends at": [
-"knowledge-types.js:260",
-"knowledge-types.js:65",
-"knowledge.js:332"
+"knowledge-types.js:276",
+"knowledge-types.js:67",
+"knowledge.js:399"
 ],
 "It ends for every organization in it, and cannot be brought back. {0}": [
 "collab-studio.js:676"
@@ -18659,7 +18686,7 @@
 "site-builder.js:846"
 ],
 "It has no properties.": [
-"knowledge-types.js:62"
+"knowledge-types.js:64"
 ],
 "It has no title.": [
 "story-builder.js:1213"
@@ -18684,7 +18711,7 @@
 "notebook.js:1030"
 ],
 "It has nothing in the graph yet.": [
-"knowledge-types.js:111"
+"knowledge-types.js:118"
 ],
 "It has pages under it, so it stays at the top: a menu has two levels.": [
 "experience-builder.js:1539"
@@ -18752,7 +18779,7 @@
 ],
 "It is deleted.": [
 "knowledge.js",
-"knowledge.js:482"
+"knowledge.js:573"
 ],
 "It is done with the rights of whoever saved the design last.": [
 "workflow-design.js:291"
@@ -18783,7 +18810,7 @@
 "collab-studio.js:135"
 ],
 "It is loaded.": [
-"knowledge-types.js:309"
+"knowledge-types.js:325"
 ],
 "It is made when the form is published.": [
 "console.js:40023"
@@ -18823,14 +18850,14 @@
 ],
 "It is off the chart.": [
 "knowledge.js",
-"knowledge.js:339"
+"knowledge.js:406"
 ],
 "It is on again.": [
 "notebook.js:1078"
 ],
 "It is on the chart already.": [
 "knowledge.js",
-"knowledge.js:290"
+"knowledge.js:348"
 ],
 "It is on the site already.": [
 "site-builder.js:810"
@@ -18897,7 +18924,7 @@
 "experience.js:10341"
 ],
 "It keeps which entities are on it and where. Whoever opens the graph can open it.": [
-"knowledge.js:510"
+"knowledge.js:603"
 ],
 "It leads to a step there is not.": [
 "workflow-design.js:19"
@@ -18944,7 +18971,7 @@
 "dashboard-designer.js:1821"
 ],
 "It reads and changes nothing. Ctrl+Enter asks it.": [
-"knowledge.js:631"
+"knowledge.js:731"
 ],
 "It replaces the database": [
 "backups-restore.js:369"
@@ -19065,7 +19092,7 @@
 "notebook.js:1007"
 ],
 "It was not saved: {0}": [
-"knowledge-types.js:147",
+"knowledge-types.js:153",
 "workflow-design.js:467"
 ],
 "It was saved after you opened it. Yours would replace theirs.": [
@@ -19283,7 +19310,7 @@
 "versions-studio.js:832"
 ],
 "Its entities are deleted at once with everything that ties them, and cannot be brought back: {0}.": [
-"knowledge-types.js:111"
+"knowledge-types.js:118"
 ],
 "Its fields": [
 "workflow-design.js:231"
@@ -19309,7 +19336,7 @@
 "story.js:763"
 ],
 "Its first line names the columns.": [
-"knowledge-types.js:217"
+"knowledge-types.js:226"
 ],
 "Its first three bands": [
 "console.js:42970"
@@ -19361,6 +19388,9 @@
 ],
 "Its length is {0}.": [
 "experience.js:7725"
+],
+"Its letters are written in": [
+"knowledge-types.js:237"
 ],
 "Its link, QR code and embed code are here once it is published.": [
 "console.js:39828"
@@ -19448,13 +19478,13 @@
 ],
 "Its properties: {0}": [
 "knowledge-types.js",
-"knowledge-types.js:246"
+"knowledge-types.js:262"
 ],
 "Its public tiles. Nothing to set up.": [
 "console.js:28424"
 ],
 "Its relationships are deleted at once and cannot be brought back: {0}.": [
-"knowledge-types.js:111"
+"knowledge-types.js:118"
 ],
 "Its result comes back in the answer and is not saved.": [
 "assistant-studio.js:313"
@@ -20026,7 +20056,7 @@
 "console.js:22655"
 ],
 "Kept with nothing where nothing is found.": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "Key": [
 "console.js:1808",
@@ -20265,7 +20295,7 @@
 "story-builder.js:32"
 ],
 "Larger": [
-"knowledge.js:266",
+"knowledge.js:309",
 "story-builder.js:1130"
 ],
 "Larger by": [
@@ -20490,7 +20520,7 @@
 "experience.js:7846"
 ],
 "Latitude is a number from -90 to 90.": [
-"page-kit.js:205"
+"page-kit.js:221"
 ],
 "Latitude or y": [
 "stream-rules.js:236"
@@ -20655,7 +20685,7 @@
 "experience.js:6013"
 ],
 "Layers you may open, the newest first.": [
-"knowledge-types.js:217"
+"knowledge-types.js:226"
 ],
 "Layers, and a filter for each": [
 "console.js:40988"
@@ -20770,7 +20800,7 @@
 "index.html:2666"
 ],
 "Leave it": [
-"page-kit.js:118"
+"page-kit.js:133"
 ],
 "Leave it as it is to name each file after its record.": [
 "experience.js:14174"
@@ -20824,7 +20854,7 @@
 "console.js:950"
 ],
 "Leave what you wrote?": [
-"page-kit.js:118"
+"page-kit.js:133"
 ],
 "Leave without saving?": [
 "lrs-studio.js:972",
@@ -20901,7 +20931,7 @@
 ],
 "Left out:": [
 "console.js:6834",
-"knowledge-types.js:308"
+"knowledge-types.js:324"
 ],
 "Legend": [
 "dashboard-designer.js:36",
@@ -21272,18 +21302,19 @@
 "knowledge-studio.js:35"
 ],
 "Load data": [
-"knowledge-types.js:316"
+"knowledge-types.js:332"
 ],
 "Load data…": [
-"knowledge-types.js:61",
+"knowledge-types.js:42",
+"knowledge-types.js:63",
 "knowledge.html:40"
 ],
 "Load it": [
-"knowledge-types.js:233",
-"knowledge-types.js:315"
+"knowledge-types.js:249",
+"knowledge-types.js:331"
 ],
 "Load it as": [
-"knowledge-types.js:232"
+"knowledge-types.js:248"
 ],
 "Loading its words…": [
 "experience-builder.js:6486"
@@ -21514,7 +21545,7 @@
 "experience.js:7846"
 ],
 "Longitude is a number from -180 to 180.": [
-"page-kit.js:205"
+"page-kit.js:221"
 ],
 "Longitude or x": [
 "stream-rules.js:235"
@@ -21574,10 +21605,10 @@
 ],
 "Looking for the answer…": [
 "knowledge.js",
-"knowledge.js:646"
+"knowledge.js:746"
 ],
 "Looking for the way…": [
-"knowledge.js:489"
+"knowledge.js:581"
 ],
 "Looking this up…": [
 "forms/fill.js:2143",
@@ -21659,7 +21690,7 @@
 "webmap.js:2459"
 ],
 "MATCH (a:Type)-[r:Relationship]->(b)": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "MATCH (a:{0})-[*1..3]-(b)\\nWHERE a.{1} = '…'\\nRETURN DISTINCT b\\nLIMIT 100": [
 "knowledge-core.js:84"
@@ -21773,7 +21804,7 @@
 "dashboard.js:1585"
 ],
 "Make a type of entity first: a graph says what its entities are.": [
-"knowledge.js:421"
+"knowledge.js:505"
 ],
 "Make a web map": [
 "assistant-studio.js:193"
@@ -21852,7 +21883,8 @@
 "oriented-viewer.js:333"
 ],
 "Make the types": [
-"knowledge.js:546"
+"knowledge.js:146",
+"knowledge.js:639"
 ],
 "Make the {0} layers you own public too": [
 "console.js:6434"
@@ -22078,7 +22110,7 @@
 ],
 "Map of “{0}”": [
 "knowledge.js",
-"knowledge.js:593"
+"knowledge.js:686"
 ],
 "Map only": [
 "experience-builder.js:3700",
@@ -22108,7 +22140,7 @@
 "experience-builder.js:3271"
 ],
 "Map to set the place on": [
-"page-kit.js:176"
+"page-kit.js:192"
 ],
 "Map tools": [
 "dashboard.js:3422",
@@ -22914,7 +22946,7 @@
 "webmap.js:1258"
 ],
 "More than {0} relationships go with it.": [
-"knowledge.js:477"
+"knowledge.js:568"
 ],
 "More tools": [
 "site-builder.js:903",
@@ -23242,7 +23274,7 @@
 "stream-rules.js:281"
 ],
 "Multi": [
-"page-kit.js:179",
+"page-kit.js:195",
 "workflow.js:369"
 ],
 "MultiLineString": [
@@ -23508,7 +23540,7 @@
 "lrs-studio.js:623"
 ],
 "Name of the property": [
-"knowledge-types.js:88"
+"knowledge-types.js:90"
 ],
 "Name of the record": [
 "parcels-studio.js:549"
@@ -23523,7 +23555,7 @@
 "webmap-trace.js:248"
 ],
 "Name of the type": [
-"knowledge-types.js:245",
+"knowledge-types.js:261",
 "parcels-studio.js:479"
 ],
 "Name of values {0}": [
@@ -23838,10 +23870,12 @@
 "index.html:3543"
 ],
 "New entity": [
-"knowledge.js:425"
+"knowledge.js:515"
 ],
 "New entity…": [
-"knowledge.html:41"
+"knowledge-types.js:42",
+"knowledge.html:41",
+"knowledge.js:146"
 ],
 "New event layer": [
 "lrs-studio.js:655",
@@ -23991,13 +24025,13 @@
 ],
 "New property": [
 "knowledge-types.js",
-"knowledge-types.js:97"
+"knowledge-types.js:99"
 ],
 "New related record": [
 "experience.js:11431"
 ],
 "New relationship": [
-"knowledge-types.js:48"
+"knowledge-types.js:50"
 ],
 "New role": [
 "console.js:33402",
@@ -24062,8 +24096,8 @@
 ],
 "New type": [
 "knowledge-types.js",
-"knowledge-types.js:227",
-"knowledge-types.js:48"
+"knowledge-types.js:243",
+"knowledge-types.js:50"
 ],
 "New viewshed": [
 "instant-tools.js:416"
@@ -24625,8 +24659,8 @@
 "app-galleries.js:118"
 ],
 "No knowledge graph is open": [
-"knowledge.js:716",
-"knowledge.js:718"
+"knowledge.js:825",
+"knowledge.js:827"
 ],
 "No knowledge graph is shared with you.": [
 "app-galleries.js:116"
@@ -24689,7 +24723,7 @@
 "experience-builder.js:5562"
 ],
 "No layer is found.": [
-"knowledge-types.js:192"
+"knowledge-types.js:201"
 ],
 "No layer is searched yet.": [
 "experience-builder.js:5403"
@@ -24835,7 +24869,7 @@
 "No name yet": [
 "knowledge-types.js",
 "knowledge-types.js:38",
-"knowledge-types.js:63"
+"knowledge-types.js:65"
 ],
 "No name yet.": [
 "site.js:332"
@@ -24933,7 +24967,7 @@
 "story.js:265"
 ],
 "No place": [
-"page-kit.js:212"
+"page-kit.js:228"
 ],
 "No place is pointed at.": [
 "graticula-scene-tools.js:776"
@@ -24942,10 +24976,10 @@
 "workflow.js:373"
 ],
 "No place is set. Click the map, or write the longitude and latitude.": [
-"page-kit.js:188"
+"page-kit.js:204"
 ],
 "No place is set. Write both the longitude and the latitude.": [
-"page-kit.js:206"
+"page-kit.js:222"
 ],
 "No place uses a connection yet, so members do not see an assistant anywhere.": [
 "assistant-settings.js:361"
@@ -25273,17 +25307,17 @@
 "console.js:46097"
 ],
 "No two entities have the same of it. Data that is loaded again then changes them instead of adding them again.": [
-"knowledge-types.js:71"
+"knowledge-types.js:73"
 ],
 "No type": [
 "webmap-trace.js:269"
 ],
 "No type of relationship goes between “{0}” and “{1}”. Add one in Types.": [
 "knowledge.js",
-"knowledge.js:450"
+"knowledge.js:541"
 ],
 "No types yet": [
-"knowledge.js:546"
+"knowledge.js:639"
 ],
 "No unsaved changes": [
 "console.js:1162",
@@ -25935,7 +25969,7 @@
 "console.js:8263"
 ],
 "Not on the chart": [
-"knowledge.js:351"
+"knowledge.js:422"
 ],
 "Not on the sign-in pages: this server is not set up for {0}": [
 "console.js:2713"
@@ -26340,7 +26374,7 @@
 ],
 "Nothing answers it.": [
 "knowledge.js",
-"knowledge.js:665"
+"knowledge.js:774"
 ],
 "Nothing arrived this way.": [
 "console.js:5907"
@@ -26427,8 +26461,8 @@
 ],
 "Nothing in the graph has “{0}”.": [
 "knowledge.js",
-"knowledge.js:239",
-"knowledge.js:576"
+"knowledge.js:281",
+"knowledge.js:669"
 ],
 "Nothing in this composition is in view.": [
 "console.js:23782"
@@ -26461,7 +26495,7 @@
 "instant-widgets.js:600"
 ],
 "Nothing is chosen.": [
-"knowledge-types.js:61"
+"knowledge-types.js:63"
 ],
 "Nothing is copied": [
 "console.js:29950"
@@ -26688,7 +26722,7 @@
 "group-packages.js:420"
 ],
 "Nothing was loaded.": [
-"knowledge-types.js:309"
+"knowledge-types.js:325"
 ],
 "Nothing was published": [
 "console.js:30998"
@@ -26720,14 +26754,14 @@
 ],
 "Nothing yet.": [
 "experience-builder.js:2377",
-"knowledge.js:343"
+"knowledge.js:410"
 ],
 "Nothing yet: it shows how many features are found.": [
 "experience-builder.js:5351"
 ],
 "Nothing: every row is a new entity": [
 "knowledge-types.js",
-"knowledge-types.js:243"
+"knowledge-types.js:259"
 ],
 "Nothing: they meet directly": [
 "utility-studio.js:1173"
@@ -26886,7 +26920,7 @@
 "console.js:42464"
 ],
 "ORDER BY total DESC LIMIT 25": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "Object": [
 "graticula-scene.js:1041",
@@ -27218,7 +27252,7 @@
 ],
 "On the chart": [
 "knowledge.js",
-"knowledge.js:279"
+"knowledge.js:337"
 ],
 "On the globe": [
 "hosted-tasks.json"
@@ -27565,7 +27599,7 @@
 ],
 "One on each line": [
 "knowledge-types.js",
-"knowledge-types.js:104"
+"knowledge-types.js:106"
 ],
 "One or more, separated by commas: 1, 5, 10.": [
 "hosted-tasks.json"
@@ -27662,7 +27696,7 @@
 "story-builder.js:1179"
 ],
 "One to three relationships away, whichever way they go.": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "One under another": [
 "experience-builder.js:5719",
@@ -27851,14 +27885,6 @@
 ],
 "Only the first {0} records were taken.": [
 "experience.js:2717"
-],
-"Only the first {0} relationships are listed.": [
-"knowledge.js",
-"knowledge.js:354"
-],
-"Only the first {0} relationships were followed. Put the rest on the chart a type at a time.": [
-"knowledge.js",
-"knowledge.js:299"
 ],
 "Only the form's owner adds and removes templates.": [
 "console.js:40273"
@@ -28395,7 +28421,7 @@
 "instant-core.js:205"
 ],
 "Or from a table in a CSV file": [
-"knowledge-types.js:217"
+"knowledge-types.js:226"
 ],
 "Or give it": [
 "console.js:2513"
@@ -28450,8 +28476,8 @@
 "index.html:2320"
 ],
 "Organization default ({0})": [
-"i18n.js:608",
-"i18n.js:636"
+"i18n.js:615",
+"i18n.js:643"
 ],
 "Organization only": [
 "console.js:28726"
@@ -29455,7 +29481,7 @@
 "story-builder.js:62"
 ],
 "Places in a box: west, south, east, north.": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "Places on this map": [
 "story.js:712"
@@ -30091,12 +30117,12 @@
 ],
 "Properties": [
 "form-designer.js:1177",
-"knowledge-types.js:66",
-"knowledge.js:332"
+"knowledge-types.js:68",
+"knowledge.js:399"
 ],
 "Property": [
 "knowledge-types.js",
-"knowledge-types.js:66"
+"knowledge-types.js:68"
 ],
 "Proportion": [
 "console.js:38371"
@@ -30285,10 +30311,6 @@
 "Put a token in": [
 "stream.html:243"
 ],
-"Put all {0} on the chart": [
-"knowledge.js",
-"knowledge.js:352"
-],
 "Put back": [
 "console.js:20559"
 ],
@@ -30322,7 +30344,7 @@
 ],
 "Put on the chart: {0}.": [
 "knowledge.js",
-"knowledge.js:290"
+"knowledge.js:348"
 ],
 "Put photographs, 360 degree pictures or drone images on the map where they were taken, and measure in them.": [
 "console.js:29463"
@@ -30335,7 +30357,7 @@
 ],
 "Put the entities on the chart ({0})": [
 "knowledge.js",
-"knowledge.js:669"
+"knowledge.js:778"
 ],
 "Put the job on hold?": [
 "workflow.js:499"
@@ -30346,9 +30368,6 @@
 "Put their organization's key and a backslash before the name, as in {0}.": [
 "console.js:32645"
 ],
-"Put them on the chart": [
-"knowledge.js:347"
-],
 "Put together from several fields": [
 "lrs-studio.js:630"
 ],
@@ -30357,7 +30376,8 @@
 ],
 "Put {0} more on the chart": [
 "knowledge.js",
-"knowledge.js:347"
+"knowledge.js:417",
+"knowledge.js:424"
 ],
 "Put {0} on the map": [
 "story-builder.js:1132"
@@ -30540,7 +30560,7 @@
 "story-builder.js:54"
 ],
 "RETURN b, count(a) AS total": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "RSS or Atom": [
 "stream-rules.js:233"
@@ -30771,10 +30791,6 @@
 "Read out when the name is not shown.": [
 "site-builder.js:744"
 ],
-"Read so far: {0}": [
-"knowledge.js",
-"knowledge.js:615"
-],
 "Read the address": [
 "stream-studio.js:44"
 ],
@@ -30939,7 +30955,7 @@
 "Reading it…": [
 "console.js:12721",
 "knowledge-types.js",
-"knowledge-types.js:210"
+"knowledge-types.js:219"
 ],
 "Reading the Inbox's settings…": [
 "console.js:39805"
@@ -31619,14 +31635,14 @@
 "arcade.js:3401"
 ],
 "Relate it to…": [
-"knowledge.js:338"
+"knowledge.js:405"
 ],
 "Relate them": [
-"knowledge.js:456"
+"knowledge.js:547"
 ],
 "Relate “{0}”": [
 "knowledge.js",
-"knowledge.js:456"
+"knowledge.js:547"
 ],
 "Related records": [
 "experience-core.js:6533",
@@ -31646,8 +31662,8 @@
 "assistant-studio.js:43"
 ],
 "Relationship": [
-"knowledge.js:331",
-"knowledge.js:453",
+"knowledge.js:398",
+"knowledge.js:544",
 "webmap-form.js:441"
 ],
 "Relationship {0}": [
@@ -31658,17 +31674,17 @@
 "webmap-form.js:447"
 ],
 "Relationships": [
-"knowledge-types.js:43"
+"knowledge-types.js:45"
 ],
 "Relationships offered": [
 "experience-builder.js:3037"
 ],
 "Relationships that go with it: {0}.": [
-"knowledge.js:477"
+"knowledge.js:568"
 ],
 "Relationships: {0}": [
 "knowledge-types.js",
-"knowledge-types.js:229"
+"knowledge-types.js:245"
 ],
 "Relative": [
 "cim-symbols.js:262",
@@ -31943,19 +31959,19 @@
 ],
 "Remove the property {0}": [
 "knowledge-types.js",
-"knowledge-types.js:98"
+"knowledge-types.js:100"
 ],
 "Remove the property?": [
-"knowledge-types.js:99"
+"knowledge-types.js:101"
 ],
 "Remove the report template {0}? Reports already downloaded are not affected.": [
 "console.js:40353"
 ],
 "Remove the saved chart?": [
-"knowledge.js:535"
+"knowledge.js:628"
 ],
 "Remove the saved chart…": [
-"knowledge.js:269"
+"knowledge.js:312"
 ],
 "Remove the secret": [
 "stream-rules.js:209",
@@ -31986,10 +32002,10 @@
 "hosted-tasks.json"
 ],
 "Remove the type?": [
-"knowledge-types.js:112"
+"knowledge-types.js:119"
 ],
 "Remove the type…": [
-"knowledge-types.js:73"
+"knowledge-types.js:75"
 ],
 "Remove their second factor…": [
 "console.js:17437"
@@ -32930,10 +32946,10 @@
 ],
 "Rows read: {0}. Added: {1}. Changed: {2}.": [
 "knowledge-types.js",
-"knowledge-types.js:275"
+"knowledge-types.js:291"
 ],
 "Rows with the same of it are one entity.": [
-"knowledge-types.js:245"
+"knowledge-types.js:261"
 ],
 "Rows without a location, numbered with the layers. A table is queried and edited like a layer and is never drawn.": [
 "console.js:23013"
@@ -33215,7 +33231,7 @@
 "index.html:1080"
 ],
 "Save mine": [
-"knowledge-types.js:138",
+"knowledge-types.js:144",
 "workflow-design.js:476"
 ],
 "Save mine over theirs": [
@@ -33252,10 +33268,10 @@
 "utility-studio.js:1403"
 ],
 "Save the chart": [
-"knowledge.js:510"
+"knowledge.js:603"
 ],
 "Save the chart…": [
-"knowledge.js:269"
+"knowledge.js:312"
 ],
 "Save the copy": [
 "notebook.js:940"
@@ -33277,10 +33293,10 @@
 "knowledge-types.js:40"
 ],
 "Save the types first?": [
-"knowledge-types.js:179"
+"knowledge-types.js:188"
 ],
 "Save them": [
-"knowledge-types.js:179"
+"knowledge-types.js:188"
 ],
 "Save theme": [
 "index.html:1500"
@@ -33352,8 +33368,8 @@
 "webmap.js:4136"
 ],
 "Saved charts": [
-"knowledge.js:263",
-"knowledge.js:264"
+"knowledge.js:306",
+"knowledge.js:307"
 ],
 "Saved for offline use": [
 "forms/fill.js:281",
@@ -34624,7 +34640,7 @@
 "console.js:22836"
 ],
 "Set by the organization ({0})": [
-"i18n.js:622"
+"i18n.js:629"
 ],
 "Set by the server administrator": [
 "console.js:11590"
@@ -35098,7 +35114,7 @@
 "Show all": [
 "console.js:47266",
 "console.js:47459",
-"knowledge.js:266"
+"knowledge.js:309"
 ],
 "Show all ({0})": [
 "scene.js:1405"
@@ -36093,7 +36109,7 @@
 "console.js:29300"
 ],
 "Smaller": [
-"knowledge.js:266"
+"knowledge.js:309"
 ],
 "Smaller maps": [
 "instant-core.js:200",
@@ -36255,13 +36271,13 @@
 ],
 "Somebody else changed it after you opened it. Close this and open it again.": [
 "knowledge.js",
-"knowledge.js:414"
+"knowledge.js:498"
 ],
 "Somebody else saved the design": [
 "workflow-design.js:476"
 ],
 "Somebody else saved the types": [
-"knowledge-types.js:138"
+"knowledge-types.js:144"
 ],
 "Somebody from another organization can join once this group admits them: turn it on in": [
 "console.js:32391"
@@ -37124,7 +37140,7 @@
 "console.js:22767"
 ],
 "Stop loading?": [
-"knowledge-types.js:318"
+"knowledge-types.js:334"
 ],
 "Stop no. {0}": [
 "experience.js:11915"
@@ -37158,6 +37174,10 @@
 ],
 "Stop sharing with {0}": [
 "console.js:10090"
+],
+"Stop the download": [
+"knowledge.js:644",
+"knowledge.js:709"
 ],
 "Stop the globe": [
 "instant-tools.js:396"
@@ -38068,7 +38088,7 @@
 "workflow.js:307"
 ],
 "Take off the chart": [
-"knowledge.js:339"
+"knowledge.js:406"
 ],
 "Take off the site": [
 "site-builder.js:793"
@@ -38436,7 +38456,7 @@
 "forms/fill.js:5466"
 ],
 "That entity is not in the graph any more.": [
-"knowledge.js:698"
+"knowledge.js:807"
 ],
 "That feature is already in the list.": [
 "webmap-trace.js:335"
@@ -38972,23 +38992,25 @@
 "webmap-charts.js:409"
 ],
 "The chart is arranged.": [
+"knowledge.js:310"
+],
+"The chart is as it was.": [
 "knowledge.js",
-"knowledge.js:267"
+"knowledge.js:328"
 ],
 "The chart is empty.": [
-"knowledge.js",
-"knowledge.js:268"
+"knowledge.js:311"
 ],
 "The chart is empty. Find an entity to put on it.": [
-"knowledge.js:135"
+"knowledge.js:145"
 ],
 "The chart “{0}” is open.": [
 "knowledge.js",
-"knowledge.js:530"
+"knowledge.js:623"
 ],
 "The chart “{0}” is saved.": [
 "knowledge.js",
-"knowledge.js:515"
+"knowledge.js:608"
 ],
 "The check found 1 thing to fix.": [
 "site-builder.js:868",
@@ -39111,7 +39133,7 @@
 ],
 "The column with the “{0}” of the entity.": [
 "knowledge-types.js",
-"knowledge-types.js:258"
+"knowledge-types.js:274"
 ],
 "The columns of this layer are not edited here: its table was not created by this server. A registered table is changed in the database it was registered from, and this server reads the new shape within thirty seconds.": [
 "console.js:9756"
@@ -39293,6 +39315,10 @@
 "The dots were taken away. Not saved yet.": [
 "experience-builder.js:5038"
 ],
+"The download is stopped.": [
+"knowledge.js",
+"knowledge.js:717"
+],
 "The draft is discarded. The map is as it was.": [
 "webmap-form.js:759"
 ],
@@ -39367,14 +39393,14 @@
 "console.js:45040"
 ],
 "The entities could not be read: {0}": [
-"knowledge.js:568"
+"knowledge.js:661"
 ],
 "The entities it begins or ends at are told apart by nothing. Say in Types what tells them apart.": [
 "knowledge-types.js",
-"knowledge-types.js:256"
+"knowledge-types.js:272"
 ],
 "The entities on it stay in the graph.": [
-"knowledge.js:535"
+"knowledge.js:628"
 ],
 "The events are updated.": [
 "lrs-studio.js:480"
@@ -39529,7 +39555,7 @@
 ],
 "The file has no rows. Its first line names the columns.": [
 "knowledge-types.js",
-"knowledge-types.js:174"
+"knowledge-types.js:183"
 ],
 "The file in Graticula:CollaborationCertificateAuthority cannot be read as a PEM certificate: {0}": [
 "collab-studio.js:120"
@@ -39632,12 +39658,16 @@
 "The first row names the columns": [
 "story-builder.js:1013"
 ],
+"The first rows": [
+"knowledge-types.js",
+"knowledge-types.js:238"
+],
 "The first way whose condition fits is taken, and the way with no condition when none does.": [
 "workflow-design.js:122"
 ],
 "The first {0}": [
 "knowledge.js",
-"knowledge.js:576"
+"knowledge.js:669"
 ],
 "The first {0} are listed.": [
 "oriented-viewer.js:905"
@@ -39664,11 +39694,11 @@
 "dashboard.js:1444"
 ],
 "The first {0} rows, in {1} ms": [
-"knowledge.js:665"
+"knowledge.js:774"
 ],
 "The first {0}. Write more of the name to find others.": [
 "knowledge.js",
-"knowledge.js:239"
+"knowledge.js:281"
 ],
 "The first {0}: more wait on you.": [
 "workflow.js",
@@ -41011,7 +41041,7 @@
 "console.js:17123"
 ],
 "The other entity": [
-"knowledge.js:447"
+"knowledge.js:537"
 ],
 "The other layer": [
 "analysis-forms.js:153"
@@ -41298,13 +41328,13 @@
 "graticula-scene-tools.js:827"
 ],
 "The place is set.": [
-"page-kit.js:188"
+"page-kit.js:204"
 ],
 "The place is set: a line.": [
-"page-kit.js:188"
+"page-kit.js:204"
 ],
 "The place is set: an area.": [
-"page-kit.js:188"
+"page-kit.js:204"
 ],
 "The place may be too far from a street.": [
 "experience.js:6893"
@@ -41641,6 +41671,14 @@
 "The related table's fields could not be read: {0}": [
 "webmap-popup-designer.js:328"
 ],
+"The relationship itself": [
+"knowledge.js",
+"knowledge.js:423"
+],
+"The relationship {0}, {1} to {2}": [
+"knowledge.js",
+"knowledge.js:423"
+],
 "The reply URL is copied.": [
 "console.js:33220"
 ],
@@ -41795,7 +41833,7 @@
 ],
 "The saved chart is removed.": [
 "knowledge.js",
-"knowledge.js:535"
+"knowledge.js:628"
 ],
 "The scale a typed place is shown at.": [
 "experience-builder.js:3177"
@@ -42005,7 +42043,7 @@
 "workflow-design.js:27"
 ],
 "The server did not answer": [
-"page-kit.js:72"
+"page-kit.js:76"
 ],
 "The server did not answer for every changed row.": [
 "forms/fill.js:466",
@@ -42529,6 +42567,14 @@
 "console.js:39190",
 "webmap.js:5859"
 ],
+"The table is being made…": [
+"knowledge.js",
+"knowledge.js:710"
+],
+"The table is downloaded: {0}.": [
+"knowledge.js",
+"knowledge.js:716"
+],
 "The tables are in this server's datastore": [
 "console.js:9329"
 ],
@@ -42727,12 +42773,19 @@
 "The type is now {0}.": [
 "form-designer.js:2573"
 ],
+"The type “{0}” is removed.": [
+"knowledge-types.js",
+"knowledge-types.js:127"
+],
+"The types are ready. Load data, or add the first entity.": [
+"knowledge-types.js:42"
+],
 "The types are saved.": [
 "knowledge-types.js",
-"knowledge-types.js:146"
+"knowledge-types.js:152"
 ],
 "The types have changes that are not saved, and data is loaded into the saved ones.": [
-"knowledge-types.js:179"
+"knowledge-types.js:188"
 ],
 "The unit \"{0}\" is not one this runtime knows.": [
 "dashboard-core.js:462"
@@ -42825,15 +42878,15 @@
 "webmap-trace.js:25"
 ],
 "The way to": [
-"knowledge.js:488"
+"knowledge.js:593"
 ],
 "The way: {0}": [
 "knowledge.js",
-"knowledge.js:498"
+"knowledge.js:590"
 ],
 "The way: {0}.": [
 "knowledge.js",
-"knowledge.js:497"
+"knowledge.js:589"
 ],
 "The web map {0}.": [
 "assistant-studio.js:296"
@@ -43132,10 +43185,10 @@
 "console.js:572"
 ],
 "There is no knowledge graph here for everybody. Sign in to see whether it is shared with you.": [
-"knowledge.js:718"
+"knowledge.js:827"
 ],
 "There is no knowledge graph here that you may open. Ask its owner to share it.": [
-"knowledge.js:718"
+"knowledge.js:827"
 ],
 "There is no line from the widget's layers there.": [
 "experience.js:10223"
@@ -43227,7 +43280,7 @@
 ],
 "There is no way of at most {0} relationships between them.": [
 "knowledge.js",
-"knowledge.js:492"
+"knowledge.js:584"
 ],
 "There is no web map in your content to choose.": [
 "app-launcher.js:257"
@@ -43249,14 +43302,14 @@
 ],
 "There is no “{0}” yet.": [
 "knowledge.js",
-"knowledge.js:578"
+"knowledge.js:671"
 ],
 "There is nothing at this address": [
 "dashboard.js:525",
 "dashboard.js:526"
 ],
 "There is nothing in the graph yet.": [
-"knowledge.js:135"
+"knowledge.js:145"
 ],
 "There is nothing to copy yet.": [
 "experience.js:1594",
@@ -43341,7 +43394,7 @@
 ],
 "These relationships go with it: {0}.": [
 "knowledge-types.js",
-"knowledge-types.js:111"
+"knowledge-types.js:118"
 ],
 "These settings could not be read.": [
 "index.html:1531"
@@ -43382,7 +43435,7 @@
 ],
 "They are related.": [
 "knowledge.js",
-"knowledge.js:469"
+"knowledge.js:560"
 ],
 "They ask, and an owner or manager accepts": [
 "console.js:1198"
@@ -43418,7 +43471,7 @@
 "console.js:10395"
 ],
 "They were saved after you opened them. Yours would replace theirs.": [
-"knowledge-types.js:138"
+"knowledge-types.js:144"
 ],
 "Thick": [
 "experience.js:5696",
@@ -43444,7 +43497,7 @@
 "experience.js:9276"
 ],
 "This address names no knowledge graph.": [
-"knowledge.js:716"
+"knowledge.js:825"
 ],
 "This address names no notebook.": [
 "notebook.js:1158"
@@ -43600,7 +43653,7 @@
 "console.js:1162"
 ],
 "This cannot be undone.": [
-"knowledge.js:477"
+"knowledge.js:568"
 ],
 "This cannot be undone. To work together again, one of you sends a new invitation. Tell {0}'s administrator before you end it.": [
 "console.js:44975"
@@ -43693,7 +43746,7 @@
 "dashboard-designer.js:1269"
 ],
 "This device did not say where you are.": [
-"page-kit.js:209"
+"page-kit.js:225"
 ],
 "This dictionary cannot be changed: it is immutable.": [
 "arcade.js:585",
@@ -43826,7 +43879,7 @@
 "console.js:32390"
 ],
 "This has to be filled in.": [
-"knowledge.js:378",
+"knowledge.js:460",
 "workflow.js:569"
 ],
 "This image has {0} bands. Bands are numbered from 1, as ArcGIS shows them.": [
@@ -43864,13 +43917,13 @@
 "story.js:1223"
 ],
 "This is a number.": [
-"knowledge.js:379"
+"knowledge.js:461"
 ],
 "This is a response file. The organization that made the invitation imports it.": [
 "collab-studio.js:88"
 ],
 "This is a whole number.": [
-"knowledge.js:379"
+"knowledge.js:461"
 ],
 "This is an invitation file. The organization that was invited accepts it.": [
 "collab-studio.js:89"
@@ -43880,6 +43933,10 @@
 ],
 "This is its mobile view, drawn because the screen is a phone's.": [
 "dashboard-core.js:161"
+],
+"This is no text file. Save the table as CSV first.": [
+"knowledge-types.js",
+"knowledge-types.js:181"
 ],
 "This is not a collaboration's invitation file.": [
 "collab-studio.js:90"
@@ -43927,6 +43984,9 @@
 ],
 "This is the only time they are shown.": [
 "console.js:34891"
+],
+"This is the same entity: the relationship would go from it to itself.": [
+"knowledge.js:539"
 ],
 "This is what they saved.": [
 "stream-rules.js:590"
@@ -44947,7 +45007,7 @@
 "story-core.js:249"
 ],
 "Tied to": [
-"knowledge.js:341"
+"knowledge.js:408"
 ],
 "Tier": [
 "webmap-trace.js:190",
@@ -45288,8 +45348,8 @@
 "index.html:1630"
 ],
 "Told apart by": [
-"knowledge-types.js:245",
-"knowledge-types.js:71"
+"knowledge-types.js:261",
+"knowledge-types.js:73"
 ],
 "Too many notebooks are running": [
 "notebook.js:763"
@@ -45631,6 +45691,9 @@
 "notebook.js:1053",
 "popup-card.js:53"
 ],
+"Turkish (Windows-1254)": [
+"knowledge-types.js:178"
+],
 "Turkish national grid": [
 "console.js:24871"
 ],
@@ -45920,19 +45983,19 @@
 "story-builder.js:1013"
 ],
 "Type of entity": [
-"knowledge-types.js:64"
+"knowledge-types.js:66"
 ],
 "Type of numbers": [
 "hosted-tasks.json"
 ],
 "Type of relationship": [
-"knowledge-types.js:64"
+"knowledge-types.js:66"
 ],
 "Type of the entity": [
-"knowledge-types.js:258"
+"knowledge-types.js:274"
 ],
 "Type of the property": [
-"knowledge-types.js:94"
+"knowledge-types.js:96"
 ],
 "Type part of a name": [
 "console.js:7572"
@@ -46103,6 +46166,9 @@
 ],
 "Ungroup its layers": [
 "scene.js:279"
+],
+"Unicode (UTF-8)": [
+"knowledge-types.js:178"
 ],
 "Uniform sky": [
 "hosted-tasks.json"
@@ -47179,7 +47245,7 @@
 "console.js:33747"
 ],
 "WHERE a.name CONTAINS 'x' AND b.size > 5": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "WMS and WCS": [
 "console.js:42478",
@@ -47513,6 +47579,9 @@
 "West must be less than east, and south less than north.": [
 "console.js:6814"
 ],
+"Western European (Windows-1252)": [
+"knowledge-types.js:178"
+],
 "What": [
 "console.js:35734",
 "index.html:2224",
@@ -47573,7 +47642,7 @@
 "console.js:11902"
 ],
 "What an entity is shown as on a chart.": [
-"knowledge-types.js:70"
+"knowledge-types.js:72"
 ],
 "What an event does when its route is edited": [
 "lrs-studio.js:675"
@@ -47586,7 +47655,7 @@
 ],
 "What can be chosen for {0}, one on each line": [
 "knowledge-types.js",
-"knowledge-types.js:104"
+"knowledge-types.js:106"
 ],
 "What changes": [
 "console.js:2282"
@@ -47616,19 +47685,19 @@
 "knowledge-studio.js:24"
 ],
 "What has to hold.": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "What is answered; count, sum, avg, min, max and collect reckon over the rest.": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "What is cached, clear it, pre-build an area, offline packages": [
 "console.js:9230"
 ],
 "What is chosen": [
-"knowledge.js:254"
+"knowledge.js:296"
 ],
 "What is chosen on the chart is shown here.": [
-"knowledge.js:328"
+"knowledge.js:395"
 ],
 "What is counted": [
 "site-builder.js:683",
@@ -47645,10 +47714,10 @@
 "console.js:33604"
 ],
 "What is loaded already stays.": [
-"knowledge-types.js:318"
+"knowledge-types.js:334"
 ],
 "What is looked for: entities in ( ), relationships in [ ].": [
-"knowledge.js:624"
+"knowledge.js:724"
 ],
 "What is nearby": [
 "instant-core.js:167"
@@ -47699,7 +47768,7 @@
 "knowledge-core.js:84"
 ],
 "What is written in it is deleted when the types are saved.": [
-"knowledge-types.js:99"
+"knowledge-types.js:101"
 ],
 "What it allows": [
 "console.js:40982"
@@ -47851,10 +47920,10 @@
 "console.js:36760"
 ],
 "What the graph has": [
-"knowledge.js:634"
+"knowledge.js:734"
 ],
 "What the graph is about: people, pipes, reports.": [
-"knowledge-types.js:42"
+"knowledge-types.js:44"
 ],
 "What the map is for, where its data comes from and how current it is.": [
 "console.js:7352"
@@ -48032,7 +48101,7 @@
 "assistant-studio.js:1127"
 ],
 "What you wrote here is not saved.": [
-"page-kit.js:118"
+"page-kit.js:133"
 ],
 "What {0} allows in value {1}": [
 "contingent-studio.js:289"
@@ -48152,7 +48221,7 @@
 "console.js:26326"
 ],
 "Where I am": [
-"page-kit.js:209"
+"page-kit.js:225"
 ],
 "Where a panel changes the stage": [
 "experience-builder.js:4876"
@@ -48287,7 +48356,7 @@
 "hosted-tasks.json"
 ],
 "Which column each property is taken from": [
-"knowledge-types.js:237"
+"knowledge-types.js:253"
 ],
 "Which column identifies a feature for the life of the layer. This server will not make one up: a row number is not stable, and a side table would drift on the first edit.": [
 "console.js:29950"
@@ -48511,7 +48580,7 @@
 "workflow.js:59"
 ],
 "Whoever edits this graph has not said yet what is in it.": [
-"knowledge.js:546"
+"knowledge.js:639"
 ],
 "Whoever has the job": [
 "workflow.js",
@@ -48686,7 +48755,7 @@
 "instant-core.js:194"
 ],
 "With none ticked it can be any type.": [
-"knowledge-types.js:65"
+"knowledge-types.js:67"
 ],
 "With none ticked it shows the items of all the site's groups.": [
 "site-builder.js:674"
@@ -49000,7 +49069,7 @@
 "ErrorResponse.cs"
 ],
 "Write a question first.": [
-"knowledge.js:643"
+"knowledge.js:743"
 ],
 "Write a whole number from 1 to 5,000.": [
 "console.js:40082"
@@ -49330,7 +49399,7 @@
 "console.js:568"
 ],
 "You are no longer signed in. Sign in and do it again: nothing you wrote here is lost.": [
-"page-kit.js:48"
+"page-kit.js:52"
 ],
 "You are no longer signed in. Sign in in another tab, then run the cells again.": [
 "notebook.js:753",
@@ -51189,14 +51258,14 @@
 "footer button": [
 "notebook.js:169",
 "notebook.js:774",
-"page-kit.js:130"
+"page-kit.js:145"
 ],
 "footer button.primary": [
 "notebook.js:140",
-"page-kit.js:123"
+"page-kit.js:138"
 ],
 "footer button:not(.primary)": [
-"knowledge-types.js:310"
+"knowledge-types.js:326"
 ],
 "for S3-compatible stores: minio.example.org:9000": [
 "console.js:27275"
@@ -52111,22 +52180,22 @@
 "dashboard-designer.js:2283"
 ],
 "margin-block-end: 10px": [
-"knowledge.js:669"
+"knowledge.js:778"
 ],
 "margin-block-start: 12px": [
-"knowledge.js:450",
-"knowledge.js:453"
+"knowledge.js:541",
+"knowledge.js:544"
 ],
 "margin-block-start: 14px": [
-"knowledge-types.js:232"
+"knowledge-types.js:248"
 ],
 "margin-block-start: 20px": [
-"knowledge-types.js:66",
-"knowledge-types.js:69",
-"knowledge-types.js:73"
+"knowledge-types.js:68",
+"knowledge-types.js:71",
+"knowledge-types.js:75"
 ],
 "margin-block: -8px 14px": [
-"knowledge-types.js:64"
+"knowledge-types.js:66"
 ],
 "matrix-row type-": [
 "forms/fill.js:1947"
@@ -54711,7 +54780,7 @@
 "{0} bytes": [
 "console.js:22181",
 "page-kit.js",
-"page-kit.js:88"
+"page-kit.js:103"
 ],
 "{0} calculated values": [
 "webmap-form.js:1278"
@@ -55317,7 +55386,7 @@
 ],
 "{0} in all": [
 "knowledge.js",
-"knowledge.js:576"
+"knowledge.js:669"
 ],
 "{0} in the basemap, {1} on top": [
 "console.js:6598"
@@ -56312,7 +56381,7 @@
 ],
 "{0} of them have no place.": [
 "knowledge.js",
-"knowledge.js:596"
+"knowledge.js:689"
 ],
 "{0} of this gallery's basemaps are not on this portal, so they are not listed.": [
 "dashboard.js:3541"
@@ -56331,6 +56400,10 @@
 "graticula.js",
 "oriented-viewer.js",
 "story.js"
+],
+"{0} of {1} are listed.": [
+"knowledge.js",
+"knowledge.js:424"
 ],
 "{0} of {1} basemap layer{2} drawn; {3} could not load": [
 "webmap.js:4310"
@@ -56658,13 +56731,13 @@
 ],
 "{0} rows were refused, so it was stopped there": [
 "knowledge-types.js",
-"knowledge-types.js:290"
+"knowledge-types.js:306"
 ],
 "{0} rows without a location, so this service draws no map. Rows are read and edited on": [
 "console.js:8986"
 ],
 "{0} rows, in {1} ms": [
-"knowledge.js:665"
+"knowledge.js:774"
 ],
 "{0} row{1}.": [
 "dashboard.js:1444"
@@ -57444,7 +57517,7 @@
 ],
 "{0}, to this one": [
 "knowledge.js",
-"knowledge.js:350"
+"knowledge.js:419"
 ],
 "{0}, up to {1}{2}.": [
 "console.js:37199"
@@ -57694,25 +57767,25 @@
 "form-designer.js:1309"
 ],
 "{0}Found": [
-"knowledge.js:230"
+"knowledge.js:272"
 ],
 "{0}Group": [
 "workflow.js:74",
 "workflow.js:89"
 ],
 "{0}Hint": [
-"page-kit.js:149",
-"page-kit.js:150"
+"page-kit.js:165",
+"page-kit.js:166"
 ],
 "{0}Hits": [
 "locator-studio.js:466",
 "locator-studio.js:470"
 ],
 "{0}Kind": [
-"page-kit.js:211"
+"page-kit.js:227"
 ],
 "{0}Map": [
-"page-kit.js:176"
+"page-kit.js:192"
 ],
 "{0}Name": [
 "console.js:1876",
@@ -57744,7 +57817,7 @@
 ],
 "{0}Says": [
 "console.js:45595",
-"knowledge.js:230"
+"knowledge.js:272"
 ],
 "{0}Status": [
 "console.js:1884"
@@ -58166,7 +58239,7 @@
 ],
 "“{0}” has nothing its entities are told apart by, so that each row becomes a new entity, also when it is loaded again.": [
 "knowledge-types.js",
-"knowledge-types.js:250"
+"knowledge-types.js:266"
 ],
 "“{0}” has relationships with “{1}”. Remove them first, or let it be between them.": [
 "ErrorResponse.cs"
@@ -58194,7 +58267,7 @@
 ],
 "“{0}” is added.": [
 "knowledge.js",
-"knowledge.js:432"
+"knowledge.js:522"
 ],
 "“{0}” is an address that begins with http or https.": [
 "ErrorResponse.cs"

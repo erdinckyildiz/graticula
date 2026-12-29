@@ -16,7 +16,7 @@
     chart: { nodes: new Map(), entities: new Map(), links: new Map(), way: new Set(), on: null, x: 0, y: 0, k: 1, saved: "" },
     list: { type: "", text: "", order: "", down: false, rows: [], more: false, map: false, asked: 0 }, ask: { text: "", got: null },
   };
-  const { hasToken, el, add, apart, tl, say, went, reason, heard, exchangeSession, api, locale, clock, day, number, keep, dialog, closes, wrong, well, field, select, mapIn, sweep, geo, ink, fit, placer, ask } = window.GraticulaPageKit(state, { signIn: "/studio/knowledge" });
+  const { hasToken, el, add, apart, tl, say, went, reason, heard, exchangeSession, api, locale, clock, day, number, keep, size, dialog, closes, wrong, well, field, select, mapIn, sweep, geo, ink, fit, placer, ask } = window.GraticulaPageKit(state, { signIn: "/studio/knowledge" });
 
   // ------------------------------------------------------------------------------------------------- what things are called
 
@@ -99,13 +99,15 @@
   /** Something to begin with: what has the most ties, and what it is tied to. */
   async function begin() {
     if (!total(state.about.entities)) return;
+    // As many as can be told apart in the room there is.
+    const some = innerWidth < 700 ? 10 : innerWidth < 1100 ? 16 : 25;
     let first = null;
     if (total(state.about.relationships) && total(state.about.relationships) <= 200000) {
       const got = await post("/query", { query: "MATCH (a)-[r]-() RETURN a, count(r) AS n ORDER BY n DESC LIMIT 1", limit: 1 }).catch(() => null);
       if (got && got.rows.length) first = got.rows[0][0];
     }
-    if (!first) { const got = await api(`${HERE}/entities?take=12`); await put(got.entities, { free: true }); return; }
-    const near = await post("/neighbours", { ids: [first.id], take: 25 });
+    if (!first) { const got = await api(`${HERE}/entities?take=${Math.min(12, some)}`); await put(got.entities, { free: true }); return; }
+    const near = await post("/neighbours", { ids: [first.id], take: some });
     await put(near.entities, { free: true });
   }
 
@@ -125,32 +127,58 @@
       svg("g", { id: "kgWorld" },
         K.lines(all, links()).map(l => svg("g", { class: "kgLink", "data-id": l.link.id, "data-on": chart.on === l.link.id, "data-way": chart.way.has(l.link.id) },
           svg("path", { d: l.path, class: "kgHit" }), svg("path", { d: l.path, "marker-end": `url(#kgArrow${chart.way.has(l.link.id) || chart.on === l.link.id ? "near" : ""})` }),
-          said && !(l.length < 46) ? svg("text", { x: l.x, y: l.y - 4, transform: l.angle ? `rotate(${l.angle} ${l.x} ${l.y})` : null }, short(tieLabel(l.link.type), 18)) : null)),
+          said ? svg("text", { "data-room": l.length ?? 80, x: l.x, y: l.y - 4, transform: l.angle ? `rotate(${l.angle} ${l.x} ${l.y})` : null }, short(tieLabel(l.link.type), 18)) : null)),
         all.map(n => {
           const e = chart.entities.get(n.id);
           return svg("g", { class: "kgNode", "data-id": n.id, "data-on": chart.on === n.id, transform: `translate(${n.x} ${n.y})` },
-            svg("circle", { r: 25, class: "kgRing" }), svg("circle", { r: 20, style: `fill: var(${colour(e.type)})` }), svg("text", { y: 5, class: "kgLetter" }, letter(e.type)), svg("text", { y: 36, class: "kgCalled" }, short(named(e), 24)), svg("title", {}, `${named(e)} — ${typeLabel(e.type)}`));
+            svg("g", { class: "kgBody" }, svg("circle", { r: 25, class: "kgRing" }), svg("circle", { r: 20, style: `fill: var(${colour(e.type)})` }), svg("text", { y: 5, class: "kgLetter" }, letter(e.type))), svg("text", { y: 36, class: "kgCalled" }, short(named(e), 24)), svg("title", {}, `${named(e)} — ${typeLabel(e.type)}`));
         })));
     target.replaceChildren(pic);
-    if (!all.length) target.append(el("p.kgBlank", {}, total(state.about.entities) ? "The chart is empty. Find an entity to put on it." : "There is nothing in the graph yet."));
+    if (!all.length) target.append(blank());
+    zoomed = 0;
     hands(pic);
     moved();
   }
-  /** Where the chart is looked at from. A name stays large enough to read when the chart is small; what the lines say goes. */
+  /** What an empty chart says, with the way on for whoever can do something about it. */
+  function blank() {
+    const some = total(state.about.entities) > 0, edits = state.about.edits, types = state.g.entityTypes.length > 0;
+    return el("div.kgBlank", {}, el("p", {}, some ? "The chart is empty. Find an entity to put on it." : "There is nothing in the graph yet."),
+      !some && edits ? el("p.wfRow", {}, types ? [el("button.primary", { type: "button", id: "kgBlankLoad", onclick: () => window.GraticulaKnowledgeTypes.load() }, "Load data…"), el("button", { type: "button", id: "kgBlankNew", onclick: () => creating() }, "New entity…")] : el("button.primary", { type: "button", id: "kgBlankTypes", onclick: () => { location.hash = "#types"; } }, "Make the types")) : null);
+  }
+  let zoomed = 0;
+  /** Where the chart is looked at from. Names, letters and lines keep the size they are read and hit at when the chart is small. */
   function moved() {
     const world = $("kgWorld");
     if (!world) return;
     world.setAttribute("transform", `translate(${chart.x} ${chart.y}) scale(${chart.k})`);
-    world.style.setProperty("--larger", Math.min(2.6, Math.max(1, 10.5 / (12 * chart.k))).toFixed(2));
-    world.classList.toggle("far", chart.k < .45);
+    if (Math.abs(zoomed - chart.k) < .001) return;
+    zoomed = chart.k;
+    world.style.setProperty("--larger", Math.max(1, 1 / chart.k).toFixed(3));
+    world.style.setProperty("--body", Math.max(1, 12.5 / (20 * chart.k)).toFixed(3));
+    write(world);
   }
-  function whole() {
+  /** Which names there is room for: of the chosen one first, then of who has the most ties. */
+  function write(world) {
+    const larger = Math.max(1, 1 / chart.k), ties = new Map();
+    for (const l of links()) for (const id of [l.from, l.to]) ties.set(id, (ties.get(id) || 0) + 1);
+    const rank = id => (id === chart.on ? 1e6 : ties.get(id) || 0);
+    const names = [...world.querySelectorAll(".kgNode")].map(g => ({ g, id: g.dataset.id, t: g.querySelector(".kgCalled") })).filter(({ id }) => chart.nodes.has(id));
+    const room = K.legible(names.map(({ id, t }) => { const n = chart.nodes.get(id); return { id, x: n.x, y: n.y, width: ([...t.textContent].length * 6.6 + 6) * larger, height: 15 * larger }; }).sort((a, b) => rank(b.id) - rank(a.id)));
+    for (const { id, t } of names) t.classList.toggle("quiet", !room.has(id));
+    for (const t of world.querySelectorAll(".kgLink text")) t.classList.toggle("quiet", Number(t.dataset.room) * chart.k < [...t.textContent].length * 5.8);
+  }
+  /** All of it in sight; `opening` leaves out what is far rather than showing all of it too small to be read. */
+  function whole(opening = false) {
     const target = $("kgChart"), b = K.box(nodes());
     if (!target || !b) { chart.x = (target?.clientWidth || 0) / 2; chart.y = (target?.clientHeight || 0) / 2; chart.k = 1; moved(); return; }
     // The room around the outermost ones is in points of the screen: what is written under them does not shrink with the chart.
     const w = target.clientWidth - 90, h = target.clientHeight - 84;
     chart.k = Math.max(.05, Math.min(1.25, w / Math.max(1, b.width), h / Math.max(1, b.height)));
     chart.x = 45 + (w - b.width * chart.k) / 2 - b.x * chart.k; chart.y = 32 + (h - b.height * chart.k) / 2 - b.y * chart.k;
+    if (opening && chart.k < .4) {
+      const tied = id => links().filter(l => l.from === id || l.to === id).length, at = chart.nodes.get(chart.on) || nodes().map(n => [n, tied(n.id)]).sort((a, c) => c[1] - a[1])[0][0];
+      chart.k = .4; chart.x = target.clientWidth / 2 - at.x * .4; chart.y = target.clientHeight / 2 - at.y * .4;
+    }
     moved();
   }
   function zoom(by, px, py) {
@@ -167,6 +195,9 @@
     if (y < 30) chart.y += 30 - y; else if (y > h - 44) chart.y -= y - h + 44;
     moved();
   }
+  // The picture is drawn again between the two presses of a double one, so what was pressed last is kept beside it.
+  let pressed = { id: null, at: 0 }, inHand = false, wheeled = 0;
+  document.addEventListener("pointerdown", e => { inHand = !!(e.target.closest && e.target.closest("#kgChart")); });
   /** The chart under the hand: it is drawn along, an entity is moved, a second finger makes it larger. */
   function hands(pic) {
     const down = new Map();
@@ -201,13 +232,24 @@
       apartWas = 0;
       if (down.size) return;
       pic.classList.remove("dragging");
-      if (!went && e.type === "pointerup") choose(held);
+      if (!went && e.type === "pointerup") {
+        const again = held && pressed.id === held && e.timeStamp - pressed.at < 450 && chart.nodes.has(held);
+        pressed = again ? { id: null, at: 0 } : { id: held, at: e.timeStamp };
+        if (again) grow([held]); else choose(held);
+      }
       held = null;
     };
     pic.addEventListener("pointerup", up);
     pic.addEventListener("pointercancel", up);
-    pic.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .006), ...spot(e)); }, { passive: false });
-    pic.addEventListener("dblclick", e => { const g = e.target.closest(".kgNode"); if (g) grow([g.dataset.id]); });
+    pic.addEventListener("wheel", e => {
+      // The page under the chart is scrolled past it, until the chart is what somebody is at.
+      if (!e.ctrlKey && !inHand) {
+        const tip = $("kgWheel");
+        if (tip) { tip.hidden = false; clearTimeout(wheeled); wheeled = setTimeout(() => { tip.hidden = true; }, 1600); }
+        return;
+      }
+      e.preventDefault(); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .006), ...spot(e));
+    }, { passive: false });
   }
   /** An entity that is being moved, and the lines to it, without drawing the rest again. */
   function redrawAround(n) {
@@ -250,7 +292,7 @@
       const f = finder("kgFindText", "Find an entity", async e => { await adding([e], e.id); $("kgOneHead")?.focus({ preventScroll: true }); });
       main.replaceChildren(el("div.kgExplore", {},
         el("section.kgFind", { "aria-label": "Find an entity" }, f.box, el("div", { id: "kgOn" })),
-        el("section.kgBox", { "aria-label": "Chart" }, el("div.kgTools", { id: "kgTools" }), el("div", { id: "kgChart", tabindex: -1 }), el("div.kgLegend", { id: "kgLegend" })),
+        el("section.kgBox", { "aria-label": "Chart" }, el("div.kgTools", { id: "kgTools" }), el("div.kgStage", {}, el("div", { id: "kgChart", tabindex: -1 }), el("p.kgWheel", { id: "kgWheel", hidden: true, "aria-hidden": "true" }, "Click the chart, or hold Ctrl, to zoom with the wheel.")), el("div", { id: "kgChosen" }), el("div.kgLegend", { id: "kgLegend" })),
         el("section.kgOne", { id: "kgOne", "aria-label": "What is chosen" })));
     }
     drawTools(); drawPicture(); drawOn(); drawOne();
@@ -259,25 +301,41 @@
 
   function drawTools() {
     const tools = $("kgTools"), some = chart.nodes.size > 0, charts = state.g.charts;
+    tools.hidden = !some && !total(state.about.entities);
     const button = (id, words, act, attrs = {}) => el("button", { type: "button", id, onclick: act, disabled: !some, ...attrs }, words);
     const pick = charts.length ? select([["", "Saved charts", false], ...charts.map(c => [c.id, c.name, true])], chart.saved, openChart) : null;
     if (pick) { pick.id = "kgCharts"; pick.setAttribute("aria-label", "Saved charts"); }
     tools.replaceChildren();
-    add(tools, button("kgIn", "+", () => zoom(1.25), { class: "kgZoom", "aria-label": "Larger" }), button("kgOut", "−", () => zoom(.8), { class: "kgZoom", "aria-label": "Smaller" }), button("kgFit", "Show all", whole),
-      button("kgArrange", "Arrange", () => { K.arrange(nodes(), links(), { free: true }); drawPicture(); whole(); heard(tl("The chart is arranged.")); }),
-      button("kgClear", "Empty the chart", () => { clear(); history.replaceState(null, "", location.pathname + location.search); redraw(); heard(tl("The chart is empty.")); $("kgFindText").focus(); }), pick,
+    add(tools, button("kgIn", "+", () => zoom(1.25), { class: "kgZoom", "aria-label": "Larger" }), button("kgOut", "−", () => zoom(.8), { class: "kgZoom", "aria-label": "Smaller" }), button("kgFit", "Show all", () => whole()),
+      button("kgArrange", "Arrange", () => { const back = asItWas(); K.arrange(nodes(), links(), { free: true }); drawPicture(); whole(); say("The chart is arranged.", false, back("kgArrange")); }),
+      button("kgClear", "Empty the chart", () => { const back = asItWas(); clear(); history.replaceState(null, "", location.pathname + location.search); redraw(); say("The chart is empty.", false, back("kgClear")); $("kgFindText").focus(); }), pick,
       state.about.edits ? button("kgSave", "Save the chart…", saveChart) : null, state.about.edits && chart.saved ? el("button", { type: "button", id: "kgForget", onclick: forgetChart }, "Remove the saved chart…") : null);
     const types = new Map();
     for (const e of chart.entities.values()) types.set(e.type, (types.get(e.type) || 0) + 1);
     $("kgLegend").replaceChildren(...[...types].map(([t, n]) => el("span.kgKind", { translate: "no" }, dot(t), el("span", {}, el("bdi", {}, typeLabel(t)), ` (${number(n)})`))));
   }
 
+  /** The chart as it is now, and a button that brings it back: `asItWas()("the button to go back to")`. */
+  function asItWas() {
+    const all = nodes().map(n => ({ id: n.id, x: n.x, y: n.y })), { on, saved, x, y, k } = chart, way = new Set(chart.way);
+    return id => el("button", { type: "button", id: "kgUndo", onclick: async () => {
+      try {
+        clear();
+        await put(all, { at: new Map(all.map(n => [n.id, n])) });
+        Object.assign(chart, { on: chart.nodes.has(on) || chart.links.has(on) ? on : null, saved, way, x, y, k });
+        redraw();
+        ($(id) || $("kgFindText")).focus();
+        heard(tl("The chart is as it was."));
+      } catch (e) { went(null, e); }
+    } }, "Undo");
+  }
+
   /** What is on the chart, in words: the way to it for whoever does not see or point at the picture. */
   function drawOn() {
     const all = nodes().map(n => chart.entities.get(n.id)).sort((a, b) => typeLabel(a.type).localeCompare(typeLabel(b.type)) || named(a).localeCompare(named(b), locale(), { numeric: true }));
     $("kgOn").replaceChildren();
-    if (all.length) add($("kgOn"), el("h3", {}, `${tl("On the chart")} (${number(all.length)})`),
-      el("ul.kgList", {}, all.map(e => el("li", {}, el("button", { type: "button", id: `kgOn_${e.id}`, "aria-current": chart.on === e.id ? "true" : null, onclick: () => { choose(e.id); seen(e.id); $("kgOneHead")?.focus({ preventScroll: true }); $("kgOneHead")?.scrollIntoView({ block: "nearest" }); } }, dot(e.type), el("span.kgName", { translate: "no", dir: "auto" }, named(e)))))));
+    if (all.length) add($("kgOn"), el("h2", {}, `${tl("On the chart")} (${number(all.length)})`),
+      el("ul.kgList", {}, all.map(e => el("li", {}, el("button", { type: "button", id: `kgOn_${e.id}`, "aria-current": chart.on === e.id ? "true" : null, onclick: () => { choose(e.id); seen(e.id); $("kgOneHead")?.focus({ preventScroll: true }); $("kgOneHead")?.scrollIntoView({ block: "nearest" }); } }, dot(e.type), el("span.kgName", { translate: "no", dir: "auto" }, named(e)), el("span.vh", { translate: "no" }, `, ${typeLabel(e.type)}`))))));
   }
 
   /** Puts entities on the chart as somebody asked for it, and says how many came. */
@@ -286,7 +344,7 @@
       const blank = !chart.nodes.size, n = await put(entities, { free: free || blank });
       if (on && chart.nodes.has(on)) chart.on = on;
       redraw();
-      if (blank || n > 1) whole(); else if (on) seen(on);
+      if (blank || n > 1) whole(blank); else if (on) seen(on);
       heard(n ? tl("Put on the chart: {0}.", number(n)) : tl("It is on the chart already."));
       if (on) near(on);
     } catch (e) { went(null, e); }
@@ -294,9 +352,11 @@
   /** What is one relationship away, put on the chart. */
   async function grow(ids, type = null) {
     try {
-      const got = await post("/neighbours", { ids, take: 300, ...(type ? { type } : {}) });
+      const room = MOST - chart.nodes.size;
+      if (room <= 0) { say(tl("A chart holds {0} entities. Take some off to put others on it.", number(MOST)), true); return; }
+      const got = await post("/neighbours", { ids, take: Math.min(300, room), without: [...chart.nodes.keys()], ...(type ? { type } : {}) });
       await adding(got.entities);
-      if (got.more) say(tl("Only the first {0} relationships were followed. Put the rest on the chart a type at a time.", number(300)));
+      if (ids.length === 1 && chart.on === ids[0]) near(ids[0]);
     } catch (e) { went(null, e); }
   }
 
@@ -316,6 +376,11 @@
   async function near(id) {
     try {
       const got = await post("/neighbours", { ids: [id], take: 200 });
+      // Of what has many ties, the first ones may all be of one type: each type gives some.
+      if (got.more) {
+        const some = await Promise.all([...new Set(got.ties.map(t => t.type))].map(type => post("/neighbours", { ids: [id], take: 24, type })));
+        for (const s of some) { for (const e of s.entities) if (!got.entities.some(x => x.id === e.id)) got.entities.push(e); for (const r of s.relationships) if (!got.relationships.some(x => x.id === r.id)) got.relationships.push(r); }
+      }
       if (chart.on !== id) return;
       around = { id, got };
       if ($("kgOne")) keep(drawOne, "kgOneHead");
@@ -325,33 +390,50 @@
   function drawOne() {
     const box = $("kgOne"), e = chart.entities.get(chart.on), l = chart.links.get(chart.on);
     box.replaceChildren();
+    // Where what is chosen is told below the chart and out of sight, a line under it says so.
+    $("kgChosen").replaceChildren(...(e || l ? [el("button", { type: "button", id: "kgToOne", translate: "no", onclick: () => { $("kgOneHead").focus({ preventScroll: true }); $("kgOne").scrollIntoView({ block: "start" }); } }, e ? dot(e.type) : null, el("bdi.kgName", {}, e ? named(e) : tieLabel(l.type)), el("span", {}, tl("Details")))] : []));
     if (!e && !l) { add(box, el("p.wfHint", {}, chart.nodes.size ? "Choose an entity or a relationship on the chart to see what is written about it. Twice on an entity puts what it is tied to on the chart." : "What is chosen on the chart is shown here.")); return; }
     if (l) {
       const type = K.relationOf(state.g, l.type), end = id => { const x = chart.entities.get(id); return el("button.wfLink", { type: "button", id: `kgEnd_${id}`, translate: "no", dir: "auto", onclick: () => { choose(id); seen(id); $("kgOneHead").focus({ preventScroll: true }); } }, named(x)); };
-      add(box, el("p.wfHint", {}, "Relationship"), el("h3", { id: "kgOneHead", tabindex: -1, translate: "no", dir: "auto" }, tieLabel(l.type)),
-        el("dl.kgValues", {}, el("dt", {}, "It begins at"), el("dd", {}, end(l.from)), el("dt", {}, "It ends at"), el("dd", {}, end(l.to))), type?.properties.length ? [el("h4", {}, "Properties"), values(type.properties, l.properties)] : null,
+      add(box, el("p.wfHint", {}, "Relationship"), el("h2", { id: "kgOneHead", tabindex: -1, translate: "no", dir: "auto" }, tieLabel(l.type)),
+        el("dl.kgValues", {}, el("dt", {}, "It begins at"), el("dd", {}, end(l.from)), el("dt", {}, "It ends at"), el("dd", {}, end(l.to))), type?.properties.length ? [el("h3", {}, "Properties"), values(type.properties, l.properties)] : null,
         state.about.edits ? el("div.kgActs", {}, type?.properties.length ? el("button", { type: "button", id: "kgEdit", onclick: () => editing(l, true) }, "Edit…") : null, el("button.wfRemove", { type: "button", id: "kgDelete", onclick: () => removing(l, true) }, "Delete…")) : null);
       return;
     }
     const type = K.typeOf(state.g, e.type), got = around.id === e.id ? around.got : null;
-    add(box, kind(e.type), el("h3", { id: "kgOneHead", tabindex: -1, translate: "no", dir: "auto" }, named(e)), values(type?.properties || [], e.properties));
+    add(box, kind(e.type), el("h2", { id: "kgOneHead", tabindex: -1, translate: "no", dir: "auto" }, named(e)), values(type?.properties || [], e.properties));
     add(box, el("div.kgActs", {}, state.about.edits ? [el("button", { type: "button", id: "kgEdit", onclick: () => editing(e) }, "Edit…"), el("button", { type: "button", id: "kgRelate", onclick: () => relating(e) }, "Relate it to…")] : null,
       el("button", { type: "button", id: "kgWay", onclick: () => wayTo(e) }, "Find the way to…"), el("button", { type: "button", id: "kgOff", onclick: () => { lose(e.id); redraw(); history.replaceState(null, "", location.pathname + location.search); heard(tl("It is off the chart.")); $("kgFindText").focus(); } }, "Take off the chart"),
       state.about.edits ? el("button.wfRemove", { type: "button", id: "kgDelete", onclick: () => removing(e) }, "Delete…") : null));
-    add(box, el("h4", { id: "kgTies" }, "Tied to"));
+    add(box, el("h3", { id: "kgTies" }, "Tied to"));
     if (!got) { add(box, el("p.wfHint", {}, "Loading…")); return; }
     if (!got.relationships.length) { add(box, el("p.wfHint", {}, "Nothing yet.")); return; }
-    const others = new Map(got.entities.map(x => [x.id, x])), groups = new Map();
-    for (const r of got.relationships) { const out = r.from === e.id, k = `${out ? ">" : "<"}${r.type}`; if (!groups.has(k)) groups.set(k, { type: r.type, out, all: [] }); groups.get(k).all.push(others.get(out ? r.to : r.from)); }
-    const off = got.entities.filter(x => !chart.nodes.has(x.id)).length;
-    if (off) add(box, el("p", {}, el("button", { type: "button", id: "kgGrow", onclick: () => grow([e.id]) }, got.more ? "Put them on the chart" : tl("Put {0} more on the chart", number(off)))));
-    for (const { type: t, out, all } of groups.values()) {
-      const missing = all.filter(x => x && !chart.nodes.has(x.id));
-      add(box, el("section.kgTie", {}, el("h5", { translate: "no" }, out ? apart(tieLabel(t)) : tl("{0}, to this one", apart(tieLabel(t))), ` (${number(all.length)})`),
-        el("ul.kgList", {}, all.slice(0, 12).filter(Boolean).map(x => el("li", {}, el("button", { type: "button", id: `kgTo_${out ? "o" : "i"}${t.length}_${x.id}`, onclick: async () => { if (chart.nodes.has(x.id)) { choose(x.id); seen(x.id); } else await adding([x], x.id); $("kgOneHead")?.focus({ preventScroll: true }); $("kgOneHead")?.scrollIntoView({ block: "nearest" }); } }, dot(x.type), el("span.kgName", { translate: "no", dir: "auto" }, named(x)), chart.nodes.has(x.id) ? null : el("span.wfHint", {}, "Not on the chart"))))),
-        all.length > 12 && missing.length ? el("p", {}, el("button.wfLink", { type: "button", id: `kgAll_${out ? "o" : "i"}_${t.replace(/\W/g, "_")}`, onclick: () => grow([e.id], t) }, tl("Put all {0} on the chart", number(all.length)))) : null));
+    const others = new Map(got.entities.map(x => [x.id, x])), groups = new Map(got.ties.map(t => [`${t.out ? ">" : "<"}${t.type}`, { ...t, all: [] }]));
+    for (const r of got.relationships) groups.get(`${r.from === e.id ? ">" : "<"}${r.type}`)?.all.push([r, others.get(r.from === e.id ? r.to : r.from)]);
+    // What is left is counted by relationships: those between two that are on the chart are on it too.
+    const drawn = (type, out) => links().filter(x => (out !== false && x.from === e.id || out !== true && x.to === e.id && x.from !== e.id) && (!type || x.type === type)).length;
+    const room = MOST - chart.nodes.size, left = got.ties.reduce((s, t) => s + t.count, 0) - drawn(null);
+    const off = got.more ? left : got.entities.filter(x => !chart.nodes.has(x.id)).length;
+    if (off > 0) add(box, room > 0 ? el("p", {}, el("button", { type: "button", id: "kgGrow", onclick: () => grow([e.id]) }, tl("Put {0} more on the chart", number(Math.min(off, 300, room))))) : el("p.wfHint", {}, tl("A chart holds {0} entities. Take some off to put others on it.", number(MOST))));
+    for (const { type: t, out, count, all } of groups.values()) {
+      const more = count - drawn(t, out), label = out ? apart(tieLabel(t)) : tl("{0}, to this one", apart(tieLabel(t)));
+      add(box, el("section.kgTie", {}, el("h4", { translate: "no" }, label, ` (${number(count)})`),
+        el("ul.kgList", {}, all.filter(([, x]) => x).slice(0, 12).map(([r, x]) => el("li", {},
+          el("button", { type: "button", id: `kgTo_${r.id}`, onclick: async () => { if (chart.nodes.has(x.id)) { choose(x.id); seen(x.id); } else await adding([x], x.id); toOne(); } }, dot(x.type), el("span.kgName", { translate: "no", dir: "auto" }, named(x)), chart.nodes.has(x.id) ? null : el("span.wfHint", {}, "Not on the chart")),
+          el("button.kgTieOpen", { type: "button", id: `kgTie_${r.id}`, title: tl("The relationship itself"), "aria-label": tl("The relationship {0}, {1} to {2}", tieLabel(t), named(out ? e : x), named(out ? x : e)), onclick: () => tie(r, x) }, icon())))),
+        count > 12 ? el("p.kgMoreTies", {}, el("span.wfHint", {}, tl("{0} of {1} are listed.", number(Math.min(12, all.length)), number(count))), more > 0 && room > 0 ? el("button.wfLink", { type: "button", id: `kgAll_${out ? "o" : "i"}_${t.replace(/\W/g, "_")}`, onclick: () => grow([e.id], t) }, tl("Put {0} more on the chart", number(Math.min(more, 300, room)))) : null) : null));
     }
-    if (got.more) add(box, el("p.wfHint", {}, tl("Only the first {0} relationships are listed.", number(200))));
+  }
+  const icon = () => { const s = svg("svg", { viewBox: "0 0 20 20", width: 18, height: 18, "aria-hidden": "true", focusable: "false" }); s.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4.5" cy="10" r="2.6"/><circle cx="15.5" cy="10" r="2.6"/><path d="M7.1 10h5.8"/></g>'; return s; };
+  const toOne = () => { const h = $("kgOneHead"); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: "nearest" }); } };
+  /** A relationship chosen from a list rather than on the picture: both its ends are put on the chart first. */
+  async function tie(r, ...ends) {
+    try {
+      const missing = ends.filter(x => !chart.nodes.has(x.id));
+      if (missing.length) { const blank = !chart.nodes.size; await put(missing); redraw(); if (blank) whole(true); }
+      if (!chart.links.has(r.id)) return;
+      choose(r.id); seen(r.from); seen(r.to); toOne();
+    } catch (x) { went(null, x); }
   }
 
   // ------------------------------------------------------------------------------------------------- changing
@@ -363,7 +445,7 @@
     if (p.type === "place") {
       const kept = value ? { type: value.type, coordinates: value.coordinates } : null, where = placer(id, kept);
       where.box.querySelector("legend").textContent = p.label; where.box.querySelector("legend").setAttribute("translate", "no");
-      return { box: where.box, whole: true, show: where.show, changed: where.changed, read: () => { const v = where.read(); return v === undefined ? undefined : v; }, focus: () => $(`${id}X`) };
+      return { box: where.box, whole: true, show: where.show, changed: where.changed, raw: () => { const v = where.read(); return v || null; }, read: () => { const v = where.read(); return v === undefined ? undefined : v; }, focus: () => $(`${id}X`) };
     }
     let input;
     if (p.type === "yesno") input = select([["", "—", true], ["true", tl("Yes"), true], ["false", tl("No"), true]], value === undefined || value === null ? "" : String(value));
@@ -373,7 +455,7 @@
     else if (p.type === "datetime") input = el("input", { type: "datetime-local", value: value ? here(value) : "" });
     else input = el("input", { type: p.type === "link" ? "url" : "text", inputmode: ["integer", "number"].includes(p.type) ? (p.type === "integer" ? "numeric" : "decimal") : null, autocomplete: "off", dir: ["integer", "number", "link"].includes(p.type) ? "ltr" : "auto", value: value ?? "" });
     const was = input.value;
-    return { box: made(input), changed: () => input.value !== was, focus: () => input, read: () => {
+    return { box: made(input), changed: () => input.value !== was, raw: () => input.value.trim() || null, focus: () => input, read: () => {
       const v = input.value.trim();
       if (!v) { if (p.required) { wrong(input, "This has to be filled in."); return undefined; } return null; }
       if (["integer", "number"].includes(p.type)) { const n = v.replace(",", "."); if (!(p.type === "integer" ? /^[-+]?\d+$/ : /^[-+]?(\d+\.?\d*|\.\d+)$/).test(n)) { wrong(input, p.type === "integer" ? "This is a whole number." : "This is a number."); return undefined; } return Number(n); }
@@ -387,6 +469,8 @@
     const all = properties.map((p, i) => ({ p, w: writes(p, of[p.name], i) }));
     return {
       box: el("div.wfPair", {}, all.map(({ w }) => { if (w.whole) w.box.style.gridColumn = "1 / -1"; return w.box; })), show: () => all.forEach(({ w }) => w.show && w.show()), changed: () => all.some(({ w }) => w.changed()),
+      /** What is written, right or wrong, by property: for another form that has the same ones. */
+      raw: () => Object.fromEntries(all.map(({ p, w }) => [p.name, { type: p.type, value: w.raw() }])),
       read(whole = false) { const got = {}; for (const { p, w } of all) { const v = w.read(); if (v === undefined) return undefined; if (whole ? v !== null : w.changed()) got[p.name] = v; } return got; },
       /** What the server refused, beside the field it is about. */
       said(e) { const at = all.find(({ p }) => e.message.includes(`“${p.label}”`) || e.message.includes(` ${p.label} `)); if (!at) return false; wrong(at.w.focus(), reason(e)); return true; },
@@ -419,8 +503,14 @@
 
   function creating(first = null, done = null) {
     if (!state.g.entityTypes.length) { location.hash = "#types"; say("Make a type of entity first: a graph says what its entities are."); return; }
-    let f = null;
-    const place = el("div"), draw = name => { f = form(K.typeOf(state.g, name).properties, {}); place.replaceChildren(f.box); f.show(); };
+    let f = null, wrote = false, had = {};
+    // What was written before the type was changed is for the properties the other type has too.
+    const place = el("div"), draw = name => {
+      const properties = K.typeOf(state.g, name).properties;
+      if (f) { wrote = wrote || f.changed(); had = { ...had, ...Object.fromEntries(Object.entries(f.raw()).filter(([, v]) => v.value !== null)) }; }
+      f = form(properties, Object.fromEntries(properties.filter(p => had[p.name]?.type === p.type).map(p => [p.name, had[p.name].value])));
+      place.replaceChildren(f.box); f.show();
+    };
     const which = select(state.g.entityTypes.map(t => [t.name, t.label, true]), first || state.list.type || state.g.entityTypes[0].name, draw);
     dialog("New entity", [field("kgNewType", "Type", which), place], [closes(), doing("Add it", async box => {
       const values = f.read(true);
@@ -432,7 +522,7 @@
         if (done) done(made); else if ($("kgChart")) await adding([made], made.id); else heard(tl("“{0}” is added.", named(made)));
         drawBar();
       } catch (e) { if (!f.said(e)) box.says(reason(e), true); }
-    })], { wide: true, written: () => f.changed() });
+    })], { wide: true, written: () => wrote || f.changed() });
     draw(which.value);
     which.focus();
   }
@@ -446,6 +536,7 @@
     const draw = () => {
       if (!other) { const find = finder("kgOther", "The other entity", x => { other = x; draw(); which?.focus(); }); place.replaceChildren(find.box); rest.replaceChildren(); find.input.focus(); return; }
       place.replaceChildren(el("div.kgPicked", {}, dot(other.type), el("span.kgName", { translate: "no", dir: "auto" }, named(other)), el("button", { type: "button", onclick: () => { other = null; draw(); } }, "Another one")));
+      if (other.id === e.id) place.append(el("p.wfHint", {}, "This is the same entity: the relationship would go from it to itself."));
       const all = ways();
       if (!all.length) { which = null; rest.replaceChildren(el("p.bad", { style: "margin-block-start: 12px" }, tl("No type of relationship goes between “{0}” and “{1}”. Add one in Types.", typeLabel(e.type), typeLabel(other.type)))); return; }
       const fields = el("div"), props = v => { const r = all.find(([k]) => k === v)[1]; f = form(r.properties, {}); fields.replaceChildren(f.box); f.show(); };
@@ -484,8 +575,9 @@
   }
 
   function wayTo(e) {
-    let steps = 6;
-    const find = finder("kgWayTo", "The way to", async other => {
+    let steps = 6, wanted = null;
+    const looks = async other => {
+      wanted = other;
       box.says("Looking for the way…");
       try {
         const got = await post("/path", { from: e.id, to: other.id, most: steps });
@@ -497,9 +589,10 @@
         heard(tl("The way: {0}.", got.entities.map(named).join(", ")));
         say(tl("The way: {0}", got.entities.map(x => apart(named(x))).join(" → ")));
       } catch (x) { box.says(reason(x), true); }
-    });
-    const most = select([3, 6, 10, 20].map(n => [String(n), number(n), true]), "6", v => { steps = Number(v); });
-    const box = dialog(tl("From “{0}”", named(e)), [find.box, field("kgWayMost", "At most this many relationships", most)], [closes()], {});
+    };
+    const find = finder("kgWayTo", "The way to", looks);
+    const most = select([3, 6, 10, 20].map(n => [String(n), number(n), true]), "6", v => { steps = Number(v); if (wanted) looks(wanted); });
+    const box = dialog(tl("From “{0}”", named(e)), [field("kgWayMost", "At most this many relationships", most), find.box], [closes()], {});
     find.input.focus();
   }
 
@@ -548,7 +641,7 @@
       const which = select(types.map(t => [t.name, `${apart(t.label)} (${number(state.about.entities[t.name] || 0)})`, true]), type, v => { location.hash = `#entities=${encodeURIComponent(v)}`; });
       let wait = 0;
       const words = el("input", { type: "search", autocomplete: "off", dir: "auto", value: l.text, oninput: () => { clearTimeout(wait); wait = setTimeout(() => { l.text = words.value.trim(); readList(); }, 250); } });
-      $("wfMain").replaceChildren(el("div.kgRows", { id: "kgRows" }, el("div.kgBar", {}, field("kgType", "Type", which), field("kgWords", "Search", words), el("button", { type: "button", id: "kgAsMap", hidden: true, onclick: () => { l.map = !l.map; drawRows(); } }), el("button", { type: "button", id: "kgCsv", onclick: download }, "Download as CSV")),
+      $("wfMain").replaceChildren(el("div.kgRows", { id: "kgRows" }, el("div.kgBar", {}, field("kgType", "Type", which), field("kgWords", "Search", words), el("button", { type: "button", id: "kgAsMap", hidden: true, onclick: () => { l.map = !l.map; drawRows(); } }), el("button", { type: "button", id: "kgCsv", onclick: download }, arriving ? "Stop the download" : "Download as CSV"), el("p.wfHint", { id: "kgCsvSays", role: "status" })),
         el("p.wfCount", { id: "kgCount", role: "status" }), el("div", { id: "kgTableBox" })));
     }
     if ($("kgType").value !== type) $("kgType").value = type;
@@ -572,7 +665,7 @@
     if (!$("kgRows")) return;
     const l = state.list, type = K.typeOf(state.g, l.type), spot = type.properties.find(p => p.type === "place"), all = state.about.entities[l.type] || 0;
     if (!spot) l.map = false;
-    $("kgAsMap").hidden = !spot; $("kgAsMap").textContent = l.map ? "Table" : "Map"; $("kgCsv").disabled = !l.rows.length;
+    $("kgAsMap").hidden = !spot; $("kgAsMap").textContent = l.map ? "Table" : "Map"; $("kgCsv").disabled = !l.rows.length && !arriving;
     $("kgCount").textContent = l.rows.length ? (l.more ? tl("The first {0}", number(l.rows.length)) : l.text ? tl("Found: {0}", number(l.rows.length)) : tl("{0} in all", number(all))) : l.text ? tl("Nothing in the graph has “{0}”.", l.text) : "";
     const box = $("kgTableBox");
     if (!l.rows.length) { box.replaceChildren(l.text ? "" : el("p.wfNone", {}, tl("There is no “{0}” yet.", type.label), " ", state.about.edits ? el("button.wfLink", { type: "button", onclick: () => creating(type.name) }, "Add one") : null)); sweep(); return; }
@@ -607,16 +700,23 @@
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  /** Every entity that is found, and not only those shown. */
+  let arriving = null;
+  /** Every entity that is found, and not only those shown: the server writes the table, however long. */
   async function download() {
-    const type = K.typeOf(state.g, state.list.type), rows = [], button = $("kgCsv");
-    button.setAttribute("aria-disabled", "true");
+    if (arriving) { arriving.abort(); return; }
+    const type = K.typeOf(state.g, state.list.type), button = $("kgCsv"), l = state.list, mine = arriving = new AbortController();
+    const says = words => { if ($("kgCsvSays")) $("kgCsvSays").textContent = words; };
+    button.textContent = "Stop the download";
+    says(tl("The table is being made…"));
+    let told = 0;
     try {
-      for (let more = true; more && rows.length < 200000;) { const got = await api(`${HERE}/entities?${query(rows.length, 1000)}`); rows.push(...got.entities); more = got.more; $("kgCount").textContent = tl("Read so far: {0}", number(rows.length)); }
-      save(type.label, K.sheet(type.properties.map(p => p.name), rows.map(e => type.properties.map(p => { const v = e.properties[p.name]; if (p.type !== "place" || !v) return v; const { bbox, ...g } = v; return g; }))));
-    } catch (e) { went(null, e); }
-    button.removeAttribute("aria-disabled");
-    drawRows();
+      const file = await api(`${HERE}/entities.csv?${new URLSearchParams({ type: l.type, ...(l.text ? { text: l.text } : {}), ...(l.order ? { order: l.order, down: l.down } : {}) })}`, { blob: true, signal: mine.signal,
+        seen: n => { if (Date.now() - told > 1000) { told = Date.now(); says(tl("Downloaded so far: {0}", size(n))); } } });
+      save(type.label, file);
+      says(tl("The table is downloaded: {0}.", size(file.size)));
+    } catch (e) { says(e.name === "AbortError" ? tl("The download is stopped.") : ""); if (e.name !== "AbortError") went(null, e); }
+    arriving = null;
+    if ($("kgCsv")) $("kgCsv").textContent = "Download as CSV";
   }
 
   // ------------------------------------------------------------------------------------------------- questions
@@ -631,8 +731,8 @@
       field("kgText", "A question, in openCypher", words, "It reads and changes nothing. Ctrl+Enter asks it."),
       el("div.wfRow", {}, el("button.primary", { type: "button", id: "kgRun", onclick: run }, "Ask"), examples.length ? (() => { const s = select([["", "Examples", false], ...examples.map(([n], i) => [String(i), n, false])], "", v => { if (v === "") return; words.value = state.ask.text = examples[v][1]; s.value = ""; words.focus(); }); s.id = "kgExamples"; s.setAttribute("aria-label", "Examples"); return s; })() : null),
       el("p.wfHint", { id: "kgAskSays", role: "status" }), el("div", { id: "kgAnswer" })),
-    el("aside.kgHelp", { "aria-label": "Help with questions" }, el("h3", {}, "What the graph has"), el("ul", { translate: "no", dir: "ltr" }, state.g.entityTypes.map(t => el("li", {}, el("code", {}, `(:${K.quoted(t.name)})`), props(t))), state.g.relationshipTypes.map(t => el("li", {}, el("code", {}, `[:${K.quoted(t.name)}]`), props(t)))),
-      el("h3", {}, "How to ask"), el("ul", {}, HELP.map(([code, says]) => el("li", {}, el("code", { translate: "no", dir: "ltr" }, code), el("br"), says))))));
+    el("aside.kgHelp", { "aria-label": "Help with questions" }, el("h2", {}, "What the graph has"), el("ul", { translate: "no", dir: "ltr" }, state.g.entityTypes.map(t => el("li", {}, el("code", {}, `(:${K.quoted(t.name)})`), props(t))), state.g.relationshipTypes.map(t => el("li", {}, el("code", {}, `[:${K.quoted(t.name)}]`), props(t)))),
+      el("h2", {}, "How to ask"), el("ul", {}, HELP.map(([code, says]) => el("li", {}, el("code", { translate: "no", dir: "ltr" }, code), el("br"), says))))));
     if (state.ask.got) drawAnswer();
   }
   let running = null;
@@ -654,10 +754,19 @@
     if (v === null || v === undefined) return "";
     if (typeof v !== "object") return typeof v === "boolean" ? tl(v ? "Yes" : "No") : typeof v === "number" ? el("span", { dir: "ltr" }, decimals(v)) : v;
     if (v.object === "entity") return el("a", { href: `#entity=${v.id}` }, named(v));
-    if (v.object === "relationship") return tieLabel(v.type);
+    if (v.object === "relationship") return v.from ? el("button.wfLink", { type: "button", onclick: () => toTie(v) }, tieLabel(v.type)) : tieLabel(v.type);
     if (v.object === "path") return v.path.map((x, i) => [i ? " → " : "", cell(x)]);
     if (Array.isArray(v)) return v.map((x, i) => [i ? ", " : "", cell(x)]);
     return typeof v.type === "string" && v.coordinates ? text({ type: "place" }, v) : JSON.stringify(v);
+  }
+  /** A relationship of an answer, on the chart between its two ends. */
+  async function toTie(v) {
+    try {
+      const got = await post("/find", { ids: [v.from, v.to] });
+      history.pushState(null, "", location.pathname + location.search);
+      await route();
+      await tie(v, ...got.entities);
+    } catch (e) { went(null, e); }
   }
   const flat = v => (v && typeof v === "object" ? (v.object === "entity" ? named(v) : v.object === "relationship" ? tieLabel(v.type) : v.object === "path" ? v.path.map(flat).join(" → ") : Array.isArray(v) ? v.map(flat).join(", ") : JSON.stringify(v)) : v);
   function drawAnswer() {
@@ -668,7 +777,7 @@
     if (!got.rows.length) return;
     add(box, el("div.wfRow", { style: "margin-block-end: 10px" }, found.entities.length ? el("button", { type: "button", id: "kgToChartToo", onclick: async () => { history.pushState(null, "", location.pathname + location.search); await route(); await adding(found.entities, null, true); $("kgChart").focus({ preventScroll: true }); } }, tl("Put the entities on the chart ({0})", number(found.entities.length))) : null,
       el("button", { type: "button", id: "kgAnswerCsv", onclick: () => save(state.about.item.title, K.sheet(got.columns, got.rows.map(r => r.map(flat)))) }, "Download as CSV")),
-    el("div.kgTable", { tabindex: 0, role: "group", "aria-label": "Answer", id: "kgAnswerTable" }, el("table", { translate: "no" }, el("thead", {}, el("tr", {}, got.columns.map(c => el("th", { scope: "col", dir: "ltr" }, c)))), el("tbody", {}, got.rows.map(r => el("tr", {}, r.map(v => el("td", { class: typeof v === "number" ? "number" : null, dir: "auto" }, cell(v)))))))));
+    el("div.kgTable", { tabindex: 0, role: "group", "aria-label": "Answer", id: "kgAnswerTable" }, el("table", { translate: "no" }, el("thead", {}, el("tr", {}, got.columns.map(c => el("th", { scope: "col" }, el("bdi", {}, c))))), el("tbody", {}, got.rows.map(r => el("tr", {}, r.map(v => el("td", { class: typeof v === "number" ? "number" : null, dir: "auto" }, cell(v)))))))));
   }
 
   // ------------------------------------------------------------------------------------------------- where the page is
@@ -697,8 +806,8 @@
       try {
         if (id && !chart.nodes.has(id)) { const got = await post("/find", { ids: [id] }); if (!got.entities.length) say("That entity is not in the graph any more.", true); else await adding(got.entities, id); }
         else if (id) { chart.on = id; redraw(); seen(id); near(id); }
-        else if (!chart.nodes.size && was === null) { await begin(); redraw(); whole(); }
-        else whole();
+        else if (!chart.nodes.size && was === null) { await begin(); redraw(); whole(true); }
+        else whole(true);
         if (id && was !== null && !["", "#", "#entity"].includes(was)) $("kgOneHead")?.focus({ preventScroll: true });
       } catch (e) { went(null, e); }
     }
@@ -733,7 +842,7 @@
   window.addEventListener("hashchange", route);
   window.addEventListener("beforeunload", e => { if (window.GraticulaKnowledgeTypes?.dirty()) { e.preventDefault(); e.returnValue = ""; } });
 
-  window.GraticulaKnowledgePage = { $, HERE, state, el, add, apart, tl, say, went, reason, heard, api, dialog, closes, wrong, well, field, select, ask, keep, number, dot, edit, recount, saveGraph, drawBar, doing, redraw, clear,
-    refresh: async () => { await recount(); if (chart.nodes.size) { await put([]); redraw(); } else if ($("kgChart")) { await begin(); redraw(); whole(); } if ($("kgRows")) { $("kgRows").remove(); drawEntities(); } drawBar(); } };
+  window.GraticulaKnowledgePage = { $, HERE, state, el, add, apart, tl, say, went, reason, heard, api, dialog, closes, wrong, well, field, select, ask, keep, number, dot, edit, recount, creating, total, saveGraph, drawBar, doing, redraw, clear,
+    refresh: async () => { await recount(); if (chart.nodes.size) { await put([]); redraw(); } else if ($("kgChart")) { await begin(); redraw(); whole(true); } if ($("kgRows")) { $("kgRows").remove(); drawEntities(); } drawBar(); } };
   document.addEventListener("DOMContentLoaded", open);
 })();

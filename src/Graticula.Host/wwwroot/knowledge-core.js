@@ -162,7 +162,7 @@
     return links.filter(l => at.has(l.from) && at.has(l.to)).map(l => {
       const a = at.get(l.from), b = at.get(l.to), k = pair(l), i = had.get(k) || 0, n = many.get(k);
       had.set(k, i + 1);
-      if (a === b) { const r = radius + 14 + i * 12; return { link: l, path: `M${a.x - 9} ${a.y - radius}C${a.x - r} ${a.y - radius - r} ${a.x + r} ${a.y - radius - r} ${a.x + 9} ${a.y - radius - 3}`, x: a.x, y: a.y - radius - r * .8, angle: 0 }; }
+      if (a === b) { const r = radius + 26 + i * 14; return { link: l, path: `M${a.x - 9} ${a.y - radius}C${a.x - r} ${a.y - radius - r} ${a.x + r} ${a.y - radius - r} ${a.x + 9} ${a.y - radius - 3}`, x: a.x, y: a.y - radius - r * .8, angle: 0 }; }
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, side = l.from < l.to ? 1 : -1, bend = (i - (n - 1) / 2) * 34 * side;
       const mx = (a.x + b.x) / 2 - dy / d * bend, my = (a.y + b.y) / 2 + dx / d * bend;
       const cut = (p, gap) => { const vx = mx - p.x, vy = my - p.y, v = Math.hypot(vx, vy) || 1; return [p.x + vx / v * Math.min(gap, v), p.y + vy / v * Math.min(gap, v)]; };
@@ -180,8 +180,33 @@
     const x = nodes.map(n => n.x), y = nodes.map(n => n.y), min = a => a.reduce((s, v) => Math.min(s, v), Infinity), max = a => a.reduce((s, v) => Math.max(s, v), -Infinity);
     return { x: min(x), y: min(y), width: max(x) - min(x), height: max(y) - min(y) };
   }
+  /**
+   * Whose name is written, of `{ id, x, y, width, height }` in the order of who matters most: a name that would stand on another
+   * is left out.
+   */
+  function legible(names) {
+    const kept = [];
+    for (const n of names) if (!kept.some(k => Math.abs(k.x - n.x) < (k.width + n.width) / 2 && Math.abs(k.y - n.y) < (k.height + n.height) / 2)) kept.push(n);
+    return new Set(kept.map(n => n.id));
+  }
 
   // ------------------------------------------------------------------------------------------------- tables
+
+  /** What a file of a table may be written in: what a spreadsheet saves where it is not told to use Unicode. */
+  const ENCODINGS = ["utf-8", "windows-1252", "windows-1254", "windows-1250", "windows-1251", "windows-1253", "windows-1256"];
+  /**
+   * The bytes of a file as text, `{ text, encoding }`, or null when they are no text. What is not UTF-8 is read as the reader's
+   * language is written on Windows, until they say which it is.
+   */
+  function decode(bytes, encoding = null, language = "en") {
+    const mark = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
+    if (mark) return { text: new TextDecoder(mark).decode(bytes), encoding: mark };
+    if (bytes.subarray(0, 65536).includes(0)) return null;
+    if (encoding) return { text: new TextDecoder(encoding).decode(bytes), encoding };
+    try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), encoding: "utf-8" }; } catch { /* another one */ }
+    const guess = { tr: "windows-1254", ar: "windows-1256" }[String(language).slice(0, 2)] || "windows-1252";
+    return { text: new TextDecoder(guess).decode(bytes), encoding: guess };
+  }
 
   /** CSV as rows of texts, by RFC 4180, with whichever of comma, semicolon and tab parts the first line. */
   function csv(text) {
@@ -276,7 +301,7 @@
     return { entities: [...entities.values()], relations: [...relations.values()] };
   }
 
-  const api = { PROPERTY_TYPES, LENGTH, read, written, typeOf, relationOf, nameOf, titleOf, problem, between, quoted, examples, arrange, lines, box, csv, sheet, guess, typeFrom, valueFor, entitiesFrom, relationsFrom, found, copy };
+  const api = { PROPERTY_TYPES, LENGTH, ENCODINGS, decode, legible, read, written, typeOf, relationOf, nameOf, titleOf, problem, between, quoted, examples, arrange, lines, box, csv, sheet, guess, typeFrom, valueFor, entitiesFrom, relationsFrom, found, copy };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaKnowledge = api;
 })(typeof self !== "undefined" ? self : this);

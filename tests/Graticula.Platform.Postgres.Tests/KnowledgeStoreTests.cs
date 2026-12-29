@@ -230,6 +230,24 @@ public sealed class KnowledgeStoreTests : PostgresFixture
         Assert.Equal((4, 3), (near.Entities.Count, near.Relations.Count));
         Assert.True((await _store.AroundAsync(_item, [Id(all, "Can")], "Knows", 1, CancellationToken.None)).More);
 
+        // What is on a chart already is not followed again, so that the next hundred are others.
+        Assert.Empty((await _store.AroundAsync(_item, [Id(all, "Can")], null, 100, CancellationToken.None, [.. near.Entities.Select(e => e.Id)])).Relations);
+        KnowledgePart rest = await _store.AroundAsync(_item, [Id(all, "Can")], null, 100, CancellationToken.None, [Id(all, "Can"), Id(all, "Harita")]);
+        Assert.All(rest.Relations, r => Assert.Equal("Knows", r.Type));
+        Assert.Equal(2, rest.Relations.Count);
+        IReadOnlyList<KnowledgeTies> ties = await _store.TiesAsync(_item, Id(all, "Can"), CancellationToken.None);
+        Assert.Equal((3, 1), (ties.Sum(t => t.Count), ties.Where(t => t is { Type: "WorksFor", Out: true }).Sum(t => t.Count)));
+
+        List<string?> every = [];
+
+        await foreach (KnowledgeEntity e in _store.AllAsync(_item, "Person", null, "age", true, null, CancellationToken.None))
+        {
+            every.Add((string?)e.Properties["name"]);
+        }
+
+        Assert.Equal(all.Count(e => e.Type == "Person"), every.Count);
+        Assert.Equal(["Can", "Ada"], every.Take(2));
+
         Assert.Equal("Pia O'Neil-Öz", (string?)Assert.Single((await _store.ListAsync(_item, null, "neil ö", null, false, 0, 10, null, CancellationToken.None)).Entities).Properties["name"]);
         Assert.Equal("Ada", (string?)(await _store.ListAsync(_item, null, "ad", null, false, 0, 10, new Dictionary<string, string> { ["Person"] = "name" }, CancellationToken.None)).Entities[0].Properties["name"]);
         Assert.Empty((await _store.ListAsync(_item, null, "' | !", null, false, 0, 10, null, CancellationToken.None)).Entities);

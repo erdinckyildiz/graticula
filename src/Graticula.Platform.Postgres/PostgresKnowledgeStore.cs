@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Platform.Catalog.Knowledge;
@@ -162,11 +163,44 @@ public sealed partial class PostgresKnowledgeStore : IKnowledgeStore
     /// <inheritdoc/>
     public async Task<KnowledgePart> ListAsync(string item, string? type, string? words, string? order, bool down, int skip, int take, IReadOnlyDictionary<string, string>? titles, CancellationToken cancellationToken)
     {
+        if (Listing(item, type, words, order, down, skip, take + 1, titles) is not { } listing)
+        {
+            return new KnowledgePart([], []);
+        }
+
+        await using NpgsqlCommand command = listing;
+        List<KnowledgeEntity> found = await EntitiesAsync(command, cancellationToken).ConfigureAwait(false);
+        return new KnowledgePart(found.Count > take ? found[..take] : found, [], found.Count > take);
+    }
+
+    /// <inheritdoc/>
+    public async IAsyncEnumerable<KnowledgeEntity> AllAsync(
+        string item, string type, string? words, string? order, bool down, IReadOnlyDictionary<string, string>? titles, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (Listing(item, type, words, order, down, 0, null, titles) is not { } listing)
+        {
+            yield break;
+        }
+
+        await using NpgsqlCommand command = listing;
+        // The first row waits for all of them to be put in order.
+        command.CommandTimeout = 120;
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            yield return Entity(reader);
+        }
+    }
+
+    /// <summary>The statement that lists entities, or null when the words have nothing in them to look for.</summary>
+    private NpgsqlCommand? Listing(string item, string? type, string? words, string? order, bool down, int skip, int? take, IReadOnlyDictionary<string, string>? titles)
+    {
         string[] looked = words is null ? [] : [.. Plain(words).Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(12)];
 
         if (words is not null && looked.Length == 0)
         {
-            return new KnowledgePart([], []);
+            return null;
         }
 
         // Of what has the words: what is called just that, what begins so, what has them in its name, what has them side by side.
@@ -176,15 +210,19 @@ public sealed partial class PostgresKnowledgeStore : IKnowledgeStore
             e.words @@ to_tsquery('simple', @phrase) desc, lower(e.properties ->> (@titles::jsonb ->> e.type)) nulls last,
             """;
 
-        await using NpgsqlCommand command = _dataSource.CreateCommand(
+        NpgsqlCommand command = _dataSource.CreateCommand(
             $"""
             select {EntityColumns} from knowledge_entity e
             where e.item_id = @item::uuid {(type is null ? string.Empty : "and e.type = @type")} {(looked.Length == 0 ? string.Empty : "and e.words @@ to_tsquery('simple', @words)")}
-            order by {(order is null ? (looked.Length == 0 ? string.Empty : Nearest) : $"e.properties -> @order {(down ? "desc nulls last" : "nulls last")}, ")}e.id limit @take offset @skip
+            order by {(order is null ? (looked.Length == 0 ? string.Empty : Nearest) : $"e.properties -> @order {(down ? "desc nulls last" : "nulls last")}, ")}e.id {(take is null ? string.Empty : "limit @take offset @skip")}
             """);
         command.Parameters.AddWithValue("item", item);
-        command.Parameters.AddWithValue("take", take + 1);
-        command.Parameters.AddWithValue("skip", skip);
+
+        if (take is { } most)
+        {
+            command.Parameters.AddWithValue("take", most);
+            command.Parameters.AddWithValue("skip", skip);
+        }
 
         if (type is not null)
         {
@@ -208,8 +246,7 @@ public sealed partial class PostgresKnowledgeStore : IKnowledgeStore
             }
         }
 
-        List<KnowledgeEntity> found = await EntitiesAsync(command, cancellationToken).ConfigureAwait(false);
-        return new KnowledgePart(found.Count > take ? found[..take] : found, [], found.Count > take);
+        return command;
     }
 
     /// <inheritdoc/>
@@ -225,7 +262,7 @@ public sealed partial class PostgresKnowledgeStore : IKnowledgeStore
     }
 
     /// <inheritdoc/>
-    public async Task<KnowledgePart> AroundAsync(string item, IReadOnlyList<Guid> ids, string? relation, int take, CancellationToken cancellationToken)
+    public async Task<KnowledgePart> AroundAsync(string item, IReadOnlyList<Guid> ids, string? relation, int take, CancellationToken cancellationToken, IReadOnlyList<Guid>? without = null)
     {
         await using NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         List<KnowledgeRelation> relations;
@@ -233,12 +270,18 @@ public sealed partial class PostgresKnowledgeStore : IKnowledgeStore
         await using (NpgsqlCommand command = new(
             $"""
             select {RelationColumns} from knowledge_relation r
-            where r.item_id = @item::uuid and (r.origin_id = any(@ids) or r.destination_id = any(@ids)) {(relation is null ? string.Empty : "and r.type = @type")} order by r.id limit @take
+            where r.item_id = @item::uuid and (r.origin_id = any(@ids) or r.destination_id = any(@ids)) {(relation is null ? string.Empty : "and r.type = @type")}
+              {(without is null ? string.Empty : "and not (r.origin_id = any(@without) and r.destination_id = any(@without))")} order by r.id limit @take
             """, connection))
         {
             command.Parameters.AddWithValue("item", item);
             command.Parameters.AddWithValue("ids", ids.ToArray());
             command.Parameters.AddWithValue("take", take + 1);
+
+            if (without is not null)
+            {
+                command.Parameters.AddWithValue("without", without.ToArray());
+            }
 
             if (relation is not null)
             {
@@ -253,6 +296,27 @@ public sealed partial class PostgresKnowledgeStore : IKnowledgeStore
         List<KnowledgeEntity> entities = await ByIdAsync(
             connection, null, item, [.. relations.SelectMany(r => new[] { r.From, r.To }).Concat(ids).Distinct()], false, cancellationToken).ConfigureAwait(false);
         return new KnowledgePart(entities, relations, more);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<KnowledgeTies>> TiesAsync(string item, Guid id, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            """
+            select type, true, count(*) from knowledge_relation where item_id = @item::uuid and origin_id = @id group by type
+            union all select type, false, count(*) from knowledge_relation where item_id = @item::uuid and destination_id = @id and origin_id <> @id group by type
+            """);
+        command.Parameters.AddWithValue("item", item);
+        command.Parameters.AddWithValue("id", id);
+        List<KnowledgeTies> all = [];
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            all.Add(new KnowledgeTies(reader.GetString(0), reader.GetBoolean(1), reader.GetInt64(2)));
+        }
+
+        return all;
     }
 
     /// <inheritdoc/>
@@ -359,12 +423,15 @@ public sealed partial class PostgresKnowledgeStore : IKnowledgeStore
 
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            all.Add(new KnowledgeEntity(reader.GetGuid(0), reader.GetString(1), JsonNode.Parse(reader.GetString(2))!.AsObject(), reader.GetInt64(3), reader.GetString(4),
-                reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7)));
+            all.Add(Entity(reader));
         }
 
         return all;
     }
+
+    private static KnowledgeEntity Entity(NpgsqlDataReader reader) => new(
+        reader.GetGuid(0), reader.GetString(1), JsonNode.Parse(reader.GetString(2))!.AsObject(), reader.GetInt64(3), reader.GetString(4),
+        reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7));
 
     private static async Task<List<KnowledgeRelation>> RelationsAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {

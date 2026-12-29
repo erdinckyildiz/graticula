@@ -37,6 +37,12 @@ public sealed record KnowledgeRelation(
 /// <param name="More">Whether there are more than these.</param>
 public sealed record KnowledgePart(IReadOnlyList<KnowledgeEntity> Entities, IReadOnlyList<KnowledgeRelation> Relations, bool More = false);
 
+/// <summary>How many relationships of a type go one way from an entity.</summary>
+/// <param name="Type">The type of the relationships.</param>
+/// <param name="Out">Whether they begin at the entity; otherwise they end at it.</param>
+/// <param name="Count">How many there are.</param>
+public sealed record KnowledgeTies(string Type, bool Out, long Count);
+
 /// <summary>What a question was answered.</summary>
 /// <param name="Names">The columns.</param>
 /// <param name="Rows">The rows, each a value for each column.</param>
@@ -122,6 +128,17 @@ public interface IKnowledgeStore
     /// <returns>Them.</returns>
     Task<KnowledgePart> ListAsync(string item, string? type, string? words, string? order, bool down, int skip, int take, IReadOnlyDictionary<string, string>? titles, CancellationToken cancellationToken);
 
+    /// <summary>Every entity of a type, one after another, however many: what <see cref="ListAsync"/> gives a page of.</summary>
+    /// <param name="item">The graph.</param>
+    /// <param name="type">Their type.</param>
+    /// <param name="words">Words each has to have, or null.</param>
+    /// <param name="order">A property to order by, or null.</param>
+    /// <param name="down">The largest first.</param>
+    /// <param name="titles">The property each type is called by.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>Them, as they are read.</returns>
+    IAsyncEnumerable<KnowledgeEntity> AllAsync(string item, string type, string? words, string? order, bool down, IReadOnlyDictionary<string, string>? titles, CancellationToken cancellationToken);
+
     /// <summary>Entities by their ids, and the relationships among them.</summary>
     /// <param name="item">The graph.</param>
     /// <param name="ids">The ids.</param>
@@ -135,8 +152,16 @@ public interface IKnowledgeStore
     /// <param name="relation">The type of relationship, or null for every one.</param>
     /// <param name="take">The most relationships followed.</param>
     /// <param name="cancellationToken">Cancels it.</param>
+    /// <param name="without">Entities there are already: a relationship between two of them is not followed.</param>
     /// <returns>The entities reached and the relationships that reach them.</returns>
-    Task<KnowledgePart> AroundAsync(string item, IReadOnlyList<Guid> ids, string? relation, int take, CancellationToken cancellationToken);
+    Task<KnowledgePart> AroundAsync(string item, IReadOnlyList<Guid> ids, string? relation, int take, CancellationToken cancellationToken, IReadOnlyList<Guid>? without = null);
+
+    /// <summary>How many relationships of each type an entity has, each way. One from it to itself is counted as beginning at it.</summary>
+    /// <param name="item">The graph.</param>
+    /// <param name="id">The entity.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The counts, of the types it has any of.</returns>
+    Task<IReadOnlyList<KnowledgeTies>> TiesAsync(string item, Guid id, CancellationToken cancellationToken);
 
     /// <summary>The shortest way between two entities, whichever way its relationships go.</summary>
     /// <param name="item">The graph.</param>

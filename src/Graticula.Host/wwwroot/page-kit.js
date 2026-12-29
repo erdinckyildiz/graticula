@@ -44,8 +44,12 @@ window.GraticulaPageKit = function (state, page) {
   if (typeof ResizeObserver === "function") { const seen = new ResizeObserver(measure); for (const id of ["wfHead", "wfSays", "wfMain"]) seen.observe($(id)); }
   window.addEventListener("resize", measure);
   const signInLink = () => el("a", { href: `/rest/login?return=${encodeURIComponent(signIn)}`, target: "_blank", rel: "opener" }, "Sign in in a new tab");
-  const reason = e => String(e.message).replace(/\.+$/, "") + ".";
-  const went = (words, e) => (state.out ? say("You are no longer signed in. Sign in and do it again: nothing you wrote here is lost.", true, signInLink()) : say(words ? tl(words, tl(reason(e))) : reason(e), true));
+  /** Why something failed, in the reader's language: the server says it in English, and before it which item was not changed. */
+  const reason = e => {
+    const own = String(e.message).replace(/^'.*?' was not changed: /, "").replace(/\.+$/, "") + ".", I = window.GraticulaI18n;
+    return I && typeof I.say === "function" ? I.say(own) : own;
+  };
+  const went = (words, e) => (state.out ? say("You are no longer signed in. Sign in and do it again: nothing you wrote here is lost.", true, signInLink()) : say(words ? tl(words, reason(e)) : reason(e), true));
   const heard = text => { const p = $("wfHeard"); p.textContent = ""; setTimeout(() => { p.textContent = text; }, 40); };
 
   let token = (() => { try { return sessionStorage.getItem("gis-token"); } catch { return null; } })();
@@ -61,15 +65,16 @@ window.GraticulaPageKit = function (state, page) {
   }
 
   /** A request of this server's: its answer, or an Error in the server's words. */
-  async function api(url, { method, json, form, blob } = {}) {
+  async function api(url, { method, json, form, blob, signal, seen } = {}) {
     if (state.out) { state.out = false; await exchangeSession(); }
     const headers = { Accept: "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) };
     let body;
     if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
     else if (form) body = form instanceof FormData ? form : new URLSearchParams({ f: "json", ...form });
     let r;
-    try { r = await fetch(url, { method: method || (body !== undefined ? "POST" : "GET"), headers, body, credentials: "same-origin" }); }
-    catch { throw new Error("The server did not answer"); }
+    try { r = await fetch(url, { method: method || (body !== undefined ? "POST" : "GET"), headers, body, credentials: "same-origin", signal }); }
+    catch (e) { if (e.name === "AbortError") throw e; throw new Error("The server did not answer"); }
+    if (blob && r.ok && seen) return arriving(r, seen);
     if (blob && r.ok) return r.blob();
     const got = await r.json().catch(() => null);
     if (!r.ok || (got && got.error)) {
@@ -78,6 +83,16 @@ window.GraticulaPageKit = function (state, page) {
       throw Object.assign(new Error((got && got.error && got.error.message) || `${r.status} ${r.statusText}`.trim()), { status });
     }
     return got;
+  }
+
+  /** A file as it arrives, `seen` told how much of it there is. */
+  async function arriving(r, seen) {
+    const parts = [], from = r.body.getReader();
+    for (let size = 0; ;) {
+      const { done, value } = await from.read();
+      if (done) return new Blob(parts, { type: r.headers.get("Content-Type") || "" });
+      parts.push(value); size += value.length; seen(size);
+    }
   }
 
   const locale = () => document.documentElement.lang || undefined;
@@ -133,7 +148,8 @@ window.GraticulaPageKit = function (state, page) {
   const closes = (words = "Cancel") => el("button", { type: "button", onclick: e => e.currentTarget.closest("dialog").leave() }, words);
   function wrong(input, words) {
     well(input);
-    const why = el("p.bad.wfWhyNot", { id: `${input.id}Why` }, words);
+    // Whoever is in the field already hears nothing of what it is described by from now on.
+    const why = el("p.bad.wfWhyNot", { id: `${input.id}Why`, role: document.activeElement === input ? "alert" : null }, words);
     (input.closest(".wfCheck") || input).after(why);
     input.setAttribute("aria-invalid", "true");
     input.setAttribute("aria-describedby", why.id);

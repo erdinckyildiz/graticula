@@ -381,6 +381,13 @@
     return out;
   }
 
+  /** A sentence of the server's in the reader's language, which the page's own translation then leaves alone. */
+  function say(text) {
+    var out = translate(text);
+    if (out !== text) remember(out);
+    return out;
+  }
+
   // ------------------------------------------------------------------------------------------------ the page itself
   var written = typeof WeakMap === "function" ? new WeakMap() : null;
 
@@ -590,7 +597,7 @@
   }
 
   root.GraticulaI18n = {
-    lang: lang, languages: LANGUAGES, t: t, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
+    lang: lang, languages: LANGUAGES, t: t, say: say, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
     numberStyle: numberStyle, setNumberStyle: setNumberStyle, organization: ORG,
     _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
   };

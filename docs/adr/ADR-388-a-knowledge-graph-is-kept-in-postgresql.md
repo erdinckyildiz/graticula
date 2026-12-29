@@ -97,11 +97,14 @@ What is loaded is a copy. The graph does not follow the layer.
 `/studio/knowledge.html?id=` has four parts. **Chart**: entities and what ties them, found by their words, opened one step at a time, with the shortest way between two; a list beside it says the same. **Entities**: a table of a type and a map of it.
 **Questions**: openCypher, with what the graph has and examples made from its own types. **Types**: the design. *New item › Knowledge graph* begins with nothing, with people and organizations, or with a network of assets.
 
+A relationship is reached from the list of either entity as well as from the picture. An entity with more ties than are listed says how many it has of each type, and its ties are put on the chart three hundred at a time. The table of a type is downloaded whole, written by the server as it is read.
+A CSV file that is not in UTF-8 is read in the encoding of the reader's language, shown before it is loaded, and another can be chosen.
+
 A chart can be saved in the item and opened by everybody who may open the graph.
 
 ### 5.7 REST
 
-Under `/content/knowledge/{id}`: the types and counts, `query`, `find`, `entities`, `neighbours`, `path`, `edits` and `types/{type}`. The names are ours.
+Under `/content/knowledge/{id}`: the types and counts, `query`, `find`, `entities`, `entities.csv`, `neighbours`, `path`, `edits` and `types/{type}`. The names are ours.
 
 ### 5.8 What it does not do
 

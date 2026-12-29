@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -38,6 +39,7 @@ internal static class KnowledgeEndpoints
         app.MapGet(Root, AboutAsync);
         app.MapPost(Root + "/query", AskAsync);
         app.MapGet(Root + "/entities", ListAsync);
+        app.MapGet(Root + "/entities.csv", SheetAsync);
         app.MapPost(Root + "/find", FindAsync);
         app.MapPost(Root + "/neighbours", AroundAsync);
         app.MapPost(Root + "/path", WayAsync);
@@ -258,8 +260,69 @@ internal static class KnowledgeEndpoints
     private static Task<IResult> FindAsync(HttpContext context, string id, CancellationToken cancellation) => WithAsync(context, id, false, async (_, store, sent) =>
         Say(await store.FindAsync(id, Ids(sent, "ids"), cancellation).ConfigureAwait(false)), cancellation);
 
+    /// <summary>
+    /// Every entity of a type as a table, written as it is read, so that there is no number it stops at. Its columns are the names
+    /// the properties have in questions.
+    /// </summary>
+    private static Task<IResult> SheetAsync(HttpContext context, string id, CancellationToken cancellation) => WithAsync(context, id, false, (caller, store, _) =>
+    {
+        string? Said(string name) => context.Request.Query[name].ToString() is { Length: > 0 } value ? value : null;
+        KnowledgeEntityType type = caller.Model.Entities.FirstOrDefault(t => t.Name == Said("type")) ?? throw new CypherException("Say in “type” which entities.");
+        Dictionary<string, string> titles = (type.Title ?? type.Key) is { } called ? new() { [type.Name] = called } : [];
+
+        return Task.FromResult(Results.Stream(
+            body => InTurnAsync(context, async () =>
+            {
+                await using StreamWriter to = new(body, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), 1 << 16, leaveOpen: true);
+                await to.WriteAsync(string.Join(',', type.Properties.Select(p => Cell(p.Name))) + "\r\n").ConfigureAwait(false);
+
+                await foreach (KnowledgeEntity e in store.AllAsync(id, type.Name, Said("text"), Said("order"), Said("down") == "true", titles, cancellation).ConfigureAwait(false))
+                {
+                    await to.WriteAsync(string.Join(',', type.Properties.Select(p => Cell(e.Properties[p.Name]))) + "\r\n").ConfigureAwait(false);
+                }
+
+                return true;
+            }, cancellation),
+            "text/csv; charset=utf-8", $"{type.Name}.csv"));
+    }, cancellation);
+
+    /// <summary>A value in a table. What a spreadsheet would read as a formula is kept a text, and a place goes without its box.</summary>
+    private static string Cell(JsonNode? value)
+    {
+        string text;
+
+        if (value is JsonValue v && v.TryGetValue(out string? s))
+        {
+            text = s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'" + s : s;
+        }
+        else if (value is JsonObject place)
+        {
+            JsonObject shape = place.DeepClone().AsObject();
+            shape.Remove("bbox");
+            text = shape.ToJsonString();
+        }
+        else
+        {
+            text = value?.ToJsonString() ?? string.Empty;
+        }
+
+        return text.AsSpan().IndexOfAny(",\"\r\n") < 0 ? text : "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+    }
+
     private static Task<IResult> AroundAsync(HttpContext context, string id, CancellationToken cancellation) => WithAsync(context, id, false, async (_, store, sent) =>
-        Say(await store.AroundAsync(id, Ids(sent, "ids"), Text(sent, "type"), Math.Max(1, Count(sent, "take", 200, MostRows)), cancellation).ConfigureAwait(false)), cancellation);
+    {
+        IReadOnlyList<Guid> ids = Ids(sent, "ids");
+        KnowledgePart part = await store.AroundAsync(
+            id, ids, Text(sent, "type"), Math.Max(1, Count(sent, "take", 200, MostRows)), cancellation, sent["without"] is null ? null : Ids(sent, "without")).ConfigureAwait(false);
+        return Results.Json(new
+        {
+            entities = part.Entities.Select(Say),
+            relationships = part.Relations.Select(Say),
+            more = part.More,
+            // How many there are of each type and way, of one entity: a list that stops short still says of how many it is part.
+            ties = ids.Count == 1 ? (await store.TiesAsync(id, ids[0], cancellation).ConfigureAwait(false)).Select(t => new { type = t.Type, @out = t.Out, count = t.Count }) : null,
+        });
+    }, cancellation);
 
     private static Task<IResult> WayAsync(HttpContext context, string id, CancellationToken cancellation) => WithAsync(context, id, false, async (_, store, sent) =>
         await InTurnAsync(context, () => store.WayAsync(id, Id(sent["from"], "from"), Id(sent["to"], "to"), Math.Max(1, Count(sent, "most", 6, 20)), cancellation), cancellation).ConfigureAwait(false) is { } way

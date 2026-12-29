@@ -30,7 +30,7 @@
     draw();
   }
   const redraw = otherwise => keep(draw, otherwise || "kgLabel");
-  function status() { if ($("kgTypesState")) { const t = d.saving ? tl("Saving…") : dirty() ? tl("Not saved") : ""; if ($("kgTypesState").textContent !== t) $("kgTypesState").textContent = t; } const b = $("kgSaveTypes"); if (b) { if (dirty() && !d.saving) b.removeAttribute("aria-disabled"); else b.setAttribute("aria-disabled", "true"); } }
+  function status() { if ($("kgTypesState")) { const t = d.saving ? tl("Saving…") : dirty() ? tl("Not saved") : ""; if ($("kgTypesState").textContent !== t) $("kgTypesState").textContent = t; } const b = $("kgSaveTypes"); if (b) { if (dirty() && !d.saving) b.removeAttribute("aria-disabled"); else b.setAttribute("aria-disabled", "true"); } if ($("kgTypesNext")) $("kgTypesNext").hidden = dirty() || d.saving; }
 
   function draw() {
     const edits = state.about.edits;
@@ -38,9 +38,11 @@
       list === "entityTypes" ? el("span.kgDot", { style: `--kg: var(--c${i % 8 + 1})`, "aria-hidden": "true", translate: "no" }, [...(t.label || "?")][0].toLocaleUpperCase()) : el("span.kgArrow", { "aria-hidden": "true" }, "→"), el("span.kgName", { translate: "no", dir: "auto" }, t.label || tl("No name yet")), el("span.kgCount", { translate: "no" }, number(count(list, t.name)))))));
     d.box.replaceChildren();
     if (edits) add(d.box, el("div.wfDesignBar", {}, el("button.primary", { type: "button", id: "kgSaveTypes", onclick: save }, "Save the types"), el("span.wfHint", { id: "kgTypesState", role: "status" })));
+    // Types with nothing of them in the graph yet: what comes next is somewhere else on the page.
+    if (edits && d.g.entityTypes.length && !P.total(state.about.entities)) add(d.box, el("p.kgNext", { id: "kgTypesNext" }, el("span", {}, "The types are ready. Load data, or add the first entity."), " ", el("button", { type: "button", id: "kgNextLoad", onclick: load }, "Load data…"), " ", el("button", { type: "button", id: "kgNextNew", onclick: () => P.creating() }, "New entity…")));
     add(d.box, el("div.kgTypes", {}, el("div", {},
-      el("h3", {}, "Entities"), d.g.entityTypes.length ? rows("entityTypes") : el("p.wfHint", {}, "What the graph is about: people, pipes, reports."), edits ? el("p", {}, el("button", { type: "button", id: "kgAddEntity", onclick: () => adds("entityTypes") }, "Add a type of entity")) : null,
-      el("h3", {}, "Relationships"), d.g.relationshipTypes.length ? rows("relationshipTypes") : el("p.wfHint", {}, "How they are tied: a person wrote a report."), edits ? el("p", {}, el("button", { type: "button", id: "kgAddRelation", onclick: () => adds("relationshipTypes"), disabled: !d.g.entityTypes.length }, "Add a type of relationship")) : null),
+      el("h2", {}, "Entities"), d.g.entityTypes.length ? rows("entityTypes") : el("p.wfHint", {}, "What the graph is about: people, pipes, reports."), edits ? el("p", {}, el("button", { type: "button", id: "kgAddEntity", onclick: () => adds("entityTypes") }, "Add a type of entity")) : null,
+      el("h2", {}, "Relationships"), d.g.relationshipTypes.length ? rows("relationshipTypes") : el("p.wfHint", {}, "How they are tied: a person wrote a report."), edits ? el("p", {}, el("button", { type: "button", id: "kgAddRelation", onclick: () => adds("relationshipTypes"), disabled: !d.g.entityTypes.length }, "Add a type of relationship")) : null),
     panel()));
     status();
   }
@@ -59,9 +61,9 @@
   function panel() {
     const t = now(), entity = d.at && d.at.list === "entityTypes", edits = state.about.edits;
     if (!t) return el("div.wfPanel", {}, el("p.wfHint", {}, edits ? "Add a type to begin with. What is loaded from a layer or a table can make one by itself." : "Nothing is chosen."), edits ? el("p", {}, el("button", { type: "button", id: "kgLoadFirst", onclick: load }, "Load data…")) : null);
-    if (!edits) return el("div.wfPanel", {}, el("h3", { id: "kgTypeHead", tabindex: -1, translate: "no", dir: "auto" }, t.label), el("p.wfHint", { translate: "no" }, tl("In questions: {0}", K.quoted(t.name))), entity ? null : el("p", { translate: "no", dir: "auto" }, `${ends(t.from)} → ${ends(t.to)}`), t.properties.length ? el("dl.kgValues", {}, t.properties.map(p => [el("dt", { translate: "no", dir: "auto" }, p.label), el("dd", {}, TYPE[p.type])])) : el("p.wfHint", {}, "It has no properties."));
+    if (!edits) return el("div.wfPanel", {}, el("h2", { id: "kgTypeHead", tabindex: -1, translate: "no", dir: "auto" }, t.label), el("p.wfHint", { translate: "no" }, tl("In questions: {0}", K.quoted(t.name))), entity ? null : el("p", { translate: "no", dir: "auto" }, `${ends(t.from)} → ${ends(t.to)}`), t.properties.length ? el("dl.kgValues", {}, t.properties.map(p => [el("dt", { translate: "no", dir: "auto" }, p.label), el("dd", {}, TYPE[p.type])])) : el("p.wfHint", {}, "It has no properties."));
     const label = el("input", { type: "text", maxlength: 200, autocomplete: "off", dir: "auto", value: t.label, oninput: () => { called(t, label.value); $("kgInAsk").textContent = tl("In questions: {0}", K.quoted(t.name)); const row = document.querySelector(".kgTypes [aria-current] .kgName"); if (row) row.textContent = t.label || tl("No name yet"); status(); } });
-    const box = el("div.wfPanel", {}, el("h3", { id: "kgTypeHead", tabindex: -1 }, entity ? "Type of entity" : "Type of relationship"), field("kgLabel", "Name", label), el("p.wfHint", { id: "kgInAsk", translate: "no", dir: "auto", style: "margin-block: -8px 14px" }, tl("In questions: {0}", K.quoted(t.name))));
+    const box = el("div.wfPanel", {}, el("h2", { id: "kgTypeHead", tabindex: -1 }, entity ? "Type of entity" : "Type of relationship"), field("kgLabel", "Name", label), el("p.wfHint", { id: "kgInAsk", translate: "no", dir: "auto", style: "margin-block: -8px 14px" }, tl("In questions: {0}", K.quoted(t.name))));
     if (!entity) add(box, el("div.kgEnds", {}, end(t, "from", "It begins at"), end(t, "to", "It ends at")), el("p.wfHint", {}, "With none ticked it can be any type."));
     add(box, el("h3", { style: "margin-block-start: 20px" }, "Properties"), t.properties.map((p, i) => property(t, p, i)), el("p", {}, el("button", { type: "button", id: "kgAddProperty", onclick: () => { t.properties.push({ name: K.nameOf(tl("Property"), t.properties.map(p => p.name), "value"), label: "", type: "text", required: false, options: [], fresh: true }); draw(); $(`kgP${t.properties.length - 1}`).focus(); } }, "Add a property")));
     if (entity && t.properties.length) {
@@ -107,20 +109,24 @@
   async function removes(t, entity) {
     const n = count(d.at.list, t.name);
     // A relationship that is left with one end would be one of any type, which nobody asked for: it goes too.
-    const with_ = entity ? d.g.relationshipTypes.filter(r => ["from", "to"].some(e => r[e].length === 1 && r[e][0] === t.name)) : [];
+    const alone = r => ["from", "to"].some(e => r[e].length === 1 && r[e][0] === t.name), with_ = entity ? d.g.relationshipTypes.filter(alone) : [];
+    /** A graph without the type, whoever's draft it is. */
+    const without = g => {
+      g[d.at.list] = g[d.at.list].filter(x => x.name !== t.name);
+      if (entity) { g.relationshipTypes = g.relationshipTypes.filter(r => !alone(r)); for (const r of g.relationshipTypes) for (const e of ["from", "to"]) r[e] = r[e].filter(x => x !== t.name); }
+    };
     const words = [t.label, ...(with_.length ? [tl("These relationships go with it: {0}.", with_.map(r => r.label).join(", "))] : []), n ? tl(entity ? "Its entities are deleted at once with everything that ties them, and cannot be brought back: {0}." : "Its relationships are deleted at once and cannot be brought back: {0}.", number(n)) : "It has nothing in the graph yet."];
     const yes = await ask("Remove the type?", words, "Remove", true, null, async () => {
       if (n) await api(`${P.HERE}/types/${encodeURIComponent(t.name)}${entity ? "" : "?of=relationships"}`, { method: "DELETE" });
       for (const r of with_) if (count("relationshipTypes", r.name)) await api(`${P.HERE}/types/${encodeURIComponent(r.name)}?of=relationships`, { method: "DELETE" });
-      if (n) { P.clear(); await P.recount(); }
+      // What was in it is gone, so the type goes now as well, and only it: whatever else is being changed waits for its own button.
+      if (n) { P.clear(); await P.saveGraph(without); await P.recount(); }
     });
     if (!yes) return;
-    d.g[d.at.list] = d.g[d.at.list].filter(x => x !== t);
-    d.g.relationshipTypes = d.g.relationshipTypes.filter(r => !with_.includes(r));
-    if (entity) for (const r of d.g.relationshipTypes) for (const e of ["from", "to"]) r[e] = r[e].filter(x => x !== t.name);
+    without(d.g);
+    if (n) { d.saved = types(state.g); P.drawBar(); heard(tl("The type “{0}” is removed.", t.label)); }
     d.at = d.g.entityTypes.length ? { list: "entityTypes", i: 0 } : null;
     draw();
-    (n ? save() : null);
     setTimeout(() => ($("kgT_e0") || $("kgAddEntity"))?.focus());
   }
 
@@ -169,10 +175,13 @@
     const first = await page(0);
     return { title: about.name, columns, labels, types, options, rows: first, async *all() { let rows = first, skip = 0; while (rows.length) { yield rows; skip += rows.length; if (rows.length < Math.min(PAGE, about.maxRecordCount || PAGE)) return; rows = await page(skip); } } };
   }
-  function csvTable(name, words) {
-    const t = K.csv(words);
+  const WRITTEN = { "utf-8": "Unicode (UTF-8)", "windows-1252": "Western European (Windows-1252)", "windows-1254": "Turkish (Windows-1254)", "windows-1250": "Central European (Windows-1250)", "windows-1251": "Cyrillic (Windows-1251)", "windows-1253": "Greek (Windows-1253)", "windows-1256": "Arabic (Windows-1256)" };
+  function csvTable(name, bytes, encoding = null) {
+    const read = K.decode(bytes, encoding, document.documentElement.lang);
+    if (!read) throw new Error(tl("This is no text file. Save the table as CSV first."));
+    const t = K.csv(read.text);
     if (!t.columns.length || !t.rows.length) throw new Error(tl("The file has no rows. Its first line names the columns."));
-    return { title: name.replace(/\.[^.]+$/, ""), labels: {}, types: {}, options: {}, ...t, async *all() { for (let i = 0; i < t.rows.length; i += PAGE) yield t.rows.slice(i, i + PAGE); } };
+    return { file: name, bytes, encoding: read.encoding, title: name.replace(/\.[^.]+$/, ""), labels: {}, types: {}, options: {}, ...t, async *all() { for (let i = 0; i < t.rows.length; i += PAGE) yield t.rows.slice(i, i + PAGE); } };
   }
 
   function load() {
@@ -180,7 +189,7 @@
     let table = null, plan = null, busy = false, stop = false, finished = false;
     const from = el("div"), into = el("div"), told = el("div");
     const layers = el("div"), found = el("ul.kgList", { id: "kgLayers" });
-    const file = el("input", { type: "file", id: "kgFile", accept: ".csv,.txt,.tsv,text/csv", onchange: async () => { const f = file.files[0]; if (f) await reads(async () => csvTable(f.name, await f.text())); } });
+    const file = el("input", { type: "file", id: "kgFile", accept: ".csv,.txt,.tsv,text/csv", onchange: async () => { const f = file.files[0]; if (f) await reads(async () => csvTable(f.name, new Uint8Array(await f.arrayBuffer()))); } });
     const find = el("input", { type: "search", autocomplete: "off", dir: "auto" });
     let wait = 0, asked = 0;
     const look = async () => {
@@ -222,8 +231,15 @@
     /** The column a property is likely in: of its own name or label. */
     const likely = p => table.columns.find(c => [p.name, p.label].some(n => K.nameOf(c, []).toLowerCase() === K.nameOf(n, []).toLowerCase() || String(table.labels[c] || "").toLowerCase() === n.toLowerCase())) || (p.type === "place" && table.columns.includes(GEOMETRY) ? GEOMETRY : "");
 
-    function chooses() {
-      from.replaceChildren(el("div.kgPicked", {}, el("span.kgName", { translate: "no", dir: "auto" }, table.title), el("button", { type: "button", id: "kgOther", onclick: begins }, "Another one")));
+    /** The first rows as they were read: a wrong encoding shows here, before anything is loaded. */
+    function first() {
+      const own = !!table.encoding && WRITTEN[table.encoding], columns = table.columns.filter(c => c !== GEOMETRY).slice(0, 12);
+      const how = own ? field("kgEncoding", "Its letters are written in", select(K.ENCODINGS.map(k => [k, WRITTEN[k]]), table.encoding, v => { table = csvTable(table.file, table.bytes, v); chooses(true); $("kgEncoding").focus(); }), "Choose another one if letters come out wrong below.") : null;
+      return el("div.kgFirst", {}, how, el("div.kgTable", { tabindex: 0, role: "group", "aria-label": tl("The first rows"), id: "kgFirstRows" }, el("table", { translate: "no" }, el("thead", {}, el("tr", {}, columns.map(c => el("th", { scope: "col" }, el("bdi", {}, table.labels[c] || c))))),
+        el("tbody", {}, table.rows.slice(0, 3).map(r => el("tr", {}, columns.map(c => el("td", { dir: "auto" }, String(r[c] ?? "").slice(0, 80)))))))));
+    }
+    function chooses(stay = false) {
+      from.replaceChildren(el("div.kgPicked", {}, el("span.kgName", { translate: "no", dir: "auto" }, table.title), el("button", { type: "button", id: "kgOther", onclick: begins }, "Another one")), first());
       const made = K.typeFrom(table.title || tl("New type"), table, [...state.g.entityTypes, ...state.g.relationshipTypes].map(t => t.name));
       for (const p of made.type.properties) if (table.options[made.columns[p.name]]) p.options = table.options[made.columns[p.name]];
       const which = select([["new", tl("Entities of a new type"), true], ...state.g.entityTypes.map(t => [`e${t.name}`, tl("Entities: {0}", t.label), true]), ...state.g.relationshipTypes.map(t => [`r${t.name}`, tl("Relationships: {0}", t.label), true])],
@@ -231,7 +247,7 @@
       const rest = el("div");
       into.replaceChildren(el("div", { style: "margin-block-start: 14px" }, field("kgInto", "Load it as", which)), rest);
       go.hidden = false; go.textContent = "Load it";
-      which.focus();
+      if (!stay) which.focus();
       function mapping(type) {
         const columns = Object.fromEntries(type.properties.map(p => [p.name, likely(p)]));
         return { columns, box: type.properties.length ? el("fieldset", {}, el("legend", {}, "Which column each property is taken from"), el("div.kgMap", {}, type.properties.map((p, i) => { const s = column(columns[p.name], v => { columns[p.name] = v; }); s.id = `kgC${i}`; return [el("label", { for: s.id, translate: "no", dir: "auto" }, p.label), s]; }))) : null };

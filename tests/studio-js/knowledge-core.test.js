@@ -66,6 +66,21 @@ test("CSV is read with its marks and written with nothing a spreadsheet runs", (
   assert.equal(K.sheet(["a"], [["=1+1"], [-5], ['x "y"'], [null]]), "\ufeffa\r\n'=1+1\r\n-5\r\n\"x \"\"y\"\"\"\r\n\r\n");
 });
 
+test("a file is read in the letters it was written in, and what is no text is refused", () => {
+  const b = (...v) => Uint8Array.from(v);
+  assert.deepEqual(K.decode(new TextEncoder().encode("Şule"), null, "tr"), { text: "Şule", encoding: "utf-8" });
+  assert.deepEqual(K.decode(b(0xde, 0x75), null, "tr"), { text: "Şu", encoding: "windows-1254" });
+  assert.equal(K.decode(b(0xde, 0x75), null, "de").text, "Þu");
+  assert.equal(K.decode(b(0xde, 0x75), "windows-1254", "de").text, "Şu");
+  assert.equal(K.decode(b(0xff, 0xfe, 0x5e, 0x01)).text, "Ş");
+  assert.equal(K.decode(b(0x50, 0x4b, 3, 4, 0, 0)), null);
+});
+
+test("a name that would stand on another one is left out, the more important one kept", () => {
+  const at = (id, x) => ({ id, x, y: 0, width: 50, height: 15 });
+  assert.deepEqual([...K.legible([at("a", 0), at("b", 40), at("c", 90)])], ["a", "c"]);
+});
+
 test("a table becomes a type, with a key that tells its rows apart", () => {
   assert.deepEqual([["1", "2"], ["1.5", "2"], ["007"], ["2026-01-02"], ["yes", "no"], ["https://a.b/c"], ["", null], ["a"]].map(K.guess), ["integer", "number", "text", "date", "yesno", "link", "text", "text"]);
   const made = K.typeFrom("Vana", { columns: ["no", "Vana adı", "tarih"], rows: [{ no: 1, "Vana adı": "A", tarih: 0 }, { no: 2, "Vana adı": "A", tarih: 86400000 }], types: { tarih: "date" } }, []);
