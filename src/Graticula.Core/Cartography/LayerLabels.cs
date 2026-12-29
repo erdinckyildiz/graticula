@@ -191,13 +191,24 @@ public static partial class LayerLabels
 
             if (placed.Contains("Point", StringComparison.Ordinal))
             {
-                // Over the marker's upper edge rather than across it.
-                layout["text-anchor"] = "bottom";
-                layout["text-offset"] = new JsonArray(0.0, -0.6);
+                LabelSide side = SideOf(placed);
+                layout["text-anchor"] = Anchor(side);
+
+                // This server knows how large each marker is and keeps clear of it; a style says a distance.
+                if (!forServer)
+                {
+                    layout["text-offset"] = new JsonArray(0.6 * side.Across, 0.6 * side.Down);
+                }
             }
             else if (placed.Contains("Line", StringComparison.Ordinal))
             {
                 layout["symbol-placement"] = "line";
+            }
+
+            if (forServer && Text((symbol["font"] as JsonObject)?["weight"]) is "bold")
+            {
+                // Not in the published style: its text-font names a face this server has glyphs for.
+                layout["text-font"] = new JsonArray("Bold");
             }
 
             JsonObject paint = new() { ["text-color"] = Css(symbol["color"], "#1f2933") };
@@ -241,6 +252,29 @@ public static partial class LayerLabels
 
         return layers;
     }
+
+    /// <summary>The side a placement of ArcGIS's names: <c>…AboveRight</c>, <c>…CenterLeft</c>, <c>…BelowCenter</c>.</summary>
+    private static LabelSide SideOf(string placement) => new(
+        placement.EndsWith("Left", StringComparison.Ordinal) ? -1 : placement.EndsWith("Right", StringComparison.Ordinal) ? 1 : 0,
+        placement.Contains("Above", StringComparison.Ordinal) ? -1 : placement.Contains("Below", StringComparison.Ordinal) ? 1 : 0);
+
+    /// <summary>The same as a style says it: the part of the text that is nearest the point.</summary>
+    private static string Anchor(LabelSide side) => (side.Across, side.Down) switch
+    {
+        (0, 0) => "center",
+        (0, var down) => down < 0 ? "bottom" : "top",
+        (var across, 0) => across < 0 ? "right" : "left",
+        var (across, down) => (down < 0 ? "bottom-" : "top-") + (across < 0 ? "right" : "left"),
+    };
+
+    /// <summary>The side a style's <c>text-anchor</c> puts a text on, or null when it gives none.</summary>
+    /// <param name="anchor">The <c>text-anchor</c>.</param>
+    /// <returns>The side.</returns>
+    internal static LabelSide? SideOf(JsonNode? anchor) => Text(anchor) is not { } said
+        ? null
+        : new LabelSide(
+            said.EndsWith("right", StringComparison.Ordinal) ? -1 : said.EndsWith("left", StringComparison.Ordinal) ? 1 : 0,
+            said.StartsWith("bottom", StringComparison.Ordinal) ? -1 : said.StartsWith("top", StringComparison.Ordinal) ? 1 : 0);
 
     private static IEnumerable<(JsonObject Class, string Field)> Each(JsonArray labels)
     {

@@ -52,7 +52,11 @@ None. A marker with an outline is one more circle call.
    `circle-stroke-opacity` and `circle-stroke-width`. The way back, from a style to CIM, reads them.
 2. A name goes at the point, at the first point of a multipoint, and halfway along the longest line of a line feature. An
    area keeps the place it had.
-3. A line's name is drawn upright in a map image, not along the line. The vector tile style still says `line`, so a browser
+3. A point's name stands on the side its `labelPlacement` says, above right when it says none, with its nearest edge at the
+   edge of the marker it belongs to. A bold label is drawn bold; the server's fonts have one weight, so it is thickened. The
+   published tile style says the side as `text-anchor` with a fixed distance, and does not say bold.
+4. Map Viewer draws the same side and weight.
+5. A line's name is drawn upright in a map image, not along the line. The vector tile style still says `line`, so a browser
    turns it.
 
 ## 6. Consequences

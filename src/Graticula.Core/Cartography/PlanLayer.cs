@@ -503,8 +503,17 @@ public abstract class PlanLayer
         StyleExpression? haloColour,
         StyleExpression? haloWidth) : PlanLayer
     {
-        /// <summary>How far above its place the text sits, in its own height; a style's <c>text-offset</c>.</summary>
-        public double Rise { get; init; }
+        /// <summary>How far from its place the text is moved, in its own height; a style's <c>text-offset</c>.</summary>
+        public (double Across, double Down) Offset { get; init; }
+
+        /// <summary>Which side of its place the text stands on; a style's <c>text-anchor</c>, or null for none given.</summary>
+        public LabelSide? Side { get; init; }
+
+        /// <summary>Whether the text keeps clear of the marker by itself: it has a side and no offset of its own.</summary>
+        public bool ClearsMarker { get; init; }
+
+        /// <summary>Whether the style names a bold face.</summary>
+        public bool Bold { get; init; }
 
         /// <inheritdoc/>
         public override MapSymbol? Resolve(in StyleExpression.Context context)
@@ -518,7 +527,7 @@ public abstract class PlanLayer
             }
 
             return new MapSymbol.Label(
-                ink, em, Colour(haloColour, context), Number(haloWidth, context, 0));
+                ink, em, Colour(haloColour, context), Number(haloWidth, context, 0)) { Bold = Bold };
         }
 
         /// <summary>The text this layer would put on a feature, or null for none.</summary>

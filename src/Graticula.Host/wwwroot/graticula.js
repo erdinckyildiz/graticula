@@ -176,6 +176,9 @@
       minScale: Number(one.minScale) || 0,
       maxScale: Number(one.maxScale) || 0,
       field: m[1],
+      // Which side of a point it stands on: esriServerPointLabelPlacementAboveRight, …CenterLeft, …BelowCenter.
+      place: String(one.labelPlacement || ""),
+      bold: ((symbol.font || {}).weight) === "bold",
       size: Number((symbol.font || {}).size) || 10,
       colour: css(symbol.color, "#1f2933"),
       // A scene's label: how it is seen behind what stands before it (web scene `occludedVisibility`, ADR-375).
@@ -186,7 +189,9 @@
 
   /** A style function drawing `label` beside each feature. */
   function labelStyle(ol, label) {
-    const font = `${Math.round(label.size * 1.33)}px sans-serif`;
+    const font = `${label.bold ? "bold " : ""}${Math.round(label.size * 1.33)}px sans-serif`;
+    const across = /Left$/.test(label.place) ? -1 : /Right$/.test(label.place) ? 1 : 0;
+    const down = /Below/.test(label.place) ? 1 : /Point.*PlacementCenter/.test(label.place) ? 0 : -1;
     return feature => {
       const value = feature.get(label.field);
       if (value === null || value === undefined || value === "") return null;
@@ -197,7 +202,8 @@
           font,
           fill: new ol.style.Fill({ color: label.colour }),
           stroke: label.halo ? new ol.style.Stroke({ color: label.halo, width: 3 }) : undefined,
-          offsetY: /Point/.test(type) ? -12 : 0,
+          ...(/Point/.test(type) ? { offsetX: (down ? 8 : 12) * across, offsetY: 12 * down,
+            textAlign: across < 0 ? "right" : across > 0 ? "left" : "center" } : {}),
           placement: /LineString/.test(type) ? "line" : "point",
           overflow: false,
         }),

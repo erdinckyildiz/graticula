@@ -529,7 +529,13 @@ public sealed class SymbologyPlan
                             ? StyleExpression.Compile(halo)
                             : Constant(1))
                     {
-                        Rise = Static(layout["text-offset"] is JsonArray { Count: 2 } moved ? moved[1] : null) is { } down ? -down : 0,
+                        Offset = layout["text-offset"] is JsonArray { Count: 2 } moved
+                            ? (Static(moved[0]) ?? 0, Static(moved[1]) ?? 0)
+                            : (0, 0),
+                        Side = LayerLabels.SideOf(layout["text-anchor"]),
+                        ClearsMarker = layout["text-offset"] is null,
+                        Bold = layout["text-font"] is JsonArray { Count: > 0 } faces
+                            && faces[0]!.ToString().Contains("bold", StringComparison.OrdinalIgnoreCase),
                         MinimumZoom = minimum,
                         MaximumZoom = maximum,
                     };

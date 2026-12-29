@@ -55,13 +55,16 @@ public sealed class LayerLabelsTests
         Assert.True(plan.HasLabels);
         Assert.Contains("name", plan.Fields);
         PlanLayer.Text text = Assert.IsType<PlanLayer.Text>(plan.Layers[^1]);
-        Assert.Equal(0.6, text.Rise);
+        Assert.Equal((new LabelSide(1, -1), true, true), (text.Side!.Value, text.ClearsMarker, text.Bold));
         Assert.NotNull(text.MinimumZoom);
 
         JsonObject style = SymbologyConversion.ToStyle(stored, "towns", GeometryKind.Point).Style["layers"]!.AsArray()
             .OfType<JsonObject>().Single(l => (string?)l["type"] == "symbol");
         Assert.Equal("{name}", (string?)style["layout"]!["text-field"]);
         Assert.Equal(16, (double)style["layout"]!["text-size"]!);
+        Assert.Equal("bottom-left", (string?)style["layout"]!["text-anchor"]);
+        Assert.Equal([0.6, -0.6], style["layout"]!["text-offset"]!.AsArray().Select(n => (double)n!));
+        Assert.Null(style["layout"]!["text-font"]);
         Assert.Equal("rgba(10,20,30,1)", (string?)style["paint"]!["text-color"]);
         Assert.Equal(["name"], LayerLabels.Fields(LayerLabels.Of(stored)));
     }
@@ -106,10 +109,10 @@ public sealed class LayerLabelsTests
     public void Labels_that_are_not_labels_are_refused(string labels) =>
         Assert.Throws<SymbologyException>(() => Store(labels));
 
-    private static Drawn Draw(Graticula.Geometries.Geometry shape, GeometryKind kind, string symbol)
+    private static Drawn Draw(Graticula.Geometries.Geometry shape, GeometryKind kind, string symbol, string? placed = null)
     {
         string stored = SymbologyConversion.Read(
-            $$"""{"renderer":{"type":"simple","symbol":{{symbol}}},"labelingInfo":[{"labelExpression":"[name]"}]}""", kind, Columns).Canonical;
+            $$"""{"renderer":{"type":"simple","symbol":{{symbol}}},"labelingInfo":[{"labelExpression":"[name]","labelPlacement":"{{placed}}"}]}""", kind, Columns).Canonical;
         Drawn canvas = new(200, 200);
         MapRenderer renderer = new(canvas, new PixelTransform(new Envelope(0, 0, 100, 100), 200, 200), geographic: false);
         MapRenderer.Pass pass = renderer.Begin(SymbologyPlan.Compile(stored));
@@ -123,13 +126,30 @@ public sealed class LayerLabelsTests
     public void A_point_s_and_a_line_s_name_are_drawn()
     {
         const string Line = """{"type":"esriSLS","style":"esriSLSSolid","color":[0,0,0,255],"width":1}""";
-        (string text, double x, double _) = Assert.Single(Draw(new Point(50, 50), GeometryKind.Point, """{"type":"esriSMS","size":8,"color":[1,2,3,255]}""").Names);
+        (string text, double x, double _) = Assert.Single(Draw(new Point(50, 50), GeometryKind.Point, Round, "esriServerPointLabelPlacementAboveCenter").Names);
         Assert.Equal(("Ada", 100.0), (text, x));
 
         // 100 long: halfway is the corner's far side, not the middle vertex.
         (_, x, double y) = Assert.Single(Draw(
             new LineString(XySequence.Wrap([10, 10, 30, 10, 30, 90])), GeometryKind.LineString, Line).Names);
         Assert.Equal((60.0, 120.0), (x, y));
+    }
+
+    private const string Round = """{"type":"esriSMS","size":15,"color":[1,2,3,255]}""";
+
+    /// <summary>ADR-392: the text's nearest edge is at the marker's, on the side it was given. Its box here is 20 by 10.</summary>
+    [Theory]
+    [InlineData("AboveCenter", 100, 88)]
+    [InlineData("BelowCenter", 100, 118)]
+    [InlineData("CenterRight", 120, 103)]
+    [InlineData("CenterLeft", 80, 103)]
+    [InlineData("CenterCenter", 100, 103)]
+    [InlineData("AboveRight", 117.07, 90.93)]
+    public void A_point_s_name_stands_clear_of_its_marker(string side, double x, double y)
+    {
+        (_, double atX, double atY) = Assert.Single(
+            Draw(new Point(50, 50), GeometryKind.Point, Round, "esriServerPointLabelPlacement" + side).Names);
+        Assert.Equal((x, y), (System.Math.Round(atX, 2), System.Math.Round(atY, 2)));
     }
 
     /// <summary>ADR-392: the outline was a `line` layer over a point, which draws nothing.</summary>
@@ -181,7 +201,7 @@ public sealed class LayerLabelsTests
         }
 
         public PixelBox MeasureLabel(string text, MapSymbol.Label symbol, double x, double y) =>
-            new(x, y, x, y);
+            new(x - 10, y - 8, x + 10, y + 2);
 
         public void DrawLabel(string text, MapSymbol.Label symbol, double x, double y) => Names.Add((text, x, y));
 
