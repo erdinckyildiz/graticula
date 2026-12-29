@@ -103,7 +103,8 @@ posted or deleted. A version that has not seen the default's edits of a route is
 
 ### 5.7 Loading, asking and exporting
 
-Routes, events and calibration points are appended from an uploaded file (shapefile, file geodatabase, CSV or JSON). Queries turn places into measures and
+Routes, events and calibration points are appended from an uploaded file (shapefile, file geodatabase, CSV or JSON). An event that names a
+route that is not there yet is kept without a place, and is placed by the edit that brings the route or its measures (`placedEvents`). Queries turn places into measures and
 back, translate between networks, overlay event layers, list concurrent routes and check events. A network is exported to a file geodatabase, shapefile or JSON. An
 asynchronous request is answered by a job that is already finished.
 
@@ -132,7 +133,7 @@ on a network with lines and is refused on others. (g) A station such as `12+50` 
 (h) When a middle route of a line ends, an event that spans it goes on at the next route. (i) A place that a feature names by a referent is answered as that
 referent's own. (j) The numbers of units and gap rules in the layer documents are those of ArcGIS's public enumerations as we read them.
 (k) Dominance rules are tried in their order. (l) These parameters are ours and marked so in the code: `source` (read a published layer instead of an upload),
-`measures` (give the routes their measures in the same request), `issueCount` and the counts `noRoute`, `noMatch`, `partialMatch` and `changedEvents` in a job's result, and in the root document `unprocessedEdits`, `userMayEdit` and `userMayManage`.
+`measures` (give the routes their measures in the same request), `issueCount` and the counts `noRoute`, `noMatch`, `partialMatch`, `changedEvents` and `placedEvents` in a job's result, and in the root document `unprocessedEdits`, `userMayEdit` and `userMayManage`.
 
 ### 5.11 What it does not do
 
@@ -166,4 +167,4 @@ ADR-252 (the same system in a file), ADR-369 (branch versions), ADR-371 (the she
 ## 10. Conditions
 
 1. ArcGIS Pro opens a service with a linear referencing system, creates and realigns a route in it, and applies the event behaviours.
-2. The Linear referencing dialog passes the interface review (ADR-034). *(Round 1 on 2026-12-29: one critical, seven major and thirty minor findings, all repaired. Round 2 is open.)*
+2. The Linear referencing dialog passes the interface review (ADR-034). *(Round 1 on 2026-12-29: one critical, seven major and thirty minor findings, all repaired. **DISCHARGED 2026-12-29**: round 2 found the thirty-eight repaired and one major more, that a route added later did not place the events that waited for it. It does now, and the round's minor findings are repaired: 84 waiting events were placed by loading their 84 routes.)*

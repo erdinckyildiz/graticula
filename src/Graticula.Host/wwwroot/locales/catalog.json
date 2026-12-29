@@ -301,8 +301,8 @@
 "assistant-studio.js:611"
 ],
 "(new tab)": [
-"lrs-studio.js:445",
-"lrs-studio.js:552",
+"lrs-studio.js:447",
+"lrs-studio.js:554",
 "parcels-studio.js:378"
 ],
 "(no address yet)": [
@@ -417,7 +417,7 @@
 "* required": [
 "webmap-form.js:1433",
 "webmap-form.js:509",
-"webmap.js:5180"
+"webmap.js:5197"
 ],
 "+ Fill": [
 "console.js:11895"
@@ -438,7 +438,7 @@
 "console.js:11895"
 ],
 "+{0} more": [
-"webmap.js:6622"
+"webmap.js:6639"
 ],
 ", a custom scheme such as": [
 "index.html:3106"
@@ -546,11 +546,14 @@
 "1 entry in the service document, which counts a group layer and what is nested under it": [
 "console.js:9364"
 ],
+"1 event that waited for its route is on the map now.": [
+"lrs-studio.js:925"
+],
 "1 event was added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "1 event was updated.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "1 experience": [
 "app-galleries.js:59"
@@ -573,13 +576,13 @@
 "console.js:18719"
 ],
 "1 intersection was found.": [
-"lrs-studio.js:483"
+"lrs-studio.js:485"
 ],
 "1 is nearest to where the flow begins.": [
 "utility-studio.js:1098"
 ],
 "1 is not on its route": [
-"lrs-studio.js:462"
+"lrs-studio.js:464"
 ],
 "1 is not reviewed yet.": [
 "versions-studio.js:660"
@@ -591,7 +594,7 @@
 "experience.js:9346"
 ],
 "1 layer is from a {0} service; {1} won't see it: {2}.": [
-"webmap.js:3955"
+"webmap.js:3962"
 ],
 "1 layer is on the map and listed under Results.": [
 "experience.js:8672"
@@ -615,10 +618,10 @@
 "oriented-studio.js:337"
 ],
 "1 of them has no place on the map.": [
-"lrs-studio.js:929"
+"lrs-studio.js:933"
 ],
 "1 of them is only partly on its route.": [
-"lrs-studio.js:930"
+"lrs-studio.js:934"
 ],
 "1 photograph has no location and is left out.": [
 "oriented-studio.js:339"
@@ -661,7 +664,7 @@
 "assistant-studio.js:611"
 ],
 "1 route was added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "1 row": [
 "dashboard.js:2287",
@@ -700,7 +703,7 @@
 ],
 "1,000 separator": [
 "webmap-popup-designer.js:218",
-"webmap.js:4903"
+"webmap.js:4920"
 ],
 "1. At your provider": [
 "console.js:2507",
@@ -717,7 +720,7 @@
 "view.js:330"
 ],
 "12/21/1997 6:00 PM": [
-"webmap.js:4893"
+"webmap.js:4910"
 ],
 "13px sans-serif": [
 "graticula-scene-tools.js:217"
@@ -729,7 +732,7 @@
 "console.js:42202"
 ],
 "18px sans-serif": [
-"webmap.js:6633"
+"webmap.js:6650"
 ],
 "1:{0} — {1} (level {2})": [
 "console.js:19826"
@@ -743,17 +746,17 @@
 "console.js:2771"
 ],
 "20px sans-serif": [
-"webmap.js:6643"
+"webmap.js:6660"
 ],
 "21 Dec 1997": [
-"webmap.js:4890"
+"webmap.js:4907"
 ],
 "21/12/1997 6:00 PM": [
-"webmap.js:4895"
+"webmap.js:4912"
 ],
 "21px sans-serif": [
-"webmap.js:6603",
-"webmap.js:6612"
+"webmap.js:6620",
+"webmap.js:6629"
 ],
 "24 hours": [
 "collab-studio.js:157"
@@ -849,16 +852,16 @@
 "webmap.js:370"
 ],
 "600 18px sans-serif": [
-"webmap.js:6593"
+"webmap.js:6610"
 ],
 "600 21px sans-serif": [
-"webmap.js:6609"
+"webmap.js:6626"
 ],
 "600 26px sans-serif": [
-"webmap.js:6600"
+"webmap.js:6617"
 ],
 "600 44px sans-serif": [
-"webmap.js:6549"
+"webmap.js:6566"
 ],
 "64-bit float": [
 "console.js:42203"
@@ -1048,7 +1051,7 @@
 "console.js:44549"
 ],
 "A color per value": [
-"webmap.js:1473"
+"webmap.js:1479"
 ],
 "A colour for each value": [
 "scene.js:725"
@@ -1233,7 +1236,7 @@
 "experience-builder.js:4651"
 ],
 "A fixed length": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "A folder holds pages in a menu. It has no page of its own to place widgets on: choose a page under it to edit.": [
 "experience.js:15944"
@@ -1290,7 +1293,7 @@
 "experience-builder.js:4320"
 ],
 "A gap in a route adds": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "A generated appearance is an answer, so the columns say so instead of opening on a form.": [
 "console.js:11895"
@@ -1409,13 +1412,13 @@
 ],
 "A line of {0} points.": [
 "forms/fill.js:3967",
-"webmap.js:5403"
+"webmap.js:5420"
 ],
 "A linear referencing system is kept in a hosted feature service. This one shows registered data.": [
 "lrs-studio.js:186"
 ],
 "A linear referencing system says where something is by a route and the distance along it, such as kilometre 12.4 of a road. It keeps the routes and their history, and places what happens on them: accidents, speed limits, pipe sections. ArcGIS Pro's linear referencing tools edit it.": [
-"lrs-studio.js:266"
+"lrs-studio.js:268"
 ],
 "A link cannot fill this kind of question.": [
 "forms/fill.js:341",
@@ -1431,7 +1434,7 @@
 ],
 "A list of fields": [
 "webmap-popup-panel.js:60",
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "A list or a range": [
 "console.js:28106"
@@ -1453,7 +1456,7 @@
 ],
 "A map needs a title.": [
 "console.js:7410",
-"webmap.js:4046"
+"webmap.js:4053"
 ],
 "A map outside this range leaves the layer out, and ArcGIS clients stop asking for it. This is what keeps a map zoomed out over a dense layer — every building in a city — from making the server draw all of it. Publishing sets the zoomed-out limit from the data: the first scale at which no tile holds more than 10,000 features.": [
 "console.js:12509"
@@ -1547,7 +1550,7 @@
 "console.js:2483"
 ],
 "A new feature in {0}": [
-"webmap.js:5291"
+"webmap.js:5308"
 ],
 "A new feature of this kind starts with these values. A column given its own values here allows only those for features of this kind; the others keep the column's.": [
 "console.js:21365"
@@ -1614,13 +1617,13 @@
 "console.js:21256"
 ],
 "A new, empty map. Add layer lists the layers you can read.": [
-"webmap.js:4490"
+"webmap.js:4497"
 ],
 "A new, empty map. Sign in to Studio to add layers to it.": [
-"webmap.js:4486"
+"webmap.js:4493"
 ],
 "A new, empty map. Use Add to put a layer on it.": [
-"webmap.js:4489"
+"webmap.js:4496"
 ],
 "A number": [
 "webmap-popup-panel.js:72"
@@ -1710,13 +1713,13 @@
 "analysis.js:41"
 ],
 "A point at {0}, {1}.": [
-"webmap.js:5401"
+"webmap.js:5418"
 ],
 "A point is marked, at lat {0}, lon {1}.": [
 "webmap-assistant.js:167"
 ],
 "A point on a route": [
-"lrs-studio.js:671"
+"lrs-studio.js:673"
 ],
 "A point on the map, or the reader's own location": [
 "experience-builder.js:3061"
@@ -1841,7 +1844,7 @@
 "console.js:33301"
 ],
 "A route whose ID is there already": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "A row for each class": [
 "hosted-tasks.json"
@@ -1980,7 +1983,7 @@
 "console.js:36506"
 ],
 "A stretch of a route": [
-"lrs-studio.js:671"
+"lrs-studio.js:673"
 ],
 "A string is never closed": [
 "forms/xlsform-eval.js:193"
@@ -2266,8 +2269,8 @@
 "scene.js:2627"
 ],
 "About": [
-"webmap.js:3824",
-"webmap.js:4368"
+"webmap.js:3831",
+"webmap.js:4375"
 ],
 "About a model": [
 "hosted-tasks.json"
@@ -2282,7 +2285,7 @@
 "console.js:1159"
 ],
 "About this map": [
-"webmap.js:3428"
+"webmap.js:3435"
 ],
 "About {0} metres.": [
 "utility-studio.js:958"
@@ -2446,7 +2449,7 @@
 ],
 "Action": [
 "console.js:35670",
-"lrs-studio.js:464"
+"lrs-studio.js:466"
 ],
 "Actions": [
 "collab-studio.js:331",
@@ -2517,7 +2520,7 @@
 ],
 "Add a field": [
 "analysis-forms.js:218",
-"lrs-studio.js:631"
+"lrs-studio.js:633"
 ],
 "Add a figure": [
 "join-studio.js:211"
@@ -2579,7 +2582,7 @@
 "console.js:32262"
 ],
 "Add a network": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Add a network attribute": [
 "utility-studio.js:1076"
@@ -2626,7 +2629,7 @@
 "form-designer.js:1062"
 ],
 "Add a rule": [
-"lrs-studio.js:637",
+"lrs-studio.js:639",
 "utility-studio.js:1146"
 ],
 "Add a screen": [
@@ -2721,7 +2724,7 @@
 "dashboard-designer.js:214"
 ],
 "Add an event layer": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Add an image": [
 "analysis-forms.js:206"
@@ -2730,10 +2733,10 @@
 "experience-builder.js:3151"
 ],
 "Add an intersection layer": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Add as one map image": [
-"webmap.js:2544"
+"webmap.js:2550"
 ],
 "Add at least": [
 "forms/fill.js:1672"
@@ -2787,16 +2790,16 @@
 "dashboard-designer.js:498"
 ],
 "Add events": [
-"lrs-studio.js:469",
-"lrs-studio.js:794",
-"lrs-studio.js:798"
+"lrs-studio.js:471",
+"lrs-studio.js:796",
+"lrs-studio.js:800"
 ],
 "Add favorite": [
 "console.js:10592",
 "console.js:5898"
 ],
 "Add feature": [
-"webmap.js:1398"
+"webmap.js:1404"
 ],
 "Add features": [
 "console.js:11536",
@@ -2840,7 +2843,7 @@
 ],
 "Add layers": [
 "scene.js:124",
-"webmap.js:3414"
+"webmap.js:3421"
 ],
 "Add link": [
 "webmap-popup-rich.js:44"
@@ -2858,10 +2861,10 @@
 "index.html:2666"
 ],
 "Add more events": [
-"lrs-studio.js:944"
+"lrs-studio.js:949"
 ],
 "Add more routes": [
-"lrs-studio.js:944"
+"lrs-studio.js:949"
 ],
 "Add my position": [
 "forms/fill.js:264",
@@ -2895,9 +2898,9 @@
 "webmap-form.js:186"
 ],
 "Add routes": [
-"lrs-studio.js:469",
-"lrs-studio.js:781",
-"lrs-studio.js:785"
+"lrs-studio.js:471",
+"lrs-studio.js:783",
+"lrs-studio.js:787"
 ],
 "Add rule": [
 "utility-studio.js:1177"
@@ -3001,7 +3004,7 @@
 "experience.js:9303"
 ],
 "Add {0} as {1}": [
-"webmap.js:2445"
+"webmap.js:2451"
 ],
 "Add {0} item{1}": [
 "console.js:1466"
@@ -3059,13 +3062,13 @@
 "app-galleries.js:503"
 ],
 "Added {0} as {1} {2}.": [
-"webmap.js:2650"
+"webmap.js:2656"
 ],
 "Added {0} image{1}. This image service is now a mosaic of {2}.": [
 "console.js:41728"
 ],
 "Added {0} layers from {1}.": [
-"webmap.js:2650"
+"webmap.js:2656"
 ],
 "Added {0} to the map. It is not saved with the map until you save the map.": [
 "webmap-assistant.js:422"
@@ -3086,17 +3089,17 @@
 "webmap-trace.js:550"
 ],
 "Adding stopped; nothing was added.": [
-"webmap.js:3057",
-"webmap.js:5498"
+"webmap.js:3064",
+"webmap.js:5515"
 ],
 "Adding the events…": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "Adding the features…": [
 "console.js:33572"
 ],
 "Adding the routes…": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "Adding {0} ({1})…": [
 "console.js:41693"
@@ -3349,7 +3352,7 @@
 "console.js:37027"
 ],
 "All organizations — every organization on this server, signed in": [
-"webmap.js:3890"
+"webmap.js:3897"
 ],
 "All phases": [
 "graticula-scene-tools.js:918",
@@ -3391,7 +3394,7 @@
 "All time": [
 "console.js:38399",
 "console.js:38427",
-"webmap.js:6277"
+"webmap.js:6294"
 ],
 "All time is shown; the slider is at {0}.": [
 "experience.js:13857"
@@ -3650,7 +3653,7 @@
 "graticula-scene-tools.js:330"
 ],
 "An area of {0} corners.": [
-"webmap.js:5404"
+"webmap.js:5421"
 ],
 "An area, or the distance between opposite sides.": [
 "hosted-tasks.json"
@@ -3693,19 +3696,19 @@
 "experience-builder.js:441"
 ],
 "An event can then also say how far it is from an intersection, another event or a coordinate.": [
-"lrs-studio.js:679"
+"lrs-studio.js:681"
 ],
 "An event is": [
-"lrs-studio.js:671"
+"lrs-studio.js:673"
 ],
 "An event layer holds what lies on routes: a point at a measure, or a line from one measure to another. Add your own fields on the layer's page afterwards.": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "An event may run over several routes of a line": [
-"lrs-studio.js:674"
+"lrs-studio.js:676"
 ],
 "An event that stays in place gets a new measure. One that moves with its measure goes where that measure is now.": [
-"lrs-studio.js:673"
+"lrs-studio.js:675"
 ],
 "An experience keeps at least one page.": [
 "experience-builder.js:1521"
@@ -3764,7 +3767,7 @@
 "console.js:41814"
 ],
 "An intersection layer has a point wherever a route crosses another route, or a feature of another layer.": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "An old primary that came back. Read-only, and nothing writes to it.": [
 "store-ha.js:50"
@@ -4074,8 +4077,8 @@
 ],
 "Apply to this map": [
 "webmap-form.js:226",
-"webmap.js:1464",
-"webmap.js:1632"
+"webmap.js:1470",
+"webmap.js:1638"
 ],
 "Approve": [
 "assistant-studio.js:991"
@@ -4089,7 +4092,7 @@
 "change-tracking-studio.js:47"
 ],
 "Apps that draw only simple symbols show the top line, fill or mark of it.": [
-"webmap.js:1536"
+"webmap.js:1542"
 ],
 "Apps that sign people in to this server through OAuth — a web app with an app ID, ArcGIS Field Maps, or an AI connector such as claude.ai's. A person signs in on this server's own page, and the app receives a code only at an address registered here.": [
 "index.html:3085"
@@ -4128,17 +4131,17 @@
 "experience-builder.js:5265"
 ],
 "ArcGISFeatureLayer": [
-"webmap.js:1708",
-"webmap.js:2697",
+"webmap.js:1714",
+"webmap.js:2703",
 "webmap.js:823"
 ],
 "ArcGISImageServiceLayer": [
 "dashboard.js:2721",
 "experience.js:5353",
-"webmap.js:2714"
+"webmap.js:2720"
 ],
 "ArcGISMapServiceLayer": [
-"webmap.js:2708",
+"webmap.js:2714",
 "webmap.js:826"
 ],
 "Arcade": [
@@ -4150,7 +4153,7 @@
 ],
 "Arcade expression": [
 "dashboard-designer.js:1821",
-"webmap.js:1679"
+"webmap.js:1685"
 ],
 "Arcade expression —": [
 "webmap-popup-panel.js:72"
@@ -4188,7 +4191,7 @@
 "hosted-tasks.json"
 ],
 "Area of influence (px)": [
-"webmap.js:1519"
+"webmap.js:1525"
 ],
 "Area of interest": [
 "hosted-tasks.json"
@@ -4245,7 +4248,7 @@
 "parcels-studio.js:80"
 ],
 "Arial": [
-"webmap.js:4855"
+"webmap.js:4872"
 ],
 "Arithmetic is for numbers, and one side is a date.": [
 "console.js:40864"
@@ -4425,7 +4428,7 @@
 "console.js:11020"
 ],
 "Asking {0} layer{1} what is here…": [
-"webmap.js:2850"
+"webmap.js:2857"
 ],
 "Asking {0}…": [
 "assistant-settings.js:944",
@@ -4441,7 +4444,7 @@
 ],
 "Aspect (direction)": [
 "console.js:42698",
-"webmap.js:5597"
+"webmap.js:5614"
 ],
 "Aspect from the equator": [
 "hosted-tasks.json"
@@ -4450,7 +4453,7 @@
 "hosted-tasks.json"
 ],
 "Aspect: N, E, S, W, N left to right": [
-"webmap.js:6434"
+"webmap.js:6451"
 ],
 "Assembly": [
 "utility-studio.js:420"
@@ -4486,7 +4489,7 @@
 "utility-studio.js:1252"
 ],
 "Asset types: {0}": [
-"utility-studio.js:1526"
+"utility-studio.js:1528"
 ],
 "Assignees": [
 "console.js:6999",
@@ -4510,7 +4513,7 @@
 "index.html:1259"
 ],
 "At both ends": [
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "At each feature's address": [
 "oriented-studio.js:206"
@@ -4601,12 +4604,12 @@
 "At the end": [
 "experience-builder.js:2857",
 "experience-builder.js:3342",
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "At the start": [
 "experience-builder.js:2857",
 "experience-builder.js:3342",
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "At the top": [
 "experience-builder.js:2857"
@@ -4898,13 +4901,13 @@
 ],
 "Band arithmetic": [
 "console.js:42719",
-"webmap.js:5601",
-"webmap.js:5675"
+"webmap.js:5618",
+"webmap.js:5692"
 ],
 "Band combination": [
 "console.js:42716",
 "console.js:42785",
-"webmap.js:5599"
+"webmap.js:5616"
 ],
 "Band numbers separated by commas, green and shortwave infrared.": [
 "hosted-tasks.json"
@@ -4918,15 +4921,15 @@
 "Band {0}": [
 "console.js:42766",
 "dashboard-designer.js:1841",
-"webmap.js:3018"
+"webmap.js:3025"
 ],
 "BandArithmetic": [
-"webmap.js:5601",
-"webmap.js:5609",
-"webmap.js:5638"
+"webmap.js:5618",
+"webmap.js:5626",
+"webmap.js:5655"
 ],
 "BandIndexes": [
-"webmap.js:2065"
+"webmap.js:2071"
 ],
 "Bands": [
 "console.js:22042",
@@ -5021,7 +5024,7 @@
 "console.js:115"
 ],
 "Bearer {0}": [
-"lrs-studio.js:954",
+"lrs-studio.js:959",
 "oriented-source.js:29",
 "scene-welcome.js:31"
 ],
@@ -5162,7 +5165,7 @@
 "webmap-popup-rich.js:16"
 ],
 "Bookmark": [
-"webmap.js:6716"
+"webmap.js:6733"
 ],
 "Bookmark name": [
 "webmap.html:847"
@@ -5342,7 +5345,7 @@
 ],
 "Buildings": [
 "scene.js:95",
-"webmap.js:4711"
+"webmap.js:4728"
 ],
 "Buildings and meshes": [
 "graticula-scene-tools.js:690"
@@ -5899,8 +5902,8 @@
 "dashboard-designer.js:1929"
 ],
 "Change the networks and layers": [
-"lrs-studio.js:467",
-"lrs-studio.js:564"
+"lrs-studio.js:469",
+"lrs-studio.js:566"
 ],
 "Change the parcel types": [
 "parcels-studio.js:397",
@@ -6059,7 +6062,7 @@
 "webmap-assistant.js:453"
 ],
 "Changes {0} in every map that has not styled it itself.": [
-"webmap.js:1533"
+"webmap.js:1539"
 ],
 "Change…": [
 "console.js:43956"
@@ -6090,7 +6093,7 @@
 "Charts": [
 "webmap.html:1004",
 "webmap.html:976",
-"webmap.js:3547"
+"webmap.js:3554"
 ],
 "Charts, numbers and a map on one page": [
 "console.js:43253"
@@ -6257,7 +6260,7 @@
 "console.js:40828"
 ],
 "Choose a field to label with.": [
-"webmap.js:4802"
+"webmap.js:4819"
 ],
 "Choose a file": [
 "experience.js:8407"
@@ -6352,7 +6355,7 @@
 "assistant-settings.js:186"
 ],
 "Choose a network": [
-"lrs-studio.js:627"
+"lrs-studio.js:629"
 ],
 "Choose a number field in the Charts panel.": [
 "webmap-charts.js:419"
@@ -6563,7 +6566,7 @@
 "stream-core.js:106"
 ],
 "Choose the field.": [
-"lrs-studio.js:890"
+"lrs-studio.js:892"
 ],
 "Choose the fields that must match.": [
 "join-studio.js:134"
@@ -6591,7 +6594,7 @@
 "collab-studio.js:632"
 ],
 "Choose the layer or table with the events.": [
-"lrs-studio.js:887"
+"lrs-studio.js:889"
 ],
 "Choose the layer whose selected records {0} reports on, in its settings.": [
 "experience.js:14073"
@@ -6606,7 +6609,7 @@
 "experience.js:10248"
 ],
 "Choose the lines to make routes of.": [
-"lrs-studio.js:887"
+"lrs-studio.js:889"
 ],
 "Choose the network attribute of the total, or remove the total.": [
 "utility-studio.js:347"
@@ -6725,7 +6728,7 @@
 "City": [
 "locator-studio.js:22",
 "scene.js:508",
-"webmap.js:4710"
+"webmap.js:4727"
 ],
 "Claim that lists their groups": [
 "console.js:2676"
@@ -6734,7 +6737,7 @@
 "console.js:2676"
 ],
 "Class": [
-"webmap.js:3024"
+"webmap.js:3031"
 ],
 "Class breaks": [
 "console.js:11895",
@@ -6878,7 +6881,7 @@
 ],
 "Clear the filters": [
 "console.js:16666",
-"webmap.js:2522"
+"webmap.js:2528"
 ],
 "Clear the order": [
 "forms/fill.js:2914",
@@ -7269,8 +7272,8 @@
 ],
 "Color": [
 "webmap-symbols.js:93",
-"webmap.js:1478",
-"webmap.js:1507"
+"webmap.js:1484",
+"webmap.js:1513"
 ],
 "Color changes by": [
 "hosted-tasks.json"
@@ -7279,7 +7282,7 @@
 "hosted-tasks.json"
 ],
 "Colors": [
-"webmap.js:1489"
+"webmap.js:1495"
 ],
 "Colour": [
 "console.js:24642",
@@ -7412,7 +7415,7 @@
 "hosted-tasks.json"
 ],
 "Compared as": [
-"lrs-studio.js:658"
+"lrs-studio.js:660"
 ],
 "Compares found objects with known ones.": [
 "hosted-tasks.json"
@@ -7629,7 +7632,7 @@
 ],
 "Continent": [
 "scene.js:507",
-"webmap.js:4709"
+"webmap.js:4726"
 ],
 "Contingent values of {0}": [
 "contingent-studio.js:238",
@@ -7927,8 +7930,8 @@
 "hosted-tasks.json"
 ],
 "Could not be asked: {0}": [
-"webmap.js:2897",
-"webmap.js:2907"
+"webmap.js:2904",
+"webmap.js:2914"
 ],
 "Could not be copied": [
 "collab-studio.js:65"
@@ -8074,13 +8077,13 @@
 ],
 "Country": [
 "scene.js:507",
-"webmap.js:4709"
+"webmap.js:4726"
 ],
 "Counts and amounts (color)": [
-"webmap.js:1474"
+"webmap.js:1480"
 ],
 "Counts and amounts (size)": [
-"webmap.js:1475"
+"webmap.js:1481"
 ],
 "Counts and sums what lies within a distance or a travel time of each feature.": [
 "hosted-tasks.json"
@@ -8093,7 +8096,7 @@
 ],
 "County": [
 "scene.js:508",
-"webmap.js:4709"
+"webmap.js:4726"
 ],
 "Cover": [
 "lrs-studio.js:24",
@@ -8362,7 +8365,7 @@
 "console.js:29105"
 ],
 "Crossed with": [
-"lrs-studio.js:691"
+"lrs-studio.js:693"
 ],
 "Crosses": [
 "arcade.js:3390",
@@ -8388,7 +8391,7 @@
 "parcels-studio.js:378"
 ],
 "Current map scale 1:{0}{1}.": [
-"webmap.js:4743"
+"webmap.js:4760"
 ],
 "Current parcels": [
 "parcels-studio.js:383"
@@ -8405,7 +8408,7 @@
 "console.js:22342"
 ],
 "Customized for this map.": [
-"webmap.js:1633"
+"webmap.js:1639"
 ],
 "Cut": [
 "arcade.js:3397",
@@ -8595,7 +8598,7 @@
 "webmap-popup-designer.js:228"
 ],
 "Date format of {0}": [
-"webmap.js:4912"
+"webmap.js:4929"
 ],
 "Date in each year, MM-DD": [
 "hosted-tasks.json"
@@ -8701,7 +8704,7 @@
 "popup-card.js:52"
 ],
 "December 21, 1997": [
-"webmap.js:4891"
+"webmap.js:4908"
 ],
 "Decimal": [
 "hosted-tasks.json"
@@ -8718,7 +8721,7 @@
 "webmap-popup-designer.js:218"
 ],
 "Decimal places of {0}": [
-"webmap.js:4903"
+"webmap.js:4920"
 ],
 "Decimal, double": [
 "hosted-tasks.json"
@@ -8733,7 +8736,7 @@
 "experience-builder.js:3229"
 ],
 "Decimals of a measure": [
-"lrs-studio.js:634"
+"lrs-studio.js:636"
 ],
 "Decline": [
 "assistant-studio.js:991",
@@ -8778,7 +8781,7 @@
 ],
 "Default (12/21/1997 6:00 PM)": [
 "webmap-popup-designer.js:228",
-"webmap.js:4912"
+"webmap.js:4929"
 ],
 "Default ({0})": [
 "i18n.js:624"
@@ -8800,7 +8803,7 @@
 "index.html:1353"
 ],
 "Default places": [
-"webmap.js:4903"
+"webmap.js:4920"
 ],
 "Default value": [
 "form-designer.js:1225",
@@ -9085,7 +9088,7 @@
 "console.js:31806"
 ],
 "Delete {0} from {1}? This cannot be undone.": [
-"webmap.js:5344"
+"webmap.js:5361"
 ],
 "Delete {0} in Studio, where its owner decides whether the file goes too": [
 "console.js:18737"
@@ -9117,7 +9120,7 @@
 "console.js:17215"
 ],
 "Delete “{0}”? Anybody it was shared with loses it too. It waits in the recycle bin for 14 days and can be restored there.": [
-"webmap.js:4188"
+"webmap.js:4195"
 ],
 "Delete “{0}”? This cannot be undone.": [
 "experience.js:11721"
@@ -9200,7 +9203,7 @@
 ],
 "Deleting…": [
 "experience.js:11659",
-"webmap.js:4190"
+"webmap.js:4197"
 ],
 "Deletion": [
 "console.js:1159",
@@ -9239,7 +9242,7 @@
 "hosted-tasks.json"
 ],
 "Density, low to high": [
-"webmap.js:6443"
+"webmap.js:6460"
 ],
 "Deployment guide §{0}": [
 "console.js:2787"
@@ -9254,17 +9257,17 @@
 "hosted-tasks.json"
 ],
 "Derived": [
-"lrs-studio.js:458"
+"lrs-studio.js:460"
 ],
 "Derived from": [
-"lrs-studio.js:458",
-"lrs-studio.js:627"
+"lrs-studio.js:460",
+"lrs-studio.js:629"
 ],
 "Derived from the document, in the three renderer families a client understands —": [
 "console.js:11895"
 ],
 "Derived: one route for each line of another network": [
-"lrs-studio.js:625"
+"lrs-studio.js:627"
 ],
 "Descending": [
 "dashboard-designer.js:1308",
@@ -9299,7 +9302,7 @@
 "collab-studio.js:606"
 ],
 "Description (optional)": [
-"lrs-studio.js:581",
+"lrs-studio.js:583",
 "scene.js:1867",
 "versions-studio.js:419"
 ],
@@ -9536,14 +9539,14 @@
 "forms/fill.js:5252"
 ],
 "Discard your changes in the table?": [
-"webmap.js:5927",
-"webmap.js:5940"
+"webmap.js:5944",
+"webmap.js:5957"
 ],
 "Discard your changes to the field groups?": [
 "contingent-studio.js:554"
 ],
 "Discard your changes to this feature?": [
-"webmap.js:5336"
+"webmap.js:5353"
 ],
 "Discard your changes to {0}?": [
 "locator-studio.js:542"
@@ -9677,7 +9680,7 @@
 "hosted-tasks.json"
 ],
 "Distances from a reference point": [
-"lrs-studio.js:678"
+"lrs-studio.js:680"
 ],
 "Distances that vary (HDBSCAN)": [
 "hosted-tasks.json"
@@ -9799,7 +9802,7 @@
 "console.js:35990"
 ],
 "Done: {0} is in Content; it could not be added to the map: {1}": [
-"webmap.js:3385"
+"webmap.js:3392"
 ],
 "Done: {0} is in Content; it could not be added to the scene. {1}": [
 "scene.js:1550"
@@ -9808,10 +9811,10 @@
 "scene.js:1539"
 ],
 "Done: {0} is not drawn on a map.": [
-"webmap.js:3392"
+"webmap.js:3399"
 ],
 "Done: {0} was added to the map.": [
-"webmap.js:3396"
+"webmap.js:3403"
 ],
 "Done: {0} was added to the scene.": [
 "scene.js:1548"
@@ -9890,7 +9893,7 @@
 "experience.js:5704"
 ],
 "Download the full list": [
-"lrs-studio.js:939"
+"lrs-studio.js:943"
 ],
 "Download the invitation for {0}": [
 "collab-studio.js:413"
@@ -9920,7 +9923,7 @@
 "console.js:34812"
 ],
 "Downloading the list…": [
-"lrs-studio.js:953"
+"lrs-studio.js:958"
 ],
 "Downloading the records…": [
 "forms/fill.js:450",
@@ -10191,8 +10194,8 @@
 "console.js:31617"
 ],
 "Drawing the page…": [
-"webmap.js:6657",
-"webmap.js:6682"
+"webmap.js:6674",
+"webmap.js:6699"
 ],
 "Drawing the second scene…": [
 "experience.js:7401"
@@ -10241,10 +10244,10 @@
 "console.js:42840"
 ],
 "Drawn in one color: its document names no renderer this viewer reads.": [
-"webmap.js:3779"
+"webmap.js:3786"
 ],
 "Drawn in the layer's own style, as every map draws it.": [
-"webmap.js:1467"
+"webmap.js:1473"
 ],
 "Drawn once and kept; redraw it after the data has changed": [
 "console.js:10373"
@@ -10393,7 +10396,7 @@
 "console.js:24861"
 ],
 "Each line becomes a route. A copy of the line is kept as its centreline.": [
-"lrs-studio.js:781"
+"lrs-studio.js:783"
 ],
 "Each machine keeps its own server directories:": [
 "console.js:46289"
@@ -10447,7 +10450,7 @@
 "experience-builder.js:5921"
 ],
 "Each route is measured by itself, as in a road network.": [
-"lrs-studio.js:626"
+"lrs-studio.js:628"
 ],
 "Each row shows": [
 "dashboard-designer.js:1302"
@@ -10557,7 +10560,7 @@
 ],
 "Edit in table": [
 "webmap.html:941",
-"webmap.js:5823"
+"webmap.js:5840"
 ],
 "Edit its panel": [
 "experience-builder.js:1427",
@@ -10671,7 +10674,7 @@
 "console.js:15938"
 ],
 "Editing": [
-"lrs-studio.js:578"
+"lrs-studio.js:580"
 ],
 "Editing and export": [
 "console.js:12714"
@@ -10842,8 +10845,8 @@
 ],
 "Elements": [
 "webmap-form.js:163",
-"webmap.js:1638",
-"webmap.js:1640"
+"webmap.js:1644",
+"webmap.js:1646"
 ],
 "Elevation": [
 "console.js:30894",
@@ -11057,7 +11060,7 @@
 "lrs-studio.js:177"
 ],
 "End the old one when the new one begins": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "End their session": [
 "versions-studio.js:537"
@@ -11066,10 +11069,10 @@
 "versions-studio.js:847"
 ],
 "End those that a new one covers": [
-"lrs-studio.js:874"
+"lrs-studio.js:876"
 ],
 "End those with the same ID": [
-"lrs-studio.js:875"
+"lrs-studio.js:877"
 ],
 "End your other session?": [
 "versions-studio.js:847"
@@ -11103,7 +11106,7 @@
 "console.js:44571"
 ],
 "Engineering routes one after another make a line, and an event may run over several of them. You can then add a derived network, which measures each line from end to end.": [
-"lrs-studio.js:626"
+"lrs-studio.js:628"
 ],
 "English": [
 "console.js:42217"
@@ -11304,7 +11307,7 @@
 "hosted-tasks.json"
 ],
 "Equal interval": [
-"webmap.js:1499"
+"webmap.js:1505"
 ],
 "Equal intervals": [
 "hosted-tasks.json"
@@ -11369,11 +11372,11 @@
 "console.js:45169"
 ],
 "Event layer": [
-"lrs-studio.js:796"
+"lrs-studio.js:798"
 ],
 "Event layers": [
-"lrs-studio.js:460",
-"lrs-studio.js:578"
+"lrs-studio.js:462",
+"lrs-studio.js:580"
 ],
 "Events": [
 "console.js:45218",
@@ -11381,19 +11384,19 @@
 "console.js:45393"
 ],
 "Events keep their old place until they are updated. What each event layer does after an edit is part of the set-up.": [
-"lrs-studio.js:450"
+"lrs-studio.js:452"
 ],
 "Events not on their route": [
-"lrs-studio.js:448"
+"lrs-studio.js:450"
 ],
 "Events now": [
-"lrs-studio.js:447"
+"lrs-studio.js:449"
 ],
 "Events that are there already": [
-"lrs-studio.js:851"
+"lrs-studio.js:853"
 ],
 "Events that name a route by your own number will not find it. Choose this only if your events do not exist yet.": [
-"lrs-studio.js:629"
+"lrs-studio.js:631"
 ],
 "Every": [
 "hosted-tasks.json"
@@ -11469,7 +11472,7 @@
 "experience-builder.js:5326"
 ],
 "Every field again": [
-"webmap.js:1692"
+"webmap.js:1698"
 ],
 "Every field is in the form": [
 "webmap-form.js:173"
@@ -11562,7 +11565,7 @@
 "console.js:10885"
 ],
 "Every point the same": [
-"webmap.js:1523"
+"webmap.js:1529"
 ],
 "Every relationship of this layer is already in the form.": [
 "webmap-form.js:191"
@@ -11830,7 +11833,7 @@
 "hosted-tasks.json"
 ],
 "Expression of {0}": [
-"webmap.js:5662"
+"webmap.js:5679"
 ],
 "Expression {0}": [
 "webmap-popup-panel.js:249",
@@ -11859,9 +11862,9 @@
 "hosted-tasks.json"
 ],
 "ExtractBand": [
-"webmap.js:2061",
-"webmap.js:5599",
-"webmap.js:5607"
+"webmap.js:2067",
+"webmap.js:5616",
+"webmap.js:5624"
 ],
 "Extrude": [
 "graticula-scene.js:1040",
@@ -12070,7 +12073,7 @@
 ],
 "Feature {0}": [
 "versions-studio.js:643",
-"webmap.js:5080"
+"webmap.js:5097"
 ],
 "Feature {0} is back to {1}.": [
 "console.js:20752"
@@ -12290,7 +12293,7 @@
 "console.js:7247"
 ],
 "Field for": [
-"lrs-studio.js:830"
+"lrs-studio.js:832"
 ],
 "Field group group_{0} added. Name it and tick its fields.": [
 "contingent-studio.js:511"
@@ -12353,46 +12356,46 @@
 "hosted-tasks.json"
 ],
 "Field with its name": [
-"lrs-studio.js:697"
+"lrs-studio.js:699"
 ],
 "Field with the ID of the route it ends on": [
-"lrs-studio.js:848"
+"lrs-studio.js:850"
 ],
 "Field with the end date": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "Field with the event's ID": [
-"lrs-studio.js:849"
+"lrs-studio.js:851"
 ],
 "Field with the first measure": [
-"lrs-studio.js:836",
-"lrs-studio.js:846"
+"lrs-studio.js:838",
+"lrs-studio.js:848"
 ],
 "Field with the last measure": [
-"lrs-studio.js:836",
-"lrs-studio.js:846"
+"lrs-studio.js:838",
+"lrs-studio.js:848"
 ],
 "Field with the line's name": [
-"lrs-studio.js:833"
+"lrs-studio.js:835"
 ],
 "Field with the measure": [
-"lrs-studio.js:847"
+"lrs-studio.js:849"
 ],
 "Field with the parcel's name": [
 "parcels-studio.js:587"
 ],
 "Field with the place on the line": [
-"lrs-studio.js:833"
+"lrs-studio.js:835"
 ],
 "Field with the route's ID": [
-"lrs-studio.js:831",
-"lrs-studio.js:845"
+"lrs-studio.js:833",
+"lrs-studio.js:847"
 ],
 "Field with the route's name": [
-"lrs-studio.js:832"
+"lrs-studio.js:834"
 ],
 "Field with the start date": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "Field with the stated area": [
 "parcels-studio.js:588"
@@ -12412,7 +12415,7 @@
 "utility-studio.js:1006"
 ],
 "Fields of the route ID": [
-"lrs-studio.js:630"
+"lrs-studio.js:632"
 ],
 "Fields of the same name become one; the others are kept apart.": [
 "analysis.js:343"
@@ -12575,7 +12578,7 @@
 "arcade.js:1651"
 ],
 "Filter (a where clause)": [
-"webmap.js:1427"
+"webmap.js:1433"
 ],
 "Filter (on)": [
 "console.js:37795",
@@ -12632,7 +12635,7 @@
 "graticula-scene-tools.js:968"
 ],
 "Filtered: {0}": [
-"webmap.js:1392"
+"webmap.js:1398"
 ],
 "Filters": [
 "console.js:46758",
@@ -12676,8 +12679,8 @@
 "console.js:7567"
 ],
 "Find a place on a route": [
-"lrs-studio.js:453",
-"lrs-studio.js:512"
+"lrs-studio.js:455",
+"lrs-studio.js:514"
 ],
 "Find a tool": [
 "analysis.js:165"
@@ -12689,7 +12692,7 @@
 "console.js:29399"
 ],
 "Find again": [
-"lrs-studio.js:466"
+"lrs-studio.js:468"
 ],
 "Find an asset type": [
 "utility-studio.js:1019"
@@ -12713,7 +12716,7 @@
 "dashboard.js:3526"
 ],
 "Find intersections": [
-"lrs-studio.js:466"
+"lrs-studio.js:468"
 ],
 "Find it in My content": [
 "raster-save.js:242"
@@ -12743,7 +12746,7 @@
 "hosted-tasks.json"
 ],
 "Find the intersections again after routes are added or edited.": [
-"lrs-studio.js:463"
+"lrs-studio.js:465"
 ],
 "FindCentroids": [
 "analysis.js:39",
@@ -12755,7 +12758,7 @@
 "graticula-scene-tools.js:820"
 ],
 "Finding the intersections…": [
-"lrs-studio.js:484"
+"lrs-studio.js:486"
 ],
 "Finding the route…": [
 "experience.js:12282",
@@ -12853,7 +12856,7 @@
 "experience.js:6229"
 ],
 "First is": [
-"lrs-studio.js:657"
+"lrs-studio.js:659"
 ],
 "First line": [
 "utility-studio.js:1160"
@@ -13020,7 +13023,7 @@
 "console.js:41260"
 ],
 "Folder: {0}": [
-"webmap.js:2533"
+"webmap.js:2539"
 ],
 "Folders": [
 "console.js:41141",
@@ -13119,10 +13122,10 @@
 "parcels-studio.js:479"
 ],
 "For example Speed limits or Accidents.": [
-"lrs-studio.js:669"
+"lrs-studio.js:671"
 ],
 "For example a road number. Events name their route by it.": [
-"lrs-studio.js:629"
+"lrs-studio.js:631"
 ],
 "For example:": [
 "forms/fill.js:3412",
@@ -13217,7 +13220,7 @@
 "experience.js:14122"
 ],
 "Format of {field} in the text": [
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "Format the text": [
 "webmap-popup-rich.js:44"
@@ -13259,7 +13262,7 @@
 "experience.js:6534"
 ],
 "Found in {0} places, listed above.": [
-"lrs-studio.js:555"
+"lrs-studio.js:557"
 ],
 "Found where the shape is: {0}.": [
 "experience.js:6802"
@@ -13271,7 +13274,7 @@
 "raster-save.js:394"
 ],
 "Found. The place is listed above.": [
-"lrs-studio.js:555"
+"lrs-studio.js:557"
 ],
 "Found: {0}, within {1}.": [
 "experience.js:6801"
@@ -13322,7 +13325,7 @@
 "hosted-tasks.json"
 ],
 "From 0 to the line's length": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "From 1 to 200; Show more lists the next page.": [
 "experience-builder.js:3156"
@@ -13382,7 +13385,7 @@
 "experience-builder.js:4617"
 ],
 "From two fields": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "From view to view": [
 "experience-builder.js:5019"
@@ -13713,7 +13716,7 @@
 "console.js:6800"
 ],
 "Give the bookmark a name.": [
-"webmap.js:6731"
+"webmap.js:6748"
 ],
 "Give the catalog a name.": [
 "mcp-catalog-studio.js:218"
@@ -13767,10 +13770,10 @@
 "locator-studio.js:594"
 ],
 "Give the map a name, then press Save again.": [
-"webmap.js:4058"
+"webmap.js:4065"
 ],
 "Give the name or the ID of a route.": [
-"lrs-studio.js:534"
+"lrs-studio.js:536"
 ],
 "Give the network a name.": [
 "lrs-studio.js:92"
@@ -14031,8 +14034,8 @@
 ],
 "Green": [
 "console.js:42786",
-"webmap.js:3017",
-"webmap.js:5655"
+"webmap.js:3024",
+"webmap.js:5672"
 ],
 "Grey from the lowest value in view to the highest.": [
 "console.js:42931"
@@ -14092,7 +14095,7 @@
 "console.js:29934"
 ],
 "Group layer “{0}” is shown as its {1}, and saving the map replaces the group with {2}.": [
-"webmap.js:4256"
+"webmap.js:4263"
 ],
 "Group layers": [
 "console.js:29932"
@@ -14148,7 +14151,7 @@
 ],
 "GroupLayer": [
 "dashboard.js:189",
-"webmap.js:4273"
+"webmap.js:4280"
 ],
 "Grouped by": [
 "assistant-studio.js:45",
@@ -14246,7 +14249,7 @@
 "console.js:14829"
 ],
 "Halo": [
-"webmap.js:4770"
+"webmap.js:4787"
 ],
 "Haloed marker": [
 "console.js:14877"
@@ -14349,7 +14352,7 @@
 "webmap-charts.js:18"
 ],
 "Heat map": [
-"webmap.js:1476"
+"webmap.js:1482"
 ],
 "Heavy edge": [
 "console.js:14837"
@@ -14473,7 +14476,7 @@
 ],
 "Hide table": [
 "console.js:38042",
-"webmap.js:1397"
+"webmap.js:1403"
 ],
 "Hide the map": [
 "console.js:37798",
@@ -14553,7 +14556,7 @@
 "raster-save.js:14"
 ],
 "Hillshade, shadow to lit": [
-"webmap.js:6435"
+"webmap.js:6452"
 ],
 "Hillshade, slope and aspect are for an elevation model, whose values are heights.": [
 "console.js:42774"
@@ -14684,7 +14687,7 @@
 "stream-studio.js:40"
 ],
 "Hot where points are dense. A heat map shows density, so you can't click it for one point.": [
-"webmap.js:1519"
+"webmap.js:1525"
 ],
 "Hour": [
 "arcade.js:1889",
@@ -14938,8 +14941,8 @@
 "store-ha.js:190"
 ],
 "If it is shared with your organization, it opens once you": [
-"webmap.js:4399",
-"webmap.js:4476"
+"webmap.js:4406",
+"webmap.js:4483"
 ],
 "If it is shared with your organization, it opens once you sign in to Studio.": [
 "view.js:1413"
@@ -15050,7 +15053,7 @@
 "console.js:41942"
 ],
 "Image — a field holding its web address (https://…)": [
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "ImageServer": [
 "console.js:10353",
@@ -15216,7 +15219,7 @@
 "experience.js:12540"
 ],
 "In the order they are loaded": [
-"lrs-studio.js:833"
+"lrs-studio.js:835"
 ],
 "In the picture": [
 "webmap-oriented.js:344"
@@ -15308,10 +15311,10 @@
 "forms/xlsform-eval.js:529"
 ],
 "Infrared band": [
-"webmap.js:5658"
+"webmap.js:5675"
 ],
 "InfraredBandID": [
-"webmap.js:5658"
+"webmap.js:5675"
 ],
 "Initial view": [
 "experience-builder.js:2962"
@@ -15335,16 +15338,16 @@
 "arcade.js:1754"
 ],
 "Insert a field of {0} into its filter": [
-"webmap.js:1437"
+"webmap.js:1443"
 ],
 "Insert a field: {0}": [
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "Insert a field…": [
-"webmap.js:1437"
+"webmap.js:1443"
 ],
 "Insert an expression: {0}": [
-"webmap.js:1652"
+"webmap.js:1658"
 ],
 "Insert widgets": [
 "experience-builder.js:758"
@@ -15422,9 +15425,9 @@
 "arcade.js:3399"
 ],
 "Intersections": [
-"lrs-studio.js:463",
 "lrs-studio.js:465",
-"lrs-studio.js:578"
+"lrs-studio.js:467",
+"lrs-studio.js:580"
 ],
 "Intersects": [
 "analysis.js:66",
@@ -15773,11 +15776,11 @@
 "experience.js:10332"
 ],
 "It may have been deleted, or its owner has not shared it with you.": [
-"webmap.js:4398"
+"webmap.js:4405"
 ],
 "It may not exist, or it may not be shared with you.{0}": [
 "view.js:1413",
-"webmap.js:4474"
+"webmap.js:4481"
 ],
 "It no longer takes part in this collaboration. To take part again, it needs a new invitation. {0}": [
 "collab-studio.js:750"
@@ -15892,7 +15895,7 @@
 "console.js:37103"
 ],
 "It works in a service with versions: whoever edits a route in a version locks it for the others until the version is posted.": [
-"lrs-studio.js:598"
+"lrs-studio.js:600"
 ],
 "Italian": [
 "console.js:42219"
@@ -16094,7 +16097,7 @@
 "experience-builder.js:2893"
 ],
 "Its owner or an administrator can set one up.": [
-"lrs-studio.js:432",
+"lrs-studio.js:434",
 "parcels-studio.js:366",
 "utility-studio.js:761"
 ],
@@ -16118,10 +16121,10 @@
 "console.js:2550"
 ],
 "Its picture could not be taken.": [
-"webmap.js:4131"
+"webmap.js:4138"
 ],
 "Its picture is the view you saved.": [
-"webmap.js:4130"
+"webmap.js:4137"
 ],
 "Its places are": [
 "experience-builder.js:3356"
@@ -16139,7 +16142,7 @@
 "experience.js:8673"
 ],
 "Its rows are read and edited on the item's": [
-"webmap.js:4467"
+"webmap.js:4474"
 ],
 "Its second face's widgets arrive": [
 "experience-builder.js:2847"
@@ -16161,7 +16164,7 @@
 "experience-builder.js:1425"
 ],
 "Its straight length": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "Its style could not be read from {0}: this page reads only from its own server.": [
 "webmap.js:677"
@@ -16350,7 +16353,7 @@
 "hosted-tasks.json"
 ],
 "Keep heights": [
-"lrs-studio.js:597"
+"lrs-studio.js:599"
 ],
 "Keep history:": [
 "console.js:11547"
@@ -16392,7 +16395,7 @@
 "analysis.js:348"
 ],
 "Keep stations, such as 12+50": [
-"lrs-studio.js:676"
+"lrs-studio.js:678"
 ],
 "Keep the areas": [
 "hosted-tasks.json"
@@ -16413,7 +16416,7 @@
 "lrs-studio.js:178"
 ],
 "Keep the measure on the derived network too": [
-"lrs-studio.js:677"
+"lrs-studio.js:679"
 ],
 "Keep the newest": [
 "index.html:1263"
@@ -16437,7 +16440,7 @@
 "experience-builder.js:3071"
 ],
 "Keep the route's name with each event": [
-"lrs-studio.js:675"
+"lrs-studio.js:677"
 ],
 "Keep the same tilt": [
 "oriented-viewer.js:909"
@@ -16452,7 +16455,7 @@
 "Keep them": [
 "experience.js:10581",
 "join-studio.js:147",
-"lrs-studio.js:874"
+"lrs-studio.js:876"
 ],
 "Keep them overlapping": [
 "hosted-tasks.json"
@@ -16554,7 +16557,7 @@
 "webmap-symbols.js:113"
 ],
 "Kept in the map, not drawn here: {0} is not one this viewer draws.": [
-"webmap.js:1240"
+"webmap.js:1246"
 ],
 "Kept in this browser. Until you choose, you see the organization's default.": [
 "index.html:3418"
@@ -16671,19 +16674,19 @@
 "experience-builder.js:3170"
 ],
 "Label and format": [
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "Label field": [
-"webmap.js:4770"
+"webmap.js:4787"
 ],
 "Label for {0}": [
 "console.js:21069"
 ],
 "Label of the expression {0}": [
-"webmap.js:1679"
+"webmap.js:1685"
 ],
 "Label of {0}": [
-"webmap.js:1668"
+"webmap.js:1674"
 ],
 "Labelled features or classes": [
 "hosted-tasks.json"
@@ -16709,13 +16712,13 @@
 "hosted-tasks.json"
 ],
 "Labels for {0} are off. Turn on Show labels to see them.": [
-"webmap.js:4873"
+"webmap.js:4890"
 ],
 "Labels: {0}, {1} pt.": [
-"webmap.js:4800"
+"webmap.js:4817"
 ],
 "Labels: {0}. Save the map to keep them.": [
-"webmap.js:4872"
+"webmap.js:4889"
 ],
 "Lagging": [
 "store-ha.js:137"
@@ -16769,7 +16772,7 @@
 "form-designer.js:1566"
 ],
 "Largest (pt)": [
-"webmap.js:1507"
+"webmap.js:1513"
 ],
 "Largest change": [
 "hosted-tasks.json"
@@ -16973,7 +16976,7 @@
 "graticula-scene-tools.js:723"
 ],
 "Latitude, longitude": [
-"lrs-studio.js:552",
+"lrs-studio.js:554",
 "oriented-viewer.js:827"
 ],
 "Latvian": [
@@ -17004,7 +17007,7 @@
 "form-designer.js:1659"
 ],
 "Layer or table": [
-"lrs-studio.js:797"
+"lrs-studio.js:799"
 ],
 "Layer settings": [
 "scene.js:326",
@@ -17152,7 +17155,7 @@
 "console.js:5868"
 ],
 "Leave": [
-"lrs-studio.js:967",
+"lrs-studio.js:972",
 "parcels-studio.js:676",
 "utility-studio.js:1467"
 ],
@@ -17222,7 +17225,7 @@
 "dashboard.js:541"
 ],
 "Leave the new one out": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "Leave the preview": [
 "experience.js:16269"
@@ -17234,7 +17237,7 @@
 "console.js:947"
 ],
 "Leave without saving?": [
-"lrs-studio.js:967",
+"lrs-studio.js:972",
 "parcels-studio.js:676",
 "utility-studio.js:1467"
 ],
@@ -17310,7 +17313,7 @@
 "arcade.js:2691"
 ],
 "Length (0 for any)": [
-"lrs-studio.js:647"
+"lrs-studio.js:649"
 ],
 "Length in": [
 "analysis.js:354"
@@ -17427,13 +17430,13 @@
 "graticula-scene-tools.js:540"
 ],
 "Light to dark blue": [
-"webmap.js:1820"
+"webmap.js:1826"
 ],
 "Light to dark green": [
-"webmap.js:1821"
+"webmap.js:1827"
 ],
 "Light to dark purple": [
-"webmap.js:1822"
+"webmap.js:1828"
 ],
 "Likert": [
 "form-designer.js:63"
@@ -17501,26 +17504,26 @@
 ],
 "Linear referencing": [
 "index.html:3990",
-"lrs-studio.js:266",
-"lrs-studio.js:303"
+"lrs-studio.js:268",
+"lrs-studio.js:305"
 ],
 "Linear referencing is set up.": [
-"lrs-studio.js:747",
-"lrs-studio.js:750"
+"lrs-studio.js:749",
+"lrs-studio.js:752"
 ],
 "Linear referencing is set up. Add routes to it.": [
-"lrs-studio.js:750"
+"lrs-studio.js:752"
 ],
 "Linear referencing system": [
-"lrs-studio.js:290"
+"lrs-studio.js:292"
 ],
 "Linear referencing was removed.": [
-"lrs-studio.js:490"
+"lrs-studio.js:492"
 ],
 "Lines": [
 "console.js:14771",
 "hosted-tasks.json",
-"lrs-studio.js:462"
+"lrs-studio.js:464"
 ],
 "Lines and junctions with a direction: rivers, railways.": [
 "utility-studio.js:980"
@@ -17629,7 +17632,7 @@
 ],
 "Lit": [
 "console.js:42937",
-"webmap.js:5688"
+"webmap.js:5705"
 ],
 "Lithuanian": [
 "console.js:42219"
@@ -17658,7 +17661,7 @@
 "experience-builder.js:3182"
 ],
 "Loading the fields…": [
-"lrs-studio.js:808",
+"lrs-studio.js:810",
 "parcels-studio.js:570"
 ],
 "Loading the forms…": [
@@ -17700,8 +17703,8 @@
 "experience-builder.js:4316"
 ],
 "Loading the routes…": [
-"lrs-studio.js:337",
-"lrs-studio.js:972"
+"lrs-studio.js:339",
+"lrs-studio.js:977"
 ],
 "Loading the scene…": [
 "experience.js:2217",
@@ -17732,7 +17735,7 @@
 ],
 "Loading your layers…": [
 "join-studio.js:50",
-"lrs-studio.js:762",
+"lrs-studio.js:764",
 "parcels-studio.js:532"
 ],
 "Loadings table": [
@@ -17793,7 +17796,7 @@
 "locator-order.js:172"
 ],
 "Lock routes while they are edited": [
-"lrs-studio.js:598"
+"lrs-studio.js:600"
 ],
 "Locked. Nobody can delete this group, including an administrator.": [
 "console.js:34211"
@@ -17883,7 +17886,7 @@
 "webmap-trace.js:312"
 ],
 "Looking for it…": [
-"lrs-studio.js:539"
+"lrs-studio.js:541"
 ],
 "Looking for pictures…": [
 "scene-oriented.js:62",
@@ -17954,7 +17957,7 @@
 "hosted-tasks.json"
 ],
 "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z": [
-"webmap.js:2453"
+"webmap.js:2459"
 ],
 "MCP (Model Context Protocol) lets AI assistants such as Claude work with this organization's content for a member. Each assistant acts as the member who signed it in, with exactly that member's rights. The": [
 "index.html:1577"
@@ -18001,7 +18004,7 @@
 "assistant-studio.js:183"
 ],
 "Made by the server": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Made from": [
 "console.js:36409"
@@ -18070,7 +18073,7 @@
 "console.js:11895"
 ],
 "Make default everywhere…": [
-"webmap.js:1533"
+"webmap.js:1539"
 ],
 "Make it a subnetwork controller": [
 "webmap-trace.js:246"
@@ -18119,7 +18122,7 @@
 "assistant-studio.js:955"
 ],
 "Make this the default style of '{0}'? Every map and client that has not styled it itself will draw it this way.": [
-"webmap.js:1959"
+"webmap.js:1965"
 ],
 "Make {0} public too": [
 "console.js:6427"
@@ -18212,7 +18215,7 @@
 "Map Service": [
 "scene.js:1324",
 "scene.js:1411",
-"webmap.js:2380"
+"webmap.js:2386"
 ],
 "Map Viewer": [
 "app-launcher.js:23",
@@ -18264,7 +18267,7 @@
 "Map image layer": [
 "console.js:10326",
 "scene.js:1411",
-"webmap.js:2386"
+"webmap.js:2392"
 ],
 "Map image layer (by URL)": [
 "console.js:36051"
@@ -18283,7 +18286,7 @@
 "form-designer.js:78"
 ],
 "Map not found": [
-"webmap.js:4394"
+"webmap.js:4401"
 ],
 "Map of the point. Use the boxes below to type it.": [
 "forms/fill.js:297",
@@ -18306,7 +18309,7 @@
 ],
 "Map properties": [
 "index.html:4225",
-"webmap.js:3415"
+"webmap.js:3422"
 ],
 "Map properties…": [
 "console.js:25601"
@@ -18546,7 +18549,7 @@
 "console.js:12554"
 ],
 "Measure on the route": [
-"lrs-studio.js:515"
+"lrs-studio.js:517"
 ],
 "MeasureToCoordinate": [
 "arcade.js:3209",
@@ -18557,9 +18560,9 @@
 "console.js:29084"
 ],
 "Measured in": [
-"lrs-studio.js:445",
-"lrs-studio.js:459",
-"lrs-studio.js:622"
+"lrs-studio.js:447",
+"lrs-studio.js:461",
+"lrs-studio.js:624"
 ],
 "Measured, not saved: {0} Press Set to keep it.": [
 "console.js:31544"
@@ -18575,10 +18578,10 @@
 "webmap.html:1035"
 ],
 "Measurements cleared.": [
-"webmap.js:3286"
+"webmap.js:3293"
 ],
 "Measures": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "Measures how far water runs, or falls, from each cell to a stream.": [
 "hosted-tasks.json"
@@ -18593,7 +18596,7 @@
 "hosted-tasks.json"
 ],
 "Measuring stopped.": [
-"webmap.js:3243"
+"webmap.js:3250"
 ],
 "Media": [
 "experience-builder.js:3293",
@@ -18789,7 +18792,7 @@
 ],
 "Method": [
 "hosted-tasks.json",
-"webmap.js:1489"
+"webmap.js:1495"
 ],
 "Methods": [
 "index.html:2024"
@@ -18988,7 +18991,7 @@
 "hosted-tasks.json"
 ],
 "More settings": [
-"lrs-studio.js:574"
+"lrs-studio.js:576"
 ],
 "More than one place matches stop no. {0}. Choose one.": [
 "experience.js:12275"
@@ -19000,13 +19003,13 @@
 "experience.js:12275"
 ],
 "More than {0} features in this view, so all of them are drawn from the service's tiles. A click still opens each one's pop-up.": [
-"webmap.js:1252"
+"webmap.js:1258"
 ],
 "More ways to add": [
-"webmap.js:2544"
+"webmap.js:2550"
 ],
 "More ways to add {0}": [
-"webmap.js:2544"
+"webmap.js:2550"
 ],
 "More widgets": [
 "experience.js:14888",
@@ -19473,17 +19476,17 @@
 "console.js:21332"
 ],
 "Name of the layer": [
-"lrs-studio.js:669",
-"lrs-studio.js:692"
+"lrs-studio.js:671",
+"lrs-studio.js:694"
 ],
 "Name of the network": [
-"lrs-studio.js:621"
+"lrs-studio.js:623"
 ],
 "Name of the record": [
 "parcels-studio.js:549"
 ],
 "Name of the rule": [
-"lrs-studio.js:654"
+"lrs-studio.js:656"
 ],
 "Name of the subnetwork": [
 "webmap-trace.js:248"
@@ -19495,7 +19498,7 @@
 "console.js:17135"
 ],
 "Name or ID of the route": [
-"lrs-studio.js:514"
+"lrs-studio.js:516"
 ],
 "Name or tag": [
 "experience.js:8399"
@@ -19553,7 +19556,7 @@
 "console.js:2661"
 ],
 "Named by": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "Named by the Windows account": [
 "console.js:2433"
@@ -19596,7 +19599,7 @@
 ],
 "Natural breaks": [
 "hosted-tasks.json",
-"webmap.js:1498"
+"webmap.js:1504"
 ],
 "Nautical miles": [
 "analysis.js:79",
@@ -19666,7 +19669,7 @@
 "Neighborhood": [
 "hosted-tasks.json",
 "locator-studio.js:20",
-"webmap.js:4710"
+"webmap.js:4727"
 ],
 "Neighbors": [
 "hosted-tasks.json"
@@ -19688,8 +19691,8 @@
 ],
 "Network": [
 "index.html:4010",
-"lrs-studio.js:445",
-"lrs-studio.js:460"
+"lrs-studio.js:447",
+"lrs-studio.js:462"
 ],
 "Network Analysis Service": [
 "console.js:10329",
@@ -19719,8 +19722,8 @@
 "network-studio.js:520"
 ],
 "Networks": [
-"lrs-studio.js:445",
-"lrs-studio.js:578"
+"lrs-studio.js:447",
+"lrs-studio.js:580"
 ],
 "Never": [
 "collab-studio.js:303",
@@ -19761,8 +19764,8 @@
 "index.html:3432"
 ],
 "New event layer": [
-"lrs-studio.js:653",
-"lrs-studio.js:668"
+"lrs-studio.js:655",
+"lrs-studio.js:670"
 ],
 "New experience": [
 "app-galleries.js:44",
@@ -19774,16 +19777,16 @@
 ],
 "New feature": [
 "webmap-form.js:1433",
-"webmap.js:5175"
+"webmap.js:5192"
 ],
 "New feature of {0}": [
 "experience.js:11179"
 ],
 "New feature of {0}: click the map for each point, or place them at the center; Finish when done.": [
-"webmap.js:5454"
+"webmap.js:5471"
 ],
 "New feature of {0}: click the map, or place it at the center.": [
-"webmap.js:5453"
+"webmap.js:5470"
 ],
 "New field": [
 "console.js:9734"
@@ -19814,7 +19817,7 @@
 "index.html:2356"
 ],
 "New intersection layer": [
-"lrs-studio.js:691"
+"lrs-studio.js:693"
 ],
 "New item": [
 "console.js:29390",
@@ -19862,9 +19865,9 @@
 "experience.js:8954"
 ],
 "New network": [
-"lrs-studio.js:619",
-"lrs-studio.js:620",
-"lrs-studio.js:664"
+"lrs-studio.js:621",
+"lrs-studio.js:622",
+"lrs-studio.js:666"
 ],
 "New network analysis service": [
 "network-studio.js:157"
@@ -19986,7 +19989,7 @@
 "No": [
 "console.js:29025",
 "console.js:35949",
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "No \"{0}\" event on a Collection.": [
 "graticula-scene.js:195"
@@ -20050,7 +20053,7 @@
 ],
 "No asset type has such a name.": [
 "utility-studio.js:1031",
-"utility-studio.js:1526"
+"utility-studio.js:1528"
 ],
 "No attachments.": [
 "popup-elements.js:406"
@@ -20076,7 +20079,7 @@
 "console.js:17656"
 ],
 "No bookmarks yet. Move the map to a place, name it below and add it.{0}": [
-"webmap.js:6718"
+"webmap.js:6735"
 ],
 "No button": [
 "experience-builder.js:1727"
@@ -20200,7 +20203,7 @@
 "experience-builder.js:3902"
 ],
 "No event had to change.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "No experience is among your favorites. Add one from a card's menu.": [
 "app-galleries.js:47"
@@ -20225,10 +20228,10 @@
 "join-studio.js:336"
 ],
 "No feature in view.": [
-"webmap.js:5837"
+"webmap.js:5854"
 ],
 "No feature matches this layer's filter.": [
-"webmap.js:5837"
+"webmap.js:5854"
 ],
 "No feature of the network is there. Click closer to one.": [
 "webmap-trace.js:327"
@@ -20240,10 +20243,10 @@
 "experience.js:13100"
 ],
 "No feature or imagery layer is switched on, so a click has nothing to ask. Map image and tile layers are drawn, not identified.": [
-"webmap.js:2843"
+"webmap.js:2850"
 ],
 "No feature or imagery layer on this map to ask: its layers are all in the basemap, which is drawn, not identified.": [
-"webmap.js:2842"
+"webmap.js:2849"
 ],
 "No feature selected by the shapes of {0}.": [
 "experience.js:13007"
@@ -20252,7 +20255,7 @@
 "webmap-form.js:699"
 ],
 "No feature {0}{1}. Widen the time window or choose Show all time.": [
-"webmap.js:5836"
+"webmap.js:5853"
 ],
 "No field a stream can carry.": [
 "stream-studio.js:89"
@@ -20351,7 +20354,7 @@
 "console.js:5908"
 ],
 "No image": [
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "No image chosen": [
 "experience.js:3993"
@@ -20387,7 +20390,7 @@
 "form-designer.js:711"
 ],
 "No labels on {0}. Save the map to keep it.": [
-"webmap.js:4870"
+"webmap.js:4887"
 ],
 "No language matches “{0}”.": [
 "experience-builder.js:6519"
@@ -20435,7 +20438,7 @@
 "experience-builder.js:5403"
 ],
 "No layer of it could be drawn here.": [
-"webmap.js:4478"
+"webmap.js:4485"
 ],
 "No layer of the network is switched on. Switch one on in Layers to choose a feature.": [
 "webmap-trace.js:311"
@@ -20444,7 +20447,7 @@
 "graticula-scene-tools.js:1058"
 ],
 "No layer on this map says where it is.": [
-"webmap.js:2337"
+"webmap.js:2343"
 ],
 "No layer says where it is.": [
 "scene.js:168"
@@ -20482,7 +20485,7 @@
 "experience.js:10252"
 ],
 "No linear referencing system": [
-"lrs-studio.js:290"
+"lrs-studio.js:292"
 ],
 "No listed combination has {0}.": [
 "contingent.js:422"
@@ -20513,7 +20516,7 @@
 "console.js:46210"
 ],
 "No map": [
-"webmap.js:4397"
+"webmap.js:4404"
 ],
 "No map is chosen for this widget yet.": [
 "experience.js:3634"
@@ -20563,7 +20566,7 @@
 "stream.html:139"
 ],
 "No operational layers yet. Clicking, searching and filtering work on those; the basemap is drawn, not read.": [
-"webmap.js:1353"
+"webmap.js:1359"
 ],
 "No organization limit is set.": [
 "assistant-settings.js:301"
@@ -20701,7 +20704,7 @@
 "experience.js:6884"
 ],
 "No routes cross.": [
-"lrs-studio.js:483"
+"lrs-studio.js:485"
 ],
 "No rows in this layer yet.": [
 "console.js:9819"
@@ -20731,7 +20734,7 @@
 "experience.js:3635"
 ],
 "No service": [
-"webmap.js:4474"
+"webmap.js:4481"
 ],
 "No service accounts. A script that signs in with a person's password stops working when that person changes it, leaves, or is required to use two-step sign-in; give it an account of its own here instead.": [
 "console.js:1770"
@@ -20747,7 +20750,7 @@
 ],
 "No service {0} that you can open.": [
 "view.js:1411",
-"webmap.js:4472"
+"webmap.js:4479"
 ],
 "No shape is drawn yet.": [
 "experience.js:4388",
@@ -20770,7 +20773,7 @@
 "index.html:1188"
 ],
 "No start date": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "No stream service is named. Open one from its item page in Content.": [
 "stream.js:369"
@@ -20801,7 +20804,7 @@
 "console.js:21321"
 ],
 "No such route: check the field with the route's ID, or add the route.": [
-"lrs-studio.js:932"
+"lrs-studio.js:936"
 ],
 "No summary yet.": [
 "console.js:773"
@@ -20925,8 +20928,8 @@
 "cim-symbols.js:297"
 ],
 "NoData": [
-"webmap.js:2899",
-"webmap.js:5701"
+"webmap.js:2906",
+"webmap.js:5718"
 ],
 "Nobody": [
 "console.js:2226"
@@ -21035,7 +21038,7 @@
 "form-info.js:333"
 ],
 "None of them has a place on the map.": [
-"lrs-studio.js:929"
+"lrs-studio.js:933"
 ],
 "None of them matches": [
 "console.js:655"
@@ -21059,7 +21062,7 @@
 "console.js:42274"
 ],
 "None yet": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "None yet.": [
 "console.js:16568",
@@ -21160,18 +21163,18 @@
 "forms/fill.js:3133"
 ],
 "Not applied yet. The map still shows the earlier style.": [
-"webmap.js:1464"
+"webmap.js:1470"
 ],
 "Not applied:": [
 "webmap-form.js:140"
 ],
 "Not applied: choose two different bands for red and infrared.": [
-"webmap.js:2073"
+"webmap.js:2079"
 ],
 "Not applied: {0}": [
-"webmap.js:1936",
-"webmap.js:2015",
-"webmap.js:5624"
+"webmap.js:1942",
+"webmap.js:2021",
+"webmap.js:5641"
 ],
 "Not applied: {0} {1}, listed above.": [
 "webmap-form.js:710"
@@ -21202,7 +21205,7 @@
 "console.js:27263"
 ],
 "Not available to you. It is not shared with you, or it no longer exists; it stays in the map for whoever can read it.": [
-"webmap.js:1234"
+"webmap.js:1240"
 ],
 "Not available yet.": [
 "console.js:1195"
@@ -21292,10 +21295,10 @@
 "view.js:1111"
 ],
 "Not drawn at this scale. Zoom in past {0} to see it.": [
-"webmap.js:4665"
+"webmap.js:4682"
 ],
 "Not drawn at this scale. Zoom out past {0} to see it.": [
-"webmap.js:4666"
+"webmap.js:4683"
 ],
 "Not exported: {0}": [
 "console.js:38851",
@@ -21366,7 +21369,7 @@
 "console.js:28454"
 ],
 "Not kept": [
-"lrs-studio.js:678"
+"lrs-studio.js:680"
 ],
 "Not kept warm.": [
 "console.js:22729"
@@ -21468,7 +21471,7 @@
 "index.html:676"
 ],
 "Not ready to save: {0}": [
-"webmap.js:5888"
+"webmap.js:5905"
 ],
 "Not ready to save: {0} {1} marked above.": [
 "contingent-studio.js:385"
@@ -21553,14 +21556,14 @@
 "locator-studio.js:511"
 ],
 "Not saved as the default: {0}": [
-"webmap.js:1968"
+"webmap.js:1974"
 ],
 "Not saved yet": [
 "console.js:22198"
 ],
 "Not saved yet.": [
 "console.js:28786",
-"webmap.js:4451"
+"webmap.js:4458"
 ],
 "Not saved.": [
 "console.js:3077",
@@ -21568,7 +21571,7 @@
 "experience.js:11410"
 ],
 "Not saved. Change who can open it, or the layers, first.": [
-"webmap.js:4087"
+"webmap.js:4094"
 ],
 "Not saved. Correct the fields that say what is wrong.": [
 "experience.js:11399",
@@ -21584,7 +21587,7 @@
 "console.js:36789"
 ],
 "Not saved: correct the field marked below it.": [
-"webmap.js:5260"
+"webmap.js:5277"
 ],
 "Not saved: keep is a whole number from 1 to 365.": [
 "console.js:40486"
@@ -21593,7 +21596,7 @@
 "console.js:32881"
 ],
 "Not saved: the style of {0} could not be applied. Change it or discard it, then save again.": [
-"webmap.js:4068"
+"webmap.js:4075"
 ],
 "Not saved: {0}": [
 "assistant-settings.js:925",
@@ -21702,7 +21705,7 @@
 "utility-studio.js:823"
 ],
 "Not within the measures: the route is there, but its measures do not reach the event. Check the unit and the field with the measure.": [
-"lrs-studio.js:933"
+"lrs-studio.js:937"
 ],
 "Not written: {0}": [
 "experience-builder.js:5849",
@@ -21812,7 +21815,7 @@
 "console.js:14335"
 ],
 "Nothing here on the {0} layer{1} switched on{2}.": [
-"webmap.js:2943"
+"webmap.js:2950"
 ],
 "Nothing here yet.": [
 "console.js:5886"
@@ -21913,7 +21916,7 @@
 "dashboard.js:1506"
 ],
 "Nothing matches “{0}” in the text fields of {1} layer{2}.": [
-"webmap.js:3178"
+"webmap.js:3185"
 ],
 "Nothing matches. The search reads a service's name, its kind and its description.": [
 "console.js:1426"
@@ -21966,7 +21969,7 @@
 ],
 "Nothing to draw": [
 "console.js:8385",
-"webmap.js:4466"
+"webmap.js:4473"
 ],
 "Nothing to draw.": [
 "view.js:1467"
@@ -21984,12 +21987,12 @@
 "console.js:28584"
 ],
 "Nothing to search on this map yet: search reads its operational feature layers, and it has none.": [
-"webmap.js:3298"
+"webmap.js:3305"
 ],
 "Nothing was added.": [
 "experience.js:11147",
 "experience.js:11764",
-"webmap.js:3043"
+"webmap.js:3050"
 ],
 "Nothing was found for this answer.": [
 "forms/fill.js:424",
@@ -22156,7 +22159,7 @@
 "Numbers": [
 "console.js:28114",
 "console.js:28115",
-"lrs-studio.js:658"
+"lrs-studio.js:660"
 ],
 "Numbers the stretches of a stream network between its junctions.": [
 "hosted-tasks.json"
@@ -22427,7 +22430,7 @@
 "assistant-settings.js:363"
 ],
 "On map": [
-"webmap.js:2444"
+"webmap.js:2450"
 ],
 "On open, show": [
 "experience-builder.js:6339"
@@ -22597,7 +22600,7 @@
 ],
 "One color": [
 "hosted-tasks.json",
-"webmap.js:1472"
+"webmap.js:1478"
 ],
 "One color for every feature, chosen in this viewer. The layer's own symbology is what the map image face draws.": [
 "view.js:783"
@@ -22634,7 +22637,7 @@
 "console.js:20281"
 ],
 "One feature for each route.": [
-"lrs-studio.js:784"
+"lrs-studio.js:786"
 ],
 "One feature for each value": [
 "hosted-tasks.json"
@@ -22792,7 +22795,7 @@
 "experience.js:4692"
 ],
 "One row for each event, with the ID of its route.": [
-"lrs-studio.js:797"
+"lrs-studio.js:799"
 ],
 "One setting needs fixing — {0}: {1}": [
 "dashboard-designer.js:1167"
@@ -22928,7 +22931,7 @@
 "webmap-popup-designer.js:379"
 ],
 "Only partly on the route: the event is drawn where the route has its measures.": [
-"lrs-studio.js:934"
+"lrs-studio.js:938"
 ],
 "Only people added on Members": [
 "console.js:2436"
@@ -23086,7 +23089,7 @@
 "index.html:1925"
 ],
 "Open Studio": [
-"webmap.js:3856"
+"webmap.js:3863"
 ],
 "Open a service to see its layers and set what it offers. A preview draws the service's first layer.": [
 "console.js:18780"
@@ -23143,7 +23146,7 @@
 "Open it in Content": [
 "scene.js:1539",
 "scene.js:1548",
-"webmap.js:3392"
+"webmap.js:3399"
 ],
 "Open it in a new tab": [
 "dashboard.js:2432",
@@ -23164,8 +23167,8 @@
 "oriented-studio.js:407"
 ],
 "Open linear referencing": [
-"lrs-studio.js:292",
-"lrs-studio.js:303"
+"lrs-studio.js:294",
+"lrs-studio.js:305"
 ],
 "Open link": [
 "console.js:36194",
@@ -23224,7 +23227,7 @@
 "webmap.html:1060"
 ],
 "Open the picture": [
-"webmap.js:2924"
+"webmap.js:2931"
 ],
 "Open the picture of the camera I press": [
 "webmap-oriented.js:344"
@@ -23353,7 +23356,7 @@
 ],
 "Operational layers": [
 "webmap.html:821",
-"webmap.js:1345"
+"webmap.js:1351"
 ],
 "Operations allowed": [
 "console.js:12714"
@@ -23465,7 +23468,7 @@
 "hosted-tasks.json"
 ],
 "Oriented Imagery Layer": [
-"webmap.js:2697"
+"webmap.js:2703"
 ],
 "Oriented imagery": [
 "console.js:7292",
@@ -23536,7 +23539,7 @@
 "utility-studio.js:1040"
 ],
 "Otherwise a route keeps the measures it has, whatever its new length.": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Otherwise each of them decides for itself.": [
 "collab-studio.js:774"
@@ -23637,7 +23640,7 @@
 "console.js:40728"
 ],
 "Owned by {0}; {1} can open it. {2}": [
-"webmap.js:3851"
+"webmap.js:3858"
 ],
 "Owner": [
 "console.js:18715",
@@ -23706,7 +23709,7 @@
 "console.js:6816"
 ],
 "Pad to this length": [
-"lrs-studio.js:648"
+"lrs-studio.js:650"
 ],
 "Padding colour": [
 "experience-builder.js:3370"
@@ -23752,7 +23755,7 @@
 "experience.js:4690"
 ],
 "Page {0} of {1}.": [
-"webmap.js:5833"
+"webmap.js:5850"
 ],
 "Page “{0}”.": [
 "experience.js:16074"
@@ -23982,7 +23985,7 @@
 ],
 "Pause": [
 "experience.js:13927",
-"webmap.js:6279"
+"webmap.js:6296"
 ],
 "Pause a database": [
 "index.html:4277"
@@ -24213,7 +24216,7 @@
 "console.js:22043"
 ],
 "Pixel value": [
-"webmap.js:3027"
+"webmap.js:3034"
 ],
 "Place": [
 "locator-studio.js:41"
@@ -24369,7 +24372,7 @@
 ],
 "Point removed; {0} left.": [
 "experience.js:10278",
-"webmap.js:5431"
+"webmap.js:5448"
 ],
 "Point shape": [
 "experience.js:5696"
@@ -24413,7 +24416,7 @@
 "oriented-viewer.js:669"
 ],
 "Point {0} placed.": [
-"webmap.js:5431"
+"webmap.js:5448"
 ],
 "Point {0} removed.": [
 "forms/fill.js:3958"
@@ -24635,7 +24638,7 @@
 "hosted-tasks.json"
 ],
 "Preparing the print…": [
-"webmap.js:6681"
+"webmap.js:6698"
 ],
 "Preparing…": [
 "dashboard.js:1369"
@@ -24767,7 +24770,7 @@
 "webmap.html:867"
 ],
 "Print page opened. To get a PDF, choose Save as PDF as the printer.": [
-"webmap.js:6695"
+"webmap.js:6712"
 ],
 "Print preview": [
 "experience.js:16268",
@@ -24787,7 +24790,7 @@
 ],
 "Printed {0}": [
 "console.js:37974",
-"webmap.js:6637"
+"webmap.js:6654"
 ],
 "Printing…": [
 "experience.js:5584"
@@ -25050,7 +25053,7 @@
 "console.js:32530"
 ],
 "Put together from several fields": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Put version {0} back": [
 "console.js:20712"
@@ -25109,7 +25112,7 @@
 "experience.js:5415"
 ],
 "Quantile": [
-"webmap.js:1500"
+"webmap.js:1506"
 ],
 "Quarterly": [
 "hosted-tasks.json"
@@ -25540,7 +25543,7 @@
 "stream-studio.js:131"
 ],
 "Reading the layers you can see…": [
-"webmap.js:3789"
+"webmap.js:3796"
 ],
 "Reading the layers' time…": [
 "experience.js:13779"
@@ -25730,7 +25733,7 @@
 "locator-studio.js:757"
 ],
 "Recalculate the measures when a line is redrawn more accurately": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Receive only": [
 "collab-studio.js:564"
@@ -25933,7 +25936,7 @@
 ],
 "Red band": [
 "console.js:42789",
-"webmap.js:5658"
+"webmap.js:5675"
 ],
 "Redirect URI": [
 "console.js:2586"
@@ -26044,7 +26047,7 @@
 ],
 "Region": [
 "console.js:27266",
-"webmap.js:4709"
+"webmap.js:4726"
 ],
 "Regions already there": [
 "hosted-tasks.json"
@@ -26219,7 +26222,7 @@
 "index.html:2250"
 ],
 "Remove labels": [
-"webmap.js:4797"
+"webmap.js:4814"
 ],
 "Remove last point": [
 "forms/fill.js:266",
@@ -26229,11 +26232,11 @@
 "scene.js:409"
 ],
 "Remove linear referencing": [
-"lrs-studio.js:467",
-"lrs-studio.js:489"
+"lrs-studio.js:469",
+"lrs-studio.js:491"
 ],
 "Remove linear referencing?": [
-"lrs-studio.js:489"
+"lrs-studio.js:491"
 ],
 "Remove link": [
 "webmap-popup-rich.js:44"
@@ -26287,7 +26290,7 @@
 "console.js:7059"
 ],
 "Remove the bookmark {0}": [
-"webmap.js:6716"
+"webmap.js:6733"
 ],
 "Remove the chart “{0}” from this layer?": [
 "webmap-charts.js:259"
@@ -26381,7 +26384,7 @@
 "Remove this layer": [
 "console.js:15853",
 "console.js:15895",
-"lrs-studio.js:684"
+"lrs-studio.js:686"
 ],
 "Remove this link": [
 "experience-builder.js:1509"
@@ -26390,7 +26393,7 @@
 "console.js:16667"
 ],
 "Remove this network": [
-"lrs-studio.js:642"
+"lrs-studio.js:644"
 ],
 "Remove this network attribute": [
 "utility-studio.js:1084"
@@ -26526,7 +26529,7 @@
 "utility-studio.js:1275"
 ],
 "Removed. Nothing changes until you save.": [
-"lrs-studio.js:1006"
+"lrs-studio.js:1011"
 ],
 "Removed. {0} signs in with their password and can set up a new second factor.": [
 "console.js:17542"
@@ -26537,7 +26540,7 @@
 "webmap-charts.js:265"
 ],
 "Removed: {0}. Nothing changes until you save.": [
-"lrs-studio.js:1006"
+"lrs-studio.js:1011"
 ],
 "Removed: {0}. Rules removed with it: {1}.": [
 "utility-studio.js:1275"
@@ -26575,7 +26578,7 @@
 "collab-studio.js:680"
 ],
 "Removing linear referencing…": [
-"lrs-studio.js:490"
+"lrs-studio.js:492"
 ],
 "Removing the network…": [
 "utility-studio.js:869"
@@ -26668,7 +26671,7 @@
 "console.js:4245"
 ],
 "Replace events?": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "Replace every feature of '{0}' with the features in {1}? The features and attachments it has now cannot be recovered.": [
 "console.js:33547"
@@ -26687,16 +26690,16 @@
 "console.js:47070"
 ],
 "Replace routes?": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "Replace slices": [
 "hosted-tasks.json"
 ],
 "Replace the old one and its history": [
-"lrs-studio.js:837"
+"lrs-studio.js:839"
 ],
 "Replace those with the same ID": [
-"lrs-studio.js:875"
+"lrs-studio.js:877"
 ],
 "Replace with {0}": [
 "console.js:25205"
@@ -27091,7 +27094,7 @@
 "experience.js:12327"
 ],
 "Route IDs": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Route by": [
 "experience.js:11810"
@@ -27100,7 +27103,7 @@
 "hosted-tasks.json"
 ],
 "Route edits to apply to events": [
-"lrs-studio.js:449"
+"lrs-studio.js:451"
 ],
 "Route found.": [
 "experience.js:12393"
@@ -27128,11 +27131,11 @@
 ],
 "Routes": [
 "lrs-studio.js:38",
-"lrs-studio.js:445",
-"lrs-studio.js:458"
+"lrs-studio.js:447",
+"lrs-studio.js:460"
 ],
 "Routes and events then have elevations. It cannot be changed later.": [
-"lrs-studio.js:597"
+"lrs-studio.js:599"
 ],
 "Routes are found by the route service {0}.": [
 "experience-builder.js:3949"
@@ -27144,16 +27147,16 @@
 "lrs-studio.js:190"
 ],
 "Routes joined into lines (pipelines)": [
-"lrs-studio.js:624"
+"lrs-studio.js:626"
 ],
 "Routes now": [
-"lrs-studio.js:445"
+"lrs-studio.js:447"
 ],
 "Routes of": [
-"lrs-studio.js:693"
+"lrs-studio.js:695"
 ],
 "Routes on lines": [
-"lrs-studio.js:458"
+"lrs-studio.js:460"
 ],
 "Routes start at": [
 "hosted-tasks.json"
@@ -27289,7 +27292,7 @@
 "console.js:35981"
 ],
 "Runs on {0}. The result is a new hosted layer of yours, private until you share it, and is added to this map.": [
-"webmap.js:3369"
+"webmap.js:3376"
 ],
 "Runs on {0}. The result is a new hosted layer of yours, private until you share it, and is added to this scene.": [
 "scene.js:1521"
@@ -27388,7 +27391,7 @@
 "Save as new map": [
 "webmap.html:893",
 "webmap.html:896",
-"webmap.js:3855"
+"webmap.js:3862"
 ],
 "Save changes": [
 "console.js:1159",
@@ -27487,7 +27490,7 @@
 "utility-studio.js:1378"
 ],
 "Save with fewer networks or layers?": [
-"lrs-studio.js:742"
+"lrs-studio.js:744"
 ],
 "Save with fewer parcel types?": [
 "parcels-studio.js:517"
@@ -27503,7 +27506,7 @@
 "experience.js:8939"
 ],
 "Save {0} {1}": [
-"webmap.js:5883"
+"webmap.js:5900"
 ],
 "Saved": [
 "console.js:28521",
@@ -27529,14 +27532,14 @@
 "scene.js:2786"
 ],
 "Saved as “{0}”{1}.": [
-"webmap.js:4129"
+"webmap.js:4136"
 ],
 "Saved for offline use": [
 "forms/fill.js:281",
 "forms/fill.js:7486"
 ],
 "Saved from the card; the table still has unsaved changes.": [
-"webmap.js:5512"
+"webmap.js:5529"
 ],
 "Saved on this device": [
 "forms/fill.js:277",
@@ -27730,7 +27733,7 @@
 "utility-studio.js:980"
 ],
 "Saving a new map…": [
-"webmap.js:4107"
+"webmap.js:4114"
 ],
 "Saving also keeps the current view — where the map is and how far in — as the view it opens at.": [
 "webmap.html:892"
@@ -27752,13 +27755,13 @@
 "forms/fill.js:7481"
 ],
 "Saving the map keeps its bookmarks.": [
-"webmap.js:6718"
+"webmap.js:6735"
 ],
 "Saving the parcel types…": [
 "parcels-studio.js:518"
 ],
 "Saving the set-up…": [
-"lrs-studio.js:743",
+"lrs-studio.js:745",
 "utility-studio.js:1381"
 ],
 "Saving the tasks…": [
@@ -27768,7 +27771,7 @@
 "webmap-trace.js:514"
 ],
 "Saving this map replaces its group layers with the layers inside them.": [
-"webmap.js:1342"
+"webmap.js:1348"
 ],
 "Saving {0}…": [
 "experience.js:9220"
@@ -27791,7 +27794,7 @@
 "collab-studio.js:42"
 ],
 "Say which networks of routes you keep, such as all roads, and what happens on them, such as accidents and speed limits. The server adds a layer for each. It also adds a few layers of its own, such as centrelines and calibration points.": [
-"lrs-studio.js:432"
+"lrs-studio.js:434"
 ],
 "Say which of its layers are lines and devices, and what may connect to what. The features stay where they are. The server adds a few layers of its own to the service, for associations, subnetworks and errors.": [
 "utility-studio.js:761"
@@ -27817,7 +27820,7 @@
 "experience.js:5413"
 ],
 "Scale 1:{0} on A4": [
-"webmap.js:6637"
+"webmap.js:6654"
 ],
 "Scale bar": [
 "experience-builder.js:5128"
@@ -28034,7 +28037,7 @@
 "hosted-tasks.json"
 ],
 "Search reads the map's feature layers, and this map has none: its layers are all in the basemap, which is drawn, not searched.": [
-"webmap.js:3121"
+"webmap.js:3128"
 ],
 "Search roles": [
 "index.html:3221"
@@ -28103,7 +28106,7 @@
 "experience.js:7907"
 ],
 "Searching {0} layer{1}…": [
-"webmap.js:3127"
+"webmap.js:3134"
 ],
 "Searching…": [
 "console.js:43346",
@@ -28482,7 +28485,7 @@
 "webmap-charts.js:149"
 ],
 "Separate routes (roads)": [
-"lrs-studio.js:624"
+"lrs-studio.js:626"
 ],
 "Separate with commas.": [
 "console.js:10631"
@@ -28500,7 +28503,7 @@
 "hosted-tasks.json"
 ],
 "Separator": [
-"lrs-studio.js:632"
+"lrs-studio.js:634"
 ],
 "September": [
 "popup-card.js:51"
@@ -28586,7 +28589,7 @@
 "scene.html:541"
 ],
 "Service default{0}": [
-"webmap.js:3767"
+"webmap.js:3774"
 ],
 "Service document": [
 "view.js:1005"
@@ -28601,7 +28604,7 @@
 "console.js:24881"
 ],
 "Service not found": [
-"webmap.js:4471"
+"webmap.js:4478"
 ],
 "Service style override": [
 "console.js:11895"
@@ -28617,7 +28620,7 @@
 "Services directory": [
 "view.html:330",
 "view.js:1395",
-"webmap.js:4474"
+"webmap.js:4481"
 ],
 "Services in it answer at /rest/services/{0}/": [
 "console.js:31273"
@@ -28752,13 +28755,13 @@
 "utility-studio.js:974"
 ],
 "Set up all the same": [
-"lrs-studio.js:737",
+"lrs-studio.js:739",
 "parcels-studio.js:512"
 ],
 "Set up linear referencing": [
-"lrs-studio.js:266",
-"lrs-studio.js:292",
-"lrs-studio.js:436"
+"lrs-studio.js:268",
+"lrs-studio.js:294",
+"lrs-studio.js:438"
 ],
 "Set up parcels": [
 "parcels-studio.js:181",
@@ -28769,7 +28772,7 @@
 "parcels-studio.js:512"
 ],
 "Set up routes in Web Mercator?": [
-"lrs-studio.js:737"
+"lrs-studio.js:739"
 ],
 "Set up the network": [
 "utility-studio.js:991"
@@ -28793,7 +28796,7 @@
 "index.html:463"
 ],
 "Set-up": [
-"lrs-studio.js:467",
+"lrs-studio.js:469",
 "parcels-studio.js:397",
 "utility-studio.js:791"
 ],
@@ -28801,7 +28804,7 @@
 "arcade.js:3402"
 ],
 "Setting up linear referencing…": [
-"lrs-studio.js:743"
+"lrs-studio.js:745"
 ],
 "Setting up the network…": [
 "utility-studio.js:1381"
@@ -28831,7 +28834,7 @@
 "dashboard-designer.js:1335"
 ],
 "Several are separated by commas.": [
-"lrs-studio.js:656"
+"lrs-studio.js:658"
 ],
 "Several lines": [
 "form-designer.js:217"
@@ -28859,7 +28862,7 @@
 ],
 "Shadow": [
 "console.js:42937",
-"webmap.js:5688"
+"webmap.js:5705"
 ],
 "Shadow cast": [
 "experience-builder.js:3095",
@@ -28874,14 +28877,14 @@
 ],
 "Shape": [
 "hosted-tasks.json",
-"lrs-studio.js:460",
-"lrs-studio.js:462"
+"lrs-studio.js:462",
+"lrs-studio.js:464"
 ],
 "Shape against value, percent": [
 "hosted-tasks.json"
 ],
 "Shape drawn. Fill in the new feature of {0}, then choose Create in the card.": [
-"webmap.js:5483"
+"webmap.js:5500"
 ],
 "Shape in the picture": [
 "oriented-viewer.js:966"
@@ -29062,7 +29065,7 @@
 ],
 "Show a pop-up when a feature is clicked": [
 "scene.js:908",
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "Show a search box": [
 "dashboard-designer.js:1294"
@@ -29133,7 +29136,7 @@
 "experience-builder.js:3292"
 ],
 "Show labels": [
-"webmap.js:4770"
+"webmap.js:4787"
 ],
 "Show less": [
 "console.js:47269",
@@ -29166,7 +29169,7 @@
 ],
 "Show on the map": [
 "assistant-studio.js:804",
-"lrs-studio.js:552",
+"lrs-studio.js:554",
 "parcels-studio.js:408"
 ],
 "Show only the chosen time on open": [
@@ -29188,7 +29191,7 @@
 "index.html:376"
 ],
 "Show pixel values when the map is clicked": [
-"webmap.js:3776"
+"webmap.js:3783"
 ],
 "Show pop-up": [
 "experience-core.js:6526",
@@ -29203,7 +29206,7 @@
 ],
 "Show table": [
 "console.js:38042",
-"webmap.js:1397"
+"webmap.js:1403"
 ],
 "Show the 2D map": [
 "experience.js:1280"
@@ -29220,7 +29223,7 @@
 "console.js:35753"
 ],
 "Show the expression {0}": [
-"webmap.js:1679"
+"webmap.js:1685"
 ],
 "Show the footer on this page": [
 "experience-builder.js:1604"
@@ -29315,17 +29318,17 @@
 ],
 "Show {0} more": [
 "app-galleries.js:344",
-"webmap.js:2555"
+"webmap.js:2561"
 ],
 "Showing every field (the default).": [
-"webmap.js:1633"
+"webmap.js:1639"
 ],
 "Showing every row.": [
 "console.js:39323",
 "console.js:39450"
 ],
 "Showing the first {0} features in this view. Zoom in, or filter, for the rest.": [
-"webmap.js:1258"
+"webmap.js:1264"
 ],
 "Showing the first {0} of {1}; the rest are read through the portal's comments.": [
 "console.js:47086"
@@ -29346,7 +29349,7 @@
 "store-ha.js:277"
 ],
 "Showing {0} from {1}.": [
-"webmap.js:3202"
+"webmap.js:3209"
 ],
 "Showing {0} of {1} layers.": [
 "experience.js:9345"
@@ -29429,7 +29432,7 @@
 "console.js:1159"
 ],
 "Shown only for features whose value starts with http:// or https://.": [
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "Shown only when it starts with http:// or https://.": [
 "webmap-popup-designer.js:275"
@@ -29502,10 +29505,10 @@
 "index.html:335"
 ],
 "Sign in to Studio to save this map.": [
-"webmap.js:3805"
+"webmap.js:3812"
 ],
 "Sign in to analyze: a result is a hosted layer of your own.": [
-"webmap.js:3336"
+"webmap.js:3343"
 ],
 "Sign in to fill in this form": [
 "forms/fill.js:2906",
@@ -29700,8 +29703,8 @@
 ],
 "Size (pt)": [
 "webmap-symbols.js:95",
-"webmap.js:1481",
-"webmap.js:4770"
+"webmap.js:1487",
+"webmap.js:4787"
 ],
 "Size from a field": [
 "scene.js:679"
@@ -29827,7 +29830,7 @@
 "hosted-tasks.json"
 ],
 "Slope, 0° to 45° and steeper": [
-"webmap.js:6433"
+"webmap.js:6450"
 ],
 "Slope, aspect and curvature": [
 "hosted-tasks.json"
@@ -29867,7 +29870,7 @@
 "form-designer.js:1566"
 ],
 "Smallest (pt)": [
-"webmap.js:1507"
+"webmap.js:1513"
 ],
 "Smallest and largest": [
 "hosted-tasks.json"
@@ -30108,7 +30111,7 @@
 "console.js:42220"
 ],
 "Sparse to dense{0}": [
-"webmap.js:1581"
+"webmap.js:1587"
 ],
 "Spatial data set identifier (code)": [
 "console.js:42314"
@@ -30680,7 +30683,7 @@
 ],
 "Status:": [
 "change-tracking-studio.js:116",
-"lrs-studio.js:266",
+"lrs-studio.js:268",
 "oriented-studio.js:201"
 ],
 "Stay in place": [
@@ -30751,7 +30754,7 @@
 "console.js:30846"
 ],
 "Still in use": [
-"lrs-studio.js:826"
+"lrs-studio.js:828"
 ],
 "Still making the report. Maps and photographs take longer; the file downloads when it is ready.": [
 "experience.js:14213"
@@ -30778,7 +30781,7 @@
 "webmap-trace.js:218"
 ],
 "Stop editing": [
-"webmap.js:5823"
+"webmap.js:5840"
 ],
 "Stop keeping warm": [
 "console.js:22760"
@@ -30994,7 +30997,7 @@
 "Streets": [
 "network-studio.js:199",
 "network-studio.js:467",
-"webmap.js:4710"
+"webmap.js:4727"
 ],
 "Streets reached": [
 "hosted-tasks.json"
@@ -31106,10 +31109,10 @@
 "console.js:31977"
 ],
 "Styled in this map — not saved yet. Save the map to keep it.": [
-"webmap.js:1466"
+"webmap.js:1472"
 ],
 "Styled in this map.": [
-"webmap.js:1466"
+"webmap.js:1472"
 ],
 "Styles": [
 "scene.js:300",
@@ -31351,7 +31354,7 @@
 "popup-card.js:53"
 ],
 "Sunday, December 21, 1997": [
-"webmap.js:4892"
+"webmap.js:4909"
 ],
 "Sunny": [
 "experience-builder.js:3112",
@@ -31564,7 +31567,7 @@
 "console.js:22445"
 ],
 "Tables are not drawn on a map.": [
-"webmap.js:4466"
+"webmap.js:4473"
 ],
 "Tables carry no coordinates, so the reference changes nothing in them.": [
 "console.js:24992"
@@ -31694,10 +31697,10 @@
 "webmap-assistant.js:283"
 ],
 "Tap or click along the line; double-tap or double-click the last point.": [
-"webmap.js:3277"
+"webmap.js:3284"
 ],
 "Tap or click the corners of the area; double-tap or double-click the last one.": [
-"webmap.js:3276"
+"webmap.js:3283"
 ],
 "Tap or drag along the chart to move along the line; the place is marked on the map.": [
 "experience.js:10460"
@@ -32265,7 +32268,7 @@
 "hosted-tasks.json"
 ],
 "The bookmark": [
-"webmap.js:6768"
+"webmap.js:6785"
 ],
 "The box was in the Tile layer page, which is drawn only for a layer with tiles, and ADR-206 took tiles off every registered layer while its query answers kept the lifetime. Per layer, as the server stores it, and applied at once like Kept warm. Filled by drawAnswerLifetimes; hidden for a service with tiles, whose Tile layer page has the same figure. -->": [
 "console.js:12714"
@@ -32277,7 +32280,7 @@
 "experience-builder.js:3091"
 ],
 "The browser blocked the print page. Allow pop-ups for this site, or download the PNG.": [
-"webmap.js:6680"
+"webmap.js:6697"
 ],
 "The browser cannot play this video.": [
 "oriented-viewer.js:417"
@@ -32579,10 +32582,10 @@
 "console.js:10388"
 ],
 "The default style of {0} is now this one.": [
-"webmap.js:1983"
+"webmap.js:1989"
 ],
 "The default style of {0} was not changed.": [
-"webmap.js:1970"
+"webmap.js:1976"
 ],
 "The default that was saved is no longer in the gallery, so new maps start on your own tile services or OpenStreetMap.": [
 "console.js:28436"
@@ -32684,13 +32687,13 @@
 "console.js:44850"
 ],
 "The events are updated.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "The events that have the same IDs are deleted with their history.": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "The events were added.": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "The example text in the answer boxes is hard to read: its contrast is {0}:1, and 4.5:1 is the least that reads well.": [
 "form-designer.js:1899"
@@ -32714,7 +32717,7 @@
 "form-info.js:406"
 ],
 "The expression on {0} was not applied.": [
-"webmap.js:5628"
+"webmap.js:5645"
 ],
 "The expression ran too long: it took more than a million steps.": [
 "arcade.js:983"
@@ -32781,7 +32784,7 @@
 "form-info.js:612"
 ],
 "The fields could not be loaded.": [
-"lrs-studio.js:815",
+"lrs-studio.js:817",
 "parcels-studio.js:578"
 ],
 "The fields this layer lacks are added to it: task type, assignee, status, priority, due date, description and notes.": [
@@ -32853,7 +32856,7 @@
 "experience.js:3044"
 ],
 "The filter on {0} was not applied.": [
-"webmap.js:2019"
+"webmap.js:2025"
 ],
 "The filter operator \"{0}\" is not one this runtime knows.": [
 "dashboard-core.js:531"
@@ -32886,7 +32889,7 @@
 "webmap-charts.js:427"
 ],
 "The first {0} of {1} are listed.": [
-"lrs-studio.js:938"
+"lrs-studio.js:942"
 ],
 "The first {0} of {1} categories are drawn.": [
 "webmap-charts.js:431"
@@ -32901,7 +32904,7 @@
 "dashboard.js:1355"
 ],
 "The fixed length": [
-"lrs-studio.js:636"
+"lrs-studio.js:638"
 ],
 "The flight is over.": [
 "experience.js:9598"
@@ -33043,7 +33046,7 @@
 "console.js:40861"
 ],
 "The greatest value": [
-"lrs-studio.js:657"
+"lrs-studio.js:659"
 ],
 "The grid a client asks for tiles in. Web Mercator draws over every web basemap; a national grid such as TUREF / TM30 draws over a basemap in that grid, in ArcGIS Pro or a map in the same reference. Changing it empties this service's cached tiles, and clients load the service again to follow.": [
 "console.js:12714"
@@ -33192,7 +33195,7 @@
 "console.js:11895"
 ],
 "The intersections are found.": [
-"lrs-studio.js:484"
+"lrs-studio.js:486"
 ],
 "The invitation expired before the response was imported. Download the invitation again and ask the guest to accept it.": [
 "collab-studio.js:95"
@@ -33446,7 +33449,7 @@
 "experience-builder.js:6131"
 ],
 "The layer's own style": [
-"webmap.js:1471"
+"webmap.js:1477"
 ],
 "The layer's title": [
 "scene.js:908"
@@ -33458,7 +33461,7 @@
 "experience-builder.js:6424"
 ],
 "The layers you can see could not be read: {0}": [
-"webmap.js:3798"
+"webmap.js:3805"
 ],
 "The layers' first time": [
 "experience-builder.js:6240"
@@ -33506,7 +33509,7 @@
 "utility-studio.js:453"
 ],
 "The line's name": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "The lines do not meet; the profile joins them in a straight line ({0}).": [
 "experience.js:10328"
@@ -33532,7 +33535,7 @@
 "forms/fill.js:938"
 ],
 "The list could not be downloaded. The server keeps it for an hour.": [
-"lrs-studio.js:955"
+"lrs-studio.js:960"
 ],
 "The list could not be read: {0}": [
 "scene.js:1363"
@@ -33597,7 +33600,7 @@
 "console.js:11895"
 ],
 "The lowest value": [
-"lrs-studio.js:657"
+"lrs-studio.js:659"
 ],
 "The map could not be drawn.": [
 "console.js:38875",
@@ -33612,16 +33615,16 @@
 "forms/fill.js:3799"
 ],
 "The map could not be made into a picture: {0}": [
-"webmap.js:6671"
+"webmap.js:6688"
 ],
 "The map could not be printed: {0}": [
-"webmap.js:6698"
+"webmap.js:6715"
 ],
 "The map could not be read: {0}": [
-"webmap.js:4396"
+"webmap.js:4403"
 ],
 "The map could not start: {0}": [
-"webmap.js:4493"
+"webmap.js:4500"
 ],
 "The map did not become ready within 15 seconds. It is usually its panel being hidden or having no height.": [
 "graticula.js:578"
@@ -33646,8 +33649,8 @@
 "experience-builder.js:5982"
 ],
 "The map has no size yet; try again once it has drawn.": [
-"webmap.js:6660",
-"webmap.js:6685"
+"webmap.js:6677",
+"webmap.js:6702"
 ],
 "The map image is one picture, drawn by this server, so it has no features to read here. Features reads them.": [
 "view.js:1338"
@@ -33682,7 +33685,7 @@
 "console.js:39396"
 ],
 "The map moved; save or discard your changes to see the features now in view.": [
-"webmap.js:6154"
+"webmap.js:6171"
 ],
 "The map opens where it is now.": [
 "experience-builder.js:4272"
@@ -33784,7 +33787,7 @@
 "console.js:38652"
 ],
 "The multiple": [
-"lrs-studio.js:636"
+"lrs-studio.js:638"
 ],
 "The name and the kind moved to the page head.": [
 "console.js:10388"
@@ -33812,7 +33815,7 @@
 "network-studio.js:520"
 ],
 "The network and the shape are set when the layer is made. To change them, remove the layer and add another.": [
-"lrs-studio.js:672"
+"lrs-studio.js:674"
 ],
 "The network could not be read.": [
 "utility-studio.js:724"
@@ -33821,7 +33824,7 @@
 "utility-studio.js:811"
 ],
 "The network is measured in:": [
-"lrs-studio.js:824"
+"lrs-studio.js:826"
 ],
 "The network is off.": [
 "utility-studio.js:853"
@@ -33889,7 +33892,7 @@
 "experience-builder.js:4875"
 ],
 "The number (WKID) of a projected coordinate system, such as 5254 for TUREF / TM30. It cannot be changed later.": [
-"lrs-studio.js:583",
+"lrs-studio.js:585",
 "parcels-studio.js:466"
 ],
 "The number of matches is always shown, as": [
@@ -34258,7 +34261,7 @@
 "webmap-popup-designer.js:154"
 ],
 "The pop-up of {0} is set in this map. Save the map to keep it.": [
-"webmap.js:1808"
+"webmap.js:1814"
 ],
 "The pop-up of {0} records is open on the scene.": [
 "experience.js:2856"
@@ -34540,7 +34543,7 @@
 "experience-builder.js:2914"
 ],
 "The route": [
-"lrs-studio.js:655"
+"lrs-studio.js:657"
 ],
 "The route is cleared, and the stops are as they were at the start.": [
 "experience.js:12459"
@@ -34557,22 +34560,22 @@
 "experience.js:12240"
 ],
 "The route's ID": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "The route's name": [
-"lrs-studio.js:694"
+"lrs-studio.js:696"
 ],
 "The routes and events can no longer be edited as such. Every layer and feature stays. If you set it up here again, it starts from what it is now.": [
-"lrs-studio.js:489"
+"lrs-studio.js:491"
 ],
 "The routes could not be read.": [
-"lrs-studio.js:396"
+"lrs-studio.js:398"
 ],
 "The routes that have the same IDs are deleted with their history.": [
-"lrs-studio.js:915"
+"lrs-studio.js:917"
 ],
 "The routes were added.": [
-"lrs-studio.js:920"
+"lrs-studio.js:922"
 ],
 "The row of": [
 "forms/fill.js:5096"
@@ -34614,7 +34617,7 @@
 "hosted-tasks.json"
 ],
 "The same route": [
-"lrs-studio.js:848"
+"lrs-studio.js:850"
 ],
 "The same three shapes the contents tree draws": [
 "console.js:26058"
@@ -34848,10 +34851,10 @@
 "parcels-studio.js:544"
 ],
 "The server makes its routes, measured from one end of the line to the other.": [
-"lrs-studio.js:626"
+"lrs-studio.js:628"
 ],
 "The server makes one": [
-"lrs-studio.js:849"
+"lrs-studio.js:851"
 ],
 "The server offers no analysis for this layer.": [
 "analysis.js:155"
@@ -34860,7 +34863,7 @@
 "index.html:3183"
 ],
 "The server places each row on its route by the measures it has. The shape that a layer has is not used.": [
-"lrs-studio.js:794"
+"lrs-studio.js:796"
 ],
 "The server refused it (error {0}).": [
 "console.js:36672"
@@ -34996,8 +34999,8 @@
 "versions-studio.js:856"
 ],
 "The set-up is saved.": [
-"lrs-studio.js:747",
-"lrs-studio.js:750",
+"lrs-studio.js:749",
+"lrs-studio.js:752",
 "utility-studio.js:1381"
 ],
 "The set-up, the saved traces and what was validated are lost. The features stay, and so do the layers that the server added. This cannot be undone.": [
@@ -35122,7 +35125,7 @@
 "network-studio.js:128"
 ],
 "The style of {0} was not applied.": [
-"webmap.js:1938"
+"webmap.js:1944"
 ],
 "The style override draws {0}.": [
 "console.js:8668"
@@ -35197,7 +35200,7 @@
 ],
 "The table could not be read: {0}": [
 "console.js:39000",
-"webmap.js:5842"
+"webmap.js:5859"
 ],
 "The tables are in this server's datastore": [
 "console.js:9324"
@@ -35362,10 +35365,10 @@
 "dashboard-core.js:462"
 ],
 "The unit, the kind and the route IDs cannot be changed, because the network has 1 route.": [
-"lrs-studio.js:623"
+"lrs-studio.js:625"
 ],
 "The unit, the kind and the route IDs cannot be changed, because the network has {0} routes.": [
-"lrs-studio.js:623"
+"lrs-studio.js:625"
 ],
 "The uploaded image goes with it into the recycle bin, where it waits 14 days and can be restored.": [
 "console.js:33716"
@@ -35404,7 +35407,7 @@
 "experience-builder.js:5018"
 ],
 "The view was empty, so it has no new picture.": [
-"webmap.js:4131"
+"webmap.js:4138"
 ],
 "The view {0} no longer takes answers from anyone else.": [
 "console.js:39796"
@@ -35569,7 +35572,7 @@
 "scene.js:1144"
 ],
 "The {0} element names {expression/{1}}, which is not an expression of this pop-up.": [
-"webmap.js:1758"
+"webmap.js:1764"
 ],
 "The {0} expression of “{1}” does not parse: {2}": [
 "form-info.js:606"
@@ -35660,7 +35663,7 @@
 "experience-builder.js:5378"
 ],
 "Then load routes and events from layers that you have already.": [
-"lrs-studio.js:432"
+"lrs-studio.js:434"
 ],
 "Then make parcels of polygons that you have already.": [
 "parcels-studio.js:366"
@@ -35672,7 +35675,7 @@
 "console.js:2892"
 ],
 "There are no layers you can read yet. Publish one from": [
-"webmap.js:2508"
+"webmap.js:2514"
 ],
 "There are no other versions yet.": [
 "versions-studio.js:390"
@@ -35772,7 +35775,7 @@
 "collab-studio.js:122"
 ],
 "There is no such route in this network.": [
-"lrs-studio.js:542"
+"lrs-studio.js:544"
 ],
 "There is no such synchronization, or it is older than the last 200.": [
 "collab-studio.js:123"
@@ -35828,20 +35831,20 @@
 "forms/fill.js:416",
 "forms/fill.js:931"
 ],
-"These events name a route that is not there, or a measure that is not on it. Add the route, or correct the event; then it is placed.": [
-"lrs-studio.js:451"
+"These events name a route that is not there, or a measure that is not on it. When you add the route, they are placed. If the route is there, correct the event.": [
+"lrs-studio.js:453"
 ],
 "These features have no shape to show.": [
 "webmap-assistant.js:525"
 ],
 "These fields are filled in too, because the layer has them under the same names:": [
-"lrs-studio.js:852"
+"lrs-studio.js:854"
 ],
 "These files were": [
 "console.js:41843"
 ],
 "These leave linear referencing: {0}. Their layers and features stay in the service, and no longer follow the routes.": [
-"lrs-studio.js:742"
+"lrs-studio.js:744"
 ],
 "These name a column this table does not have, so they change nothing. That is what renaming or dropping a column in the database leaves behind: the label stays with the old name. Remove them, or give the label to the column's new name above.": [
 "console.js:21103"
@@ -35992,7 +35995,7 @@
 "collab-studio.js:772"
 ],
 "This bookmark is in a reference this page cannot draw.": [
-"webmap.js:6759"
+"webmap.js:6776"
 ],
 "This browser cannot draw a 3D scene.": [
 "experience.js:2250"
@@ -36414,7 +36417,7 @@
 "webmap-popup-designer.js:381"
 ],
 "This layer has no attribute that can be changed.": [
-"webmap.js:5186"
+"webmap.js:5203"
 ],
 "This layer has no charts yet. Choose a kind to add one; it is saved with the map.": [
 "webmap-charts.js:93"
@@ -36510,7 +36513,7 @@
 "experience-builder.js:5480"
 ],
 "This layer's form sets every column here, so nothing is edited in the table.": [
-"webmap.js:5831"
+"webmap.js:5848"
 ],
 "This layer's picture could not be drawn. Sign in again, or check that it is shared with you.": [
 "webmap.js:1052"
@@ -36549,16 +36552,16 @@
 "console.js:21271"
 ],
 "This map does not exist, or it is not shared with you.": [
-"webmap.js:4395"
+"webmap.js:4402"
 ],
 "This map does not state where it opens. Type the corners instead, or open it in the Map Viewer and save it.": [
 "console.js:6735"
 ],
 "This map has no feature layer you can read, so there is nothing to search.": [
-"webmap.js:3122"
+"webmap.js:3129"
 ],
 "This map has no hosted layer or image of this server to analyze. Use Add to put one on it.": [
-"webmap.js:3337"
+"webmap.js:3344"
 ],
 "This map has no layer to select from.": [
 "experience.js:12810"
@@ -36570,26 +36573,26 @@
 "dashboard.js:3334"
 ],
 "This map has no layers yet.": [
-"webmap.js:1354",
-"webmap.js:4309"
+"webmap.js:1360",
+"webmap.js:4316"
 ],
 "This map has no layers yet. Open it in the Map Viewer and add some.": [
 "console.js:6575"
 ],
 "This map has no layers yet{0}": [
-"webmap.js:3726"
+"webmap.js:3733"
 ],
 "This map has no offline areas yet.": [
 "console.js:6718"
 ],
 "This map has not been saved yet.": [
-"webmap.js:3848"
+"webmap.js:3855"
 ],
 "This map is not shared with {0}, so Field Maps cannot open it for them. The map needs only to be shared with the assignees.": [
 "console.js:6966"
 ],
 "This map labels the layer with an expression this viewer does not draw; a change here replaces it.": [
-"webmap.js:4801"
+"webmap.js:4818"
 ],
 "This map service lists no layers.": [
 "view.js:1468"
@@ -36626,10 +36629,10 @@
 "assistant-studio.js:1249"
 ],
 "This network makes its own route IDs. An event finds its route only by the ID that the server made.": [
-"lrs-studio.js:844"
+"lrs-studio.js:846"
 ],
 "This network makes its own route IDs. The IDs in your layer are not kept, and events cannot name a route by them.": [
-"lrs-studio.js:831"
+"lrs-studio.js:833"
 ],
 "This note goes away by itself after 30 days.": [
 "collab-studio.js:316"
@@ -36744,10 +36747,10 @@
 "console.js:3331"
 ],
 "This route has no measures yet.": [
-"lrs-studio.js:547"
+"lrs-studio.js:549"
 ],
 "This route has no such measure. Its measures go from {0} to {1}.": [
-"lrs-studio.js:547"
+"lrs-studio.js:549"
 ],
 "This scene does not exist, or it is not shared with you.": [
 "scene.js:2881"
@@ -36863,7 +36866,7 @@
 "experience-builder.js:5272"
 ],
 "This service had a linear referencing system. The form starts from it, and its layers are used again under the same names.": [
-"lrs-studio.js:579"
+"lrs-studio.js:581"
 ],
 "This service has a network. A linear referencing system is set up in a service of its own.": [
 "lrs-studio.js:187"
@@ -36886,7 +36889,7 @@
 "console.js:1443"
 ],
 "This service has no linear referencing system.": [
-"lrs-studio.js:431"
+"lrs-studio.js:433"
 ],
 "This service has no map to show.": [
 "console.js:18862",
@@ -36922,7 +36925,7 @@
 "parcels-studio.js:363"
 ],
 "This service is in degrees, and routes are measured in a plane. Set them up in a service with a projected coordinate system.": [
-"lrs-studio.js:429"
+"lrs-studio.js:431"
 ],
 "This service is no longer in your content.": [
 "console.js:9997"
@@ -36946,7 +36949,7 @@
 "console.js:2357"
 ],
 "This setting needs a feature layer's fields. {0} is {1}, so it has none here.": [
-"webmap.js:3738"
+"webmap.js:3745"
 ],
 "This sheet's layer is not in the experience.": [
 "experience.js:3156"
@@ -37131,10 +37134,10 @@
 "experience.js:12965"
 ],
 "Those that the lines have": [
-"lrs-studio.js:835"
+"lrs-studio.js:837"
 ],
 "Thousands separator for {0}": [
-"webmap.js:4903"
+"webmap.js:4920"
 ],
 "Three cards, and it was a *select*.": [
 "console.js:11895"
@@ -37298,10 +37301,10 @@
 "webmap.html:918"
 ],
 "Time window: all time.": [
-"webmap.js:6284"
+"webmap.js:6301"
 ],
 "Time window: {0} to {1}.": [
-"webmap.js:6285"
+"webmap.js:6302"
 ],
 "Time zone": [
 "hosted-tasks.json"
@@ -37310,10 +37313,10 @@
 "hosted-tasks.json"
 ],
 "Time {0} – {1}": [
-"webmap.js:6638"
+"webmap.js:6655"
 ],
 "Time: only features {0}.": [
-"webmap.js:1390"
+"webmap.js:1396"
 ],
 "Time: {0}": [
 "experience.js:13857"
@@ -37507,7 +37510,7 @@
 "experience-builder.js:1675"
 ],
 "Top folder": [
-"webmap.js:2533"
+"webmap.js:2539"
 ],
 "Top left": [
 "experience-builder.js:1675"
@@ -37550,11 +37553,11 @@
 ],
 "Town": [
 "scene.js:508",
-"webmap.js:4710"
+"webmap.js:4727"
 ],
 "Trace": [
 "webmap.html:982",
-"webmap.js:3548"
+"webmap.js:3555"
 ],
 "Trace downstream": [
 "hosted-tasks.json"
@@ -37672,7 +37675,7 @@
 "hosted-tasks.json"
 ],
 "Transparency:": [
-"webmap.js:3755"
+"webmap.js:3762"
 ],
 "Transpose for time profiles": [
 "hosted-tasks.json"
@@ -38017,7 +38020,7 @@
 "console.js:7567"
 ],
 "Type something to look for.": [
-"webmap.js:3112"
+"webmap.js:3119"
 ],
 "Type the backup's name exactly as shown to restore it.": [
 "backups-restore.js:425"
@@ -38317,7 +38320,7 @@
 ],
 "Untitled group": [
 "scene.js:253",
-"webmap.js:4279"
+"webmap.js:4286"
 ],
 "Untitled layer": [
 "scene.js:1483",
@@ -38346,7 +38349,7 @@
 "console.js:37199"
 ],
 "Up to 5 characters, such as a hyphen. Leave it empty for none.": [
-"lrs-studio.js:632"
+"lrs-studio.js:634"
 ],
 "Up to date": [
 "store-ha.js:119",
@@ -38356,7 +38359,7 @@
 "form-designer.js:2002"
 ],
 "Up to the next multiple": [
-"lrs-studio.js:635"
+"lrs-studio.js:637"
 ],
 "Up to three bands, separated by commas, such as 4, 3, 2.": [
 "hosted-tasks.json"
@@ -38389,7 +38392,7 @@
 "scene.js:1872"
 ],
 "Update the events": [
-"lrs-studio.js:452"
+"lrs-studio.js:454"
 ],
 "Update the transpose": [
 "hosted-tasks.json"
@@ -38401,7 +38404,7 @@
 ],
 "Updated {0}": [
 "console.js:10402",
-"webmap.js:2464"
+"webmap.js:2470"
 ],
 "Updated:": [
 "utility-studio.js:822"
@@ -38410,7 +38413,7 @@
 "console.js:33572"
 ],
 "Updating the events…": [
-"lrs-studio.js:474"
+"lrs-studio.js:476"
 ],
 "Updating the subnetworks…": [
 "utility-studio.js:859"
@@ -38530,7 +38533,7 @@
 "console.js:42788"
 ],
 "Use B1–B{0} with + − * / and ( ). Example: (B{1} − B{2}) / (B{3} + B{4})": [
-"webmap.js:5662"
+"webmap.js:5679"
 ],
 "Use TLS": [
 "console.js:27266"
@@ -38629,7 +38632,7 @@
 "forms/fill.js:438"
 ],
 "Use the unit your data has. It cannot be changed once there are routes.": [
-"lrs-studio.js:622"
+"lrs-studio.js:624"
 ],
 "Use the web map's time settings": [
 "experience-builder.js:6237"
@@ -38875,7 +38878,7 @@
 ],
 "Values of": [
 "console.js:21245",
-"lrs-studio.js:655"
+"lrs-studio.js:657"
 ],
 "Values of {0}: {1}": [
 "console.js:21076"
@@ -38887,7 +38890,7 @@
 "dashboard-designer.js:1527"
 ],
 "Values that always win (optional)": [
-"lrs-studio.js:659"
+"lrs-studio.js:661"
 ],
 "Values that mean no data": [
 "hosted-tasks.json"
@@ -38914,12 +38917,12 @@
 "Vector Tile Service": [
 "scene.js:1324",
 "scene.js:1411",
-"webmap.js:2378"
+"webmap.js:2384"
 ],
 "Vector tile layer": [
 "console.js:10327",
 "scene.js:1411",
-"webmap.js:2386"
+"webmap.js:2392"
 ],
 "Vector tile layer (by URL)": [
 "console.js:36052"
@@ -38938,7 +38941,7 @@
 "VectorTileLayer": [
 "ground.js:116",
 "vector-tiles.js:263",
-"webmap.js:2320"
+"webmap.js:2326"
 ],
 "VectorTileServer": [
 "console.js:22434",
@@ -39111,13 +39114,13 @@
 ],
 "Visible range": [
 "console.js:12509",
-"webmap.js:4770"
+"webmap.js:4787"
 ],
 "Visible to": [
 "console.js:896"
 ],
 "VisibleBandID": [
-"webmap.js:5658"
+"webmap.js:5675"
 ],
 "Visualization": [
 "console.js:7763"
@@ -39164,11 +39167,11 @@
 "console.js:31574"
 ],
 "Wait until the fields are loaded.": [
-"lrs-studio.js:888",
+"lrs-studio.js:890",
 "parcels-studio.js:597"
 ],
 "Wait until this is over:": [
-"lrs-studio.js:1015",
+"lrs-studio.js:1020",
 "parcels-studio.js:697"
 ],
 "Wait until this is over: {0}": [
@@ -39222,7 +39225,7 @@
 "forms/fill.js:5228"
 ],
 "Waiting to load…": [
-"webmap.js:1228"
+"webmap.js:1234"
 ],
 "Waiting: sign in to send it.": [
 "forms/fill.js:284",
@@ -39390,7 +39393,7 @@
 "hosted-tasks.json"
 ],
 "Weight by": [
-"webmap.js:1519"
+"webmap.js:1525"
 ],
 "Weight of field {0}": [
 "analysis-forms.js:167"
@@ -39471,7 +39474,7 @@
 "console.js:11895"
 ],
 "What an event does when its route is edited": [
-"lrs-studio.js:673"
+"lrs-studio.js:675"
 ],
 "What changes": [
 "console.js:2279"
@@ -39502,7 +39505,7 @@
 ],
 "What is here": [
 "webmap.html:907",
-"webmap.js:2953"
+"webmap.js:2960"
 ],
 "What is kept": [
 "console.js:33482"
@@ -39750,7 +39753,7 @@
 "hosted-tasks.json"
 ],
 "What to look at": [
-"lrs-studio.js:935"
+"lrs-studio.js:939"
 ],
 "What to measure": [
 "oriented-viewer.js:950"
@@ -39778,7 +39781,7 @@
 "console.js:5423"
 ],
 "What you filled in is lost.": [
-"lrs-studio.js:967",
+"lrs-studio.js:972",
 "parcels-studio.js:676"
 ],
 "What you own, and what other people have shared with you.": [
@@ -39959,7 +39962,7 @@
 "index.html:3041"
 ],
 "Where several routes lie on the same road, these rules are tried one after another, for example the lowest road class.": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Where the answers go": [
 "console.js:37550"
@@ -40065,7 +40068,7 @@
 "console.js:39828"
 ],
 "Which route comes first": [
-"lrs-studio.js:637"
+"lrs-studio.js:639"
 ],
 "Which streets it routes over, how current they are and who should use it.": [
 "console.js:36576"
@@ -40230,7 +40233,7 @@
 ],
 "Width (pt)": [
 "webmap-symbols.js:94",
-"webmap.js:1481"
+"webmap.js:1487"
 ],
 "Width from a field": [
 "scene.js:679"
@@ -40287,7 +40290,7 @@
 "app-galleries.js:545"
 ],
 "With the character": [
-"lrs-studio.js:649"
+"lrs-studio.js:651"
 ],
 "With the geometry": [
 "console.js:33614"
@@ -40537,7 +40540,7 @@
 "hosted-tasks.json"
 ],
 "Write the measure as a number without thousands separators, such as 1234.5.": [
-"lrs-studio.js:535"
+"lrs-studio.js:537"
 ],
 "Write the page colour as #rrggbb, such as #f4f6f8.": [
 "form-designer.js:1874"
@@ -40656,7 +40659,7 @@
 "forms/fill.js:4377"
 ],
 "Yellow to red": [
-"webmap.js:1819"
+"webmap.js:1825"
 ],
 "Yeni form doldur": [
 "forms/fill.js:398",
@@ -40743,17 +40746,17 @@
 "assistant-studio.js:359"
 ],
 "You can change it because you administer content.": [
-"webmap.js:3854"
+"webmap.js:3861"
 ],
 "You can change what you see and": [
-"webmap.js:3855"
+"webmap.js:3862"
 ],
 "You can close this window now.": [
 "experience.js:15248",
 "experience.js:15267"
 ],
 "You can go on working; it does not stop.": [
-"lrs-studio.js:1074",
+"lrs-studio.js:1079",
 "parcels-studio.js:739"
 ],
 "You can look around this scene, play its slides and use its tools; only its owner can change it.": [
@@ -40775,7 +40778,7 @@
 "parcels-studio.js:389"
 ],
 "You can view the routes. To load or update them, you need edit access to the service.": [
-"lrs-studio.js:455"
+"lrs-studio.js:457"
 ],
 "You can view the versions. To make or edit one, you need edit access to the service.": [
 "versions-studio.js:389"
@@ -40823,7 +40826,7 @@
 "analysis.js:268"
 ],
 "You have no such layer. Add one to Content first.": [
-"lrs-studio.js:773"
+"lrs-studio.js:775"
 ],
 "You have none in Content": [
 "analysis-forms.js:314"
@@ -41081,7 +41084,7 @@
 "locator-studio.js:367"
 ],
 "Your maps": [
-"webmap.js:4397"
+"webmap.js:4404"
 ],
 "Your maps, your data, your server.": [
 "index.html:327"
@@ -41139,7 +41142,7 @@
 "index.html:467"
 ],
 "Your own, from a field": [
-"lrs-studio.js:628"
+"lrs-studio.js:630"
 ],
 "Your profile, {0}": [
 "dashboard.js:483"
@@ -41151,7 +41154,7 @@
 "collab-studio.js:288"
 ],
 "Your role cannot create content, so it cannot save maps.": [
-"webmap.js:3806"
+"webmap.js:3813"
 ],
 "Your role does not include publishing hosted feature layers, which a network analysis service needs. An administrator can change your role.": [
 "network-studio.js:188"
@@ -41196,7 +41199,7 @@
 "forms/fill.js:6312"
 ],
 "Yours. Last saved {0}.": [
-"webmap.js:3850"
+"webmap.js:3857"
 ],
 "Z and M": [
 "console.js:30909"
@@ -41296,14 +41299,14 @@
 "scene.html:585"
 ],
 "Zoomed in to": [
-"webmap.js:4770"
+"webmap.js:4787"
 ],
 "Zoomed in. Tap again to place it.": [
 "forms/fill.js:299",
 "forms/fill.js:3834"
 ],
 "Zoomed out to": [
-"webmap.js:4770"
+"webmap.js:4787"
 ],
 "Zoomed {0} to the records.": [
 "experience.js:2727",
@@ -41656,7 +41659,7 @@
 "console.js:918"
 ],
 "anyone with the link": [
-"webmap.js:3845"
+"webmap.js:3852"
 ],
 "are files people add to its features.": [
 "console.js:11611"
@@ -41674,7 +41677,7 @@
 "console.js:29539"
 ],
 "are not fields or expressions": [
-"webmap.js:1757"
+"webmap.js:1763"
 ],
 "are not shared:": [
 "console.js:46284"
@@ -41843,7 +41846,7 @@
 "contingent-studio.js:53"
 ],
 "between {0} and {1}": [
-"webmap.js:6199"
+"webmap.js:6216"
 ],
 "both become": [
 "console.js:2771"
@@ -42206,7 +42209,7 @@
 "console.js:10631"
 ],
 "e.g. {0} = 'value'": [
-"webmap.js:1291"
+"webmap.js:1297"
 ],
 "e.g. © OpenStreetMap contributors": [
 "console.js:10631"
@@ -42462,7 +42465,7 @@
 "contingent.js:399"
 ],
 "gallery:": [
-"webmap.js:3996"
+"webmap.js:4003"
 ],
 "geometric intervals": [
 "console.js:11895"
@@ -42685,7 +42688,7 @@
 "console.js:19384"
 ],
 "in Studio, or ask for one to be shared with you; then press": [
-"webmap.js:2508"
+"webmap.js:2514"
 ],
 "in System": [
 "console.js:22632"
@@ -42728,8 +42731,8 @@
 "locator-studio.js:692"
 ],
 "in view": [
-"webmap.js:5832",
-"webmap.js:5836"
+"webmap.js:5849",
+"webmap.js:5853"
 ],
 "in {0} group{1}": [
 "console.js:25166"
@@ -42885,7 +42888,7 @@
 "console.js:29539"
 ],
 "is not a field or an expression": [
-"webmap.js:1757"
+"webmap.js:1763"
 ],
 "is not answered": [
 "form-designer.js:436",
@@ -43046,7 +43049,7 @@
 "console.js:917"
 ],
 "its organization's members": [
-"webmap.js:3844"
+"webmap.js:3851"
 ],
 "its own address": [
 "console.js:26332"
@@ -43160,19 +43163,19 @@
 "console.js:37174"
 ],
 "linear-gradient(90deg, {0})": [
-"webmap.js:1314"
+"webmap.js:1320"
 ],
 "linear-gradient(to right, #000, #fff)": [
-"webmap.js:5688"
+"webmap.js:5705"
 ],
 "linear-gradient(to right, #38a800, #a8d400, #ffff00, #ff8000, #ff0000)": [
-"webmap.js:5689"
+"webmap.js:5706"
 ],
 "linear-gradient(to right, #8c510a 0%, #d8b365 45%, #f6e8c3 55%, #a6d96a 70%, #1a9641 85%, #00441b 100%)": [
-"webmap.js:5692"
+"webmap.js:5709"
 ],
 "linear-gradient(to right, #ff0000, #ffa600, #ffff00, #00ff00, #00ffff, #00a6ff, #0000ff, #ff00ff, #ff0000)": [
-"webmap.js:5690"
+"webmap.js:5707"
 ],
 "linear-gradient(to right, {0})": [
 "console.js:43064"
@@ -43190,7 +43193,7 @@
 "scene.js:241"
 ],
 "lists the services you can read.": [
-"webmap.js:1356"
+"webmap.js:1362"
 ],
 "lives until revoked": [
 "console.js:2027"
@@ -43257,7 +43260,7 @@
 "console.css:7516"
 ],
 "members of other organizations": [
-"webmap.js:3950"
+"webmap.js:3957"
 ],
 "members of other organizations on this server": [
 "locator-studio.js:170"
@@ -43450,7 +43453,7 @@
 "console.js:22062"
 ],
 "none here": [
-"webmap.js:5701"
+"webmap.js:5718"
 ],
 "none needed": [
 "console.js:30560"
@@ -43508,7 +43511,7 @@
 "console.js:5824"
 ],
 "not loaded": [
-"webmap.js:3739"
+"webmap.js:3746"
 ],
 "not measured while the platform store is unreachable": [
 "console.js:29059"
@@ -43526,9 +43529,9 @@
 "console.js:911"
 ],
 "not taken": [
-"webmap.js:4957",
-"webmap.js:5002",
-"webmap.js:5025"
+"webmap.js:4974",
+"webmap.js:5019",
+"webmap.js:5042"
 ],
 "nothing (shown as a dash)": [
 "webmap-popup-panel.js:236"
@@ -43666,7 +43669,7 @@
 "mcp-catalog-studio.js:270"
 ],
 "only its owner": [
-"webmap.js:3844"
+"webmap.js:3851"
 ],
 "only you": [
 "console.js:46001",
@@ -43704,7 +43707,7 @@
 "scene-oriented.js:35"
 ],
 "others in your organization": [
-"webmap.js:3950"
+"webmap.js:3957"
 ],
 "over the form's layer, as Survey123 writes it.": [
 "console.js:39828"
@@ -43766,7 +43769,7 @@
 "console.js:2884"
 ],
 "people you share it with": [
-"webmap.js:3949"
+"webmap.js:3956"
 ],
 "per server, from": [
 "console.js:16418"
@@ -43944,7 +43947,7 @@
 "raster-save.js:33"
 ],
 "ramp:": [
-"webmap.js:6467"
+"webmap.js:6484"
 ],
 "random forest, estimate, machine learning": [
 "hosted-tasks.json"
@@ -44070,7 +44073,7 @@
 "assistant-studio.js:295"
 ],
 "required aria-required=\"true\"": [
-"webmap.js:5136"
+"webmap.js:5153"
 ],
 "required when…": [
 "webmap-form.js:302"
@@ -44302,8 +44305,8 @@
 "console.js:573"
 ],
 "sign in to Studio": [
-"webmap.js:4399",
-"webmap.js:4476"
+"webmap.js:4406",
+"webmap.js:4483"
 ],
 "sign in to read the server's state": [
 "console.js:35342"
@@ -44342,7 +44345,7 @@
 "console.js:3335"
 ],
 "somebody else": [
-"webmap.js:3843"
+"webmap.js:3850"
 ],
 "sorted ascending": [
 "dashboard-designer.js:2079"
@@ -44492,8 +44495,8 @@
 "console.js:20733"
 ],
 "that you can open.": [
-"webmap.js:4397",
-"webmap.js:4474"
+"webmap.js:4404",
+"webmap.js:4481"
 ],
 "the 3D library could not be loaded from this server": [
 "graticula-scene.js:61"
@@ -44588,7 +44591,7 @@
 "console.js:20653"
 ],
 "the field": [
-"lrs-studio.js:650"
+"lrs-studio.js:652"
 ],
 "the field app on the tablets": [
 "console.js:1816"
@@ -44682,7 +44685,7 @@
 "webmap-form-featuresets.js:104"
 ],
 "the layer has no values of {0} to size by": [
-"webmap.js:1904"
+"webmap.js:1910"
 ],
 "the layer is not in this scene": [
 "graticula-scene.js:1942"
@@ -44715,7 +44718,7 @@
 "contingent-studio.js:343"
 ],
 "the members of every organization on this server": [
-"webmap.js:3845"
+"webmap.js:3852"
 ],
 "the message about the last load": [
 "parcels-studio.js:380"
@@ -44790,7 +44793,7 @@
 "console.js:24881"
 ],
 "the rule": [
-"lrs-studio.js:654"
+"lrs-studio.js:656"
 ],
 "the scene alone": [
 "scene.js:2714"
@@ -44847,10 +44850,10 @@
 "mcp-settings.js:110"
 ],
 "the server refused the change.": [
-"webmap.js:5287"
+"webmap.js:5304"
 ],
 "the server refused.": [
-"webmap.js:5353"
+"webmap.js:5370"
 ],
 "the server's database": [
 "backups-restore.js:381"
@@ -44987,7 +44990,7 @@
 "console.js:35301"
 ],
 "this kind of layer": [
-"webmap.js:1240"
+"webmap.js:1246"
 ],
 "this layer": [
 "analysis.js:58",
@@ -45148,7 +45151,7 @@
 "console.js:21606"
 ],
 "to keep your own copy.": [
-"webmap.js:3855"
+"webmap.js:3862"
 ],
 "to list its tools…": [
 "console.js:45841"
@@ -45474,7 +45477,7 @@
 "contingent.js:318"
 ],
 "{0} (value {1})": [
-"webmap.js:3024"
+"webmap.js:3031"
 ],
 "{0} ({1} bytes)": [
 "console.js:22174"
@@ -45525,13 +45528,13 @@
 "console.js:21263"
 ],
 "{0} Labels that would overlap are hidden.": [
-"webmap.js:4770"
+"webmap.js:4787"
 ],
 "{0} More than 10,000 features in one tile make zoomed-out maps of it slow. Measuring fills in a range from the data; nothing changes until you press Set.": [
 "console.js:12554"
 ],
 "{0} Nothing was applied.": [
-"webmap.js:1759"
+"webmap.js:1765"
 ],
 "{0} Press Save again to do it anyway.": [
 "console.js:27714"
@@ -45582,7 +45585,7 @@
 "console.js:18086"
 ],
 "{0} Written here, with a field in braces filled in.": [
-"webmap.js:1632"
+"webmap.js:1638"
 ],
 "{0} You are in {1}.": [
 "console.js:3866"
@@ -45687,7 +45690,7 @@
 "console.js:3099"
 ],
 "{0} are not on their route": [
-"lrs-studio.js:462"
+"lrs-studio.js:464"
 ],
 "{0} are not reviewed yet.": [
 "versions-studio.js:660"
@@ -45719,7 +45722,7 @@
 "console.js:40384"
 ],
 "{0} basemap layer{1} drawn": [
-"webmap.js:4304"
+"webmap.js:4311"
 ],
 "{0} basemap{1}: {2}.": [
 "console.js:28401"
@@ -45854,7 +45857,7 @@
 "number-text.js:75"
 ],
 "{0} could not be added: {1}": [
-"webmap.js:2654"
+"webmap.js:2660"
 ],
 "{0} could not be applied: {1}": [
 "experience.js:9729"
@@ -45882,7 +45885,7 @@
 "experience.js:12102"
 ],
 "{0} could not be opened.": [
-"webmap.js:4473"
+"webmap.js:4480"
 ],
 "{0} could not be opened: {1}": [
 "scene.js:2491"
@@ -45908,10 +45911,10 @@
 "experience.js:9234"
 ],
 "{0} created, but the layer's filter or the time window hides it here.": [
-"webmap.js:5302"
+"webmap.js:5319"
 ],
 "{0} created.": [
-"webmap.js:5302"
+"webmap.js:5319"
 ],
 "{0} dashboards": [
 "app-galleries.js:57"
@@ -45933,11 +45936,11 @@
 "console.js:2842"
 ],
 "{0} decimal places": [
-"webmap.js:4905"
+"webmap.js:4922"
 ],
 "{0} deleted.": [
 "console.js:31657",
-"webmap.js:5358"
+"webmap.js:5375"
 ],
 "{0} did not answer with JSON.": [
 "collab-studio.js:145"
@@ -45964,7 +45967,7 @@
 "graticula-scene-tools.js:306"
 ],
 "{0} downloaded, at 1:{1} on A4.": [
-"webmap.js:6669"
+"webmap.js:6686"
 ],
 "{0} duplicated; the copy is selected.": [
 "form-designer.js:2362"
@@ -45984,11 +45987,14 @@
 "{0} entries were dropped": [
 "console.js:35918"
 ],
+"{0} events that waited for their route are on the map now.": [
+"lrs-studio.js:925"
+],
 "{0} events were added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "{0} events were updated.": [
-"lrs-studio.js:478"
+"lrs-studio.js:480"
 ],
 "{0} experiences": [
 "app-galleries.js:59"
@@ -46057,7 +46063,7 @@
 "webmap-charts.js:423"
 ],
 "{0} feature{1}": [
-"webmap.js:2965"
+"webmap.js:2972"
 ],
 "{0} feature{1} carried an elevation or a measure that other features in the same feature class did not, and {2} not stored.": [
 "console.js:30918"
@@ -46122,7 +46128,7 @@
 "experience.js:3204"
 ],
 "{0} group layers are shown as their layers, and saving the map replaces each group with its layers.": [
-"webmap.js:4257"
+"webmap.js:4264"
 ],
 "{0} group membership{1} removed and {2} manager{3} made a member.": [
 "console.js:44838"
@@ -46150,7 +46156,7 @@
 ],
 "{0} ha": [
 "experience.js:5850",
-"webmap.js:3217"
+"webmap.js:3224"
 ],
 "{0} has a new encryption key. Give the provider this server's metadata or certificate again so it encrypts to it.": [
 "console.js:33088"
@@ -46183,7 +46189,7 @@
 "experience.js:9038"
 ],
 "{0} has no layer to add.": [
-"webmap.js:2649"
+"webmap.js:2655"
 ],
 "{0} has no layer to filter.": [
 "experience.js:13957"
@@ -46195,7 +46201,7 @@
 "experience.js:9076"
 ],
 "{0} has no pixel here.": [
-"webmap.js:2942"
+"webmap.js:2949"
 ],
 "{0} has no position yet.": [
 "stream.js:141"
@@ -46247,7 +46253,7 @@
 "console.js:40140"
 ],
 "{0} here{1}.": [
-"webmap.js:2968"
+"webmap.js:2975"
 ],
 "{0} holds at most {1} characters; the calculated value has {2}.": [
 "form-info.js:282"
@@ -46262,7 +46268,7 @@
 "analysis-forms.js:629"
 ],
 "{0} holds only tables: rows without a location, so there is nothing to draw.": [
-"webmap.js:2686"
+"webmap.js:2692"
 ],
 "{0} hosts, {1}, {2}": [
 "store-ha.js:237"
@@ -46302,13 +46308,13 @@
 "mcp-catalog-studio.js:189"
 ],
 "{0} intersections were found.": [
-"lrs-studio.js:483"
+"lrs-studio.js:485"
 ],
 "{0} into the empty place": [
 "experience-builder.js:2651"
 ],
 "{0} is a heat map, which shows density, not single features. To click one, set its Style to One color.": [
-"webmap.js:2832"
+"webmap.js:2839"
 ],
 "{0} is a number.": [
 "analysis-forms.js:464"
@@ -46317,7 +46323,7 @@
 "analysis-forms.js:626"
 ],
 "{0} is a table: rows without a location, so there is nothing to draw.": [
-"webmap.js:2685"
+"webmap.js:2691"
 ],
 "{0} is a whole number of tokens, such as 5000000, or empty for no limit.": [
 "assistant-settings.js:251"
@@ -46366,7 +46372,7 @@
 "analysis-forms.js:627"
 ],
 "{0} is at least {1}.": [
-"webmap.js:5227"
+"webmap.js:5244"
 ],
 "{0} is at least {1}; {2} was sent.": [
 "analysis-forms.js:626"
@@ -46375,13 +46381,13 @@
 "assistant-settings.js:254"
 ],
 "{0} is at most {1}.": [
-"webmap.js:5228"
+"webmap.js:5245"
 ],
 "{0} is at most {1}; {2} was sent.": [
 "analysis-forms.js:626"
 ],
 "{0} is back to the service default.": [
-"webmap.js:2095"
+"webmap.js:2101"
 ],
 "{0} is back, with the places that used it.": [
 "assistant-settings.js:862"
@@ -46430,13 +46436,13 @@
 "analysis.js:646"
 ],
 "{0} is drawn again with the bands chosen.": [
-"webmap.js:5640"
+"webmap.js:5657"
 ],
 "{0} is drawn as {1}.": [
-"webmap.js:5639"
+"webmap.js:5656"
 ],
 "{0} is drawn in its own style again.": [
-"webmap.js:1947"
+"webmap.js:1953"
 ],
 "{0} is embedded here.": [
 "dashboard.js:2432"
@@ -46448,7 +46454,7 @@
 "store-ha.js:197"
 ],
 "{0} is filtered.": [
-"webmap.js:2048"
+"webmap.js:2054"
 ],
 "{0} is for the people who administer this server. You are in Studio, where your content is.": [
 "console.js:3867"
@@ -46552,7 +46558,7 @@
 "console.js:13567"
 ],
 "{0} is not a date.": [
-"webmap.js:5212"
+"webmap.js:5229"
 ],
 "{0} is not a kind this server keeps as a document. It takes {1}.": [
 "console.js:36689"
@@ -46684,14 +46690,14 @@
 "console.js:41645"
 ],
 "{0} is ready and was added to the map.": [
-"webmap.js:3388"
+"webmap.js:3395"
 ],
 "{0} is ready, in Content.": [
 "console.js:35985",
-"webmap.js:3388"
+"webmap.js:3395"
 ],
 "{0} is ready, in Content; it could not be added to the map: {1}": [
-"webmap.js:3384"
+"webmap.js:3391"
 ],
 "{0} is ready.": [
 "oriented-studio.js:407"
@@ -46728,7 +46734,7 @@
 "{0} is required.": [
 "analysis-forms.js:624",
 "webmap-form.js:1581",
-"webmap.js:5208"
+"webmap.js:5225"
 ],
 "{0} is restored, at the address it had. It is listed under Everything again.": [
 "console.js:5486"
@@ -46764,10 +46770,10 @@
 "console.js:46035"
 ],
 "{0} is shown as its raw values.": [
-"webmap.js:2093"
+"webmap.js:2099"
 ],
 "{0} is shown as {1}.": [
-"webmap.js:2094"
+"webmap.js:2100"
 ],
 "{0} is shown {1} when played.": [
 "scene.js:2021"
@@ -46792,7 +46798,7 @@
 "console.js:46452"
 ],
 "{0} is styled in this map. Save the map to keep it.": [
-"webmap.js:1948"
+"webmap.js:1954"
 ],
 "{0} is suspended. Resume it to let its people back in.": [
 "console.js:44225"
@@ -46911,10 +46917,10 @@
 "console.js:8995"
 ],
 "{0} layers": [
-"webmap.js:4256"
+"webmap.js:4263"
 ],
 "{0} layers are not drawn at this scale. {1}": [
-"webmap.js:4655"
+"webmap.js:4672"
 ],
 "{0} layers are on the map and listed under Results.": [
 "experience.js:8672"
@@ -46937,16 +46943,16 @@
 "console.js:18685"
 ],
 "{0} layer{1} could not be asked.": [
-"webmap.js:2969"
+"webmap.js:2976"
 ],
 "{0} layer{1} could not be checked, because the service is not one you can see or is on another server.": [
-"webmap.js:3966"
+"webmap.js:3973"
 ],
 "{0} layer{1} could not be checked: the service is not one you can see, or it is on another server.": [
 "console.js:6442"
 ],
 "{0} layer{1} from {2}.{3}": [
-"webmap.js:4451"
+"webmap.js:4458"
 ],
 "{0} layer{1} shared more narrowly than this; {2} will not see {3}:": [
 "console.js:6437"
@@ -46955,7 +46961,7 @@
 "console.js:27737"
 ],
 "{0} layer{1}.": [
-"webmap.js:2518"
+"webmap.js:2524"
 ],
 "{0} lets you search for its members.": [
 "console.js:44665"
@@ -46997,7 +47003,7 @@
 "experience.js:2817"
 ],
 "{0} match{1} for “{2}”.": [
-"webmap.js:3177"
+"webmap.js:3184"
 ],
 "{0} maximum of value {1}": [
 "contingent-studio.js:282"
@@ -47065,7 +47071,7 @@
 "{0} moved {1}.": [
 "webmap-form.js:1038",
 "webmap-form.js:780",
-"webmap.js:2001"
+"webmap.js:2007"
 ],
 "{0} ms": [
 "console.js:22176"
@@ -47132,7 +47138,7 @@
 "console.js:45197"
 ],
 "{0} of 255": [
-"webmap.js:5707"
+"webmap.js:5724"
 ],
 "{0} of its last {1} request{2}": [
 "console.js:18265"
@@ -47144,13 +47150,13 @@
 "console.js:28792"
 ],
 "{0} of them are only partly on their route.": [
-"lrs-studio.js:930"
+"lrs-studio.js:934"
 ],
 "{0} of them do not say which way the camera looked: their pictures open, but nothing can be marked or measured in them.": [
 "oriented-studio.js:337"
 ],
 "{0} of them have no place on the map.": [
-"lrs-studio.js:929"
+"lrs-studio.js:933"
 ],
 "{0} of this gallery's basemaps are not on this portal, so they are not listed.": [
 "dashboard.js:3407"
@@ -47171,7 +47177,7 @@
 "webmap-charts.js"
 ],
 "{0} of {1} basemap layer{2} drawn; {3} could not load": [
-"webmap.js:4303"
+"webmap.js:4310"
 ],
 "{0} of {1} characters.": [
 "console.js:43673"
@@ -47205,7 +47211,7 @@
 "console.js:25000"
 ],
 "{0} of {1} layers match.": [
-"webmap.js:2517"
+"webmap.js:2523"
 ],
 "{0} of {1} match": [
 "console.js:27895"
@@ -47230,7 +47236,7 @@
 "collab-studio.js:137"
 ],
 "{0} of {1} saved. Not saved: {2}.{3}": [
-"webmap.js:5992"
+"webmap.js:6009"
 ],
 "{0} of {1} sent": [
 "console.js:41702"
@@ -47305,7 +47311,7 @@
 "oriented-studio.js:409"
 ],
 "{0} pixel value{1}": [
-"webmap.js:2965"
+"webmap.js:2972"
 ],
 "{0} pixels": [
 "console.js:37816",
@@ -47337,7 +47343,7 @@
 "oriented-viewer.js:657"
 ],
 "{0} points.": [
-"webmap.js:5405"
+"webmap.js:5422"
 ],
 "{0} polygons": [
 "parcels-studio.js:562",
@@ -47451,7 +47457,7 @@
 "experience.js:8151"
 ],
 "{0} routes were added.": [
-"lrs-studio.js:922"
+"lrs-studio.js:924"
 ],
 "{0} rows": [
 "console.js:39123",
@@ -47486,7 +47492,7 @@
 ],
 "{0} saved.": [
 "console.js:10806",
-"webmap.js:5303"
+"webmap.js:5320"
 ],
 "{0} search": [
 "console.js:35297"
@@ -47537,10 +47543,10 @@
 ],
 "{0} shows every feature.": [
 "scene.js:543",
-"webmap.js:2048"
+"webmap.js:2054"
 ],
 "{0} shows every field again. Save the map to keep it.": [
-"webmap.js:1807"
+"webmap.js:1813"
 ],
 "{0} shows no fields. Tick one.": [
 "popup-elements-author.js:208"
@@ -47629,7 +47635,7 @@
 "arcade.js:2515"
 ],
 "{0} takes a number, such as 10 or 10,5.": [
-"webmap.js:5220"
+"webmap.js:5237"
 ],
 "{0} takes a number.": [
 "contingent-studio.js:352"
@@ -47641,10 +47647,10 @@
 "arcade.js:3159"
 ],
 "{0} takes a whole number from {1} to {2}.": [
-"webmap.js:5223"
+"webmap.js:5240"
 ],
 "{0} takes a whole number.": [
-"webmap.js:5221"
+"webmap.js:5238"
 ],
 "{0} takes an array; a {1} was given.": [
 "arcade.js:1614"
@@ -47870,13 +47876,13 @@
 "{0} was removed.": [
 "console.js:40168",
 "scene.js:1099",
-"webmap.js:2275"
+"webmap.js:2281"
 ],
 "{0} was removed. Apply to this map to remove it from the pop-up.": [
 "webmap-popup-designer.js:614"
 ],
 "{0} was saved from the card; its table cells still differ. Save the table to replace the card's values, or Discard.": [
-"webmap.js:5920"
+"webmap.js:5937"
 ],
 "{0} was saved to My content with one feature.": [
 "experience.js:9233"
@@ -47971,7 +47977,7 @@
 "console.js:28868"
 ],
 "{0} {1} of this layer.": [
-"webmap.js:1757"
+"webmap.js:1763"
 ],
 "{0} {1} of {2}.{3}": [
 "console.js:18189"
@@ -48088,7 +48094,7 @@
 "console.js:41706"
 ],
 "{0}% transparent": [
-"webmap.js:2172"
+"webmap.js:2178"
 ],
 "{0}'s administrator can no longer accept it. You can send another later.": [
 "console.js:44853"
@@ -48176,7 +48182,7 @@
 "console.js:37009"
 ],
 "{0}, {1} pt{2}": [
-"webmap.js:4872"
+"webmap.js:4889"
 ],
 "{0}, {1}, as CSV": [
 "dashboard.js:956"
@@ -48188,7 +48194,7 @@
 "console.js:23010"
 ],
 "{0}. Clicking identifies operational layers; this map has none yet.": [
-"webmap.js:4308"
+"webmap.js:4315"
 ],
 "{0}. Each holds no layers, so nothing published goes with them. This cannot be undone.": [
 "console.js:18161"
@@ -48371,7 +48377,7 @@
 "console.js:33162"
 ],
 "{0}: {1} You can go on working; it does not stop.": [
-"utility-studio.js:1552"
+"utility-studio.js:1554"
 ],
 "{0}: {1} icon{2}, {3} × {4} px": [
 "console.js:8663"
@@ -48459,7 +48465,7 @@
 "console.js:157"
 ],
 "{0}\\n\\nSave it shared with {1} anyway?": [
-"webmap.js:4086"
+"webmap.js:4093"
 ],
 "{0}not saved: the {1} —": [
 "console.js:36818"
@@ -48495,7 +48501,7 @@
 "console.js:39077"
 ],
 "{0}–{1} of {2}{3}{4}.{5}{6}": [
-"webmap.js:5832"
+"webmap.js:5849"
 ],
 "}' is not a question name": [
 "forms/xlsform-eval.js:204"
@@ -48543,7 +48549,7 @@
 "console.js:46218"
 ],
 "· perimeter {0}": [
-"webmap.js:3224"
+"webmap.js:3231"
 ],
 "· published {0}": [
 "console.js:10403"
@@ -48672,7 +48678,7 @@
 "console.js:37199"
 ],
 "— labels are hidden at this scale": [
-"webmap.js:4743"
+"webmap.js:4760"
 ],
 "— leave out —": [
 "console.js:4325"
@@ -48796,7 +48802,7 @@
 "experience-builder.js:497"
 ],
 "“{0}” added. Save the map to keep it.": [
-"webmap.js:6743"
+"webmap.js:6760"
 ],
 "“{0}” and any category under it are deleted. {1}": [
 "console.js:17216"
@@ -48933,7 +48939,7 @@
 "experience-builder.js:698"
 ],
 "“{0}” removed. Save the map to keep the change.": [
-"webmap.js:6768"
+"webmap.js:6785"
 ],
 "“{0}” resized: {1}% wide, {2}% high. Not saved yet.": [
 "experience-builder.js:395"

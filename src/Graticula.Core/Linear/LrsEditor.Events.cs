@@ -905,6 +905,57 @@ public sealed partial class LrsEditor
         return off;
     }
 
+    // ---- when a route comes to be ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Draws the events that waited for a route, or for its measures, which this edit has made: they were loaded before it.
+    /// An event that has its place stays as it is, and one whose route was edited in another way waits for <see cref="FollowAsync"/>.
+    /// </summary>
+    /// <param name="cancellation">Cancels the reads.</param>
+    /// <returns>How many have a place now that had none.</returns>
+    public async Task<int> PlaceWaitingAsync(CancellationToken cancellation)
+    {
+        int placed = 0;
+
+        foreach (LrsNetwork network in Definition.Networks)
+        {
+            HashSet<string> later = new(_edits.Where(e => e.Network.Id == network.Id && !e.Silent && e.Activity != RouteActivity.Create)
+                .SelectMany(e => new[] { e.RouteId, e.ToRouteId }), StringComparer.OrdinalIgnoreCase);
+            string[] made = [.. sheet.Changed.Where(r => r.LayerId == network.LayerId && !r.IsGone && r.Shape is { IsEmpty: false })
+                .Select(r => r.Text(LrsField.RouteId)).OfType<string>().Where(id => !later.Contains(id)).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+            if (made.Length == 0)
+            {
+                continue;
+            }
+
+            foreach (LrsEvent events in Definition.Events.Where(e => e.NetworkId == network.Id))
+            {
+                IEnumerable<SheetRow> there = await sheet.ReadAsync(new LrsAsk(events.LayerId, LrsField.RouteId, made, Where: Waiting), cancellation).ConfigureAwait(false);
+
+                if (events.Spans)
+                {
+                    there = there.Union(await sheet.ReadAsync(new LrsAsk(events.LayerId, LrsField.ToRouteId, made, Where: Waiting), cancellation).ConfigureAwait(false));
+                }
+
+                foreach (SheetRow row in there.Where(r => r.Shape is null && r.Text(LrsField.LocError) is null or NoRoute or NoMatch).ToArray())
+                {
+                    await SettleAsync(network, events, row, false, cancellation).ConfigureAwait(false);
+                    placed += row.Shape is null ? 0 : 1;
+
+                    if (events.HasDerived)
+                    {
+                        await DeriveMeasuresAsync(events, row, cancellation).ConfigureAwait(false);
+                    }
+                }
+            }
+        }
+
+        return placed;
+    }
+
+    private const string Waiting = $"{LrsField.LocError} IS NULL OR {LrsField.LocError} IN ('{NoRoute}', '{NoMatch}')";
+
     // ---- after a route was edited ------------------------------------------------------------------------------------
 
     /// <summary>Lets a layer's events follow an edit of a route.</summary>

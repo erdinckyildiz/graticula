@@ -418,6 +418,34 @@ public sealed class LinearReferencingTests
     }
 
     [Fact]
+    public async Task An_event_that_waits_for_its_route_is_placed_when_the_route_is_there()
+    {
+        LrsDefinition system = Definition_();
+        LrsEvent marks = system.EventsOf(Marks)!;
+
+        foreach ((string id, double at) in new[] { ("on", 10.0), ("beyond", 90.0) })
+        {
+            Store(Marks, null, new Dictionary<string, object?>
+            {
+                [LrsField.RouteId] = "A", [marks.From] = at, [LrsField.EventId] = id, [LrsField.LocError] = LrsEditor.NoRoute,
+            });
+        }
+
+        LrsEditor editor = await RoadAsync(Editor(system), "B", 0, Line(0, 5, 30, 5));
+        Assert.Equal(0, await editor.PlaceWaitingAsync(CancellationToken.None));
+        editor = Editor(system);
+        LineString road = new(XySequence.Wrap([0, 0, 30, 0]));
+        LrsNetwork network = system.Networks[0];
+        await editor.AppendRoutesAsync(network, [new LoadedRoute("A", null, null, road, new Dictionary<string, object?>())], RouteLoading.Add, false, false, false, CancellationToken.None);
+        await editor.AppendPointsAsync(network, [.. editor.PointsFor(network, road, false, CalibrationSource.Length, null, null).Select(p => new LoadedPoint("A", p, null, null))],
+            true, CancellationToken.None);
+        Assert.Equal(1, await editor.PlaceWaitingAsync(CancellationToken.None));
+        Saved(editor);
+        Assert.Equal([$"beyond {LrsEditor.NoMatch} False", $"on {LrsEditor.Found} True"],
+            _stored.Where(r => r.LayerId == Marks).Select(r => $"{r.Text(LrsField.EventId)} {r.Text(LrsField.LocError)} {r.Shape is not null}").Order());
+    }
+
+    [Fact]
     public async Task Questions_are_answered_from_the_routes()
     {
         LrsDefinition system = Definition_(dominance: [new DominanceRule("Limit", ["limit"], Speeds, Greater: true, Numeric: true)]);
