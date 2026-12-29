@@ -28,7 +28,7 @@ LANGUAGES = ["tr", "de", "es", "hi", "ar"]
 SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js", "api.js"}
 SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
 # Names of the CIM's own, which a symbol's document carries and no reader sees (ADR-373).
-CIM_NAMES = {"JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "SegmentMidpoint", "WithFullGap", "WithHalfGap",
+CIM_NAMES = {"{0}{1}px sans-serif", "JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "SegmentMidpoint", "WithFullGap", "WithHalfGap",
              "FaceNearPlane", "Scale+Transparency", "cimplay ol-unselectable ol-control",
              # Names of fields, tasks and a shader, sent or compared as they are (2026-12-29).
              "AcquisitionDate", "Aerial360Video", "AerialFrameVideo", "CreateImageCollection", "DeleteImageCollection",
@@ -467,6 +467,11 @@ def refusals():
 
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
+    # The summaries items are made with: written once by the server, read in every reader's language.
+    "A locator built from layers of this organization's addresses.",
+    "A stream of observations, fed over HTTP.",
+    "Addresses in {0}",
+    "Addresses in {0} and {1}",
     "Something with that name or location is already registered here. The database is healthy; it refused a duplicate. Pick another name, or look at what is already published at that address.",
     "Something with that name or location is already registered here. Pick another name, or look at what is already published at that address.",
 ]

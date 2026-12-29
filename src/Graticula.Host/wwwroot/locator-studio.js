@@ -47,8 +47,8 @@
     { role: "district", label: "District", hint: "Çankaya" },
     { role: "city", label: "City", hint: "Ankara" },
     { role: "postal", label: "Postal code", hint: "06690" },
-    { role: "parityLeft", label: "Odd or even, left", hint: "O, E or B; from the range when not given", more: true },
-    { role: "parityRight", label: "Odd or even, right", hint: "O, E or B", more: true },
+    { role: "parityLeft", label: "Parity (odd or even), left", hint: "O, E or B; from the range when not given", more: true },
+    { role: "parityRight", label: "Parity (odd or even), right", hint: "O, E or B", more: true },
     { role: "neighborhoodRight", label: "Neighborhood, right side", hint: "", more: true },
     { role: "districtRight", label: "District, right side", hint: "", more: true },
     { role: "cityRight", label: "City, right side", hint: "", more: true },
@@ -251,45 +251,58 @@
 
   /**
    * The notice for those readers, or null when there are none (design review 2026-12-09, L2): a bold first line that says
-   * what is exposed, and the consequence with the layer's real sharing level. `layer` is the source's `{ sharing,
-   * mayManage }`; `mayManage` says whether "only you" is true of a private layer.
+   * what is exposed, then the consequence and the layer's real sharing level, a sentence each. `layer` is the source's
+   * `{ sharing, mayManage }`; `mayManage` says whether "only you" is true of a private layer. `title` is the locator's, where
+   * the page is another item's. Every sentence is whole for its case, so a language can say it its own way.
    */
-  function lcBeyondNotice(beyond, layerName, layer = {}) {
+  function lcBeyondNotice(beyond, layerName, layer = {}, title = "") {
     if (!beyond.length) return null;
-    const level = lcLevelLabel(layer.sharing);
-    const tail = `but they can search this locator and get each address and its location back.`;
-    if (beyond.includes("anonymous")) {
-      return {
-        lead: `Anyone on the internet can get the addresses in ${layerName} from this locator.`,
-        body: `They can't open ${layerName} (${level}), ${tail}`,
-      };
-    }
-    const words = { otherorgs: "members of other organizations on this server", org: "members of this organization" };
     const groups = beyond.filter(b => typeof b === "object");
-    const named = beyond.filter(b => typeof b === "string").map(b => words[b]);
-    if (groups.length) named.push(`members of ${groups.length === 1 ? "the group" : "the groups"} ${groups.map(g => `“${g.group}”`).join(", ")}`);
-    const who = named.length > 1 ? `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}` : named[0];
-    const unsure = groups.length && groups.every(g => !g.sure) && named.length === 1;
-    const lead = (layer.sharing || "private") === "private"
-      ? `This locator shows the addresses in a layer only ${layer.mayManage === false ? "its owner" : "you"} can open.`
-      : "This locator shows the addresses in a layer fewer people can open.";
-    return {
-      lead,
-      body: `${who.charAt(0).toUpperCase()}${who.slice(1)} can't open ${layerName} (${level}), ${unsure ? tail.replace("they can", "they may be able to") : tail}`,
-    };
+    const names = groups.map(g => `“${g.group}”`).join(", ");
+    const sure = groups.some(g => g.sure);
+    const shared = layer.sharing || "private";
+    const anyone = beyond.includes("anonymous");
+    const mine = layer.mayManage !== false;
+    const lead = anyone
+      ? title ? `Anyone on the internet can get the addresses in ${layerName} from ${title}.` : `Anyone on the internet can get the addresses in ${layerName} from this locator.`
+      : shared !== "private"
+        ? title ? `${title} shows the addresses in a layer fewer people can open.` : "This locator shows the addresses in a layer fewer people can open."
+        : mine
+          ? title ? `${title} shows the addresses in a layer only you can open.` : "This locator shows the addresses in a layer only you can open."
+          : title ? `${title} shows the addresses in a layer only its owner can open.` : "This locator shows the addresses in a layer only its owner can open.";
+    const who = anyone ? `They can't open ${layerName}, but they can search the locator and get each address and its location back.`
+      : beyond.includes("org") && beyond.includes("otherorgs")
+        ? `Members of this organization and of the others on this server can't open ${layerName}, but they can search the locator and get each address and its location back.`
+        : beyond.includes("org") ? `Members of this organization can't open ${layerName}, but they can search the locator and get each address and its location back.`
+          : beyond.includes("otherorgs") ? `Members of other organizations on this server can't open ${layerName}, but they can search the locator and get each address and its location back.`
+            : groups.length > 1
+              ? sure ? `Members of the groups ${names} can't open ${layerName}, but they can search the locator and get each address and its location back.`
+                : `Members of the groups ${names} may not be able to open ${layerName}, but they can search the locator and get each address and its location back.`
+              : sure ? `Members of the group ${names} can't open ${layerName}, but they can search the locator and get each address and its location back.`
+                : `Members of the group ${names} may not be able to open ${layerName}, but they can search the locator and get each address and its location back.`;
+    const level = shared === "organization" || shared === "org" ? "The layer is shared with this organization."
+      : shared === "allorganizations" ? "The layer is shared with every organization on this server."
+        : shared === "group" || shared === "shared" ? "The layer is shared with groups only."
+          : anyone ? mine ? "Only you can open the layer." : "Only its owner can open the layer." : "";
+    return { lead, body: [who, level].filter(Boolean) };
   }
 
-  /** The notice as one sentence, for the share dialog's live line; "" when there is nothing to say. */
+  /** The notice's sentences one after the other; "" when there is nothing to say. */
   function lcBeyondSentence(beyond, layerName, layer = {}) {
     const notice = lcBeyondNotice(beyond, layerName, layer);
-    return notice ? `${notice.lead} ${notice.body}` : "";
+    return notice ? [notice.lead, ...notice.body].join(" ") : "";
   }
 
-  /** L3: what the confirmation before making these addresses public says. */
-  function lcPublicQuestion(locatorTitle, layerName, points) {
-    const count = Number(points) > 0 ? `the ${Number(points).toLocaleString("en-US")} addresses` : "every address";
-    return `Anyone on the internet will be able to search ${locatorTitle} and get ${count} in ${layerName} back, with their `
-      + "locations, though they cannot open the layer itself.";
+  /** L3: what the confirmation before making these addresses public says: every layer strangers cannot open, not only the narrowest. */
+  function lcPublicQuestion(locatorTitle, sources) {
+    const layers = [...new Set(sources.map(s => s.layer))];
+    if (layers.length > 1) {
+      return `Anyone on the internet will be able to search ${locatorTitle} and get the addresses in ${layers[0]} and ${layers[1]} back, with their locations, though they cannot open the layers themselves.`;
+    }
+    const points = sources.length === 1 ? Number(sources[0].points) : 0;
+    return points > 0
+      ? `Anyone on the internet will be able to search ${locatorTitle} and get the ${points.toLocaleString("en-US")} addresses in ${layers[0]} back, with their locations, though they cannot open the layer itself.`
+      : `Anyone on the internet will be able to search ${locatorTitle} and get every address in ${layers[0]} back, with its location, though they cannot open the layer itself.`;
   }
 
   /** L6: whether the Edit fields form holds a different layer, mapping or title than it opened with. */
@@ -377,10 +390,11 @@
       .lc-roles label span { display: block; font-weight: 400; color: var(--muted); font-size: var(--t-small); }
       .lc-roles select, #lcLayer, #lcStreetLayer, #lcTitle, .lc-search input { width: 100%; min-width: 0; min-height: 36px; }
       .lc-fieldset { margin-bottom: 12px; }
-      #addItemBody:has(#lcSays) { padding-bottom: 0; scroll-padding-bottom: 56px; }
+      #addItemBody:has(#lcSays) { padding-bottom: 0; scroll-padding-block: 72px var(--lc-says, 56px); }
       #addItemBody #lcList { margin-bottom: var(--gap-5); }
-      #lcSays { position: sticky; bottom: 0; z-index: 1; margin: 0 -2px; padding: 8px 2px 12px; background: var(--surface); }
-      #lcSays:empty { display: none; }
+      #addItemBody #lcSays { position: sticky; bottom: 0; z-index: 1; max-width: none; margin: 0 calc(-1 * var(--gap-5)); padding: 8px var(--gap-5) 12px;
+        background: var(--surface); border-top: 1px solid var(--rule); }
+      #addItemBody #lcSays:empty { display: none; }
       .lc-more > summary { cursor: pointer; min-height: 24px; padding: 4px 0; }
       .lc-list { list-style: none; margin: 0 0 12px; padding: 0; }
       .lc-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rule); }
@@ -475,6 +489,8 @@
     lcBusy = false;
     lcEditing = editing || null;
     lcEditStart = null;
+    lcTouched = false;
+    lcNamed = false;
     $("addItemTitle").textContent = lcEditing ? `Edit ${lcEditing.title}` : "New locator";
     // The form first and the list of locators after it: the list arrives later, and above the form it pushed the focused
     // select under the dialog's footer on a phone (design review 2026-12-08, WCAG 2.4.11).
@@ -506,6 +522,10 @@
       <button type="button" class="ghost" id="lcCancel">Cancel</button>
       <button type="button" class="primary" id="lcCreate" aria-describedby="lcSays">Create locator</button>`;
     if (lcEditing) $("lcTitle").value = lcEditing.title || "";
+    // The status line stays in sight at the foot of the form, so a control is scrolled clear of it, however tall it is.
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(([line]) => $("addItemBody").style.setProperty("--lc-says", `${Math.ceil(line.target.offsetHeight) + 12}px`)).observe($("lcSays"));
+    }
     $("lcLayer").focus();
     if (!lcEditing) lcReadList();
     lcReadLayers();
@@ -532,7 +552,8 @@
   function lcSay(text, bad) {
     const says = $("lcSays");
     if (!says) return;
-    says.textContent = text;
+    if (Array.isArray(text)) says.innerHTML = text.map(t => `<span>${lcEscape(t)}</span>`).join(" ");
+    else says.textContent = text;
     says.classList.toggle("bad-inline", !!bad);
   }
 
@@ -570,16 +591,23 @@
       lcSay(lcEditing ? "" : "Choose a layer of address points, a layer of street lines, or both.");
       if (lcEditing) {
         // The layers it is built from, chosen, and their fields as they are mapped now (D-528).
-        let lost = false;
         for (const [part, source, fields] of [[lcParts.points, lcEditing.source, lcEditing.fields],
           [lcParts.streets, lcEditing.streets, lcEditing.streets && lcEditing.streets.fields]]) {
           if (!source) continue;
           const at = lcLayerIndexOf(part.layers, source);
-          if (at < 0) { lost = true; continue; }
+          if (at < 0) {
+            // Kept in the form by name, and refused until something else, or None, is chosen: a source is never dropped unseen.
+            const gone = `${lcServiceOf(source)}, layer ${source.layer} (not available)`;
+            $(part.select).insertAdjacentHTML("afterbegin", `<option value="lost">${lcEscape(gone)}</option>`);
+            $(part.select).value = "lost";
+            lcMark($(part.select), LC_LOST);
+            continue;
+          }
           $(part.select).value = String(at);
           await lcChooseLayer(part, fields || {});
         }
-        if (lost) lcSay("A layer this locator is built from is not among your layers. Choose one.");
+        const lost = document.querySelector('#addItemBody select[aria-invalid="true"]');
+        lcSay(lost ? "A layer this locator is built from is not among your layers." : "The form shows the layers and fields the locator has now.", !!lost);
         lcEditStart = lcFormNow();
       }
     } catch (e) {
@@ -592,7 +620,7 @@
   }
 
   /** The layer chosen in a half of the form, or null. */
-  const lcLayerOf = part => ($(part.select) && $(part.select).value !== "" ? part.layers[Number($(part.select).value)] || null : null);
+  const lcLayerOf = part => ($(part.select) && !["", "lost"].includes($(part.select).value) ? part.layers[Number($(part.select).value)] || null : null);
 
   /** Draws the roles of the layer chosen in `part`: as `preset` has them, or guessed from the field names. */
   async function lcChooseLayer(part, preset) {
@@ -600,7 +628,7 @@
     box.innerHTML = "";
     part.fields = [];
     const layer = lcLayerOf(part);
-    if (!layer) { lcSay(""); return; }
+    if (!layer) { lcSay(""); lcNameIt(); return; }
     let fields = lcFieldsRead.get(layer.url);
     if (!fields) lcSay("Reading the layer's fields…");
     try {
@@ -613,17 +641,20 @@
       const chosen = preset ? { ...preset } : lcGuessRoles(part.fields, part === lcParts.streets);
       const options = selected => `<option value="">Not in this layer</option>` + part.fields.map(f =>
         `<option value="${lcEscape(f.name)}"${f.name === selected ? " selected" : ""}>${lcEscape(f.alias && f.alias !== f.name ? `${f.alias} (${f.name})` : f.name)}</option>`).join("");
-      const rows = list => `<div class="lc-roles">${list.map(r => `<label for="${part.role}${r.role}">${r.label}${r.hint ? `<span>${lcEscape(r.hint)}</span>` : ""}</label>
+      const rows = list => `<div class="lc-roles">${list.map(r => `<label for="${part.role}${r.role}">${r.label}${r.hint ? `<span${/^[\d ,/A]+$/.test(r.hint) ? ` dir="ltr"` : ""}>${lcEscape(r.hint)}</span>` : ""}</label>
           <select id="${part.role}${r.role}" data-role="${r.role}">${options(chosen[r.role])}</select>`).join("")}</div>`;
       const more = part.roles.filter(r => r.more);
       box.innerHTML = `<fieldset class="lc-fieldset"><legend>${part === lcParts.points
         ? "Which field holds each part of the address" : "Which field holds each part of the street"}</legend>${rows(part.roles.filter(r => !r.more))}${
-        more.length ? `<details class="lc-more"${more.some(r => chosen[r.role]) ? " open" : ""}><summary>Odd or even numbers, and places on the right side</summary>${rows(more)}</details>` : ""}</fieldset>`;
-      if (!$("lcTitle").value.trim()) $("lcTitle").value = `${layer.title || layer.name} addresses`;
+        more.length ? `<details class="lc-more"${more.some(r => chosen[r.role]) ? " open" : ""}><summary><span>Odd or even numbers, and places on the right side</span> <span id="lcMoreCount"></span></summary>${rows(more)}</details>` : ""}</fieldset>`;
+      lcCountMore();
+      lcNameIt();
+      lcRecheckForm();
       const guessed = Object.keys(chosen).length;
-      lcSay(preset
-        ? `Fields that can be used: ${part.fields.length}. Mapped as the locator has them now: ${guessed}.`
-        : `Fields that can be used: ${part.fields.length}. Matched to a role by name: ${guessed}. Check them.`);
+      if (!preset) {
+        lcSay([part === lcParts.points ? `Address points: ${guessed} of ${part.roles.length} roles matched by field name.`
+          : `Street lines: ${guessed} of ${part.roles.length} roles matched by field name.`, "Check them."]);
+      }
     } catch (e) {
       lcSay(`The layer could not be read: ${e.message}.`, true);
     }
@@ -637,6 +668,47 @@
     return chosen;
   }
 
+  /** How many of the choices behind the disclosure are made, said on it while it is closed or open. */
+  function lcCountMore() {
+    const count = $("lcMoreCount");
+    if (!count) return;
+    const made = [...count.closest("details").querySelectorAll("select")].filter(s => s.value).length;
+    count.textContent = made ? `(${made} chosen)` : "";
+  }
+
+  /** The title follows the layers chosen until the reader writes one, in the language they read. */
+  function lcNameIt() {
+    if (lcEditing || lcNamed || !$("lcTitle")) return;
+    const [one, two] = Object.values(lcParts).map(lcLayerOf).filter(Boolean).map(l => l.title || l.name);
+    const say = (key, ...values) => (typeof GraticulaI18n !== "undefined" && GraticulaI18n.t // eslint-disable-line no-undef
+      ? GraticulaI18n.t(key, ...values) : key.replace(/\{(\d)\}/g, (_, i) => values[i])); // eslint-disable-line no-undef
+    $("lcTitle").value = !one ? "" : two && two !== one ? say("Addresses in {0} and {1}", one, two) : say("Addresses in {0}", one);
+  }
+
+  /**
+   * The form as it is: `{ asked }`, what the server is sent; or `{ text, control }`, why it cannot be sent and the control
+   * that is about.
+   */
+  function lcCheck() {
+    const from = {};
+    for (const [name, part] of Object.entries(lcParts)) {
+      if ($(part.select).value === "lost") return { text: LC_LOST, control: $(part.select) };
+      const layer = lcLayerOf(part);
+      if (!layer) continue;
+      if (!part.fields.length) return { text: "Choose a layer whose fields can be read.", control: $(part.select) };
+      const fields = lcChosen(part);
+      const problem = part.problem(fields);
+      if (problem) return { text: problem.text, control: $(part.role + problem.role) || $(part.select) };
+      from[name] = { folder: layer.folder || null, service: layer.service, layer: layer.layerIndex, fields };
+    }
+    if (!from.points && !from.streets) {
+      return { text: "Choose a layer of address points, a layer of street lines, or both.", control: $(lcParts.points.layers.length ? "lcLayer" : "lcStreetLayer") };
+    }
+    const title = $("lcTitle").value.trim();
+    if (!title) return { text: "Give the locator a title.", control: $("lcTitle") };
+    return { asked: { title, ...(from.points || {}), ...(from.streets ? { streets: from.streets } : {}) } };
+  }
+
   /** What the form asks the server for, or null when it refused and said why (ADR-380 §5.6). */
   function lcAsked() {
     // The layer read says where it is: still reading, failed with its cause, or found nothing to build from.
@@ -645,29 +717,28 @@
       if (lcLayerState === "reading") lcSay(waiting); else lcRefuse(waiting);
       return null;
     }
-    const from = {};
-    for (const [name, part] of Object.entries(lcParts)) {
-      const layer = lcLayerOf(part);
-      if (!layer) continue;
-      if (!part.fields.length) { lcRefuse("Choose a layer whose fields can be read.", $(part.select)); return null; }
-      const fields = lcChosen(part);
-      const problem = part.problem(fields);
-      if (problem) {
-        const control = $(part.role + problem.role);
-        const closed = control && control.closest("details:not([open])");
-        if (closed) closed.open = true;
-        lcRefuse(problem.text, control || $(part.select));
-        return null;
-      }
-      from[name] = { folder: layer.folder || null, service: layer.service, layer: layer.layerIndex, fields };
+    const { asked, text, control } = lcCheck();
+    if (asked) return asked;
+    const closed = control.closest("details:not([open])");
+    if (closed) closed.open = true;
+    lcRefuse(text, control);
+    return null;
+  }
+
+  /**
+   * After any change, whether what was refused is still so: a rule about two fields is as often mended in the other one. The
+   * focus and the fields not marked are left alone.
+   */
+  function lcRecheckForm() {
+    const marked = [...document.querySelectorAll('#addItemBody [aria-invalid="true"]')];
+    if (!marked.length || !$("lcTitle")) return;
+    const now = lcCheck();
+    let left = 0;
+    for (const field of marked) {
+      const still = field.value === "lost" || (now.control === field && now.text === ($(`${field.id}-error`) || {}).textContent);
+      if (still) left++; else lcClearErrors(field);
     }
-    if (!from.points && !from.streets) {
-      lcRefuse("Choose a layer of address points, a layer of street lines, or both.", $(lcParts.points.layers.length ? "lcLayer" : "lcStreetLayer"));
-      return null;
-    }
-    const title = $("lcTitle").value.trim();
-    if (!title) { lcRefuse("Give the locator a title.", $("lcTitle")); return null; }
-    return { title, ...(from.points || {}), ...(from.streets ? { streets: from.streets } : {}) };
+    if (!left && $("lcSays").classList.contains("bad-inline")) lcSay("");
   }
 
   /**
@@ -678,19 +749,7 @@
     lcClearErrors();
     const field = control && control.matches && control.matches("#addItemBody select, #addItemBody input") ? control : null;
     if (field) {
-      const id = `${field.id}-error`;
-      let error = $(id);
-      if (!error) {
-        error = document.createElement("p");
-        error.id = id;
-        error.className = "lc-error";
-        field.after(error);
-      }
-      error.textContent = text;
-      error.hidden = false;
-      field.setAttribute("aria-invalid", "true");
-      const was = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(x => x && x !== id);
-      field.setAttribute("aria-describedby", [...was, id].join(" "));
+      lcMark(field, text);
       lcSay(lcEditing ? "Not saved: one field needs attention." : "Not made: one field needs attention.", true);
     } else {
       lcSay(text, true);
@@ -699,7 +758,24 @@
     (field ? $(`${field.id}-error`) : $("lcSays"))?.scrollIntoView({ block: "nearest" });
   }
 
-  /** Takes every field's error away; called before a new refusal and when a marked field changes. */
+  /** Marks a field with what is wrong with it, said under it. */
+  function lcMark(field, text) {
+    const id = `${field.id}-error`;
+    let error = $(id);
+    if (!error) {
+      error = document.createElement("p");
+      error.id = id;
+      error.className = "lc-error";
+      field.after(error);
+    }
+    error.textContent = text;
+    error.hidden = false;
+    field.setAttribute("aria-invalid", "true");
+    const was = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(x => x && x !== id);
+    field.setAttribute("aria-describedby", [...was, id].join(" "));
+  }
+
+  /** Takes every field's error away, or one field's; called before a new refusal and when what it says is no longer so. */
   function lcClearErrors(only) {
     for (const field of document.querySelectorAll("#addItemBody [aria-invalid=\"true\"]")) {
       if (only && field !== only) continue;
@@ -712,17 +788,28 @@
     }
   }
 
+  /** What a source that is not in the editor's list is marked with. */
+  const LC_LOST = "This layer is not among your layers. Choose another, or None to leave it out of the locator.";
+
   /** The Edit fields form as it opened, to tell a change from none (L6). */
   let lcEditStart = null;
+
+  /** Whether the reader has chosen a field or written a title in the New locator form; a layer and what it filled in are not that. */
+  let lcTouched = false;
+
+  /** Whether the title is the reader's own. */
+  let lcNamed = false;
 
   function lcFormNow() {
     return { layer: $("lcLayer") ? $("lcLayer").value : "", fields: lcChosen(lcParts.points),
       streetLayer: $("lcStreetLayer") ? $("lcStreetLayer").value : "", streets: lcChosen(lcParts.streets), title: $("lcTitle") ? $("lcTitle").value.trim() : "" };
   }
 
-  /** True to close Edit fields: nothing changed, or the reader agreed to lose it. */
+  /** True to leave the form: it is not on screen, nothing was changed, or the reader agreed to lose it. */
   function lcMayDiscard() {
-    if (!lcEditing || !lcChanged(lcEditStart, lcFormNow())) return true;
+    if (!$("lcTitle") || lcBusy) return true;
+    if (!lcEditing) return !lcTouched || confirm("Discard the new locator?");
+    if ( !lcChanged(lcEditStart, lcFormNow())) return true;
     return confirm(`Discard your changes to ${lcEditing.title || "this locator"}?`);
   }
 
@@ -832,7 +919,7 @@
       ? `<button type="button" class="tiny" data-doc-share-pill>Change who can use this locator…</button>`
       : `<a class="tiny" href="#/item/${encodeURIComponent(opts.locatorId)}">Change who can use ${lcEscape(opts.locatorTitle || "this locator")}…</a>`;
     return `<div class="factornotice lc-notice" id="${p}" role="note" aria-labelledby="${p}Lead">${lcNoticeIcon}
-      <div class="lc-notice-body"><p><b id="${p}Lead">${lcEscape(notice.lead)}</b> ${lcEscape(notice.body)}</p>
+      <div class="lc-notice-body"><p><b id="${p}Lead">${lcEscape(notice.lead)}</b> ${notice.body.map(t => `<span>${lcEscape(t)}</span>`).join(" ")}</p>
       <p class="lc-notice-acts">${share}${mine}</p></div></div>`;
   }
 
@@ -857,8 +944,8 @@
     lcSource = { id: doc.id, layers: lcSourcesOf(locator) };
     lcItemDoc = doc;
     const wider = lcItemNotice(doc);
-    const from = (heading, held, source, roles, fields) => !source ? "" : `
-        <dt>${heading}</dt><dd><a href="#/service/${lcEscape(lcServiceOf(source))}" translate="no">${lcEscape(lcServiceOf(source))}</a> (<span>Layer ${lcEscape(String(source.layer ?? ""))}</span>)</dd>
+    const from = (heading, held, source, roles, fields, shared) => !source ? "" : `
+        <dt>${heading}</dt><dd>${shared && shared.name ? `<span translate="no">${lcEscape(shared.name)}</span> · ` : ""}<a href="#/service/${lcEscape(lcServiceOf(source))}" translate="no">${lcEscape(lcServiceOf(source))}</a> (<span>Layer ${lcEscape(String(source.layer ?? ""))}</span>)</dd>
         <dt>${held}</dt><dd>${roles.filter(r => fields && fields[r.role])
           .map(r => `<span>${lcEscape(r.label)}</span>: <code translate="no">${lcEscape(fields[r.role])}</code>`).join("<br>") || "—"}</dd>`;
     box.innerHTML = `
@@ -868,8 +955,8 @@
         <dt>Service URL</dt><dd><code class="lc-url">${lcEscape(locator.url).replace(/\//g, "/<wbr>")}</code>
           <button type="button" class="tiny" data-copy="${lcEscape(locator.url)}" data-copied="The locator's URL is on the clipboard."
             aria-label="Copy the locator's URL">Copy</button></dd>
-${from("Address points", "Point fields", locator.source, lcRoles, locator.fields)}${
-          from("Street lines", "Street fields", locator.streets, lcStreetRoles, locator.streets && locator.streets.fields)}
+${from("Address points", "Point fields", locator.source, lcRoles, locator.fields, locator.sourceSharing)}${
+          from("Street lines", "Street fields", locator.streets, lcStreetRoles, locator.streets && locator.streets.fields, locator.streetsSharing)}
         <dt>Index</dt><dd id="lcItemIndex">${lcEscape(lcIndexLine(locator.index))}</dd>
       </dl>
       ${locator.mayManage ? `<button type="button" id="lcEdit">Edit fields</button>
@@ -883,6 +970,11 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
     box.dataset.lcTitle = doc.title || locator.title;
     box.lcLocator = locator;
     box.hidden = false;
+    if (lcOpening === doc.id) {
+      // Come from the Try step: the page is announced by its title, not left at the top of the document.
+      lcOpening = null;
+      $("docTitle")?.focus();
+    }
     if (lcAfterEdit && $("lcEdit")) {
       const said = lcAfterEdit;
       lcAfterEdit = null;
@@ -890,6 +982,9 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
       setTimeout(() => { lcSayBoth($("lcItemSays"), ...said); }, 150);
     }
   }
+
+  /** The locator whose page the dialog's link is opening, or null. */
+  let lcOpening = null;
 
   /** Says two sentences in one status line, each its own text, so that each is found in the reader's language. */
   function lcSayBoth(says, first, second) {
@@ -949,8 +1044,11 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
     if (!warn || !lcSource) return;
     const worst = lcWorst(lcShareChoice(), lcSource.layers, lcMultiTenant());
     const sentence = worst ? lcBeyondSentence(worst.beyond, worst.layer, worst.sharing) : "";
-    // Said again only when it changed, since the region is read out.
-    if (warn.textContent !== sentence) warn.textContent = sentence;
+    // Said again only when it changed, since the region is read out; the words on screen may be another language's.
+    if (warn.dataset.said === sentence) return;
+    warn.dataset.said = sentence;
+    const notice = worst && lcBeyondNotice(worst.beyond, worst.layer, worst.sharing);
+    warn.innerHTML = notice ? [notice.lead, ...notice.body].map(t => `<span>${lcEscape(t)}</span>`).join(" ") : "";
   }
 
   /** The scope chosen before the one now, so Cancel in the public question puts it back. */
@@ -960,7 +1058,7 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
    * L3: choosing Everyone, when the layer is narrower, asks first. A dialog of its own over the share dialog: its first
    * button is Cancel, which puts the earlier choice back.
    */
-  function lcAskPublic(radio, worst) {
+  function lcAskPublic(radio, narrower) {
     let ask = $("lcPublicAsk");
     if (!ask) {
       ask = document.createElement("dialog");
@@ -978,7 +1076,7 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
         else if (event.target.id === "lcPublicYes") ask.close("yes");
       });
     }
-    $("lcPublicAskText").textContent = lcPublicQuestion((lcShareDoc && lcShareDoc.title) || "this locator", worst.layer, worst.points);
+    $("lcPublicAskText").textContent = lcPublicQuestion((lcShareDoc && lcShareDoc.title) || "this locator", narrower);
     ask.returnValue = "";
     ask.onclose = () => {
       if (ask.returnValue === "yes") { radio.focus(); lcLastScope = "public"; return; }
@@ -996,7 +1094,7 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
         ? lcWorst({ sharing: "public", groups: [] }, lcSource.layers, lcMultiTenant()) : null;
       if (worst && worst.beyond.includes("anonymous")) {
         lcShareSay();
-        lcAskPublic(t, worst);
+        lcAskPublic(t, lcSource.layers.filter(s => lcBeyond({ sharing: "public", groups: [] }, s.sharing, lcMultiTenant()).includes("anonymous")));
         return;
       }
       lcLastScope = t.value;
@@ -1130,9 +1228,8 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
           const worst = full && lcWorst({ sharing: locator.sharing, groups: [] }, lcSourcesOf(full).filter(s => s.layer === service), lcMultiTenant());
           if (worst) {
             mayShareLayer = !!worst.sharing.mayManage;
-            notice = lcBeyondNotice(worst.beyond, service, worst.sharing);
             // On the layer's page the notice names the locator it is about.
-            if (notice) notice = { lead: notice.lead.replace(/^This locator/, locator.title), body: notice.body.replace("search this locator", "search it") };
+            notice = lcBeyondNotice(worst.beyond, service, worst.sharing, locator.title);
           }
         }
         rows.push({ locator, notice, mayShareLayer });
@@ -1146,18 +1243,25 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
 
   document.addEventListener("change", event => {
     if (!(event.target instanceof Element)) return;
-    if (event.target.matches("#addItemBody [aria-invalid=\"true\"]")) lcClearErrors(event.target);
+    if (!$("lcTitle") || !event.target.closest("#addItemBody")) return;
+    if (event.target.matches("select[data-role]")) { lcTouched = true; lcCountMore(); }
     if (event.target.id === "lcLayer") lcChooseLayer(lcParts.points);
     if (event.target.id === "lcStreetLayer") lcChooseLayer(lcParts.streets);
+    lcRecheckForm();
   });
 
   document.addEventListener("input", event => {
-    if (event.target instanceof Element && event.target.matches("#addItemBody [aria-invalid=\"true\"]")) lcClearErrors(event.target);
+    if (!(event.target instanceof Element) || event.target.id !== "lcTitle") return;
+    lcTouched = lcNamed = !!event.target.value.trim();
+    lcRecheckForm();
   });
 
-  // Esc on Edit fields asks before a changed layer or mapping is thrown away (L6).
+  // Esc and the X ask, as Cancel does, before a changed layer or mapping is thrown away (L6, and the review of 2026-12-29).
   document.addEventListener("cancel", event => {
-    if (event.target instanceof Element && event.target.id === "addItem" && lcEditing && !lcMayDiscard()) event.preventDefault();
+    if (event.target instanceof Element && event.target.id === "addItem" && !lcMayDiscard()) event.preventDefault();
+  }, true);
+  document.addEventListener("click", event => {
+    if (event.target instanceof Element && event.target.closest("#addItemClose") && !lcMayDiscard()) { event.preventDefault(); event.stopPropagation(); }
   }, true);
 
   // The layer's Share closed: its sharing may have moved, and the locator page's notice follows (L1).
@@ -1177,6 +1281,8 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
   document.addEventListener("click", event => {
     const t = event.target instanceof Element ? event.target.closest("#kindLocator, #lcBack, #lcCancel, #lcCreate, #lcSaveEdit, #lcEdit, #lcToList, #lcDone, .lc-try, #lcRebuild, #lcItemTryGo, #lcItemLink, .lc-open") : null;
     if (!t) return;
+    // Each of these leaves the form for something else.
+    if ((t.id === "lcBack" || t.matches(".lc-try, .lc-open")) && !lcMayDiscard()) { event.preventDefault(); return; }
     if (t.id === "kindLocator" || t.id === "lcToList") lcDraw(null);
     else if (t.id === "lcBack") {
       // The New item dialog's first screen, which console.js draws.
@@ -1191,7 +1297,10 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
       const query = $("lcItemQuery");
       if (query) { query.scrollIntoView({ block: "center" }); query.focus(); }
     }
-    else if (t.id === "lcItemLink" || t.classList.contains("lc-open")) $("addItem").close();
+    else if (t.id === "lcItemLink" || t.classList.contains("lc-open")) {
+      lcOpening = decodeURIComponent((t.getAttribute("href") || "").split("/").pop());
+      $("addItem").close();
+    }
     else if (t.classList.contains("lc-try")) {
       const found = ($("lcList").lcLocators || []).find(l => l.id === t.dataset.lc);
       if (found) lcTry(found);

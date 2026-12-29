@@ -101,11 +101,12 @@ test("a public locator over an organization's layer reaches strangers and other 
   // L2: the public case leads with who, and the layer's real sharing level is in the parenthesis.
   assert.deepEqual(L.lcBeyondNotice(beyond, "hosted/addresses", { sharing: "organization", mayManage: true }), {
     lead: "Anyone on the internet can get the addresses in hosted/addresses from this locator.",
-    body: "They can't open hosted/addresses (Organization), but they can search this locator and get each address and its location back.",
+    body: ["They can't open hosted/addresses, but they can search the locator and get each address and its location back.",
+      "The layer is shared with this organization."],
   });
   assert.equal(L.lcBeyondSentence(beyond, "hosted/addresses", { sharing: "organization" }),
-    "Anyone on the internet can get the addresses in hosted/addresses from this locator. They can't open hosted/addresses "
-    + "(Organization), but they can search this locator and get each address and its location back.");
+    "Anyone on the internet can get the addresses in hosted/addresses from this locator. They can't open hosted/addresses, "
+    + "but they can search the locator and get each address and its location back. The layer is shared with this organization.");
 });
 
 test("an organization's locator over a private layer reaches the organization; a group the layer lacks is named", () => {
@@ -114,18 +115,21 @@ test("an organization's locator over a private layer reaches the organization; a
     [{ group: "survey", sure: true }]);
   assert.deepEqual(L.lcBeyondNotice(["org"], "hosted/a", { sharing: "private", mayManage: true }), {
     lead: "This locator shows the addresses in a layer only you can open.",
-    body: "Members of this organization can't open hosted/a (Owner only), but they can search this locator and get each address and its location back.",
+    body: ["Members of this organization can't open hosted/a, but they can search the locator and get each address and its location back."],
   });
   assert.equal(L.lcBeyondNotice(["org"], "hosted/a", { sharing: "private", mayManage: false }).lead,
     "This locator shows the addresses in a layer only its owner can open.");
   assert.match(L.lcBeyondSentence([{ group: "survey", sure: true }], "hosted/a", { sharing: "group" }),
-    /^This locator shows the addresses in a layer fewer people can open\. Members of the group “survey” can't open hosted\/a \(Groups\), but they can search/);
+    /^This locator shows the addresses in a layer fewer people can open\. Members of the group “survey” can't open hosted\/a, but they can search .* The layer is shared with groups only\.$/);
+  // On the layer's own page the notice names the locator.
+  assert.equal(L.lcBeyondNotice(["org"], "hosted/a", { sharing: "private", mayManage: true }, "Ankara").lead,
+    "Ankara shows the addresses in a layer only you can open.");
 });
 
 test("when the layer's groups are not named to the reader, a group is only possibly beyond it", () => {
   const beyond = L.lcBeyond({ sharing: "group", groups: ["survey"] }, { sharing: "group", groups: [], groupsUnnamed: 1 });
   assert.deepEqual(beyond, [{ group: "survey", sure: false }]);
-  assert.match(L.lcBeyondSentence(beyond, "hosted/a", { sharing: "group" }), /but they may be able to search this locator/);
+  assert.match(L.lcBeyondSentence(beyond, "hosted/a", { sharing: "group" }), /may not be able to open hosted\/a, but they can search the locator/);
 });
 
 test("on a server of one organization, nobody is said to be in another", () => {
@@ -148,10 +152,13 @@ test("the layer a locator is built from is found in the layer list by folder, se
 
 // The design review of 2026-12-09 (L3, L6).
 test("L3: making the addresses public is asked with how many there are", () => {
-  assert.equal(L.lcPublicQuestion("Ankara adresleri", "hosted/zz_adresler", 1234),
+  assert.equal(L.lcPublicQuestion("Ankara adresleri", [{ layer: "hosted/zz_adresler", points: 1234 }]),
     "Anyone on the internet will be able to search Ankara adresleri and get the 1,234 addresses in hosted/zz_adresler back, "
     + "with their locations, though they cannot open the layer itself.");
-  assert.match(L.lcPublicQuestion("X", "hosted/a", null), /and get every address in hosted\/a back/);
+  assert.match(L.lcPublicQuestion("X", [{ layer: "hosted/a" }]), /and get every address in hosted\/a back/);
+  // Consent names every layer that becomes findable, not the narrowest alone; two layers of one service are one name.
+  assert.match(L.lcPublicQuestion("X", [{ layer: "hosted/a", points: 3 }, { layer: "hosted/b" }]), /get the addresses in hosted\/a and hosted\/b back/);
+  assert.match(L.lcPublicQuestion("X", [{ layer: "hosted/a", points: 3 }, { layer: "hosted/a" }]), /get every address in hosted\/a back/);
 });
 
 test("L6: Edit fields tells a change of layer, mapping or title from none", () => {

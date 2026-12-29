@@ -137,5 +137,8 @@ ADR-258 (the service and its shapes), ADR-326 (the index, its score and its item
    *(**DISCHARGED 2026-12-29**: `StreetRangeTests` in Graticula.Core.Tests, the street tests of `LocatorServiceTests` in Graticula.Host.Tests and of
    `tests/studio-js/locator-studio.test.js`.)*
 2. **Measured.** Build time, memory and latency over about a million segments. *(**DISCHARGED 2026-12-29**: §4.)*
-3. **Reviewed.** The locator form and item page pass the interface review (ADR-034).
+3. **Reviewed.** The locator form and item page pass the interface review (ADR-034). *(**DISCHARGED 2026-12-29**: 4 major and 9 minor
+   findings, all repaired in the same round. A layer the editor can no longer see is kept in the form by name and refused until it is
+   replaced or left out; an error goes when either field of its rule is mended; every way out of a changed form asks; the sharing notice is
+   whole sentences in each language; and the question before making a locator public names every layer strangers cannot open.)*
 4. **Real data.** The first answer for a sample of addresses over a real agency's centrelines is compared with that agency's own points.

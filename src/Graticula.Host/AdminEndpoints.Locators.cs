@@ -421,6 +421,7 @@ internal static partial class AdminEndpoints
 
             return new
             {
+                name = layer.DisplayName,
                 sharing = ScopeWord(layer.Sharing),
                 groups = names,
                 groupsUnnamed = managesLayer ? 0 : layer.SharedWith.Length,

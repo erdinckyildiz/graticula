@@ -36067,9 +36067,23 @@ const definitionDoc = d => DEFINITION_DOC_KINDS.has(d.kind);
  * How the share dialog, the delete confirmation and their sentences speak of a document: a definition is a service
  * people use, named by its own type; any other document is a file people download (design review 2026-12-08).
  */
-const docWords = d => definitionDoc(d)
-  ? { thing: String(DOC_KINDS[d.kind] || "service").toLowerCase(), verb: "use", type: DOC_KINDS[d.kind] || d.type || "Service" }
-  : { thing: "document", verb: "download", type: "Document" };
+const docWords = d => {
+  // Whole sentences, one for each case: a verb or a noun put into one stays in English in every other language.
+  const service = definitionDoc(d);
+  return {
+    type: service ? DOC_KINDS[d.kind] || d.type || "Service" : "Document",
+    who: service ? "Who can use this item" : "Who can download this document",
+    only: service ? "Only you can use it now." : "Only you can download it now.",
+    remove: { locator: "Delete this locator", streamservice: "Delete this stream service", networkservice: "Delete this network analysis service",
+      mcpcatalog: "Delete this MCP catalog" }[d.kind] || (service ? "Delete this service" : "Delete this document"),
+    waits: service
+      ? `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then nobody it was shared with can use it.`
+      : `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then nobody it was shared with can download it.`,
+    waiting: service
+      ? `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared with can use it.`
+      : `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared with can download it.`,
+  };
+};
 
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
 const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.kind === "streamservice" ? "LIVE" : d.app ? "APP"
@@ -36588,10 +36602,9 @@ function drawDocSettings() {
       Protect from deletion</label>
     <p class="hint" id="docDeleteNote">${doc.deleteProtected
       ? "It is protected, so it cannot be deleted. Untick Protect from deletion first."
-      : `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then
-        nobody it was shared with can ${docWords(doc).verb} it.`}</p>
+      : docWords(doc).waits}</p>
     <button type="button" class="danger" id="docDelete" aria-describedby="docDeleteNote"${doc.deleteProtected
-      ? " disabled" : ""}>Delete this ${docWords(doc).thing}</button>` : "";
+      ? " disabled" : ""}>${docWords(doc).remove}</button>` : "";
 }
 
 /** Every tab an item page may have, for reading one from the address. */
@@ -36835,7 +36848,7 @@ document.addEventListener("click", async event => {
     const doc = docOpen;
     // ADR-287 §5.11 (l): a form is shared through its own route, which opens a submit-only view of its layers.
     if (doc.kind === "form") { drawFormShare(doc); return; }
-    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>Who can ${docWords(doc).verb} this ${docWords(doc).thing}</legend>
+    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>${docWords(doc).who}</legend>
       ${MAP_SCOPES.filter(([value]) => value !== "allorganizations" || allOrganizationsOffer(doc.sharing))
         .map(([value, label, said]) => {
           const off = value === "allorganizations" && allOrganizationsOffer(doc.sharing).state === "off";
@@ -36893,7 +36906,7 @@ document.addEventListener("click", async event => {
       await saveDocItem({ sharing });
       $("docShare").close();
       await showDocumentItem(docOpen.id);
-      $("docSays").textContent = sharing === "private" ? `Only you can ${docWords(docOpen).verb} it now.`
+      $("docSays").textContent = sharing === "private" ? docWords(docOpen).only
         : `Shared: ${MAP_SCOPES.find(([v]) => v === sharing)?.[1] || sharing}.`;
       $("docShareOpen")?.focus();
     } catch (e) {
@@ -36920,11 +36933,10 @@ document.addEventListener("click", async event => {
   if (t.id === "docDelete") {
     if (!await askServerConfirm({
       title: `Delete ${docOpen.title}?`,
-      body: `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared `
-        + `with can ${docWords(docOpen).verb} it.`
+      body: docWords(docOpen).waiting
         // ADR-322: the portal's routing service, when this is the one chosen — network-studio.js knows.
         + (typeof netDeleteWarning === "function" ? netDeleteWarning(docOpen) : ""),
-      action: `Delete this ${docWords(docOpen).thing}`,
+      action: docWords(docOpen).remove,
     })) return;
     try {
       const gone = docOpen.title;
