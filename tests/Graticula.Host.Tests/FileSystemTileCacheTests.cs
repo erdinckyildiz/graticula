@@ -683,7 +683,8 @@ public sealed class FileSystemTileCacheTests : IDisposable
         // v3 since 2026-09-29 (ADR-085 §5.1 amended): a line is no longer left out for being under a pixel.
         // v4 since D-297: a registered numeric column is a double in the tile, so v3's cached tiles, which held its text,
         // are left behind.
-        Assert.Equal("0f9c9f610f274a519e261e1a1b2c3d4e/v4/abcd1234/7/65/42.mvt", path);
+        // v5 since 2026-12-28: a first-level tile of a small-area projection holds features where v4's was empty.
+        Assert.Equal("0f9c9f610f274a519e261e1a1b2c3d4e/v5/abcd1234/7/65/42.mvt", path);
     }
 
     [Fact]
