@@ -328,11 +328,8 @@ internal static partial class CoverageAdminEndpoints
 
             if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase) && Directory.Exists(root))
             {
-                // With the overviews built beside it.
-                foreach (string file in Directory.EnumerateFiles(root, Path.GetFileNameWithoutExtension(path) + "*"))
-                {
-                    held += new FileInfo(file).Length;
-                }
+                // With the overviews built beside it, and the images a result of several is made of (ADR-376).
+                held += UploadedFilesOf(path).Sum(file => new FileInfo(file).Length);
             }
         }
 

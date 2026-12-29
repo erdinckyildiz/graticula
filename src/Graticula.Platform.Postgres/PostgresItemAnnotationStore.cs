@@ -28,7 +28,7 @@ public sealed class PostgresItemAnnotationStore : IItemAnnotationStore
     /// <inheritdoc/>
     public async Task<ItemAnnotationSnapshot> LoadAsync(CancellationToken cancellationToken)
     {
-        Dictionary<Guid, string> licenses = [];
+        Dictionary<Guid, string> licenses = [], summaries = [];
         Dictionary<Guid, IReadOnlyList<Guid>> categories = [];
         List<ItemCategory> tree = [];
 
@@ -37,12 +37,20 @@ public sealed class PostgresItemAnnotationStore : IItemAnnotationStore
         // replaced every other organisation's categories with its own.
         await using NpgsqlConnection connection = await _root.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 
-        await using (NpgsqlCommand command = new("select id, license_info from item where license_info is not null", connection))
+        await using (NpgsqlCommand command = new("select id, license_info, summary from item where license_info is not null or summary is not null", connection))
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                licenses[reader.GetGuid(0)] = reader.GetString(1);
+                if (!reader.IsDBNull(1))
+                {
+                    licenses[reader.GetGuid(0)] = reader.GetString(1);
+                }
+
+                if (!reader.IsDBNull(2))
+                {
+                    summaries[reader.GetGuid(0)] = reader.GetString(2);
+                }
             }
         }
 
@@ -75,7 +83,7 @@ public sealed class PostgresItemAnnotationStore : IItemAnnotationStore
             }
         }
 
-        return new ItemAnnotationSnapshot(licenses, categories, tree);
+        return new ItemAnnotationSnapshot(licenses, categories, tree) { Summaries = summaries };
     }
 
     /// <inheritdoc/>
@@ -96,6 +104,15 @@ public sealed class PostgresItemAnnotationStore : IItemAnnotationStore
         await using NpgsqlCommand command = _dataSource.CreateCommand("update item set license_info = @license where id = @id");
         command.Parameters.AddWithValue("id", item);
         command.Parameters.Add(new NpgsqlParameter("license", NpgsqlDbType.Text) { Value = (object?)license ?? DBNull.Value });
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> SetSummaryAsync(Guid item, string? summary, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand("update item set summary = @summary where id = @id");
+        command.Parameters.AddWithValue("id", item);
+        command.Parameters.Add(new NpgsqlParameter("summary", NpgsqlDbType.Text) { Value = (object?)summary ?? DBNull.Value });
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 

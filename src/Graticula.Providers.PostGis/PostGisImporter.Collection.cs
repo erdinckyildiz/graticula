@@ -151,24 +151,38 @@ public sealed partial class PostGisImporter
     /// Writes a hosted layer's features to a file as GeoJSON in WGS 84, streamed row by row — what a user tool's run is
     /// handed for a layer input (ADR-223 §5.5).
     /// </summary>
-    /// <param name="input">The layer, its filter and extent.</param>
+    /// <param name="input">
+    /// The layer, its filter and extent, and in <see cref="AnalysisInput.Columns"/> the only fields written: what the layer
+    /// shows this caller, so a hidden field stays hidden from a run too.
+    /// </param>
     /// <param name="path">The file to write.</param>
     /// <param name="limit">The most features written; one more is read so the caller can tell the limit was passed.</param>
     /// <param name="cancellationToken">Cancellation.</param>
+    /// <param name="named">
+    /// The layer's name, for the server's own analysis tasks (ADR-376): the file says it, and each feature carries its object
+    /// id as GeoJSON's own <c>id</c>, since a result names the features it was made from. Null for a user's tool, which reads
+    /// the fields alone.
+    /// </param>
     /// <returns>How many features were read, up to the limit and one.</returns>
-    public async Task<int> WriteGeoJsonAsync(AnalysisInput input, string path, int limit, CancellationToken cancellationToken)
+    public async Task<int> WriteGeoJsonAsync(
+        AnalysisInput input, string path, int limit, CancellationToken cancellationToken, string? named = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         RefuseOutsideHosted(input.Layer.SchemaName, input.Layer.TableName, "read");
 
         string geometry = LayerDefinition.Quote(input.Layer.RequireGeometryColumn());
+        string identity = input.Layer.IntegerIdentityColumn ?? input.Layer.IdentityColumn;
+        string columns = string.Join(", ", new[] { identity, input.Layer.RequireGeometryColumn() }
+            .Concat(input.Columns).Distinct(StringComparer.Ordinal).Select(LayerDefinition.Quote));
         string sql =
             // Not the shape, and not the row's id: a tool's output carries its fields, and an id among them would collide
             // with the one its import gives every row.
-            $"select json_build_object('type', 'Feature', 'properties', to_jsonb(s) - {Literal(input.Layer.RequireGeometryColumn())} "
-            + $"- {Literal(input.Layer.IntegerIdentityColumn ?? input.Layer.IdentityColumn)}, "
+            $"select json_build_object('type', 'Feature', "
+            + (named is not null ? $"'id', s.{LayerDefinition.Quote(identity)}, " : string.Empty)
+            + $"'properties', to_jsonb(s) - {Literal(input.Layer.RequireGeometryColumn())} "
+            + $"- {Literal(identity)}, "
             + $"'geometry', ST_AsGeoJSON(ST_Transform(s.{geometry}, 4326))::json)::text "
-            + $"from (select * from {Qualified(input.Layer.TableName)}{Filter(input, geometry)}) s limit @limit";
+            + $"from (select {columns} from {Qualified(input.Layer.TableName)}{Filter(input, geometry)}) s limit @limit";
 
         await using NpgsqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using NpgsqlCommand command = new(sql, connection) { CommandTimeout = 0 };
@@ -176,7 +190,8 @@ public sealed partial class PostGisImporter
         Bind(command, input);
 
         await using System.IO.StreamWriter writer = new(path, append: false, new System.Text.UTF8Encoding(false));
-        await writer.WriteAsync("{\"type\":\"FeatureCollection\",\"features\":[").ConfigureAwait(false);
+        await writer.WriteAsync("{\"type\":\"FeatureCollection\","
+            + (named is null ? string.Empty : "\"name\":" + System.Text.Json.JsonSerializer.Serialize(named) + ",") + "\"features\":[").ConfigureAwait(false);
         int count = 0;
 
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))

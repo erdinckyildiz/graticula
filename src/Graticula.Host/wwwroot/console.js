@@ -9195,7 +9195,7 @@ async function drawServiceDetails(qualified, knownKind) {
       ${manages && !knownKind && !item?.isView && may("content:publishFeatures") && serviceLayers.some(l => layerNamed(l.name || "").hosted)
         // ADR-368: this layer's features with another layer's fields beside them; the dialog is join-studio.js.
         ? `<button type="button" id="createJoinOpen">Create join view</button>` : ""}
-      ${!knownKind && may("content:publishFeatures") && serviceLayers.some(l => layerNamed(l.name || "").hosted)
+      ${may("content:publishFeatures") && (serviceOpenKind === "ImageServer" || (!knownKind && serviceLayers.some(l => layerNamed(l.name || "").hosted)))
         ? `<button type="button" id="analyzeOpen">Analyze…</button>` : ""}
       ${!knownKind && may("content:create") && serviceLayers.some(sceneSource)
         // ADR-269: footprints extruded, or points placed (D-386), into a scene layer of the reader's own.
@@ -35947,9 +35947,11 @@ function logEmpty() {
 async function openAnalyze() {
   const item = serviceItem;
   const hosted = serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group") && layerNamed(one.name || "").hosted);
-  if (!item || hosted.length === 0) return;
+  // ADR-376: an image service is analyzed too, by the tools that start from an image.
+  const image = serviceOpenKind === "ImageServer";
+  if (!item || (!image && hosted.length === 0)) return;
 
-  const path = `/rest/services/${serviceOpen.qualified.split("/").map(encodeURIComponent).join("/")}/FeatureServer/${hosted[0].id}`;
+  const path = `/rest/services/${serviceOpen.qualified.split("/").map(encodeURIComponent).join("/")}/${image ? "ImageServer" : `FeatureServer/${hosted[0].id}`}`;
   $("analyzeDialog").showModal();
   $("analyzeTitle").focus();
 
@@ -35958,14 +35960,17 @@ async function openAnalyze() {
     notify: toast,
     body: $("analyzeBody"),
     foot: $("analyzeFoot"),
-    lead: name => `Runs on <b>${name}</b> and writes a new hosted layer of yours, private until you share it.`,
+    lead: name => image ? `Runs on ${name}. What it makes is yours, private until you share it.`
+      : `Runs on ${name} and writes a new hosted layer of yours, private until you share it.`,
     close: () => $("analyzeDialog").close(),
     succeeded: async (run, value, open) => {
       if (!open) {
         toast(`${run.name} is ready, in Content.`, true);
         return {};
       }
-      return { html: `Done: <a href="#/item/${h(value.itemId)}" id="analyzeResult">open ${h(run.name)}</a>.`, focus: "analyzeResult" };
+      // ADR-376: a run may keep several things; each is a link, and those beside the first say what they are.
+      const beside = (value.all || []).slice(1).map(one => `, <a href="#/item/${h(one.itemId)}" data-analyze-result>${h(one.label || "another result")}</a>`).join("");
+      return { html: `Done: <a href="#/item/${h(value.itemId)}" id="analyzeResult">open ${h(run.name)}</a>${beside}.`, focus: "analyzeResult" };
     },
   });
 }
@@ -35973,7 +35978,7 @@ async function openAnalyze() {
 document.addEventListener("click", async event => {
   const t = event.target;
   if (t.id === "analyzeOpen") { t.closest("details")?.removeAttribute("open"); await openAnalyze(); return; }
-  if (t.closest?.("#analyzeClose") || t.closest?.("#analyzeResult")) $("analyzeDialog").close();
+  if (t.closest?.("#analyzeClose") || t.closest?.("#analyzeResult, [data-analyze-result]")) $("analyzeDialog").close();
 });
 
 // Closed while a job runs — by Close, the ✕ or Escape — the job goes on and the page says so; its end is a toast.

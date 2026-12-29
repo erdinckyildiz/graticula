@@ -125,7 +125,7 @@ internal static partial class AdminEndpoints
         {
             if (!await DocumentDownload.WriteFileAsync(context, document, cancellation).ConfigureAwait(false))
             {
-                await Refuse(context, 404, $"The scene layer package's file is missing from the server directories ({document.ContentFile}).").ConfigureAwait(false);
+                await Refuse(context, 404, $"The item's file is missing from the server directories ({document.ContentFile}).").ConfigureAwait(false);
             }
 
             return;
@@ -773,12 +773,13 @@ internal static partial class AdminEndpoints
         if (file.Length > limit)
         {
             bool package = file.FileName.EndsWith(".slpk", StringComparison.OrdinalIgnoreCase)
-                || file.FileName.EndsWith(".3tz", StringComparison.OrdinalIgnoreCase);
+                || file.FileName.EndsWith(".3tz", StringComparison.OrdinalIgnoreCase)
+                || file.FileName.EndsWith(".dlpk", StringComparison.OrdinalIgnoreCase);
 
             if (!package || file.Length > packageLimit)
             {
                 await Refuse(context, 413, package && packageLimit > limit
-                    ? $"A scene layer package may be at most {packageLimit / 1048576} MB on this server. A deployment raises the limit with Graticula:ScenePackageMaxMB."
+                    ? $"A package may be at most {packageLimit / 1048576} MB on this server. A deployment raises the limit with Graticula:ScenePackageMaxMB."
                     : DocumentTooLarge(limit)).ConfigureAwait(false);
                 return null;
             }
@@ -890,9 +891,9 @@ internal static partial class AdminEndpoints
             await peek.ReadExactlyAsync(head, cancellation).ConfigureAwait(false);
         }
 
-        if (Documents.Recognise(file.FileName, head, out string? why) is not { } kind || !Documents.IsThreeDPackage(kind))
+        if (Documents.Recognise(file.FileName, head, out string? why) is not { } kind || !(Documents.IsThreeDPackage(kind) || Documents.IsDeepLearningPackage(kind)))
         {
-            return (null, null, why ?? "Only a scene layer package (.slpk) or a 3D Tiles archive (.3tz) may be larger than a document.");
+            return (null, null, why ?? "Only a scene layer package (.slpk), a 3D Tiles archive (.3tz) or a deep learning package (.dlpk) may be larger than a document.");
         }
 
         ScenePackageFiles files = (ScenePackageFiles)services.GetService(typeof(ScenePackageFiles))!;
@@ -906,6 +907,14 @@ internal static partial class AdminEndpoints
         try
         {
             var entries = ScenePackages.ReadDirectory(files.PathOf(kept.Recorded)!);
+
+            if (Documents.IsDeepLearningPackage(kind))
+            {
+                return entries.Keys.Any(name => name.EndsWith(".emd", StringComparison.OrdinalIgnoreCase))
+                    ? (kind, kept, null)
+                    : (null, null, "The file is a zip, but not a deep learning package: it has no model definition (.emd).");
+            }
+
             if (Documents.IsTilesArchive(kind) ? !entries.ContainsKey("tileset.json")
                 : !entries.ContainsKey("3dscenelayer.json.gz") && !entries.ContainsKey("3dscenelayer.json")
                     && !entries.ContainsKey("layer.json.gz") && !entries.ContainsKey("layer.json"))
@@ -917,7 +926,7 @@ internal static partial class AdminEndpoints
         }
         catch (InvalidDataException e)
         {
-            return (null, null, $"The file is not a readable scene layer package: {e.Message}");
+            return (null, null, $"The file is not a readable package: {e.Message}");
         }
 
         return (kind, kept, null);
@@ -928,7 +937,7 @@ internal static partial class AdminEndpoints
     /// archive the package limit (ADR-274), which is never below it.
     /// </summary>
     internal static long MaximumReplacementBytes(HttpContext context, DocumentKind kind) =>
-        Documents.IsThreeDPackage(kind) && context.RequestServices?.GetService(typeof(HostSettings)) is HostSettings settings
+        (Documents.IsThreeDPackage(kind) || Documents.IsDeepLearningPackage(kind)) && context.RequestServices?.GetService(typeof(HostSettings)) is HostSettings settings
             ? Math.Max(MaximumDocumentBytes(context), settings.ScenePackageMaximumBytes)
             : MaximumDocumentBytes(context);
 

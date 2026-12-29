@@ -99,6 +99,19 @@ public static class Documents
     private static readonly DocumentKind CsvCollection = new("csvcollection", "application/zip", "CSV Collection", ".zip");
     private static readonly DocumentKind FeatureCollection = new("featurecollection", "application/json", "Feature Collection", ".json");
 
+    // ADR-376: what the analysis tasks read and answer as files. ArcGIS's own item types: a trained model, the images cut to
+    // train one, spectra by name, and an extract's KML files. All but the first are zips, told apart by the type they are
+    // added as.
+    private static readonly DocumentKind DeepLearningPackage = new("dlpk", "application/zip", "Deep Learning Package", ".dlpk");
+    private static readonly DocumentKind ImageCollection = new("imagecollection", "application/zip", "Image Collection", ".zip");
+    private static readonly DocumentKind SpectralLibrary = new("spectrallibrary", "application/zip", "Spectral Library", ".zip");
+    private static readonly DocumentKind KmlCollection = new("kmlcollection", "application/zip", "KML Collection", ".zip");
+
+    /// <summary>Whether a document is a trained deep learning model (ADR-376).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsDeepLearningPackage(DocumentKind kind) => kind == DeepLearningPackage;
+
     // ADR-264: an app or a link is a document whose content is its JSON and which may carry a URL.
     private static readonly DocumentKind Dashboard = new("dashboard", "application/json", "Dashboard", ".json");
     private static readonly DocumentKind WebExperience = new("webexperience", "application/json", "Web Experience", ".json");
@@ -247,6 +260,9 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Data { get; } = [Shapefile, FileGeodatabase, GeoJson];
 
+    /// <summary>The files the analysis tasks read and answer, kept as items (ADR-376).</summary>
+    public static IReadOnlyList<DocumentKind> Analysis { get; } = [DeepLearningPackage, ImageCollection, SpectralLibrary, KmlCollection];
+
     /// <summary>The kinds an export's file is kept as when the portal's export makes it an item (ADR-263): not uploaded.</summary>
     public static IReadOnlyList<DocumentKind> Exports { get; } = [GeoPackage, Kml, CsvCollection, FeatureCollection];
 
@@ -284,7 +300,7 @@ public static class Documents
     /// <returns>The kind.</returns>
     public static DocumentKind? Named(string? name)
     {
-        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(Locator).Append(StreamService).Append(NetworkService))
+        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Analysis).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(Locator).Append(StreamService).Append(NetworkService))
         {
             if (string.Equals(kind.Name, name, StringComparison.Ordinal))
             {
@@ -342,8 +358,18 @@ public static class Documents
             return TilesArchive;
         }
 
+        if (head.StartsWith(ZipSignature) && extension == ".dlpk")
+        {
+            return DeepLearningPackage;
+        }
+
         if (head.StartsWith(ZipSignature) && extension == ".zip")
         {
+            if (Analysis.FirstOrDefault(k => k.Extension == ".zip" && k.ArcGisType.Equals(declared, StringComparison.OrdinalIgnoreCase)) is { } zipped)
+            {
+                return zipped;
+            }
+
             if (declared.Equals(Shapefile.ArcGisType, StringComparison.OrdinalIgnoreCase))
             {
                 return Shapefile;
@@ -354,7 +380,13 @@ public static class Documents
                 return FileGeodatabase;
             }
 
-            refusal = "A '.zip' is kept only as a Shapefile or a File Geodatabase item; add it with that type. "
+            if (declared.Equals(CsvCollection.ArcGisType, StringComparison.OrdinalIgnoreCase))
+            {
+                return CsvCollection;
+            }
+
+            refusal = "A '.zip' is kept only as a Shapefile, a File Geodatabase, a CSV Collection, an Image Collection, a Spectral Library "
+                + "or a KML Collection item; add it with that type. "
                 + "Nothing was kept.";
             return null;
         }

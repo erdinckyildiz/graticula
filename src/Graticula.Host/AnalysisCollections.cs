@@ -62,6 +62,12 @@ internal static class AnalysisCollections
     {
         why = null;
 
+        // A feature set by itself, as a query answers it and the ArcGIS API for Python sends it.
+        if (node is JsonObject bare && bare["features"] is JsonArray && bare["geometryType"] is not null && bare["featureSet"] is null && bare["layerDefinition"] is null)
+        {
+            return new JsonObject { ["featureSet"] = bare.DeepClone() };
+        }
+
         if (node is not JsonObject o || o["featureCollection"] is not JsonObject wrapper || o["featureSet"] is not null || o["url"] is not null)
         {
             return node;

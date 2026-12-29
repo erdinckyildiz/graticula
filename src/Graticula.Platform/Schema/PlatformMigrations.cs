@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(163);
+    public static SchemaVersion ComponentSchemaVersion => new(164);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -191,6 +191,7 @@ public static class PlatformMigrations
         AServiceMayBeAParcelFabricV161,
         DeploymentsCollaborateV162,
         ALayerMayHoldOrientedImageryV163,
+        AServiceHasASummaryOfItsOwnV164,
     ]);
 
     /// <summary>
@@ -209,6 +210,17 @@ public static class PlatformMigrations
         "alter table layer add column if not exists oriented_imagery jsonb",
 
         "alter table layer add column if not exists image_store uuid");
+
+    /// <summary>
+    /// A service item's summary is a text of its own — ADR-376 §5.13. It was its description, and the ArcGIS API for Python writes two
+    /// different ones on every result it keeps.
+    /// </summary>
+    /// <remarks><b>Expand</b>: null is what every item had, the description shown as the summary.</remarks>
+    private static Migration AServiceHasASummaryOfItsOwnV164 => Migration.Expand(
+        new SchemaVersion(164),
+        "A service item may have a summary beside its description (ADR-376).",
+
+        "alter table item add column if not exists summary text");
 
     /// <summary>
     /// Deployments collaborate — ADR-372: a collaboration, who takes part, its workspaces and the group each side links, the

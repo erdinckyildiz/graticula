@@ -2742,7 +2742,7 @@ internal static partial class PortalEndpoints
                 .. (context.RequestServices.GetService(typeof(HostSettings)) is HostSettings settings
                     && CoverageAdminEndpoints.Uploaded(settings, coverage.Path) ? ["Hosted Service"] : Array.Empty<string>())],
             description = coverage.Description,
-            snippet = coverage.Description,
+            snippet = Annotations(context).SummaryOf(coverage.ServiceId) ?? coverage.Description,
             accessInformation = coverage.CopyrightText,
             tags = coverage.Tags.Concat(coverage.Folder is null ? [] : new[] { coverage.Folder })
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
@@ -3387,7 +3387,7 @@ internal static partial class PortalEndpoints
             typeKeywords = Keywords(
                 face, service.LayersAndTables.Count > 0 && service.LayersAndTables.All(l => l.Definition.IsHosted), service.ViewOf is not null),
             description = service.Description,
-            snippet = service.Description,
+            snippet = Annotations(context).SummaryOf(service.Id) ?? service.Description,
             // Portal's Credits, which a map's attribution shows: the service's own.
             accessInformation = service.CopyrightText,
             // ADR-111: the service's own tags; the folder stays as one, as it always was.

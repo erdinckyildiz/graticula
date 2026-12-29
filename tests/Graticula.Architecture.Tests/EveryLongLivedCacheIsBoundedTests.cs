@@ -65,6 +65,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
     /// </remarks>
     private static readonly Dictionary<string, string> Bounds = new(StringComparer.Ordinal)
     {
+        ["HostedTasks.Others"] = "fixed: the other spellings ArcGIS's own clients use for a parameter, one row for each task that has any (ADR-376)",
+        ["HostedTasks.Names"] = "fixed: the one task whose result is named by another parameter than outputName (ADR-376)",
+        ["RasterAnalysisEndpoints.Unbuilt"] = "fixed: the raster analysis tasks refused by name, each with why (ADR-376)",
         ["NetworkGraphs._entries"] = "one per network service — a count of published services — forgotten when one is deleted (ADR-322 §5.2); each holds at most two graphs of at most 2,000,000 edges, the one serving and the one being built",
         ["NaParameters._values"] = "one request: an NaParameters is read per solve and holds that request's query and form fields (ADR-322 §5.4)",
         ["NaServerEndpoints._snaps"] = "one request: a Geometries is built per solve and holds the snapped position of each of that request's input locations (ADR-322 §5.4)",

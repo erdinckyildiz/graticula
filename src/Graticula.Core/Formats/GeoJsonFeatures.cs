@@ -307,9 +307,12 @@ public static class GeoJsonFeatures
     /// <param name="limits">What the caller may not exceed.</param>
     /// <param name="dataset">The result, on success.</param>
     /// <param name="error">Why not, on failure.</param>
+    /// <param name="table">
+    /// Whether features that all have no geometry are the rows of a table (ADR-376), rather than a file with nothing to draw.
+    /// </param>
     /// <returns>Whether it was read.</returns>
     public static bool TryRead(
-        JsonElement json, ImportLimits limits, out ImportedDataset? dataset, out string? error)
+        JsonElement json, ImportLimits limits, out ImportedDataset? dataset, out string? error, bool table = false)
     {
         dataset = null;
         error = null;
@@ -407,13 +410,13 @@ public static class GeoJsonFeatures
             }
         }
 
-        if (kind is null)
+        if (kind is null && !table)
         {
             error = "Every feature in the file has null geometry, so there is nothing to publish.";
             return false;
         }
 
-        dataset = new ImportedDataset(read, order, kind.Value, GeoJsonSrid);
+        dataset = new ImportedDataset(read, order, kind, GeoJsonSrid);
         return true;
     }
 

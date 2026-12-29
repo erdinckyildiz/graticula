@@ -1,11 +1,12 @@
 """Runs one tool of a Python toolbox, fenced, in its run's directory — ADR-223 §5.3, §5.5 and §5.7.
 
 ``python -I -m grapy.runner <run directory>``. The directory holds ``run.json`` — what to do — and the toolbox's source;
-the runner writes ``result.json`` and nothing outside the directory. Two modes:
+the runner writes ``result.json`` and nothing outside the directory. Three modes:
 
 - ``describe``: the toolbox's label and its tools with their parameters, read from ``getParameterInfo`` — what the
   server lists as the GPServer's tasks when the toolbox is published;
-- ``run``: one tool's ``execute`` with the values sent, its messages, and each output parameter's value.
+- ``run``: one tool's ``execute`` with the values sent, its messages, and each output parameter's value;
+- ``hosted``: one of the server's own analysis tasks (ADR-376), whose code is this package's and not a toolbox's.
 
 The fence goes up before the toolbox is imported, so nothing in it runs unfenced — its module-level code included. On
 anything but Linux the runner refuses, unless the server passed ``GRAPY_UNFENCED=1`` because an operator chose the
@@ -71,6 +72,24 @@ def _tools(module):
     return toolbox, {cls.__name__: cls for cls in getattr(toolbox, "tools", [])}
 
 
+def _hosted_task(directory: str, run: dict, fenced) -> int:
+    """One of the server's own tasks: its answer, the question about travel it ended with, or why it could not run."""
+    from grapy import _hosted, _runtime
+
+    try:
+        answer = _hosted.run(directory, run["service"], run["task"], run["parameters"], run["inputs"], run["wanted"], run["context"])
+        _write(directory, {"ok": True, "fence": fenced, "messages": _runtime.MESSAGES, **answer})
+        return 0
+    except MemoryError:
+        said, trace = "The task needed more memory than a run is given; ask for a larger cell size or a smaller extent.", ""
+    except _hosted.Refused as refused:
+        said, trace = str(refused), ""
+    except BaseException as failure:  # The process ends here anyway; the server logs the trace and the caller reads the sentence.
+        said, trace = f"{type(failure).__name__}: {failure}", traceback.format_exc(limit=8)[-4000:]
+    _write(directory, {"ok": False, "fence": fenced, "messages": _runtime.MESSAGES, "error": said, "trace": trace})
+    return 1
+
+
 def main(directory: str) -> int:
     directory = os.path.abspath(directory)
     with open(os.path.join(directory, "run.json"), encoding="utf-8") as read:
@@ -95,6 +114,9 @@ def main(directory: str) -> int:
     os.chdir(directory)
     grapy.env.workspace = directory
     grapy.env.scratchWorkspace = directory
+
+    if run["mode"] == "hosted":
+        return _hosted_task(directory, run, fenced)
 
     try:
         module = _load(os.path.join(directory, run["toolbox"]))

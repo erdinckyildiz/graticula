@@ -122,4 +122,11 @@
     <None Include="..\grapy\grapy\_topo_prod_data\*.COF" LinkBase="grapy\grapy\_topo_prod_data" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- ADR-376: the catalogue of the analysis tasks the server offers itself, read by the services and by Studio's forms. -->
+  <ItemGroup>
+    <None Remove="hosted-tasks.json" />
+    <Content Remove="hosted-tasks.json" />
+    <EmbeddedResource Include="hosted-tasks.json" LogicalName="Graticula.Host.hosted-tasks.json" />
+  </ItemGroup>
+
 </Project>

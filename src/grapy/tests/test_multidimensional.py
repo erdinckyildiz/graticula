@@ -350,8 +350,14 @@ class Components(unittest.TestCase):
         # A loading is the eigenvector times √eigenvalue: (1/√5)·√(25/3) = √(5/3).
         self.assertEqual(lines[0], "DimValue,PC_1")
         self.assertAlmostEqual(float(lines[1].split(",")[1]), math.sqrt(5 / 3))
-        with self.assertRaisesRegex(NotBuiltError, "random reprojection"):
-            ia.MultidimensionalPrincipalComponents(r, "SPATIAL_REDUCTION", "StdTime", "a", "b")
+        # The other way round, each slice an observation: a table of the slices and an image of the loadings (ADR-376).
+        result = ia.MultidimensionalPrincipalComponents(r, "SPATIAL_REDUCTION", "StdTime", "slices.csv", "loadings.tif", "spatial.csv", None, 1)
+        with open(result[0], encoding="utf-8") as f:
+            self.assertEqual(f.read().splitlines()[0], "DimValue,PC_1")
+        # Each pixel is k·(1, 2): the slices' own variance is 1/2·k² each, along one line, so one component holds it all.
+        np.testing.assert_allclose(np.abs(cells(arcpy.Raster(result[1]))[0]), [0.5 ** 0.5 * k for k in (1, 2, 3, 4)], atol=1e-9)
+        with self.assertRaisesRegex(ValueError, "SPATIAL_REDUCTION"):
+            ia.MultidimensionalPrincipalComponents(r, "RANDOM", "StdTime", "a", "b")
 
     def test_correlation_and_its_lags(self):
         a = cube_raster([1, 2, 3, 4])

@@ -57,6 +57,7 @@ internal static class NaServerEndpoints
         ArgumentNullException.ThrowIfNull(app);
         app.MapMethods(Root, GetOrPost, ServiceAsync).Governed(SharingGovernedExtensions.ByService);
         app.MapMethods(Root + "/{layer}", GetOrPost, LayerAsync).Governed(SharingGovernedExtensions.ByService);
+        app.MapMethods(Root + "/{layer}/retrieveTravelModes", GetOrPost, TravelModesAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
         app.MapMethods(Root + "/" + RouteLayer + "/solve", GetOrPost, SolveRouteAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
         app.MapMethods(Root + "/" + ServiceAreaLayer + "/solveServiceArea", GetOrPost, SolveServiceAreaAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
         app.MapMethods(Root + "/" + ClosestFacilityLayer + "/solveClosestFacility", GetOrPost, SolveClosestFacilityAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
@@ -100,6 +101,25 @@ internal static class NaServerEndpoints
         }
 
         await AnalysisEndpoints.WriteAsync(context, document).ConfigureAwait(false);
+    }
+
+    private static async Task TravelModesAsync(
+        HttpContext context, string name, string layer, INetworkServiceStore store, CatalogFallback catalog, NetworkGraphs graphs,
+        CancellationToken cancellation)
+    {
+        if (await ResolveAsync(context, name, store, catalog, graphs, cancellation).ConfigureAwait(false) is not { } resolved)
+        {
+            return;
+        }
+
+        if (!new[] { RouteLayer, ServiceAreaLayer, ClosestFacilityLayer }.Contains(layer, StringComparer.OrdinalIgnoreCase))
+        {
+            await AnalysisEndpoints.RefuseAsync(context, 404,
+                $"No layer '{layer}' in this service; its layers are {RouteLayer}, {ServiceAreaLayer} and {ClosestFacilityLayer}.").ConfigureAwait(false);
+            return;
+        }
+
+        await AnalysisEndpoints.WriteAsync(context, TravelModes.Answer(TravelModes.Of(null, resolved.Built.Network.HasTime))).ConfigureAwait(false);
     }
 
     private static async Task LayerAsync(
@@ -170,7 +190,7 @@ internal static class NaServerEndpoints
             ["directionsTimeAttribute"] = network.HasTime ? "Minutes" : string.Empty,
             ["hasZ"] = false,
             ["hasM"] = false,
-            ["supportedTravelModes"] = new JsonArray(),
+            ["supportedTravelModes"] = TravelModes.Of(null, network.HasTime),
             ["networkDataset"] = new JsonObject
             {
                 ["name"] = service.Name,

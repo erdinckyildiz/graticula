@@ -1471,12 +1471,13 @@ function scAnalysable() {
   const hosted = url => {
     try {
       const parsed = new URL(url, location.href);
-      return parsed.origin === location.origin && /\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(parsed.pathname);
+      return parsed.origin === location.origin
+        && (/\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(parsed.pathname) || /\/rest\/services\/.+\/ImageServer\/?$/.test(parsed.pathname));
     } catch { return false; }
   };
   const found = [];
   for (const layer of scLeaves()) {
-    const source = layer.type === "feature" ? layer : layer.type === "scene" ? (layer.associatedLayer || layer.scSource || null) : null;
+    const source = layer.type === "feature" || layer.type === "imagery" || layer.type === "imagery-tile" ? layer : layer.type === "scene" ? (layer.associatedLayer || layer.scSource || null) : null;
     const url = scFeatureAddress(source);
     if (url && hosted(url) && !found.some(f => f.url === url)) {
       found.push({ url: new URL(url, location.href).href, title: layer.title || "Untitled layer",
@@ -1495,7 +1496,7 @@ function scDrawAnalysis() {
     sc$("analyzeBody").innerHTML = "";
     sc$("analyzeFoot").innerHTML = "";
     sc$("azNone").hidden = false;
-    sc$("azNone").innerHTML = `Analysis runs on hosted feature layers from this server. Add one, or a scene layer published from one, on the <button type="button" class="linkish" id="azToAdd">Add tab</button>.`;
+    sc$("azNone").innerHTML = `Analysis runs on hosted feature layers and images from this server. Add one, or a scene layer published from one, on the <button type="button" class="linkish" id="azToAdd">Add tab</button>.`;
     scState.analysisOpen = false;
     return;
   }
@@ -1517,15 +1518,28 @@ function scOpenAnalysis() {
     notify: (text, tone) => scSay(text, tone === false),
     body: sc$("analyzeBody"),
     foot: sc$("analyzeFoot"),
-    lead: name => `Runs on <b>${name}</b>. The result is a new hosted layer of yours, private until you share it, and is added to this scene.`,
+    lead: name => `Runs on ${name}. The result is a new hosted layer of yours, private until you share it, and is added to this scene.`,
     focus: false,
+    // ADR-376: a run may be kept to what the scene shows.
+    extent: () => {
+      const { xmin, ymin, xmax, ymax, spatialReference } = scState.view.extent;
+      return { xmin, ymin, xmax, ymax, spatialReference: { wkid: spatialReference.wkid } };
+    },
     // Cancel starts the questions again; the tab stays where the reader is.
     close: () => { scOpenAnalysis(); sc$("azLayer").focus(); },
     succeeded: async (run, value, open) => {
       const url = value.url ? `${String(value.url).replace(/\/+$/, "")}${/FeatureServer$/i.test(value.url) ? "/0" : ""}`
         : `${location.origin}/rest/services/hosted/${run.name}/FeatureServer/0`;
+      // ADR-376: everything the run kept that draws is added, the first last so that it lies on top; a table or a file is
+      // in Content only.
+      for (const one of (value.all || []).slice(1).reverse()) {
+        if (one.kind === "layer" || one.kind === "raster") await scAddUrl(one.url, one.label || run.name, one.itemId, one.kind === "raster" ? "Image Service" : "Feature Service");
+      }
+      if (value.kind && value.kind !== "layer" && value.kind !== "raster") {
+        return open ? { html: `Done: ${scEscape(run.name)} is not drawn in a scene. <a href="/studio/#/item/${scEscape(value.itemId || "")}" id="analyzeResult">Open it in Content</a>.`, focus: "analyzeResult" } : {};
+      }
       const before = scState.scene.layers.length;
-      await scAddUrl(url, run.name, value.itemId, "Feature Service");
+      await scAddUrl(url, run.name, value.itemId, value.kind === "raster" ? "Image Service" : "Feature Service");
       const layer = scState.scene.layers.length > before ? scState.scene.layers.getItemAt(scState.scene.layers.length - 1) : null;
       // Added and drawn: a layer that cannot be drawn is not "added to the scene" for the reader (design review).
       const added = !!layer && await (layer.__drawable || Promise.resolve(true));

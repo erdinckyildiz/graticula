@@ -153,7 +153,7 @@ twins built. Refused with its own reason: **InterpolateRasterByDimension** — a
 (there is no arcpy reference page; the raster function page gives display labels only), so its parameter names and
 order are unknown. Parameters refused by name inside built tools: AggregateMultidimensionalRaster's CUSTOM,
 FindArgumentStatistics' INTERVAL_KEYWORD (its page describes it two incompatible ways), MultidimensionalPrincipal
-Components' SPATIAL_REDUCTION (an unspecified random reprojection), InterpolateFromSpatiotemporalPoints' QUADRATIC (an
+Components' SPATIAL_REDUCTION (an unspecified random reprojection; built exactly instead 2026-12-29, ADR-376), InterpolateFromSpatiotemporalPoints' QUADRATIC (an
 image-only formula) and trajectory inputs, CCDC's Tmask, TrendToRGB on a CCDC raster, RasterCollection's STAC
 constructors and summarizeField's HISTOGRAM.
 

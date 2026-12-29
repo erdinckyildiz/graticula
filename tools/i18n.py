@@ -29,7 +29,12 @@ SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js", "api.js"}
 SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
 # Names of the CIM's own, which a symbol's document carries and no reader sees (ADR-373).
 CIM_NAMES = {"JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "SegmentMidpoint", "WithFullGap", "WithHalfGap",
-             "FaceNearPlane", "Scale+Transparency", "cimplay ol-unselectable ol-control"}
+             "FaceNearPlane", "Scale+Transparency", "cimplay ol-unselectable ol-control",
+             # Names of fields, tasks and a shader, sent or compared as they are (2026-12-29).
+             "AcquisitionDate", "Aerial360Video", "AerialFrameVideo", "CreateImageCollection", "DeleteImageCollection",
+             "GimbalPitchDegree", "GimbalRollDegree", "GimbalYawDegree", "GraticulaGlow", "ImageGeometry", "LabelSymbol3D",
+             "OrientedImageryLayer", "PoseHeadingDegrees", "ProjectionType", "RelativeAltitude", "SequenceOrder",
+             "Terrestrial360Video", "TerrestrialFrameVideo"}
 ATTRIBUTES = ("title", "placeholder", "aria-label", "alt", "aria-roledescription", "label")
 
 
@@ -59,6 +64,9 @@ def is_word(text, markup=False):
     # So is the count as a sentence ("{0} categories.", "{0} saved."), 2026-12-27. A word between two values stays out
     # ("{0} by {1}"): as a pattern it would match titles people wrote, and translate the middle of them.
     counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\})?\.?", t) is not None
+    # One word in brackets is a remark beside a label — "(optional)" — and was left in English everywhere until 2026-12-29.
+    if re.fullmatch(r"\((optional|required|paused|none|empty|unknown|default|hidden|off|on)\)", t):
+        return True
     # A state and its qualifier — "Started, failing" — is words, though a list of identifiers is written the same way;
     # the capital that begins it is what a list of keys or classes does not have (D-652).
     qualified = re.fullmatch(r"[A-Z][a-z]+(, [a-z]+( [a-z]+)*)+", t) is not None
@@ -78,6 +86,9 @@ def is_word(text, markup=False):
     # A constant of a format written in capitals with spaces ("CURRENT MAP EXTENT", a Print's extent type): a value the
     # page compares, never shown (2026-12-22).
     if re.fullmatch(r"[A-Z][A-Z0-9_]*( [A-Z][A-Z0-9_]*)+", t):
+        return False
+    # A drawing's path, a portal search, a CSS filter and a shader's line (2026-12-29).
+    if not markup and re.search(r"^[Mm][\d. ]+[A-Za-z][\w ,.\-]*\d$|\btype:\"|\baccess:\w|^brightness\(|\bczm_|^\{\d\}(Path)?(Prefix|Suffix)$", t):
         return False
     letters = sum(ch.isalpha() for ch in t)
     # A unit symbol after its number ("{0} m", "{0} m²") is read, however short (ux review 6 of step 13, D8).
@@ -457,8 +468,26 @@ SERVER_SAYS = [
 ]
 
 
+def from_tools(catalog):
+    """The analysis tools' words (ADR-376): the server's catalogue names them and Studio's forms draw them, so no page
+    holds them as text."""
+    with open(os.path.join(WWW, "..", "hosted-tasks.json"), encoding="utf-8") as f:
+        tools = json.load(f)
+    for tool in tools:
+        asked = [p for p in tool["parameters"] if not p.get("hidden")]
+        said = [tool["label"], tool["description"], *(r.get("label") for r in tool["results"])]
+        said += [w for p in asked for w in (p["label"], p.get("hint"), *(o["label"] for o in p.get("offers", [])))]
+        for text in said:
+            # A sensor's or a file format's own name is written the same everywhere.
+            if text and is_word(text) and not re.fullmatch(r"[A-Z0-9 -]+", text):
+                catalog.setdefault(text, set()).add("hosted-tasks.json")
+        # What else people call it: searched, never shown, and a list of small words is a word here.
+        catalog.setdefault(tool["keywords"], set()).add("hosted-tasks.json")
+
+
 def extract():
     catalog = {}
+    from_tools(catalog)
     from_pages(catalog)
     from_scripts(catalog)
     from_sheets(catalog)

@@ -1032,6 +1032,22 @@ function wmBuildLayer(layer, run, index) {
         : { TRANSPARENT: true },
     });
 
+    // Fetched with this tab's token when the picture is this server's: an image element sends the cookie only, and a tab
+    // signed in by token alone was refused every picture of a private layer (measured 2026-12-29, 401).
+    if (wmToken && new URL(layer.url, location.href).origin === location.origin) {
+      source.setImageLoadFunction((image, src) => {
+        const drawn = image.getImage();
+        fetch(src, { headers: { Authorization: "Bearer " + wmToken } })
+          .then(answer => (answer.ok && /^image\//.test(answer.headers.get("content-type") || "") ? answer.blob() : Promise.reject(new Error(String(answer.status)))))
+          .then(blob => {
+            const url = URL.createObjectURL(blob);
+            drawn.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+            drawn.src = url;
+          })
+          .catch(() => drawn.dispatchEvent(new Event("error")));
+      });
+    }
+
     source.on("imageloaderror", () => {
       run.error = "This layer's picture could not be drawn. Sign in again, or check that it is shared with you.";
       wmDrawLayerList();
@@ -3294,10 +3310,11 @@ function wmDrawSearchState() {
 function wmAnalysable() {
   return wmLayers().filter(layer => {
     const run = wmRuntime.get(layer);
-    if (wmKind(layer) !== "feature" || !run || run.status !== "ok" || !layer.url) return false;
+    if (!["feature", "imagery"].includes(wmKind(layer)) || !run || run.status !== "ok" || !layer.url) return false;
     try {
       const url = new URL(layer.url, location.href);
-      return url.origin === location.origin && /\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(url.pathname);
+      return url.origin === location.origin
+        && (/\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(url.pathname) || /\/rest\/services\/.+\/ImageServer\/?$/.test(url.pathname));
     } catch {
       return false;
     }
@@ -3317,7 +3334,7 @@ function wmDrawAnalysis() {
     none.hidden = false;
     none.textContent = !wmToken
       ? "Sign in to analyze: a result is a hosted layer of your own."
-      : "This map has no hosted layer of this server to analyze. Use Add to put one on it.";
+      : "This map has no hosted layer or image of this server to analyze. Use Add to put one on it.";
     return;
   }
 
@@ -3327,6 +3344,16 @@ function wmDrawAnalysis() {
   pick.innerHTML = layers.map(layer => `<option value="${wmEscape(layer.url)}"${layer.title ? ' translate="no"' : ""}>${wmEscape(layer.title || "Untitled layer")}</option>`).join("");
   if (layers.some(layer => layer.url === was)) pick.value = was;
   if (pick.value !== was || !wm$("azName")) wmOpenAnalysis();
+}
+
+/** Adds a run's layers and images to the map, the first on top; a table or a file has nothing to draw. Answers how many. */
+async function wmAddResults(all) {
+  let added = 0;
+  for (const one of [...all].reverse()) {
+    const found = /\/rest\/services\/(.+)\/(FeatureServer|ImageServer)(?:\/|$)/.exec(new URL(one.url || "/", location.href).pathname);
+    if (found && (one.kind === "layer" || one.kind === "raster")) added += await wmAddService(decodeURIComponent(found[1]), found[2]);
+  }
+  return added;
 }
 
 /** Opens the shared tools on the layer chosen; a result is added to this map. */
@@ -3339,22 +3366,31 @@ function wmOpenAnalysis() {
     notify: (text, tone) => wmSay(text, tone === false),
     body: wm$("analyzeBody"),
     foot: wm$("analyzeFoot"),
-    lead: name => `Runs on <b>${name}</b>. The result is a new hosted layer of yours, private until you share it, and is added to this map.`,
+    lead: name => `Runs on ${name}. The result is a new hosted layer of yours, private until you share it, and is added to this map.`,
+    // ADR-376: a run may be kept to what the map shows, as Map Viewer's tools offer.
+    extent: () => {
+      const [xmin, ymin, xmax, ymax] = wmMap.getView().calculateExtent(wmMap.getSize());
+      return { xmin, ymin, xmax, ymax, spatialReference: { wkid: 102100 } };
+    },
     // A panel beside the map, not a dialog: opening it leaves the keyboard where it was, as the other tools do.
     focus: false,
     close: () => { wmCloseTool(); wm$("tool-analysis").focus(); },
     succeeded: async (run, value, open) => {
       let added = 0;
       try {
-        added = await wmAddService(`hosted/${run.name}`, "FeatureServer");
+        added = await wmAddResults(value.all || [{ ...value, kind: "layer", url: `/rest/services/hosted/${run.name}/FeatureServer` }]);
         if (added) wmMarkDirty();
       } catch (e) {
         if (!open) wmSay(`${run.name} is ready, in Content; it could not be added to the map: ${e.message}`, true);
         return { html: `Done: ${wmEscape(run.name)} is in Content; it could not be added to the map: ${wmEscape(e.message)}` };
       }
       if (!open) {
-        wmSay(`${run.name} is ready and was added to the map.`);
+        wmSay(added ? `${run.name} is ready and was added to the map.` : `${run.name} is ready, in Content.`);
         return {};
+      }
+      if (!added) {
+        return { html: `Done: ${wmEscape(run.name)} is not drawn on a map. <a href="/studio/#/item/${wmEscape(value.itemId)}" id="analyzeResult">Open it in Content</a>.`,
+          focus: "analyzeResult" };
       }
       // Focus on the link, not on Run, where Enter would start a second run (design review).
       return { html: `Done: ${wmEscape(run.name)} was added to the map. <a href="/studio/#/item/${wmEscape(value.itemId)}" id="analyzeResult">Open it in Content</a>.`,

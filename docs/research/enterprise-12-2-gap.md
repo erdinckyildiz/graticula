@@ -73,8 +73,8 @@ Both are band 1.
 | OGC API Features from a hosted layer | Have | ADR-042, ADR-162 |
 | Shared templates kept on publish | Partly (not verified) | `templates` in the layer document (ADR-065). Not tried from Pro |
 | `GetServiceDatastoreInfo` | Missing | No match in `src` |
-| Extract By Mask, Solar Radiation (raster analysis) | Out of scope | ADR-281. Solar radiation exists in grapy (ADR-243) |
-| EightyTwentyAnalysis | Missing | Eight built-in analysis tools (`AnalysisEndpoints.cs:544-551`) |
+| Extract By Mask, Solar Radiation (raster analysis) | Built 2026-12-29 | ADR-376, with 87 more tasks of the raster analysis service |
+| EightyTwentyAnalysis | Built 2026-12-29 | ADR-376, with 22 more tasks of the spatial analysis service. `EnrichLayer` and `CreateThresholdAreas` need Esri's demographic data |
 | Utility and trace network changes | Not applicable | There is no utility network service (see B) |
 | Linear referencing: Append Calibration Points | Missing on the server | grapy only (ADR-252) |
 | Data store Find, service–data store relationships | Missing | — |

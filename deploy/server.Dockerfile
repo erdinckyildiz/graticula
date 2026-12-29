@@ -384,9 +384,9 @@ RUN apt-get update && apt-get install --yes --no-install-recommends python3 pyth
  && rm -f /usr/lib/python3*/lib-dynload/readline.cpython-*.so \
  && ! python3 -c "import readline" 2>/dev/null \
  && python3 -m venv /opt/grapy \
- && /opt/grapy/bin/pip install --no-cache-dir numpy pandas shapely pyproj pyarrow pyogrio geopandas rasterio scipy laspy lazrs xarray manifold3d \
+ && /opt/grapy/bin/pip install --no-cache-dir numpy pandas shapely pyproj pyarrow pyogrio geopandas rasterio scipy laspy lazrs xarray manifold3d h3 \
  && /opt/grapy/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision \
- && /opt/grapy/bin/python -c "import shapely, pyproj, geopandas, torch, torchvision, laspy; assert laspy.LazBackend.detect_available()"
+ && /opt/grapy/bin/python -c "import shapely, pyproj, geopandas, torch, torchvision, laspy, h3; assert laspy.LazBackend.detect_available()"
 
 # Non-root, and the uid is fixed rather than assigned. A volume written by uid
 # 64198 on one host and read by a differently-numbered user on the next is the

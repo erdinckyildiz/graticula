@@ -615,6 +615,7 @@ internal static partial class AdminEndpoints
         // cannot be built on it. This answers the other question, for whoever is asking,
         // with no privilege beyond being signed in.
         app.MapGet("/content/layers", ListMyContentAsync);
+        app.MapGet("/content/analysis-tools", HostedTaskEndpoints.ListForStudioAsync);
         app.MapGet("/content/items", ListContentItemsAsync);
         MapWebMaps(app);         // ADR-079 — AdminEndpoints.WebMaps.cs
         MapDocuments(app);       // ADR-188 — AdminEndpoints.Documents.cs
