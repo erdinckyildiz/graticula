@@ -182,12 +182,21 @@
   }
   /**
    * Whose name is written, of `{ id, x, y, width, height }` in the order of who matters most: a name that would stand on another
-   * is left out.
+   * is left out, and so is one that would stand on another's circle, `{ id, x, y, r }`.
    */
-  function legible(names) {
+  function legible(names, circles = []) {
     const kept = [];
-    for (const n of names) if (!kept.some(k => Math.abs(k.x - n.x) < (k.width + n.width) / 2 && Math.abs(k.y - n.y) < (k.height + n.height) / 2)) kept.push(n);
+    const covers = (n, c) => c.id !== n.id && Math.hypot(Math.max(0, Math.abs(c.x - n.x) - n.width / 2), Math.max(0, Math.abs(c.y - n.y) - n.height / 2)) < c.r;
+    for (const n of names) if (!kept.some(k => Math.abs(k.x - n.x) < (k.width + n.width) / 2 && Math.abs(k.y - n.y) < (k.height + n.height) / 2) && !circles.some(c => covers(n, c))) kept.push(n);
     return new Set(kept.map(n => n.id));
+  }
+  /** How large each circle is, by id: `wanted`, or less where another stands so near that the two would cover one another. */
+  function roomy(nodes, wanted, least) {
+    return new Map(nodes.map(n => {
+      let near = Infinity;
+      for (const o of nodes) if (o !== n) near = Math.min(near, Math.hypot(o.x - n.x, o.y - n.y));
+      return [n.id, Math.max(least, Math.min(wanted, near / 2))];
+    }));
   }
 
   // ------------------------------------------------------------------------------------------------- tables
@@ -301,7 +310,7 @@
     return { entities: [...entities.values()], relations: [...relations.values()] };
   }
 
-  const api = { PROPERTY_TYPES, LENGTH, ENCODINGS, decode, legible, read, written, typeOf, relationOf, nameOf, titleOf, problem, between, quoted, examples, arrange, lines, box, csv, sheet, guess, typeFrom, valueFor, entitiesFrom, relationsFrom, found, copy };
+  const api = { PROPERTY_TYPES, LENGTH, ENCODINGS, decode, legible, roomy, read, written, typeOf, relationOf, nameOf, titleOf, problem, between, quoted, examples, arrange, lines, box, csv, sheet, guess, typeFrom, valueFor, entitiesFrom, relationsFrom, found, copy };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaKnowledge = api;
 })(typeof self !== "undefined" ? self : this);

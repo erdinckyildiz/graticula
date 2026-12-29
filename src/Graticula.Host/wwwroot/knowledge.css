@@ -54,7 +54,7 @@ progress { width: 100%; accent-color: var(--accent); }
 @media (forced-colors: active) { .kgDot { background: Canvas; color: CanvasText; border: 1.5px solid CanvasText; } .kgNode circle:not(.kgRing) { fill: Canvas !important; stroke: CanvasText; } .kgNode text, .kgLink text { fill: CanvasText !important; stroke: none; } .kgLink path:not(.kgHit) { stroke: CanvasText; } .kgNode[data-on] .kgRing, .kgLink[data-on] path:not(.kgHit) { stroke: Highlight; } .kgTip { fill: CanvasText; } .kgList button[aria-current] { border-inline-start: 6px solid Highlight; } }
 #kgChart:focus { outline: none; }
 .kgNode .kgCalled { font-size: calc(12px * var(--larger, 1)); stroke-width: calc(4px * var(--larger, 1)); transform: translateY(calc((var(--body, 1) - 1) * 20px + (var(--larger, 1) - 1) * 14px)); }
-.kgBody { transform: scale(var(--body, 1)); }
+.kgBody { transform: scale(var(--body, 1)); } .kgNode.small .kgLetter { display: none; }
 #kgWorld .quiet { display: none; } #kgWorld :is(.kgNode:hover, .kgNode[data-on]) .kgCalled { display: inline; }
 #kgLayers { max-block-size: 210px; overflow-y: auto; border: 1px solid var(--rule); border-radius: var(--round); } #kgLayers:empty { display: none; }
 .kgLink text { font-size: calc(11px * var(--larger, 1)); stroke-width: calc(4px * var(--larger, 1)); }
@@ -65,7 +65,7 @@ progress { width: 100%; accent-color: var(--accent); }
 .kgTie .kgList li { display: flex; align-items: stretch; } .kgTie .kgList li > :first-child { flex: 1; min-width: 0; }
 .kgTie .kgList .kgTieOpen { flex: none; width: 34px; min-height: 28px; justify-content: center; padding: 0; color: var(--muted); } .kgTie .kgList .kgTieOpen:hover { color: var(--accent); }
 .kgMoreTies { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin: -10px 0 14px; }
-#kgChosen { display: none; } #kgChosen button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-block-start: 8px; text-align: start; } #kgChosen button > span:last-child { color: var(--accent); }
+#kgChosen { display: none; } #kgChosen button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-block-start: 8px; text-align: start; } #kgChosen button > span:last-child { color: var(--accent-ink); }
 .kgNext { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--accent-line); border-radius: var(--round); background: var(--accent-soft); } .kgNext[hidden] { display: none; }
 .kgFirst { margin-block-start: 14px; } .kgFirst .kgTable { min-block-size: 0; max-block-size: 180px; } .kgFirst .kgTable :is(th, td) { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 10px; }
 @media (max-width: 1100px) { #kgChosen:not(:empty) { display: block; } }

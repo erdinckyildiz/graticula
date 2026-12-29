@@ -154,7 +154,6 @@
     if (Math.abs(zoomed - chart.k) < .001) return;
     zoomed = chart.k;
     world.style.setProperty("--larger", Math.max(1, 1 / chart.k).toFixed(3));
-    world.style.setProperty("--body", Math.max(1, 12.5 / (20 * chart.k)).toFixed(3));
     write(world);
   }
   /** Which names there is room for: of the chosen one first, then of who has the most ties. */
@@ -163,9 +162,25 @@
     for (const l of links()) for (const id of [l.from, l.to]) ties.set(id, (ties.get(id) || 0) + 1);
     const rank = id => (id === chart.on ? 1e6 : ties.get(id) || 0);
     const names = [...world.querySelectorAll(".kgNode")].map(g => ({ g, id: g.dataset.id, t: g.querySelector(".kgCalled") })).filter(({ id }) => chart.nodes.has(id));
-    const room = K.legible(names.map(({ id, t }) => { const n = chart.nodes.get(id); return { id, x: n.x, y: n.y, width: ([...t.textContent].length * 6.6 + 6) * larger, height: 15 * larger }; }).sort((a, b) => rank(b.id) - rank(a.id)));
+    // 25 points of the screen across at least, so that it can be pressed; less where two would cover one another.
+    const size = K.roomy(nodes(), Math.max(20, 12.5 / chart.k), Math.min(12, 4 / chart.k));
+    for (const { g, id } of names) {
+      const r = size.get(id);
+      g.style.setProperty("--body", (r / 20).toFixed(3));
+      g.classList.toggle("small", r * chart.k < 8);
+    }
+    // The middle of a name is under its circle, where the style sheet puts it.
+    const boxes = names.map(({ id, t }) => { const n = chart.nodes.get(id); return { id, x: n.x, y: n.y + 16 + size.get(id) + (larger - 1) * 14 - 4 * larger, width: ([...t.textContent].length * 6.6 + 6) * larger, height: 15 * larger }; }).sort((a, b) => rank(b.id) - rank(a.id));
+    const room = K.legible(boxes, nodes().map(n => ({ id: n.id, x: n.x, y: n.y, r: size.get(n.id) }))), written = boxes.filter(b => room.has(b.id));
     for (const { id, t } of names) t.classList.toggle("quiet", !room.has(id));
-    for (const t of world.querySelectorAll(".kgLink text")) t.classList.toggle("quiet", Number(t.dataset.room) * chart.k < [...t.textContent].length * 5.8);
+    for (const t of world.querySelectorAll(".kgLink text")) {
+      const long = [...t.textContent].length * 5.8, x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")), turn = Number(/rotate\(([-\d.]+)/.exec(t.getAttribute("transform") || "")?.[1] || 0) * Math.PI / 180;
+      const stands = [-.5, -.25, 0, .25, .5].some(s => { const px = x + Math.cos(turn) * long * larger * s, py = y + Math.sin(turn) * long * larger * s; return written.some(b => Math.abs(b.x - px) < b.width / 2 && Math.abs(b.y - py) < b.height / 2 + 5 * larger); });
+      t.classList.toggle("quiet", stands || Number(t.dataset.room) * chart.k < long);
+    }
+    // The chosen one's name is written whatever it stands on, so it is drawn over the others.
+    const on = names.find(({ id }) => id === chart.on);
+    if (on) world.append(on.g);
   }
   /** All of it in sight; `opening` leaves out what is far rather than showing all of it too small to be read. */
   function whole(opening = false) {
@@ -186,6 +201,7 @@
     chart.x = x - (x - chart.x) * k / chart.k; chart.y = y - (y - chart.y) * k / chart.k; chart.k = k;
     moved();
   }
+  const inSight = n => { const t = $("kgChart"), x = chart.x + n.x * chart.k, y = chart.y + n.y * chart.k; return !!t && x > 0 && y > 0 && x < t.clientWidth && y < t.clientHeight; };
   /** Brings something of the chart into sight, moving no more than it takes. */
   function seen(id) {
     const n = chart.nodes.get(id), target = $("kgChart");
@@ -203,6 +219,8 @@
     const down = new Map();
     let held = null, went = false, apartWas = 0;
     const spot = e => { const r = pic.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    // A name that is written only while the pointer is on its circle is drawn over the others then.
+    pic.addEventListener("pointerover", e => { const g = !down.size && e.pointerType === "mouse" && e.target.closest(".kgNode"); if (g && g !== g.parentNode.lastElementChild) g.parentNode.append(g); });
     pic.addEventListener("pointerdown", e => {
       if (e.button) return;
       down.set(e.pointerId, spot(e));
@@ -344,7 +362,7 @@
       const blank = !chart.nodes.size, n = await put(entities, { free: free || blank });
       if (on && chart.nodes.has(on)) chart.on = on;
       redraw();
-      if (blank || n > 1) whole(blank); else if (on) seen(on);
+      if (blank || n > 1) whole(); else if (on) seen(on);
       heard(n ? tl("Put on the chart: {0}.", number(n)) : tl("It is on the chart already."));
       if (on) near(on);
     } catch (e) { went(null, e); }
@@ -531,7 +549,7 @@
     let other = null, f = null;
     const place = el("div", { id: "kgWhom" }), rest = el("div");
     /** The types that may be between the two, in both directions. */
-    const ways = () => [...K.between(state.g, e.type, other.type).map(r => [`>${r.name}`, r]), ...K.between(state.g, other.type, e.type).map(r => [`<${r.name}`, r])];
+    const ways = () => [...K.between(state.g, e.type, other.type).map(r => [`>${r.name}`, r]), ...(other.id === e.id ? [] : K.between(state.g, other.type, e.type).map(r => [`<${r.name}`, r]))];
     let which = null;
     const draw = () => {
       if (!other) { const find = finder("kgOther", "The other entity", x => { other = x; draw(); which?.focus(); }); place.replaceChildren(find.box); rest.replaceChildren(); find.input.focus(); return; }
@@ -564,8 +582,9 @@
   }
 
   async function removing(of, tie = false) {
-    const ties = !tie && around.id === of.id && around.got ? around.got.relationships.length : 0;
-    await ask(tie ? "Delete the relationship?" : "Delete the entity?", [tie ? tieLabel(of.type) : named(of), ...(ties ? [tl(around.got.more ? "More than {0} relationships go with it." : "Relationships that go with it: {0}.", number(ties))] : []), "This cannot be undone."], "Delete", true, null, async () => {
+    // Counted by kind and direction, so one that goes from it to itself is in both.
+    const ties = !tie && around.id === of.id && around.got ? around.got.ties.reduce((s, t) => s + t.count, 0) - around.got.relationships.filter(r => r.from === r.to).length : 0;
+    await ask(tie ? "Delete the relationship?" : "Delete the entity?", [tie ? tieLabel(of.type) : named(of), ...(ties ? [tl("Relationships that go with it: {0}.", number(ties))] : []), "This cannot be undone."], "Delete", true, null, async () => {
       await edit({ deletes: { [tie ? "relationships" : "entities"]: [of.id] } });
       if (!tie) lose(of.id); else { chart.links.delete(of.id); chart.on = null; }
       await changed();
@@ -807,7 +826,8 @@
         if (id && !chart.nodes.has(id)) { const got = await post("/find", { ids: [id] }); if (!got.entities.length) say("That entity is not in the graph any more.", true); else await adding(got.entities, id); }
         else if (id) { chart.on = id; redraw(); seen(id); near(id); }
         else if (!chart.nodes.size && was === null) { await begin(); redraw(); whole(true); }
-        else whole(true);
+        // Back from another tab: it is looked at from where it was left.
+        else if (nodes().some(inSight)) moved(); else whole(true);
         if (id && was !== null && !["", "#", "#entity"].includes(was)) $("kgOneHead")?.focus({ preventScroll: true });
       } catch (e) { went(null, e); }
     }

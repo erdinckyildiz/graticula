@@ -79,6 +79,9 @@ test("a file is read in the letters it was written in, and what is no text is re
 test("a name that would stand on another one is left out, the more important one kept", () => {
   const at = (id, x) => ({ id, x, y: 0, width: 50, height: 15 });
   assert.deepEqual([...K.legible([at("a", 0), at("b", 40), at("c", 90)])], ["a", "c"]);
+  // Nor on another one's circle; its own is above it.
+  assert.deepEqual([...K.legible([at("a", 0), at("c", 90)], [{ id: "a", x: 0, y: 0, r: 20 }, { id: "x", x: 130, y: 0, r: 20 }])], ["a"]);
+  assert.deepEqual([...K.roomy([{ id: "a", x: 0, y: 0 }, { id: "b", x: 30, y: 0 }, { id: "c", x: 500, y: 0 }], 20, 5)], [["a", 15], ["b", 15], ["c", 20]]);
 });
 
 test("a table becomes a type, with a key that tells its rows apart", () => {
