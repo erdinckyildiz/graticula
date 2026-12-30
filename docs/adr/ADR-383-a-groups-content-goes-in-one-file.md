@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the addresses and the round trip (measured) · `MEDIUM` on §5.7 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -81,7 +81,7 @@ layer is made. D-104 had closed one of them. The rule is now in the statement th
 *Export content* and *Import content* on the group's Content tab. Export lists the items with a box each, and why the rest is left out. Import reads a package from Content or from
 this device and says what is already here before anything is changed. Closing the window does not stop the work; its end is said wherever the person then is.
 
-### 5.7 Choices that are ours (`INFERRED`)
+### 5.7 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) A group's managers may not, as in ArcGIS, which names its owner and administrators. (b) The file is our own form. (c) Studio leaves what is already here as it is unless told otherwise. (d) A
 package whose import failed for an item is kept even when it was to be deleted. (e) An export goes into a folder named *Exports*, as in ArcGIS; an import from Studio goes into no folder. (f) An

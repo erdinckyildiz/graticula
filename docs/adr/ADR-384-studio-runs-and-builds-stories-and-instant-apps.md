@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on reading the items (measured on public ones) · `MEDIUM` on what Studio writes, which no ArcGIS application has opened · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -108,7 +108,7 @@ Studio's *New item* and its home pages make all of them, and the content list te
 
 `/apps/storymaps/stories|briefings|collections/{id}`, `/stories|briefings|collections/{id}` and `/apps/instant/{template}/index.html?appid={id}` open the item here.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) **The themes' colours.** Six themes are named in the items; their colours are not. Studio has its own for each name.
 

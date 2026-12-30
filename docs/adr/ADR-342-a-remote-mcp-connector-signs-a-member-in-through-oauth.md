@@ -145,7 +145,7 @@ address every time (seen when ChatGPT's desktop app signed in, ADR-345 condition
 a tool makes the request in process (`McpPipeline.IsAnEditToolsRequest`). The same token sent to those addresses from outside is
 refused as before, everything else under `/admin` stays closed inside a tool too, a form's sharing included, and the member's
 own privileges are checked by the route. The sign-in page said a connector could change *features and attachments* and did not
-name the items it can make; it now does, publishing a form included. **INFERRED**, for the owner to confirm: that *a connector
+name the items it can make; it now does, publishing a form included. ~~**INFERRED**~~ Confirmed by the owner 2026-12-30: that *a connector
 gets the edit tier but never administration* (§5.10 (b)) means the form tools too. The alternative is to stop offering them to
 a connector.
 

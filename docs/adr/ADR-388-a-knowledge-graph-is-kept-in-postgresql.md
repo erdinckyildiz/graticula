@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on where it is kept and who may read it (tested) · `MEDIUM` on which part of openCypher is enough · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -113,7 +113,7 @@ Under `/content/knowledge/{id}`: the types and counts, `query`, `find`, `entitie
 - **A copy of the item, and a collaboration, carry the types and not the entities.** They are not in the item, and nothing carries them yet.
 - No layers made from a graph: its places are drawn on its own page.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) **The item type is `Knowledge Graph`**, not ArcGIS's `Knowledge Graph Service` or `Knowledge Studio Project`: a program that finds those would expect that product's interface.
 

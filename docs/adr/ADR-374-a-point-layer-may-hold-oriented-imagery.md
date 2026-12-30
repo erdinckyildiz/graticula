@@ -61,7 +61,7 @@ permission; the browser works out what each camera sees, and measures, in one fi
 6. **Studio** makes a layer from photographs: it reads where each was taken and which way it looked from the file itself
    (Exif, Photo Sphere XMP, DJI's XMP), before anything is sent. A layer's Settings turn oriented imagery on and off.
 7. **Collaboration (ADR-372)** carries the properties and attached pictures.
-8. **`INFERRED`** — our own choices, for confirmation:
+8. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
    (a) where a layer leaves a value out, the viewer uses a default for its kind: 50 m and 1 m for a horizontal picture, a
    height of 1.8 m for a new layer;
    (b) a depth picture holds the distance along the ray from the camera, and depths between pixels are mixed as inverses;
@@ -79,7 +79,7 @@ permission; the browser works out what each camera sees, and measures, in one fi
    the document and is sealed with the site's key. It opens the pictures of one layer, for a day at most. Whether that person
    exists and may read the layer is asked again for every picture. A document sent back, copied by a collaboration or used
    to make another layer loses the prefix and the assumed values.
-   **`INFERRED`**, for confirmation: (i) somebody who is given such a document or address can see that layer's pictures until
+   ~~**`INFERRED`**~~ Confirmed by the owner 2026-12-30: (i) somebody who is given such a document or address can see that layer's pictures until
    the ticket ends, up to 24 hours.
 
 ## 6. Consequences

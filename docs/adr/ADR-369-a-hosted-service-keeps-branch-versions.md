@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on what a version holds and how it is merged (measured, §4) · `MEDIUM` on the choices of §5.9, which are ours |
-| **Decided** | 2026-12-27, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-27, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -108,7 +108,7 @@ on this server: there is nothing in the requests that says so.
    A service without versions still streams it (ADR-013 §4a).
 8. **Tiles, webhooks, replicas and `extractChanges` are the default version's.** An edit in a named version changes none of
    them; its post does. `append` to a named version, and a replica of one, are refused.
-9. **`INFERRED`** — our own choices, for confirmation:
+9. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
    (a) whoever may edit the service may create a version of it;
    (b) private and hidden versions are seen by their owner, the service's owner and administrators; protected ones are
    edited by the same people; a public one by whoever may edit the service;

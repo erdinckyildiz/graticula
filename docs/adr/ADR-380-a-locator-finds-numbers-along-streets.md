@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the operations and their parameters (read from ArcGIS's public pages) · `MEDIUM` on the numbers and choices of §5.7, which are ours |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | [ADR-326](ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md) §5.8 in part: street ranges and intersections are in |
 | **Superseded by** | — |
 
@@ -96,7 +96,7 @@ found, so `excludeIntersectionType=virtual` is accepted and changes nothing.
 - `POST /content/locators` and its update take `streets` beside the point source, and need one of the two.
 - Studio's *New locator* has one part for each source. The notice about sharing speaks of the source that the fewest people can open.
 
-### 5.7 Choices that are ours (`INFERRED`)
+### 5.7 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) The 6 and 8 metres of §5.2, which ArcGIS leaves to who makes the locator. (b) The weights and the limits of §5.4. (c) An interpolated point
 comes in place of the range's answer, since the reference calls it the more exact one. (d) A point of the same number and street within 500 metres

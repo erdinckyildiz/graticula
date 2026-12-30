@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on running cells (measured on a local server) · `MEDIUM` on the ArcGIS side of it, which no ArcGIS client has used · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -103,7 +103,7 @@ A notebook that is not the reader's asks once, before it first runs. The questio
 
 Reading a notebook is the item's sharing. **Running** one takes the privilege to publish Python toolboxes (`content:publishTools`): it is the privilege to run Python on this server, and there is no weaker form of that.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) `content:publishTools` is used again, not a new privilege.
 

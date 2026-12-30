@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on which rows are answered from a table of the documented shape (tested on three engines) · `LOW` that every real geodatabase has that shape (condition 1) · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | the refusal of ADR-217 §5, for a class that can be read; and the word *read* in ADR-205 §1a.3 |
 | **Superseded by** | — |
 
@@ -99,7 +99,7 @@ A class says how it is read. Its versioned view is not listed beside it. The geo
 
 Editing; versions other than the default; attachments and relationship classes of the geodatabase; archive moments (`historicMoment`); topologies, networks and other datasets that are more than tables; MySQL, which has no enterprise geodatabase.
 
-### 5.9 INFERRED, for the owner to confirm
+### 5.9 ~~INFERRED, for the owner to confirm~~ Confirmed by the owner 2026-12-30
 
 (a) reading rather than refusing, which reverses ADR-217 §5; (b) read only, on every kind; (c) the default version and no choice of another; (d) no view made by us; (e) labels, domains and subtypes carried without being asked for; (f) contingent values left behind;
 (g) the daily question, and that its answer changes a published layer by itself; (h) a class that cannot be read any more stays published and is logged; (i) the geodatabase's own tables hidden from the list; (j) that the instruction of 2026-12-27 reopens what *"SDE kurmuyoruz"* had closed, for reading only.

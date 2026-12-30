@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the banner, the notices and their addresses (tested) · `MEDIUM` on reading announcements by default (§5.6) |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | Adds a second request to what [ADR-352](ADR-352-a-server-tells-graticula-com-it-is-running.md) §6 says a server makes |
 | **Superseded by** | — |
 
@@ -91,7 +91,7 @@ is not dismissed is a line above every screen. All of them are in System › Gen
 - **One text for all languages** in the banner and the notices, as in ArcGIS.
 - **No record of who accepted.** What was shown, and when it changed, is in the audit log.
 
-### 5.6 Choices that are ours (`INFERRED`)
+### 5.6 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) Announcements are read by default, under the telemetry switch. (b) Forms and embedded pages are left out. (c) An answer lasts for a tab, or for
 a member's sign-in, not for a day or for ever. (d) The limits: 300 characters for a banner, 100 for a title, 10,000 for a notice. (e) `portals/self/settings` is public. (f) An

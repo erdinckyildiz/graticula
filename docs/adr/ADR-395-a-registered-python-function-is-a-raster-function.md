@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on how a function is called (measured in ArcGIS Pro, §4) · `MEDIUM` on what it costs a busy server (condition 1) · `MEDIUM` on §5.6 |
-| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are `INFERRED`. |
+| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | the fixed list of raster functions in ADR-043 and ADR-325, which others may now add to |
 | **Superseded by** | — |
 
@@ -100,7 +100,7 @@ Registering takes the privilege to publish tools. Replacing and deleting are its
 
 Functions that import `arcpy` or anything the tools' Python lacks; multidimensional input; key metadata, `selectRasters`; colour maps and attribute tables made by a function; running a function across several servers.
 
-### 5.6 INFERRED, for the owner to confirm
+### 5.6 ~~INFERRED, for the owner to confirm~~ Confirmed by the owner 2026-12-30
 
 (a) whoever may see an image may run the organization's functions on it; (b) a function that needs only an image is listed in every image service's `rasterFunctionInfos`; (c) a window, or a block of 1,024 cells, is told to the function as if it were the whole raster; (d) results are 32-bit floats, and
 bytes are drawn unstretched; (e) of an XML template only the name and the description are read, and whoever registers it is told so; (f) a registered function cannot be an image service's own default look; (g) a template is optional, and a typed name wins over its name; (h) registering takes

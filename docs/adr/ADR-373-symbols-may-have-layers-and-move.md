@@ -59,7 +59,7 @@ for a reader who asked the system for less of it (WCAG 2.3.3).
    always has, and the whole one beside it.
 6. **A tile style** has the line and the fill and not the marks: a style's circle layer over a line draws a disc at every
    vertex. The layer's own page draws from the features where the symbol has more than the tiles can say.
-7. **`INFERRED`** — our own choices, for confirmation:
+7. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
    (a) the whole symbol is published as `cimSymbol` beside `symbol`, and `defaultCimSymbol` beside `defaultSymbol`; these
    two names are ours, and other clients pass over them;
    (b) `symbolLayerDrawing` with `useSymbolLayerDrawing` is written on the renderer;

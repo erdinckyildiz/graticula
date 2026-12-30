@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the engine and the rights it runs with (tested, and walked) · `MEDIUM` on whether the kinds of step are the right ones · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -109,7 +109,7 @@ Under `/rest/content/workflows/{id}`: the workflow, its jobs with their filters,
 
 No mail: the server sends none, and a step that calls an address may tell a system that does. No timers or schedules, no loops over the records of a layer, no reports over jobs beyond their list. No step for desktop programs.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) **The item type is `Workflow`**, not ArcGIS's `Workflow Manager Service`: a program that finds that type would expect that product's interface.
 

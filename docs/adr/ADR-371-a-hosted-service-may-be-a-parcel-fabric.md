@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the format, the limits and the rules (read from a fabric that ArcGIS Pro made, §4) · `MEDIUM` on the choices of §5.9, which are ours |
-| **Decided** | 2026-12-28, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-28, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -108,7 +108,7 @@ up and changes its parcel types, adds parcels, shows how far a load is, validate
 editor makes an error an exception there. A service without layers has the block too, since the fabric brings its layers.
 Drawing, dividing and adjusting stay in ArcGIS Pro, as they do with ArcGIS Enterprise.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) The rules look at current features only. (b) The names of the system layers in layer 500000's document are ours: no public page shows it.
 (c) Administrative types take part in an operation when the operation names them, or when their boundary is touched. (d) `isretired` is a field

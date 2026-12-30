@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED` |
 | **Confidence** | `HIGH` on the answers, which are a reading of what the catalogue holds · `MEDIUM` on §5.6 |
-| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are `INFERRED`. |
+| **Decided** | 2026-12-30, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -59,7 +59,7 @@ No ArcGIS client has been seen to call them.
 4. **`find` compares places.** The same database and user is `exact`; the same database as another user is `partial`. So is a
    folder above or below a registered one. The address Pro uses for a database (ADR-299 §5c) counts as its address.
 5. **No connection is said.** A source is named by its path in the data-items listing.
-6. `INFERRED`:
+6. ~~`INFERRED`~~ Confirmed by the owner 2026-12-30:
    - (a) What a service reads is said to its owner and to an administrator, and is *no such service* to anybody else.
    - (b) Hosted data is listed too, with `byRef: false` and purpose `managed`: here it lies in a database with a name.
    - (c) `datasetID` and `byRef` of a layer, which 12.2 calls deprecated, are always said, whatever `keepDeprecatedProperties` asks.

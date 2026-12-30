@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the operations and their answers (Esri documents them) and on the synchronisation (§4) · `MEDIUM` on the choices of §5.10, which are ours |
-| **Decided** | 2026-12-28, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.10 are `INFERRED`. |
+| **Decided** | 2026-12-28, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.10 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -118,7 +118,7 @@ When the host ends it, or removes a guest, the guest's administrator still finds
 whether the items that came were kept. `endedCollaborations` beside `collaborations` in the answer holds these, so that a script that reads
 the list meets only collaborations that run. `removeParticipation` takes one off the list.
 
-### 5.10 Choices that are ours (`INFERRED`)
+### 5.10 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) An invitation is accepted only at the address it was made for. (b) Of a feature changed on both sides the guest's change stays. (c) The host's *as changes are made* is
 kept by the guest, which asks every minute. (d) When access is reduced to receiving, items sent before stay where they are. (e) A run that somebody started is recorded as `scheduled`, since the reference

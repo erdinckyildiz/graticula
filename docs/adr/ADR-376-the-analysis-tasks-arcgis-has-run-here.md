@@ -78,7 +78,7 @@ describes the tasks to the services, to the door and to Studio's forms.**
     *heat map*. A number is read as the person's language writes it: `1,5` is one and a half in Turkish. A number that can
     be read two ways, such as `1.250`, is not guessed: the form says so and shows both. A refusal of the server is shown in the person's
     language where it has a translation, beside the question it is about. One without a translation stays in English, whole.
-12. **`INFERRED`** — our own choices, for confirmation:
+12. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
     (a) a parameter that is known but has no effect here is named in the job's messages, and the run goes on;
     (b) five unfinished runs for one member, 200,000 features for one input, 1,000 places for travel areas;
     (c) elevation is chosen by coverage first and then by cell size;
