@@ -586,7 +586,7 @@ async function loadGroups() {
       : pageOf("groupRows", shown).map(g => `
       <tr class="pick" data-group="${h(g.name)}">
         <td class="name" translate="no"><span class="gtile" aria-hidden="true">${h(Array.from(g.title || g.name)[0] || "?").toUpperCase()}</span><a href="#/group/${encodeURIComponent(g.name)}"
-            >${h(g.title || g.name)}</a>${g.title && g.title !== g.name
+             translate="no">${h(g.title || g.name)}</a>${g.title && g.title !== g.name
           ? `<div class="val" style="font-weight:400">${h(g.name)}</div>` : ""}</td>
         <td class="val" data-l="Members may"><span>${g.itemUpdate === "allItems"
           ? "edit every item"
@@ -598,7 +598,7 @@ async function loadGroups() {
             // page, which a row opens — a button inside a row that is itself a link would be two targets in one.
             ? `<span class="val">not a member${g.mayJoin ? " · can join" : ""}</span>`
             : `<b>${h(g.standing)}</b>`}</td>
-        <td class="val" data-l="Owner"><span>${h(g.owner || "—")}</span></td>
+        <td class="val" data-l="Owner"><span translate="no">${h(g.owner || "—")}</span></td>
         <td class="num" data-l="Members"${g.members === 1 ? " data-one" : ""}><span>${num(g.members)}</span></td>
         <td class="num" data-l="Items"${g.items === 1 ? " data-one" : ""}><span>${num(g.items)}</span></td>
       </tr>`).join("");
@@ -666,7 +666,7 @@ function drawGroupsElsewhere(elsewhere, needle) {
           ? `<a href="${h(g.url)}group/${encodeURIComponent(g.name)}" target="_blank" rel="noopener"
               >${h(g.title || g.name)} <span aria-hidden="true">↗</span><span class="sr-only">, in ${h(orgOf(g))}
               (opens in a new tab)</span></a>`
-          : `<b>${h(g.title || g.name)}</b>`}${[g.title && g.title !== g.name ? h(g.name) : "",
+          : `<b translate="no">${h(g.title || g.name)}</b>`}${[g.title && g.title !== g.name ? h(g.name) : "",
             g.url ? "" : "No address to open it at"].filter(Boolean).map(line =>
             `<div class="val" style="font-weight:400">${line}</div>`).join("")}</td>
         <td class="val" data-l="Organization"><span>${h(orgOf(g))}</span></td>
@@ -748,7 +748,7 @@ async function showGroup(name, tab) {
   groupTab = GROUP_TABS.some(([id]) => id === tab) ? tab : "overview";
   showView("view-group", "groups");
 
-  $("groupCrumb").innerHTML = `<a href="#/groups">Groups</a> › <b>${h(name)}</b>`;
+  $("groupCrumb").innerHTML = `<a href="#/groups">Groups</a> › <b translate="no">${h(name)}</b>`;
   $("groupPicker").hidden = true;
 
   let one;
@@ -768,7 +768,7 @@ async function showGroup(name, tab) {
   $("groupTitle").textContent = one.title || one.name || name;
   // The crumb names the group as the heading does (UX sweep 2026-10-19): it said the id beside a heading that
   // said the title, two names for one page.
-  $("groupCrumb").innerHTML = `<a href="#/groups">Groups</a> › <b>${h(one.title || one.name || name)}</b>`;
+  $("groupCrumb").innerHTML = `<a href="#/groups">Groups</a> › <b translate="no">${h(one.title || one.name || name)}</b>`;
 
   // The summary as the page's subtitle. Absent for everybody, invitingly absent for a manager only:
   // ADR-034 condition 1 — do not show a reader an absence they cannot fill.
@@ -912,7 +912,7 @@ function drawGroupOverview(one) {
               ? "Join group adds you"
               : "its owner or a manager adds members"}</span>`
           : `a member <span class="val">— you read what is shared with it</span>`}</dd>
-    <dt>Owner</dt><dd>${h(one.owner || "—")}</dd>
+    <dt>Owner</dt><dd translate="no">${h(one.owner || "—")}</dd>
     <dt>Created</dt><dd>${day(one.createdAt)}</dd>
     <dt>Members</dt><dd>${one.members
       ? num(one.members.length)
@@ -1081,7 +1081,7 @@ function drawGroupMembers(one) {
           with the group</td></tr>` : ""}
         <tr>
           <td class="name" translate="no">${h(m.displayName || m.name)}${m.displayName && m.displayName !== m.name
-            ? `<div class="val" style="font-weight:400">${h(m.name)}</div>` : ""}${
+            ? `<div class="val" style="font-weight:400" translate="no">${h(m.name)}</div>` : ""}${
             // ADR-204 §5e item 16: the server names a member of another organization `organization\name`, and a
             // member's own name cannot hold a backslash — so the backslash is the mark, and the row says it in words.
             m.name.includes("\\") ? `<div class="faint memberfrom">From another organization</div>` : ""}</td>
@@ -1783,7 +1783,7 @@ function drawServiceAccounts(focus) {
       const role = (a.roles || []).map(roleDisplay).join(", ") || "no role";
       return `
       <tr${open ? ' class="on"' : ""}>
-        <td class="name" translate="no"><b>${h(a.name)}</b>
+        <td class="name" translate="no"><b translate="no">${h(a.name)}</b>
           <div class="rowmeta">${a.description ? `<span translate="no" dir="auto">${h(a.description)}</span> · ` : ""}made ${day(a.created)}</div></td>
         <td class="val" data-l="User type and role"><span>${h(userTypeDisplay(a.userType))} · ${h(role)}</span></td>
         <td class="val" data-l="Live keys and secrets"><span>${h(saLive(a))}</span></td>
@@ -2313,7 +2313,7 @@ function drawSecondFactorAsked() {
     : `<h4 id="sfAskedTitle">Asked to set it up at their next sign-in <span class="val">${num(names.length)}</span></h4>
        <p class="hint">They have no second factor yet. Signing in by password alone already stopped for them; their next
          sign-in in this console walks them through setting one up. Tell them to have their phone ready.</p>
-       <ul class="sfasked">${shown.map(n => `<li><a href="/studio/user/${encodeURIComponent(n)}">${h(n)}</a>${
+       <ul class="sfasked">${shown.map(n => `<li><a href="/studio/user/${encodeURIComponent(n)}" translate="no">${h(n)}</a>${
          n === signedInAs ? ` <span class="val">you</span>` : ""}</li>`).join("")}</ul>
        ${names.length > shown.length ? `<p class="hint">And ${num(names.length - shown.length)} more.</p>` : ""}`;
 }
@@ -2435,7 +2435,7 @@ function drawSignin() {
         sign-in.</td></tr>`
     : idpList.map((p, i) => `
       <tr>
-        <td class="name" translate="no"><b>${h(p.name)}</b>${p.enabled ? "" : ` <span class="hint">off: nobody can sign in with it</span>`}${samlExpiring(p)}${idpNotSetUp(p)}</td>
+        <td class="name" translate="no"><b translate="no">${h(p.name)}</b>${p.enabled ? "" : ` <span class="hint">off: nobody can sign in with it</span>`}${samlExpiring(p)}${idpNotSetUp(p)}</td>
         <td class="val idpissuer" data-l="Signs in through"><span><span class="hint">${idpKindName(p.kind)}</span>
           ${p.kind === "pki" ? `<span>${h(pkiNamedBy(p.usernameClaim))}</span>`
             : p.kind === "iwa" ? `<span>Named by the Windows account</span>` : `<code>${h(p.issuer)}</code>`}</span></td>
@@ -2913,7 +2913,7 @@ function drawIdpGroups() {
             : ""}</td>
         <td><select data-map-group="${i}" aria-label="Group here, row ${i + 1}">
           <option value="">no group here</option>
-          ${idpGroupNames.map(g => `<option ${m.group === g ? "selected" : ""}>${h(g)}</option>`).join("")}</select></td>
+          ${idpGroupNames.map(g => `<option ${m.group === g ? "selected" : ""} translate="no">${h(g)}</option>`).join("")}</select></td>
         <td><button type="button" class="tiny ghost" data-map-remove="${i}" aria-label="Remove row ${i + 1}">Remove</button></td>
       </tr>`).join("") : `<tr><td colspan="4" class="empty">No group is mapped, so roles and groups here are set by hand.
         Add a group to let ${h(p.name)}'s groups decide roles here.</td></tr>`}</tbody>
@@ -3112,7 +3112,7 @@ async function loadApps() {
         OAuth. Signing in with a name and password is unaffected.</td></tr>`
     : apps.map(a => `
       <tr>
-        <td class="name" translate="no"><b>${h(a.title)}</b>
+        <td class="name" translate="no"><b translate="no">${h(a.title)}</b>
           <div class="rowmeta">${typeof mcpSetAppOrigin === "function" ? h(mcpSetAppOrigin(a, day)) : (a.builtin ? "Came registered with this server" : `Registered ${day(a.createdAt)}`)}</div></td>
         <td class="val" data-l="App ID"><span><code>${h(a.clientId)}</code></span></td>
         <td class="val" data-l="Returns to"><span>${(a.redirectUris || []).map(u => `<div><code>${h(u)}</code></div>`).join("")}</span></td>
@@ -4337,7 +4337,7 @@ async function readUpdateColumns() {
       : `<p class="hint">${said.rows != null ? `${num(said.rows)} feature${said.rows === 1 ? "" : "s"} in the file. ` : ""}Where each
           of its columns goes:</p>
         <table class="mapcols"><thead><tr><th>In the file</th><th>Into the layer's</th></tr></thead><tbody>
-        ${fields.map(f => `<tr><td>${h(f.name)}</td><td><select data-map-from="${h(f.name)}" aria-label="Where ${h(f.name)} goes">
+        ${fields.map(f => `<tr><td translate="no">${h(f.name)}</td><td><select data-map-from="${h(f.name)}" aria-label="Where ${h(f.name)} goes">
             <option value="">— leave out —</option>
             ${columns.map(c => `<option value="${h(c)}"${c === f.suggested ? " selected" : ""}>${h(c)}</option>`).join("")}
           </select></td></tr>`).join("")}
@@ -4957,7 +4957,7 @@ function drawLegend() {
   // about where in the world it is looking.
   $("legend").innerHTML = [...shown.entries()].map(([name, s]) =>
     `<span title="The colour the server publishes for this layer"><i class="swatch"
-       style="background:${h(s.colour)}"></i><b>${h(name)}</b>${s.outOfRange
+       style="background:${h(s.colour)}"></i><b translate="no">${h(name)}</b>${s.outOfRange
          ? ` <span class="val">not drawn at this scale</span>` : ""}</span>`).join("")
     + `<span style="margin-inline-start:auto">EPSG:3857</span>`;
 }
@@ -5249,7 +5249,7 @@ async function followDrawnRange(mapView, name, doc) {
     if ((note.dataset.state || "") === (out || "")) return;
     note.dataset.state = out || "";
     note.hidden = !out;
-    note.innerHTML = !out ? "" : `<span>${out === "in" ? "Zoom in" : "Zoom out"} to see <b>${h(name)}</b>. It draws ${
+    note.innerHTML = !out ? "" : `<span>${out === "in" ? "Zoom in" : "Zoom out"} to see <b translate="no">${h(name)}</b>. It draws ${
       out === "in" ? `from 1:${num(Math.round(min))} in` : `down to 1:${num(Math.round(max))}`}.</span>
       <button type="button" class="tiny" id="visRangeGo">Zoom to where it draws</button>`;
   };
@@ -5450,7 +5450,7 @@ function drawRecycleBin() {
       const slash = title.lastIndexOf("/");
       return `
       <tr>
-        <td class="name" translate="no"><b>${h(slash >= 0 ? title.slice(slash + 1) : title)}</b>
+        <td class="name" translate="no"><b translate="no">${h(slash >= 0 ? title.slice(slash + 1) : title)}</b>
           <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || (e.kind ? itemTypeName(e.kind) : "Item"))}${slash >= 0 ? ` in ${h(title.slice(0, slash))}` : ""}${e.tables
             ? ` · ${num(e.tables)} table${e.tables === 1 ? "" : "s"} of data` : ""}</div></td>
         <td class="val" data-l="Deleted"><span>${h(day(e.deleted))}</span></td>
@@ -5963,7 +5963,7 @@ function drawMyContentList() {
           const facts = [
             stopped ? pill("stopped") : "",
             `${sharing}${i.because === "administrativeoverride" ? ` <span class="val">by override</span>` : ""}`,
-            i.owner && i.scope !== "mine" ? `<span title="Owner">${h(i.owner)}</span>` : "",
+            i.owner && i.scope !== "mine" ? `<span title="Owner"><bdi translate="no">${h(i.owner)}</bdi></span>` : "",
             i.kind === "ImageServer" ? "" : `<span>${num(i.layers)} layer${i.layers === 1 ? "" : "s"}</span>`,
             `<span title="Service folder">${i.folder ? `service folder ${h(i.folder)}` : "service root"}</span>`,
             folderNote(i),
@@ -6084,7 +6084,7 @@ let contentBulkSaid = "";
 function pickCell(item, key) {
   return `<td class="tick" data-tick>${item.scope === "mine"
     ? `<input type="checkbox" data-pick="${h(key)}"${contentPicked.has(key) ? " checked" : ""}
-        aria-label="Select ${h(item.bare || item.name)}">`
+        aria-label="Select ${h(item.title || item.bare || item.name)}">`
     : ""}</td>`;
 }
 
@@ -6239,7 +6239,7 @@ document.addEventListener("click", async e => {
       `<div class="stacked"><label for="moveTo">Folder</label>
         <select id="moveTo">
           <option value="">Not in a folder</option>
-          ${myFolders.map(f => `<option value="${h(f.id)}">${h(f.title)}</option>`).join("")}
+          ${myFolders.map(f => `<option value="${h(f.id)}" translate="no">${h(f.title)}</option>`).join("")}
         </select></div>
        <p class="hint">Folders only organise your content. Moving changes no address and no sharing.</p>`,
       "bulkmove", "Move");
@@ -6584,7 +6584,7 @@ async function showWebMapItem(id) {
     const filtered = layer.layerDefinition && layer.layerDefinition.definitionExpression;
     const title = layer.title || layer.id || (service ? service.split("/").pop() : "Layer");
     return `<li><span class="kindtag">${h(WM_KIND[layer.layerType] || layer.layerType || "Layer")}</span>
-      <b>${service ? `<a href="#/service/${service.split("/").map(encodeURIComponent).join("/")}">${h(title)}</a>` : h(title)}</b>
+      <b>${service ? `<a href="#/service/${service.split("/").map(encodeURIComponent).join("/")}" translate="no">${h(title)}</a>` : h(title)}</b>
       <span class="rowmeta">${[styled ? "styled in this map" : "", filtered ? "filtered" : "",
         layer.isReference ? "drawn over the map" : ""].filter(Boolean).join(" · ")}</span></li>`;
   };
@@ -6737,7 +6737,7 @@ function drawMapAreasList() {
   list.innerHTML = state.areas.length === 0
     ? `<p class="hint">This map has no offline areas yet.</p>`
     : `<ul class="maplayers">${state.areas.map(a => `<li>
-        <b>${h(a.title)}</b>
+        <b translate="no">${h(a.title)}</b>
         <span class="rowmeta">${h(a.status)} · packaged ${h(day(a.refreshed))} · ${num((a.packages || []).length)} package${(a.packages || []).length === 1 ? "" : "s"}
           (${h((a.packages || []).map(p => `${p.service.split("/").pop()}, ${size(p.size)}${p.replicaRegistered ? "" : ", its replica is gone"}`).join("; ") || "none")})</span>
         <button type="button" class="tiny" data-area-refresh="${h(a.id)}" aria-label="Refresh the area ${h(a.title)}">Refresh</button>
@@ -6970,7 +6970,7 @@ function taskReachNote(layer, usernames) {
 
   if (groups.length) {
     lines.push(`<p class="hint">Assignees change their tasks through the shared update group${groups.length === 1 ? "" : "s"}
-      ${groups.map(g => `<b>${h(g.title)}</b>`).join(", ")}.</p>`);
+      ${groups.map(g => `<b translate="no">${h(g.title)}</b>`).join(", ")}.</p>`);
   }
 
   if (cannotEdit.length) {
@@ -7016,13 +7016,13 @@ function drawMapTasks() {
       no tasks for it, and no other layer can be enabled for tasks until the settings are removed.</p>`;
   } else if (on) {
     const people = (tasks.assignees || []).map(a => a.label || a.username);
-    status = `<p><b>Enabled</b> on the layer <b>${h(layer?.title || tasks.layer || "—")}</b>.</p>
+    status = `<p><b>Enabled</b> on the layer <b translate="no">${h(layer?.title || tasks.layer || "—")}</b>.</p>
       <dl class="facts2 tasksfacts">
         <dt>Task types</dt><dd>${h(someOf(tasks.types || []))}</dd>
         <dt>Assignees</dt><dd>${h(someOf(people))}</dd>
       </dl>`;
   } else if (!eligible.length) {
-    const reasons = layers.map(l => `<li><b>${h(l.title)}</b>: ${h(l.why || "")}</li>`).join("");
+    const reasons = layers.map(l => `<li><b translate="no">${h(l.title)}</b>: ${h(l.why || "")}</li>`).join("");
     status = `<p><b>Not available:</b> no layer of this map can hold tasks.</p>
       <p class="hint">A task layer is a hosted point, line or polygon layer of this server that you own.${reasons
         ? "" : ` This map has no feature layer yet; <a href="${viewer}">add one in the Map Viewer</a>.`}</p>
@@ -7050,12 +7050,12 @@ function drawMapTasks() {
     form = `
       <div class="taskform">
         ${single
-          ? `<div class="field-static"><span class="fieldname">Layer</span><b>${h(layer.title)}</b>${on
+          ? `<div class="field-static"><span class="fieldname">Layer</span><b translate="no">${h(layer.title)}</b>${on
               ? `<span class="hint">To use another layer, disable tasks first.</span>` : ""}</div>`
           : `<label class="field">Layer that holds the tasks
               <select id="mapTasksLayer" aria-describedby="mapTasksLayerHint">
                 ${layers.map(l => `<option value="${h(l.id)}"${l.eligible ? "" : " disabled"}${
-                  l.id === layer?.id ? " selected" : ""}>${h(l.title)}${l.eligible ? "" : ` (${h(l.why || "")})`}</option>`).join("")}
+                  l.id === layer?.id ? " selected" : ""}${l.eligible ? ' translate="no"' : ""}>${h(l.title)}${l.eligible ? "" : ` (${h(l.why || "")})`}</option>`).join("")}
               </select></label>
             <p class="hint" id="mapTasksLayerHint">The fields this layer lacks are added to it: task type, assignee, status,
               priority, due date, description and notes.</p>`}
@@ -7124,7 +7124,7 @@ function drawTaskPeople() {
   list.innerHTML = people.length
     ? people.map(p => `<label class="check" data-person-row="${h((p.label + " " + p.username).toLowerCase())}">
         <input type="checkbox" data-map-task-person="${h(p.username)}"${picked.has(p.username) ? " checked" : ""}>
-        <span>${h(p.label)}${p.label !== p.username ? ` <span class="rowmeta">${h(p.username)}</span>` : ""}</span></label>`).join("")
+        <span><bdi translate="no">${h(p.label)}</bdi>${p.label !== p.username ? ` <span class="rowmeta" translate="no">${h(p.username)}</span>` : ""}</span></label>`).join("")
       + `<p class="hint" id="mapTasksNoMatch" hidden>No member matches.</p>`
     : `<p class="hint">No members to list.</p>`;
 
@@ -7361,7 +7361,7 @@ function drawMapAbout(editing = false) {
   $("mapAbout").innerHTML = `
     <h4>Summary</h4>
     <p>${map.snippet ? `<span translate="no" dir="auto">${h(map.snippet)}</span>` : `<span class="hint">No summary yet. A line on what the map shows makes it easier to find.</span>`}</p>
-    ${(map.tags || []).length ? `<p class="tagline">${map.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
+    ${(map.tags || []).length ? `<p class="tagline">${map.tags.map(t => `<span class="tag" translate="no">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
     ${map.description ? `<div class="mapdescription" translate="no" dir="auto">${h(map.description).replace(/\n/g, "<br>")}</div>`
       : `<p class="hint">No description yet.<span class="widewords"> What the map is for, where its data comes from and how current it is.</span></p>`}
@@ -7495,7 +7495,7 @@ document.addEventListener("click", async event => {
       const mine = (listed.groups || []).filter(g => g.mayManage || had.has(g.name));
       $("mapShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
         ? mine.map(g => `<label class="check"><input type="checkbox" data-map-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
-            <span><b>${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
+            <span><b translate="no">${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
         : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
       for (const box of document.querySelectorAll("[data-map-group]")) box.onchange = changed;
     }).catch(e => { $("mapShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
@@ -7584,7 +7584,7 @@ document.addEventListener("click", async event => {
       ? { kind, id: mapOpen?.id, name: mapOpen?.title, owner: mapOpen?.owner }
       : { kind, qualified: serviceOpen?.qualified, name: serviceOpen?.name, folder: serviceOpen?.folder, owner: serviceItem?.owner };
 
-    $("changeOwnerBody").innerHTML = `<p>Give <b>${h(ownerChanging.name || "")}</b> to another member.
+    $("changeOwnerBody").innerHTML = `<p>Give <b translate="no">${h(ownerChanging.name || "")}</b> to another member.
         <span class="hint">Now: ${h(ownerChanging.owner || "—")}</span></p>
       <div class="stacked"><label for="changeOwnerFind">Find a member</label>
         <input type="search" id="changeOwnerFind" autocomplete="off" placeholder="Type part of a name"></div>
@@ -7607,7 +7607,7 @@ document.addEventListener("click", async event => {
         const find = ($("changeOwnerFind")?.value || "").trim().toLowerCase();
         const shown = members.filter(name => !find || name.toLowerCase().includes(find));
         $("changeOwnerTo").innerHTML = shown.length
-          ? shown.map((name, i) => `<option value="${h(name)}"${i === 0 ? " selected" : ""}>${h(name)}</option>`).join("")
+          ? shown.map((name, i) => `<option value="${h(name)}"${i === 0 ? " selected" : ""} translate="no">${h(name)}</option>`).join("")
           : `<option value="">${members.length ? "No member matches" : "No other member to give it to"}</option>`;
       };
       drawMembers();
@@ -7679,7 +7679,7 @@ function rowMenu(i, { open = "", tiles = null, document: doc = null, documentLab
   ].filter(Boolean).join("");
 
   return items ? `<details class="menu">
-      <summary title="More" aria-label="More actions for ${h(i.bare || i.name)}">⋯</summary>
+      <summary title="More" aria-label="More actions for ${h(i.title || i.bare || i.name)}">⋯</summary>
       <div class="sheet">${items}${note ? `<div class="note">${h(note)}</div>` : ""}</div>
     </details>` : "";
 }
@@ -7690,7 +7690,7 @@ function mapRow(i) {
 
   const facts = [
     pill(i.sharing),
-    i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
+    i.scope !== "mine" && i.owner ? `<span title="Owner"><bdi translate="no">${h(i.owner)}</bdi></span>` : "",
     folderNote(i),
     contentSort === "leastUsed" ? "<span>Not counted (map)</span>" : "",
     `<span title="Modified">${day(i.updated)}</span>`,
@@ -7705,7 +7705,7 @@ function mapRow(i) {
         : thumbnailFor(m.cover) ? `<img class="thumb" alt="" loading="lazy" data-thumb="${h(thumbnailFor(m.cover))}">`
         : `<div class="thumb empty mapthumb" aria-hidden="true"></div>`}</a></td>
     <td class="name" translate="no">
-      <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}">${h(i.name)}</a>
+      <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}" translate="no">${h(i.name)}</a>
         <span class="svctype type">Web map</span></div>
       ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
       <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
@@ -7902,7 +7902,7 @@ async function showService(qualified) {
 
   $("serviceCrumb").innerHTML =
     `<a href="${h(backTo.hash)}">${h(backTo.label)}</a>
-     › ${folder ? h(folder) : "root"} › <b>${h(name)}</b>`;
+     › ${folder ? `<span translate="no">${h(folder)}</span>` : "root"} › <b translate="no">${h(name)}</b>`;
   $("serviceFacts").textContent = "";
 
   // <b>Named before anything is fetched.</b> The three requests below take a moment on a cold
@@ -8885,7 +8885,7 @@ function layersAndTablesSaid(layers, tables) {
  * service with no layers lists its tables without the heading, which would then be a heading over everything.
  */
 function layerOptionsMarkup(layers, tables, selected) {
-  const option = l => `<option value="${h(String(l.id ?? 0))}"${String(l.id) === String(selected) ? " selected" : ""}>${
+  const option = l => `<option value="${h(String(l.id ?? 0))}"${String(l.id) === String(selected) ? " selected" : ""} translate="no">${
     h(l.shown || l.name || `layer ${l.id}`)}</option>`;
   if (tables.length === 0) return layers.map(option).join("");
   if (layers.length === 0) return tables.map(option).join("");
@@ -8987,7 +8987,7 @@ function drawServiceLayers(layers, qualified) {
   const tableRows = serviceTables.map(table => `<tr>
         <td class="lid">${num(table.id ?? 0)}</td>
         <td class="lsw"><span class="rowicon tableicon">${icon("table")}</span></td>
-        <td class="name" translate="no"><a href="#/service/${itemOf}?tab=data&layer=${table.id ?? 0}">${h(table.shown || table.name || "")}</a>
+        <td class="name" translate="no"><a href="#/service/${itemOf}?tab=data&layer=${table.id ?? 0}" translate="no">${h(table.shown || table.name || "")}</a>
           <div class="rowmeta">table · id ${num(table.id ?? 0)}</div></td>
       </tr>`).join("");
   $("serviceLayersHead").textContent = serviceTables.length === 0 ? "Layers"
@@ -9040,7 +9040,7 @@ function drawServiceLayers(layers, qualified) {
           : `<span class="geoswatch" data-geoswatch="${h(layer.name || "")}"></span>`}</td>
         <td class="name${nested ? " nested" : ""}">${group
             ? h(layer.name || "")
-            : `<a href="${at}">${h(layer.shown || layer.name || "")}</a>`}
+            : `<a href="${at}" translate="no">${h(layer.shown || layer.name || "")}</a>`}
           <div class="rowmeta">${h(said)}</div>${advice}</td>
 
         <!--
@@ -9361,7 +9361,7 @@ async function drawServiceDetails(qualified, knownKind) {
       ["Owner", `${h(item.owner || "—")}${may("admin:manageAllContent")
         ? ` <button type="button" class="linkbtn" data-change-owner="service">Change owner…</button>` : ""}`],
       // ADR-114: two kinds of folder, and each named for what it is — the service's is in its address.
-      ["Service folder", item.folder ? h(item.folder) : `<span class="val">the site root</span>`],
+      ["Service folder", item.folder ? `<span translate="no">${h(item.folder)}</span>` : `<span class="val">the site root</span>`],
       ...(item.scope === "mine" ? [["Folder", `<span id="svcContentFolder">${folderTitleOf(item.contentFolder)}</span>`]] : []),
       // Which groups, beside the pill that says *group* — Settings › General already named them (design review
       // 2026-10-01).
@@ -9370,7 +9370,7 @@ async function drawServiceDetails(qualified, knownKind) {
       ["Sharing", `${item.manages === false || isOutsider()
          ? `<span title="Only its owner or an administrator changes who can reach this">${pill(item.sharing)}</span>`
          : `<button class="pillbtn" data-share="${h(item.name)}" title="Set who can reach this">${pill(item.sharing)}</button>`}${(item.sharedWith || []).length
-           ? ` ${h(item.sharedWith.map(g => g.title || g.name).join(", "))}` : ""}`],
+           ? ` <span translate="no">${h(item.sharedWith.map(g => g.title || g.name).join(", "))}</span>` : ""}`],
       // <b>Only when it is known, rather than inferred from the folder's name.</b> A service in
       // a folder called `hosted` is usually hosted and a convention is not a fact; the
       // administrative listing carries the answer and Studio's reader may not have it, so the
@@ -9742,7 +9742,7 @@ async function loadServiceData() {
           <tbody>${fields.map(field => `
             <tr>
               <td class="name" translate="no">${h(field.alias || field.name || "")}</td>
-              <td class="mono">${h(field.name || "")}</td>
+              <td class="mono" translate="no">${h(field.name || "")}</td>
               <td class="val">${h((field.type || "").replace(/^esriFieldType/, ""))}</td>
               <td class="num">${field.length ? num(field.length) : ""}</td>
               ${may ? `<td class="right">${dataDroppable(field)
@@ -9833,7 +9833,7 @@ async function loadServiceData() {
         <table>
           <thead><tr>${shown.map(f => `<th aria-sort="${dataTable.order !== f.name ? "none"
             : dataTable.descending ? "descending" : "ascending"}"><button type="button" class="thsort"
-              data-data-sort="${h(f.name)}" title="Order by ${h(f.alias || f.name)}">${h(f.alias || f.name)}${
+              data-data-sort="${h(f.name)}" title="Order by ${h(f.alias || f.name)}"><span translate="no">${h(f.alias || f.name)}</span>${
               arrow(f)}</button></th>`).join("")}</tr></thead>
           <tbody>${rows.length === 0
             ? `<tr><td colspan="${Math.max(1, shown.length)}" class="empty">No rows in this layer
@@ -9842,7 +9842,7 @@ async function loadServiceData() {
                 const value = (feature.attributes || {})[f.name];
                 const shownValue = value !== null && value !== undefined && (f.type || "") === "esriFieldTypeDate"
                   && Number.isFinite(value) ? new Date(value).toLocaleString() : value;
-                return `<td${typeof value === "number" && (f.type || "") !== "esriFieldTypeDate" ? ' class="num"' : ""}>${
+                return `<td${typeof value === "number" && (f.type || "") !== "esriFieldTypeDate" ? ' class="num"' : ""} translate="no">${
                   value === null || value === undefined ? '<span class="val">—</span>' : h(String(shownValue))
                 }</td>`;
               }).join("")}</tr>`).join("")}</tbody>
@@ -10102,7 +10102,7 @@ function drawShareGroupList() {
     ? `<p class="hint">Not shared with any group. <b>Edit group sharing</b> offers the groups you are a
          member of.</p>`
     : `<div class="chips">${[...sharing.wanted].map(name =>
-        `<span class="chip">${h(named.get(name) || name)}${(sharing.updaters || new Set()).has(name)
+        `<span class="chip"><bdi translate="no">${h(named.get(name) || name)}</bdi>${(sharing.updaters || new Set()).has(name)
           ? ` <span class="kindtag">Shared update: members can edit</span>` : ""}
            <button type="button" class="tiny ghost" data-unshare="${h(name)}"
              aria-label="Stop sharing with ${h(named.get(name) || name)}"
@@ -10512,11 +10512,11 @@ function describedAs(item) {
 
   // ADR-111: the words it is found by, under what it is.
   const tags = (item.tags || []).length
-    ? `<p class="tagline">${item.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : "";
+    ? `<p class="tagline">${item.tags.map(t => `<span class="tag" translate="no">${h(t)}</span>`).join("")}</p>` : "";
 
   // Its credits, which every map that draws it shows in its attribution (copyrightText, Portal's Credits).
   const credits = item.credits
-    ? `<p class="hint credits" title="${h(item.credits)}"><span class="key">Credits</span> ${h(item.credits)}</p>` : "";
+    ? `<p class="hint credits" title="${h(item.credits)}"><span class="key">Credits</span> <bdi translate="no">${h(item.credits)}</bdi></p>` : "";
 
   // D-305: its terms of use (ADR-202's licenseInfo), which an open-data portal states and every ArcGIS client reads.
   // Folded, because they can run to pages, and as written: line breaks kept, nothing read as markup.
@@ -10542,7 +10542,7 @@ function itemCategoriesLine(item, which) {
   const sort = item.manages === false || !item.itemId ? "" : `<button type="button" class="tiny ghost"
     data-item-categorize="${which}">${paths.length ? "Change categories" : "Categorize"}</button>`;
   return paths.length || sort
-    ? `<p class="hint itemcats">${paths.length ? `<span class="key">Categories</span> ${paths.map(h).join(", ")} ` : ""}${sort}</p>`
+    ? `<p class="hint itemcats">${paths.length ? `<span class="key">Categories</span> <span translate="no">${paths.map(h).join(", ")}</span> ` : ""}${sort}</p>`
     : "";
 }
 
@@ -10934,7 +10934,7 @@ function drawServiceVis() {
   // map of nothing. The sentence says where its rows are instead of leaving a reader to wonder where it went.
   const tablesNote = $("visTables");
   if (tablesNote) {
-    const names = serviceTables.map(t => `<b>${h(t.shown || t.name || "")}</b>`);
+    const names = serviceTables.map(t => `<b translate="no">${h(t.shown || t.name || "")}</b>`);
     const listed = names.length <= 1 ? names.join("")
       : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
     const first = serviceTables[0];
@@ -10962,7 +10962,7 @@ function drawServiceVis() {
   picker.innerHTML = drawable.map(l =>
     `<a href="#" data-vis-layer="${num(l.id ?? 0)}"${
       String(l.id) === wanted ? ' aria-current="page"' : ""} title="${h(l.shown || l.name || "")}"
-      >${num(l.id ?? 0)} · ${h(l.shown || l.name || `layer ${l.id}`)}</a>`).join("");
+      >${num(l.id ?? 0)} · <span translate="no">${h(l.shown || l.name || `layer ${l.id}`)}</span></a>`).join("");
 
   // <b>The link follows the picker.</b> A Symbology link that always opened the first layer
   // would be worse than none on a service with several: it would look like it worked.
@@ -11110,7 +11110,7 @@ function drawVisStyle() {
     // what the layer page did before it drew the editor.
     const path = serviceOpen.qualified.split("/").map(encodeURIComponent).join("/");
     drawSymStrip(name, placeOf(name), [`<a href="#/content">Content</a>`,
-      `<a href="#/service/${path}">${h(serviceOpen.name)}</a>`]);
+      `<a href="#/service/${path}" translate="no">${h(serviceOpen.name)}</a>`]);
 
     const drawn = section("the symbology", () => loadSymbology(name), "symState");
     lockForReader(name, { ...layerNamed(name), manages: may, owner: serviceItem?.owner }, host);
@@ -11382,7 +11382,7 @@ async function drawGeneralSharing(name, folder) {
 
   box.dataset.sharing = item.sharing || "private";
   box.innerHTML = `Shared with: <b>${h(said[item.sharing] || item.sharing)}</b>${
-    groups.length ? ` — ${groups.map(h).join(", ")}` : ""}`;
+    groups.length ? ` — <span translate="no">${groups.map(h).join(", ")}</span>` : ""}`;
 }
 
 /**
@@ -11563,7 +11563,7 @@ async function drawFeatureFacts(name, folder) {
   // about its rows — less the title, which only WMS, WFS and OGC API Features show and none of them serves a table.
   const featureBlocks = list => list.map(one => `
       <div class="layerblock">
-        <b id="layerName-${h(one.name || "")}">${h(one.name || "")}</b> <span class="rowmeta">${one.isTable ? "table · " : ""}id ${num(one.id ?? 0)}</span>
+        <b id="layerName-${h(one.name || "")}" translate="no">${h(one.name || "")}</b> <span class="rowmeta">${one.isTable ? "table · " : ""}id ${num(one.id ?? 0)}</span>
         ${st.manages && !one.isTable ? layerTitleMarkup({ ...layerNamed(one.name || ""), ...(content.get(one.name || "") || {}) }, one.name || "") : ""}
         ${st.manages ? layerTimeMarkup({ ...layerNamed(one.name || ""), ...(content.get(one.name || "") || {}) }, one.name || "") : ""}
         ${st.manages && stewarded(layerNamed(one.name || "")) ? `
@@ -12530,7 +12530,7 @@ function layerTitleMarkup(l, name) {
 function layerRangeMarkup(l, name) {
   return `
       <h4>Visible range</h4>
-      <p class="hint" style="margin-top:0">For <b>${h(name)}</b>.</p>
+      <p class="hint" style="margin-top:0">For <b translate="no">${h(name)}</b>.</p>
       <div class="setting"><label class="q" for="minScale">Hide when zoomed out beyond (minimum scale):</label>
         <span class="u" style="width:auto;margin-inline-end:6px">1:</span><input type="number" id="minScale" min="0" step="1" placeholder="no limit"
           value="${l.minScale > 0 ? Math.round(l.minScale) : ""}"></div>
@@ -12899,7 +12899,7 @@ function showRemoveMember(name, held) {
   const box = $("removeMember");
 
   $("removeWho").dataset.member = name;
-  $("removeWho").innerHTML = `Removing <b>${h(name)}</b>.`;
+  $("removeWho").innerHTML = `Removing <b translate="no">${h(name)}</b>.`;
 
   const list = [];
   if (held.services.length) list.push(`<li><b>${num(held.services.length)}</b> service(s): `
@@ -12920,7 +12920,7 @@ function showRemoveMember(name, held) {
   // that exists to be told no.
   $("removeTo").innerHTML = `<option value="">choose a member…</option>`
     + (memberNames || []).filter(n => n !== name)
-        .map(n => `<option value="${h(n)}">${h(n)}</option>`).join("");
+        .map(n => `<option value="${h(n)}" translate="no">${h(n)}</option>`).join("");
 
   box.style.display = "";
 }
@@ -12955,7 +12955,7 @@ async function loadEmptyServices() {
     ? `<tr><td colspan="3" class="empty">${h(withoutRefs(r.note))}</td></tr>`
     : rows.map(e => `<tr>
         <td><span class="name" translate="no">${h(e.name)}</span></td>
-        <td class="val">${h(e.folder || "Site (root)")}</td>
+        <td class="val"${e.folder ? ' translate="no"' : ""}>${h(e.folder || "Site (root)")}</td>
         <td>${pill(e.sharing)}</td>
       </tr>`).join("");
 
@@ -15404,7 +15404,7 @@ function drawSymbologyFields(chosen) {
   }
 
   box.innerHTML = usable.map(f =>
-      `<option value="${h(f.name)}"${f.name === chosen ? " selected" : ""}>${h(f.name)}</option>`)
+      `<option value="${h(f.name)}"${f.name === chosen ? " selected" : ""} translate="no">${h(f.name)}</option>`)
     .join("");
 }
 
@@ -15433,7 +15433,7 @@ function drawExtraFields(chosen) {
 
     box.innerHTML = `<option value="">— none —</option>` + symFields
       .map(f => `<option value="${h(f.name)}"${
-        f.name === chosen[at] ? " selected" : ""}>${h(f.name)}</option>`)
+        f.name === chosen[at] ? " selected" : ""} translate="no">${h(f.name)}</option>`)
       .join("");
   }
 }
@@ -15692,7 +15692,7 @@ function drawSymStrip(name, at, trail) {
   // its single layer, which is what a one-layer import is called.
   crumb.innerHTML = at && at.bare === name
     ? trail.join(" › ")
-    : `${trail.join(" › ")} › <b>${h(name)}</b>`;
+    : `${trail.join(" › ")} › <b translate="no">${h(name)}</b>`;
 
   // <b>The list is drawn even for one layer, and that is not the same call as the switcher.</b>
   // A segmented control of one was a control with nothing to choose; this is a heading that says
@@ -16657,7 +16657,7 @@ async function loadMembers() {
   if (memberGroups === null) {
     try { memberGroups = ((await api("/admin/groups")) || {}).groups || []; } catch { memberGroups = []; }
     $("mfGroup").innerHTML = `<option value="">Any group</option>` + memberGroups.map(g =>
-      `<option value="${h(g.name)}">${h(g.title || g.name)}</option>`).join("");
+      `<option value="${h(g.name)}" translate="no">${h(g.title || g.name)}</option>`).join("");
   }
   $("mfGroup").value = memberFilter.group;
 
@@ -16696,8 +16696,8 @@ async function loadMembers() {
         same square every time and on every deployment.
       -->
       <td class="name" translate="no"><span class="whorow">${memberAvatar(m)}
-        <span><a href="#/user/${encodeURIComponent(m.name)}">${h(m.displayName || m.name)}</a>
-          <span class="val" style="display:block;font-weight:400">${h(m.name)}${m.disabled ? " · disabled" : ""}</span>${m.signsInWith
+        <span><a href="#/user/${encodeURIComponent(m.name)}" translate="no">${h(m.displayName || m.name)}</a>
+          <span class="val" style="display:block;font-weight:400"><bdi translate="no">${h(m.name)}</bdi>${m.disabled ? " · disabled" : ""}</span>${m.signsInWith
           ? `<span class="hint" style="display:block">signs in with ${h(m.signsInWith)}</span>`
           : ""}</span></span></td>
       <td class="val" data-l="Last login" title="${m.lastSignIn ? h(new Date(m.lastSignIn).toLocaleString()) : "Has never signed in"}">${h(lastSignInText(m.lastSignIn))}</td>
@@ -17024,7 +17024,7 @@ async function openItemCategorize(which = "") {
   const mine = new Set(item.categories || []);
   const manager = may("admin:manageAllContent");
 
-  $("catDialogTitle").textContent = `Categorize ${item.bare || item.name}`;
+  $("catDialogTitle").textContent = `Categorize ${item.title || item.bare || item.name}`;
   $("catDialogBody").innerHTML = itemCategories.length
     ? `<p class="hint">ArcGIS clients offer these categories to filter by, and list this item under the ones ticked.</p>
        ${categoryTree(itemCategories, c => `<label><input type="checkbox" data-cat-assign="${h(c.id)}"${
@@ -17648,7 +17648,7 @@ function drawProfile() {
   $("profilePhoto").innerHTML = `${memberAvatar({ name: p.name, photo: p.photo }, " big")}${p.mayEdit
     ? `<button type="button" class="tiny ghost" id="photoOpen">${p.photo ? "Change photo" : "Add a photo"}</button>` : ""}`;
   $("profileName").textContent = p.displayName || p.name;
-  $("profileSub").textContent = [p.name, p.email].filter(Boolean).join(" · ") + (p.disabled ? " · disabled" : "");
+  $("profileSub").innerHTML = `<span translate="no">${h([p.name, p.email].filter(Boolean).join(" · "))}</span>${p.disabled ? " · disabled" : ""}`;
 
   const facts = p.mayEdit ? `
     <dl class="profilefacts">
@@ -18062,7 +18062,7 @@ function drawStatusVerdict(rows) {
     + (refusing.length ? count("Refusing for now", refusing.length, "warn") : "");
 
   // An organization's service is Server's page, wherever this verdict is read (System's Status since ADR-221).
-  const link = r => `<a href="${surfaceHref("server", `service/${encodeURIComponent(r.qualified)}`)}">${h(r.qualified)}</a>`;
+  const link = r => `<a href="${surfaceHref("server", `service/${encodeURIComponent(r.qualified)}`)}" translate="no">${h(r.qualified)}</a>`;
   $("statusIssues").innerHTML = [
     ...failing.map(r => `<li>${pill("failing")}<p>${link(r)}: ${h(failingSays(failingOf(r)))}</p>
       <a class="btn tiny" href="${failingLogHref(r.qualified)}">Read its warnings</a></li>`),
@@ -18791,7 +18791,7 @@ async function loadServices() {
         </td>
 
         <td class="col type">${h(typeOf(r))}</td>
-        <td class="col folder">${h(r.folder || "Site (root)")}</td>
+        <td class="col folder"${r.folder ? ' translate="no"' : ""}>${h(r.folder || "Site (root)")}</td>
         <td class="col status">${statusPill}</td>
         <td class="acts">${stopControl}${deleteControl}</td>
       </tr>`;
@@ -19373,7 +19373,7 @@ function showLayer(name, page, pending = null) {
     // refusal toast and a bounce. Studio's trail is *My content › the service › this layer*, which is
     // the path they actually came along.
     if (home === "services") {
-      trail.push(`<a href="#/services${at.folder ? "/" + encodeURIComponent(at.folder) : ""}">${
+      trail.push(`<a href="#/services${at.folder ? "/" + encodeURIComponent(at.folder) : ""}"${at.folder ? ' translate="no"' : ""}>${
         h(at.folder || "Site (root)")}</a>`);
     }
 
@@ -19383,13 +19383,13 @@ function showLayer(name, page, pending = null) {
       && (k.folder || null) === at.folder).length;
 
     if (siblings > 1 || home === "content") {
-      trail.push(`<a href="#/service/${encodeURIComponent(at.service)}">${h(at.bare)}</a>`);
+      trail.push(`<a href="#/service/${encodeURIComponent(at.service)}" translate="no">${h(at.bare)}</a>`);
     }
   } else {
     trail.push(h(l.hosted ? "hosted" : "registered"));
   }
 
-  $("editCrumb").innerHTML = `${trail.join(" › ")} › <b>${h(name)}</b>`;
+  $("editCrumb").innerHTML = `${trail.join(" › ")} › <b translate="no">${h(name)}</b>`;
 
   // <b>This surface's pages, and a way to the other's.</b> §5c promises that *each surface links
   // to the other's page for the same layer, so the split never means a dead end* — without the
@@ -19449,8 +19449,8 @@ function showLayer(name, page, pending = null) {
       <dl class="facts">
         <dt>Source table</dt><dd>${h(l.table)}</dd>
         <dt>Data source</dt><dd>${h(l.dataSource || "")}</dd>
-        <dt>Owner</dt><dd>${h(l.owner || "—")}</dd>
-        <dt>Layer id</dt><dd>${h(l.id || "—")}</dd>
+        <dt>Owner</dt><dd translate="no">${h(l.owner || "—")}</dd>
+        <dt>Layer id</dt><dd translate="no">${h(l.id || "—")}</dd>
       </dl>
     </section>
 
@@ -19564,7 +19564,7 @@ async function showServiceGroups(qualified) {
         const children = (g.subLayerIds || []).length;
         return `<div class="row" style="margin:6px 0 0;align-items:center">
           <span class="pill p-registered">${g.id}</span>
-          <span style="font-family:var(--sans);font-size:13.5px">${h(g.name)}</span>
+          <span style="font-family:var(--sans);font-size:13.5px" translate="no">${h(g.name)}</span>
           <span>${children
             ? `${children} child${children === 1 ? "" : "ren"}`
             : "empty"}</span>
@@ -21344,7 +21344,7 @@ function drawSubtypes() {
       <div class="setting"><label class="q" for="subtypeField">Column that records the kind</label>
         <select id="subtypeField">
           <option value="">No subtypes</option>
-          ${candidates.map(c => `<option value="${h(c.name)}" ${s && s.field === c.name ? "selected" : ""}>${h(c.name)}</option>`).join("")}
+          ${candidates.map(c => `<option value="${h(c.name)}" ${s && s.field === c.name ? "selected" : ""} translate="no">${h(c.name)}</option>`).join("")}
         </select></div>`
       : `<p class="hint">This layer has no whole-number column that could record a kind, so it cannot
           have subtypes. A hosted layer can have one added from its service's Data tab.</p>`}
@@ -22458,8 +22458,8 @@ function serverAboutMarkup() {
   return `
     <h4>General</h4>
     <dl class="facts2">
-      <dt>Name</dt><dd>${h(serviceOpen.name)}</dd>
-      <dt>Folder</dt><dd>${h(serviceOpen.folder || "Site (root)")}</dd>
+      <dt>Name</dt><dd translate="no">${h(serviceOpen.name)}</dd>
+      <dt>Folder</dt><dd${serviceOpen.folder ? ' translate="no"' : ""}>${h(serviceOpen.folder || "Site (root)")}</dd>
       <dt>Kind</dt><dd>${serviceOpenKind === "ImageServer" ? "Image service" : "Feature service"}</dd>
       ${serviceOpenKind === "ImageServer" ? "" : `<dt>Layers</dt><dd>${num(drawable.length)}${
         groups ? ` · ${num(groups)} group${groups === 1 ? "" : "s"}` : ""}</dd>`}
@@ -22588,7 +22588,7 @@ function drawServerHero() {
   hero.innerHTML = `
     ${picture}
     <div class="herotext">
-      <h1>${wrapName(system ? system.name : row.name)}</h1>
+      <h1 translate="no">${wrapName(system ? system.name : row.name)}</h1>
       <p>${words[kind] || kind}${(row?.folder || system?.folder) ? ` in ${h(row?.folder || system?.folder)}` : ""}
         ${pill(failing ? "failing" : status)}${row ? refusingSays(row.refusing) : ""}${system ? ` <span class="rowmeta">no layers</span>` : ""}<span
           id="heroPin">${row ? servicePinPill(qualified) : ""}</span><span id="heroScope"></span></p>
@@ -23000,7 +23000,7 @@ function serverLayersMarkup() {
       return `
       <div class="srvlayer" id="srvLayer-${h(String(one.id ?? 0))}" tabindex="-1">
         <div class="row">
-          <h4>${h(name)}</h4> <span class="rowmeta">${table ? "table · " : ""}id ${num(one.id ?? 0)}</span>
+          <h4 translate="no">${h(name)}</h4> <span class="rowmeta">${table ? "table · " : ""}id ${num(one.id ?? 0)}</span>
           ${pill(l.hosted ? "hosted" : "registered")}
           <span style="flex:1"></span>
           ${table ? "" : `<button type="button" class="tiny" data-show="${h(name)}">Show on map</button>`}
@@ -23009,7 +23009,7 @@ function serverLayersMarkup() {
         <dl class="facts2">
           <dt>Source table</dt><dd><code>${h(l.table || "—")}</code></dd>
           <dt>Data source</dt><dd>${h(l.dataSource || "—")}</dd>
-          ${owners.length > 1 ? `<dt>Owner</dt><dd>${h(l.owner || "—")}</dd>` : ""}
+          ${owners.length > 1 ? `<dt>Owner</dt><dd translate="no">${h(l.owner || "—")}</dd>` : ""}
           <dt>Address</dt><dd>${service
             ? `<a href="${h(service)}/FeatureServer/${place.id}?f=json" target="_blank" rel="noreferrer"
                 >FeatureServer/${place.id}</a>`
@@ -23057,7 +23057,7 @@ function endpointsMarkup(name, layer, place) {
     <dt>Feature</dt><dd><a href="${h(service)}/FeatureServer/${place.id}?f=json"
       target="_blank" rel="noreferrer">FeatureServer/${place.id}</a></dd>
     <dt>Service</dt><dd><a href="${h(service)}/FeatureServer?f=json"
-      target="_blank" rel="noreferrer">${h(place.service)}</a></dd>
+      target="_blank" rel="noreferrer" translate="no">${h(place.service)}</a></dd>
     ${layer.tileable ? `<dt>Tiles</dt><dd><a href="${h(service)}/VectorTileServer?f=json"
       target="_blank" rel="noreferrer">VectorTileServer</a>${shared
         ? ` <span class="val">— the whole service, not this layer alone</span>` : ""}</dd>` : ""}
@@ -24532,7 +24532,7 @@ function pubNode(node, inside) {
         <div class="pubrow" data-pubgroup="${h(node.id)}">
           <span class="pubindex">${num(at)}</span>${twist}${tick}
           <span aria-hidden="true" class="pubglyph">&#9707;</span>
-          <span class="pubname pubgroupname">${h(node.name)}</span>
+          <span class="pubname pubgroupname" translate="no">${h(node.name)}</span>
           <span class="pubcount">${num(node.children.length)}</span>
           <button class="pubkill" data-pubkill="${h(node.id)}"
             aria-label="Remove ${h(node.name)}">&#10005;</button>
@@ -24557,7 +24557,7 @@ function pubNode(node, inside) {
           <span class="pubtwistgap" aria-hidden="true"></span>
           <span class="pubtableglyph" aria-hidden="true">${icon("table")}</span>
           <span class="pubname" title="${h(node.sourceName)} · ${h(node.schema)}.${h(node.table)}"
-            >${h(node.name)}</span>
+             translate="no">${h(node.name)}</span>
           <span class="pubsr">table</span>
           <button class="pubkill" data-pubkill="${h(node.id)}"
             aria-label="Remove ${h(node.name)}">&#10005;</button>
@@ -24587,7 +24587,7 @@ function pubNode(node, inside) {
       <div class="pubrow">
         <span class="pubindex">${num(at)}</span>${twist}${tick}
         <span class="pubname" title="${h(node.sourceName)} · ${h(node.schema)}.${h(node.table)}"
-          >${h(node.name)}</span>
+           translate="no">${h(node.name)}</span>
         ${warped ? `<span class="pubwarp" title="Stored in EPSG:${epsg(node.srid)}, served in
           EPSG:${epsg(pubServedSrid())}" aria-label="reprojected">&#8644;</span>` : ""}
         <span class="pubsr">EPSG:${epsg(node.srid)}</span>
@@ -25183,7 +25183,7 @@ function pubCheckName() {
       // <b>What is there, named — §5e's own requirement.</b> A tick that said only *replace it*
       // would ask somebody to agree to something they cannot see, and the two facts that make
       // it a decision are how much is in it and how long it has been there.
-      said.innerHTML = `<b>${h(was.name)}</b> is already published here, by you —
+      said.innerHTML = `<b translate="no">${h(was.name)}</b> is already published here, by you —
         ${num(was.layers)} layer${was.layers === 1 ? "" : "s"}${was.groups
           ? ` in ${num(was.groups)} group${was.groups === 1 ? "" : "s"}` : ""},
         published ${h(when)}.
@@ -26040,7 +26040,7 @@ function pubDraw() {
     html += `<div class="pubdb" data-pubdb="${h(db.id)}" tabindex="0" role="button"
         aria-expanded="${db.open ? "true" : "false"}">
       <span style="width:12px;color:var(--faint);font-size:10px">${db.open ? "&#9660;" : "&#9654;"}</span>
-      <span>${h(db.name)}</span>
+      <span translate="no">${h(db.name)}</span>
       ${db.reading ? `<span class="val" style="margin-inline-start:auto">reading…</span>` : ""}
     </div>`;
 
@@ -26055,7 +26055,7 @@ function pubDraw() {
       html += `<div class="pubschema" data-pubschema="${h(db.id)}:${h(schema.name)}"
           tabindex="0" role="button" aria-expanded="${schema.open ? "true" : "false"}">
         <span style="width:12px;font-size:10px">${schema.open ? "&#9660;" : "&#9654;"}</span>
-        <span>${h(schema.name)}</span>
+        <span translate="no">${h(schema.name)}</span>
       </div>`;
 
       if (!schema.open) continue;
@@ -26444,7 +26444,7 @@ async function quiesceSource(id, name, layers, shares, sharedLayerCount) {
       is where the lock is.`
     : "";
 
-  $("quiesceWhat").innerHTML = `<b>${h(name)}</b> stops answering while it is paused.
+  $("quiesceWhat").innerHTML = `<b translate="no">${h(name)}</b> stops answering while it is paused.
     ${num(stopping)} layer${stopping === 1 ? "" : "s"} will answer 503 until the time is up or
     you press Resume.${shared} This worker closes its connections so a DBA can run their schema
     change; another worker <i>process</i> holds its own and must be paused separately.`;
@@ -27767,7 +27767,7 @@ async function dbconnSave() {
         || (body.kind === "geoparquet" ? "that folder" : body.kind === "geoparquet-remote" ? "that location" : body.kind === "duckdb" || body.kind === "motherduck" ? "that database" : "that connection")}.`
       : "Saved.", true);
     // ADR-211 condition 1: what registering a DuckDB file costs, in the server's own words, where the result is read.
-    if (answer.note) sourcePanel(`<h2>${h(answer.name || body.name)}</h2>
+    if (answer.note) sourcePanel(`<h2 translate="no">${h(answer.name || body.name)}</h2>
       <div class="panel pad"><p class="hint" role="status">${h(answer.note)}</p></div>`);
 
     await loadSources();
@@ -27799,7 +27799,7 @@ async function dbconnSave() {
  */
 async function removeSource(id, name, layers) {
   if (layers > 0) {
-    sourcePanel(`<h2>${h(name)}</h2>
+    sourcePanel(`<h2 translate="no">${h(name)}</h2>
       <div class="panel pad"><p class="hint bad-inline" role="alert">${num(layers)}
         layer${layers === 1 ? "" : "s"} still read from this source. Unpublish
         ${layers === 1 ? "it" : "them"} first — removing the source would take
@@ -27817,13 +27817,13 @@ async function removeSource(id, name, layers) {
 
     // <b>Said, not implied.</b> A row vanishing is the same signal as a row that scrolled away.
     sourcePanel(`<h2>Removed</h2>
-      <div class="panel pad"><p class="hint">The connection <b>${h(name)}</b> is gone. Nothing was
+      <div class="panel pad"><p class="hint">The connection <b translate="no">${h(name)}</b> is gone. Nothing was
         published on it, so no service stopped serving.</p></div>`);
 
     await loadSources();
     focusSources();
   } catch (e) {
-    sourcePanel(`<h2>${h(name)}</h2>
+    sourcePanel(`<h2 translate="no">${h(name)}</h2>
       <div class="panel pad"><p class="hint bad-inline" role="alert">${
         h(e.message || String(e))}</p></div>`);
   }
@@ -28112,7 +28112,7 @@ function drawDomainPicks() {
     const was = pick.value;
     const fits = domainsListed.filter(d => domainFitsType(d, type));
     pick.innerHTML = `<option value="">None</option>` + fits.map(d =>
-      `<option value="${h(d.id)}"${d.id === was ? " selected" : ""}>${h(d.name)}</option>`).join("");
+      `<option value="${h(d.id)}"${d.id === was ? " selected" : ""} translate="no">${h(d.name)}</option>`).join("");
     pick.disabled = fits.length === 0;
     pick.title = fits.length ? "" : `No domain fits a ${type} field yet`;
   }
@@ -28219,7 +28219,7 @@ function drawDomains() {
   const rows = domainsListed.map((d, i) => {
     const used = d.uses || [];
     // The column is in its item's Data › Fields (ADR-102 step 11: nothing links to the layer screen any more).
-    const where = used.map(u => `<li><a href="${h(legacyRoute(["layer", encodeURIComponent(u.layer), "fields"]) || "#/content")}">${h(u.layer)}</a> ·
+    const where = used.map(u => `<li><a href="${h(legacyRoute(["layer", encodeURIComponent(u.layer), "fields"]) || "#/content")}" translate="no">${h(u.layer)}</a> ·
       <code>${h(u.column)}</code>${u.subtype !== null && u.subtype !== undefined ? ` (subtype ${h(u.subtype)})` : ""}</li>`).join("");
 
     const actions = !d.mayChange
@@ -28236,7 +28236,7 @@ function drawDomains() {
       <td>${used.length
         ? `<details><summary>${fieldsCount(used.length)}</summary><ul class="domainuses">${where}</ul></details>`
         : `<span class="hint">Nothing</span>`}</td>
-      <td>${h(d.owner || "—")}</td>
+      <td translate="no">${h(d.owner || "—")}</td>
       <td class="actions">${actions}</td>
     </tr>`;
   }).join("");
@@ -28450,7 +28450,7 @@ function drawBasemaps(r, preview = undefined) {
   const galleryId = preview !== undefined ? preview : savedGallery;
 
   $("basemapGallery").innerHTML = [`<option value="">No gallery</option>`,
-    ...groups.map(g => `<option value="${h(g.id)}">${h(g.title)}</option>`)].join("");
+    ...groups.map(g => `<option value="${h(g.id)}" translate="no">${h(g.title)}</option>`)].join("");
   $("basemapGallery").value = galleryId;
   $("basemapGallery").disabled = false;
 
@@ -29989,7 +29989,7 @@ function drawImportTable() {
     chosen.hidden = !file;
     if (file) {
       const kb = file.size / 1024;
-      chosen.innerHTML = `<b>${h(file.name)}</b> <span class="val">· ${
+      chosen.innerHTML = `<b translate="no">${h(file.name)}</b> <span class="val">· ${
         kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`}${
         table ? " · table: X and Y fields added below" : ""}</span>`;
     }
@@ -30152,7 +30152,7 @@ async function fillConnectionChoices() {
   if (!select) return;
 
   select.innerHTML = `<option value="">choose a connection…</option>` +
-    dataSources.map(s => `<option value="${h(s.id)}">${h(s.name)}</option>`).join("");
+    dataSources.map(s => `<option value="${h(s.id)}" translate="no">${h(s.name)}</option>`).join("");
 
   if (!dataSources.length) {
     select.innerHTML = `<option value="">no connection is registered</option>`;
@@ -30341,7 +30341,7 @@ async function publishRegistered(event) {
   });
 
   reportCreated("Published", [
-    `<b>${h(created.name)}</b> is layer ${created.layerId} of service
+    `<b translate="no">${h(created.name)}</b> is layer ${created.layerId} of service
      <code>${h(created.service)}</code>, shared with ${h(SCOPE_SAID[created.sharing] || created.sharing)}.`,
     created.arcGisServable
       ? `<a href="/rest/services/${h(created.service)}/FeatureServer/${created.layerId}?f=json"
@@ -30392,7 +30392,7 @@ async function createGroupLayer(event) {
       });
 
     reportCreated("Group created", [
-    `<b>${h(created.name)}</b> is layer ${created.layerId} of
+    `<b translate="no">${h(created.name)}</b> is layer ${created.layerId} of
      <code>${h($("gService").value.trim())}</code>${created.parentLayerId >= 0
        ? `, nested under layer ${created.parentLayerId}` : ", at the top level"}.`,
     `<span class="val">Publish a layer into this service and name ${created.layerId} as the
@@ -30475,7 +30475,7 @@ function reportNew(created) {
   box.style.display = "";
   box.innerHTML =
     `<h3>Created</h3>
-     <b>${h(created.name)}</b> — ${num(created.rows)} row${created.rows === 1 ? "" : "s"},
+     <b translate="no">${h(created.name)}</b> — ${num(created.rows)} row${created.rows === 1 ? "" : "s"},
      table <code>${h(created.table)}</code>.<br>
      ${fields ? `Fields: ${fields}.<br>` : ""}
      ${created.storedIn && created.storedIn.sourceSR !== created.storedIn.storedSR
@@ -31012,7 +31012,7 @@ function drawPublish() {
     $("addItemTitle").textContent = `Publishing into ${state.service}`;
     $("addItemBody").innerHTML = `
       <p class="hint">Each feature class is read out of the archive and written into the datastore as
-        its own table, then published as a layer in <b>${h(state.service)}</b>. Closing this does not
+        its own table, then published as a layer in <b translate="no">${h(state.service)}</b>. Closing this does not
         stop it — the job is the server's.</p>
       <p class="val" id="publishAge">${h(state.status)} — just started</p>`;
     return;
@@ -31063,7 +31063,7 @@ function drawPublish() {
   $("addItemBody").innerHTML = `
     <p class="hint">${landed.length > 0
       ? `${num(landed.length)} of ${num(rows.length)} feature class${rows.length === 1 ? "" : "es"}
-         became layers in <a href="${h(address)}" id="gdbOpen">${h(state.service)}</a>.`
+         became layers in <a href="${h(address)}" id="gdbOpen" translate="no">${h(state.service)}</a>.`
       : h(state.job.failure || "The job failed without a reason, which the job store is supposed to "
           + "prevent.")}</p>
 
@@ -31071,7 +31071,7 @@ function drawPublish() {
       <table class="gdbreport">
         <thead><tr><th>Feature class</th><th>Features</th><th>Elevation</th><th>Outcome</th></tr></thead>
         <tbody>${rows.map(row => `<tr>
-          <td>${h(row.layer || "")}</td>
+          <td translate="no">${h(row.layer || "")}</td>
           <td>${row.published
             ? (row.rows === 0
                 ? `<span class="val">schema only</span>`
@@ -32439,7 +32439,7 @@ async function handleClick(event) {
           : partnersListed ? ` of ${h(ours)} or a partner organization` : ` of ${h(ours)}`}</label>
         <input id="groupPickFilter" type="search" placeholder="Filter&hellip;" autocomplete="off">
         <select id="groupPickWho" size="8" aria-label="Members who could join">${names.map(n =>
-          `<option value="${h(n)}">${h(n)}</option>`).join("")}</select>`
+          `<option value="${h(n)}" translate="no">${h(n)}</option>`).join("")}</select>`
         : other ? `<p class="hint">Every member of ${h(ours)} is already in this group.</p>` : ""}
         ${admits ? `<div class="pickother">
           <label for="groupPickOther">${names.length ? "Or add somebody" : "Add somebody"} from ${partnersOnly
@@ -35105,7 +35105,7 @@ function signinSetupShow(setup, refused) {
   }
 
   $("signinSetupWho").innerHTML = `Your organization requires a code from an authenticator app each time
-    <b>${h($("u").value)}</b> signs in. Set it up once, now; it takes about a minute.`;
+    <b translate="no">${h($("u").value)}</b> signs in. Set it up once, now; it takes about a minute.`;
 
   const error = $("signinSetupError");
   const field = $("signinSetupCode");
@@ -35441,7 +35441,7 @@ async function drawMemberProviders() {
 
   $("mViaRow").hidden = providers.length === 0;
   select.innerHTML = `<option value="">A password on this server</option>`
-    + providers.map(p => `<option value="${h(p.id)}">${h(p.name)}</option>`).join("");
+    + providers.map(p => `<option value="${h(p.id)}" translate="no">${h(p.name)}</option>`).join("");
 }
 
 async function exchangeSession() {
@@ -35549,7 +35549,7 @@ async function start() {
 
     const cookieOnly = $("signinCookie");
     if (me.authenticated && !token) {
-      cookieOnly.innerHTML = `The browser is already signed in as <b>${h(me.name)}</b>, through `
+      cookieOnly.innerHTML = `The browser is already signed in as <b translate="no">${h(me.name)}</b>, through `
         + "the services directory. <b>That session can read and not write</b> — it is carried "
         + "in a cookie, and a cookie authenticates <code>GET</code> only, so that a page on "
         + "somebody else's site cannot make your browser change anything here. Signing in "
@@ -35584,7 +35584,7 @@ async function start() {
     clearHealthOnAvatar();
     $("mustchange").style.display = "";
     $("mustchangeWho").innerHTML =
-      `Signed in as <b>${h(me.name)}</b>. This has to be done before anything else works.`;
+      `Signed in as <b translate="no">${h(me.name)}</b>. This has to be done before anything else works.`;
     drawUserMenu(me.name);
     $("cCurrent").focus();
     return;
@@ -36184,7 +36184,7 @@ async function openAnalyze() {
         return {};
       }
       // ADR-376: a run may keep several things; each is a link, and those beside the first say what they are.
-      const beside = (value.all || []).slice(1).map(one => `, <a href="#/item/${h(one.itemId)}" data-analyze-result>${h(one.label || "another result")}</a>`).join("");
+      const beside = (value.all || []).slice(1).map(one => `, <a href="#/item/${h(one.itemId)}" data-analyze-result${one.label ? ' translate="no"' : ""}>${h(one.label || "another result")}</a>`).join("");
       return { html: `Done: <a href="#/item/${h(value.itemId)}" id="analyzeResult">open ${h(run.name)}</a>${beside}.`, focus: "analyzeResult" };
     },
   });
@@ -36392,7 +36392,7 @@ function docRow(i) {
   const open = `#/item/${encodeURIComponent(d.id)}`;
   const facts = [
     pill(i.sharing),
-    i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
+    i.scope !== "mine" && i.owner ? `<span title="Owner"><bdi translate="no">${h(i.owner)}</bdi></span>` : "",
     folderNote(i),
     // ADR-264: a link says where it points; an app or a file says its size.
     d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : d.kind === "locator" || docIsNet(d) ? "" : `<span title="File">${h(fileSize(d.size))}</span>`,
@@ -36408,7 +36408,7 @@ function docRow(i) {
       ? `<img class="thumb" alt="" loading="lazy" data-thumb="/content/documents/${encodeURIComponent(d.id)}/data">`
       : docTile(d)}</a></td>
     <td class="name" translate="no">
-      <div class="svctitle"><a href="${open}">${h(i.name)}</a>
+      <div class="svctitle"><a href="${open}" translate="no">${h(i.name)}</a>
         <span class="svctype type">${h(DOC_KINDS[d.kind] || d.type || "Document")}</span></div>
       ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
       <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
@@ -36465,12 +36465,12 @@ async function showDocumentItem(id) {
   await folderOfItem(doc);
   if (docOpen !== doc) return;
   // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
-  $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b>${h(doc.title)}</b>`
-    : doc.kind === "workflow" ? `<a href="#/workflows">Workflows</a> › <b>${h(doc.title)}</b>`
-    : doc.kind === "knowledge" ? `<a href="#/knowledge">Knowledge graphs</a> › <b>${h(doc.title)}</b>` : doc.variant
-    ? `<a href="#/${/^site/.test(doc.variant) ? "sites" : doc.variant === "instantapp" ? "instantapps" : "stories"}">${/^site/.test(doc.variant) ? "Sites" : doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b>${h(doc.title)}</b>`
+  $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b translate="no">${h(doc.title)}</b>`
+    : doc.kind === "workflow" ? `<a href="#/workflows">Workflows</a> › <b translate="no">${h(doc.title)}</b>`
+    : doc.kind === "knowledge" ? `<a href="#/knowledge">Knowledge graphs</a> › <b translate="no">${h(doc.title)}</b>` : doc.variant
+    ? `<a href="#/${/^site/.test(doc.variant) ? "sites" : doc.variant === "instantapp" ? "instantapps" : "stories"}">${/^site/.test(doc.variant) ? "Sites" : doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b translate="no">${h(doc.title)}</b>`
     : (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
-    ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
+    ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b translate="no">${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
   // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
   if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "knowledge" || doc.variant) {
@@ -36610,8 +36610,8 @@ function contentCrumb(item, title) {
   const folder = item?.mine && item.contentFolder ? myFolders.find(f => f.id === item.contentFolder) : null;
   return `<a href="#/content">Content</a> › ${folder
     ? `<a href="#/content?folder=${encodeURIComponent(folder.id)}" data-crumb-folder="${h(folder.id)}"
-        title="Your items in this folder">${h(folder.title)}</a> › `
-    : ""}<b>${h(title)}</b>`;
+        title="Your items in this folder" translate="no">${h(folder.title)}</a> › `
+    : ""}<b translate="no">${h(title)}</b>`;
 }
 
 
@@ -36648,7 +36648,7 @@ async function drawDocScene(doc) {
   const built = new Date(Number(source.built));
   box.innerHTML = `
     <h3>Source</h3>
-    <p>Made from <a href="#/service/${h(source.service)}">${h(source.service)}</a>, layer ${h(String(source.layer))}${how}.
+    <p>Made from <a href="#/service/${h(source.service)}" translate="no">${h(source.service)}</a>, layer ${h(String(source.layer))}${how}.
       Built ${h(day(built))}, ${h(built.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }))}.
       ${!source.exists ? `<span class="warn-inline">That layer no longer exists, so this scene layer cannot be made again.</span>`
         : behind ? `<span class="warn-inline" id="docSceneBehind">The layer has been edited since, so this scene layer is behind it.</span>` : "It is up to date with the layer."}</p>
@@ -36725,17 +36725,17 @@ function drawDocSide() {
         h(bareId(doc.id).slice(16))}</code>
         <button type="button" class="tiny" data-copy="${h(bareId(doc.id))}" data-copied="The item ID is on the clipboard."
           aria-label="Copy the item ID">Copy</button></dd>
-      ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
+      ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer" translate="no">${
         h(doc.url)}</a></dd>` : ""}
       ${doc.url ? "" : globalThis.GraticulaTilesStudio?.tzUrlRow?.(doc) || ""}
       ${doc.app || definitionDoc(doc) ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
       ${(doc.app && !doc.size) || definitionDoc(doc) ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
-      <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
+      <dt>Owner</dt><dd translate="no">${h(doc.owner || "—")}</dd>
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
         : pill(doc.sharing)}${(doc.groups || []).length ? ` <span class="hint">${h(doc.groups.join(", "))}</span>` : ""}</dd>
       ${typeof clbFacts === "function" ? clbFacts(bareId(doc.id)) : ""}
-      ${folder ? `<dt>Folder</dt><dd>${h(folder)}</dd>` : ""}
+      ${folder ? `<dt>Folder</dt><dd translate="no">${h(folder)}</dd>` : ""}
       <dt>Created</dt><dd>${h(day(doc.created))}</dd>
       <dt>Updated</dt><dd>${h(day(doc.modified))}</dd>
     </dl>
@@ -36822,7 +36822,7 @@ function drawDocAbout(editing = false) {
       : docIsNet(doc) ? "No summary yet. A line on which streets this routes over and who uses it makes it easier to find."
       : doc.kind === "streamservice" ? "No summary yet. A line on what this stream carries and who sends it makes it easier to find."
       : "No summary yet. A line on what the file is makes it easier to find."}</span>`}</p>
-    ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
+    ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag" translate="no">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
     ${doc.description ? `<div class="mapdescription" translate="no" dir="auto">${h(doc.description).replace(/\n/g, "<br>")}</div>`
       : !doc.manages ? `<p class="hint">No description.</p>`
@@ -37127,7 +37127,7 @@ document.addEventListener("click", async event => {
       const mine = (listed.groups || []).filter(g => g.mayManage || had.has(g.name));
       $("docShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
         ? mine.map(g => `<label class="check"><input type="checkbox" data-doc-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
-            <span><b>${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
+            <span><b translate="no">${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
         : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
       for (const box of document.querySelectorAll("[data-doc-group]")) box.onchange = changed;
     }).catch(e => { $("docShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
@@ -37797,7 +37797,7 @@ function drawFormState() {
   const tables = new Set(questions.map(q => q.repeat)).size;
   const had = document.activeElement?.id;
   const layerIndex = l => String(l.url || "").slice(String(l.url || "").lastIndexOf("/") + 1);
-  const layerRow = l => `<li><a href="${servicePage(pub.service, "hosted")}?tab=data&layer=${encodeURIComponent(layerIndex(l))}">${
+  const layerRow = l => `<li><a href="${servicePage(pub.service, "hosted")}?tab=data&layer=${encodeURIComponent(layerIndex(l))}" translate="no">${
     h(l.name)}</a> <span class="hint">${h(formGeometryWord(l.geometryType))}${l.repeat
       ? `, answers to the repeat <code>${h(l.repeat)}</code>` : ""}</span></li>`;
 
@@ -37809,7 +37809,7 @@ function drawFormState() {
       <dt>Sharing</dt><dd>${pill(f.read.sharing || "private")}</dd>
       <dt>Status</dt><dd id="formStatus">${pub ? `Published${pub.publishedAt ? ` ${h(day(pub.publishedAt))}` : ""}${
         f.read.changedSincePublished ? " · draft changes not yet published" : ""}` : "Not published"}</dd>
-      ${pub ? `<dt>Service</dt><dd><a id="formServiceLink" href="${servicePage(pub.service, "hosted")}">${h(pub.service)}</a></dd>
+      ${pub ? `<dt>Service</dt><dd><a id="formServiceLink" href="${servicePage(pub.service, "hosted")}" translate="no">${h(pub.service)}</a></dd>
         <dt>Layers</dt><dd><ul class="formlayers">${(pub.layers || []).map(layerRow).join("")}</ul></dd>
         ${pub.submitService ? `<dt>Answers arrive through</dt><dd><a href="${servicePage(pub.submitService, "hosted")}">${
           h(pub.submitService)}</a> <span class="hint">— a view that only adds records</span></dd>` : ""}` : ""}
@@ -37897,7 +37897,7 @@ async function formShowPlan(button) {
   plan.innerHTML = `
     <h5 id="formPlanHead" tabindex="-1">${target ? "Where the answers go" : "What publishing makes"}</h5>
     ${target ? `<p>Publishing makes no new layer and adds no fields. The answers are written to this layer, which already exists:
-      <b>${h(p.service)}</b></p>` : `<p>A hosted feature service, <b>${h(p.service)}</b>, stored in WGS 84, with ${num(p.layers.length)}
+      <b translate="no">${h(p.service)}</b></p>` : `<p>A hosted feature service, <b translate="no">${h(p.service)}</b>, stored in WGS 84, with ${num(p.layers.length)}
       ${p.layers.length === 1 ? "layer" : "layers and tables"}${(p.domains || []).length
       ? ` and ${num(p.domains.length)} ${p.domains.length === 1 ? "choice list" : "choice lists"}` : ""}.</p>`}
     ${p.layers.map(layerHtml).join("")}
@@ -37929,7 +37929,7 @@ function formShowChanges(p, pub, existing) {
     <h5 id="formPlanHead" tabindex="-1">What publishing again changes</h5>
     ${added.length ? `${existing
         ? `<p>The form starts filling in these fields, which the layer already has:</p>`
-        : `<p>New fields in <b>${h(p.service)}</b>, empty in the records already sent:</p>`}
+        : `<p>New fields in <b translate="no">${h(p.service)}</b>, empty in the records already sent:</p>`}
       <ul class="formlists">${added.map(a => `<li>${h(a.fd.alias || a.fd.question)} — <code>${h(a.fd.column)}</code>,
         ${h(a.fd.type)} <span class="hint">in ${h(a.layer)}</span></li>`).join("")}</ul>`
       : `<p>No new fields: the questions change, the layers do not.</p>`}
@@ -39114,7 +39114,7 @@ function formFilterMarkup(filter, asked, form) {
     <div class="formfilterrow">
       <label class="sr-only" for="formFilterQ">Question</label>
       <select id="formFilterQ"><option value="">Choose a question</option>${usable.map(q =>
-        `<option value="${h(q.name)}"${q.name === filter.q ? " selected" : ""}>${h(formLabel(q.labels, form, q.name))}</option>`).join("")}</select>
+        `<option value="${h(q.name)}"${q.name === filter.q ? " selected" : ""} translate="no">${h(formLabel(q.labels, form, q.name))}</option>`).join("")}</select>
       <span id="formFilterOpPart"><label class="sr-only" for="formFilterOp">Comparison</label>
       <select id="formFilterOp"></select></span>
       <span id="formFilterValue"></span>
@@ -40119,7 +40119,7 @@ function drawFormShare(doc) {
     const mine = (listed.groups || []).filter(g => g.mayManage || had.has(g.name));
     $("formShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
       ? mine.map(g => `<label class="check"><input type="checkbox" data-form-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
-          <span>${h(g.title || g.name)}</span></label>`).join("")
+          <span translate="no">${h(g.title || g.name)}</span></label>`).join("")
       : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
     for (const box of document.querySelectorAll("[data-form-group]")) box.onchange = changed;
   }).catch(e => { $("formShareGroups").innerHTML = `<legend>Groups</legend><p class="bad-inline">${h(e.message || e)}</p>`; });
@@ -40394,7 +40394,7 @@ async function formDrawReports(f, rows) {
     <p class="hint">A Word document${formats.includes("pdf") ? " or a PDF" : ""} for each chosen submission, filled from a template — Survey123's feature report.</p>
     ${templates.length ? `<div class="formreportmake">
         <div class="formfilterrow"><label for="formReportTemplate">Template</label>
-          <select id="formReportTemplate">${templates.map(t => `<option value="${h(t.name)}"${t.name === kept ? " selected" : ""}>${h(t.name)}</option>`).join("")}</select></div>
+          <select id="formReportTemplate">${templates.map(t => `<option value="${h(t.name)}"${t.name === kept ? " selected" : ""} translate="no">${h(t.name)}</option>`).join("")}</select></div>
         <div class="formfilterrow" id="formReportModeRow" hidden><label for="formReportMode">Several submissions as</label>
           <select id="formReportMode"><option value="separate">One document each, in a ZIP file</option>
             <option value="merged">One document, a page break between them</option></select></div>
@@ -40417,7 +40417,7 @@ async function formDrawReports(f, rows) {
     <div id="formReportFallback"></div>
     <div id="formReportNotes"></div>
     <h6 id="formReportTemplatesHead">Templates</h6>
-    ${templates.length ? `<ul class="formreporttemplates" aria-labelledby="formReportTemplatesHead">${templates.map(t => `<li><span>${h(t.name)}</span>
+    ${templates.length ? `<ul class="formreporttemplates" aria-labelledby="formReportTemplatesHead">${templates.map(t => `<li><span translate="no">${h(t.name)}</span>
         <span class="hint">${fileSize(t.size)}</span>${manages ? ` <button type="button" class="ghost" data-form-report-remove="${h(t.name)}"
         aria-label="${h(`Remove the template ${t.name}`)}">Remove</button>` : ""}</li>`).join("")}</ul>` : ""}
     ${manages ? `<div class="formreportadd">
@@ -40939,7 +40939,7 @@ async function drawViewLinks(item) {
             data-view-filter-name="${h(l.name)}" data-view-filter-text="${h(l.definition || "")}">Change filter…</button>`
             : ""}</li>`).join("");
       of.className = "";
-      of.innerHTML = `<a href="${servicePage(said.source.name, said.source.folder)}">${h(said.source.name)}</a>
+      of.innerHTML = `<a href="${servicePage(said.source.name, said.source.folder)}" translate="no">${h(said.source.name)}</a>
         <ul class="plain">${joinSaid(said.join)}${filters}</ul>`;
       // Said in an element that was there before it, or a screen reader may not say it.
       $("serviceSays").textContent = said.join && joinUnmatched && joinUnmatched === item.name ? "No feature has a match." : "";
@@ -40949,7 +40949,7 @@ async function drawViewLinks(item) {
     if (views) {
       views.className = "";
       views.innerHTML = (said.views || []).length
-        ? (said.views || []).map(v => `<a href="${servicePage(v.name, v.folder)}">${h(v.name)}</a>
+        ? (said.views || []).map(v => `<a href="${servicePage(v.name, v.folder)}" translate="no">${h(v.name)}</a>
             ${pill(v.sharing)}${v.joins ? ` <span class="hint">Join view</span>` : ""}`).join("<br>")
         : `<span class="val">none</span>`;
     }
@@ -41036,9 +41036,9 @@ async function offerSceneHeights() {
   const item = serviceItem;
   $("csSays").innerHTML = points
     ? `Each point is placed in the scene as a symbol, at the height you choose. This makes a copy: later edits to
-       <b>${h(item?.bare || "")}</b> do not appear until you create the scene layer again.`
+       <b translate="no">${h(item?.bare || "")}</b> do not appear until you create the scene layer again.`
     : `Each footprint becomes a building, raised by the height field you choose. This makes a copy: later edits to
-       <b>${h(item?.bare || "")}</b> do not appear until you create the scene layer again.`;
+       <b translate="no">${h(item?.bare || "")}</b> do not appear until you create the scene layer again.`;
   const fieldsHint = points
     ? "A number field is read as the height above the ground. Only number fields are listed."
     : "The field to raise each footprint by. Only number fields are listed.";
@@ -41066,7 +41066,7 @@ async function offerSceneHeights() {
     select.innerHTML = (z
       ? `<option value="">Z-values (absolute height)</option><option value="@ground">On the ground</option>`
       : `<option value="">${points ? "On the ground" : "Flat — no height"}</option>`)
-      + numbers.map(f => `<option value="${h(f.name)}"${f === likely ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("");
+      + numbers.map(f => `<option value="${h(f.name)}"${f === likely ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("");
     if (likely && /floors|kat/i.test(likely.name)) {
       $("csScale").value = "3";
       $("csScaleHint").textContent = `Set to 3 because ${likely.alias || likely.name} counts floors. 1 when the field is in metres.`;
@@ -41138,7 +41138,7 @@ function openCreateView() {
 
   const many = hosted.length > 1;
   $("createViewBody").innerHTML = `
-    <p class="hint">A view is a second layer over <b>${h(item.bare)}</b>'s rows, not a copy. Edits made through either
+    <p class="hint">A view is a second layer over <b translate="no">${h(item.bare)}</b>'s rows, not a copy. Edits made through either
       one show in both. The view has its own filter, editing and sharing; hide fields later on its Fields page.</p>
     <div class="stacked"><label for="cvName">Name</label>
       <input type="text" id="cvName" maxlength="40" value="${h(`${item.bare}_view`.slice(0, 40))}"
@@ -41306,7 +41306,7 @@ async function offerFields(layerId, inputSelector, chipsSelector) {
       + `/FeatureServer/${encodeURIComponent(String(layerId))}?f=json`);
     const names = (doc.fields || []).filter(f => !/OID|GlobalID|Geometry/.test(f.type || "")).map(f => f.name);
     chips.innerHTML = names.length ? `<span>${"Fields:"}</span> ${names.map(n => `<button type="button" class="linkbtn"
-      data-insert-field="${h(n)}" data-into="${h(inputSelector)}">${h(n)}</button>`).join(" ")}` : "";
+      data-insert-field="${h(n)}" data-into="${h(inputSelector)}" translate="no">${h(n)}</button>`).join(" ")}` : "";
   } catch {
     chips.innerHTML = "";
   }
@@ -41659,7 +41659,7 @@ function openMove(button) {
     `<div class="stacked"><label for="moveTo">Folder</label>
       <select id="moveTo">
         <option value=""${current ? "" : " selected"}>Not in a folder</option>
-        ${myFolders.map(f => `<option value="${h(f.id)}"${f.id === current ? " selected" : ""}>${h(f.title)}</option>`).join("")}
+        ${myFolders.map(f => `<option value="${h(f.id)}"${f.id === current ? " selected" : ""} translate="no">${h(f.title)}</option>`).join("")}
       </select></div>
      <p class="hint">Folders only organise your content. Moving changes no address and no sharing, so maps and apps
        that use this item keep working.</p>`,
@@ -41701,9 +41701,9 @@ document.addEventListener("click", async e => {
   if (t.id === "folderDelete") {
     const f = myFolders.find(one => one.id === contentFolderPick);
     openFolderDialog("Delete folder", f && f.items > 0
-      ? `<p><b>${h(f.title)}</b> holds ${num(f.items)} item${f.items === 1 ? "" : "s"}. Move ${f.items === 1 ? "it" : "them"}
+      ? `<p><b translate="no">${h(f.title)}</b> holds ${num(f.items)} item${f.items === 1 ? "" : "s"}. Move ${f.items === 1 ? "it" : "them"}
           out first. Deleting a folder never deletes what is in it.</p>`
-      : `<p>Delete the folder <b>${h(f?.title || "")}</b>? It is empty.</p>`, "delete", "Delete folder");
+      : `<p>Delete the folder <b translate="no">${h(f?.title || "")}</b>? It is empty.</p>`, "delete", "Delete folder");
     if (f && f.items > 0) {
       $("contentFolderGo").remove();
       $("contentFolderCancel").textContent = "OK";
@@ -41733,7 +41733,7 @@ document.addEventListener("keydown", e => {
 function folderTitleOf(id) {
   if (!id) return `<span class="val">Not in a folder</span>`;
   const f = myFolders.find(one => one.id === id);
-  return f ? h(f.title) : `<span class="val">a folder</span>`;
+  return f ? `<span translate="no">${h(f.title)}</span>` : `<span class="val">a folder</span>`;
 }
 
 
@@ -41844,11 +41844,11 @@ function drawImageryChosen() {
     const names = files.length <= 3
       ? files.map(f => h(f.name)).join(", ")
       : `${h(files[0].name)} … ${h(files[files.length - 1].name)}
-         <details><summary>Show all ${files.length}</summary><ul>${files.map(f => `<li>${h(f.name)}</li>`).join("")}</ul></details>`;
+         <details><summary>Show all ${files.length}</summary><ul>${files.map(f => `<li translate="no">${h(f.name)}</li>`).join("")}</ul></details>`;
     chosen.innerHTML = files.length > 1
       ? `<b>${files.length} tiles</b> · <span class="num">${size}</span> — ${names}
          ${over ? `<span class="bad-inline">${h(over)}</span>` : ""}`
-      : `<b>${h(file.name)}</b> · <span class="num">${size}</span>${over ? ` <span class="bad-inline">${h(over)}</span>` : ""}`;
+      : `<b translate="no">${h(file.name)}</b> · <span class="num">${size}</span>${over ? ` <span class="bad-inline">${h(over)}</span>` : ""}`;
   }
   const go = $("itemSubmit");
   if (go) go.disabled = !!over;
@@ -43736,7 +43736,7 @@ function elsewhereRow(hit) {
     `<span class="searchorg">${h(org)}</span>`,
     hit.sharing ? pill(hit.sharing) : "",
     hit.throughGroup ? `<span>through a group you are in</span>` : "",
-    hit.owner ? `<span>${h(hit.owner)}</span>` : "",
+    hit.owner ? `<span translate="no">${h(hit.owner)}</span>` : "",
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
   return `<tr class="mediarow" data-elsewhere-item="${h(hit.id)}">
@@ -43825,9 +43825,9 @@ async function drawSearch() {
       <td class="thumbcell"><a class="thumblink" href="${h(c.href)}" tabindex="-1" aria-hidden="true">${c.thumb
         ? `<img class="thumb" alt="" loading="lazy" data-thumb="${h(c.thumb)}">`
         : `<div class="thumb empty"></div>`}</a></td>
-      <td class="name" translate="no"><div class="svctitle"><a href="${h(c.href)}">${h(c.title)}</a>
+      <td class="name" translate="no"><div class="svctitle"><a href="${h(c.href)}" translate="no">${h(c.title)}</a>
         <span class="svctype">${h(c.kind)}</span></div>
-        <div class="svcmeta">${[c.stopped ? pill("stopped") : "", c.sharing ? pill(c.sharing) : "", c.owner ? `<span>${h(c.owner)}</span>` : "",
+        <div class="svcmeta">${[c.stopped ? pill("stopped") : "", c.sharing ? pill(c.sharing) : "", c.owner ? `<span translate="no">${h(c.owner)}</span>` : "",
           c.id ? `<code class="itemid" title="Item id: select to copy">${h(c.id)}</code>` : ""]
           .filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`)}</div></td>
     </tr>`).join("") || empty(id
@@ -43839,14 +43839,14 @@ async function drawSearch() {
     paintPreviews();
   } else if (searchTab === "groups") {
     $("searchRows").innerHTML = groups.map(g => `<tr>
-      <td class="name" translate="no"><a href="#/group/${encodeURIComponent(g.name)}">${h(g.title || g.name)}</a>
-        <span class="val" style="display:block">${h(g.name)}${g.owner ? ` · ${h(g.owner)}` : ""}</span></td>
-      <td class="val">${h(g.description || "")}</td>
+      <td class="name" translate="no"><a href="#/group/${encodeURIComponent(g.name)}" translate="no">${h(g.title || g.name)}</a>
+        <span class="val" style="display:block" translate="no">${h(g.name)}${g.owner ? ` · ${h(g.owner)}` : ""}</span></td>
+      <td class="val" translate="no">${h(g.description || "")}</td>
     </tr>`).join("") || empty(`No group matches <b>${h(q)}</b>. Check the spelling, or try fewer words.`);
   } else {
     $("searchRows").innerHTML = members.map(m => `<tr>
-      <td class="name" translate="no"><a href="#/user/${encodeURIComponent(m.name)}">${h(m.displayName || m.name)}</a>
-        <span class="val" style="display:block">${h(m.name)}${m.email ? ` · ${h(m.email)}` : ""}</span></td>
+      <td class="name" translate="no"><a href="#/user/${encodeURIComponent(m.name)}" translate="no">${h(m.displayName || m.name)}</a>
+        <span class="val" style="display:block" translate="no">${h(m.name)}${m.email ? ` · ${h(m.email)}` : ""}</span></td>
       <td class="val">${h((m.roles || []).join(", "))}</td>
     </tr>`).join("") || empty(`No member matches <b>${h(q)}</b>. Check the spelling, or try fewer words.`);
   }
@@ -43908,7 +43908,7 @@ async function loadSystemServices() {
       const stopped = y.status === "stopped";
       const verb = stopped ? "Start" : "Stop";
       return `<tr data-system-service="${h(qualified)}">
-        <td class="name" translate="no"><a href="#/service/${qualified.split("/").map(encodeURIComponent).join("/")}">${h(y.name)}</a>
+        <td class="name" translate="no"><a href="#/service/${qualified.split("/").map(encodeURIComponent).join("/")}" translate="no">${h(y.name)}</a>
           <div class="rowmeta">${h(words[y.kind] || y.kind || "Service")}${y.folder ? ` in ${h(y.folder)}` : ""}</div></td>
         <td data-l="Status">${pill(y.status)}</td>
         <td data-l="Who can reach it"><select data-service-share="${h(y.name)}" aria-label="Who can reach ${h(y.name)}">${SCOPES.map(v =>
@@ -44311,7 +44311,7 @@ async function loadTenants() {
       ].join("");
 
       return `<tr data-tn="${h(t.key)}">
-        <td class="name" translate="no"><b>${h(orgShownName(t))}</b>
+        <td class="name" translate="no"><b translate="no">${h(orgShownName(t))}</b>
           <div class="rowmeta">key <code>${h(t.key)}</code>${t.isDefault ? " · the server's own organization" : ""}</div></td>
         <td data-l="Host names"><span>${hosts}</span></td>
         <td data-l="Status"><span>${t.suspended
@@ -44333,7 +44333,7 @@ async function loadTenants() {
          at the host names you give it. Once there are two, Server answers only the system administrator; each
          organization's own administrators keep Studio.`
       : own && (own.hosts || []).length === 0
-        ? `<b>${h(own.name)}</b> lists no host names, so it answers every host name no other organization lists,
+        ? `<b translate="no">${h(own.name)}</b> lists no host names, so it answers every host name no other organization lists,
            this server's IP address included.`
         : `A host name no organization lists is refused.`;
   }
@@ -45105,7 +45105,7 @@ function partnerEndingGroup(g, them) {
     g.demoted ? `${num(g.demoted)} manager${g.demoted === 1 ? "" : "s"} ${who} become${g.demoted === 1 ? "s a member" : " members"}`
       : "",
   ].filter(Boolean).join("; ");
-  return `<li><b>${h(g.title)}</b> <span class="rowmeta">${whose}</span><div>${effects}.</div></li>`;
+  return `<li><b translate="no">${h(g.title)}</b> <span class="rowmeta">${whose}</span><div>${effects}.</div></li>`;
 }
 
 /**
@@ -46081,7 +46081,7 @@ function rasterFunctionRow(i) {
   const open = `#/rasterfunctions/${encodeURIComponent(i.rasterFunction.id)}`;
   const facts = [
     pill(i.sharing),
-    i.scope !== "mine" && i.owner ? `<span title="Owner" translate="no">${h(i.owner)}</span>` : "",
+    i.scope !== "mine" && i.owner ? `<span title="Owner"><bdi translate="no">${h(i.owner)}</bdi></span>` : "",
     `<span title="Files last changed">${day(i.updated)}</span>`,
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
@@ -46161,7 +46161,7 @@ function drawRasterFunctions() {
       <div class="tablewrap" data-rf-table="${h(f.name)}"><table class="rfparams">
         <thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Default</th></tr></thead>
         <tbody>${f.parameters.map(p => `<tr>
-          <th scope="row" translate="no"><code>${h(p.name)}</code>${p.displayName && p.displayName !== p.name ? ` <bdi>${h(p.displayName)}</bdi>` : ""}
+          <th scope="row" translate="no"><code>${h(p.name)}</code>${p.displayName && p.displayName !== p.name ? ` <bdi translate="no">${h(p.displayName)}</bdi>` : ""}
             ${p.description ? `<div class="hint"><bdi translate="no">${h(p.description)}</bdi></div>` : ""}</th>
           <td>${h(rasterParameterKind(p))}${p.domain ? `<div class="hint" translate="no">${p.domain.map(d => `<bdi>${h(d)}</bdi>`).join(", ")}</div>` : ""}</td>
           <td>${p.dataType.startsWith("raster") ? (!p.required ? "None" : f.parameters.filter(x => x.dataType.startsWith("raster") && x.required).length > 1 ? "Required" : "The image itself")
@@ -46340,7 +46340,7 @@ function toolboxRow(i) {
   const open = `#/toolbox/${encodeURIComponent(t.name)}`;
   const facts = [
     pill(i.sharing),
-    i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
+    i.scope !== "mine" && i.owner ? `<span title="Owner"><bdi translate="no">${h(i.owner)}</bdi></span>` : "",
     `<span title="Published">${day(i.updated)}</span>`,
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
@@ -46349,7 +46349,7 @@ function toolboxRow(i) {
     <td class="thumbcell"><a class="thumblink" tabindex="-1" aria-hidden="true" href="${open}" title="Open ${h(i.name)}">
       <div class="thumb doctile" aria-hidden="true">${icon("analysis")}<span>PYT</span></div></a></td>
     <td class="name" translate="no">
-      <div class="svctitle"><a href="${open}">${h(i.name)}</a>
+      <div class="svctitle"><a href="${open}" translate="no">${h(i.name)}</a>
         <span class="svctype type">Python toolbox</span></div>
       <p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>
       <div class="svcmeta">${facts}</div>
@@ -46513,7 +46513,7 @@ async function showToolbox(name) {
       return `<div class="stacked">${label}${layers.length
         ? `<select id="${h(id)}" data-tb-param="${h(p.name)}" data-tb-kind="layer" data-tb-label="${h(toolboxLabel(p))}"${p.required ? " data-tb-required" : ""}>
             <option value="">Choose a layer</option>${layers.map(l =>
-            `<option value="${h(l.url)}">${h(l.title)}</option>`).join("")}</select>`
+            `<option value="${h(l.url)}" translate="no">${h(l.title)}</option>`).join("")}</select>`
         : layers.unread ? `<p class="hint bad-inline">Could not read your layers: ${h(layers.unread)}.</p>`
         : `<p class="hint">You have no hosted layer to give it.</p>`}</div>`;
     }
@@ -46540,7 +46540,7 @@ async function showToolbox(name) {
     <p class="hint">${answer.fenced
       ? "Its tools run on this server in a process of their own, with no network and limits on memory and time."
       : "This server runs its tools without the sandbox: an operator switched it off for development (Graticula:Tools:UnsafeUnfenced)."}
-      Its service: <a class="tburl" href="${h(t.url)}" target="_blank" rel="noopener">${h(t.url)}</a></p>
+      Its service: <a class="tburl" href="${h(t.url)}" target="_blank" rel="noopener" translate="no">${h(t.url)}</a></p>
     ${t.manages ? `<div class="row tbmanage">
       <div class="stacked"><label for="tbSharing">Who can run it</label>
         <select id="tbSharing">${[["private", "Owner — only you"], ["organization", "Your organization"], ["public", "Everyone (public)"]]
@@ -46561,7 +46561,7 @@ async function showToolbox(name) {
     </section>` : ""}
     ${t.tools.map(tool => `
       <section class="tbtool" aria-labelledby="tbh_${h(tool.name)}">
-        <h3 id="tbh_${h(tool.name)}">${h(tool.label || tool.name)}</h3>
+        <h3 id="tbh_${h(tool.name)}" translate="no">${h(tool.label || tool.name)}</h3>
         ${tool.description ? `<p class="hint" translate="no" dir="auto">${h(tool.description)}</p>` : ""}
         ${tool.parameters.filter(p => p.direction === "Input").map(p => field(tool, p)).join("")}
         ${tool.parameters.filter(p => p.direction === "Output").map(p => output(tool, p)).join("")}
@@ -46716,8 +46716,8 @@ document.addEventListener("click", async event => {
         if (!r) continue;
         const named = toolboxLabel(tool.parameters.find(p => p.name === param) || { name: param });
         results.push(r.value && r.value.itemId
-          ? `<li>${h(named)}: <a href="#/item/${h(r.value.itemId)}">${h(r.value.name || "a new layer")}</a></li>`
-          : `<li>${h(named)}: <b>${h(r.value ?? "")}</b></li>`);
+          ? `<li>${h(named)}: <a href="#/item/${h(r.value.itemId)}"${r.value.name ? ' translate="no"' : ""}>${h(r.value.name || "a new layer")}</a></li>`
+          : `<li>${h(named)}: <b translate="no">${h(r.value ?? "")}</b></li>`);
       }
       says.textContent = `${tool.label || tool.name} ran.`;
       out.innerHTML = `${results.length ? `<ul class="tbresults">${results.join("")}</ul>` : ""}`;
@@ -46831,7 +46831,7 @@ async function loadMachines() {
         .join(" ");
 
       return `<tr data-mc="${h(m.name)}">
-        <td class="name" translate="no"><b>${h(m.name)}</b><div class="rowmeta">${meta}</div></td>
+        <td class="name" translate="no"><b translate="no">${h(m.name)}</b><div class="rowmeta">${meta}</div></td>
         <td data-l="Status"><span>${status}</span></td>
         <td data-l="Runs"><span class="rowmeta">${runs.length ? h(runs.join(", ")) : "None of the site's jobs"}</span></td>
         <td class="act mcacts">${acts}</td>
@@ -46956,7 +46956,7 @@ function machineUpgradeNote(site) {
     // Newest first; a build that does not report its schema predates phase 4, so it is the older one.
     const ordered = [...builds].sort((x, y) => (y.schema ?? -1) - (x.schema ?? -1));
     const parts = ordered.map((b, i) => {
-      const who = machineList(b.machines.map(n => `<span class="mcname">${h(n)}</span>`));
+      const who = machineList(b.machines.map(n => `<span class="mcname" translate="no">${h(n)}</span>`));
       const runs = b.machines.length === 1 ? "runs" : "run";
       const which = sameVersion ? (i === 0 ? `the newer build of ${h(b.version)}` : `an earlier build of ${h(b.version)}`)
         : `version ${h(b.version)}`;
@@ -46970,7 +46970,7 @@ function machineUpgradeNote(site) {
     const oldest = reads.length ? Math.min(...reads) : null;
     const can = reader != null && (oldest == null || reader <= oldest) ? "every build here can read it" : "";
     html = `<p><b>Rolling upgrade in progress.</b> ${parts.join("; ")}. The database is at schema ${num(store)}${can ? ` and ${can}` : ""}.</p>
-      <p>${how} ${machineList(older.map(n => `<span class="mcname">${h(n)}</span>`))} ${older.length === 1 ? "is" : "are"} next. Migrations that drop something older
+      <p>${how} ${machineList(older.map(n => `<span class="mcname" translate="no">${h(n)}</span>`))} ${older.length === 1 ? "is" : "are"} next. Migrations that drop something older
         builds still read are held back until every machine runs the newest build.</p>`;
   } else if (machineBeingUpgraded(site).length || (machinesUpgrading && (site?.machines || []).some(m => m.status !== "up"))) {
     // A machine of the upgrade is down -- most likely being restarted on the new build, longer than the thirty seconds
@@ -46978,13 +46978,13 @@ function machineUpgradeNote(site) {
     // too; the upgrade is not over until it is back (design review, second and third passes).
     const gone = machineBeingUpgraded(site);
     const down = (gone.length ? gone : (site.machines || []).filter(m => m.status !== "up"))
-      .map(m => `<span class="mcname">${h(m.name)}</span>`);
+      .map(m => `<span class="mcname" translate="no">${h(m.name)}</span>`);
     html = `<p><b>Rolling upgrade in progress.</b> ${machineList(down)} ${down.length === 1 ? "is" : "are"} not responding,
         probably being restarted on the new build. ${how}</p>`;
   } else if (machinesUpgrading && (site?.machines || []).some(m => m.status === "up" && m.configuredState !== "started")) {
     // The last step: the upgraded machine is back, on the new build, and still under maintenance until it is started.
     const held = (site.machines || []).filter(m => m.status === "up" && m.configuredState !== "started")
-      .map(m => `<span class="mcname">${h(m.name)}</span>`);
+      .map(m => `<span class="mcname" translate="no">${h(m.name)}</span>`);
     html = `<p><b>Rolling upgrade in progress.</b> ${machineList(held)} ${held.length === 1 ? "runs" : "run"} the new build and
         ${held.length === 1 ? "is" : "are"} still out of rotation. Press Start on ${held.length === 1 ? "its row" : "their rows"}
         to finish.</p>`;
@@ -47263,7 +47263,7 @@ function phoneNavMenus() {
     button.className = "phonebtn navmenubtn";
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-controls", nav.id);
-    button.innerHTML = `<span class="navmenulabel"></span><svg class="caret" viewBox="0 0 24 24" fill="none"
+    button.innerHTML = `<span class="navmenulabel" translate="no"></span><svg class="caret" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
       focusable="false"><path d="M6 9l6 6 6-6"/></svg>`;
 
@@ -47667,7 +47667,7 @@ function imcDraw() {
   const canDelete = c => open.item.manages || (signedInAs && c.owner === signedInAs);
   const list = open.comments.length
     ? `<ul class="imclist">${open.comments.map(c => `<li>
-        <div class="imcwho"><b>${h(c.owner || "—")}</b> <time class="hint" datetime="${h(imcIso(c.created))}">${
+        <div class="imcwho"><b translate="no">${h(c.owner || "—")}</b> <time class="hint" datetime="${h(imcIso(c.created))}">${
           h(imcWhen(c.created))}</time>
           ${canDelete(c) ? `<button type="button" class="tiny danger" data-imc-delete="${h(c.id)}"
             data-imc-focus="delete-${h(c.id)}" aria-label="${signedInAs && c.owner === signedInAs ? `Delete your comment ${h(imcOpening(c.comment))}, ${h(imcWhen(c.created))}`

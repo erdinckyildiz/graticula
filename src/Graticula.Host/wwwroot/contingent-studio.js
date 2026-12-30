@@ -247,7 +247,7 @@ function cvsValuesMarkup(group, ro) {
         <td data-l="Value" class="cvsid"><b>${n + 1}</b> <span class="hint">${v.id ? `id ${h(v.id)}` : "new"}</span>${cvsMsg(`v${vi}`)}</td>
         ${typed ? `<td data-l="Subtype"><select data-cvs-key="v${vi}subtype" data-cvs-value="${vi}" data-cvs-prop="subtype"
           aria-label="Subtype of value ${n + 1}"${ro ? " disabled" : ""}>${(s.subtypes.types || []).map(t =>
-            `<option value="${h(t.code)}"${Number(t.code) === Number(v.subtype) ? " selected" : ""}>${h(t.name)}</option>`).join("")}
+            `<option value="${h(t.code)}"${Number(t.code) === Number(v.subtype) ? " selected" : ""} translate="no">${h(t.name)}</option>`).join("")}
           </select></td>` : ""}
         ${group.fields.map(f => `<td data-l="${h(cvsAlias(f))}">${cvsEntryControl(v, vi, n + 1, f, ro)}</td>`).join("")}
         <td data-l="Retired" class="cvsret"><input type="checkbox" data-cvs-key="v${vi}retired" data-cvs-value="${vi}" data-cvs-prop="retired"
@@ -274,7 +274,7 @@ function cvsEntryControl(v, vi, n, field, ro) {
     more = coded
       ? `<select data-cvs-key="${h(key)}code" data-cvs-value="${vi}" data-cvs-entry="${h(field)}" data-cvs-prop="code"
           aria-label="${h(label)} of value ${n}" aria-describedby="cvsMsg-v${vi}"${ro ? " disabled" : ""}>
-          ${(domain.codedValues || []).map(c => `<option value="${h(c.code)}"${String(c.code) === String(entry.code) ? " selected" : ""}>${
+          ${(domain.codedValues || []).map(c => `<option value="${h(c.code)}"${String(c.code) === String(entry.code) ? " selected" : ""} translate="no">${
             h(c.name)}</option>`).join("")}</select>`
       : `<input type="text" data-cvs-key="${h(key)}code" data-cvs-value="${vi}" data-cvs-entry="${h(field)}" data-cvs-prop="code"
           aria-label="${h(label)} of value ${n}" aria-describedby="cvsMsg-v${vi} ${h(msg)}" value="${h(entry.code ?? "")}"${ro ? " readonly" : ""}>`;

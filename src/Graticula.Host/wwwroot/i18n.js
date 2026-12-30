@@ -211,6 +211,36 @@
     return out;
   }
 
+  /**
+   * The words a person wrote that the page has shown so far, as it marked them. A sentence is told apart from the name
+   * in it by its capital, so a member called "ruler" or a layer called "roads" was read as our word where the page puts
+   * it in a sentence it cannot mark: a check box's "Select roads", a line said aloud (ADR-349 condition 3). Only a text
+   * that would be translated is kept.
+   */
+  var names = Object.create(null), nameCount = 0;
+  function noteName(value) {
+    var core = squash(String(value));
+    if (!core || core.length > 200 || names[core] || nameCount >= 5000) return;
+    var w = words();
+    if (!w || (w.exact[core] === undefined && !/^[a-z\d]/.test(core))) return;
+    names[core] = true;
+    nameCount++;
+  }
+  /** A cell of somebody's table, or code: left alone, but what it holds ("open", "minutes") is no name to keep. */
+  function isValue(element) {
+    return !!SKIP[element.nodeName] || (element.nodeName === "TD" && !element.classList.contains("name"));
+  }
+  /** Every text inside an element marked as a person's words, its own hints apart. */
+  function noteNames(top) {
+    var marked = top.querySelectorAll ? Array.prototype.slice.call(top.querySelectorAll('[translate="no"]')) : [];
+    if (top.getAttribute && top.getAttribute("translate") === "no") marked.push(top);
+    for (var i = 0; i < marked.length; i++) {
+      if (SKIP[marked[i].nodeName]) continue;
+      var texts = marked[i].ownerDocument.createTreeWalker(marked[i], 4), n;
+      while ((n = texts.nextNode())) if (n.parentNode && leftAlone(n.parentNode) && !isValue(n.parentNode)) noteName(n.nodeValue);
+    }
+  }
+
   /** The words of one text in this language, or null when there are none for it. */
   function translateCore(core) { return match(words(), core, plural); }
 
@@ -247,7 +277,9 @@
       // alone: that is where a name goes, and a layer called "Content" is not the word Content. A count with its word
       // — "6 places" — is matched as a text of its own. The value is shorter than the text it came from, so this ends.
       var v = found[k + 1];
-      if (v && /^[A-Za-z]+(Error|Exception|Interrupt|Exit|Warning)(: |$)/.test(v)) {
+      if (v && names[v]) {
+        // A name the page has shown and marked as one.
+      } else if (v && /^[A-Za-z]+(Error|Exception|Interrupt|Exit|Warning)(: |$)/.test(v)) {
         // What Python said of somebody's tool or raster function is theirs, however like one of our patterns it is (ADR-395).
       } else if (v && v.length < core.length && (/^[a-z]/.test(v) || /^\d[\d,.]* [a-z]/.test(v))) {
         var inner = match(w, v, rules);
@@ -432,9 +464,12 @@
 
   function doText(node) {
     var parent = node.parentNode;
-    if (!parent || parent.nodeType !== 1 || leftAlone(parent)) return;
+    if (!parent || parent.nodeType !== 1) return;
+    if (leftAlone(parent)) { if (!isValue(parent)) noteName(node.nodeValue); return; }
     var value = node.nodeValue;
     if (written && written.get(node) === value) return;
+    // The window's title cannot be marked, and a form's is its name and nothing else.
+    if (parent.nodeName === "TITLE" && names[squash(value)]) return;
     var out = translateText(value);
     if (out === value) return;
     // An option with no value attribute has its words for a value, and those are what a form or a script sends:
@@ -455,6 +490,8 @@
       // What was written here is not read again: "Not defterlerinde ara" is a sentence of ours that fits the pattern "Not {0}".
       var had = drawnNames && drawnNames.get(element);
       if (had && had[name] === value) continue;
+      // A tooltip that is a name and nothing else, as a cut title's is.
+      if (names[squash(value)]) continue;
       var out = translateText(value);
       if (out === value) continue;
       if (drawnNames) { if (!had) drawnNames.set(element, had = {}); had[name] = out; }
@@ -473,6 +510,7 @@
     if (!top) return;
     if (top.nodeType === 3) { doText(top); return; }
     if (top.nodeType !== 1 && top.nodeType !== 9 && top.nodeType !== 11) return;
+    noteNames(top);   // before the attributes: a row's check box comes before the name it says
     if (top.nodeType === 1) { if (leftAlone(top)) return; doAttributes(top); }
     var doc = top.ownerDocument || top;
     var walker = doc.createTreeWalker(top, 1 | 4, {
@@ -604,9 +642,9 @@
   }
 
   root.GraticulaI18n = {
-    lang: lang, languages: LANGUAGES, t: t, say: say, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
+    lang: lang, languages: LANGUAGES, t: t, say: say, name: function (text) { if (lang !== "en" && text) noteName(text); }, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
     numberStyle: numberStyle, setNumberStyle: setNumberStyle, organization: ORG,
-    _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
+    _compile: compile, _fill: fill, _match: match, _names: names, _numberLocale: numberLocale, _readNumber: readNumber
   };
 
   /** Every select marked data-language-pick: the choices, the reader's current one, and a change that keeps it. */

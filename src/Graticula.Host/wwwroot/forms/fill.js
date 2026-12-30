@@ -7801,6 +7801,7 @@
         applyStaticText();
 
         var title = doc.title || form.title || 'Form';
+        if (window.GraticulaI18n) { window.GraticulaI18n.name(title); }
         document.title = title;
         $('form-title').textContent = title;
         drawAppearance(form.appearance);

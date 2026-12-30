@@ -82,10 +82,10 @@ test("a fields element shows its own field infos, else the pop-up's, else every 
   const own = PE.render({ fieldInfos: [{ fieldName: "pop", visible: true }],
     popupElements: [{ type: "fields", title: "About {name}", fieldInfos: [{ fieldName: "name", label: "Who", visible: true }, { fieldName: "pop", visible: false }] }] }, context());
   assert.match(own, /<h5 class="pe-title">About Ada &lt;b&gt;&amp;&lt;\/b&gt;<\/h5>/);
-  assert.match(own, /<th scope="row">Who<\/th>/);
+  assert.match(own, /<th scope="row" translate="no">Who<\/th>/);
   assert.doesNotMatch(own, /Population/);
   const shared = PE.render({ fieldInfos: [{ fieldName: "pop", visible: true }], popupElements: [{ type: "fields" }] }, context());
-  assert.match(shared, /<th scope="row">Population<\/th><td>30<\/td>/);
+  assert.match(shared, /<th scope="row" translate="no">Population<\/th><td>30<\/td>/);
   const every = PE.render({ popupElements: [{ type: "fields" }] }, context());
   assert.match(every, /Population/);
   assert.doesNotMatch(every, />objectid</);
@@ -167,7 +167,7 @@ test("an expression element is evaluated with the pop-up profile and drawn as th
   const evaluated = PA.evaluate(compiled, { attributes, fields, layer: { objectIdField: "objectid" }, zone: "UTC" });
   const html = PE.render(popup, context({}, evaluated));
   assert.match(html, /Density 15/);
-  assert.match(html, /<th scope="row">Per household<\/th><td>3<\/td>/);
+  assert.match(html, /<th scope="row" translate="no">Per household<\/th><td>3<\/td>/);
   // The text an expression answers is HTML and goes through the same safe subset.
   assert.match(html, /<b>Ada <b><\/b><\/b>|<b>Ada <b>&amp;<\/b><\/b>/);
   // A plain value is not an element: an error, so the page names it under the pop-up.

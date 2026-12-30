@@ -294,7 +294,7 @@
     if (numeric.length === 0) return "";
     return `
       <fieldset class="offered"><legend>Also summarize</legend>
-        ${numeric.map(f => `<label class="check"><input type="checkbox" data-az-sum="${h(f.name)}"> <span>${h(f.alias || f.name)}</span></label>`).join("")}
+        ${numeric.map(f => `<label class="check"><input type="checkbox" data-az-sum="${h(f.name)}"> <span translate="no">${h(f.alias || f.name)}</span></label>`).join("")}
         <div class="stacked"><label for="azStatistic">As</label>
           <select id="azStatistic">${[["Sum", "Total"], ["Mean", "Average"], ["Min", "Smallest"], ["Max", "Largest"]]
             .map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></div>
@@ -316,7 +316,7 @@
     }
 
     const fieldBoxes = layer.fields.map(f => `<label class="check"><input type="checkbox" data-az-field="${h(f.name)}">
-      <span>${h(f.alias || f.name)}</span></label>`).join("");
+      <span translate="no">${h(f.alias || f.name)}</span></label>`).join("");
     const polygons = layer.kind === "polygons";
 
     $("azOptions").innerHTML = {

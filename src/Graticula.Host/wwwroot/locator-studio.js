@@ -538,9 +538,9 @@
       const answer = await lcJson("/content/locators");
       if (!$("lcList")) return;
       list.innerHTML = answer.locators.length
-        ? answer.locators.map(l => `<li><span><a href="#/item/${encodeURIComponent(l.id)}" class="lc-open">${lcEscape(l.title)}</a>
+        ? answer.locators.map(l => `<li><span><a href="#/item/${encodeURIComponent(l.id)}" class="lc-open" translate="no">${lcEscape(l.title)}</a>
             <span class="lc-type">· <span>${lcEscape(lcSharingLabel(l.sharing))}</span></span></span>
-            <button type="button" class="ghost lc-try" data-lc="${lcEscape(l.id)}">Try<span class="sr-only"> ${lcEscape(l.title)}</span></button></li>`).join("")
+            <button type="button" class="ghost lc-try" data-lc="${lcEscape(l.id)}">Try<span class="sr-only" translate="no"> ${lcEscape(l.title)}</span></button></li>`).join("")
         : "<li><span>None yet.</span></li>";
       list.lcLocators = answer.locators;
     } catch (e) {
@@ -1183,7 +1183,7 @@ ${from("Address points", "Point fields", locator.source, lcRoles, locator.fields
 
   function lcUsedHtml(service, rows) {
     if (!rows.length) return "";
-    const items = rows.map(r => `<li><a href="#/item/${encodeURIComponent(r.locator.id)}">${lcEscape(r.locator.title)}</a>
+    const items = rows.map(r => `<li><a href="#/item/${encodeURIComponent(r.locator.id)}" translate="no">${lcEscape(r.locator.title)}</a>
       <span class="lc-type">· <span>${lcEscape(lcSharingLabel(r.locator.sharing))}</span></span></li>`).join("");
     const notices = rows.filter(r => r.notice).map((r, i) => lcNoticeHtml(r.notice, `lcUsedWider${i}`, {
       mayShareLayer: r.mayShareLayer, service, onPage: false, locatorId: r.locator.id, locatorTitle: r.locator.title,

@@ -1511,10 +1511,13 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
    * A row of buttons for a selector (`displayType: "button_bar"`, 44 category selectors and 2 date selectors): each a
    * toggle, `aria-pressed`, in a group named by the selector.
    */
-  function buttonBar(id, label, items, isOn) {
-    return `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
+  /** A selector's name is its author's words when it has any, and only our word for its kind when it has none. */
+  const ownName = widget => (D.stripTags(widget.caption) || widget.name ? ' translate="no"' : "");
+
+  function buttonBar(id, label, items, isOn, own) {
+    return `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label"${own}>${h(label)}</span>
       <div class="dbButtonBar" role="group" aria-labelledby="${h(id)}-label">${items.map((o, i) =>
-        `<button type="button" data-v="${h(o.value)}" data-key="bb-${i}" aria-pressed="${isOn(o) ? "true" : "false"}">${h(o.label)}</button>`).join("")}</div></div>`;
+        `<button type="button" data-v="${h(o.value)}" data-key="bb-${i}" aria-pressed="${isOn(o) ? "true" : "false"}" translate="no">${h(o.label)}</button>`).join("")}</div></div>`;
   }
 
   /**
@@ -1542,7 +1545,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     body.onchange = null;
     body.onclick = null;
     if (named.display === "button_bar") {
-      fill(body, buttonBar(id, label, items, isOn));
+      fill(body, buttonBar(id, label, items, isOn, ownName(widget)));
       body.onclick = e => {
         const b = e.target.closest("button[data-v]");
         if (!b) return;
@@ -1554,12 +1557,12 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       return;
     }
     if (named.display === "list") {
-      fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="opts">${items.map((o, i) =>
-        `<label><input type="radio" name="${h(id)}" id="${h(id)}-${i}" value="${h(o.value)}"${isOn(o) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div></fieldset></div>`);
+      fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend><div class="opts">${items.map((o, i) =>
+        `<label><input type="radio" name="${h(id)}" id="${h(id)}-${i}" value="${h(o.value)}"${isOn(o) ? " checked" : ""}> <span translate="no">${h(o.label)}</span></label>`).join("")}</div></fieldset></div>`);
       body.onchange = e => { if (e.target.name === id) pick(e.target.value); };
       return;
     }
-    fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label><select id="${h(id)}">${items.map(o =>
+    fill(body, `<div class="dbSelector"><label for="${h(id)}"${ownName(widget)}>${h(label)}</label><select id="${h(id)}">${items.map(o =>
       `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
     body.onchange = e => { if (e.target.id === id) pick(e.target.value); };
   }
@@ -2355,7 +2358,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     const head = columns.map((c, ci) => {
       const now = sort && sort.name === c.name ? (sort.desc ? "descending" : "ascending") : "none";
       const arrow = now === "ascending" ? "▲" : now === "descending" ? "▼" : "";
-      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}${arrow ? `<span class="dbSortArrow" aria-hidden="true">${arrow}</span>` : ""}</button></th>`;
+      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}"><span translate="no">${h(c.label)}</span>${arrow ? `<span class="dbSortArrow" aria-hidden="true">${arrow}</span>` : ""}</button></th>`;
     }).join("");
     const first = order.find(i => chosen.has(String(valueOf(result.rows[i], result.idField))));
     const stopAt = first === undefined ? order[0] : first;
@@ -2591,7 +2594,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     }
 
     if (display === "dropdown" && !multiple) {
-      fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label>
+      fill(body, `<div class="dbSelector"><label for="${h(id)}"${ownName(widget)}>${h(label)}</label>
         <select id="${h(id)}">${allowNone ? `<option value="">All</option>` : ""}${options.map((o, i) =>
           `<option value="${i}"${chosen.has(valueKey(o.value)) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
       body.onchange = e => {
@@ -2605,7 +2608,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     const kind = multiple ? "checkbox" : "radio";
     if (display === "button_bar") {
       const items = options.map((o, i) => ({ value: String(i), label: o.label }));
-      fill(body, buttonBar(id, label, items, o => chosen.has(valueKey(options[Number(o.value)].value))));
+      fill(body, buttonBar(id, label, items, o => chosen.has(valueKey(options[Number(o.value)].value)), ownName(widget)));
       body.onchange = null;
       body.onclick = e => {
         const b = e.target.closest("button[data-v]");
@@ -2630,9 +2633,9 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       // that summary together.
       const names = options.filter(o => chosen.has(valueKey(o.value))).map(o => o.label);
       const held2 = state.drawn.get(widget.id);
-      fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
+      fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label"${ownName(widget)}>${h(label)}</span>
         <details class="dbDrop"${held2.dropOpen ? " open" : ""}><summary id="${h(id)}-sum" aria-labelledby="${h(id)}-label ${h(id)}-sum">${h(D.selectionSummary(names, options.length))}</summary>
-        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${searchBox(widget, label)}${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
+        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${searchBox(widget, label)}${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> <span translate="no">${h(o.label)}</span></label>`).join("")}</div>
         </details></div>`);
       wireSearch(widget, body, ".opts > label");
       const drop = body.querySelector("details.dbDrop");
@@ -2647,9 +2650,9 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       };
       return;
     }
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>${searchBox(widget, label)}<div class="opts">
+    fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend>${searchBox(widget, label)}<div class="opts">
       ${!multiple && allowNone ? `<label data-keep><input type="radio" name="${h(id)}" id="${h(id)}-none" value=""${chosen.size ? "" : " checked"}> All</label>` : ""}
-      ${options.map((o, i) => `<label><input type="${kind}" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}
+      ${options.map((o, i) => `<label><input type="${kind}" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> <span translate="no">${h(o.label)}</span></label>`).join("")}
       </div></fieldset></div>`);
     wireSearch(widget, body, ".opts > label:not([data-keep])");
     body.onchange = e => {
@@ -2692,7 +2695,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     };
     const parts = spec.range ? [["min", ", from", now.min], ["max", ", to", now.max]] : [["v", "", now.min !== "" && now.min !== undefined ? now.min : now.max]];
     const row = kind => parts.map(([suffix, text, value]) => input(suffix, text, value, kind)).join(spec.range ? `<span aria-hidden="true">–</span>` : "");
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>
+    fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend>
       ${boxes ? `<div class="pair">${row("n")}</div>` : ""}${slider ? `<div class="pair dbSlider">${row("r")}</div>` : ""}
       ${slider && !boxes ? `<p class="dbHint" id="${h(id)}-said">${h(spec.range ? `${now.min ?? spec.min} – ${now.max ?? spec.max}` : String(now.min ?? spec.min))}</p>` : ""}
       </fieldset></div>`);
@@ -2754,7 +2757,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     const now = state.selections[widget.id] || {};
     const range = option.selectionType !== "single";
     const day = ms => { if (ms === "" || ms === null || ms === undefined) return ""; const d = new Date(Number(ms)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="pair">
+    fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend><div class="pair">
       <label for="${h(id)}-min" class="vh">${h(label)}${range ? ", from" : ""}</label><input type="date" id="${h(id)}-min" value="${h(day(now.min))}">
       ${range ? `<span aria-hidden="true">–</span><label for="${h(id)}-max" class="vh">${h(label)}, to</label><input type="date" id="${h(id)}-max" value="${h(day(now.maxDay))}">` : ""}
       </div></fieldset></div>`);

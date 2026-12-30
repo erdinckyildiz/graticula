@@ -179,6 +179,7 @@ function wmDrawSaved() {
   // <b>Not for a reader who cannot save — the UI sweep of 2026-11-02.</b> A signed-out visitor to a public map was told
   // "Not saved" about a map that was never theirs to save; the line is for whoever the Save button is for.
   saved.hidden = !wmState.id && !(typeof wmMe !== "undefined" && wmMe && wmMe.authenticated);
+  wm$("title").translate = !wmState.meta.title;
   wm$("title").textContent = wmState.meta.title || "Untitled map";
   document.title = `${wmState.meta.title || "Map"} · Graticula`;
 
@@ -1158,7 +1159,7 @@ async function wmLoadLayer(layer) {
     // when the map was printed (ux review, 2026-10-13). Escaped: OpenLayers draws an attribution as HTML.
     const credit = run.info && run.info.copyrightText;
     const source = typeof run.ol.getSource === "function" ? run.ol.getSource() : null;
-    if (credit && source && typeof source.setAttributions === "function") source.setAttributions(wmEscape(credit));
+    if (credit && source && typeof source.setAttributions === "function") source.setAttributions(`<span translate="no">${wmEscape(credit)}</span>`);
     // A layer with time, added to a map that had none, brings the time slider (ADR-132).
     if (run.info && run.info.timeInfo) wmDrawTime();
     // ADR-154: a classified image's legend is its classes, read once from the service (ux review 9).
@@ -1656,13 +1657,13 @@ function wmPopupPanel(layer, run, key, title) {
       <p class="lkind popinsert">Insert a field: ${fields.map(f => `<button type="button" class="tiny" data-act="popInsert"
         data-layer="${k}" data-field="${wmEscape(f.name)}">{${wmEscape(f.name)}}</button>`).join(" ")}</p>
       ${expressions.length ? `<p class="lkind popinsert">Insert an expression: ${expressions.map(e => `<button type="button" class="tiny" data-act="popInsert"
-        data-layer="${k}" data-field="${wmEscape(e.name)}" title="{${wmEscape(e.name)}}">${wmEscape(e.title)}</button>`).join(" ")}</p>` : ""}
+        data-layer="${k}" data-field="${wmEscape(e.name)}" title="{${wmEscape(e.name)}}" translate="no">${wmEscape(e.title)}</button>`).join(" ")}</p>` : ""}
     </div>
     <div class="popimagepart">
     <label class="lkind" for="popImage-${k}">Image — a field holding its web address (https://…)</label>
     <select id="popImage-${k}">
       <option value=""${wmPopupImageField(popup) ? "" : " selected"}>No image</option>
-      ${fields.filter(f => WM_FILTER_TYPES[f.type] === "text").map(f => `<option value="${wmEscape(f.name)}"${wmPopupImageField(popup) === f.name ? " selected" : ""}>${wmEscape(f.alias || f.name)}</option>`).join("")}
+      ${fields.filter(f => WM_FILTER_TYPES[f.type] === "text").map(f => `<option value="${wmEscape(f.name)}"${wmPopupImageField(popup) === f.name ? " selected" : ""} translate="no">${wmEscape(f.alias || f.name)}</option>`).join("")}
     </select>
     <p class="lkind">Shown only for features whose value starts with http:// or https://.</p>
     </div>
@@ -1672,7 +1673,7 @@ function wmPopupPanel(layer, run, key, title) {
         const at = shown.get(f.name);
         const visible = popup ? !!(at && at.visible !== false) : true;
         return `<tr><td><input type="checkbox" data-pop-field="${wmEscape(f.name)}"${visible ? " checked" : ""}
-            aria-label="Show ${wmEscape(f.name)}"></td><td>${wmEscape(f.name)}</td>
+            aria-label="Show ${wmEscape(f.name)}"></td><td translate="no">${wmEscape(f.name)}</td>
           <td><input type="text" data-pop-label="${wmEscape(f.name)}" value="${wmEscape((at && at.label) || f.alias || f.name)}"
             aria-label="Label of ${wmEscape(f.name)}">${(() => {
               const control = wmFormatControl(f, at && at.format);
@@ -2982,7 +2983,7 @@ async function wmIdentify(coordinate) {
   // One feature is named by its display field, as an ArcGIS pop-up is titled (UX sweep m3); several are "what is here".
   const single = count === 1 && !valued ? [...wmIdentified.values()][0] : null;
   const heading = single ? wmFeatureTitle(single) : "What is here";
-  card.innerHTML = `<div class="top"><b>${wmEscape(heading)}</b>
+  card.innerHTML = `<div class="top"><b${single ? ' translate="no"' : ""}>${wmEscape(heading)}</b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>${sections}`;
   card.dataset.one = single ? "1" : "";
   wmTitleOnce();
@@ -3872,7 +3873,7 @@ function wmDrawMapForm() {
   // shown a disabled select, which reads as a setting they are being refused rather than as a fact.
   wm$("sharingField").hidden = !!blocked;
 
-  const owner = meta.owner ? `<b>${wmEscape(meta.owner)}</b>` : "somebody else";
+  const owner = meta.owner ? `<b translate="no">${wmEscape(meta.owner)}</b>` : "somebody else";
   const scope = { private: "only its owner", organization: "its organization's members",
     allorganizations: "the members of every organization on this server", public: "anyone with the link" };
 
@@ -4352,6 +4353,7 @@ function wmSaySummary(lead = "") {
  */
 function wmShowNotFound(title, said, markup, bad = true) {
   wmDrawSaved();
+  wm$("title").translate = true;
   wm$("title").textContent = title;
   wmSay(said, bad);
   wm$("tabs").hidden = true;
@@ -4814,7 +4816,7 @@ function wmLabelPanel(layer, run, key) {
       data-focus="labOn:${k}"${on ? " checked" : ""}> Show labels</label>
     <label class="lkind" for="labField-${k}">Label field</label>
     <select id="labField-${k}" data-act="labelsApply" data-layer="${k}" data-focus="labField:${k}">${fields.map(f =>
-      `<option value="${wmEscape(f.name)}"${chosen === f.name ? " selected" : ""}>${wmEscape(f.alias || f.name)}</option>`).join("")}</select>
+      `<option value="${wmEscape(f.name)}"${chosen === f.name ? " selected" : ""} translate="no">${wmEscape(f.alias || f.name)}</option>`).join("")}</select>
     <div class="row">
       <label class="lkind" for="labSize-${k}">Size (pt)</label>
       <input type="number" id="labSize-${k}" min="6" max="36" step="1" value="${label ? label.size : 10}" style="width:5em"
@@ -5180,7 +5182,7 @@ function wmFieldControl(field, value, cell = null) {
   if (domain.type === "codedValue") {
     return `<select ${common}>
       ${field.nullable === false ? "" : `<option value=""${value === null || value === undefined ? " selected" : ""}>—</option>`}
-      ${(domain.codedValues || []).map(c => `<option value="${wmEscape(String(c.code))}"${String(c.code) === String(value) ? " selected" : ""}>${
+      ${(domain.codedValues || []).map(c => `<option value="${wmEscape(String(c.code))}"${String(c.code) === String(value) ? " selected" : ""} translate="no">${
         wmEscape(c.name)}</option>`).join("")}</select>`;
   }
   if (WM_NUMBER_TYPES.has(field.type)) {
@@ -5214,7 +5216,7 @@ function wmOpenEdit(key) {
   wmEditing.dirty = false;
   wmEditing.scroll = card.scrollTop;
   const required = fields.some(f => f.nullable === false);
-  card.innerHTML = `<div class="top"><b>${held.isNew ? "New feature" : `Edit ${wmEscape(wmFeatureName(held))}`} <span class="lkind">${
+  card.innerHTML = `<div class="top"><b>${held.isNew ? "New feature" : `Edit ${wmEscape(wmFeatureName(held))}`} <span class="lkind" translate="no">${
       wmEscape(held.layer.title)}</span></b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>
     <form class="editform" data-editing="${wmEscape(key)}" novalidate>
@@ -5868,7 +5870,7 @@ async function wmLoadTable() {
       && shownFields.filter(f => editable.has(f.name)).every(f => columnTag(f.name));
     wm$("tableGrid").innerHTML = `<thead><tr>${shownFields.map(f =>
       `<th scope="col"${WM_NUMBER_TYPES.has(f.type) && !(f.domain && f.domain.type === "codedValue") ? ' class="num"' : ""}>${
-        wmEscape(f.alias || f.name)}${columnTag(f.name) ? ` <span class="wmtf-tag">${wmEscape(columnTag(f.name))}</span>` : ""}</th>`).join("")}</tr></thead>
+        wmEscape(f.alias || f.name)}${columnTag(f.name) ? ` <span class="wmtf-tag" translate="no">${wmEscape(columnTag(f.name))}</span>` : ""}</th>`).join("")}</tr></thead>
       <tbody>${wmTable.rows.map((feature, i) => `<tr tabindex="${!wmTable.editing && i === Math.max(0, wmTable.chosen) ? 0 : -1}" data-row="${i}"
         aria-selected="${i === wmTable.chosen ? "true" : "false"}">${shownFields.map(f => {
         const value = (feature.attributes || {})[f.name];
@@ -6782,7 +6784,7 @@ function wmDrawBookmarks() {
   if (!list || !wmState.doc) return;
   const marks = Array.isArray(wmState.doc.bookmarks) ? wmState.doc.bookmarks : [];
   list.innerHTML = marks.length
-    ? marks.map((mark, i) => `<li><button type="button" class="linkbtn" data-bookmark="${i}">${wmEscape(mark.name || "Bookmark")}</button>
+    ? marks.map((mark, i) => `<li><button type="button" class="linkbtn" data-bookmark="${i}"${mark.name ? ' translate="no"' : ""}>${wmEscape(mark.name || "Bookmark")}</button>
         <button type="button" class="tiny ghost" data-unbookmark="${i}" aria-label="Remove the bookmark ${wmEscape(mark.name || "")}">Remove</button></li>`).join("")
     : `<li class="hint">No bookmarks yet. Move the map to a place, name it below and add it.${document.body.classList.contains("reader") ? "" : " Saving the map keeps its bookmarks."}</li>`;
 }

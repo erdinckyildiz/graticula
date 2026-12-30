@@ -15936,6 +15936,7 @@
     const page = m.pages[state.page];
     const pageName = page ? D.stripTags(page.label || "") : "";
     const many = Object.keys(m.pages).length > 1;
+    window.GraticulaI18n?.name(state.item.title);
     document.title = [many && pageName ? pageName : "", state.item.title || t("Experience"), "Graticula"].filter(Boolean).join(" · ");
     if (!page) { say("This experience has no page yet.", true); return; }
     const bg = colour(page.bodyBackgroundColor);

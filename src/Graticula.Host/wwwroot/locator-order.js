@@ -118,9 +118,9 @@
       return `<li data-lo-entry="${loEscape(e.id)}"${off ? ` class="lo-unavailable"` : ""}>
         <span class="lo-name${off ? " lo-off" : ""}">${loEscape(loLabel(e))}${off ? ` <span class="lo-tag">Not available on this server</span>` : ""}</span>
         <span class="lo-acts">
-          <button type="button" class="tiny" data-lo-act="up" data-lo-id="${loEscape(e.id)}"${first ? ` aria-disabled="true"` : ""}>Move up<span class="sr-only"> ${loEscape(e.title)}</span></button>
-          <button type="button" class="tiny" data-lo-act="down" data-lo-id="${loEscape(e.id)}"${last ? ` aria-disabled="true"` : ""}>Move down<span class="sr-only"> ${loEscape(e.title)}</span></button>
-          <button type="button" class="tiny" data-lo-act="remove" data-lo-id="${loEscape(e.id)}">Remove<span class="sr-only"> ${loEscape(e.title)}</span></button>
+          <button type="button" class="tiny" data-lo-act="up" data-lo-id="${loEscape(e.id)}"${first ? ` aria-disabled="true"` : ""}>Move up<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button>
+          <button type="button" class="tiny" data-lo-act="down" data-lo-id="${loEscape(e.id)}"${last ? ` aria-disabled="true"` : ""}>Move down<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button>
+          <button type="button" class="tiny" data-lo-act="remove" data-lo-id="${loEscape(e.id)}">Remove<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button>
         </span></li>`;
     }).join("");
   }
@@ -129,7 +129,7 @@
     if (!loOthers.length) return `<li><span class="lo-name">Every locator is in the list.</span></li>`;
     return loOthers.map(e => `<li data-lo-other="${loEscape(e.id)}">
         <span class="lo-name">${loEscape(loLabel(e))}${e.available === false ? ` <span class="lo-tag">Not available on this server</span>` : ""}</span>
-        <span class="lo-acts"><button type="button" class="tiny" data-lo-act="add" data-lo-id="${loEscape(e.id)}">Add<span class="sr-only"> ${loEscape(e.title)}</span></button></span>
+        <span class="lo-acts"><button type="button" class="tiny" data-lo-act="add" data-lo-id="${loEscape(e.id)}">Add<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button></span>
       </li>`).join("");
   }
 

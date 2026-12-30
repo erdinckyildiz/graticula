@@ -1344,7 +1344,7 @@ function identifyAt(pixel, spoken) {
   const properties = hit.getProperties();
   const rows = Object.keys(properties)
     .filter(key => key !== hit.getGeometryName())
-    .map(key => `<tr><th>${escape(key)}</th><td>${escape(properties[key])}</td></tr>`)
+    .map(key => `<tr><th translate="no">${escape(key)}</th><td translate="no">${escape(properties[key])}</td></tr>`)
     .join("");
 
   $("attrs").innerHTML = `<table>${rows || "<tr><td>no attributes</td></tr>"}</table>`;
@@ -1484,7 +1484,7 @@ async function refused(status, error) {
 
   $("picker").innerHTML = drawable.map((l, i) =>
     `<button data-id="${l.id}"${(fused && (only === null || String(l.id) === only)) || (!fused && i === 0)
-      ? ' class="on"' : ""}>${escape(l.name)}</button>`).join("");
+      ? ' class="on"' : ""} translate="no">${escape(l.name)}</button>`).join("");
 
   $("picker").onclick = event => {
     const id = event.target.dataset && event.target.dataset.id;

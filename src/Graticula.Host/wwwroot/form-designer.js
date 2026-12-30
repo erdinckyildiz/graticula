@@ -532,6 +532,7 @@ function fdBlankModel(title) {
 /** `#/item/{id}/design`: reads the form and draws the designer. */
 async function showFormDesigner(id) {
   showView("view-formdesign", "content");
+  $("fdTitle").translate = true;
   $("fdTitle").textContent = "Form designer";
   $("fdBack").href = pathOf(`#/item/${encodeURIComponent(id)}`);
   // ADR-362 §5.21: the form's tabs in the designer's band — only its manager reaches the designer, so all six.
@@ -609,6 +610,7 @@ async function showFormDesigner(id) {
   // The form as the server holds it: undoing back to it is back to saved. Unknown when the tab kept unsaved changes.
   fdState.saved = kept ? null : fdState.shown;
 
+  $("fdTitle").translate = false;
   $("fdTitle").textContent = fdState.title;
   document.title = `${fdState.title} · Designer`;
   fdDrawBar();
@@ -711,8 +713,8 @@ function fdDrawCanvas() {
         ${at ? `<span class="fdqnum" aria-hidden="true">${at}</span>` : ""}
         <button type="button" class="fdqpick" data-fd-act="pick" aria-pressed="${selected}" tabindex="${node.row === stop ? 0 : -1}"
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete">
-          <span class="fdqlabel">${label ? `<bdi>${h(label)}</bdi>` : `<i>No label</i>`}${required ? ` <span class="fdreq" aria-label="required">*</span>` : ""}</span>
-          ${hint ? `<span class="fdqhint"><bdi>${h(hint)}</bdi></span>` : ""}
+          <span class="fdqlabel">${label ? `<bdi translate="no">${h(label)}</bdi>` : `<i>No label</i>`}${required ? ` <span class="fdreq" aria-label="required">*</span>` : ""}</span>
+          ${hint ? `<span class="fdqhint"><bdi translate="no">${h(hint)}</bdi></span>` : ""}
           ${fdMockOf(node, options)}
           <span class="fdqname"><span class="fdqtype">${h(word)}</span> · <code>${h(name || "—")}</code>${fdState.live && node.kind === "question" && name && !fdState.publishedNames.has(name)
             && !["note", "begin group", "begin repeat"].includes(base) ? ` · <span class="fdnew">new, not published</span>` : ""}${shownWhen ? ` · <span class="fdrule">shown when a rule holds</span>` : ""}${
@@ -751,8 +753,8 @@ function fdDrawCanvas() {
     ? `url("/sharing/rest/content/items/${encodeURIComponent(fdState.id)}/resources/media/${encodeURIComponent(pagePicture)}")` : "";
   canvas.style.backgroundSize = pagePicture ? "cover" : "";
   canvas.innerHTML = `<div class="fdsheet">
-    <div class="fdformhead themed"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle"><bdi>${h(formTitle)}</bdi></h2></div>
-    ${description ? `<p class="fdformdesc"><bdi>${h(description.split(/\n\s*\n/)[0])}</bdi></p>` : ""}
+    <div class="fdformhead themed"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle"><bdi translate="no">${h(formTitle)}</bdi></h2></div>
+    ${description ? `<p class="fdformdesc"><bdi translate="no">${h(description.split(/\n\s*\n/)[0])}</bdi></p>` : ""}
     ${tree.children.length ? tree.children.map((c, i) => card(c, i, tree.children)).join("")
       : `<p class="hint fdempty">No questions yet. ${fdState.published ? "" : "Choose a type under <b>Add</b> to ask the first one."}</p>`}</div>`;
 
@@ -781,7 +783,7 @@ function fdMockOf(node, options) {
     const list = fdType(node.children[0]?.row || []).list || fdListOf(node.row);
     const columns = list ? fdChoices(list).map(r => fdGet(fdSheet("choices"), r, "label") || fdGet(fdSheet("choices"), r, "name")) : [];
     return columns.length ? `<span class="fdmk fdmk-gridhead" aria-hidden="true" style="--fd-cols:${columns.length}"><span></span>${
-      columns.map(c => `<span><bdi>${h(c)}</bdi></span>`).join("")}</span>` : "";
+      columns.map(c => `<span><bdi translate="no">${h(c)}</bdi></span>`).join("")}</span>` : "";
   }
   const row = node.row;
   const { base } = fdType(row);
@@ -818,11 +820,11 @@ function fdMockOf(node, options) {
     case "acknowledge": return wrap(`<span class="fdmk-opt"><span class="fdmk-check"></span></span>`);
     case "dropdown": return wrap(box("", `<svg class="fdglyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="m7 10 5 5 5-5"/></svg>`));
     case "likert": return wrap(`<span class="fdmk-likert" style="--fd-cols:${Math.max(1, options.length)}">${
-      options.map(r => `<span><span class="fdmk-dot"></span><span class="fdmk-word"><bdi>${h(choice(r))}</bdi></span></span>`).join("")}</span>`);
+      options.map(r => `<span><span class="fdmk-dot"></span><span class="fdmk-word"><bdi translate="no">${h(choice(r))}</bdi></span></span>`).join("")}</span>`);
     case "rank": return wrap(`<span class="fdmk-opts">${few.map((r, i) =>
-      `<span class="fdmk-opt"><span class="fdmk-num">${i + 1}</span><span><bdi>${h(choice(r))}</bdi></span></span>`).join("")}${more}</span>`);
+      `<span class="fdmk-opt"><span class="fdmk-num">${i + 1}</span><span><bdi translate="no">${h(choice(r))}</bdi></span></span>`).join("")}${more}</span>`);
     case "select_one": case "select_multiple": return wrap(`<span class="fdmk-opts">${few.map(r =>
-      `<span class="fdmk-opt"><span class="${kind === "select_one" ? "fdmk-dot" : "fdmk-check"}"></span><span><bdi>${h(choice(r))}</bdi></span></span>`).join("")}${more}</span>`);
+      `<span class="fdmk-opt"><span class="${kind === "select_one" ? "fdmk-dot" : "fdmk-check"}"></span><span><bdi translate="no">${h(choice(r))}</bdi></span></span>`).join("")}${more}</span>`);
     default: return wrap(box());
   }
 }
@@ -1364,7 +1366,7 @@ function fdLocatorMarkup(parameters, ro, node) {
     ? fdGet(fdSheet("survey"), where.row, "label") || fdGet(fdSheet("survey"), where.row, "name") : "";
   const fallback = fdState.defaultLocator ? fdT("The organization's default ({0})", fdState.defaultLocator) : fdT("The organization's default");
   const known = fdState.locators || [];
-  const options = known.map(l => `<option value="${h(l.id)}"${l.id === named ? " selected" : ""}>${h(l.title || l.id)}</option>`);
+  const options = known.map(l => `<option value="${h(l.id)}"${l.id === named ? " selected" : ""} translate="no">${h(l.title || l.id)}</option>`);
   if (named && !known.some(l => l.id === named)) options.push(`<option value="${h(named)}" selected>${h(named)}</option>`);
   return fdField("fdLocator", "Locator", `<select id="fdLocator"${ro}><option value="">${h(fallback)}</option>${options.join("")}</select>`,
     fdState.locators === null ? "Reading the locators you can use…"
@@ -1452,7 +1454,7 @@ function fdDrawLocationList() {
     const box = $("fdLlLayers");
     if (!box) return;
     box.innerHTML = ((answer && answer.layers) || []).filter(l => l.arcGisServable && l.service && l.geometryType && l.layerIndex !== undefined && l.layerIndex !== null)
-      .map(l => `<option value="${h(`/rest/services/${l.folder ? `${l.folder}/` : ""}${l.service}/FeatureServer/${l.layerIndex}`)}">${h(l.title || l.name)}</option>`).join("");
+      .map(l => `<option value="${h(`/rest/services/${l.folder ? `${l.folder}/` : ""}${l.service}/FeatureServer/${l.layerIndex}`)}" translate="no">${h(l.title || l.name)}</option>`).join("");
   }).catch(() => { /* typed instead */ });
 }
 
@@ -1775,7 +1777,7 @@ function fdThemeTile(key, name, colours, checked, ro, hidden = false) {
     <span class="fdThemeSwatch" aria-hidden="true" style="background:${page || "var(--surface, #fff)"}">
       <span style="background:${header || "var(--surface, #fff)"};color:${ink || "inherit"}" translate="no">Aa</span>
       <span style="background:${accent || "var(--accent, #1565d8)"}"></span></span>
-    <span>${h(name)}</span></label>`;
+    <span translate="no">${h(name)}</span></label>`;
 }
 
 /** Shows the Custom tile with the colours now in the boxes, checked, when they match no theme. */

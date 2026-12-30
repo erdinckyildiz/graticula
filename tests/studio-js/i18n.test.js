@@ -213,3 +213,13 @@ test("a plural's ending does not take the rest of a sentence, nor its number the
   assert.equal(I._match(w, "6 services", null), "6 servis");
   assert.equal(I._match(w, "1 field of this layer.", null), "bu katmanın 1 alanı.");
 });
+
+test("a name the page has marked as a person's is not read as our word inside a sentence (ADR-349 condition 3)", () => {
+  const w = I._compile({ "Select {0}": "{0} seç", "roads": "yollar", "this month": "bu ay" });
+  assert.equal(I._match(w, "Select roads", null), "yollar seç");
+  I._names["roads"] = true;
+  try {
+    assert.equal(I._match(w, "Select roads", null), "roads seç");
+    assert.equal(I._match(w, "Select this month", null), "bu ay seç");
+  } finally { delete I._names["roads"]; }
+});

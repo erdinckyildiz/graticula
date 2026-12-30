@@ -2930,7 +2930,7 @@
         // One symbol named as its layer is: the swatch goes beside the layer's name, not under it again (ux round 93).
         if (rows.length === 1 && (!rows[0][1] || rows[0][1] === l.title)) return `<section class="gjsLegendLayer"><h3>${rows[0][0]} ${escape(l.title || "Layer")}</h3></section>`;
         const field = l.renderer && (l.renderer.field1 || l.renderer.field);
-        return `<section class="gjsLegendLayer"><h3>${escape(l.title || "Layer")}</h3>${field ? `<p class="gjsLegendField">${escape(field)}</p>` : ""}
+        return `<section class="gjsLegendLayer"><h3${l.title ? ' translate="no"' : ""}>${escape(l.title || "Layer")}</h3>${field ? `<p class="gjsLegendField">${escape(field)}</p>` : ""}
           <ul>${rows.map(([sw, text]) => `<li>${sw}<span>${escape(text)}</span></li>`).join("")}</ul></section>`;
       }).filter(Boolean);
       this.container.innerHTML = parts.length ? parts.join("") : `<p class="gjsLegendNone">No layer in this scene has a legend to show.</p>`;

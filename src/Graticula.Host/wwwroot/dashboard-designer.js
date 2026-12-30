@@ -1261,7 +1261,7 @@
     const identifier = f => /OID|GlobalID/.test(f.type) || /^(objectid|globalid|fid)$/i.test(f.name);
     const fieldOptions = (pick, numeric = false, chosenName = "") => fields.filter(f => !numeric || /Integer|Double|Single|OID/.test(f.type))
       .filter(f => pick !== "group" || !identifier(f))
-      .map(f => `<option value="${h(f.name)}"${f.name === chosenName ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("");
+      .map(f => `<option value="${h(f.name)}"${f.name === chosenName ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("");
     const stat = main && main.statisticDefinitions && main.statisticDefinitions[0];
     const sec = { data: "", series: "", look: "", catAxis: "", valAxis: "", guides: "", general: "", actions: "", access: "", layout: "" };
     sec.general = `<div class="field"><label for="ddName">Name</label><input id="ddName" type="text" maxlength="120" value="${h(w.name || "")}"></div>
@@ -1320,7 +1320,7 @@
         <div class="field">${segmented("ddContent", "Content", [["image", "Image"], ["document", "Document"], ["video", "Video"]], w.contentType || "image")}</div>`;
     }
     if (w.type === "mapWidget") {
-      html += `<div class="field"><label for="ddWebmap">Web map</label><select id="ddWebmap"><option value="">Choose a web map</option>${(webmapItems || []).map(m => `<option value="${h(m.id)}"${m.id === w.itemId ? " selected" : ""}>${h(m.title)}</option>`).join("")}</select></div>`;
+      html += `<div class="field"><label for="ddWebmap">Web map</label><select id="ddWebmap"><option value="">Choose a web map</option>${(webmapItems || []).map(m => `<option value="${h(m.id)}"${m.id === w.itemId ? " selected" : ""} translate="no">${h(m.title)}</option>`).join("")}</select></div>`;
       const tools = new Set((w.mapTools || []).filter(t => t && t.type).map(t => t.type));
       sec.look += `<fieldset class="ddSwitches"><legend>Tools on the map</legend>${MAP_TOOLS.map(([k, l]) => toggle(`ddTool-${k}`, l, tools.has(k), `data-tool="${k}"`)).join("")}
         ${toggle("ddToolMeasure", "Measure", w.showMeasureTool === true)}
@@ -1328,7 +1328,7 @@
     }
     if (w.type === "legendWidget") {
       const maps = allWidgets(raw).filter(x => x.type === "mapWidget");
-      html += `<div class="field"><label for="ddLegendMap">Map</label><select id="ddLegendMap"><option value="">Choose a map widget</option>${maps.map(m => `<option value="${h(m.id)}"${m.id === w.mapWidgetId ? " selected" : ""}>${h(m.name)}</option>`).join("")}</select></div>`;
+      html += `<div class="field"><label for="ddLegendMap">Map</label><select id="ddLegendMap"><option value="">Choose a map widget</option>${maps.map(m => `<option value="${h(m.id)}"${m.id === w.mapWidgetId ? " selected" : ""} translate="no">${h(m.name)}</option>`).join("")}</select></div>`;
     }
     if (w.type === "categorySelectorWidget" || ["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(w.type)) {
       const multiple = w.type === "categorySelectorWidget" ? (w.selection || {}).type === "multiple" : w.actionMode === "multiSelection" || w.selectionMode === "multiple";
@@ -1529,7 +1529,7 @@
         value = `<input id="${id}-value" type="${kind === "number" ? "number" : "text"}" ${at("value")} value="${h(c.value ?? "")}" aria-label="Value, ${label}">`;
       }
       return `<div class="ddFltRow">
-        <select id="${id}-field" ${at("field")} aria-label="Field, ${label}">${usable.map(x => `<option value="${h(x.name)}"${x.name === name ? " selected" : ""}>${h(x.alias || x.name)}</option>`).join("")}</select>
+        <select id="${id}-field" ${at("field")} aria-label="Field, ${label}">${usable.map(x => `<option value="${h(x.name)}"${x.name === name ? " selected" : ""} translate="no">${h(x.alias || x.name)}</option>`).join("")}</select>
         <select id="${id}-op" ${at("operator")} aria-label="Operator, ${label}">${ops.map(([k, l]) => `<option value="${k}"${r.operator === k ? " selected" : ""}>${h(l)}</option>`).join("")}</select>
         ${value}${remove}</div>`;
     };
@@ -1738,21 +1738,21 @@
       html += `<div class="field"><label for="ddStat">Statistic</label><select id="ddStat">${STATISTICS.map(([k, l]) => `<option value="${k}"${stat && stat.statisticType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="field"><label for="ddStatField">Of the field</label><select id="ddStatField">${fieldOptions("stat", !(stat && stat.statisticType === "count") && !!stat, stat ? stat.onStatisticField : "")}</select></div>
         <div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, category)}</select></div>
-        <div class="field"><label for="ddSplit">Split into series by</label><select id="ddSplit" aria-describedby="ddSplitHint"><option value="">No split: one series</option>${splitChoices.map(f => `<option value="${h(f.name)}"${f.name === split ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
+        <div class="field"><label for="ddSplit">Split into series by</label><select id="ddSplit" aria-describedby="ddSplitHint"><option value="">No split: one series</option>${splitChoices.map(f => `<option value="${h(f.name)}"${f.name === split ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("")}</select>
           <p class="hint" id="ddSplitHint">${split ? `A series for each value of this field, up to ${D.MAX_SPLIT_SERIES}. A value added to the layer later is drawn in grey.` : "Each value of the field you choose becomes a series of its own, in its own colour."}</p></div>`;
       series_ = `<div class="field">${segmented("ddSeriesKind", "Drawn as", KINDS, kind === "line" ? "line" : "bar")}</div>`;
     } else {
       const category = (series[0] && series[0].x) || String((main.orderByFields || [])[0] || "").split(" ")[0];
       const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !identifier(f));
       const plain = fields.filter(f => !/Geometry|Blob|Raster|GlobalID|GUID|OID/.test(f.type) && !identifier(f));
-      html += `<div class="field"><label for="ddFeatCat">Category field</label><select id="ddFeatCat"><option value="">Choose a field</option>${plain.map(f => `<option value="${h(f.name)}"${f.name === category ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>`;
+      html += `<div class="field"><label for="ddFeatCat">Category field</label><select id="ddFeatCat"><option value="">Choose a field</option>${plain.map(f => `<option value="${h(f.name)}"${f.name === category ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("")}</select></div>`;
       const drawn = D.featureSeriesOf(w);
       const count = drawn.length;
       const full = numeric.length > 0 && numeric.every(f => drawn.some(x => x.field === f.name));
       drawn.forEach((x, i) => {
         const label = x.name || x.field || `${i + 1}`;
         series_ += `<div class="ddSeries" role="group" aria-labelledby="ddSerHead-${i}"><p class="ddSeriesHead" id="ddSerHead-${i}">Series ${i + 1}</p>
-          <div class="row"><div class="field"><label for="ddSerField-${i}">Field</label><select id="ddSerField-${i}" data-ser-field="${i}">${numeric.map(f => `<option value="${h(f.name)}"${f.name === x.field ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
+          <div class="row"><div class="field"><label for="ddSerField-${i}">Field</label><select id="ddSerField-${i}" data-ser-field="${i}">${numeric.map(f => `<option value="${h(f.name)}"${f.name === x.field ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("")}</select></div>
           <div class="field"><label for="ddSerName-${i}">Name</label><input id="ddSerName-${i}" data-ser-name="${i}" type="text" maxlength="120" value="${h(x.name)}"></div>
           <div class="field">${segmented(`ddSerKind-${i}`, "Drawn as", KINDS, x.kind === "line" ? "line" : "bar", `data-ser-kind="${i}"`)}</div></div>
           ${count > 1 ? `<button type="button" id="ddSerRemove-${i}" data-ser-remove="${i}" aria-label="Remove series ${i + 1}, ${h(label)}">Remove</button>` : ""}</div>`;
@@ -1911,7 +1911,7 @@
       const svc = (services || []).find(x => x.id === itemId);
       const lyr = layers.find(l => Number(l.id) === Number(source.layerId));
       named = svc ? (layers.length > 1 && lyr ? `${svc.title} — ${lyr.name}` : svc.title) : (lyr ? lyr.name : "");
-      layerSelect = `<div class="field"><label for="ddLayer">Layer</label><select id="ddLayer">${layers.map(l => `<option value="${l.id}"${Number(source.layerId) === Number(l.id) ? " selected" : ""}>${h(l.name)}</option>`).join("")}</select></div>`;
+      layerSelect = `<div class="field"><label for="ddLayer">Layer</label><select id="ddLayer">${layers.map(l => `<option value="${l.id}"${Number(source.layerId) === Number(l.id) ? " selected" : ""} translate="no">${h(l.name)}</option>`).join("")}</select></div>`;
     }
     if (!itemId && source) {
       const m = maps.find(x => current === `map:${x.webmapId}:${x.opId}` || current === `map:${x.mapId}:${x.opId}`);
@@ -1921,9 +1921,9 @@
       ${maps.length ? `<optgroup label="Layers of this dashboard's maps">${maps.map(m => {
         const key = `map:${m.webmapId}:${m.opId}`;
         const on = current === key || current === `map:${m.mapId}:${m.opId}`;
-        return `<option value="${h(`map|${m.webmapId}|${m.opId}`)}"${on ? " selected" : ""}>${h(m.title)}</option>`;
+        return `<option value="${h(`map|${m.webmapId}|${m.opId}`)}"${on ? " selected" : ""} translate="no">${h(m.title)}</option>`;
       }).join("")}</optgroup>` : ""}
-      <optgroup label="Feature layers">${(services || []).map(s => `<option value="${h(`item|${s.id}`)}"${s.id === itemId ? " selected" : ""}>${h(s.title)}</option>`).join("")}</optgroup>
+      <optgroup label="Feature layers">${(services || []).map(s => `<option value="${h(`item|${s.id}`)}"${s.id === itemId ? " selected" : ""} translate="no">${h(s.title)}</option>`).join("")}</optgroup>
       </select></div>${layerSelect}`;
     if (!named || sourceOpen) return pick;
     return `<div class="ddRowLine"><span>Layer: <strong>${h(named)}</strong></span><button type="button" id="ddSourceChange" aria-label="Change the layer, ${h(named)}">Change</button></div>`;
@@ -1947,7 +1947,7 @@
       if (needsField && t) {
         const fields = (await fieldsOf(c.source)).filter(f => w.type === "dateSelectorWidget" ? /Date|Timestamp/.test(f.type) : /Integer|Double|Single|OID/.test(f.type));
         const now = ((t.fieldMap || [])[0] || {}).targetName || "";
-        fieldPick = ` <label class="vh" for="ddTargetField-${i}">Field of ${h(c.label)}</label><select id="ddTargetField-${i}" data-target-field="${h(c.key)}"><option value="">Field…</option>${fields.map(f => `<option value="${h(f.name)}"${f.name === now ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>`;
+        fieldPick = ` <label class="vh" for="ddTargetField-${i}">Field of ${h(c.label)}</label><select id="ddTargetField-${i}" data-target-field="${h(c.key)}"><option value="">Field…</option>${fields.map(f => `<option value="${h(f.name)}"${f.name === now ? " selected" : ""} translate="no">${h(f.alias || f.name)}</option>`).join("")}</select>`;
       }
       rows.push(`<div><label><input type="checkbox" id="ddTarget-${i}" data-target="${h(c.key)}"${t ? " checked" : ""}> ${h(c.label)}</label>${fieldPick}</div>`);
     }

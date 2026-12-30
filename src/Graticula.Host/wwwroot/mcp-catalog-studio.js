@@ -267,7 +267,7 @@ function mcDrawMade(id, title, count) {
   const address = mcAddress(id);
   $("addItemTitle").textContent = "MCP catalog created";
   $("addItemBody").innerHTML = `
-    <p><b>${h(title)}</b> has ${count === 1 ? "one tool" : `${count} tools`} you chose, and those every catalog includes.
+    <p><b translate="no">${h(title)}</b> has ${count === 1 ? "one tool" : `${count} tools`} you chose, and those every catalog includes.
       It is private to you until you share it.</p>
     <h4 id="mcatMadeHead">URL</h4>
     <p class="mcaddress"><code id="mcatMadeAddress">${h(address)}</code>
