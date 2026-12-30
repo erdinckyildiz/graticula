@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -50,6 +51,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -209,7 +211,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
         },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (app.account.signedIn) {
@@ -252,7 +254,7 @@ private fun Nodes(c: Ctx, inst: Instance, nodes: List<FormNode>) {
             is Group -> if (n.repeat) RepeatBlock(c, inst, n) else {
                 val label = plain(c.state.text(inst, n.labels))
                 if (label.isNotEmpty()) Text(
-                    label, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = Ink,
+                    label, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp, color = Ink,
                     modifier = Modifier.padding(top = 8.dp).semantics { heading() },
                 )
                 Nodes(c, inst, n.body)
@@ -335,7 +337,8 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
             val group = Modifier.semantics { contentDescription = spoken; if (problem != null) error(problem) }
             when (q.type) {
                 "text", "integer", "decimal" -> OutlinedTextField(
-                    value = value, onValueChange = { set(if (q.type == "text") it else latinDigits(it)) }, readOnly = readOnly,
+                    value = value, onValueChange = { set(when (q.type) { "text" -> it; "decimal" -> decimalText(it); else -> latinDigits(it) }) }, readOnly = readOnly,
+                    textStyle = if (q.type == "text") LocalTextStyle.current else ltrStyle(),
                     singleLine = "multiline" !in q.appearance, minLines = if ("multiline" in q.appearance) 3 else 1,
                     isError = problem != null,
                     keyboardOptions = KeyboardOptions(keyboardType = when (q.type) {
@@ -602,7 +605,7 @@ private fun FileField(c: Ctx, inst: Instance, q: Question, readOnly: Boolean) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(file.name.removePrefix(q.name + "-").substringAfter('-'), color = Ink, fontSize = 15.sp)
-                    Text(android.text.format.Formatter.formatShortFileSize(context, File(file.path).length()), color = Muted, fontSize = 13.sp)
+                    Text(latinDigits(android.text.format.Formatter.formatShortFileSize(context, File(file.path).length())), color = Muted, fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(8.dp))

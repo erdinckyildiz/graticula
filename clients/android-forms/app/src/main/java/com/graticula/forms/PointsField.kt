@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,9 +125,9 @@ fun PointsField(q: Question, value: String, ground: Ground?, readOnly: Boolean, 
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 @Composable fun box(label: String, v: String, change: (String) -> Unit) = OutlinedTextField(
-                    value = v, onValueChange = { change(latinDigits(it)) }, label = { Text(label) }, singleLine = true,
+                    value = v, onValueChange = { change(decimalText(it)) }, label = { Text(label) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = androidx.compose.material3.LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                    textStyle = ltrStyle(),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Outline), modifier = Modifier.weight(1f),
                 )
                 box(t("Latitude"), lat) { lat = it }
@@ -231,8 +233,8 @@ private fun PointsMap(type: String, points: List<Vertex>, ground: Ground?, readO
             MapButton(Icons.Filled.Remove, t("Zoom out")) { view = view?.zoomed(-1.0) }
             if (points.isNotEmpty()) MapButton(Icons.Outlined.FitScreen, t("Show all points")) { view = view?.fitted(points) }
         }
-        if (ground != null) Column(Modifier.align(Alignment.BottomEnd).background(Color.White.copy(alpha = 0.85f)).padding(horizontal = 4.dp, vertical = 2.dp)) {
-            Text(ground.credit, color = Ink, fontSize = 10.sp, lineHeight = 12.sp)
+        if (ground != null) Column(Modifier.align(AbsoluteAlignment.BottomRight).background(Color.White.copy(alpha = 0.85f)).padding(horizontal = 4.dp, vertical = 2.dp)) {
+            Text(ground.credit, color = Ink, fontSize = 10.sp, lineHeight = 12.sp, style = TextStyle(textDirection = TextDirection.Ltr))
         }
     }
     if (tiles?.failed == true) Text(t("The basemap could not be loaded. You can still place points."), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))

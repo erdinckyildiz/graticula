@@ -26,6 +26,8 @@ class GeoTest {
     @Test fun digits_of_other_scripts_are_read_as_numbers() {
         assertEquals("41.5", latinDigits("٤١٫٥"))
         assertEquals("-12.7", latinDigits("-१२.७"))
+        assertEquals("12.5", decimalText("12,5"))
+        assertEquals("41.5", decimalText("٤١٫٥"))
     }
 
     private val view = MapView(41.0, 29.0, 16.0, 1000, 700, 2.0)

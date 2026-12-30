@@ -87,7 +87,7 @@ fun BarcodeField(q: Question, value: String, spoken: String, problem: String?, r
 
     Column {
         if (!boxHidden) OutlinedTextField(
-            value = value, onValueChange = { set(it) }, readOnly = readOnly, singleLine = true, isError = problem != null,
+            value = value, onValueChange = { set(it) }, readOnly = readOnly, singleLine = true, isError = problem != null, textStyle = ltrStyle(),
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
             colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Outline),
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = spoken; if (problem != null) error(problem) },

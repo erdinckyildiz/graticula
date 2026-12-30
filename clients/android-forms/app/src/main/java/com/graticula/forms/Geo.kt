@@ -64,6 +64,9 @@ fun latinDigits(s: String): String = buildString {
     }
 }
 
+/** A decimal as typed: a German, Spanish or Turkish keyboard has a comma where the answer has a point. */
+fun decimalText(s: String): String = latinDigits(s).replace(',', '.')
+
 /**
  * What a map on the screen shows: its centre and zoom, in the Web Mercator tiling every web map uses. Pure arithmetic,
  * with no Android in it, so it is tested on the JVM. [unit] is the size of a zoom-0 tile's 256 units on this screen,
