@@ -62,6 +62,7 @@ On this server, over an image of 2,500 by 2,500 cells whose values are a plane, 
 | Under load | 60 windows asked together, all correct, in 1.8 s; the first whole image, start of Python included, 3.2 s |
 | A function that raises, exits, prints, answers the wrong shape or asks too much memory | a sentence with the file and the line; the next question works |
 | A function that does not end | stopped at 60 s; the next question works |
+| Behind the fence on Linux, in the image this project deploys | opening a connection, reading `/etc/passwd` and taking 3 GB are refused, and a child process cannot list `/`; the same plane is drawn correctly, 40 windows at once in 3.2 s |
 | Who may | a member without the privilege 403, no session refused, another organization's row not visible to a role bound by row security |
 
 `CustomRasterFunctionTests` (17) and `test_rasterfn.py` (3) hold the parts that need no server; `ARegisteredRasterFunctionIsDrawnTests` registers, applies and deletes one on a running server.
