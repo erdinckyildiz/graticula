@@ -2553,7 +2553,15 @@ internal static partial class PortalEndpoints
 
         // <b>A document's data is its file</b> (ADR-188), and it leaves as every document does: a download, never a
         // page (DocumentDownload).
-        if (await ReadableDocumentAsync(context, id, cancellation).ConfigureAwait(false) is { } document
+        Document? document = await ReadableDocumentAsync(context, id, cancellation).ConfigureAwait(false);
+
+        // A package above the document limit is a file in the server directories, not bytes in the store (ADR-274).
+        if (document is { ContentFile: not null } && !Documents.IsThreeDPackage(document.Kind))
+        {
+            return DocumentDownload.FileResult(document, PortalError(404, $"The file of '{document.Title}' is missing from the server directories."));
+        }
+
+        if (document is not null
             && context.RequestServices.GetService(typeof(IDocumentStore)) is IDocumentStore documents
             && await documents.ContentAsync(document.Id, cancellation).ConfigureAwait(false) is { } content)
         {

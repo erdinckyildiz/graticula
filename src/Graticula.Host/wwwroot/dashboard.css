@@ -129,7 +129,7 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 #dbMain.withSide > #dbLayout { flex: 1 1 auto; min-width: 0; }
 #dbSide { flex: 0 0 260px; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding-block: 4px 8px; padding-inline: 4px 12px;
           border-inline-end: 1px solid var(--rule); }
-#dbSide .dbWidget { border: 0; box-shadow: none; padding: 0; background: none; min-height: 0; }
+#dbSide .dbWidget { flex: none; border: 0; box-shadow: none; padding: 0; background: none; min-height: 0; }
 #dbSide .dbSelector .opts { max-height: none; }
 .dbSideCaption p { margin: 0 0 4px; }
 #dbLinks > summary::-webkit-details-marker { display: none; }
@@ -238,14 +238,16 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbWidget.dbFilled { border-color: transparent; }
 .dbIndicator :is(p, h1, h2, h3) { margin: 0; font-size: inherit; }
 
-.dbChart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Laid out by numbers from the left in every language; each text keeps its own direction. */
+.dbChart svg { display: block; width: 100%; height: 100%; overflow: visible; direction: ltr; }
+.dbChart svg text { unicode-bidi: plaintext; }
 .dbChart { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .dbChart .plot { flex: 1 1 auto; min-height: 0; }
 .dbChart text { fill: var(--db-muted, var(--muted)); font-size: 11px; }
 .dbChart .bar { cursor: pointer; }
 .dbChart .bar:focus-visible { outline: none; }
-.dbChart .bar:focus-visible rect, .dbChart .bar:focus-visible path { stroke: var(--ink); stroke-width: 2px; }
-.dbChart .bar[aria-pressed="true"] rect, .dbChart .bar[aria-pressed="true"] path { stroke: var(--ink); stroke-width: 2.5px; }
+.dbChart .bar:focus-visible :is(rect, path, circle) { stroke: var(--ink); stroke-width: 2px; }
+.dbChart .bar[aria-pressed="true"] :is(rect, path, circle) { stroke: var(--ink); stroke-width: 2.5px; }
 .dbChart .dim { opacity: .35; }
 .dbLegend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; }
 .dbLegend button { border: 0; background: none; padding: 2px 4px; min-height: 24px; display: inline-flex; align-items: center; gap: 6px;
@@ -531,6 +533,7 @@ body.designing #dbLayout { margin-bottom: 64px; }
 .ddSegRow input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .ddSegRow span { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; font-size: 13.5px; color: var(--ink); border-inline-start: 1px solid var(--rule); }
 .ddSegRow label:first-child span { border-inline-start: 0; }
+.ddSegRow input:hover:not(:checked) + span { background: var(--surface-2); }
 .ddSegRow input:checked + span { background: var(--accent); color: #fff; }
 .ddSegRow input:focus-visible + span { outline: 2px solid var(--surface); outline-offset: -4px; box-shadow: inset 0 0 0 2px var(--accent); }
 .ddSegRow input:focus-visible:not(:checked) + span { outline-color: var(--accent); box-shadow: none; }
@@ -655,6 +658,7 @@ body.designing .ddDropBox { overflow: visible; }
 #ddConfigNav { display: flex; flex-direction: column; padding: 8px 0; overflow: auto; border-inline-end: 1px solid var(--rule); }
 #ddConfigNav button { border: 0; border-radius: 0; background: none; text-align: start; padding: 10px 16px; min-height: 40px; color: var(--muted); }
 #ddConfigNav button[aria-current="true"] { color: var(--ink); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+#ddConfigNav:dir(rtl) button[aria-current="true"] { box-shadow: inset -3px 0 0 var(--accent); }
 .ddConfigForm { overflow: auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 22px; border-inline-end: 1px solid var(--rule); }
 .ddSec { display: flex; flex-direction: column; gap: 0; }
 /* One setting per band, divided by a rule, as ArcGIS's configuration is (ADR-356). */
@@ -692,6 +696,7 @@ fieldset.ddClause > legend { font-size: 12.5px; padding: 0 4px; color: var(--mut
   .ddFltRow:has(> input + select) { grid-template-columns: minmax(0, 1.2fr) minmax(9em, 1fr) 64px minmax(0, .8fr) auto; }
 }
 .ddFltRow > :is(select, input) { min-width: 0; width: 100%; }
+.ddFltRow > p.hint:nth-child(n) { grid-column: 1 / -1; margin: 0; }
 .ddFltKept { grid-template-columns: minmax(0, 1fr) auto auto; font-family: var(--mono, monospace); font-size: 12px; }
 .ddClause > button[data-flt-add] { align-self: flex-start; }
 #ddPreview { height: min(440px, 62vh); display: flex; }

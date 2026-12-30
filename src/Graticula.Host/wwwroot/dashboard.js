@@ -1431,16 +1431,18 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       const { columns, rows } = await widgetRows(widget, "summary", cap);
       if (!rows.length) { host.innerHTML = `<p class="dbTableNote">No rows.</p>`; return; }
       const shown = rows.slice(0, cap);
-      const stats = ((widget.datasets || []).find(d => d.name === "main") || {}).statisticDefinitions || [];
-      const STAT = { count: "Count", sum: "Sum", avg: "Average", min: "Minimum", max: "Maximum", stddev: "Standard deviation", var: "Variance" };
+      const stats = ((widget.datasets || []).find(d => d.name === "main") || {}).statistics || [];
+      const STAT = { count: f => `Count of ${f}`, sum: f => `Sum of ${f}`, avg: f => `Average of ${f}`, min: f => `Minimum of ${f}`, max: f => `Maximum of ${f}`, stddev: f => `Standard deviation of ${f}`, var: f => `Variance of ${f}` };
       for (const c of columns) {
         const st = stats.find(x => x.outStatisticFieldName === c.name);
-        if (st) c.label = `${STAT[st.statisticType] || st.statisticType} of ${st.onStatisticField}`;
+        if (st) { c.stat = true; c.label = STAT[st.statisticType] ? STAT[st.statisticType](st.onStatisticField) : `${st.statisticType} (${st.onStatisticField})`; }
         c.num = shown.every(r => r[c.name] === null || r[c.name] === undefined || r[c.name] === "" || typeof r[c.name] === "number" || /^[-+−]?[\d.,\s\u00a0\u202f]+%?$/.test(String(r[c.name])));
       }
+      // A statistic, and any number with decimals, as the chart's own labels write it; a whole number may be a code or a year.
+      const cell = (c, v) => (typeof v === "number" && (c.stat || !Number.isInteger(v)) ? v.toLocaleString(LOCALE, { maximumFractionDigits: 3 }) : v);
       const esc = v => String(v === null || v === undefined ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       host.innerHTML = `<table class="dbDataTable"><thead><tr>${columns.map(c => `<th scope="col"${c.num ? ' class="num"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead>
-        <tbody translate="no">${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(r[c.name])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        <tbody translate="no">${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(cell(c, r[c.name]))}</td>`).join("")}</tr>`).join("")}</tbody></table>
         <p class="dbTableNote">${rows.length > cap ? `The first ${cap.toLocaleString(LOCALE)} of ${rows.length.toLocaleString(LOCALE)} rows.` : `${rows.length.toLocaleString(LOCALE)} row${rows.length === 1 ? "" : "s"}.`}</p>`;
     } catch (e) {
       host.innerHTML = `<p class="dbTableNote">${String((e && e.message) || e).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</p>`;
@@ -1899,20 +1901,46 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
         ? `<text class="axisTitle" transform="translate(${(titleRoom(axes.category.titleSize) - 6).toFixed(1)} ${(padT + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`
         : `<text class="axisTitle" x="${(padL + iw / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`) : "";
       // Guides: a line at a value or a band between two, behind the marks or in front of them as the author chose.
-      let behind = "", before = "";
+      // Their labels stand over everything, outside the clip: beside the line where there is room, else past it, and
+      // stepped clear of the labels already there (ADR-356, second review).
+      let behind = "", before = "", guideText = "";
+      const said = [];
+      const clear = (x, y, w) => !said.some(b => x < b.x + b.w && x + w > b.x && y < b.y + 13 && y + 13 > b.y);
+      const guideLabel = (g, end, x, tops, title, ink) => {
+        const w = g.label.length * 6.2, left = end ? x - w : x, fits = y => y >= 0 && y + 13 <= padT + ih;
+        const steps = [...tops];
+        for (let i = 1; i < 12; i++) steps.push(tops[tops.length - 1] + i * 13, tops[0] - i * 13);
+        const y = steps.find(t => fits(t) && clear(left, t, w)) ?? tops[0];
+        said.push({ x: left, y, w });
+        guideText += `<text class="guide" x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}"${end ? ' text-anchor="end"' : ""}${ink} translate="no">${title}${h(g.label)}</text>`;
+      };
+      // A front guide leaves the marks under it their clicks and their own words; its text is read on its edge, on its
+      // label and wherever no mark lies.
+      const reach = (g, title, shape, edges) => {
+        if (!g.front || !title) return;
+        behind += shape.replace(/ fill="[^"]*"/, "").replace("/>", ` fill="transparent">${title}</rect>`);
+        before += edges.map(([x1, y1, x2, y2]) => `<line class="guideEdge" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="transparent" stroke-width="8" pointer-events="stroke">${title}</line>`).join("");
+      };
       for (const g of spec.guides) {
         let guides = "";
-        const title = g.hover ? `<title>${h(g.hover)}</title>` : "", ink = g.labelColour ? ` style="fill:${safeColour(g.labelColour)}"` : "";
+        const title = g.hover ? `<title translate="no">${h(g.hover)}</title>` : "";
+        // The author's label colour, moved only as far as it must to read on this dashboard's surface.
+        const inkOf = g.labelColour ? D.nearestReadable(safeColour(g.labelColour), surfaceColour(body.closest(".dbWidget") || undefined), 4.5) : "";
+        const ink = inkOf ? ` style="fill:${inkOf}"` : "";
         if (flat) {
           const a = padL + scale(Math.min(g.from, g.to)), b = padL + scale(Math.max(g.from, g.to));
           guides += g.band ? `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}" fill="${safeColour(g.colour)}">${title}</rect>`
             : `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${title}</line>`;
-          if (g.label) guides += `<text x="${(a + 4).toFixed(1)}" y="${padT + 12}"${ink}>${h(g.label)}</text>`;
+          reach(g, title, `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}"/>`, g.band ? [[a, padT, a, padT + ih], [b, padT, b, padT + ih]] : [[a, padT, a, padT + ih]]);
+          const seen = b >= padL && a <= padL + iw, end = Math.max(a, padL) + 4 + g.label.length * 6.2 > padL + iw + padR;
+          if (g.label && seen) guideLabel(g, end, end ? Math.min(a, padL + iw) - 4 : Math.max(a, padL) + 4, [padT + 2], title, ink);
         } else {
           const a = yOf(Math.max(g.from, g.to)), b = yOf(Math.min(g.from, g.to));
           guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}">${title}</rect>`
             : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${title}</line>`;
-          if (g.label) guides += g.right ? `<text x="${padL + iw - 4}" y="${(a - 4).toFixed(1)}" text-anchor="end"${ink}>${h(g.label)}</text>` : `<text x="${padL + 4}" y="${(a - 4).toFixed(1)}"${ink}>${h(g.label)}</text>`;
+          reach(g, title, `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}"/>`, g.band ? [[padL, a, padL + iw, a], [padL, b, padL + iw, b]] : [[padL, a, padL + iw, a]]);
+          const seen = b >= padT && a <= padT + ih, top = Math.max(a, padT);
+          if (g.label && seen) guideLabel(g, g.right, g.right ? padL + iw - 4 : padL + 4, [top - 14, top + 3], title, ink);
         }
         if (g.front) before += guides; else behind += guides;
       }
@@ -1975,7 +2003,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       // Marks outside an author's bounds are cut at the plot's edge, as ArcGIS cuts them.
       const clip = `<clipPath id="${clipId}"><rect x="${padL}" y="${padT}" width="${iw}" height="${ih}"/></clipPath>`;
       const name = (typeof widget.raw.accessibleName === "string" && widget.raw.accessibleName.trim()) || D.stripTags(widget.caption) || widget.name || "Serial chart";
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${behind}${marks}${before ? `<g pointer-events="none">${before}</g>` : ""}</g><g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${behind}${marks}${before ? `<g pointer-events="none">${before}</g>` : ""}</g>${guideText ? `<g>${guideText}</g>` : ""}<g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
     });
 
     if (pickable) {
@@ -1992,7 +2020,9 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
         const f = fieldOf(info, spec.categoryField);
         await select(widget.id, same ? null : { min: from, max: to, fieldType: f ? f.type : "esriFieldTypeDate", field: spec.categoryField, label: c.label });
       };
-      body.onclick = e => pick(e.target);
+      // A guide's edge or label over a mark does not take the mark's click.
+      const under = e => (e.target.closest(".guide, .guideEdge") && document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest(".bar[data-cat]"))) || e.target;
+      body.onclick = e => pick(under(e));
       body.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".bar")) { e.preventDefault(); pick(e.target); } };
     }
   };

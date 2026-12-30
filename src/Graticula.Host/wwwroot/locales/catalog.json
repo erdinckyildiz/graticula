@@ -438,7 +438,7 @@
 "console.js:13055"
 ],
 "(no name)": [
-"dashboard.js:2279",
+"dashboard.js:2309",
 "form-related.js:74",
 "popup-elements.js:423"
 ],
@@ -486,7 +486,7 @@
 ],
 "(prefers-reduced-motion: reduce)": [
 "cim-symbols.js:635",
-"dashboard.js:3096",
+"dashboard.js:3126",
 "experience.js:127"
 ],
 "(recorded {0})": [
@@ -545,13 +545,13 @@
 "console.js:11917"
 ],
 "+ Filter": [
-"dashboard-designer.js:1546"
+"dashboard-designer.js:1577"
 ],
 "+ Marker": [
 "console.js:11917"
 ],
 "+ Or": [
-"dashboard-designer.js:1547"
+"dashboard-designer.js:1578"
 ],
 "+ Picture": [
 "console.js:11917"
@@ -738,7 +738,7 @@
 "app-galleries.js:131"
 ],
 "1 feature": [
-"dashboard-core.js:1558",
+"dashboard-core.js:1561",
 "experience.js:8798",
 "experience.js:8930"
 ],
@@ -911,7 +911,7 @@
 "lrs-studio.js:924"
 ],
 "1 row": [
-"dashboard.js:2383",
+"dashboard.js:2413",
 "experience.js:3165"
 ],
 "1 row had no location and was left out.": [
@@ -1550,7 +1550,7 @@
 "experience-builder.js:2874"
 ],
 "A feature": [
-"dashboard.js:3384"
+"dashboard.js:3414"
 ],
 "A feature is repeated for each match, so it is drawn and counted more than once.": [
 "join-studio.js:147"
@@ -2189,7 +2189,7 @@
 "experience.js:15778"
 ],
 "A page is embedded here.": [
-"dashboard.js:2538"
+"dashboard.js:2568"
 ],
 "A page of a site. It has the header, the colours and the footer of the site it is in.": [
 "console.js:36765"
@@ -2256,7 +2256,7 @@
 "console.js:11917"
 ],
 "A picture is embedded here.": [
-"dashboard.js:2538"
+"dashboard.js:2568"
 ],
 "A picture on another site is shown only where the administrator allows that site.": [
 "instant-builder.js:264"
@@ -2376,10 +2376,13 @@
 "A range": [
 "console.js:21275",
 "console.js:28172",
-"dashboard-designer.js:1340"
+"dashboard-designer.js:1351"
 ],
 "A range I choose": [
 "console.js:43123"
+],
+"A range is drawn when it has both values.": [
+"dashboard-designer.js:1493"
 ],
 "A range of days": [
 "experience-builder.js:6338"
@@ -2526,10 +2529,10 @@
 "experience-builder.js:5022"
 ],
 "A selection here filters": [
-"dashboard-designer.js:1966"
+"dashboard-designer.js:2013"
 ],
 "A series for each value of this field, up to {0}. A value added to the layer later is drawn in grey.": [
-"dashboard-designer.js:1751"
+"dashboard-designer.js:1798"
 ],
 "A service kept warm answers its first request after a quiet spell, or after a restart, as fast as its hundredth: the server renews its table descriptions every 20 seconds and keeps a database connection open for it. Otherwise that first request waits about 70 ms longer after five idle minutes. It costs a connection, not a process.": [
 "console.js:12736"
@@ -2803,7 +2806,7 @@
 "story-builder.js:57"
 ],
 "A video is embedded here.": [
-"dashboard.js:2538"
+"dashboard.js:2568"
 ],
 "A video of YouTube or Vimeo.": [
 "site-builder.js:46"
@@ -3043,7 +3046,7 @@
 "instant-core.js:229"
 ],
 "Above": [
-"dashboard-designer.js:663",
+"dashboard-designer.js:667",
 "experience-builder.js:1693"
 ],
 "Above it": [
@@ -3121,10 +3124,10 @@
 "console.js:27331"
 ],
 "Accessibility": [
-"dashboard-designer.js:1405"
+"dashboard-designer.js:1416"
 ],
 "Accessible name": [
-"dashboard-designer.js:1372"
+"dashboard-designer.js:1383"
 ],
 "Accordion": [
 "experience-builder.js:71"
@@ -3199,7 +3202,7 @@
 ],
 "Acres": [
 "analysis.js:72",
-"dashboard.js:3714",
+"dashboard.js:3744",
 "experience-builder.js:2989"
 ],
 "Acres (US survey)": [
@@ -3283,7 +3286,7 @@
 ],
 "Add a condition": [
 "analysis-forms.js:222",
-"dashboard-designer.js:1543",
+"dashboard-designer.js:1574",
 "experience-builder.js:5746"
 ],
 "Add a connection": [
@@ -3320,7 +3323,7 @@
 "webmap-symbols.js:144"
 ],
 "Add a filter": [
-"dashboard-designer.js:1546",
+"dashboard-designer.js:1577",
 "experience-builder.js:5752"
 ],
 "Add a folder": [
@@ -3421,7 +3424,7 @@
 "stream-rules.js:303"
 ],
 "Add a point at the map's centre": [
-"dashboard.js:3726",
+"dashboard.js:3756",
 "experience.js:5717",
 "experience.js:5977"
 ],
@@ -3471,7 +3474,7 @@
 "experience-builder.js:3323"
 ],
 "Add a series": [
-"dashboard-designer.js:1769"
+"dashboard-designer.js:1816"
 ],
 "Add a slide": [
 "story-builder.js:1113",
@@ -3500,7 +3503,7 @@
 "console.js:21351"
 ],
 "Add a tab with": [
-"dashboard-designer.js:1397"
+"dashboard-designer.js:1408"
 ],
 "Add a table to publish": [
 "index.html:916"
@@ -3539,7 +3542,7 @@
 "workflow-design.js:88"
 ],
 "Add a value guide": [
-"dashboard-designer.js:1482"
+"dashboard-designer.js:1503"
 ],
 "Add a view": [
 "experience-builder.js:4999"
@@ -3568,7 +3571,7 @@
 "stream-rules.js:306"
 ],
 "Add an alternative (or)": [
-"dashboard-designer.js:1547"
+"dashboard-designer.js:1578"
 ],
 "Add an answer": [
 "story-builder.js:1145",
@@ -3581,7 +3584,7 @@
 "assistant-studio.js:194"
 ],
 "Add an element": [
-"dashboard-designer.js:989",
+"dashboard-designer.js:993",
 "webmap-popup-designer.js:426"
 ],
 "Add an element above “{0}”": [
@@ -3646,7 +3649,7 @@
 "form-attachments.js:73"
 ],
 "Add at the end of the layout": [
-"dashboard-designer.js:453"
+"dashboard-designer.js:457"
 ],
 "Add attachments": [
 "webmap-form.js:180"
@@ -3676,7 +3679,7 @@
 ],
 "Add element": [
 "dashboard-designer.js:211",
-"dashboard-designer.js:498"
+"dashboard-designer.js:502"
 ],
 "Add events": [
 "lrs-studio.js:471",
@@ -3851,7 +3854,7 @@
 "versions-studio.js:411"
 ],
 "Add the tab": [
-"dashboard-designer.js:1399"
+"dashboard-designer.js:1410"
 ],
 "Add the template": [
 "workflow-design.js:439"
@@ -4039,7 +4042,7 @@
 "Address": [
 "console.js:23000",
 "console.js:2558",
-"dashboard-designer.js:1319"
+"dashboard-designer.js:1330"
 ],
 "Address name": [
 "index.html:2479"
@@ -4146,7 +4149,7 @@
 "console.js:12645"
 ],
 "Advanced formatting": [
-"dashboard-designer.js:1830"
+"dashboard-designer.js:1877"
 ],
 "Advanced: attributes and nested groups": [
 "console.js:2646"
@@ -4765,7 +4768,7 @@
 "popup-arcade.js:261"
 ],
 "An expression in this pop-up was": [
-"dashboard.js:3187",
+"dashboard.js:3217",
 "webmap-popup-arcade.js:122"
 ],
 "An expression is named in the title or the text as {expression/name}, or shown as a row of the list.": [
@@ -5123,7 +5126,7 @@
 "index.html:610"
 ],
 "Any time": [
-"dashboard-designer.js:2135",
+"dashboard-designer.js:2183",
 "index.html:3342"
 ],
 "Any type": [
@@ -5228,7 +5231,7 @@
 "story-builder.js:60"
 ],
 "Appearance": [
-"dashboard-designer.js:1404",
+"dashboard-designer.js:1415",
 "form-designer.js:1245",
 "form-designer.js:1247"
 ],
@@ -5317,7 +5320,7 @@
 "webmap.js:824"
 ],
 "ArcGISImageServiceLayer": [
-"dashboard.js:2859",
+"dashboard.js:2889",
 "experience.js:5355",
 "webmap.js:2745"
 ],
@@ -5333,7 +5336,7 @@
 "popup-elements.js:38"
 ],
 "Arcade expression": [
-"dashboard-designer.js:1830",
+"dashboard-designer.js:1877",
 "webmap.js:1686"
 ],
 "Arcade expression —": [
@@ -5399,7 +5402,7 @@
 "hosted-tasks.json"
 ],
 "Area {0}": [
-"dashboard.js:3748"
+"dashboard.js:3778"
 ],
 "Area's coordinates": [
 "assistant-studio.js:43"
@@ -5409,7 +5412,7 @@
 "console.js:20303"
 ],
 "Area: {0}. Perimeter: {1}.": [
-"dashboard.js:3748"
+"dashboard.js:3778"
 ],
 "AreaGeodetic": [
 "arcade.js:3330",
@@ -5591,7 +5594,7 @@
 "hosted-tasks.json"
 ],
 "Ascending": [
-"dashboard-designer.js:1308",
+"dashboard-designer.js:1319",
 "experience-builder.js:5371",
 "experience.js:9785"
 ],
@@ -5755,7 +5758,7 @@
 "experience-builder.js:1779"
 ],
 "At least": [
-"dashboard-designer.js:1341",
+"dashboard-designer.js:1352",
 "forms/fill.js:3985",
 "webmap-form.js:430"
 ],
@@ -5800,7 +5803,7 @@
 "forms/fill.js:3985"
 ],
 "At most": [
-"dashboard-designer.js:1341",
+"dashboard-designer.js:1352",
 "webmap-form.js:431"
 ],
 "At most 25 MB.": [
@@ -5810,7 +5813,7 @@
 "mcp-catalog-studio.js:122"
 ],
 "At most this many": [
-"dashboard-designer.js:1307"
+"dashboard-designer.js:1318"
 ],
 "At most this many relationships": [
 "knowledge.js:614"
@@ -5984,7 +5987,7 @@
 ],
 "Automatic": [
 "analysis-forms.js:238",
-"dashboard-designer.js:1441",
+"dashboard-designer.js:1455",
 "webmap-charts.js:146"
 ],
 "Automatic is meters, or minutes for a travel mode of time.": [
@@ -6007,6 +6010,9 @@
 ],
 "Average of the bands": [
 "hosted-tasks.json"
+],
+"Average of {0}": [
+"dashboard.js:1435"
 ],
 "Average place": [
 "console.js:38510"
@@ -6193,7 +6199,7 @@
 ],
 "Band {0}": [
 "console.js:43114",
-"dashboard-designer.js:1850",
+"dashboard-designer.js:1897",
 "webmap.js:3050"
 ],
 "BandArithmetic": [
@@ -6255,7 +6261,7 @@
 "webmap-trace.js:224"
 ],
 "Bars": [
-"dashboard-designer.js:1411",
+"dashboard-designer.js:1422",
 "experience-builder.js:3307",
 "site-builder.js:689"
 ],
@@ -6263,9 +6269,9 @@
 "dashboard-designer.js:221"
 ],
 "Basemap": [
-"dashboard.js:3416",
-"dashboard.js:3567",
-"dashboard.js:3616"
+"dashboard.js:3446",
+"dashboard.js:3597",
+"dashboard.js:3646"
 ],
 "Basemap gallery": [
 "dashboard-designer.js:36",
@@ -6282,7 +6288,7 @@
 "view.js:451"
 ],
 "Basemap: {0}.": [
-"dashboard.js:3602"
+"dashboard.js:3632"
 ],
 "Basemaps": [
 "experience-builder.js:2739",
@@ -6354,6 +6360,9 @@
 "instant-builder.js:255",
 "instant-builder.js:265"
 ],
+"Behind the data": [
+"dashboard-designer.js:1497"
+],
 "Behind the page around the form, covering it. Not in dark mode. The name of a picture uploaded with the form; uploading one here fills it in.": [
 "form-designer.js:1729"
 ],
@@ -6372,7 +6381,7 @@
 "versions-studio.js:397"
 ],
 "Below": [
-"dashboard-designer.js:663",
+"dashboard-designer.js:667",
 "experience-builder.js:1693"
 ],
 "Below the divider": [
@@ -6451,7 +6460,7 @@
 "experience-builder.js:2900"
 ],
 "Blank": [
-"dashboard-core.js:868",
+"dashboard-core.js:869",
 "dashboard-designer.js:117"
 ],
 "Blank form": [
@@ -6479,7 +6488,7 @@
 "console.js:43072"
 ],
 "Body": [
-"dashboard-designer.js:473"
+"dashboard-designer.js:477"
 ],
 "Bold": [
 "instant-builder.js:211",
@@ -6493,11 +6502,11 @@
 "webmap.html:850"
 ],
 "Bookmark {0}": [
-"dashboard.js:3522"
+"dashboard.js:3552"
 ],
 "Bookmarks": [
 "dashboard-designer.js:36",
-"dashboard.js:3415",
+"dashboard.js:3445",
 "experience-builder.js:77"
 ],
 "Boolean": [
@@ -6513,7 +6522,7 @@
 ],
 "Both": [
 "cim-symbols.js:169",
-"dashboard-designer.js:1342"
+"dashboard-designer.js:1353"
 ],
 "Both ends are allowed.": [
 "console.js:21313",
@@ -6748,7 +6757,7 @@
 "story.js:292"
 ],
 "Buttons": [
-"dashboard-designer.js:1291",
+"dashboard-designer.js:1302",
 "index.html:1407",
 "index.html:1422"
 ],
@@ -6980,7 +6989,7 @@
 "console.js:10081"
 ],
 "Cancel and close": [
-"dashboard-designer.js:1056"
+"dashboard-designer.js:1060"
 ],
 "Cancel run": [
 "raster-save.js:292",
@@ -7095,7 +7104,7 @@
 "hosted-tasks.json"
 ],
 "Cat": [
-"dashboard-designer.js:1435"
+"dashboard-designer.js:1449"
 ],
 "Catalog components": [
 "mcp-catalog-studio.js:122",
@@ -7110,7 +7119,7 @@
 "experience-builder.js:3141"
 ],
 "Categories from": [
-"dashboard-designer.js:1740"
+"dashboard-designer.js:1787"
 ],
 "Categorize": [
 "console.js:10543",
@@ -7132,22 +7141,22 @@
 ],
 "Category": [
 "chart-core.js:916",
-"dashboard.js:2546",
+"dashboard.js:2576",
 "instant-widgets.js:406"
 ],
 "Category axis": [
-"dashboard-designer.js:1404"
+"dashboard-designer.js:1415"
 ],
 "Category axis grid lines": [
-"dashboard-designer.js:1444"
+"dashboard-designer.js:1459"
 ],
 "Category axis labels": [
-"dashboard-designer.js:1443"
+"dashboard-designer.js:1458"
 ],
 "Category field": [
-"dashboard-designer.js:1281",
-"dashboard-designer.js:1747",
-"dashboard-designer.js:1757"
+"dashboard-designer.js:1292",
+"dashboard-designer.js:1794",
+"dashboard-designer.js:1804"
 ],
 "Category gallery": [
 "instant-core.js:67"
@@ -7360,7 +7369,7 @@
 "workflow.js:522"
 ],
 "Change the layer, {0}": [
-"dashboard-designer.js:1938"
+"dashboard-designer.js:1985"
 ],
 "Change the link": [
 "site-builder.js:705"
@@ -7545,7 +7554,7 @@
 "experience.js:15751"
 ],
 "Changes to “{0}” were cancelled.": [
-"dashboard-designer.js:1199"
+"dashboard-designer.js:1210"
 ],
 "Changes to:": [
 "forms/fill.js:481",
@@ -7580,7 +7589,7 @@
 "org-theme.js:72"
 ],
 "Chart": [
-"dashboard-designer.js:1404",
+"dashboard-designer.js:1415",
 "experience-builder.js:105",
 "experience-builder.js:3307"
 ],
@@ -7609,7 +7618,7 @@
 ],
 "Check": [
 "console.js:2436",
-"dashboard-designer.js:1830",
+"dashboard-designer.js:1877",
 "site-builder.js:850"
 ],
 "Check again": [
@@ -7732,29 +7741,29 @@
 "forms/fill.js:3242"
 ],
 "Choose": [
-"dashboard-designer.js:1340",
-"dashboard-designer.js:1353"
+"dashboard-designer.js:1351",
+"dashboard-designer.js:1364"
 ],
 "Choose Area, then click on the map; double-click to finish.": [
-"dashboard.js:3732"
+"dashboard.js:3762"
 ],
 "Choose Distance or Area, then click on the map; double-click to finish.": [
-"dashboard.js:3732"
+"dashboard.js:3762"
 ],
 "Choose Distance or Area, then tap or click the map to add points; double-tap or double-click to finish. Distances and areas are measured on the sphere, not on the flat map, so they hold at any latitude.": [
 "webmap.html:1027"
 ],
 "Choose Distance, then click on the map; double-click to finish.": [
-"dashboard.js:3732"
+"dashboard.js:3762"
 ],
 "Choose Follow me again to go back to your location.": [
 "experience.js:7634"
 ],
 "Choose a + on the dashboard where the new element goes.": [
-"dashboard-designer.js:428"
+"dashboard-designer.js:432"
 ],
 "Choose a + on the dashboard where the new element goes: beside a widget, in the header, or in the side panel. The header and the side panel take selectors.": [
-"dashboard-designer.js:453"
+"dashboard-designer.js:457"
 ],
 "Choose a .docx file first.": [
 "console.js:40473"
@@ -7795,7 +7804,7 @@
 "Choose a field": [
 "analysis-forms.js:383",
 "console.js:4253",
-"dashboard-designer.js:1281"
+"dashboard-designer.js:1292"
 ],
 "Choose a field name to put it in the filter.": [
 "console.js:41176"
@@ -7902,7 +7911,7 @@
 "experience-builder.js:3143"
 ],
 "Choose a map widget": [
-"dashboard-designer.js:1331"
+"dashboard-designer.js:1342"
 ],
 "Choose a map, and its web map, first.": [
 "experience-builder.js:3072",
@@ -8049,13 +8058,13 @@
 "experience-builder.js:4997"
 ],
 "Choose a web map": [
-"dashboard-designer.js:1323"
+"dashboard-designer.js:1334"
 ],
 "Choose a web map or scene": [
 "experience-builder.js:5090"
 ],
 "Choose a widget": [
-"dashboard-designer.js:1397"
+"dashboard-designer.js:1408"
 ],
 "Choose a widget on the page to set it.": [
 "experience-builder.js:1519"
@@ -8359,7 +8368,7 @@
 "console.js:40528"
 ],
 "Choose the widget to show as a tab.": [
-"dashboard-designer.js:2337"
+"dashboard-designer.js:2397"
 ],
 "Choose the words first.": [
 "story-builder.js:1078"
@@ -8401,7 +8410,7 @@
 "webmap-trace.js:380"
 ],
 "Choose which field of each widget the {0} are compared with.": [
-"dashboard-designer.js:1967"
+"dashboard-designer.js:2014"
 ],
 "Choose who receives the content.": [
 "console.js:31978"
@@ -8643,7 +8652,7 @@
 ],
 "Clear selections": [
 "dashboard.html:81",
-"dashboard.js:1598"
+"dashboard.js:1600"
 ],
 "Clear signature": [
 "forms/fill.js:251",
@@ -8686,7 +8695,7 @@
 "console.js:32100"
 ],
 "Cleared.": [
-"dashboard.js:3809",
+"dashboard.js:3839",
 "experience.js:4793",
 "experience.js:6374"
 ],
@@ -8758,7 +8767,7 @@
 "experience.js:6135"
 ],
 "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.": [
-"dashboard.js:3821",
+"dashboard.js:3851",
 "experience.js:10193",
 "experience.js:11077"
 ],
@@ -8967,7 +8976,7 @@
 "webmap.html:965"
 ],
 "Close the panel": [
-"dashboard-designer.js:412",
+"dashboard-designer.js:416",
 "scene.html:507",
 "scene.html:685"
 ],
@@ -9109,8 +9118,8 @@
 "scene.js:680"
 ],
 "Colour by value": [
-"dashboard-designer.js:1807",
-"dashboard-designer.js:1814"
+"dashboard-designer.js:1854",
+"dashboard-designer.js:1861"
 ],
 "Colour of class {0}": [
 "console.js:42405"
@@ -9185,7 +9194,7 @@
 "console.js:21343"
 ],
 "Columns": [
-"dashboard-designer.js:1313",
+"dashboard-designer.js:1324",
 "site-builder.js:689",
 "story-builder.js:1012"
 ],
@@ -9427,8 +9436,8 @@
 "experience.js:16647"
 ],
 "Configure “{0}”": [
-"dashboard-designer.js:478",
-"dashboard-designer.js:554"
+"dashboard-designer.js:482",
+"dashboard-designer.js:558"
 ],
 "Conflicts": [
 "versions-studio.js:658"
@@ -9987,11 +9996,12 @@
 "hosted-tasks.json"
 ],
 "Count of {0}": [
-"dashboard-designer.js:2450",
+"dashboard-designer.js:2510",
+"dashboard.js:1435",
 "experience-builder.js:5488"
 ],
 "Count of {0} ({1})": [
-"dashboard-designer.js:2451"
+"dashboard-designer.js:2511"
 ],
 "Count only": [
 "assistant-studio.js:44"
@@ -10513,7 +10523,7 @@
 ],
 "Dark": [
 "console.js:11917",
-"dashboard-designer.js:461",
+"dashboard-designer.js:465",
 "instant-core.js:233"
 ],
 "Dark mode": [
@@ -10548,19 +10558,19 @@
 "dashboard-studio.js:58"
 ],
 "Dashboard: dark theme. Not saved yet.": [
-"dashboard-designer.js:515"
+"dashboard-designer.js:519"
 ],
 "Dashboard: light theme. Not saved yet.": [
-"dashboard-designer.js:515"
+"dashboard-designer.js:519"
 ],
 "Dashboard: links in the header: {0}. Lines left out, with no https, http or mailto address: {1}. Not saved yet.": [
-"dashboard-designer.js:2007"
+"dashboard-designer.js:2054"
 ],
 "Dashboard: links in the header: {0}. Not saved yet.": [
-"dashboard-designer.js:2008"
+"dashboard-designer.js:2055"
 ],
 "Dashboard: title changed. Not saved yet.": [
-"dashboard-designer.js:1989"
+"dashboard-designer.js:2036"
 ],
 "Dashboards": [
 "app-galleries.js:30",
@@ -10613,7 +10623,7 @@
 "index.html:982"
 ],
 "Data table": [
-"dashboard-designer.js:1056"
+"dashboard-designer.js:1060"
 ],
 "Database": [
 "console.js:26864",
@@ -10860,7 +10870,7 @@
 "Default": [
 "console.js:44217",
 "console.js:46155",
-"dashboard-designer.js:1440"
+"dashboard-designer.js:1454"
 ],
 "Default (12/21/1997 6:00 PM)": [
 "webmap-popup-designer.js:228",
@@ -11195,7 +11205,7 @@
 "console.js:45679"
 ],
 "Delete widget": [
-"dashboard-designer.js:1056"
+"dashboard-designer.js:1060"
 ],
 "Delete your comment {0}, {1}": [
 "console.js:47684"
@@ -11241,7 +11251,7 @@
 "console.js:33922"
 ],
 "Delete “{0}”": [
-"dashboard-designer.js:554"
+"dashboard-designer.js:558"
 ],
 "Delete “{0}”?": [
 "console.js:17237"
@@ -11412,7 +11422,7 @@
 "lrs-studio.js:627"
 ],
 "Descending": [
-"dashboard-designer.js:1308",
+"dashboard-designer.js:1319",
 "experience-builder.js:5371",
 "experience.js:9785"
 ],
@@ -11460,7 +11470,7 @@
 "form-designer.js:540"
 ],
 "Designer": [
-"dashboard-designer.js:412"
+"dashboard-designer.js:416"
 ],
 "Designer tools": [
 "index.html:3458"
@@ -11729,7 +11739,7 @@
 ],
 "Display": [
 "console.js:11831",
-"dashboard-designer.js:1476"
+"dashboard-designer.js:1497"
 ],
 "Display name": [
 "console.js:9735"
@@ -11810,13 +11820,13 @@
 "hosted-tasks.json"
 ],
 "Distance {0}": [
-"dashboard.js:3750"
+"dashboard.js:3780"
 ],
 "Distance, nearest first": [
 "experience-builder.js:5373"
 ],
 "Distance: {0}.": [
-"dashboard.js:3750"
+"dashboard.js:3780"
 ],
 "DistanceGeodetic": [
 "arcade.js:3354",
@@ -12012,8 +12022,8 @@
 ],
 "Down": [
 "console.js:46786",
-"dashboard-designer.js:1439",
-"experience-builder.js:4966"
+"experience-builder.js:4966",
+"experience-builder.js:4971"
 ],
 "Download": [
 "collab-studio.js:413",
@@ -12137,10 +12147,13 @@
 "console.js:42953"
 ],
 "Downloads": [
-"dashboard-designer.js:1358"
+"dashboard-designer.js:1369"
 ],
 "Downstream": [
 "webmap-trace.js:23"
+],
+"Downward": [
+"dashboard-designer.js:1453"
 ],
 "Draft discarded.": [
 "forms/fill.js:316",
@@ -12448,8 +12461,8 @@
 "experience.js:6347"
 ],
 "Drawn as": [
-"dashboard-designer.js:1752",
-"dashboard-designer.js:1766",
+"dashboard-designer.js:1799",
+"dashboard-designer.js:1813",
 "page-kit.js:227"
 ],
 "Drawn by this server, which is what keeps ADR-051.": [
@@ -12523,7 +12536,7 @@
 "hosted-tasks.json"
 ],
 "Drop-down": [
-"dashboard-designer.js:1291"
+"dashboard-designer.js:1302"
 ],
 "Dropdown": [
 "form-designer.js:218",
@@ -12576,7 +12589,7 @@
 "form-designer.js:723"
 ],
 "Duplicate “{0}”": [
-"dashboard-designer.js:554"
+"dashboard-designer.js:558"
 ],
 "Duplicated: {0}.": [
 "webmap-charts.js:256"
@@ -12627,7 +12640,7 @@
 "join-studio.js:147"
 ],
 "Each feature is a category; each series draws one of its number fields.": [
-"dashboard-designer.js:1741"
+"dashboard-designer.js:1788"
 ],
 "Each footprint becomes a building, raised by the height field you choose. This makes a copy: later edits to": [
 "console.js:41040"
@@ -12708,16 +12721,16 @@
 "lrs-studio.js:628"
 ],
 "Each row shows": [
-"dashboard-designer.js:1302"
+"dashboard-designer.js:1313"
 ],
 "Each step shows": [
 "experience-builder.js:6247"
 ],
 "Each value of a field is a category, with a statistic of its features.": [
-"dashboard-designer.js:1741"
+"dashboard-designer.js:1788"
 ],
 "Each value of the field you choose becomes a series of its own, in its own colour.": [
-"dashboard-designer.js:1751"
+"dashboard-designer.js:1798"
 ],
 "Each view is shown for {0} seconds. Not saved yet.": [
 "experience-builder.js:5054"
@@ -13226,12 +13239,12 @@
 ],
 "Embedded content": [
 "dashboard-core.js:31",
-"dashboard.js:2533",
+"dashboard.js:2563",
 "experience.js:15779"
 ],
 "Embedded image": [
-"dashboard.js:2524",
-"dashboard.js:2530"
+"dashboard.js:2554",
+"dashboard.js:2560"
 ],
 "Embedded page": [
 "site.js",
@@ -13501,9 +13514,9 @@
 "experience.js:6559"
 ],
 "Enter a number.": [
-"dashboard-core.js:1778",
 "dashboard-core.js:1781",
-"dashboard-core.js:1799"
+"dashboard-core.js:1784",
+"dashboard-core.js:1802"
 ],
 "Enter a scale of 1 or more, for example {0}.": [
 "experience.js:5470",
@@ -13701,7 +13714,7 @@
 "hosted-tasks.json"
 ],
 "Equal to": [
-"dashboard-designer.js:1341"
+"dashboard-designer.js:1352"
 ],
 "Equals": [
 "arcade.js:1422",
@@ -13906,6 +13919,9 @@
 "Every feature of the subnetwork the starting point is in.": [
 "webmap-trace.js:20"
 ],
+"Every feature passes until it has a value.": [
+"dashboard-designer.js:1565"
+],
 "Every feature the same": [
 "console.js:11917"
 ],
@@ -14018,7 +14034,7 @@
 "notebook.js:1059"
 ],
 "Every number field of the layer is drawn. A series' Field can still be changed.": [
-"dashboard-designer.js:1770"
+"dashboard-designer.js:1817"
 ],
 "Every observation is written to a hosted layer as a row of its own.": [
 "stream-rules.js:308"
@@ -14078,7 +14094,7 @@
 "experience.js:5123"
 ],
 "Every selection was cleared.": [
-"dashboard.js:3952"
+"dashboard.js:3982"
 ],
 "Every service is answering": [
 "console.js:18051"
@@ -14565,8 +14581,8 @@
 "site-core.js:31"
 ],
 "Feature Layer": [
-"dashboard.js:2874",
-"dashboard.js:4060",
+"dashboard.js:2904",
+"dashboard.js:4090",
 "experience-core.js:3565"
 ],
 "Feature Service": [
@@ -14606,7 +14622,7 @@
 "console.js:37461"
 ],
 "Feature layers": [
-"dashboard-designer.js:1929",
+"dashboard-designer.js:1976",
 "scene.html:527"
 ],
 "Feature layers as copies": [
@@ -14786,7 +14802,7 @@
 "console.js:45306"
 ],
 "Features where all of these hold": [
-"dashboard-designer.js:1543"
+"dashboard-designer.js:1574"
 ],
 "Features without a match": [
 "join-studio.js:147"
@@ -14830,7 +14846,7 @@
 "Feet": [
 "analysis-forms.js:114",
 "analysis.js:71",
-"dashboard.js:3711"
+"dashboard.js:3741"
 ],
 "Feet (US survey)": [
 "lrs-studio.js:172"
@@ -14916,7 +14932,7 @@
 "join-studio.js:187"
 ],
 "Field of {0}": [
-"dashboard-designer.js:1959"
+"dashboard-designer.js:2006"
 ],
 "Field that names each feature": [
 "hosted-tasks.json"
@@ -14984,8 +15000,11 @@
 "Field {0}": [
 "analysis-forms.js:167"
 ],
-"Field, {0}": [
-"dashboard-designer.js:1538"
+"Field, condition {0}": [
+"ErrorResponse.cs"
+],
+"Field, condition {0} of alternative {1}": [
+"dashboard-designer.js:1555"
 ],
 "Fields": [
 "assistant-studio.js:42",
@@ -15055,7 +15074,7 @@
 "stream-studio.js:157"
 ],
 "Field…": [
-"dashboard-designer.js:1959"
+"dashboard-designer.js:2006"
 ],
 "Figure": [
 "join-studio.js:229",
@@ -15136,7 +15155,7 @@
 "hosted-tasks.json"
 ],
 "Fill colour": [
-"dashboard-designer.js:1477"
+"dashboard-designer.js:1498"
 ],
 "Fill empty cells too": [
 "hosted-tasks.json"
@@ -15255,11 +15274,11 @@
 ],
 "Filters": [
 "console.js:47362",
-"dashboard-designer.js:1013",
+"dashboard-designer.js:1017",
 "dashboard.html:76"
 ],
 "Filters ({0} set)": [
-"dashboard.js:3921"
+"dashboard.js:3951"
 ],
 "Filters as soon as a day is chosen": [
 "experience-builder.js:6341"
@@ -15340,7 +15359,7 @@
 "hosted-tasks.json"
 ],
 "Find in this map": [
-"dashboard.js:3667",
+"dashboard.js:3697",
 "instant-core.js:369"
 ],
 "Find intersections": [
@@ -15413,7 +15432,7 @@
 "graticula-scene-widgets.js:174"
 ],
 "Finding your location…": [
-"dashboard.js:3841",
+"dashboard.js:3871",
 "experience.js:12428",
 "experience.js:7050"
 ],
@@ -15470,7 +15489,7 @@
 "hosted-tasks.json"
 ],
 "Finish": [
-"dashboard.js:3726",
+"dashboard.js:3756",
 "experience.js:10056",
 "experience.js:10059"
 ],
@@ -15590,7 +15609,7 @@
 "console.js:1167"
 ],
 "Flash it": [
-"dashboard-designer.js:1968"
+"dashboard-designer.js:2015"
 ],
 "Flashes it": [
 "experience-builder.js:3444"
@@ -16078,7 +16097,7 @@
 "experience-builder.js:4689"
 ],
 "From each value up, the {0} takes that band's colour. Each band starts above the one before; leave a band empty to not use it.": [
-"dashboard-designer.js:1814"
+"dashboard-designer.js:1861"
 ],
 "From elsewhere": [
 "site-builder.js:46"
@@ -16897,8 +16916,8 @@
 ],
 "Graticula Studio": [
 "arcade.js:1774",
-"dashboard-core.js:2077",
-"dashboard-designer.js:2560"
+"dashboard-core.js:2080",
+"dashboard-designer.js:2620"
 ],
 "Graticula Studio, Content": [
 "dashboard.html:39",
@@ -16991,7 +17010,7 @@
 "experience.js:758"
 ],
 "Grid lines": [
-"dashboard-designer.js:1444"
+"dashboard-designer.js:1459"
 ],
 "Grid of colors": [
 "hosted-tasks.json"
@@ -17102,7 +17121,7 @@
 "experience-builder.js:5375"
 ],
 "Grouped values": [
-"dashboard-designer.js:1740"
+"dashboard-designer.js:1787"
 ],
 "Groups": [
 "console.js:2449",
@@ -17169,13 +17188,13 @@
 "console.js:29356"
 ],
 "Guide {0}": [
-"dashboard-designer.js:1469"
+"dashboard-designer.js:1489"
 ],
 "Guided map tour": [
 "story-builder.js:62"
 ],
 "Guides": [
-"dashboard-designer.js:1404"
+"dashboard-designer.js:1415"
 ],
 "Gönderiliyor…": [
 "forms/fill.js:276"
@@ -17190,7 +17209,7 @@
 "hosted-tasks.json"
 ],
 "HTML with a field in braces, as {field/{0}}.": [
-"dashboard-designer.js:1302"
+"dashboard-designer.js:1313"
 ],
 "Hack order": [
 "hosted-tasks.json"
@@ -17220,7 +17239,7 @@
 "experience-builder.js:1577"
 ],
 "Hard to see: {0}; 3:1 or more reads well.": [
-"dashboard-core.js:1787"
+"dashboard-core.js:1790"
 ],
 "Harmonic": [
 "hosted-tasks.json"
@@ -17263,7 +17282,7 @@
 ],
 "Header": [
 "dashboard-core.js:43",
-"dashboard-designer.js:473",
+"dashboard-designer.js:477",
 "experience-builder.js:1603"
 ],
 "Header and footer": [
@@ -17337,7 +17356,7 @@
 ],
 "Hectares": [
 "analysis.js:72",
-"dashboard.js:3714",
+"dashboard.js:3744",
 "experience-builder.js:2989"
 ],
 "Height": [
@@ -17403,7 +17422,7 @@
 "knowledge.js:753"
 ],
 "Help | https://example.com/help": [
-"dashboard-designer.js:465"
+"dashboard-designer.js:469"
 ],
 "Hesapla": [
 "forms/fill.js:254"
@@ -17511,8 +17530,8 @@
 ],
 "Highest": [
 "console.js:38552",
-"dashboard-designer.js:1340",
-"dashboard-designer.js:1869"
+"dashboard-designer.js:1351",
+"dashboard-designer.js:1916"
 ],
 "Highest angle, degrees": [
 "hosted-tasks.json"
@@ -17724,7 +17743,7 @@
 "site-builder.js:56"
 ],
 "Hover text": [
-"dashboard-designer.js:1469"
+"dashboard-designer.js:1489"
 ],
 "How (deployment guide, 1.6)": [
 "store-ha.js:196"
@@ -17811,8 +17830,11 @@
 "How many to find": [
 "hosted-tasks.json"
 ],
-"How many, {0}": [
-"dashboard-designer.js:1531"
+"How many, condition {0}": [
+"dashboard-designer.js:1551"
+],
+"How many, condition {0} of alternative {1}": [
+"dashboard-designer.js:1551"
 ],
 "How often": [
 "collab-studio.js:946",
@@ -18036,7 +18058,7 @@
 "Image": [
 "console.js:36211",
 "console.js:46104",
-"dashboard-designer.js:1320"
+"dashboard-designer.js:1331"
 ],
 "Image Collection": [
 "analysis-forms.js:46"
@@ -18162,8 +18184,8 @@
 "story.js:323"
 ],
 "Imperial": [
-"dashboard.js:3711",
-"dashboard.js:3713",
+"dashboard.js:3741",
+"dashboard.js:3743",
 "experience-builder.js:2986"
 ],
 "Import": [
@@ -18237,6 +18259,9 @@
 "In force:": [
 "console.js:22225",
 "console.js:28687"
+],
+"In front of the data": [
+"dashboard-designer.js:1497"
 ],
 "In group": [
 "webmap-form.js:381"
@@ -18549,7 +18574,7 @@
 "console.js:28180"
 ],
 "Integers only": [
-"dashboard-designer.js:1442"
+"dashboard-designer.js:1457"
 ],
 "Interactive legend": [
 "instant-core.js:47"
@@ -18715,8 +18740,8 @@
 "knowledge.js:417"
 ],
 "It cannot be made {0} where it is.": [
-"dashboard-designer.js:2349",
-"dashboard-designer.js:2350"
+"dashboard-designer.js:2409",
+"dashboard-designer.js:2410"
 ],
 "It cannot be narrower here.": [
 "site-builder.js:317"
@@ -18732,7 +18757,7 @@
 "site-builder.js:317"
 ],
 "It cannot go there.": [
-"dashboard-designer.js:913"
+"dashboard-designer.js:917"
 ],
 "It cannot take part in this kind of network.": [
 "utility-studio.js:1002"
@@ -18790,7 +18815,7 @@
 "notebook.js:1079"
 ],
 "It does not run: {0}.": [
-"dashboard-designer.js:2316"
+"dashboard-designer.js:2376"
 ],
 "It does not say it supports PKCE, which this server uses; if a sign-in fails at the provider, that is why.": [
 "console.js:33339"
@@ -18825,28 +18850,28 @@
 "experience.js:8680"
 ],
 "It goes above “{0}”.": [
-"dashboard-designer.js:960"
-],
-"It goes at the end of the layout.": [
 "dashboard-designer.js:964"
 ],
+"It goes at the end of the layout.": [
+"dashboard-designer.js:968"
+],
 "It goes below “{0}”.": [
-"dashboard-designer.js:961"
+"dashboard-designer.js:965"
 ],
 "It goes in the header.": [
-"dashboard-designer.js:959"
+"dashboard-designer.js:963"
 ],
 "It goes in the side panel.": [
-"dashboard-designer.js:958"
+"dashboard-designer.js:962"
 ],
 "It goes left of “{0}”.": [
-"dashboard-designer.js:962"
+"dashboard-designer.js:966"
 ],
 "It goes on when this job is done:": [
 "workflow.js:294"
 ],
 "It goes right of “{0}”.": [
-"dashboard-designer.js:963"
+"dashboard-designer.js:967"
 ],
 "It goes round 1 barrier.": [
 "experience.js:12375"
@@ -18958,22 +18983,22 @@
 "experience-builder.js:2561"
 ],
 "It is already first where it is.": [
-"dashboard-designer.js:2328"
+"dashboard-designer.js:2388"
 ],
 "It is already here, and replacing what is here was not asked for.": [
 "ErrorResponse.cs"
 ],
 "It is already last where it is.": [
-"dashboard-designer.js:2332"
+"dashboard-designer.js:2392"
 ],
 "It is already the first tab.": [
-"dashboard-designer.js:2327"
+"dashboard-designer.js:2387"
 ],
 "It is already the last tab.": [
-"dashboard-designer.js:2331"
+"dashboard-designer.js:2391"
 ],
 "It is already there.": [
-"dashboard-designer.js:919"
+"dashboard-designer.js:923"
 ],
 "It is an error again.": [
 "parcels-studio.js:426"
@@ -19009,7 +19034,7 @@
 "ErrorResponse.cs"
 ],
 "It is in the dashboard's header or side panel, which keep their selectors in order. A wide screen shows the side panel at the side; a phone shows both behind Filters.": [
-"dashboard-designer.js:1389"
+"dashboard-designer.js:1400"
 ],
 "It is in your content and is not shared with the group. Your role does not allow you to share with groups.": [
 "ErrorResponse.cs"
@@ -19093,7 +19118,7 @@
 "experience-builder.js:1684"
 ],
 "It is tab {0} of {1}. Viewers see one tab at a time. Left empty, the tab shows the widget's name.": [
-"dashboard-designer.js:1390"
+"dashboard-designer.js:1401"
 ],
 "It is the first already.": [
 "site-builder.js:311",
@@ -19182,7 +19207,7 @@
 "experience-builder.js:589"
 ],
 "It reads a row as": [
-"dashboard-designer.js:1830"
+"dashboard-designer.js:1877"
 ],
 "It reads and changes nothing. Ctrl+Enter asks it.": [
 "knowledge.js:750"
@@ -19197,7 +19222,7 @@
 "webmap-popup-panel.js:72"
 ],
 "It runs on a row of this layer and returns a dictionary.": [
-"dashboard-designer.js:2314"
+"dashboard-designer.js:2374"
 ],
 "It runs on this server in a process of its own, with no network and limits on memory and time.": [
 "console.js:46138"
@@ -19209,7 +19234,7 @@
 "notebook.js:999"
 ],
 "It runs, but returns no dictionary, so nothing is formatted.": [
-"dashboard-designer.js:2314"
+"dashboard-designer.js:2374"
 ],
 "It says which terminals of a device are joined, when that can change.": [
 "utility-studio.js:1017"
@@ -19485,7 +19510,7 @@
 "experience-builder.js:1727"
 ],
 "Its categories are fields of the layer, as ArcGIS writes them. This designer keeps them as they are.": [
-"dashboard-designer.js:1733"
+"dashboard-designer.js:1780"
 ],
 "Its column {0} holds no shape yet, and a geodatabase's reference is read from one.": [
 "ErrorResponse.cs"
@@ -19559,7 +19584,7 @@
 "console.js:43128"
 ],
 "Its formatting expression failed: {0}": [
-"dashboard.js:1651"
+"dashboard.js:1653"
 ],
 "Its header, colours and footer are the site's.": [
 "site-builder.js:771"
@@ -19619,7 +19644,7 @@
 "experience-builder.js:1775"
 ],
 "Its map has no layers with a legend.": [
-"dashboard.js:3864"
+"dashboard.js:3894"
 ],
 "Its map is missing.": [
 "story.js:616"
@@ -19666,7 +19691,7 @@
 "console.js:6781"
 ],
 "Its page address can filter it: {0}. The designer keeps these as they are.": [
-"dashboard-designer.js:469"
+"dashboard-designer.js:473"
 ],
 "Its page size is held at {0}, this server's ceiling, not {1}.": [
 "console.js:22317"
@@ -20202,7 +20227,7 @@
 "form-designer.js:1265"
 ],
 "Kept as written.": [
-"dashboard-designer.js:1524"
+"dashboard-designer.js:1545"
 ],
 "Kept encrypted and never shown again. Sent in the header below, or where the address says {secret}.": [
 "stream-rules.js:228",
@@ -20400,7 +20425,7 @@
 ],
 "Label": [
 "console.js:12468",
-"dashboard-designer.js:1469",
+"dashboard-designer.js:1489",
 "experience-builder.js:3170"
 ],
 "Label and format": [
@@ -20428,7 +20453,7 @@
 "hosted-tasks.json"
 ],
 "Labels": [
-"dashboard-designer.js:1443",
+"dashboard-designer.js:1458",
 "webmap.html:1006",
 "webmap.html:978"
 ],
@@ -20607,13 +20632,13 @@
 "console.js:45449"
 ],
 "Last edited by {0} on {1}.": [
-"dashboard.js:2490"
+"dashboard.js:2520"
 ],
 "Last edited by {0}.": [
-"dashboard.js:2490"
+"dashboard.js:2520"
 ],
 "Last edited on {0}.": [
-"dashboard.js:2490"
+"dashboard.js:2520"
 ],
 "Last failover {0}: {1} to {2}, {3}{4}.": [
 "store-ha.js:241"
@@ -20640,7 +20665,7 @@
 "index.html:3384"
 ],
 "Last month": [
-"dashboard-designer.js:1497"
+"dashboard-designer.js:1518"
 ],
 "Last name": [
 "collab-studio.js:566"
@@ -20693,11 +20718,11 @@
 "utility-studio.js:776"
 ],
 "Last week": [
-"dashboard-designer.js:1496",
+"dashboard-designer.js:1517",
 "index.html:2209"
 ],
 "Last year": [
-"dashboard-designer.js:1497",
+"dashboard-designer.js:1518",
 "hosted-tasks.json"
 ],
 "Last: {0}": [
@@ -20833,7 +20858,7 @@
 "view.html:10"
 ],
 "Layer:": [
-"dashboard-designer.js:1938"
+"dashboard-designer.js:1985"
 ],
 "LayerDefinitionChanged": [
 "console.js:45310"
@@ -20861,7 +20886,7 @@
 "console.js:6456"
 ],
 "Layers of this dashboard's maps": [
-"dashboard-designer.js:1930"
+"dashboard-designer.js:1977"
 ],
 "Layers on a basemap, saved as a web map": [
 "console.js:43598"
@@ -20914,7 +20939,7 @@
 "webmap.html:826"
 ],
 "Layout": [
-"dashboard-designer.js:1405",
+"dashboard-designer.js:1416",
 "dashboard-designer.js:211",
 "experience-builder.js:63"
 ],
@@ -20996,7 +21021,7 @@
 "collab-studio.js:684"
 ],
 "Leave empty for the data to set it. A bar past a bound is cut at the edge.": [
-"dashboard-designer.js:1441"
+"dashboard-designer.js:1455"
 ],
 "Leave empty for {0}, or choose another.": [
 "assistant-settings.js:186"
@@ -21010,7 +21035,7 @@
 "index.html:4541"
 ],
 "Leave empty to start with no filter. A starting value filters as soon as the dashboard opens.": [
-"dashboard-designer.js:1340"
+"dashboard-designer.js:1351"
 ],
 "Leave full screen": [
 "experience.js:15605",
@@ -21052,7 +21077,7 @@
 "console.js:30004"
 ],
 "Leave the designer without saving? Your changes are lost.": [
-"dashboard-designer.js:2381",
+"dashboard-designer.js:2441",
 "dashboard.js:630"
 ],
 "Leave the new one out": [
@@ -21140,7 +21165,7 @@
 "collab-studio.js:66"
 ],
 "Left of": [
-"dashboard-designer.js:663"
+"dashboard-designer.js:667"
 ],
 "Left of the divider": [
 "experience.js:7163",
@@ -21155,8 +21180,8 @@
 ],
 "Legend": [
 "dashboard-designer.js:36",
-"dashboard.js:3413",
-"dashboard.js:3869"
+"dashboard.js:3443",
+"dashboard.js:3899"
 ],
 "Legend always open": [
 "story-builder.js:1100"
@@ -21268,7 +21293,7 @@
 ],
 "Light": [
 "console.js:11917",
-"dashboard-designer.js:461",
+"dashboard-designer.js:465",
 "experience.js:5697"
 ],
 "Light & weather": [
@@ -21318,7 +21343,7 @@
 "webmap-charts.js:17"
 ],
 "Line colour": [
-"dashboard-designer.js:1477"
+"dashboard-designer.js:1498"
 ],
 "Line of sight": [
 "experience-builder.js:3095",
@@ -21326,7 +21351,7 @@
 "graticula-scene-tools.js:352"
 ],
 "Line thickness": [
-"dashboard-designer.js:1479"
+"dashboard-designer.js:1500"
 ],
 "Line width": [
 "experience.js:5696"
@@ -21438,12 +21463,12 @@
 "form-designer.js:1890"
 ],
 "Links in the header": [
-"dashboard-designer.js:465"
+"dashboard-designer.js:469"
 ],
 "List": [
 "dashboard-core.js:25",
-"dashboard-designer.js:1291",
-"dashboard.js:2287"
+"dashboard-designer.js:1302",
+"dashboard.js:2317"
 ],
 "List installed models": [
 "hosted-tasks.json"
@@ -21543,7 +21568,7 @@
 "experience-builder.js:6486"
 ],
 "Loading the basemaps…": [
-"dashboard.js:3534"
+"dashboard.js:3564"
 ],
 "Loading the choices…": [
 "forms/fill.js:415",
@@ -21581,7 +21606,7 @@
 "experience.js:8547"
 ],
 "Loading the map…": [
-"dashboard.js:2807",
+"dashboard.js:2837",
 "instant-tools.js:105",
 "instant-widgets.js:81"
 ],
@@ -21900,8 +21925,8 @@
 ],
 "Lowest": [
 "console.js:38552",
-"dashboard-designer.js:1340",
-"dashboard-designer.js:1869"
+"dashboard-designer.js:1351",
+"dashboard-designer.js:1916"
 ],
 "Lowest angle, degrees": [
 "hosted-tasks.json"
@@ -22027,7 +22052,7 @@
 "parcels-studio.js:601"
 ],
 "Make a selection in {0} to see this.": [
-"dashboard.js:1588"
+"dashboard.js:1590"
 ],
 "Make a type of entity first: a graph says what its entities are.": [
 "knowledge.js:523"
@@ -22088,7 +22113,7 @@
 "console.js:17092"
 ],
 "Make tabs": [
-"dashboard-designer.js:1399"
+"dashboard-designer.js:1410"
 ],
 "Make the changes in the layer, then say that you are done.": [
 "workflow-core.js:49"
@@ -22265,7 +22290,7 @@
 "hosted-tasks.json"
 ],
 "Map credits": [
-"dashboard.js:2816",
+"dashboard.js:2846",
 "notebook.js:492",
 "site.js:611"
 ],
@@ -22375,7 +22400,7 @@
 "page-kit.js:192"
 ],
 "Map tools": [
-"dashboard.js:3429",
+"dashboard.js:3459",
 "experience-builder.js:2956"
 ],
 "Map tour": [
@@ -22410,7 +22435,7 @@
 "graticula.js:533"
 ],
 "Map; use the zoom buttons to zoom": [
-"dashboard.js:2962"
+"dashboard.js:2992"
 ],
 "MapCentric": [
 "instant-core.js:332",
@@ -22557,7 +22582,7 @@
 "hosted-tasks.json"
 ],
 "Matches": [
-"dashboard-designer.js:1341"
+"dashboard-designer.js:1352"
 ],
 "Matching fields:": [
 "join-studio.js:334"
@@ -22575,14 +22600,17 @@
 ],
 "Maximum": [
 "chart-core.js:916",
-"dashboard-designer.js:1299",
+"dashboard-designer.js:1310",
 "dashboard-designer.js:47"
 ],
 "Maximum likelihood": [
 "hosted-tasks.json"
 ],
+"Maximum of {0}": [
+"dashboard.js:1435"
+],
 "Maximum value": [
-"dashboard-designer.js:1441"
+"dashboard-designer.js:1455"
 ],
 "May": [
 "forms/xlsform-eval.js:680",
@@ -22631,9 +22659,9 @@
 "webmap-charts.js:466"
 ],
 "Measure": [
-"dashboard-designer.js:1326",
-"dashboard.js:3418",
-"dashboard.js:3726"
+"dashboard-designer.js:1337",
+"dashboard.js:3448",
+"dashboard.js:3756"
 ],
 "Measure along the line of sight": [
 "hosted-tasks.json"
@@ -22957,8 +22985,8 @@
 "stream-rules.js:259"
 ],
 "Metric": [
-"dashboard.js:3711",
-"dashboard.js:3713",
+"dashboard.js:3741",
+"dashboard.js:3743",
 "experience-builder.js:2986"
 ],
 "Microphone permission was refused. Choose a recording instead.": [
@@ -23001,7 +23029,7 @@
 "Miles": [
 "analysis-forms.js:114",
 "analysis.js:71",
-"dashboard.js:3712"
+"dashboard.js:3742"
 ],
 "Miles (US survey)": [
 "lrs-studio.js:173"
@@ -23028,13 +23056,16 @@
 "Minimum": [
 "chart-core.js:916",
 "dashboard-designer.js:47",
-"dashboard.js:1435"
+"experience.js:2909"
 ],
 "Minimum noise fraction (MNF)": [
 "hosted-tasks.json"
 ],
+"Minimum of {0}": [
+"dashboard.js:1435"
+],
 "Minimum value": [
-"dashboard-designer.js:1441"
+"dashboard-designer.js:1455"
 ],
 "Minute": [
 "arcade.js:1890",
@@ -23314,10 +23345,10 @@
 "webmap-symbols.js:88"
 ],
 "Move tab left": [
-"dashboard-designer.js:1393"
+"dashboard-designer.js:1404"
 ],
 "Move tab right": [
-"dashboard-designer.js:1393"
+"dashboard-designer.js:1404"
 ],
 "Move the cell down": [
 "notebook.js:545"
@@ -23376,7 +23407,7 @@
 "lrs-studio.js:177"
 ],
 "Move {0}": [
-"dashboard-designer.js:1393"
+"dashboard-designer.js:1404"
 ],
 "Move {0} down": [
 "console.js:28836",
@@ -23399,8 +23430,8 @@
 ],
 "Move “{0}”": [
 "console.js:41658",
-"dashboard-designer.js:554",
-"dashboard-designer.js:663"
+"dashboard-designer.js:558",
+"dashboard-designer.js:667"
 ],
 "Move “{0}” above “{1}”": [
 "dashboard-designer.js:215"
@@ -23578,25 +23609,25 @@
 "analysis-forms.js:153"
 ],
 "Must be above 0.": [
-"dashboard-core.js:1806"
-],
-"Must be above the lowest, {0}.": [
-"dashboard-core.js:1805"
-],
-"Must be above {0}, the row before.": [
-"dashboard-core.js:1782"
-],
-"Must be at least the lowest, {0}{1}.": [
 "dashboard-core.js:1809"
 ],
+"Must be above the lowest, {0}.": [
+"dashboard-core.js:1808"
+],
+"Must be above {0}, the row before.": [
+"dashboard-core.js:1785"
+],
+"Must be at least the lowest, {0}{1}.": [
+"dashboard-core.js:1812"
+],
 "Must be at most the highest, {0}{1}.": [
-"dashboard-core.js:1810"
+"dashboard-core.js:1813"
 ],
 "Must be updated": [
 "utility-studio.js:823"
 ],
 "Must not be below where it starts from, {0}.": [
-"dashboard-core.js:1814"
+"dashboard-core.js:1817"
 ],
 "Mute the sound": [
 "oriented-viewer.js:332"
@@ -23633,8 +23664,8 @@
 "app-galleries.js:113"
 ],
 "My location": [
-"dashboard-designer.js:1327",
-"dashboard.js:3419",
+"dashboard-designer.js:1338",
+"dashboard.js:3449",
 "experience-builder.js:5126"
 ],
 "My notebooks": [
@@ -23887,7 +23918,7 @@
 "console.js:2730"
 ],
 "Named period": [
-"dashboard-designer.js:1353"
+"dashboard-designer.js:1364"
 ],
 "Named symShowing, not symClassCount.": [
 "console.js:11917"
@@ -23913,7 +23944,7 @@
 "story-builder.js:1122"
 ],
 "Narrower": [
-"dashboard-designer.js:1384",
+"dashboard-designer.js:1395",
 "experience.js:14649",
 "site-builder.js:716"
 ],
@@ -23931,7 +23962,7 @@
 ],
 "Nautical miles": [
 "analysis.js:79",
-"dashboard.js:3712",
+"dashboard.js:3742",
 "experience-builder.js:2987"
 ],
 "NauticalMiles": [
@@ -24367,7 +24398,7 @@
 "experience.js:5724"
 ],
 "Next feature": [
-"dashboard.js:3009",
+"dashboard.js:3039",
 "graticula-scene.js:2740",
 "graticula.js:807"
 ],
@@ -24512,7 +24543,7 @@
 "console.js:40756"
 ],
 "No basemap": [
-"dashboard.js:3563",
+"dashboard.js:3593",
 "scene.js:1679",
 "webmap.js:525"
 ],
@@ -24601,7 +24632,7 @@
 "console.js:22084"
 ],
 "No data.": [
-"dashboard.js:1600"
+"dashboard.js:1602"
 ],
 "No database is registered.": [
 "console.js:26113"
@@ -24838,7 +24869,7 @@
 "console.js:28462"
 ],
 "No guides. A guide marks a value, such as a target, across the chart.": [
-"dashboard-designer.js:1482"
+"dashboard-designer.js:1503"
 ],
 "No holes in regions": [
 "hosted-tasks.json"
@@ -25414,7 +25445,7 @@
 "instant-widgets.js:468"
 ],
 "No split: one series": [
-"dashboard-designer.js:1747"
+"dashboard-designer.js:1794"
 ],
 "No standby connected": [
 "store-ha.js:131"
@@ -25818,7 +25849,7 @@
 "oriented-studio.js:336"
 ],
 "None of this gallery's basemaps is on this portal, so the organization's basemaps are listed.": [
-"dashboard.js:3554"
+"dashboard.js:3584"
 ],
 "None of this stops you from publishing.": [
 "site-builder.js:850",
@@ -26218,8 +26249,8 @@
 ],
 "Not moved.": [
 "dashboard-designer.js:277",
-"dashboard-designer.js:798",
-"dashboard-designer.js:800"
+"dashboard-designer.js:802",
+"dashboard-designer.js:804"
 ],
 "Not moved: {0}": [
 "console.js:42322"
@@ -26384,7 +26415,7 @@
 "analysis.js:557"
 ],
 "Not saved": [
-"dashboard-designer.js:1195",
+"dashboard-designer.js:1206",
 "dashboard-designer.js:316",
 "knowledge-types.js"
 ],
@@ -26450,7 +26481,7 @@
 "webmap.js:4101"
 ],
 "Not saved: this dashboard was changed in another tab or by someone else since you opened it. Press Save again to put yours in its place, or reload the page to go on from theirs.": [
-"dashboard-designer.js:2569"
+"dashboard-designer.js:2629"
 ],
 "Not saved: this experience was changed in another tab or by someone else since you opened it. Press Save again to put yours in its place, or reload the page to go on from theirs.": [
 "experience-builder.js:6609"
@@ -26470,7 +26501,7 @@
 "console.js:40149"
 ],
 "Not saved: {0} fixing — {1}: {2}": [
-"dashboard-designer.js:2551"
+"dashboard-designer.js:2611"
 ],
 "Not saved: {0} too few or too many choices.": [
 "form-multichoice.js:221"
@@ -26492,7 +26523,7 @@
 "story-builder.js:205"
 ],
 "Not saved: {0}. Your changes are still here; try Save again.": [
-"dashboard-designer.js:2584",
+"dashboard-designer.js:2644",
 "notebook.js:916"
 ],
 "Not searchable by them": [
@@ -26681,10 +26712,10 @@
 "console.js:10907"
 ],
 "Nothing else on this dashboard reads data yet.": [
-"dashboard-designer.js:1966"
+"dashboard-designer.js:2013"
 ],
 "Nothing found.": [
-"dashboard.js:3691"
+"dashboard.js:3721"
 ],
 "Nothing has been added yet.": [
 "experience-builder.js:2947",
@@ -26697,7 +26728,7 @@
 "webmap.js:197"
 ],
 "Nothing has changed yet. Cancel closes without changes.": [
-"dashboard-designer.js:1070"
+"dashboard-designer.js:1135"
 ],
 "Nothing has changed.": [
 "console.js:42243",
@@ -26853,7 +26884,7 @@
 "console.js:43837"
 ],
 "Nothing matches the current selections.": [
-"dashboard.js:1598"
+"dashboard.js:1600"
 ],
 "Nothing matches this gallery yet. It shows items shared with the site's groups.": [
 "site.js:388"
@@ -26944,7 +26975,7 @@
 "site-builder.js:850"
 ],
 "Nothing to save.": [
-"dashboard-designer.js:2555"
+"dashboard-designer.js:2615"
 ],
 "Nothing to save: clients already use this server's own geometry service.": [
 "console.js:28651"
@@ -27099,7 +27130,7 @@
 "form-designer.js:70"
 ],
 "Number boxes": [
-"dashboard-designer.js:1342"
+"dashboard-designer.js:1353"
 ],
 "Number field": [
 "webmap-charts.js:131",
@@ -27296,8 +27327,8 @@
 "site-builder.js:663"
 ],
 "Of the field": [
-"dashboard-designer.js:1277",
-"dashboard-designer.js:1747"
+"dashboard-designer.js:1288",
+"dashboard-designer.js:1794"
 ],
 "Of the joined layer": [
 "join-studio.js:250"
@@ -27557,7 +27588,7 @@
 "hosted-tasks.json"
 ],
 "On the map “{0}”": [
-"dashboard-designer.js:1968"
+"dashboard-designer.js:2015"
 ],
 "On the right": [
 "experience-builder.js:4888"
@@ -27657,7 +27688,7 @@
 "experience-builder.js:2880"
 ],
 "One a line: its name, a bar, its address, as": [
-"dashboard-designer.js:465"
+"dashboard-designer.js:469"
 ],
 "One above the other": [
 "experience-builder.js:3350",
@@ -27688,7 +27719,7 @@
 "analysis.js:323"
 ],
 "One at a time": [
-"dashboard-designer.js:1335"
+"dashboard-designer.js:1346"
 ],
 "One at a time, with arrows": [
 "instant-core.js:206"
@@ -27736,7 +27767,7 @@
 "console.js:12736"
 ],
 "One day": [
-"dashboard-designer.js:1353",
+"dashboard-designer.js:1364",
 "experience-builder.js:6338"
 ],
 "One distance for all (DBSCAN)": [
@@ -27876,10 +27907,10 @@
 "ErrorResponse.cs"
 ],
 "One of this gallery's basemaps is not on this portal, so it is not listed.": [
-"dashboard.js:3547"
+"dashboard.js:3577"
 ],
 "One of this gallery's web maps has no basemap, so it is not listed.": [
-"dashboard.js:3550"
+"dashboard.js:3580"
 ],
 "One on each line": [
 "knowledge-types.js",
@@ -27956,7 +27987,7 @@
 "lrs-studio.js:799"
 ],
 "One setting needs fixing — {0}: {1}": [
-"dashboard-designer.js:1167"
+"dashboard-designer.js:1178"
 ],
 "One spectrum for each material": [
 "hosted-tasks.json"
@@ -27987,7 +28018,7 @@
 "story-builder.js:1130"
 ],
 "One value": [
-"dashboard-designer.js:1340"
+"dashboard-designer.js:1351"
 ],
 "One widget open at a time": [
 "experience-builder.js:2859"
@@ -28301,7 +28332,7 @@
 "console.js:11917"
 ],
 "Opacity, per cent": [
-"dashboard-designer.js:1478"
+"dashboard-designer.js:1499"
 ],
 "Open": [
 "app-galleries.js:467",
@@ -28398,7 +28429,7 @@
 "webmap.js:3424"
 ],
 "Open it in a new tab": [
-"dashboard.js:2538",
+"dashboard.js:2568",
 "experience.js:15399",
 "instant-widgets.js:569"
 ],
@@ -28609,7 +28640,7 @@
 "OpenStreetMap": [
 "console.js:28480",
 "console.js:28517",
-"dashboard.js:3563"
+"dashboard.js:3593"
 ],
 "OpenStreetMap (default)": [
 "form-designer.js:1674"
@@ -28692,11 +28723,14 @@
 "Operations allowed": [
 "console.js:12736"
 ],
-"Operator, {0}": [
-"dashboard-designer.js:1538"
+"Operator, condition {0}": [
+"ErrorResponse.cs"
+],
+"Operator, condition {0} of alternative {1}": [
+"dashboard-designer.js:1556"
 ],
 "Option": [
-"dashboard-core.js:2774"
+"dashboard-core.js:2777"
 ],
 "Optional for the server's own organization. While it lists none it answers every host name no other organization lists; once it lists some, a host name nobody lists is refused.": [
 "console.js:44362"
@@ -28736,7 +28770,7 @@
 "console.js:2515"
 ],
 "Or where all of these hold": [
-"dashboard-designer.js:1543"
+"dashboard-designer.js:1574"
 ],
 "Or with {0}:": [
 "console.js:35429"
@@ -28749,7 +28783,7 @@
 ],
 "Order": [
 "assistant-studio.js:44",
-"dashboard-designer.js:1308",
+"dashboard-designer.js:1319",
 "experience-builder.js:5948"
 ],
 "Order by {0}": [
@@ -29150,11 +29184,11 @@
 "PageDown": [
 "console.js:39824",
 "console.js:39829",
-"dashboard-designer.js:2372"
+"dashboard-designer.js:2432"
 ],
 "PageUp": [
 "console.js:39824",
-"dashboard-designer.js:2372",
+"dashboard-designer.js:2432",
 "experience.js:14382"
 ],
 "Pages": [
@@ -29343,7 +29377,7 @@
 "site-builder.js:783"
 ],
 "Parts of the dashboard": [
-"dashboard-designer.js:498"
+"dashboard-designer.js:502"
 ],
 "Parts of the set-up": [
 "utility-studio.js:978"
@@ -29560,8 +29594,11 @@
 "Period": [
 "console.js:38563"
 ],
-"Period, {0}": [
-"dashboard-designer.js:1529"
+"Period, condition {0}": [
+"ErrorResponse.cs"
+],
+"Period, condition {0} of alternative {1}": [
+"dashboard-designer.js:1550"
 ],
 "Periods in each group": [
 "webmap-charts.js:140"
@@ -29671,8 +29708,8 @@
 "console.js:6553"
 ],
 "Picture on another site": [
-"dashboard.js:2173",
-"dashboard.js:2174",
+"dashboard.js:2203",
+"dashboard.js:2204",
 "site.js:140"
 ],
 "Picture over the scene": [
@@ -30122,8 +30159,8 @@
 "console.js:42568"
 ],
 "Position": [
-"dashboard-designer.js:1475",
-"dashboard-designer.js:663",
+"dashboard-designer.js:1496",
+"dashboard-designer.js:667",
 "scene.js:420"
 ],
 "Position and size, in % of the footer": [
@@ -30225,7 +30262,7 @@
 "webmap.js:6752"
 ],
 "Preparing…": [
-"dashboard.js:1458"
+"dashboard.js:1460"
 ],
 "Press a camera in the map.": [
 "webmap-oriented.js:350"
@@ -30279,7 +30316,7 @@
 "instant-tools.js:420"
 ],
 "Preview": [
-"dashboard-designer.js:1056",
+"dashboard-designer.js:1060",
 "experience-builder.js:738",
 "index.html:3440"
 ],
@@ -30305,7 +30342,7 @@
 "Previous": [
 "console.js:39425",
 "console.js:9822",
-"dashboard.js:2441"
+"dashboard.js:2471"
 ],
 "Previous and Next": [
 "experience-builder.js:3321"
@@ -30317,7 +30354,7 @@
 "experience.js:5723"
 ],
 "Previous feature": [
-"dashboard.js:3009",
+"dashboard.js:3039",
 "graticula-scene.js:2740",
 "graticula.js:806"
 ],
@@ -31734,7 +31771,7 @@
 "experience.js:15546"
 ],
 "Record {0} of {1}.": [
-"dashboard.js:2474",
+"dashboard.js:2504",
 "experience.js:15931"
 ],
 "Recorded with every answer, so a change of form can be told apart in the results.": [
@@ -31925,10 +31962,10 @@
 "index.html:633"
 ],
 "Refreshed{0}.": [
-"dashboard.js:3909"
+"dashboard.js:3939"
 ],
 "Refreshing…": [
-"dashboard.js:3904"
+"dashboard.js:3934"
 ],
 "Refuse images that differ": [
 "hosted-tasks.json"
@@ -32143,11 +32180,11 @@
 ],
 "Remove condition {0}": [
 "analysis-forms.js:160",
-"dashboard-designer.js:1515",
+"dashboard-designer.js:1536",
 "experience-builder.js:5736"
 ],
 "Remove condition {0} of alternative {1}": [
-"dashboard-designer.js:1515"
+"dashboard-designer.js:1536"
 ],
 "Remove duplicate detections": [
 "hosted-tasks.json"
@@ -32174,7 +32211,7 @@
 "collab-studio.js:316"
 ],
 "Remove guide {0}": [
-"dashboard-designer.js:1469"
+"dashboard-designer.js:1489"
 ],
 "Remove image {0}, {1}": [
 "console.js:42178"
@@ -32242,7 +32279,7 @@
 "console.js:2903"
 ],
 "Remove series {0}, {1}": [
-"dashboard-designer.js:1767"
+"dashboard-designer.js:1814"
 ],
 "Remove slices": [
 "hosted-tasks.json"
@@ -32899,7 +32936,7 @@
 "experience.js:14648"
 ],
 "Resize “{0}” and “{1}”": [
-"dashboard-designer.js:829"
+"dashboard-designer.js:833"
 ],
 "Resize: the size is zero or more.": [
 "arcade.js:1700"
@@ -33084,7 +33121,7 @@
 "workflow.js:511"
 ],
 "Right of": [
-"dashboard-designer.js:663"
+"dashboard-designer.js:667"
 ],
 "Right of the divider": [
 "experience.js:7163",
@@ -34239,7 +34276,7 @@
 "Search": [
 "assistant-studio.js:46",
 "dashboard-designer.js:36",
-"dashboard.js:1489"
+"dashboard.js:1491"
 ],
 "Search Studio": [
 "index.html:158",
@@ -34414,7 +34451,7 @@
 "console.js:10143"
 ],
 "Search {0}": [
-"dashboard.js:1489",
+"dashboard.js:1491",
 "graticula-scene-tools.js:868",
 "scene.js:2455"
 ],
@@ -34441,7 +34478,7 @@
 ],
 "Searching…": [
 "console.js:43695",
-"dashboard.js:3679",
+"dashboard.js:3709",
 "experience.js:2029"
 ],
 "Season": [
@@ -34526,7 +34563,7 @@
 "site-builder.js:39"
 ],
 "Sections": [
-"dashboard-designer.js:1056",
+"dashboard-designer.js:1060",
 "index.html:179"
 ],
 "Security": [
@@ -34704,24 +34741,24 @@
 "experience.js:13078"
 ],
 "Selection": [
-"dashboard-designer.js:1335"
+"dashboard-designer.js:1346"
 ],
 "Selection cleared.": [
 "experience.js:12860"
 ],
 "Selections reset to their defaults.": [
-"dashboard.js:3952"
+"dashboard.js:3982"
 ],
 "Selector in a side panel": [
-"dashboard-designer.js:644"
+"dashboard-designer.js:648"
 ],
 "Selector in the header": [
-"dashboard-designer.js:453",
-"dashboard-designer.js:641"
+"dashboard-designer.js:457",
+"dashboard-designer.js:645"
 ],
 "Selector in the side panel": [
-"dashboard-designer.js:453",
-"dashboard-designer.js:643"
+"dashboard-designer.js:457",
+"dashboard-designer.js:647"
 ],
 "Selects the features that": [
 "experience.js:12936"
@@ -34888,19 +34925,19 @@
 ],
 "Serial chart": [
 "dashboard-core.js:27",
-"dashboard.js:1977"
+"dashboard.js:2005"
 ],
 "Series": [
-"dashboard-designer.js:1405",
-"dashboard.js:1841",
+"dashboard-designer.js:1416",
+"dashboard.js:1843",
 "webmap-charts.js:149"
 ],
 "Series are drawn": [
-"dashboard-designer.js:1774"
+"dashboard-designer.js:1821"
 ],
 "Series {0}": [
-"dashboard-designer.js:1763",
-"dashboard.js:1822"
+"dashboard-designer.js:1810",
+"dashboard.js:1824"
 ],
 "Serif": [
 "story-builder.js:1165"
@@ -35256,7 +35293,7 @@
 "console.js:34864"
 ],
 "Several": [
-"dashboard-designer.js:1335"
+"dashboard-designer.js:1346"
 ],
 "Several are separated by commas.": [
 "lrs-studio.js:658"
@@ -35488,7 +35525,7 @@
 "notebook.js:705"
 ],
 "Shorter": [
-"dashboard-designer.js:1384",
+"dashboard-designer.js:1395",
 "experience.js:14649"
 ],
 "Shortest by": [
@@ -35539,7 +35576,7 @@
 "webmap.js:1639"
 ],
 "Show a search box": [
-"dashboard-designer.js:1294"
+"dashboard-designer.js:1305"
 ],
 "Show a sent answer in the experience's other widgets": [
 "experience-builder.js:4321"
@@ -35575,7 +35612,7 @@
 "webmap.html:962"
 ],
 "Show as tabs with": [
-"dashboard-designer.js:1397"
+"dashboard-designer.js:1408"
 ],
 "Show details": [
 "experience.js:4680",
@@ -36024,12 +36061,12 @@
 "story-builder.js:1006"
 ],
 "Side by side": [
-"dashboard-designer.js:1774",
+"dashboard-designer.js:1821",
 "experience-builder.js:2860",
 "experience-builder.js:3350"
 ],
 "Side panel": [
-"dashboard-designer.js:473"
+"dashboard-designer.js:477"
 ],
 "Sidebar": [
 "experience-builder.js:68",
@@ -36266,6 +36303,9 @@
 "Single symbol": [
 "console.js:11917"
 ],
+"Single value": [
+"dashboard-designer.js:1490"
+],
 "Single-line text": [
 "form-info.js:42"
 ],
@@ -36347,7 +36387,7 @@
 "hosted-tasks.json"
 ],
 "Sizes apply on a wide screen; a phone stacks the widgets one under another.": [
-"dashboard-designer.js:1389"
+"dashboard-designer.js:1400"
 ],
 "Sizes as PostgreSQL reports them. No quota is set.": [
 "index.html:2109"
@@ -36448,7 +36488,7 @@
 "scene.js:2071"
 ],
 "Slider": [
-"dashboard-designer.js:1342",
+"dashboard-designer.js:1353",
 "form-designer.js:72",
 "instant-core.js:177"
 ],
@@ -36783,7 +36823,7 @@
 ],
 "Sort by": [
 "app-galleries.js:341",
-"dashboard-designer.js:1307",
+"dashboard-designer.js:1318",
 "experience.js:9784"
 ],
 "Sort members into categories, and filter the list by them. A category may hold others; filtering by one includes those under it. Deleting one takes members out of it and nothing else.": [
@@ -36977,7 +37017,7 @@
 "hosted-tasks.json"
 ],
 "Split into series by": [
-"dashboard-designer.js:1747"
+"dashboard-designer.js:1794"
 ],
 "Split them half way": [
 "hosted-tasks.json"
@@ -37013,7 +37053,7 @@
 "parcels-studio.js:100"
 ],
 "Square US survey feet": [
-"dashboard.js:3714",
+"dashboard.js:3744",
 "experience-builder.js:2989"
 ],
 "Square bins": [
@@ -37050,7 +37090,7 @@
 "parcels-studio.js:86"
 ],
 "Square feet": [
-"dashboard.js:3714",
+"dashboard.js:3744",
 "experience-builder.js:2989",
 "experience-builder.js:3224"
 ],
@@ -37100,7 +37140,7 @@
 "parcels-studio.js:84"
 ],
 "Square kilometers": [
-"dashboard.js:3713",
+"dashboard.js:3743",
 "experience-builder.js:2988",
 "experience-builder.js:3224"
 ],
@@ -37132,7 +37172,7 @@
 "hosted-tasks.json"
 ],
 "Square meters": [
-"dashboard.js:3713",
+"dashboard.js:3743",
 "experience-builder.js:2988",
 "experience-builder.js:3224"
 ],
@@ -37146,7 +37186,7 @@
 "parcels-studio.js:88"
 ],
 "Square miles": [
-"dashboard.js:3715",
+"dashboard.js:3745",
 "experience-builder.js:2990",
 "experience-builder.js:3225"
 ],
@@ -37184,7 +37224,7 @@
 "parcels-studio.js:89"
 ],
 "Square yards": [
-"dashboard.js:3715",
+"dashboard.js:3745",
 "experience-builder.js:2990",
 "experience-builder.js:3225"
 ],
@@ -37248,19 +37288,22 @@
 "console.js:42169"
 ],
 "Stacked": [
-"dashboard-designer.js:1774",
+"dashboard-designer.js:1821",
 "webmap-charts.js:149"
 ],
 "Stacked 100%": [
-"dashboard-designer.js:1774"
+"dashboard-designer.js:1821"
 ],
 "Stacked to 100%": [
 "webmap-charts.js:149"
 ],
 "Standard deviation": [
 "analysis-forms.js:216",
-"dashboard.js:1435",
-"experience.js:2909"
+"experience.js:2909",
+"hosted-tasks.json"
+],
+"Standard deviation of {0}": [
+"dashboard.js:1435"
 ],
 "Standard deviation {0}": [
 "chart-core.js:619",
@@ -37427,18 +37470,18 @@
 "console.js:21387"
 ],
 "Starts at": [
-"dashboard-designer.js:1346"
+"dashboard-designer.js:1357"
 ],
 "Starts at column": [
 "experience-builder.js:4659"
 ],
 "Starts from": [
-"dashboard-designer.js:1346",
-"dashboard-designer.js:1869"
+"dashboard-designer.js:1357",
+"dashboard-designer.js:1916"
 ],
 "Starts up to": [
-"dashboard-designer.js:1347",
-"dashboard-designer.js:1869"
+"dashboard-designer.js:1358",
+"dashboard-designer.js:1916"
 ],
 "Starts with": [
 "experience-builder.js:5893"
@@ -37452,8 +37495,8 @@
 "console.js:42622"
 ],
 "Statistic": [
-"dashboard-designer.js:1277",
-"dashboard-designer.js:1747",
+"dashboard-designer.js:1288",
+"dashboard-designer.js:1794",
 "experience-builder.js:3309"
 ],
 "Statistics": [
@@ -37506,8 +37549,8 @@
 "experience.js:10463"
 ],
 "Step": [
-"dashboard-designer.js:1340",
-"dashboard-designer.js:1869",
+"dashboard-designer.js:1351",
+"dashboard-designer.js:1916",
 "form-designer.js:1548"
 ],
 "Step back": [
@@ -38177,6 +38220,9 @@
 "analysis.js:299",
 "arcade-featureset.js:593"
 ],
+"Sum of {0}": [
+"dashboard.js:1435"
+],
 "Summarize an image of classes": [
 "hosted-tasks.json"
 ],
@@ -38426,7 +38472,7 @@
 "experience-builder.js:3479"
 ],
 "Tab name": [
-"dashboard-designer.js:1390"
+"dashboard-designer.js:1401"
 ],
 "Tab sets lines in. Press Escape, then Tab, to leave the field.": [
 "notebook.js:1190"
@@ -38485,21 +38531,21 @@
 "experience-core.js:4574"
 ],
 "Tabs": [
-"dashboard-designer.js:488",
+"dashboard-designer.js:492",
 "dashboard.js:935",
 "instant-core.js:206"
 ],
 "Tabs narrower": [
-"dashboard-designer.js:1394"
+"dashboard-designer.js:1405"
 ],
 "Tabs shorter": [
-"dashboard-designer.js:1394"
+"dashboard-designer.js:1405"
 ],
 "Tabs taller": [
-"dashboard-designer.js:1394"
+"dashboard-designer.js:1405"
 ],
 "Tabs wider": [
-"dashboard-designer.js:1394"
+"dashboard-designer.js:1405"
 ],
 "Tabs, one shown at a time": [
 "experience-builder.js:3356"
@@ -38539,7 +38585,7 @@
 "site-builder.js:793"
 ],
 "Take out of the tabs": [
-"dashboard-designer.js:1395"
+"dashboard-designer.js:1406"
 ],
 "Take this field": [
 "stream-rules.js:265"
@@ -38587,7 +38633,7 @@
 "forms/fill.js:7419"
 ],
 "Taller": [
-"dashboard-designer.js:1384",
+"dashboard-designer.js:1395",
 "experience.js:14649"
 ],
 "Tamam": [
@@ -38639,7 +38685,7 @@
 "experience.js:11073"
 ],
 "Tap the map to add points and double-tap to finish; or pan the map, tap Add a point at the map's centre, and tap Finish.": [
-"dashboard.js:3820"
+"dashboard.js:3850"
 ],
 "Tap the map to add points, and double-tap to finish. Tap Stop to cancel.": [
 "experience.js:12713",
@@ -38804,7 +38850,7 @@
 "console.js:28099"
 ],
 "Text (HTML; scripts are removed)": [
-"dashboard-designer.js:1316"
+"dashboard-designer.js:1327"
 ],
 "Text after a depth picture's path": [
 "oriented-studio.js:125"
@@ -39043,7 +39089,7 @@
 "arcade.js:3454"
 ],
 "The Arcade runner did not load; reload the page to check.": [
-"dashboard-designer.js:2307"
+"dashboard-designer.js:2367"
 ],
 "The Assistant panel in Map Viewer: sees the map, its layers and what you mark, and runs analysis.": [
 "assistant-settings.js:22"
@@ -39397,7 +39443,7 @@
 "experience.js:9968"
 ],
 "The button in a row's first cell selects the row.": [
-"dashboard.js:2384"
+"dashboard.js:2414"
 ],
 "The button's tooltip": [
 "experience-builder.js:2888"
@@ -40113,7 +40159,7 @@
 "webmap.js:2026"
 ],
 "The filter operator \"{0}\" is not one this runtime knows.": [
-"dashboard-core.js:531"
+"dashboard-core.js:532"
 ],
 "The filter “{0}” of “{1}” was changed. Not saved yet.": [
 "experience-builder.js:5855"
@@ -40178,7 +40224,7 @@
 "webmap-charts.js:454"
 ],
 "The first {0} of {1} rows.": [
-"dashboard.js:1444"
+"dashboard.js:1446"
 ],
 "The first {0} rows, in {1} ms": [
 "knowledge.js:793"
@@ -40409,12 +40455,15 @@
 "The guests are asked to synchronize. They start within a minute.": [
 "collab-studio.js:819"
 ],
+"The guide is drawn when it has a value.": [
+"dashboard-designer.js:1493"
+],
 "The header": [
 "console.js:39971",
 "experience-builder.js:4300"
 ],
 "The header has no selectors.": [
-"dashboard-designer.js:496"
+"dashboard-designer.js:500"
 ],
 "The header's text is hard to read on its colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
 "form-designer.js:1884"
@@ -40876,7 +40925,7 @@
 "console.js:37505"
 ],
 "The layer's order": [
-"dashboard-designer.js:1307"
+"dashboard-designer.js:1318"
 ],
 "The layer's own order": [
 "experience-builder.js:6131"
@@ -40915,7 +40964,7 @@
 "experience.js:13859"
 ],
 "The layout is empty. Add an element to start.": [
-"dashboard-designer.js:493"
+"dashboard-designer.js:497"
 ],
 "The least has to be less than the most.": [
 "instant-builder.js:230"
@@ -41130,7 +41179,7 @@
 "view.js:1338"
 ],
 "The map is at your location.": [
-"dashboard.js:3853"
+"dashboard.js:3883"
 ],
 "The map is back where it opened.": [
 "experience.js:1657"
@@ -41219,7 +41268,7 @@
 "console.js:6763"
 ],
 "The map's own basemap": [
-"dashboard.js:3559"
+"dashboard.js:3589"
 ],
 "The map's place and layers": [
 "story-builder.js:763"
@@ -41273,6 +41322,9 @@
 "The microphone could not be started. Choose a recording instead.": [
 "forms/fill.js:374",
 "forms/fill.js:4205"
+],
+"The minimum must be below the maximum.": [
+"dashboard-designer.js:1455"
 ],
 "The minimum, {0}, is more than the maximum, {1}.": [
 "contingent-studio.js:347"
@@ -41758,7 +41810,7 @@
 "console.js:37972"
 ],
 "The period \"{0}\" is not one this runtime knows.": [
-"dashboard-core.js:510"
+"dashboard-core.js:511"
 ],
 "The photo is attached as it is.": [
 "forms/fill.js:4389",
@@ -42305,9 +42357,6 @@
 ],
 "The row of {0} was not added.": [
 "forms/fill.js:5116"
-],
-"The rule on {0} lists no values.": [
-"dashboard-core.js:484"
 ],
 "The rule was added.": [
 "utility-studio.js:1205"
@@ -42879,7 +42928,7 @@
 "console.js:26080"
 ],
 "The side panel has no selectors.": [
-"dashboard-designer.js:496"
+"dashboard-designer.js:500"
 ],
 "The sign-in button reads “Sign in with” and this name.": [
 "console.js:2513"
@@ -43457,7 +43506,7 @@
 "console.js:12736"
 ],
 "The widget you choose leaves its place and becomes a tab here.": [
-"dashboard-designer.js:1397"
+"dashboard-designer.js:1408"
 ],
 "The window asks nothing before it closes. Not saved yet.": [
 "experience-builder.js:2294"
@@ -43750,7 +43799,7 @@
 "ErrorResponse.cs"
 ],
 "There is no expression to check.": [
-"dashboard-designer.js:2306"
+"dashboard-designer.js:2366"
 ],
 "There is no feature you can change there. Choose another place, or press Escape on the map to stop.": [
 "experience.js:11054"
@@ -43905,7 +43954,7 @@
 "ErrorResponse.cs"
 ],
 "There is nowhere else to put it: it is the only widget in the layout.": [
-"dashboard-designer.js:655"
+"dashboard-designer.js:659"
 ],
 "There is room now.": [
 "notebook.js",
@@ -43986,7 +44035,7 @@
 "experience-builder.js:3114"
 ],
 "These two cannot be shown as tabs together.": [
-"dashboard-designer.js:2340"
+"dashboard-designer.js:2400"
 ],
 "These two colours are too close: many people cannot read text in them. Choose a darker or a lighter one.": [
 "notices-settings.js:103"
@@ -44257,8 +44306,8 @@
 "instant-widgets.js:409"
 ],
 "This chart has no category field yet.": [
-"dashboard.js:1814",
-"dashboard.js:2005"
+"dashboard.js:1816",
+"dashboard.js:2035"
 ],
 "This chart has no values.": [
 "instant-widgets.js:377",
@@ -44308,7 +44357,7 @@
 "experience.js:2093"
 ],
 "This dashboard has its own phone layout, which a phone shows. The designer edits the desktop layout; the phone layout is kept as it is.": [
-"dashboard-designer.js:468"
+"dashboard-designer.js:472"
 ],
 "This dashboard has no widgets yet.": [
 "dashboard.js:736"
@@ -44326,7 +44375,7 @@
 "index.html:1901"
 ],
 "This designer does not edit a {0}; it is kept as it is.": [
-"dashboard-designer.js:1269"
+"dashboard-designer.js:1280"
 ],
 "This device did not say where you are.": [
 "page-kit.js:225"
@@ -44336,7 +44385,7 @@
 "arcade.js:591"
 ],
 "This embedded content has no address it can open.": [
-"dashboard.js:2519"
+"dashboard.js:2549"
 ],
 "This experience has no page yet.": [
 "experience.js:15941"
@@ -44481,7 +44530,7 @@
 "experience.js:9715"
 ],
 "This indicator is coloured by its own Arcade expression, which the designer keeps as it is.": [
-"dashboard-designer.js:1807"
+"dashboard-designer.js:1854"
 ],
 "This invitation has expired. Ask the host to download it again, which renews it.": [
 "collab-studio.js:84"
@@ -44708,7 +44757,7 @@
 "network-studio.js:119"
 ],
 "This layer has no number field to draw.": [
-"dashboard-designer.js:1770"
+"dashboard-designer.js:1817"
 ],
 "This layer has no number fields to chart.": [
 "webmap-popup-designer.js:281"
@@ -44791,7 +44840,7 @@
 "analysis.js:336"
 ],
 "This legend's map is not on the dashboard or could not be drawn.": [
-"dashboard.js:3862"
+"dashboard.js:3892"
 ],
 "This list cannot be shown: its layer is not shared with everyone.": [
 "instant-widgets.js:320"
@@ -44856,10 +44905,10 @@
 "story-builder.js:759"
 ],
 "This map has no layers this page draws.": [
-"dashboard.js:3489"
+"dashboard.js:3519"
 ],
 "This map has no layers with a legend.": [
-"dashboard.js:3475"
+"dashboard.js:3505"
 ],
 "This map has no layers with features.": [
 "instant-builder.js:238"
@@ -44893,7 +44942,7 @@
 "view.js:1468"
 ],
 "This map widget names no web map.": [
-"dashboard.js:2804"
+"dashboard.js:2834"
 ],
 "This map's areas could not be read: {0}": [
 "console.js:6719"
@@ -44916,7 +44965,7 @@
 "index.html:4643"
 ],
 "This month": [
-"dashboard-designer.js:1497",
+"dashboard-designer.js:1518",
 "dashboard-designer.js:44"
 ],
 "This month's assistant budget is used up.": [
@@ -45084,7 +45133,7 @@
 "collab-studio.js:94"
 ],
 "This rich text is empty.": [
-"dashboard.js:2512"
+"dashboard.js:2542"
 ],
 "This role cannot be edited or removed.": [
 "console.js:3339"
@@ -45134,10 +45183,10 @@
 "experience.js:1021"
 ],
 "This selector names no periods the page can use.": [
-"dashboard-designer.js:1229"
+"dashboard-designer.js:1240"
 ],
 "This selector reads no data.": [
-"dashboard.js:2557"
+"dashboard.js:2587"
 ],
 "This server could not be reached. Try again.": [
 "assistant-settings.js:105"
@@ -45469,7 +45518,7 @@
 "view.js:1422"
 ],
 "This week": [
-"dashboard-designer.js:1496",
+"dashboard-designer.js:1517",
 "dashboard-designer.js:43"
 ],
 "This widget has no layer to select from.": [
@@ -45513,7 +45562,7 @@
 "collab-studio.js:813"
 ],
 "This year": [
-"dashboard-designer.js:1497",
+"dashboard-designer.js:1518",
 "dashboard-designer.js:45"
 ],
 "Those layers do not say where they are — they may be empty.": [
@@ -45817,13 +45866,13 @@
 "workflow.js:185"
 ],
 "Title orientation": [
-"dashboard-designer.js:1439"
+"dashboard-designer.js:1453"
 ],
 "Title shown on the widget": [
-"dashboard-designer.js:1268"
+"dashboard-designer.js:1279"
 ],
 "Title size (px)": [
-"dashboard-designer.js:1440"
+"dashboard-designer.js:1454"
 ],
 "Title — what the pop-up calls it": [
 "webmap-popup-designer.js:398",
@@ -45981,7 +46030,7 @@
 "experience-builder.js:3109"
 ],
 "Tools on the map": [
-"dashboard-designer.js:1325"
+"dashboard-designer.js:1336"
 ],
 "Top": [
 "arcade-featureset.js:446",
@@ -46630,7 +46679,7 @@
 "forms/fill.js:425"
 ],
 "Type what to look for.": [
-"dashboard.js:3678",
+"dashboard.js:3708",
 "experience.js:8135",
 "graticula-scene-tools.js:878"
 ],
@@ -46663,13 +46712,13 @@
 "console.js:27331"
 ],
 "US ft": [
-"dashboard-core.js:2833"
+"dashboard-core.js:2836"
 ],
 "US ft²": [
-"dashboard-core.js:2838"
+"dashboard-core.js:2841"
 ],
 "US survey feet": [
-"dashboard.js:3712",
+"dashboard.js:3742",
 "experience-builder.js:2987"
 ],
 "Unapplied changes": [
@@ -46709,7 +46758,7 @@
 "Undo": [
 "assistant-help.js:221",
 "assistant-studio.js:917",
-"dashboard-designer.js:412"
+"dashboard-designer.js:416"
 ],
 "Undo last point": [
 "webmap.html:916"
@@ -46823,8 +46872,11 @@
 "experience.js:12553",
 "stream-rules.js:223"
 ],
-"Unit, {0}": [
-"dashboard-designer.js:1531"
+"Unit, condition {0}": [
+"ErrorResponse.cs"
+],
+"Unit, condition {0} of alternative {1}": [
+"dashboard-designer.js:1552"
 ],
 "Units": [
 "analysis-forms.js:153",
@@ -46936,7 +46988,7 @@
 "experience.js:5637"
 ],
 "Untitled dashboard": [
-"dashboard-core.js:2086"
+"dashboard-core.js:2089"
 ],
 "Untitled document": [
 "console.js:36302",
@@ -46965,9 +47017,9 @@
 "scene.js:2067"
 ],
 "Up": [
-"dashboard-designer.js:1439",
 "experience-builder.js:4966",
-"experience-builder.js:4970"
+"experience-builder.js:4970",
+"webmap-popup-designer.js:248"
 ],
 "Up and down": [
 "experience-builder.js:2856",
@@ -47136,6 +47188,9 @@
 "Uptime": [
 "console.js:18374",
 "console.js:29153"
+],
+"Upward": [
+"dashboard-designer.js:1453"
 ],
 "UrlEncode": [
 "arcade.js:1601",
@@ -47414,7 +47469,7 @@
 "console.js:20321"
 ],
 "Val": [
-"dashboard-designer.js:1435"
+"dashboard-designer.js:1449"
 ],
 "Validate": [
 "console.js:40758",
@@ -47490,14 +47545,14 @@
 "console.js:39147"
 ],
 "Value axis": [
-"dashboard-designer.js:1404",
+"dashboard-designer.js:1415",
 "webmap-charts.js:167"
 ],
 "Value axis grid lines": [
-"dashboard-designer.js:1444"
+"dashboard-designer.js:1459"
 ],
 "Value axis labels": [
-"dashboard-designer.js:1443"
+"dashboard-designer.js:1458"
 ],
 "Value field": [
 "experience-builder.js:3310",
@@ -47532,14 +47587,17 @@
 "Value {0} is retired": [
 "contingent-studio.js:246"
 ],
+"Value, condition {0}": [
+"ErrorResponse.cs"
+],
+"Value, condition {0} of alternative {1}": [
+"dashboard-designer.js:1554"
+],
 "Value, largest first": [
 "webmap-charts.js:148"
 ],
 "Value, smallest first": [
 "webmap-charts.js:148"
-],
-"Value, {0}": [
-"dashboard-designer.js:1536"
 ],
 "Values": [
 "console.js:12468",
@@ -47569,11 +47627,14 @@
 "Values of {0}: {1}": [
 "console.js:21098"
 ],
+"Values separated by commas, condition {0}": [
+"dashboard-designer.js:1553"
+],
+"Values separated by commas, condition {0} of alternative {1}": [
+"dashboard-designer.js:1553"
+],
 "Values separated by commas, such as 0, 255.": [
 "hosted-tasks.json"
-],
-"Values separated by commas, {0}": [
-"dashboard-designer.js:1534"
 ],
 "Values that always win (optional)": [
 "lrs-studio.js:661"
@@ -47599,6 +47660,9 @@
 "arcade-featureset.js:593",
 "arcade.js:1370",
 "arcade.js:3395"
+],
+"Variance of {0}": [
+"dashboard.js:1435"
 ],
 "Vary with a number": [
 "console.js:11917"
@@ -47631,8 +47695,8 @@
 "console.js:12736"
 ],
 "VectorTileLayer": [
-"dashboard.js:2835",
-"dashboard.js:2836",
+"dashboard.js:2865",
+"dashboard.js:2866",
 "ground.js:116"
 ],
 "VectorTileServer": [
@@ -47715,7 +47779,7 @@
 "experience.js:5696"
 ],
 "Video": [
-"dashboard-designer.js:1320",
+"dashboard-designer.js:1331",
 "site-builder.js:37",
 "site-builder.js:46"
 ],
@@ -47765,19 +47829,19 @@
 "console.js:3406"
 ],
 "Viewers choose from: {0}.{1} The periods are kept as they are; choose another kind to replace them.": [
-"dashboard-designer.js:1233"
+"dashboard-designer.js:1244"
 ],
 "Viewers may download its data as CSV": [
-"dashboard-designer.js:1359"
+"dashboard-designer.js:1370"
 ],
 "Viewers may download its summary as CSV": [
-"dashboard-designer.js:1360"
+"dashboard-designer.js:1371"
 ],
 "Viewers pick the days on a calendar.": [
-"dashboard-designer.js:1354"
+"dashboard-designer.js:1365"
 ],
 "Viewers see the dashboard in the theme chosen here, whatever their own.": [
-"dashboard-designer.js:460"
+"dashboard-designer.js:464"
 ],
 "ViewingMode-{0}": [
 "scene.js:2778"
@@ -48029,7 +48093,7 @@
 "Web Map": [
 "console.js:5542",
 "dashboard.js:257",
-"dashboard.js:3613"
+"dashboard.js:3643"
 ],
 "Web Mapping Application": [
 "console.js:36214",
@@ -48251,7 +48315,7 @@
 "scene-welcome.js:46"
 ],
 "What a screen reader says for this widget. Left empty, it says the title.": [
-"dashboard-designer.js:1372"
+"dashboard-designer.js:1383"
 ],
 "What a template here cannot hold yet": [
 "console.js:40393"
@@ -49268,12 +49332,12 @@
 "story-builder.js:1029"
 ],
 "Wider": [
-"dashboard-designer.js:1384",
+"dashboard-designer.js:1395",
 "experience.js:14649",
 "site-builder.js:716"
 ],
 "Widget": [
-"dashboard-designer.js:663",
+"dashboard-designer.js:667",
 "dashboard.js:1007"
 ],
 "Widget controller": [
@@ -49932,7 +49996,7 @@
 "Yards": [
 "analysis-forms.js:114",
 "analysis.js:71",
-"dashboard.js:3712"
+"dashboard.js:3742"
 ],
 "Year": [
 "arcade.js:1885",
@@ -49985,7 +50049,7 @@
 ],
 "Yesterday": [
 "console.js:16571",
-"dashboard-designer.js:1496",
+"dashboard-designer.js:1517",
 "dashboard-designer.js:42"
 ],
 "Ymax": [
@@ -50316,7 +50380,7 @@
 "experience.js:15751"
 ],
 "Your browser did not allow this page to read your location.": [
-"dashboard.js:3856",
+"dashboard.js:3886",
 "experience.js:8179",
 "graticula-scene-widgets.js:173"
 ],
@@ -50441,7 +50505,7 @@
 "experience.js:7746"
 ],
 "Your location could not be found.": [
-"dashboard.js:3856",
+"dashboard.js:3886",
 "experience.js:8176",
 "experience.js:8179"
 ],
@@ -50730,7 +50794,7 @@
 "webmap-trace.js:270"
 ],
 "Zoom to the selection": [
-"dashboard-designer.js:1968"
+"dashboard-designer.js:2015"
 ],
 "Zoom to where it draws": [
 "console.js:5252"
@@ -50805,7 +50869,7 @@
 "console.js:41196"
 ],
 "a condition this designer cannot show": [
-"dashboard-designer.js:1523"
+"dashboard-designer.js:1544"
 ],
 "a curated search, kept as it came": [
 "experience-builder.js:2946"
@@ -50972,7 +51036,7 @@
 "notebook-core.js:139"
 ],
 "accessible name changed": [
-"dashboard-designer.js:2275"
+"dashboard-designer.js:2335"
 ],
 "add a layer from the list, or give the scene a title under Scene.": [
 "scene.html:519"
@@ -51010,7 +51074,7 @@
 "console.js:10210"
 ],
 "alternative added": [
-"dashboard-designer.js:1583"
+"dashboard-designer.js:1614"
 ],
 "among {0} items": [
 "console.js:5810"
@@ -51089,7 +51153,7 @@
 "console.js:33922"
 ],
 "and returns a dictionary, as": [
-"dashboard-designer.js:1830"
+"dashboard-designer.js:1877"
 ],
 "and start it as the standby.": [
 "store-ha.js:197"
@@ -51384,13 +51448,16 @@
 "hosted-tasks.json"
 ],
 "categories are grouped values": [
-"dashboard-designer.js:2164"
+"dashboard-designer.js:2212"
 ],
 "categories are grouped values. Choose a category field": [
-"dashboard-designer.js:2164"
+"dashboard-designer.js:2212"
+],
+"category axis changed": [
+"dashboard-designer.js:2299"
 ],
 "category changed": [
-"dashboard-designer.js:2190"
+"dashboard-designer.js:2238"
 ],
 "center, polygon to point": [
 "analysis.js:40"
@@ -51488,7 +51555,7 @@
 "site.js:173"
 ],
 "colours changed": [
-"dashboard-designer.js:2322"
+"dashboard-designer.js:2382"
 ],
 "column and a spatial index can be published, read and edited where it is. A geodatabase that is already there is read and not edited. It lists the user's own tables and those the user may select from, and Test is what checks the connection: Oracle names one database, its service.": [
 "console.js:26879"
@@ -51506,10 +51573,10 @@
 "hosted-tasks.json"
 ],
 "condition added": [
-"dashboard-designer.js:1592"
+"dashboard-designer.js:1623"
 ],
 "condition removed": [
-"dashboard-designer.js:1600"
+"dashboard-designer.js:1631"
 ],
 "connection: {0}": [
 "console.js:30219"
@@ -51519,6 +51586,9 @@
 ],
 "contain them": [
 "experience.js:12477"
+],
+"contains": [
+"ErrorResponse.cs"
 ],
 "contains the text": [
 "experience-builder.js:5700",
@@ -51659,7 +51729,7 @@
 ],
 "does not contain": [
 "analysis-forms.js:150",
-"dashboard-designer.js:1490"
+"dashboard-designer.js:1511"
 ],
 "does not include": [
 "form-designer.js:437",
@@ -51684,8 +51754,8 @@
 "console.js:5253"
 ],
 "downloads changed": [
-"dashboard-designer.js:2285",
-"dashboard-designer.js:2286"
+"dashboard-designer.js:2345",
+"dashboard-designer.js:2346"
 ],
 "downstream length, river": [
 "hosted-tasks.json"
@@ -51700,10 +51770,10 @@
 "console.js:23811"
 ],
 "drawn as a line": [
-"dashboard-designer.js:2147"
+"dashboard-designer.js:2195"
 ],
 "drawn as bars": [
-"dashboard-designer.js:2147"
+"dashboard-designer.js:2195"
 ],
 "drawn over the map": [
 "console.js:6589"
@@ -51727,10 +51797,10 @@
 "console.js:10653"
 ],
 "each feature is a category": [
-"dashboard-designer.js:2160"
+"dashboard-designer.js:2208"
 ],
 "each feature is a category. This layer has no number field to draw": [
-"dashboard-designer.js:2160"
+"dashboard-designer.js:2208"
 ],
 "each layer in its own": [
 "console.js:23187",
@@ -51915,10 +51985,10 @@
 "hosted-tasks.json"
 ],
 "filter added": [
-"dashboard-designer.js:1583"
+"dashboard-designer.js:1614"
 ],
 "filter changed": [
-"dashboard-designer.js:1635"
+"dashboard-designer.js:1666"
 ],
 "finds the people who can manage this group.": [
 "console.js:1067"
@@ -51960,10 +52030,10 @@
 "console.js:46637"
 ],
 "formatting changed": [
-"dashboard-designer.js:2296"
+"dashboard-designer.js:2356"
 ],
 "formatting removed": [
-"dashboard-designer.js:2296"
+"dashboard-designer.js:2356"
 ],
 "found by name": [
 "console.js:29888",
@@ -52072,13 +52142,13 @@
 "ErrorResponse.cs"
 ],
 "guide {0} added; give it a value": [
-"dashboard-designer.js:2261"
+"dashboard-designer.js:2321"
 ],
 "guide {0} changed": [
-"dashboard-designer.js:2251"
+"dashboard-designer.js:2303"
 ],
 "guide {0} removed": [
-"dashboard-designer.js:2269"
+"dashboard-designer.js:2329"
 ],
 "h4 .val": [
 "console.js:1672"
@@ -52090,14 +52160,14 @@
 "forms/fill.js:3947"
 ],
 "has a value": [
-"dashboard-designer.js:1491",
-"dashboard-designer.js:1493",
-"dashboard-designer.js:1494"
+"dashboard-designer.js:1512",
+"dashboard-designer.js:1514",
+"dashboard-designer.js:1515"
 ],
 "has no value": [
-"dashboard-designer.js:1491",
-"dashboard-designer.js:1493",
-"dashboard-designer.js:1494"
+"dashboard-designer.js:1512",
+"dashboard-designer.js:1514",
+"dashboard-designer.js:1515"
 ],
 "has values where": [
 "analysis-forms.js:149"
@@ -52187,7 +52257,7 @@
 ],
 "https:": [
 "collab-studio.js:55",
-"dashboard-core.js:1949",
+"dashboard-core.js:1952",
 "forms/fill.js:7182"
 ],
 "hyperspectral, RX, outlier": [
@@ -52296,7 +52366,7 @@
 "console.js:5454"
 ],
 "in the last": [
-"dashboard-designer.js:1494"
+"dashboard-designer.js:1515"
 ],
 "in the publication.": [
 "forms/fill.js:4922",
@@ -52452,9 +52522,9 @@
 "workflow.js:440"
 ],
 "is equal to": [
+"dashboard-designer.js:1511",
 "experience-builder.js:5699",
-"experience-builder.js:5700",
-"webmap-trace.js:28"
+"experience-builder.js:5700"
 ],
 "is filled in": [
 "workflow-design.js:144",
@@ -52468,7 +52538,7 @@
 "webmap-trace.js:28"
 ],
 "is in": [
-"dashboard-designer.js:1494"
+"dashboard-designer.js:1515"
 ],
 "is in this scene": [
 "scene-tiles.js:16"
@@ -52488,8 +52558,8 @@
 ],
 "is not": [
 "console.js:39075",
-"dashboard-designer.js:1490",
-"experience-builder.js:5699"
+"experience-builder.js:5699",
+"experience-builder.js:5700"
 ],
 "is not a GeoTIFF": [
 "console.js:29694"
@@ -52501,6 +52571,9 @@
 "form-designer.js:436",
 "form-designer.js:437",
 "form-designer.js:438"
+],
+"is not equal to": [
+"dashboard-designer.js:1511"
 ],
 "is not within": [
 "analysis-forms.js:151"
@@ -52515,7 +52588,7 @@
 "console.js:27331"
 ],
 "is one of": [
-"dashboard-designer.js:1490"
+"dashboard-designer.js:1511"
 ],
 "is one row per HTTP request, with its status and how long it took.": [
 "console.js:35831"
@@ -52714,7 +52787,7 @@
 "popup-elements-author.js:165"
 ],
 "its value is": [
-"dashboard.js:3187",
+"dashboard.js:3217",
 "webmap-popup-arcade.js:122"
 ],
 "its width or size": [
@@ -52786,7 +52859,7 @@
 "console.js:23021"
 ],
 "layer changed": [
-"dashboard-designer.js:2046"
+"dashboard-designer.js:2094"
 ],
 "layer of polygons": [
 "analysis.js:252"
@@ -52890,9 +52963,9 @@
 "console.js:15471"
 ],
 "map tools changed": [
-"dashboard-designer.js:2289",
-"dashboard-designer.js:2291",
-"dashboard-designer.js:2292"
+"dashboard-designer.js:2349",
+"dashboard-designer.js:2351",
+"dashboard-designer.js:2352"
 ],
 "margin-block-end: 10px": [
 "knowledge.js:797"
@@ -53262,9 +53335,6 @@
 "of 100": [
 "locator-studio.js:466"
 ],
-"of alternative {0}": [
-"dashboard-designer.js:1526"
-],
 "of the class it is named after, so tick it with that class. A feature class with": [
 "console.js:30680"
 ],
@@ -53353,10 +53423,10 @@
 "console.js:39797"
 ],
 "one series": [
-"dashboard-designer.js:2174"
+"dashboard-designer.js:2222"
 ],
 "one setting needs": [
-"dashboard-designer.js:2551"
+"dashboard-designer.js:2611"
 ],
 "one shape": [
 "assistant-studio.js:67"
@@ -53913,10 +53983,10 @@
 "console.js:26200"
 ],
 "search box hidden": [
-"dashboard-designer.js:2283"
+"dashboard-designer.js:2343"
 ],
 "search box shown": [
-"dashboard-designer.js:2283"
+"dashboard-designer.js:2343"
 ],
 "seconds": [
 "ErrorResponse.cs"
@@ -53928,37 +53998,37 @@
 "hosted-tasks.json"
 ],
 "series for each value: {0}": [
-"dashboard-designer.js:2176"
+"dashboard-designer.js:2224"
 ],
 "series for each value: {0} drawn in colour, the other {1} in grey": [
-"dashboard-designer.js:2175"
+"dashboard-designer.js:2223"
 ],
 "series side by side": [
-"dashboard-designer.js:2181"
+"dashboard-designer.js:2229"
 ],
 "series stacked": [
-"dashboard-designer.js:2181"
+"dashboard-designer.js:2229"
 ],
 "series stacked to 100%": [
-"dashboard-designer.js:2181"
+"dashboard-designer.js:2229"
 ],
 "series {0} added: {1}": [
-"dashboard-designer.js:2240"
+"dashboard-designer.js:2288"
 ],
 "series {0} drawn as a line": [
-"dashboard-designer.js:2218"
+"dashboard-designer.js:2266"
 ],
 "series {0} drawn as bars": [
-"dashboard-designer.js:2218"
+"dashboard-designer.js:2266"
 ],
 "series {0} now reads {1}": [
-"dashboard-designer.js:2203"
+"dashboard-designer.js:2251"
 ],
 "series {0} renamed": [
-"dashboard-designer.js:2211"
+"dashboard-designer.js:2259"
 ],
 "series “{0}” removed": [
-"dashboard-designer.js:2227"
+"dashboard-designer.js:2275"
 ],
 "server default, {0}": [
 "console.js:20303"
@@ -54021,7 +54091,7 @@
 "console.js:998"
 ],
 "shown as tabs with {0}": [
-"dashboard-designer.js:2341"
+"dashboard-designer.js:2401"
 ],
 "shown in the list": [
 "console.js:33417"
@@ -54076,7 +54146,7 @@
 "console.js:6146"
 ],
 "slice colours read": [
-"dashboard-designer.js:2066"
+"dashboard-designer.js:2114"
 ],
 "so its privileges are fixed here. To give your members a different set, copy it as a custom role and change the copy.": [
 "console.js:3343"
@@ -54085,10 +54155,10 @@
 "webmap.js:3876"
 ],
 "sorted ascending": [
-"dashboard-designer.js:2088"
+"dashboard-designer.js:2136"
 ],
 "sorted descending": [
-"dashboard-designer.js:2088"
+"dashboard-designer.js:2136"
 ],
 "spatial join, attribute join": [
 "analysis.js:33"
@@ -54112,7 +54182,7 @@
 "form-designer.js:73"
 ],
 "starts with": [
-"dashboard-designer.js:1491",
+"dashboard-designer.js:1512",
 "experience-core.js:2586"
 ],
 "state left-empty": [
@@ -54161,16 +54231,16 @@
 "console.js:19297"
 ],
 "tab added: {0}": [
-"dashboard-designer.js:2341"
+"dashboard-designer.js:2401"
 ],
 "tab moved left": [
-"dashboard-designer.js:2327"
+"dashboard-designer.js:2387"
 ],
 "tab moved right": [
-"dashboard-designer.js:2331"
+"dashboard-designer.js:2391"
 ],
 "tab renamed": [
-"dashboard-designer.js:2334"
+"dashboard-designer.js:2394"
 ],
 "table is": [
 "console.js:42626"
@@ -54197,7 +54267,7 @@
 "console.js:4513"
 ],
 "taken out of the tabs, and placed after them": [
-"dashboard-designer.js:2346"
+"dashboard-designer.js:2406"
 ],
 "takes away {0}": [
 "console.js:32931"
@@ -54315,8 +54385,8 @@
 "forms/xlsform-eval.js:287"
 ],
 "the feature has no object id to read them by": [
-"dashboard.js:3220",
-"dashboard.js:3230",
+"dashboard.js:3250",
+"dashboard.js:3260",
 "webmap-popup-elements.js:84"
 ],
 "the feature is no longer in the card": [
@@ -54689,7 +54759,7 @@
 "console.js:47000"
 ],
 "their values are": [
-"dashboard.js:3187",
+"dashboard.js:3217",
 "webmap-popup-arcade.js:122"
 ],
 "there is no second layer to use.": [
@@ -54745,7 +54815,7 @@
 "graticula-scene.js:2006"
 ],
 "this layer has no relationship {0}": [
-"dashboard.js:3229",
+"dashboard.js:3259",
 "webmap-popup-elements.js:93"
 ],
 "this layer is larger than {0} records. Use its service, or ask its owner for a file": [
@@ -54975,7 +55045,7 @@
 ],
 "up to {0}": [
 "console.js:14385",
-"dashboard-core.js:1563"
+"dashboard-core.js:1566"
 ],
 "upload the provider's new metadata in Edit before then.": [
 "console.js:33317"
@@ -55005,6 +55075,9 @@
 "utility services": [
 "console.js:43961",
 "console.js:4659"
+],
+"value axis changed": [
+"dashboard-designer.js:2299"
 ],
 "value is": [
 "webmap-form.js:1297"
@@ -55063,7 +55136,7 @@
 "console.js:6144"
 ],
 "web map changed": [
-"dashboard-designer.js:2101"
+"dashboard-designer.js:2149"
 ],
 "web map(s)": [
 "console.js:12911"
@@ -55072,7 +55145,7 @@
 "forms/xlsform-eval.js:451"
 ],
 "what it filters changed": [
-"dashboard-designer.js:2319"
+"dashboard-designer.js:2379"
 ],
 "what somebody finding this in the directory needs to know": [
 "console.js:24903"
@@ -55284,7 +55357,7 @@
 "console.js:9938"
 ],
 "{0} 1 0px": [
-"dashboard-designer.js:843",
+"dashboard-designer.js:847",
 "dashboard.js:921"
 ],
 "{0} An administrator is never made this way.": [
@@ -55522,9 +55595,9 @@
 "console.js:43123"
 ],
 "{0} asc": [
-"dashboard-core.js:2428",
-"dashboard-core.js:2450",
-"dashboard-core.js:2484"
+"dashboard-core.js:2431",
+"dashboard-core.js:2453",
+"dashboard-core.js:2487"
 ],
 "{0} assignee chosen.": [
 "ErrorResponse.cs"
@@ -55537,9 +55610,6 @@
 ],
 "{0} at the address {1}, with a key": [
 "assistant-settings.js:169"
-],
-"{0} axis changed": [
-"dashboard-designer.js:2247"
 ],
 "{0} backup{1}": [
 "console.js:40732"
@@ -55876,7 +55946,7 @@
 "webmap-form.js:844"
 ],
 "{0} expressions in this pop-up were": [
-"dashboard.js:3187",
+"dashboard.js:3217",
 "webmap-popup-arcade.js:122"
 ],
 "{0} expression{1} failed.": [
@@ -55905,7 +55975,7 @@
 "{0} features": [
 "assistant-studio.js:68",
 "console.js:28687",
-"dashboard-core.js:1558"
+"dashboard-core.js:1561"
 ],
 "{0} features are copied.": [
 "experience.js:10821"
@@ -55984,7 +56054,7 @@
 "app-galleries.js:127"
 ],
 "{0} found.": [
-"dashboard.js:3691",
+"dashboard.js:3721",
 "graticula-scene-tools.js:892"
 ],
 "{0} found{1}": [
@@ -56300,7 +56370,7 @@
 "scene.js:1099"
 ],
 "{0} is chosen when the dashboard opens.": [
-"dashboard-designer.js:1233"
+"dashboard-designer.js:1244"
 ],
 "{0} is chosen.": [
 "forms/fill.js:2310",
@@ -57146,7 +57216,7 @@
 "oriented-viewer.js:885"
 ],
 "{0} not calculated, and {1} shown as a dash:": [
-"dashboard.js:3187",
+"dashboard.js:3217",
 "webmap-popup-arcade.js:122"
 ],
 "{0} notebooks": [
@@ -57180,7 +57250,7 @@
 "console.js:18287"
 ],
 "{0} of its layers could not be read for you.": [
-"dashboard.js:3104"
+"dashboard.js:3134"
 ],
 "{0} of the {1} listed chosen, the most a ground can use ({2}): each one is a request for every tile on screen. Untick one to choose another.": [
 "console.js:28860"
@@ -57199,10 +57269,10 @@
 "knowledge.js:708"
 ],
 "{0} of this gallery's basemaps are not on this portal, so they are not listed.": [
-"dashboard.js:3548"
+"dashboard.js:3578"
 ],
 "{0} of this gallery's web maps have no basemap, so they are not listed.": [
-"dashboard.js:3551"
+"dashboard.js:3581"
 ],
 "{0} of value {1}": [
 "contingent-studio.js:275",
@@ -57296,7 +57366,7 @@
 "console.js:18684"
 ],
 "{0} of {1} shown.": [
-"dashboard.js:1504"
+"dashboard.js:1506"
 ],
 "{0} of {1} tiles ({2}%){3}": [
 "console.js:20270"
@@ -57540,7 +57610,7 @@
 "{0} rows": [
 "console.js:39471",
 "console.js:39797",
-"dashboard.js:2383"
+"dashboard.js:2413"
 ],
 "{0} rows had no line and were left out.": [
 "network-studio.js:131"
@@ -57562,7 +57632,7 @@
 "knowledge.js:793"
 ],
 "{0} row{1}.": [
-"dashboard.js:1444"
+"dashboard.js:1446"
 ],
 "{0} rules were added.": [
 "utility-studio.js:1205"
@@ -57624,10 +57694,10 @@
 "workflow.js:453"
 ],
 "{0} settings need": [
-"dashboard-designer.js:2551"
+"dashboard-designer.js:2611"
 ],
 "{0} settings need fixing — {1}: {2}": [
-"dashboard-designer.js:1167"
+"dashboard-designer.js:1178"
 ],
 "{0} shown": [
 "console.js:36075"
@@ -58330,7 +58400,7 @@
 "assistant-settings.js:172"
 ],
 "{0}, on a scale from {1} to {2}": [
-"dashboard.js:1729"
+"dashboard.js:1731"
 ],
 "{0}, paragraph {1}": [
 "console.js:40442"
@@ -58353,7 +58423,7 @@
 "workflow.js:127"
 ],
 "{0}, to": [
-"dashboard.js:2766"
+"dashboard.js:2796"
 ],
 "{0}, to this one": [
 "knowledge.js",
@@ -58417,10 +58487,10 @@
 "console.js:26406"
 ],
 "{0}: a chart draws at least one series. Choose another field instead.": [
-"dashboard-designer.js:2224"
+"dashboard-designer.js:2272"
 ],
 "{0}: a colour band needs fixing before it is used.": [
-"dashboard-designer.js:2323"
+"dashboard-designer.js:2383"
 ],
 "{0}: a data source it reads is paused, so its requests are refused until the pause ends.": [
 "console.js:18069"
@@ -58440,7 +58510,7 @@
 "form-multichoice.js:65"
 ],
 "{0}: configured. Not saved yet.": [
-"dashboard-designer.js:1177"
+"dashboard-designer.js:1188"
 ],
 "{0}: connection tested": [
 "console.js:27892"
@@ -58455,13 +58525,13 @@
 "console.js:32369"
 ],
 "{0}: data changed. Choose a category field: no text field of this layer has between 2 and 25 values. Not saved yet.": [
-"dashboard-designer.js:2038"
+"dashboard-designer.js:2086"
 ],
 "{0}: data changed. Not saved yet.": [
-"dashboard-designer.js:2039"
+"dashboard-designer.js:2087"
 ],
 "{0}: every number field of the layer is drawn already.": [
-"dashboard-designer.js:2237"
+"dashboard-designer.js:2285"
 ],
 "{0}: give a number from {1} to {2}.": [
 "oriented-studio.js:268"
@@ -58477,7 +58547,7 @@
 "console.js:26406"
 ],
 "{0}: nothing changed.": [
-"dashboard-designer.js:1177"
+"dashboard-designer.js:1188"
 ],
 "{0}: now shared with {1}": [
 "console.js:34586"
@@ -58525,7 +58595,7 @@
 "arcade.js:2744"
 ],
 "{0}: the download failed; {1}.": [
-"dashboard.js:1472"
+"dashboard.js:1474"
 ],
 "{0}: the layer has no field '{1}'.": [
 "arcade.js:2106"
@@ -58561,7 +58631,7 @@
 "console.js:8683"
 ],
 "{0}: {1} row{2} downloaded{3}.": [
-"dashboard.js:1470"
+"dashboard.js:1472"
 ],
 "{0}: {1} {2} names {3}, which is not a field of this layer.": [
 "popup-elements-author.js:227"
@@ -58571,6 +58641,12 @@
 ],
 "{0}: {1} — still ticked.": [
 "console.js:6309"
+],
+"{0}: {1}. Fewer than two series are drawn as bars, so they are no longer stacked. Not saved yet.": [
+"ErrorResponse.cs"
+],
+"{0}: {1}. Not saved yet.": [
+"ErrorResponse.cs"
 ],
 "{0}: {1}{2} widget{3} filtered.": [
 "dashboard.js:1277"
@@ -58775,7 +58851,7 @@
 "console.js:45447"
 ],
 "· scroll sideways for all {0} columns": [
-"dashboard.js:2383"
+"dashboard.js:2413"
 ],
 "· service folder {0}": [
 "console.js:1018"
@@ -58985,28 +59061,28 @@
 "webmap-form.js:372"
 ],
 "“{0}” added above “{1}”. Not saved yet.": [
-"dashboard-designer.js:972"
-],
-"“{0}” added at the end of the layout. Not saved yet.": [
 "dashboard-designer.js:976"
 ],
+"“{0}” added at the end of the layout. Not saved yet.": [
+"dashboard-designer.js:980"
+],
 "“{0}” added below “{1}”. Not saved yet.": [
-"dashboard-designer.js:973"
+"dashboard-designer.js:977"
 ],
 "“{0}” added left of “{1}”. Not saved yet.": [
-"dashboard-designer.js:974"
+"dashboard-designer.js:978"
 ],
 "“{0}” added over other widgets, as the page has no free place. Move it or make room. Not saved yet.": [
 "experience-builder.js:497"
 ],
 "“{0}” added right of “{1}”. Not saved yet.": [
-"dashboard-designer.js:975"
+"dashboard-designer.js:979"
 ],
 "“{0}” added to the header. Not saved yet.": [
-"dashboard-designer.js:971"
+"dashboard-designer.js:975"
 ],
 "“{0}” added to the side panel. Not saved yet.": [
-"dashboard-designer.js:970"
+"dashboard-designer.js:974"
 ],
 "“{0}” added to the summary. Not saved yet.": [
 "experience-builder.js:5500"
@@ -59018,7 +59094,7 @@
 "experience-builder.js:453"
 ],
 "“{0}” added. Not saved yet.": [
-"dashboard-designer.js:1177",
+"dashboard-designer.js:1188",
 "experience-builder.js:497"
 ],
 "“{0}” added. Save the map to keep it.": [
@@ -59028,10 +59104,10 @@
 "console.js:17238"
 ],
 "“{0}” and “{1}” are their size again. Not saved yet.": [
-"dashboard-designer.js:849"
+"dashboard-designer.js:853"
 ],
 "“{0}” and “{1}” resized. Not saved yet.": [
-"dashboard-designer.js:852"
+"dashboard-designer.js:856"
 ],
 "“{0}” begins at {1}, not at “{2}”.": [
 "ErrorResponse.cs"
@@ -59046,10 +59122,10 @@
 "experience-builder.js:5304"
 ],
 "“{0}” deleted. Not saved yet.": [
-"dashboard-designer.js:948"
+"dashboard-designer.js:952"
 ],
 "“{0}” duplicated as “{1}”. Not saved yet.": [
-"dashboard-designer.js:934"
+"dashboard-designer.js:938"
 ],
 "“{0}” ends at {1}, not at “{2}”.": [
 "ErrorResponse.cs"
@@ -59184,7 +59260,7 @@
 "ErrorResponse.cs"
 ],
 "“{0}” is where it was. Not saved yet.": [
-"dashboard-designer.js:923"
+"dashboard-designer.js:927"
 ],
 "“{0}” is where the end should be, at character {1}.": [
 "ErrorResponse.cs"
@@ -59308,7 +59384,7 @@
 "console.js:28326"
 ],
 "“{0}” was not added.": [
-"dashboard-designer.js:1199"
+"dashboard-designer.js:1210"
 ],
 "“{0}” was read as {1}.": [
 "experience-builder.js:3528"

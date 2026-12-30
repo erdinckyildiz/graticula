@@ -204,6 +204,24 @@ None recorded.
 
    The kit's axe, target-size and state gates were not run: the reviewer's sandbox refused them. A second round
    is owed.
+   **DISCHARGED 2026-12-31.** The second round, read-only against the fixture at 1600, 1280 and 390, light and dark, in
+   English, Turkish and Arabic, with axe-core on the open dialog, measured contrast, target sizes and the keyboard: ten of
+   the first round's repairs held, and it answered *rework* with nine serious and eleven minor findings. All twenty are
+   repaired in the same round and measured again in the three languages:
+   - A change of a guide's type gives back what the change before it replaced, and the focus stays on the choice. A guide
+     without its value, or a range without its end, is not drawn and says so; it was drawn at zero.
+   - A front guide's hover text is read on its edges, on its label and where no mark lies, and the marks under it keep
+     their clicks. Labels are drawn over the plot, kept inside it and stepped clear of each other, in the author's colour
+     moved only as far as it must to read.
+   - Charts are laid out left to right in Arabic. The side panel's selectors keep their height and the panel scrolls.
+   - The data table names its statistic and writes its numbers as the chart does; the first round's repair had read a
+     property that does not exist.
+   - Text that stayed in English is translated, words with a second meaning (*Back*, *Down*) have keys of their own, and
+     what an author wrote is left as written.
+   - The minor ones: messages heard inside the dialog, Escape for a label opened by the mouse, bounds shown in the opacity
+     and width boxes, a minimum above a maximum said, an empty *is one of* narrowing nothing, a mark on focused and picked
+     points, the table reachable by keyboard, the section marker mirrored, a darker colour for a new guide, a hover on
+     segments, and the Turkish suffix.
 3. **A range guide saved by ArcGIS's own builder is read back**, to settle §5.6a.
    **DISCHARGED 2026-12-31.** The builder was not driven again: 8,402 public dashboards were read through ArcGIS Online's open search,
    and only their guides were counted. 111 of them hold 1,517 range guides made in ArcGIS's builder. Their form is ours: `start`,

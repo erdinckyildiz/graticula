@@ -467,6 +467,16 @@ def refusals():
 
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
+    # What the dashboard designer says after an edit: they begin with values, so the reader of scripts takes them for code.
+    "{0}: {1}. Not saved yet.",
+    # A filter's operator and its fields' names, read as code for the same reason.
+    "contains",
+    "Period, condition {0}",
+    "Unit, condition {0}",
+    "Value, condition {0}",
+    "Field, condition {0}",
+    "Operator, condition {0}",
+    "{0}: {1}. Fewer than two series are drawn as bars, so they are no longer stacked. Not saved yet.",
     "backups",
     "Who · From",
     "version {0}",

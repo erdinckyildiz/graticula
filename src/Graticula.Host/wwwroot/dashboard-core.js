@@ -479,9 +479,10 @@
     const type = rule.field && rule.field.type;
     const c = isObject(rule.constraint) ? rule.constraint : {};
     const one = () => literal(c.value, type);
+    // A list with nothing in it yet narrows nothing, as a condition that has just been added does (ADR-356).
+    if (["is_in", "is_not_in"].includes(rule.operator) && !list(c.values).length) return "1=1";
     const many = () => {
       const values = list(c.values);
-      if (!values.length) throw new Error(`The rule on ${f} lists no values.`);
       return values.map(v => literal(v, type)).join(", ");
     };
     switch (rule.operator) {
@@ -999,7 +1000,9 @@
     if (cfg) {
       const axis = list(cfg.axes)[1];
       for (const g of list(axis && axis.guides).filter(isObject)) {
-        if (g.visible === false) continue;
+        // A guide without its value yet, or a band without its end, is not drawn: null is not zero (ADR-356).
+        if (g.visible === false || g.start === null || g.start === "") continue;
+        if ((g.style || {}).type === "esriSFS" && (g.end === null || g.end === "")) continue;
         const from = Number(g.start), to = g.end === undefined || g.end === null ? from : Number(g.end);
         if (!Number.isFinite(from)) continue;
         const colour = colourOf((g.style || {}).color) || "rgba(120, 120, 120, 0.6)";
@@ -1013,7 +1016,7 @@
     }
     for (const g of list(w.guides).filter(isObject)) {
       const from = Number(g.value);
-      if (!Number.isFinite(from)) continue;
+      if (g.value === null || g.value === "" || !Number.isFinite(from)) continue;
       const to = g.toValue === undefined || g.toValue === null ? from : Number(g.toValue);
       out.push({ from, to: Number.isFinite(to) ? to : from, label: typeof g.label === "string" ? g.label : "",
         colour: Number.isFinite(to) && to !== from ? clearer(g.fillColor || g.lineColor || g.color || "#787878", g.fillAlpha)
