@@ -151,10 +151,57 @@ class FormStateTest {
         assertEquals(41.0123, g.getDouble("y"), 1e-9)
     }
 
+    @Test fun a_line_and_an_area_are_sent_as_fill_js_sends_them() {
+        // The expected text is JSON.stringify of fill.js geometryOf for the same answers.
+        assertEquals("""{"paths":[[[29,41.5],[29.1,41.6]]],"spatialReference":{"wkid":4326}}""",
+            sorted(FormState.geometryOf("geotrace", "41.5 29 0 0;41.6 29.1 12.5 4.5")!!))
+        assertEquals("""{"rings":[[[29,41],[30,41],[30,42],[29,41]]],"spatialReference":{"wkid":4326}}""",
+            sorted(FormState.geometryOf("geoshape", "41 29 0 0;41 30 0 0;42 30 0 0")!!))
+        // An area the person closed is not closed twice.
+        assertEquals(4, FormState.geometryOf("geoshape", "41 29 0 0;41 30 0 0;42 30 0 0;41 29 0 0")!!.getJSONArray("rings").getJSONArray(0).length())
+        assertNull(FormState.geometryOf("geoshape", ""))
+    }
+
+    private fun sorted(o: org.json.JSONObject): String {
+        val name = if (o.has("paths")) "paths" else "rings"
+        return """{"$name":${o.getJSONArray(name)},"spatialReference":${o.getJSONObject("spatialReference")}}"""
+    }
+
+    @Test fun a_line_needs_two_points_and_an_area_three() {
+        val f = doc(q("l", "geotrace"), q("a", "geoshape"))
+        assertTrue(Supported.gaps(f).isEmpty())
+        val s = FormState(f, "", "alex")
+        s.set(s.root, "l", "41 29 0 0")
+        s.set(s.root, "a", "41 29 0 0;41 30 0 0")
+        assertEquals(listOf("l", "a"), s.problems().map { it.second.name })
+        s.set(s.root, "l", "41 29 0 0;41 30 0 0")
+        s.set(s.root, "a", "41 29 0 0;41 30 0 0;42 30 0 0")
+        assertTrue(s.problems().isEmpty())
+    }
+
+    @Test fun every_question_type_the_web_has_is_in_the_app() {
+        listOf("barcode", "geotrace", "geoshape", "audio").forEach { assertTrue(it, it in Supported.all) }
+        val f = doc(q("s", "image", ""","appearance":["draw"]"""), q("p", "image", ""","appearance":["annotate"],"parameters":{"max-pixels":"640"}"""),
+            q("r", "audio", ""","maxDuration":30"""))
+        assertTrue(Supported.gaps(f).isEmpty())
+        assertEquals(640, Pictures.edge(f.root.body[1] as Question))
+        assertEquals(30, (f.root.body[2] as Question).maxDuration)
+    }
+
+    @Test fun the_forms_language_is_the_devices_then_its_default_then_its_first() {
+        fun form(extra: String) = FormDoc.parse("""{"id":"f","form":{"format":"graticula-form/1","title":"T"$extra,"root":{"kind":"repeat","name":"","labels":{},"body":[]},"choices":{}}}""")
+        val f = form(""","languages":["English (en)","Türkçe (tr)","العربية (ar)"],"defaultLanguage":"Türkçe (tr)"""")
+        assertEquals("العربية (ar)", FormLanguage.pick(f, "ar"))
+        assertEquals("Türkçe (tr)", FormLanguage.pick(f, "de"))
+        assertEquals("Deutsch", FormLanguage.pick(form(""","languages":["Deutsch"]"""), "hi"))
+        assertEquals("", FormLanguage.pick(form(""), "hi"))
+        assertEquals("pt", FormLanguage.code("Português (pt-BR)"))
+    }
+
     @Test fun an_unknown_type_or_function_is_a_gap() {
-        val f = doc(q("g", "geoshape"), q("c", "calculate", ""","calculation":"pulldata('a','b','c','d')""""))
+        val f = doc(q("g", "hologram"), q("c", "calculate", ""","calculation":"pulldata('a','b','c','d')""""))
         val gaps = Supported.gaps(f)
-        assertTrue(gaps.any { it.contains("geoshape") })
+        assertTrue(gaps.any { it.contains("hologram") })
         assertTrue(gaps.any { it.contains("pulldata") })
     }
 }

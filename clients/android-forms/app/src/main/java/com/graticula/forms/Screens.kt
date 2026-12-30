@@ -96,6 +96,7 @@ fun GraticulaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Accent, onPrimary = Color.White, primaryContainer = AccentSoft, onPrimaryContainer = Ink,
+            secondaryContainer = AccentSoft, onSecondaryContainer = Ink,
             background = Page, surface = Color.White, onSurface = Ink, onBackground = Ink,
             surfaceVariant = Page, onSurfaceVariant = Muted, outline = Outline, outlineVariant = Line,
             error = Bad,
@@ -210,8 +211,10 @@ fun FormsScreen(app: MainActivity) {
         error = null
         try {
             if (app.account.signedIn && app.account.fullName == null) runCatching { app.api.loadSelf() }
-            items = app.api.forms()
+            items = app.api.forms().also { app.store.keepList(it) }
         } catch (e: Offline) {
+            // The forms opened on this device before, from the list as it last was.
+            if (items == null) items = app.store.list().ifEmpty { null }
             error = t("No connection. Forms you opened before still open.")
         } catch (e: Exception) {
             error = e.message
@@ -285,7 +288,7 @@ fun FormsScreen(app: MainActivity) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmOut = false
-                    app.account.signOut()
+                    app.account.signOut(); app.store.keepList(emptyList())
                     app.reset(Screen.Welcome)
                 }) { Text(if (app.account.signedIn) t("Sign out") else t("Change")) }
             },
