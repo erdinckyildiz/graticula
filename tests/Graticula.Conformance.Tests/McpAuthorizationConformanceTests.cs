@@ -397,7 +397,8 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
             Assert.False(formCall!["result"]!["isError"]!.GetValue<bool>(), formCall.ToJsonString());
             string formId = JsonNode.Parse(formCall["result"]!["content"]![1]!["text"]!.GetValue<string>())!["id"]!.GetValue<string>();
             (HttpStatusCode directly, _) = await RequestAsync(HttpMethod.Get, $"{root}/admin/forms/{formId}", access, null);
-            Assert.True(directly is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, $"The connector's token opened /admin/forms: {(int)directly}");
+            // 404 for a form the caller may not open, as for one that is not there: the token is nobody at this address.
+            Assert.True(directly is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound, $"The connector's token opened /admin/forms: {(int)directly}");
             (_, JsonObject? shareCall, HttpResponseMessage rawShare) = await McpAsync(browser, root, access, "tools/call",
                 new JsonObject { ["name"] = "share_item", ["arguments"] = new JsonObject { ["id"] = formId, ["everyone"] = true } });
             rawShare.Dispose();

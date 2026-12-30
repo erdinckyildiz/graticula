@@ -141,7 +141,8 @@ public sealed class KnowledgeStoreTests : PostgresFixture
 
         foreach (string bad in new[] { "MATCH (a) RETURN b", "MATCH (a) RETURN a.name, nosuch(a)", "MATCH (a) RETURN $gone", "MATCH (a) WHERE a.name =~ '(' RETURN a", "MATCH (a)-[a]->(b) RETURN a", "RETURN count(count(1))", "RETURN 1" + string.Concat(Enumerable.Repeat("+1", 900)), "MATCH (a) WHERE true" + string.Concat(Enumerable.Repeat(" AND true", 900)) + " RETURN a", "RETURN " + string.Concat(Enumerable.Repeat("sqrt(", 60)) + "1" + new string(')', 60) })
         {
-            await Assert.ThrowsAsync<CypherException>(() => Ask(bad));
+            Exception? refused = await Record.ExceptionAsync(() => Ask(bad));
+            Assert.True(refused is CypherException, $"{bad[..Math.Min(bad.Length, 60)]} was not refused: {refused?.GetType().Name ?? "it was answered"}");
         }
     }
 

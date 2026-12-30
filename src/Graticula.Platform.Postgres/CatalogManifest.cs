@@ -54,7 +54,7 @@ public static class CatalogManifest
     private static readonly Table Folders = new("folder", ["tenant_id"], ["owner_principal_id", "tenant_id"]);
     private static readonly Table Domains = new("field_domain", ["id", "tenant_id"], ["id", "owner_principal_id", "tenant_id"]);
     private static readonly Table Services = new("service", ["id", "tenant_id"], ["id", "owner_principal_id", "view_of", "joins_service", "content_folder_id", "tenant_id"]);
-    private static readonly Table Layers = new("layer", ["id", "service_id", "tenant_id"], ["id", "service_id", "data_source_id", "tenant_id"]);
+    private static readonly Table Layers = new("layer", ["id", "service_id", "tenant_id"], ["id", "service_id", "data_source_id", "image_store", "tenant_id"]);
     private static readonly Table Groups = new("group_layer", ["id", "service_id", "tenant_id"], ["id", "service_id", "tenant_id"]);
     private static readonly Table Coverages = new("coverage", ["id", "service_id", "tenant_id"], ["id", "service_id", "tenant_id"]);
     private static readonly Table Styles = new("service_style", ["service_id", "tenant_id"], ["service_id", "tenant_id"]);
@@ -495,6 +495,11 @@ public static class CatalogManifest
                 layer["data_source"] = Rows["data_source"].FirstOrDefault(s => Id(s, "id") == Id(layerRow, "data_source_id"))
                     is { } source ? Str(source, "name") : null;
 
+                // ADR-374: where an oriented imagery layer's images are. A store that is gone is null, as its images are gone.
+                layer.Remove("image_store");
+                layer["image_store"] = Rows["data_source"].FirstOrDefault(s => Id(s, "id") == Id(layerRow, "image_store"))
+                    is { } images ? Str(images, "name") : null;
+
                 if (layer["field_overrides"] is JsonNode overrides)
                 {
                     layer["field_overrides"] = DomainReferences(overrides, DomainName, _ => null, toNames: true);
@@ -759,6 +764,9 @@ public static class CatalogManifest
         private Guid? SourceId(string? name) =>
             name is not null && _sources.TryGetValue(name, out var s) ? s.Existing : null;
 
+        private string SourceKey(string name) =>
+            (SourceId(name) ?? Id(now.Rows["data_source"].First(r => Str(r, "name") == name), "id"))!.Value.ToString();
+
         private void PlanFolders(JsonObject current)
         {
             foreach (JsonObject wanted in Array("folders").OfType<JsonObject>())
@@ -987,6 +995,15 @@ public static class CatalogManifest
                     continue;
                 }
 
+                string? images = Str(layer, "image_store");
+
+                if (images is not null && now.Rows["data_source"].All(r => Str(r, "name") != images)
+                    && !Array("data_sources").OfType<JsonObject>().Any(d => Str(d, "name") == images))
+                {
+                    Refusals.Add($"Layer '{name}' in '{label}' has its images in data source '{images}', which the manifest does not list.");
+                    continue;
+                }
+
                 _tables.Add((source, Str(layer, "schema_name") ?? string.Empty, Str(layer, "table_name") ?? string.Empty, $"{label}/{index} {name}"));
 
                 JsonObject? had = (existing?["layers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(l => Int(l, "layer_index") == index);
@@ -1012,11 +1029,15 @@ public static class CatalogManifest
 
                 _work.Add(() =>
                 {
-                    JsonObject row = Rebuild(Layers, layer, ["data_source"]);
+                    JsonObject row = Rebuild(Layers, layer, ["data_source", "image_store"]);
                     row["id"] = id.ToString();
                     row["service_id"] = service.ToString();
-                    row["data_source_id"] = (SourceId(source)
-                        ?? Id(now.Rows["data_source"].First(r => Str(r, "name") == source), "id"))!.Value.ToString();
+                    row["data_source_id"] = SourceKey(source);
+
+                    if (layer.ContainsKey("image_store"))
+                    {
+                        row["image_store"] = images is null ? null : SourceKey(images);
+                    }
 
                     if (row["field_overrides"] is JsonNode written)
                     {

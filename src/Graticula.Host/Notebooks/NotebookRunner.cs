@@ -37,13 +37,13 @@ internal sealed partial class NotebookRunner(
 
     private readonly LeaseSweep _leases = new();
 
-    [LoggerMessage(EventId = 2520, Level = LogLevel.Warning, Message = "Notebook sessions could not be looked for: {Reason}")]
+    [LoggerMessage(EventId = 2540, Level = LogLevel.Warning, Message = "Notebook sessions could not be looked for: {Reason}")]
     private partial void LookFailed(string reason);
 
-    [LoggerMessage(EventId = 2521, Level = LogLevel.Warning, Message = "Notebook session {Session} ended with a failure.")]
+    [LoggerMessage(EventId = 2541, Level = LogLevel.Warning, Message = "Notebook session {Session} ended with a failure.")]
     private partial void SessionFailed(Guid session, Exception failure);
 
-    [LoggerMessage(EventId = 2522, Level = LogLevel.Information, Message = "Notebook {Item} opened for {Member}: session {Session}, fence {Fence}.")]
+    [LoggerMessage(EventId = 2542, Level = LogLevel.Information, Message = "Notebook {Item} opened for {Member}: session {Session}, fence {Fence}.")]
     private partial void Opened(string item, string member, Guid session, string fence);
 
     /// <inheritdoc/>

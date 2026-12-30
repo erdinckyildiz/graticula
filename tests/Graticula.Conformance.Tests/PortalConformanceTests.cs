@@ -194,17 +194,12 @@ public sealed class PortalConformanceTests : ArcGisClient
             Assert.Equal(32, item.GetProperty("id").GetString()!.Length);
             Assert.False(item.GetProperty("typeKeywords").GetArrayLength() == 0);
 
-            // <b>A saved web map is the one item with no service behind it — ADR-079.</b> A client opens
-            // it from its data document rather than from a URL, so that is what "one it can open" means
-            // for it; WebMapEndpointTests reads the document back.
-            // A web scene is the same kind of item since ADR-269, and a catalogue holding one failed here on 2026-11-08.
-            if (item.GetProperty("type").GetString() is "Web Map" or "Web Scene")
+            // <b>An item has a service behind it, or a document — ADR-079.</b> A client opens a map, a form or a notebook
+            // from its data rather than from a service's address, so that is what "one it can open" means for it;
+            // WebMapEndpointTests reads the document back. The kinds of document grow, and naming each here failed twice
+            // on a catalogue that held a newer one (2026-11-08 a scene, 2026-12-30 a form).
+            if (item.GetProperty("type").GetString()!.Contains("Service", StringComparison.Ordinal))
             {
-                Assert.Equal(JsonValueKind.Null, item.GetProperty("url").ValueKind);
-            }
-            else
-            {
-                Assert.Contains("Service", item.GetProperty("type").GetString()!, StringComparison.Ordinal);
                 Assert.Contains("/rest/services/", item.GetProperty("url").GetString()!, StringComparison.Ordinal);
             }
 

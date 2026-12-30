@@ -19,8 +19,8 @@ using Microsoft.Extensions.Logging;
 namespace Graticula.Host;
 
 /// <summary>
-/// Runs the jobs that pack a group's items and unpack them — ADR-383. The work is the store's, so a restart begins it again
-/// and any node of a site may do it.
+/// Runs the jobs that pack a group's items and unpack them — ADR-383. Any node of a site may do it. A run whose node stopped is
+/// failed and not begun again on its own (<see cref="JobKinds.RerunOf"/>).
 /// </summary>
 internal sealed partial class GroupPackages(
     IJobStore jobs, JobSignal signal, HostSettings settings, ILogger<GroupPackages> log, IServiceProvider services)
@@ -129,7 +129,7 @@ internal sealed partial class GroupPackages(
         }
         catch (OperationCanceledException)
         {
-            // Stopping or the lease lost: the job stays the store's, for the sweep or the next claim.
+            // Stopping or the lease lost: the job stays the store's, for the sweep.
         }
         catch (Exception failed)
         {

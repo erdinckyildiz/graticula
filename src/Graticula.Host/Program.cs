@@ -4278,91 +4278,16 @@ public static class Program
         // platform-store outage (ADR-026): if the register cannot be read, the
         // folders the visible services name are still the truth about where
         // those services are.
+        IReadOnlyList<Graticula.Platform.Catalog.Document> serviceDocuments =
+            await DirectoryServices.DocumentsAsync(context, folder, blind, cancellation).ConfigureAwait(false);
+
         string[] folders = folder is null
-            ? await FoldersAsync(catalog.Catalog!, system, services, blind, cancellation)
+            ? await DirectoryServices.FoldersAsync(context, catalog.Catalog!, system, services, serviceDocuments, current, blind, cancellation)
                 .ConfigureAwait(false)
             : [];
 
-        // ADR-322: the Network folder, when this caller may read a network service in it.
-        if (folder is null && !blind
-            && !folders.Contains(Graticula.Host.Network.NaServerEndpoints.Folder, StringComparer.OrdinalIgnoreCase)
-            && (await Graticula.Host.Network.NetworkServiceEndpoints.VisibleAsync(context, current, cancellation).ConfigureAwait(false)).Count > 0)
-        {
-            folders = [.. folders, Graticula.Host.Network.NaServerEndpoints.Folder];
-        }
-
-        // D-516 and D-529: stream services and locators are documents, listed in the folders their addresses are under —
-        // `hosted` and `locators` — to whoever may read each, as the Network folder above is. Read only where one is listed.
-        IReadOnlyList<Graticula.Platform.Catalog.Document> serviceDocuments = !blind
-            && (folder is null
-                || string.Equals(folder, DirectoryDocuments.StreamFolder, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(folder, DirectoryDocuments.LocatorFolder, StringComparison.OrdinalIgnoreCase))
-            ? await DirectoryDocuments.ListAsync(context, cancellation).ConfigureAwait(false)
-            : [];
-
-        if (folder is null
-            && !folders.Contains(DirectoryDocuments.LocatorFolder, StringComparer.OrdinalIgnoreCase)
-            && DirectoryDocuments.Locators(serviceDocuments, current) > 0)
-        {
-            folders = [.. folders, DirectoryDocuments.LocatorFolder];
-        }
-
-        // <b>System services are services.</b> Owner correction 2026-08-15: the
-        // geometry service belongs in the directory beside the layers, governed
-        // by the same sharing, or an administrator browsing the server cannot
-        // see half of what it offers.
-        // <b>Empty while blind, and it is the same argument the folder register makes.</b> The
-        // system services live in their own table with no memory in front of it, so asking for
-        // them during an outage buys a four-second wait and an exception. A directory missing
-        // Utilities is smaller than the truth; one that takes four seconds to say so is worse
-        // for every client that browses it. [D-127](../../docs/architecture-debt.md).
-        List<(string Name, string Type)> systemServices = blind
-        ?
-        []
-        :
-        [
-            .. (await system.ListAsync(cancellation).ConfigureAwait(false))
-                .Where(s => DirectoryLists(s, folder, current))
-                .Select(s => (
-                    Name: folder is null ? s.Name : $"{folder}/{s.Name}",
-                    Type: s.Kind)),
-        ];
-
-        // <b>The geocode service, ADR-258</b> — from configuration rather than the store, so it is listed while
-        // blind too: nothing has to be read to know it is there.
-        if (Graticula.Host.Geocoding.GeocodeServerEndpoints.DirectoryLists(
-                context.RequestServices.GetService<Graticula.Host.Geocoding.GeocoderSettings>(), folder, current))
-        {
-            systemServices.Add(($"{folder}/{Graticula.Host.Geocoding.GeocoderSettings.Name}", "GeocodeServer"));
-        }
-
-        // ADR-323: the routing service, from configuration, listed by the geocoder's rule.
-        if (Graticula.Host.Routing.RoutingNaServerEndpoints.DirectoryLists(
-                context.RequestServices.GetService<Graticula.Host.Routing.RoutingSettings>(), folder, current))
-        {
-            systemServices.Add(($"{folder}/{Graticula.Host.Routing.RoutingSettings.Name}", "NAServer"));
-        }
-
-        // <b>The print service, ADR-265</b> — always there and open to every caller, so listed while blind too.
-        if (string.Equals(folder, "Utilities", StringComparison.OrdinalIgnoreCase))
-        {
-            systemServices.Add(("Utilities/PrintingTools", "GPServer"));
-            systemServices.Add(("Utilities/OfflinePackaging", "GPServer"));
-        }
-
-        // <b>Network analysis services, ADR-322</b> — items in the platform store, listed in the Network folder to whoever
-        // may read each; not while blind, as nothing about them is remembered.
-        if (!blind && string.Equals(folder, Graticula.Host.Network.NaServerEndpoints.Folder, StringComparison.OrdinalIgnoreCase))
-        {
-            foreach (Graticula.Platform.Catalog.NetworkService network in
-                await Graticula.Host.Network.NetworkServiceEndpoints.VisibleAsync(context, current, cancellation).ConfigureAwait(false))
-            {
-                systemServices.Add(($"{Graticula.Host.Network.NaServerEndpoints.Folder}/{network.Name}", "NAServer"));
-            }
-        }
-
-        // D-516 and D-529: the stream services in hosted and the locators in locators, each by its item's sharing.
-        systemServices.AddRange(DirectoryDocuments.Entries(serviceDocuments, folder, current));
+        List<(string Name, string Type)> systemServices =
+            await DirectoryServices.BesideAsync(context, system, serviceDocuments, folder, current, blind, cancellation).ConfigureAwait(false);
 
         // <b>Which services have tile services is `ServiceFaces.Tileable`, below</b> —
         // hosted, registered PostGIS and DuckDB-read layers since ADR-095 (Q-67 said

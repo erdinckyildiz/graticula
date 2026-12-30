@@ -422,6 +422,9 @@ internal static partial class PortalEndpoints
             if (summarises)
             {
                 await annotations.SetSummaryAsync(item.ItemGuid, summary, cancellation).ConfigureAwait(false);
+
+                // Shown from what is held, so the answer that follows would say the old one for up to a minute.
+                await held.RefreshAsync(cancellation).ConfigureAwait(false);
             }
 
             if (tags is not null)

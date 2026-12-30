@@ -283,7 +283,7 @@ internal sealed partial class ProjectAnnouncements : BackgroundService
             Message = "Announcements: on. Once a day this server reads a public file from {Host} and sends nothing about itself; an administrator may turn it off, and GRATICULA_TELEMETRY=off does (ADR-382).")]
         public static partial void On(ILogger logger, string host);
 
-        [LoggerMessage(EventId = 3161, Level = LogLevel.Information, Message = "Announcements: off.")]
+        [LoggerMessage(EventId = 3161, Level = LogLevel.Information, Message = "Announcements: off. This server does not read the file of the project's announcements (ADR-382).")]
         public static partial void Off(ILogger logger);
 
         [LoggerMessage(EventId = 3162, Level = LogLevel.Debug, Message = "The announcements could not be read: {Reason}. Tried again tomorrow.")]

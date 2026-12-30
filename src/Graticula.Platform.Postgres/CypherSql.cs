@@ -45,6 +45,8 @@ internal sealed class CypherSql
     private readonly IReadOnlyDictionary<string, JsonNode?> _given;
     private readonly int _most;
     private Dictionary<string, Held> _scope = [];
+    private const int Deepest = 400;
+    private int _nested;
     private int _number;
 
     private CypherSql(NpgsqlCommand command, string item, IReadOnlyDictionary<string, JsonNode?> given, int most)
@@ -507,7 +509,15 @@ internal sealed class CypherSql
     private Said Value(CypherExpression e)
     {
         Deep();
+
+        // The same bound on every machine: how much stack there is differs between them, and with it what was refused.
+        if (++_nested > Deepest)
+        {
+            throw new CypherException("The query is too long. Reckon a part of it first, in a WITH.");
+        }
+
         Said said = Written(e);
+        _nested--;
         return said.Sql.Length > 100000 ? throw new CypherException("The query reckons too much in one place. Reckon a part of it first, in a WITH.") : said;
     }
 

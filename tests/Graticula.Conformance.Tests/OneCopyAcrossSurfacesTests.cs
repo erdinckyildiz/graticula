@@ -115,8 +115,13 @@ public sealed class OneCopyAcrossSurfacesTests : ArcGisClient
 
                 // ADR-350: the organization's theme is not a second copy of the product's stylesheet but the server's
                 // rendering of an organization's two colours and logo, the same bytes on every surface (the test above
-                // holds that). It is named here so that it is the only exception.
-                .Where(link => !link.Contains("href=\"org-theme.css\"", StringComparison.Ordinal)),
+                // holds that). 
+                .Where(link => !link.Contains("href=\"org-theme.css\"", StringComparison.Ordinal))
+
+                // ADR-376 §5.11: the rules of the analysis catalogue's forms, which the map and the scene draw too and
+                // which do not link the console's stylesheet. A copy of them in it would be the second copy. These two
+                // are named here so that they are the only exceptions.
+                .Where(link => !link.Contains("href=\"analysis-forms.css\"", StringComparison.Ordinal)),
         ];
 
         Assert.True(

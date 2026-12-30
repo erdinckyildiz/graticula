@@ -76,6 +76,7 @@ A key is the column's own name. A reviewer reading a diff sees the column that c
 |---|---|
 | `owner_principal_id` | `owner`: the principal's name, or `null` — a service's is its item's |
 | `layer.data_source_id` | `data_source`: the source's name |
+| `layer.image_store` | `image_store`: the name of the source the images are in ([ADR-374](adr/ADR-374-a-point-layer-may-hold-oriented-imagery.md)), or `null` |
 | `service.view_of` | `view_of`: `{"folder", "name"}` of the service, or `null` |
 | `item.content_folder_id` | `content_folder`: the folder's title, under the service's owner |
 | `relationship.origin_layer_id`, `related_layer_id` | `origin`, `related`: `{"folder", "service", "layer"}`, the layer by index |

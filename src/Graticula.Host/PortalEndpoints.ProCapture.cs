@@ -359,28 +359,21 @@ internal static partial class PortalEndpoints
             {
                 listed.Add(new AdminListedService(coverage.Folder, coverage.Name, "ImageServer", coverage.Description));
             }
-
-            foreach (SystemService service in (await system.ListAsync(cancellation).ConfigureAwait(false))
-                .Where(s => Program.DirectoryLists(s, folder, current))
-                .OrderBy(s => s.Name, StringComparer.Ordinal))
-            {
-                listed.Add(new AdminListedService(service.Folder, service.Name, service.Kind, null));
-            }
         }
 
-        // ADR-258 §5.8: the geocode service, in its folder, by the rule the services directory lists it by — from
-        // configuration, so while blind too. The admin reference's services resource is the container of every service
-        // in a folder, and the Utilities folder of "automatically deployed services" is where this one is.
-        if (Geocoding.GeocodeServerEndpoints.DirectoryLists(
-                context.RequestServices.GetService<Geocoding.GeocoderSettings>(), folder, current))
+        // Everything else the directory lists in this folder, by the directory's own list of it.
+        IReadOnlyList<Document> documents = await DirectoryServices.DocumentsAsync(context, folder, blind, cancellation).ConfigureAwait(false);
+
+        foreach ((string name, string type) in await DirectoryServices.BesideAsync(
+            context, system, documents, folder, current, blind, cancellation).ConfigureAwait(false))
         {
-            listed.Add(new AdminListedService(
-                Geocoding.GeocoderSettings.Folder, Geocoding.GeocoderSettings.Name, "GeocodeServer", null));
+            listed.Add(new AdminListedService(folder, folder is null ? name : name[(name.IndexOf('/', StringComparison.Ordinal) + 1)..], type, null));
         }
 
         if (folder is null)
         {
-            string[] folders = await Program.FoldersAsync(catalog.Catalog!, system, services, blind, cancellation).ConfigureAwait(false);
+            string[] folders = await DirectoryServices.FoldersAsync(
+                context, catalog.Catalog!, system, services, documents, current, blind, cancellation).ConfigureAwait(false);
             return Results.Ok(AdminServicesFolder(null, folders, listed));
         }
 
