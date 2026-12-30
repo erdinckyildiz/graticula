@@ -155,5 +155,7 @@ ADR-264 (a document whose content is JSON).
 
 ## 10. Conditions
 
-1. The screens pass the interface review (ADR-034).
+1. The screens pass the interface review (ADR-034). **DISCHARGED 2026-12-30** — two rounds. The second said no-ship for one major
+   finding, that an answer put on the chart was partly out of sight, and that the screens ship once it is repaired and measured
+   again, with no further round. It was repaired the same day; whoever repaired it did the measuring, not the reviewer.
 2. A graph of a million relationships is loaded and asked, and the times stand in §4. **DISCHARGED 2026-12-30** — they do.
