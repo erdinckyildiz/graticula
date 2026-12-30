@@ -468,6 +468,9 @@ def refusals():
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
     # What the dashboard designer says after an edit: they begin with values, so the reader of scripts takes them for code.
+    "Drafts, {0} drafts",
+    "A Word document (.docx) of at most 10 MB, whose text holds placeholders such as ${question}, ${#repeat} … ${/} and ${if …} … ${/}. It is checked against the form's questions; a placeholder that cannot be filled is listed with its paragraph. A template with the same name is replaced.",
+    "A SQL",
     "{0}: {1}. Not saved yet.",
     # A filter's operator and its fields' names, read as code for the same reason.
     "contains",

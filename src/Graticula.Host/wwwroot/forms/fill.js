@@ -227,6 +227,10 @@
     // message and the progress line stayed English, and "Add Oda" mixed the two). Turkish is the only translation so
     // far; any other language keeps English. Keys are the English text, so an untranslated string stays English.
     var TR = {
+        "Not answered": "Cevaplanmadı",
+        "Drafts, 1 draft": "Taslaklar, 1 taslak",
+        "Drafts, {0} drafts": "Taslaklar, {0} taslak",
+        "None were added.": "Hiç eklenmemiş.",
         "This answer is required.": "Bu soru zorunlu.",
         "This answer is not allowed.": "Bu cevap kabul edilmiyor.",
         "Enter an email address, such as name@example.com.": "name@example.com gibi bir e-posta adresi girin.",
@@ -522,6 +526,11 @@
         if (isTurkish()) { return Object.prototype.hasOwnProperty.call(TR, s) ? TR[s] : s; }
         var words = studioWords(), core = s.trim();
         return words && core ? s.replace(core, function () { return words.t(core); }) : s;
+    }
+    /** A sentence around a count: a language with several plurals keeps them in the translation, chosen by the number. */
+    function counted(key, n) {
+        var words = isTurkish() ? null : studioWords();
+        return words ? words.t(key, String(n)) : t(key).split('{0}').join(String(n));
     }
     /** An English sentence this script built around a number or a label, in the reader's language. */
     function say(s) { var words = studioWords(); return words ? words.say(s) : s; }
@@ -2053,6 +2062,7 @@
             if (toggle) { views.push({ update: toggle.flagUpdate }); }
             box.appendChild(item);
         });
+        if (!list.length && viewing()) { box.appendChild(el('p', { class: 'hint', text: t('None were added.') })); }
         if (!r.repeatCount && !viewing() && !(editing && repeatParameter(r, 'allowAdds') === false)) {
             var add = el('button', { type: 'button', class: 'quiet', 'data-focus': 'add', text: isTurkish() ? label + ' ekle' : say('Add ' + label) });
             add.addEventListener('click', function () {
@@ -2100,7 +2110,7 @@
             || isMedia(q)
             ? el(useFieldset ? 'legend' : 'div', { class: 'label', id: id + '-label' }, [labelText, star])
             : el('label', { for: id, id: id + '-label' }, [labelText, star]);
-        var hint = hintText ? el('p', { class: 'hint', id: id + '-hint', text: hintText }) : null;
+        var hint = hintText ? el('p', { class: 'hint', id: id + '-hint' }, [el('bdi', { text: hintText })]) : null;
         var picture = pictureName(q.images);
         var pictureBlock = picture ? pictureNode('div', picture, 'question-picture') : null;
         var sound = soundName(q.audio);
@@ -2391,7 +2401,7 @@
                 matches = matches.slice(0, GEOCODE_LIMIT);
                 draw();
                 say(matches.length === 0 ? t('No addresses match. What you typed is kept as the answer.')
-                    : matches.length === 1 ? t('One address found.') : t('{0} addresses found.').replace('{0}', String(matches.length)));
+                    : matches.length === 1 ? t('One address found.') : counted('{0} addresses found.', matches.length));
             }, function (e) {
                 if (mine !== asked) { return; }
                 // A locator whose suggest is refused is asked for candidates instead, once and from then on.
@@ -2728,7 +2738,7 @@
                 var v = current(inst, q);
                 if (document.activeElement !== input) { input.value = v !== '' ? v : String(Math.min(r.start, r.end)); }
                 out.textContent = v === '' ? '—' : v;
-                input.setAttribute('aria-valuetext', v === '' ? 'not answered' : v);
+                input.setAttribute('aria-valuetext', v === '' ? t('Not answered') : v);
                 // Unanswered shows no thumb, so the slider does not look answered at its first value (UX review 2026-11-09).
                 if (v === '') { input.removeAttribute('data-set'); } else { input.setAttribute('data-set', ''); }
                 input.disabled = !!ro; clear.disabled = !!ro || v === '';
@@ -3239,7 +3249,7 @@
             input.removeAttribute('aria-activedescendant');
             if (announce) {
                 status.textContent = matches.length === 0 ? t('No choices match.')
-                    : (matches.length === 1 ? t('One choice.') : t('Choices: {0}.').replace('{0}', String(matches.length))) + ' '
+                    : (matches.length === 1 ? t('One choice.') : counted('Choices: {0}.', matches.length)) + ' '
                         + (matches.length > COMBO_LIMIT ? t('Only the first 100 are listed; keep typing to narrow them.') : '');
             }
         }
@@ -4789,7 +4799,7 @@
         var summary = $('summary');
         summary.textContent = '';
         summary.appendChild(el('h2', { text: found.length === 1 ? t('One answer needs attention')
-            : t('{0} answers need attention').replace('{0}', String(found.length)) }));
+            : counted('{0} answers need attention', found.length) }));
         var ul = el('ul');
         found.forEach(function (p) {
             // Which item of which repeat, so three "Floor number" messages say which floors (UX review 2026-11-09).
@@ -5447,7 +5457,7 @@
         var list = $('drafts-list');
         var mine = draftsOn() ? await listDrafts() : [];
         $('drafts-count').textContent = String(mine.length);
-        toggle.setAttribute('aria-label', isTurkish() ? 'Taslaklar, ' + mine.length : 'Drafts, ' + mine.length + (mine.length === 1 ? ' draft' : ' drafts'));
+        toggle.setAttribute('aria-label', mine.length === 1 ? t('Drafts, 1 draft') : counted('Drafts, {0} drafts', mine.length));
         var keep = document.activeElement && list.contains(document.activeElement) ? document.activeElement.getAttribute('data-focus') : null;
         list.textContent = '';
         if (!mine.length) { list.appendChild(el('li', { class: 'state', text: t('No drafts for this form.') })); return; }
@@ -7243,7 +7253,9 @@
         box.hidden = !words;
         if (!words) { return; }
         String(words).replace(/\r\n?/g, '\n').split(/\n\s*\n/).forEach(function (para) {
-            var p = el('p', { dir: 'auto' });
+            // Beside the labels in the page's direction, each paragraph in its own: a block told dir=auto went to the other edge.
+            var line_ = el('p'), p = el('bdi');
+            line_.appendChild(p);
             para.split('\n').forEach(function (line, i) {
                 if (i) { p.appendChild(el('br')); }
                 var at = 0, m, re = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
@@ -7254,7 +7266,7 @@
                 }
                 if (at < line.length) { p.appendChild(document.createTextNode(line.slice(at))); }
             });
-            box.appendChild(p);
+            box.appendChild(line_);
         });
     }
 
@@ -7348,7 +7360,7 @@
         var left = seconds;
         // This page's t() has no placeholders: the number goes into the sentence, which the page's translator matches
         // whole against its key.
-        var inSeconds = function (n) { return n === 1 ? t('A new form starts in 1 second.') : t('A new form starts in {0} seconds.').replace('{0}', String(n)); };
+        var inSeconds = function (n) { return n === 1 ? t('A new form starts in 1 second.') : counted('A new form starts in {0} seconds.', n); };
         $('reload-text').textContent = inSeconds(seconds);
         function tick() { $('reload-count').textContent = inSeconds(left); }
         tick();

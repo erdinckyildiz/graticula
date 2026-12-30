@@ -713,7 +713,7 @@ function fdDrawCanvas() {
         ${at ? `<span class="fdqnum" aria-hidden="true">${at}</span>` : ""}
         <button type="button" class="fdqpick" data-fd-act="pick" aria-pressed="${selected}" tabindex="${node.row === stop ? 0 : -1}"
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete">
-          <span class="fdqlabel">${label ? `<bdi translate="no">${h(label)}</bdi>` : `<i>No label</i>`}${required ? ` <span class="fdreq" aria-label="required">*</span>` : ""}</span>
+          <span class="fdqlabel">${label ? `<bdi translate="no">${h(label)}</bdi>` : `<i>No label</i>`}${required ? ` <span class="fdreq" aria-hidden="true">*</span><span class="sr-only">Required</span>` : ""}</span>
           ${hint ? `<span class="fdqhint"><bdi translate="no">${h(hint)}</bdi></span>` : ""}
           ${fdMockOf(node, options)}
           <span class="fdqname"><span class="fdqtype">${h(word)}</span> · <code>${h(name || "—")}</code>${fdState.live && node.kind === "question" && name && !fdState.publishedNames.has(name)
@@ -1777,7 +1777,7 @@ function fdThemeTile(key, name, colours, checked, ro, hidden = false) {
     <span class="fdThemeSwatch" aria-hidden="true" style="background:${page || "var(--surface, #fff)"}">
       <span style="background:${header || "var(--surface, #fff)"};color:${ink || "inherit"}" translate="no">Aa</span>
       <span style="background:${accent || "var(--accent, #1565d8)"}"></span></span>
-    <span translate="no">${h(name)}</span></label>`;
+    <span>${h(name)}</span></label>`;
 }
 
 /** Shows the Custom tile with the colours now in the boxes, checked, when they match no theme. */

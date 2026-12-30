@@ -259,7 +259,6 @@ function agInstall() {
     #agGrid .agacts .menu > summary { min-height: 32px; min-width: 32px; }
     #agGrid .agacts:has(details[open]) { z-index: 5; }
 
-    #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* ADR-362 §5.14: Survey123's tile — the number of records on the picture, and an icon by each way in. */
     #agGrid .agthumb { position: relative; }
     #agGrid .agthumb .agsketch { line-height: 0; color: var(--accent-ink, var(--accent)); } #agGrid .agthumb.agnopic .agsketch svg { width: 96px; height: 64px; }
@@ -282,7 +281,7 @@ function agInstall() {
     #agGrid .agacts.agways .aglinks svg { width: 17px; height: 17px; }
     #agGrid .agrecords { background: var(--ag-scrim, rgba(16, 24, 38, .82)); }
     :root[data-theme="dark"] #agGrid .agrecords { --ag-scrim: rgba(0, 0, 0, .78); box-shadow: 0 0 0 1px var(--rule-strong); }
-    #agGrid > li:focus-within a:focus-visible { outline: none; text-decoration: underline; }
+    #agGrid > li a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; text-decoration: underline; }
     #view-apps .agempty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
       border-radius: var(--round); }
     #view-apps .agempty p { margin: 0 0 12px; }
@@ -348,7 +347,7 @@ function agInstall() {
       <div class="agbar">
         <nav class="segmented" id="agScopes" aria-label="Whose"></nav>
         <label for="agSort">Sort by <select id="agSort">
-          <option value="modified">Last changed</option>
+          <option value="modified">Recently changed</option>
           <option value="created">Newest</option>
           <option value="title">Title</option>
         </select></label>
@@ -535,7 +534,7 @@ function agMenu(d, title) {
     page ? `<button type="button" data-ag-copy="${h(page)}" data-ag-focus="${h(d.id)}:l">Copy link</button>` : "",
     agState.app === "forms" ? "" : `<button type="button" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v">${agFavorite(d) ? "Remove from favorites" : "Add to favorites"}</button>`,
     d.manages ? `<a href="${settings}" data-ag-focus="${h(d.id)}:s">Settings</a>` : "",
-    d.manages ? `<a class="danger" href="${settings}" data-ag-focus="${h(d.id)}:x">Delete…</a>` : "",
+    d.manages ? `<a class="danger" href="${settings}&amp;section=delete" data-ag-focus="${h(d.id)}:x">Delete…</a>` : "",
   ].filter(Boolean).join("");
   return `<details class="menu"><summary aria-label="${h(`More actions for ${title}`)}" data-ag-focus="${h(d.id)}:m">⋯</summary>
       <div class="sheet">${items}</div></details>`;

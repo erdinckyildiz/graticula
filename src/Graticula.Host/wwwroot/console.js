@@ -9356,8 +9356,8 @@ async function drawServiceDetails(qualified, knownKind) {
       ["Type", h(itemTypeName(item.kind) + (item.isView ? " (view)" : ""))],
       // ADR-196: the portal item's id, what Portal's item page and every ArcGIS client name it by.
       // Breakable in the middle only, so a narrow column splits it in halves rather than leaving its last character alone.
-      ...(item.itemId ? [["Item ID", `<code class="itemid" title="Select to copy">${h(item.itemId.slice(0, 16))}<wbr>${
-        h(item.itemId.slice(16))}</code>`]] : []),
+      ...(item.itemId ? [["Item ID", `<span title="Select to copy"><code class="itemid">${h(item.itemId.slice(0, 16))}<wbr>${
+        h(item.itemId.slice(16))}</code></span>`]] : []),
       ["Owner", `${h(item.owner || "—")}${may("admin:manageAllContent")
         ? ` <button type="button" class="linkbtn" data-change-owner="service">Change owner…</button>` : ""}`],
       // ADR-114: two kinds of folder, and each named for what it is — the service's is in its address.
@@ -36421,7 +36421,7 @@ function docRow(i) {
         ${(d.app && !d.size) || d.kind === "locator" || docIsNet(d) ? "" : `<button type="button" data-doc-download="${h(d.id)}">Download</button>`}
         ${i.scope === "mine" ? `<button type="button" data-move-document="${h(d.id)}" data-move-title="${h(i.name)}"
           data-move-folder="${h(i.contentFolder || "")}">Move to folder…</button>` : ""}
-        ${d.manages ? `<a class="danger" href="${open}?tab=settings">Delete…</a>` : ""}
+        ${d.manages ? `<a class="danger" href="${open}?tab=settings&amp;section=delete">Delete…</a>` : ""}
       </div>
     </details></td>
   </tr>`;
@@ -36562,8 +36562,8 @@ async function showDocumentItem(id) {
   // D-529: drawn again after a share, its warning follows the sharing saved; the try box keeps what it found.
   else globalThis.GraticulaLocatorStudio?.lcRefresh?.(doc);
   imcMount("doc");   // ADR-267: its metadata and comments
-  // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
-  if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
+  // Arriving by the row's *Delete…* puts the reader on what they came for; a plain *Settings* does not land on it.
+  if (!again && docTab === "settings" && hashQuery.get("section") === "delete") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
   if (docSayNext) {
     // The focus moves first and the line follows it, so a screen reader reads the title and then the news rather than
     // cutting one off with the other (UX review 2026-12-10).
@@ -36721,11 +36721,11 @@ function drawDocSide() {
     <h4>Item information</h4>
     <dl class="facts2">
       <dt>Type</dt><dd>${h(DOC_KINDS[doc.kind] || doc.type || "Document")}</dd>
-      <dt>Item ID</dt><dd><code class="itemid" title="Select to copy">${h(bareId(doc.id).slice(0, 16))}<wbr>${
-        h(bareId(doc.id).slice(16))}</code>
+      <dt>Item ID</dt><dd><span title="Select to copy"><code class="itemid">${h(bareId(doc.id).slice(0, 16))}<wbr>${
+        h(bareId(doc.id).slice(16))}</code></span>
         <button type="button" class="tiny" data-copy="${h(bareId(doc.id))}" data-copied="The item ID is on the clipboard."
           aria-label="Copy the item ID">Copy</button></dd>
-      ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer" translate="no">${
+      ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer" translate="no" dir="ltr">${
         h(doc.url)}</a></dd>` : ""}
       ${doc.url ? "" : globalThis.GraticulaTilesStudio?.tzUrlRow?.(doc) || ""}
       ${doc.app || definitionDoc(doc) ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
@@ -37798,8 +37798,8 @@ function drawFormState() {
   const had = document.activeElement?.id;
   const layerIndex = l => String(l.url || "").slice(String(l.url || "").lastIndexOf("/") + 1);
   const layerRow = l => `<li><a href="${servicePage(pub.service, "hosted")}?tab=data&layer=${encodeURIComponent(layerIndex(l))}" translate="no">${
-    h(l.name)}</a> <span class="hint">${h(formGeometryWord(l.geometryType))}${l.repeat
-      ? `, answers to the repeat <code>${h(l.repeat)}</code>` : ""}</span></li>`;
+    h(l.name)}</a> <span class="hint"><span>${h(formGeometryWord(l.geometryType))}</span>${l.repeat
+      ? `, <span>answers to the repeat</span> <code>${h(l.repeat)}</code>` : ""}</span></li>`;
 
   box.innerHTML = `
     <h4 id="formStateHead" tabindex="-1">Form</h4>
@@ -38528,7 +38528,7 @@ function formAnalyzeChart(f, d, kind, chart, label) {
     const of = d.answered || 0;
     const table = `<table class="formchoices"><thead><tr><th scope="col">Choice</th><th scope="col" class="num">Answers</th><th scope="col"><span class="sr-only">Proportion</span></th></tr></thead>
       <tbody>${rows.map(r => `<tr><td translate="no">${h(r.name)}</td><td class="num">${num(r.n)}</td>
-        <td><div class="formbarcell"><div class="formbar" role="img" aria-label="${h(r.name)}: ${num(r.n)} of ${num(of)}"><div class="formbarfill"
+        <td><div class="formbarcell"><div class="formbar" role="img" aria-label="${num(r.n)} of ${num(of)} answers"><div class="formbarfill"
           style="width: ${of ? Math.round(1000 * r.n / of) / 10 : 0}%"></div></div>${of ? `<span class="hint formpct">${Math.round(100 * r.n / of)}%</span>` : ""}</div></td></tr>`).join("")}</tbody></table>`;
     if (!of) return { chart: `<p class="hint">No answers yet.</p>`, table: "" };
     if (chart === "bar") {
@@ -38578,8 +38578,8 @@ function formAnalyzeChart(f, d, kind, chart, label) {
     const most = top[0]?.[1] || 1;
     const common = [...answers].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10);
     return {
-      chart: top.length ? `<p class="formcloud" role="img" aria-label="${h(`Most frequent words in ${label}: ${top.slice(0, 10).map(([w, n]) => `${w} ${num(n)}`).join(", ")}`)}" translate="no">${
-        top.map(([w, n], j) => { const i = top.findIndex(([, m]) => m === n); /* a tie is one size */ return `<span title="${h(`${w}: ${num(n)}`)}" style="font-size: ${(0.85 + 1.4 * (1 - i / Math.max(1, top.length - 1)) ** 2).toFixed(2)}rem${
+      chart: top.length ? `<p class="formcloud" role="img" aria-label="${h(`Most frequent words in ${label}: ${top.slice(0, 10).map(([w, n]) => `${w} ${num(n)}`).join(", ")}`)}">${
+        top.map(([w, n], j) => { const i = top.findIndex(([, m]) => m === n); /* a tie is one size */ return `<span translate="no" title="${h(`${w}: ${num(n)}`)}" style="font-size: ${(0.85 + 1.4 * (1 - i / Math.max(1, top.length - 1)) ** 2).toFixed(2)}rem${
           i < 3 ? "; font-weight: 600" : ""}">${h(w)}${i < 3 ? ` <small class="formcloudn">${num(n)}</small>` : ""}</span>`; }).join(" ")}</p>`
         : `<p class="hint">No word of three letters or more.</p>`,
       table: `<table class="formchoices"><caption class="hint">The most common answers</caption><thead><tr><th scope="col">Answer</th><th scope="col" class="num">Answers</th></tr></thead>
@@ -39418,7 +39418,8 @@ async function formDrawTable(f, { says = "", keep = "" } = {}) {
           sent && !repeat ? `<td>${opener}</td>` : ""}${asked.map(q => {
           const shown = formValueShown(q, a[columns[q.name]], f.form);
           // The cell is cut short at a width; its whole value is in its title.
-          return `<td translate="no"${FORM_NUMBER_TYPES.has(q.type) ? ' class="num"' : ""}${shown.length > 24 ? ` title="${h(shown)}"` : ""}>${h(shown)}</td>`;
+          // Cut at its own end, whichever way it is written: an English answer on an Arabic page lost its beginning.
+          return `<td translate="no"${FORM_NUMBER_TYPES.has(q.type) ? ' class="num"' : ' dir="auto"'}${shown.length > 24 ? ` title="${h(shown)}"` : ""}>${h(shown)}</td>`;
         }).join("")}${sent && repeat ? `<td class="formrepeatsent">${opener}</td>` : ""}</tr>`;
       }).join("")}</tbody>
     </table></div>
@@ -40175,10 +40176,10 @@ async function drawFormInbox(f, had) {
   const shared = f.read.sharing || "private";
   section.innerHTML = `
     <h5 id="formInboxHead">Inbox</h5>
-    <p class="hint" id="formInboxWhy">Lets the people the form is shared with download records that already exist, change
-      them on their device — with or without a signal — and send the changes back, as Survey123's Inbox does. Only
-      signed-in members have an Inbox${shared === "public" ? "; this form is public, so its Inbox is shared with your organization" : ""}.
-      ${f.read.publication ? "" : " It is made when the form is published."}</p>
+    <p class="hint" id="formInboxWhy"><span>Lets the people the form is shared with download records that already exist, change
+      them on their device — with or without a signal — and send the changes back, as Survey123's Inbox does.</span>
+      <span>${shared === "public" ? "Only signed-in members have an Inbox; this form is public, so its Inbox is shared with your organization."
+        : "Only signed-in members have an Inbox."}</span>${f.read.publication ? "" : " <span>It is made when the form is published.</span>"}</p>
     <label class="check forminboxon"><input type="checkbox" id="formInboxOn"${on ? " checked" : ""} aria-describedby="formInboxWhy">
       <span>Turn on the Inbox</span></label>
     <div class="stacked"><label for="formInboxFilter">Which records each person gets</label>
@@ -40391,7 +40392,9 @@ async function formDrawReports(f, rows) {
   // name and Create report stand together under the table; the list of templates and Add a template follow under their own
   // heading, because adding one is done once and making a report is done every day.
   box.innerHTML = `<h5 id="formReportsHead">Reports</h5>
-    <p class="hint">A Word document${formats.includes("pdf") ? " or a PDF" : ""} for each chosen submission, filled from a template — Survey123's feature report.</p>
+    <p class="hint">${formats.includes("pdf")
+      ? "A Word document or a PDF for each chosen submission, filled from a template — Survey123's feature report."
+      : "A Word document for each chosen submission, filled from a template — Survey123's feature report."}</p>
     ${templates.length ? `<div class="formreportmake">
         <div class="formfilterrow"><label for="formReportTemplate">Template</label>
           <select id="formReportTemplate">${templates.map(t => `<option value="${h(t.name)}"${t.name === kept ? " selected" : ""} translate="no">${h(t.name)}</option>`).join("")}</select></div>
@@ -43828,7 +43831,7 @@ async function drawSearch() {
       <td class="name" translate="no"><div class="svctitle"><a href="${h(c.href)}" translate="no">${h(c.title)}</a>
         <span class="svctype">${h(c.kind)}</span></div>
         <div class="svcmeta">${[c.stopped ? pill("stopped") : "", c.sharing ? pill(c.sharing) : "", c.owner ? `<span translate="no">${h(c.owner)}</span>` : "",
-          c.id ? `<code class="itemid" title="Item id: select to copy">${h(c.id)}</code>` : ""]
+          c.id ? `<span title="Item id: select to copy"><code class="itemid">${h(c.id)}</code></span>` : ""]
           .filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`)}</div></td>
     </tr>`).join("") || empty(id
       ? `No item ${h(id)} that you can see.`

@@ -4778,7 +4778,7 @@ ul.plain { list-style: none; margin: 4px 0 0; padding: 0; }
 #createView input[type=text], #createView select, #analyzeDialog input[type=text], #analyzeDialog select { width: 100%; font: inherit; }
 #createView fieldset + fieldset, #analyzeDialog fieldset + fieldset { margin-top: 14px; }
 #createView .fieldchips .linkbtn { margin-inline-end: 6px; }
-#createView code { direction: ltr; unicode-bidi: isolate; }
+#createView code, #formInboxFilterHint code { direction: ltr; unicode-bidi: isolate; }
 /* One width whatever the dialog says, and what it says on a line of its own (ux review 2026-12-27). */
 #createView { width: min(674px, calc(100vw - 32px)); }
 #createView .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
@@ -8460,7 +8460,10 @@ nav.orgstrip > .orgname { display: none; }
 .formlayers li + li { margin-top: 4px; }
 .formissues caption { text-align: start; font-weight: 650; padding: 10px 0 6px; }
 .formissues td, .formplan td, .formresults td, .formchoices td { padding: 8px 12px; vertical-align: top; }
-.formresults td { white-space: nowrap; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+.formresults td { vertical-align: middle; white-space: nowrap; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+/* Each answer in its own direction, all of them on the page's side. */
+.formresults td[dir=auto] { text-align: left; }
+[dir="rtl"] .formresults td[dir=auto] { text-align: right; }
 .formsums { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 20px; }
 .formsum { min-width: 0; }
 .formchoices td:last-child { width: 40%; }
@@ -8582,11 +8585,12 @@ nav.orgstrip > .orgname { display: none; }
 .fdgrid.toolsclosed .fdtools { grid-template-columns: 72px; }
 .fdgrid.toolsclosed .fdtoolwrap { display: none; }
 .fdgrid.toolsclosed .fdrail [role=tab][aria-selected=true] { box-shadow: none; background: none; color: var(--muted); font-weight: 400; }
-#fdPanel .fdchoicelist li { flex-wrap: nowrap; }
+/* The label is what is written most, so it has a line of its own; the value and the buttons stand under it. */
+#fdPanel .fdchoicelist li { flex-wrap: wrap; margin-block-end: 12px; }
 /* A fieldset is never narrower than its content by default; in a 300 px column that pushed the arrows off the edge. */
 #fdPanel fieldset, #fdTools fieldset { min-inline-size: 0; }
-#fdPanel .fdchoicelist input { flex: 1 1 0; min-width: 0; }
-#fdPanel .fdchoicelist .fdchoicename { flex: 0 0 104px; }
+#fdPanel .fdchoicelist input { flex: 1 1 100%; min-width: 0; }
+#fdPanel .fdchoicelist .fdchoicename { flex: 1 1 104px; }
 .fdtypes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .fdtype { display: flex; align-items: center; gap: 8px; text-align: start; padding: 8px 10px; min-height: 40px; line-height: 1.25; }
 .fdtype .fdglyph { width: 18px; height: 18px; flex: none; color: var(--accent-ink, var(--accent)); }
@@ -8640,6 +8644,7 @@ nav.orgstrip > .orgname { display: none; }
 /* A grid's header and its rows share one set of columns: the row's label, then a column per choice (review 39). */
 .fdgroup.fdgridq > .fdchildren { padding-inline: 0; border-inline-start: 0; margin-inline: 0; }
 .fdgridq > .fdchildren > .fdq { margin-inline: -1px; }
+.fdmk-gridhead span { min-width: 0; overflow-wrap: anywhere; }
 .fdmk-gridhead { display: grid; grid-template-columns: minmax(0, 2fr) repeat(var(--fd-cols), minmax(0, 1fr)); column-gap: 4px;
   font-size: 12px; color: var(--ink); text-align: center; align-items: end; }
 .fdgridrow > .fdqhead > .fdqpick { grid-template-columns: minmax(0, 2fr) repeat(var(--fd-cols), minmax(0, 1fr)); column-gap: 4px; align-items: center; }
