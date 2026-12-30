@@ -146,6 +146,5 @@ ADR-223 (the sandbox and its fence), ADR-264 (a document whose content is JSON),
 ## 10. Conditions
 
 1. The page passes the interface review (ADR-034). **DISCHARGED 2026-12-29**: a second round found every repair of the first holding.
-2. A notebook runs in the published server image, behind the fence, with matplotlib in it. **PARTLY DISCHARGED 2026-12-30**: it ran
-   and drew a chart on the development server, and the fence refused `/etc/hostname`, `/tmp` and the network. That image was the
-   last release's with this branch's assemblies and matplotlib added; the published one has both from the next release on.
+2. A notebook runs in the published server image, behind the fence, with matplotlib in it. **DISCHARGED 2026-12-30** on the showcase, which runs the published v2.0.24 image: a run with a parameter drew a chart with
+   matplotlib 3.11.2 and was kept in the notebook, and the fence refused `/etc/hostname`, `/tmp` and the network.

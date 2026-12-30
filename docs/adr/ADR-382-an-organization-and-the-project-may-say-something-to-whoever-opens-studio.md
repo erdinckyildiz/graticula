@@ -124,4 +124,4 @@ ADR-352 (the switch), ADR-012 (one node of the site), ADR-204 (what is an organi
 1. **DISCHARGED 2026-12-29.** Tested: what an announcement is let say and whom it concerns, what is refused, and the ArcGIS addresses.
 2. **DISCHARGED 2026-12-29.** The banner, the notice and both settings cards pass the interface review (ADR-034): one round, eighteen findings and none critical, all repaired and measured again in
    English, Turkish and Arabic at 320 to 1440 pixels.
-3. **Published.** `announcements.json` is on graticula.com when a release carries this.
+3. **DISCHARGED 2026-12-30.** `announcements.json` is on graticula.com, with no announcement in it, since v2.0.24 carries this.
