@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
 using Graticula.Cartography;
 
 namespace Graticula.Coverages;
@@ -50,6 +52,9 @@ public enum RasterFunctionKind
 
     /// <summary>Each band and a number added, subtracted, multiplied or divided — ADR-156, ArcGIS's <c>Arithmetic</c>.</summary>
     Arithmetic = 11,
+
+    /// <summary>One somebody registered, <see cref="RasterFunction.Custom"/> — ADR-395. No name parses to it.</summary>
+    Custom = 12,
 }
 
 /// <summary>
@@ -199,14 +204,17 @@ public sealed record RasterFunction(RasterFunctionKind Kind, double Azimuth = 31
     /// <summary>Arithmetic's number.</summary>
     public double Constant { get; init; }
 
+    /// <summary>The registered function, where this is one — ADR-395.</summary>
+    public ICustomRasterFunction? Custom { get; init; }
+
     /// <summary>How many cells beyond a window the function needs read: a surface's one, a neighbourhood's half.</summary>
-    public int Margin => IsSurface ? 1 : Kind == RasterFunctionKind.Statistics ? Math.Max(Kernel.Columns, Kernel.Rows) / 2 : 0;
+    public int Margin => Custom is { } custom ? custom.Margin : IsSurface ? 1 : Kind == RasterFunctionKind.Statistics ? Math.Max(Kernel.Columns, Kernel.Rows) / 2 : 0;
 
     /// <summary>Whether it is drawn as the image is — a clip or a mask leaves the values as they were.</summary>
     public bool KeepsImageStyle => Kind is RasterFunctionKind.Clip or RasterFunctionKind.Mask;
 
     /// <summary>The name ArcGIS gives the function.</summary>
-    public string Name => Kind == RasterFunctionKind.Ndvi ? "NDVI" : Kind.ToString();
+    public string Name => Custom is { } custom ? custom.Name : Kind == RasterFunctionKind.Ndvi ? "NDVI" : Kind.ToString();
 
     /// <summary>Whether it works on a surface's slope — a cell and its eight neighbours — rather than pixel by pixel.</summary>
     public bool IsSurface => Kind is RasterFunctionKind.Hillshade or RasterFunctionKind.Slope or RasterFunctionKind.Aspect;
@@ -231,6 +239,7 @@ public sealed record RasterFunction(RasterFunctionKind Kind, double Azimuth = 31
             // ADR-156: a clip or a mask keeps the bands, with no value outside; arithmetic makes 32-bit values of each.
             RasterFunctionKind.Clip or RasterFunctionKind.Mask => [.. input.Select(b => b with { NoData = b.NoData ?? double.NaN })],
             RasterFunctionKind.Arithmetic => [.. input.Select(b => new BandInfo(b.Index, SampleKind.Real32, double.NaN, null, null))],
+            RasterFunctionKind.Custom => Custom!.Describe([input], out _) ?? ResultBands,
             _ => ResultBands,
         };
     }
@@ -278,6 +287,57 @@ public sealed record RasterFunction(RasterFunctionKind Kind, double Azimuth = 31
             default:
                 return true;
         }
+    }
+
+    /// <summary>As <see cref="FitsBands(int, out string?)"/>, with the bands themselves: a registered function is asked.</summary>
+    /// <param name="bands">The image's bands.</param>
+    /// <param name="error">Why not.</param>
+    /// <returns>Whether it can be applied.</returns>
+    public bool FitsBands(IReadOnlyList<BandInfo> bands, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(bands);
+        return Custom is { } custom ? custom.Describe([bands], out error) is not null : FitsBands(bands.Count, out error);
+    }
+
+    /// <summary>Whether a name is one of the functions written here, or one that <c>renderingRule</c> gives another meaning.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Whether no registered function may have it.</returns>
+    public static bool IsTaken(string name) =>
+        Enum.TryParse(name, ignoreCase: true, out RasterFunctionKind _)
+        || name.Equals("Stretch", StringComparison.OrdinalIgnoreCase) || name.Equals("Colormap", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("RasterCalculator", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The registered functions' names after this server's own, for a sentence that lists what there is.</summary>
+    private static string Offered => string.Join(", ", [.. Names, .. (CustomRasterFunctions.Current?.Ready ?? []).Select(r => r.Name)]);
+
+    private static bool TryCustom(string name, JsonElement root, out RasterFunction? function, out string? error)
+    {
+        function = null;
+        error = null;
+
+        if (IsTaken(name) || CustomRasterFunctions.Current is not { } registry)
+        {
+            return false;
+        }
+
+        JsonObject arguments = root.TryGetProperty("rasterFunctionArguments", out JsonElement given) && given.ValueKind == JsonValueKind.Object
+            ? (JsonObject)JsonNode.Parse(given.GetRawText())!
+            : [];
+
+        if (registry.Bind(name, arguments, out error) is not { } bound)
+        {
+            return false;
+        }
+
+        if (bound.Rasters.Count != 1 || bound.Rasters[0].Given is { } said && !(said is JsonValue text && text.TryGetValue(out string? named) && named == "$$"))
+        {
+            error = $"`renderingRule` applies {bound.Name} to other rasters than this image, and an image service gives a function its own image, "
+                + "\"$$\", and nothing else. GenerateRaster takes a function over several images.";
+            return false;
+        }
+
+        function = new RasterFunction(RasterFunctionKind.Custom) { Custom = bound };
+        return true;
     }
 
     /// <summary>
@@ -334,10 +394,21 @@ public sealed record RasterFunction(RasterFunctionKind Kind, double Azimuth = 31
                 return true;
             }
 
-            if (!Enum.TryParse(name, ignoreCase: true, out RasterFunctionKind kind) || kind == RasterFunctionKind.None)
+            if (!Enum.TryParse(name, ignoreCase: true, out RasterFunctionKind kind) || kind is RasterFunctionKind.None or RasterFunctionKind.Custom)
             {
+                if (TryCustom(name, root, out RasterFunction? registered, out error))
+                {
+                    function = registered;
+                    return true;
+                }
+
+                if (error is not null)
+                {
+                    return false;
+                }
+
                 error = $"`renderingRule` asks for the raster function '{name}', and this image service applies "
-                    + $"{string.Join(", ", Names)} and None. Refused rather than drawn as if it had been applied.";
+                    + $"{Offered} and None. Refused rather than drawn as if it had been applied.";
                 return false;
             }
 
@@ -856,6 +927,8 @@ public sealed record RasterFunction(RasterFunctionKind Kind, double Azimuth = 31
         RasterFunctionKind.BandArithmetic or RasterFunctionKind.ExtractBand => new CoverageStyle(StretchKind.Window),
         // ADR-156: new values are stretched over what is in view; a clip or a mask is drawn as the image is.
         RasterFunctionKind.Remap or RasterFunctionKind.Statistics or RasterFunctionKind.Arithmetic => new CoverageStyle(StretchKind.Window),
+        // ADR-395: bytes are drawn as they are, and any other values as an expression's.
+        RasterFunctionKind.Custom => Custom!.Bytes ? new CoverageStyle(StretchKind.Fixed, 0, 255) : new CoverageStyle(StretchKind.Window),
         _ => CoverageStyle.Default,
     };
 
@@ -931,6 +1004,28 @@ public sealed record RasterFunction(RasterFunctionKind Kind, double Azimuth = 31
         }
 
         return new CoverageWindow(window.Width, window.Height, 1, result);
+    }
+
+    /// <summary>
+    /// As <see cref="Apply(CoverageWindow, double, double, IReadOnlyList{BandInfo}, ValueTuple{double, double, double, double}?)"/>,
+    /// and a registered function too, which another process computes — ADR-395. What reads an image calls this one.
+    /// </summary>
+    /// <param name="window">The values, as read, margins included.</param>
+    /// <param name="cellWidth">A cell's width on the ground, metres.</param>
+    /// <param name="cellHeight">A cell's height on the ground, metres.</param>
+    /// <param name="bands">The image's bands.</param>
+    /// <param name="place">Where the window lies, and how much of it is margin.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The function's values, over a window of the same size.</returns>
+    public async Task<CoverageWindow> ApplyAsync(
+        CoverageWindow window, double cellWidth, double cellHeight, IReadOnlyList<BandInfo> bands, CustomRasterPlace place,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+
+        return Custom is { } custom
+            ? await custom.ComputeAsync([new CustomRasterInput(window, bands)], place, cancellationToken).ConfigureAwait(false)
+            : Apply(window, cellWidth, cellHeight, bands, (place.Left, place.Top, place.PixelWidth, place.PixelHeight));
     }
 
     /// <summary>

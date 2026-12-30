@@ -884,7 +884,8 @@ internal static partial class ImageServerEndpoints
             if (display.NeedsStatistics && await SampleAsync(coverage, readers, cancellation).ConfigureAwait(false) is { } read)
             {
                 // ADR-151: stretched by the statistics of what is drawn — the function's values, not the image's.
-                CoverageWindow sample = function.Kind == RasterFunctionKind.None ? read : ThroughSample(coverage.Info, function, read);
+                CoverageWindow sample = function.Kind == RasterFunctionKind.None
+                    ? read : await ThroughSampleAsync(coverage.Info, function, read, cancellation).ConfigureAwait(false);
                 IReadOnlyList<BandInfo> sampled = function.ResultBandsFor(coverage.Info.Bands);
                 summaries = [.. Enumerable.Range(0, sample.Bands)
                     .Select(b => BandSummary.Of(sample, b, b < sampled.Count ? sampled[b] : null))];
@@ -1283,6 +1284,12 @@ internal static partial class ImageServerEndpoints
             return ruleError;
         }
 
+        // A function that does not suit this image's bands is said, as exportImage says it, and not drawn as something else.
+        if (chosen is not null && !chosen.FitsBands(coverage.Info.Bands, out string? unfit))
+        {
+            return unfit;
+        }
+
         RasterFunction function = chosen ?? RasterFunction.FromStyleText(coverage.Style);
 
         string? mosaicError;
@@ -1508,7 +1515,8 @@ internal static partial class ImageServerEndpoints
         if (function.Margin == 0)
         {
             CoverageWindow read = await reader.ReadAsync(overview, x, y, width, height, cancellation).ConfigureAwait(false);
-            return (function.Apply(read, 0, 0, info.Bands, (info.Extent.MinX + (x * perX), info.Extent.MaxY - (y * perY), perX, perY)),
+            CustomRasterPlace at = new(info.Extent.MinX + (x * perX), info.Extent.MaxY - (y * perY), perX, perY, info.Srid);
+            return (await function.ApplyAsync(read, 0, 0, info.Bands, at, cancellation).ConfigureAwait(false),
                 function.ResultBandsFor(info.Bands));
         }
 
@@ -1527,15 +1535,18 @@ internal static partial class ImageServerEndpoints
 
         double latitude = info.Extent.MaxY - ((y + (height / 2.0)) * perY);
         (double metresX, double metresY) = RasterFunction.Metres(perX, perY, AxisOrder.IsGeographic(info.Srid), latitude);
-        CoverageWindow derived = function.Apply(wide, metresX, metresY, info.Bands);
+        CustomRasterPlace place = new(
+            info.Extent.MinX + ((x - left) * perX), info.Extent.MaxY - ((y - top) * perY), perX, perY, info.Srid, left, top, right, bottom);
+        CoverageWindow derived = await function.ApplyAsync(wide, metresX, metresY, info.Bands, place, cancellation).ConfigureAwait(false);
 
-        double[] cut = new double[width * height];
+        int bands = derived.Bands;
+        double[] cut = new double[width * height * bands];
         for (int row = 0; row < height; row++)
         {
-            Array.Copy(derived.Samples, ((row + top) * wide.Width) + left, cut, row * width, width);
+            Array.Copy(derived.Samples, (((row + top) * wide.Width) + left) * bands, cut, row * width * bands, width * bands);
         }
 
-        return (new CoverageWindow(width, height, 1, cut), RasterFunction.ResultBands);
+        return (new CoverageWindow(width, height, bands, cut), function.ResultBandsFor(info.Bands));
     }
 
     /// <summary>
@@ -2525,8 +2536,13 @@ internal static partial class ImageServerEndpoints
     /// The functions listed for an image of this many bands — D-656: those that run as they are listed, not every one
     /// this server has; ArcGIS Server lists the templates saved with a service, each ready to run.
     /// </summary>
-    private static object[] FunctionInfos(int bands) => [.. RasterFunction.ReadyFor(bands)
-        .Select(name => new { name, description = string.Empty, help = string.Empty })];
+    private static object[] FunctionInfos(int bands) =>
+    [
+        .. RasterFunction.ReadyFor(bands).Select(name => new { name, description = string.Empty, help = string.Empty }),
+
+        // ADR-395: those somebody registered that need nothing but an image.
+        .. (CustomRasterFunctions.Current?.Ready ?? []).Select(f => new { name = f.Name, description = f.Description, help = string.Empty }),
+    ];
 
     /// <summary>The range a pixel type's full stretch runs over.</summary>
     /// <remarks>From zero, as <see cref="CoverageStyle"/> stretches it: a float band has no range and is given one.</remarks>
@@ -2804,7 +2820,7 @@ internal static partial class ImageServerEndpoints
     /// which is the whole image only when the coarsest overview is that small. A mosaic of four Copernicus DEM tiles
     /// has a 900-pixel coarsest level, so its statistics described one tile: 496 m as the maximum of a service whose
     /// Uludağ is 2,489 m, and the default stretch painted every mountain white. Everything reading the sample —
-    /// <see cref="ThroughSample"/> takes it as covering the extent — was told the same thing.
+    /// <see cref="ThroughSampleAsync"/> takes it as covering the extent — was told the same thing.
     /// </para>
     /// <para>
     /// <b>Read in strips, so a file without a pyramid is bounded by memory rather than refused.</b> Where one
@@ -2864,13 +2880,15 @@ internal static partial class ImageServerEndpoints
     /// A whole-image sample through a function, for the statistics a stretch over it needs — ADR-151. A surface function
     /// takes the sample's own cell size, which is coarse, as the statistics are.
     /// </summary>
-    internal static CoverageWindow ThroughSample(CoverageInfo info, RasterFunction function, CoverageWindow sample)
+    internal static Task<CoverageWindow> ThroughSampleAsync(
+        CoverageInfo info, RasterFunction function, CoverageWindow sample, CancellationToken cancellation)
     {
         double perX = info.Extent.Width / Math.Max(1, sample.Width);
         double perY = info.Extent.Height / Math.Max(1, sample.Height);
         (double metresX, double metresY) = RasterFunction.Metres(perX, perY, AxisOrder.IsGeographic(info.Srid),
             (info.Extent.MinY + info.Extent.MaxY) / 2);
-        return function.Apply(sample, metresX, metresY, info.Bands, (info.Extent.MinX, info.Extent.MaxY, perX, perY));
+        return function.ApplyAsync(
+            sample, metresX, metresY, info.Bands, new CustomRasterPlace(info.Extent.MinX, info.Extent.MaxY, perX, perY, info.Srid), cancellation);
     }
 
     /// <summary>A coverage's coarsest sample, or null where it cannot be read — for ADR-154's list of values.</summary>

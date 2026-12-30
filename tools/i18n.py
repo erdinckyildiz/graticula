@@ -28,7 +28,7 @@ LANGUAGES = ["tr", "de", "es", "hi", "ar"]
 SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js", "api.js"}
 SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
 # Names of the CIM's own, which a symbol's document carries and no reader sees (ADR-373).
-CIM_NAMES = {"{0}{1}px sans-serif", "JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "SegmentMidpoint", "WithFullGap", "WithHalfGap",
+CIM_NAMES = {"MySlope.py", "MySlope.rft.xml", "MySlope.rft.json", "{0}{1}px sans-serif", "JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "SegmentMidpoint", "WithFullGap", "WithHalfGap",
              "FaceNearPlane", "Scale+Transparency", "cimplay ol-unselectable ol-control",
              # Names of fields, tasks and a shader, sent or compared as they are (2026-12-29).
              "AcquisitionDate", "Aerial360Video", "AerialFrameVideo", "CreateImageCollection", "DeleteImageCollection",
@@ -48,7 +48,7 @@ def squash(text):
 
 # A word is something a person reads: letters, and either a space or a capital first letter, and nothing that looks
 # like code, a selector, a path, an identifier or a format.
-CODEISH = re.compile(r"^[#.\[:@/]|=>|\b(function|return|const|var)\b|\blet\s+[\[{\w][^=]*=|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
+CODEISH = re.compile(r"^[#.\[:@/]|=>|\bfunction\b\s*\w*\s*\(|\b(return|const|var)\b|\blet\s+[\[{\w][^=]*=|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
                      r"|^\w+://|\.(js|css|html|json|png|svg|glb|pbf)\b|^[\w\-]+(\s*,\s*[\w\-]+)+$|^\s*$|^[^A-Za-z]*$"
                      r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$"
                      # A run of HTML attributes, as a template's ' translate="no" dir="auto"' (2026-12-21).
@@ -467,6 +467,15 @@ def refusals():
 
 # What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
 SERVER_SAYS = [
+    # A data source's platform and authentication.
+    "MySQL or MariaDB",
+    "GeoParquet folder",
+    "GeoParquet on the web or in S3",
+    "DuckDB file",
+    "PostgreSQL with PostGIS",
+    "None (files on this server)",
+    "Access token",
+    "Database authentication",
     # What an enterprise geodatabase's class is to a listing and a publish (GeodatabaseClasses.cs, GeodatabaseSources.cs,
     # Postgres/Oracle/SqlServerGeodatabase.cs; ADR-389).
     "Branch versioned: the default version is read",
@@ -751,6 +760,43 @@ SERVER_SAYS = [
     "You have several exports or imports going. Wait for one to end.",
     "A group's content is exported and imported by the group's owner or an administrator.",
     "You declined the notice, so you were signed out.",
+    # Registering a raster function, and what one answers (ADR-395).
+    "The file is not a zip.",
+    "The zip has no Python file (.py).",
+    "The zip is larger than {0} MB.",
+    "A raster function named '{0}' is registered already.",
+    "This server has a raster function '{0}' of its own. Give the template another name.",
+    "'{0}' cannot name a raster function: it is letters, digits, spaces, '_', '-' and '.', up to 100, and starts with a letter.",
+    "The raster function '{0}' could not answer: {1}",
+    "The raster function '{0}' ended without an answer, as when it needs more memory or processor time than a tool may use here.",
+    "The raster function '{0}' took longer than {1} seconds over one window and was stopped.",
+    "The zip has {0} Python files and no function template: the function is the Python file whose name one template has, as Slope.py and Slope.rft.xml.",
+    "The zip has {0} Python files and more than one function template: the function is the Python file whose name one template has, as Slope.py and Slope.rft.xml.",
+    "'{0}.py' cannot be a Python module: its name is letters, digits and _, and does not start with a digit.",
+    "'{0}' is not a raster function template: it does not read as {1}.",
+    "The zip holds more than {0} files.",
+    "The zip's files are more than {0} MB together.",
+    "The zip holds '{0}'. Its files lie beside each other, not in a folder, each with a name of its own of letters, digits, '_', '-' and '.'; and none is run.json.",
+    "The description is longer than 2000 characters.",
+    "'{0}' was changed by somebody else meanwhile. Read the list again.",
+    "'{0}' is not yours to change.",
+    "There is no such raster function.",
+    "The raster function '{0}' ended without an answer: {1}.",
+    "Sign in to see the raster functions.",
+    "Sign in to change raster functions.",
+    "The raster function '{0}' cannot run on this server. {1}",
+    "Too many windows are waiting for raster functions on this server. Ask again in a moment.",
+    "The raster function '{0}' was changed or removed while it was asked. Ask again.",
+    "The raster function '{0}' could not be run: {1}",
+    "The raster function '{0}' answers {1} bands for one window and {2} for another.",
+    "The template gives '{0}' the value {1}; it is a number.",
+    "The template gives '{0}' the value {1}; it is true or false.",
+    "The template gives '{0}' the value {1}; it is one of {2}.",
+    "The class has no getParameterInfo method.",
+    "getParameterInfo does not return a list.",
+    "getParameterInfo has no parameter of the dataType raster or rasters.",
+    "There is no class named {0} with an updatePixels method in {1}.py.",
+    "Of an XML template only the name and the description are read. The arguments' values are the function's own; to give others, save the template as .rft.json in ArcGIS Pro.",
 ]
 
 

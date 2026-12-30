@@ -249,6 +249,8 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["CatalogManifest._sources"] = "one apply: the manifest's data sources",
         ["RasterOutputReservations._held"] = "ADR-325 §5.12: at most 20 unwritten promises a member, and every promise, written or not, swept an hour after it was made or written — so the GenerateRaster runs and createService calls of the last hour",
         ["FeatureServerQueryParameters.AcceptedWhenFalse"] = "fixed: three parameter names, built once",
+        ["CustomRasterRegistry._answers"] = "what a registered raster function said about its arguments, emptied past 2,000 (ADR-395)",
+        ["CustomRasterRegistry._listed"] = "the registered raster functions of an organisation, one entry each organisation (ADR-395)",
         ["CypherSql._scope"] = "the names of one question of a knowledge graph, thrown away when it is written (ADR-388)",
         ["CypherSql._written"] = "the names a question of a knowledge graph has already written, thrown away with it (ADR-388)",
         ["FeatureServerQueryParameters.AcceptedAtDefault"] = "fixed: the parameters accepted at their default, built once",

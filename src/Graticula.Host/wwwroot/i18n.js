@@ -247,7 +247,9 @@
       // alone: that is where a name goes, and a layer called "Content" is not the word Content. A count with its word
       // — "6 places" — is matched as a text of its own. The value is shorter than the text it came from, so this ends.
       var v = found[k + 1];
-      if (v && v.length < core.length && (/^[a-z]/.test(v) || /^\d[\d,.]* [a-z]/.test(v))) {
+      if (v && /^[A-Za-z]+(Error|Exception|Interrupt|Exit|Warning)(: |$)/.test(v)) {
+        // What Python said of somebody's tool or raster function is theirs, however like one of our patterns it is (ADR-395).
+      } else if (v && v.length < core.length && (/^[a-z]/.test(v) || /^\d[\d,.]* [a-z]/.test(v))) {
         var inner = match(w, v, rules);
         if (inner !== null) v = inner;
       } else if (v && /\S \S/.test(v) && /[.!?…]\s*$/.test(v)) {
@@ -255,6 +257,11 @@
         // not several words ending in a full stop.
         var said = v.replace(/^\s+|\s+$/g, "");
         if (w.exact[said] !== undefined) v = v.replace(said, w.exact[said]);
+        else if (/^\S+( \S+){5}/.test(said) && !/[.!?] [A-Z]/.test(said)) {
+          // One of ours with a name in it, as long as the ones the next case takes ("There is no class named X with …").
+          var ours = match(w, said, rules);
+          if (ours !== null) v = v.replace(said, ours);
+        }
       } else if (v && /\S+ \S+ \S+ \S+ \S/.test(v)) {
         // A sentence of ours whose full stop the outer pattern took — "It could not be read: {0}." around "The map has
         // no layer "x" that can be read here." — read with the stop put back (ux round 89, C5). Five words at least: a

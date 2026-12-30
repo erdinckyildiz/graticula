@@ -4889,17 +4889,17 @@ h4.spaced { margin-top: 24px; }
 #analyzeDialog .azrow > .stacked { margin: 0; }
 #analyzeButtons { display: flex; gap: var(--gap-3); }
 /* ADR-223: a toolbox's page — a card per tool, its questions and what a run made. */
-#view-toolbox .profilecard {
+:is(#view-toolbox, #view-rasterfunctions) .profilecard {
   max-width: 640px; margin: 0 auto; background: var(--surface); border: 1px solid var(--rule);
   border-radius: var(--round-lg, 10px); padding: var(--gap-5);
 }
-#view-toolbox .profilehead { border-bottom: 1px solid var(--rule); padding-bottom: var(--gap-4); margin-bottom: var(--gap-4); }
-#view-toolbox .profilehead h1 { margin: 0; }
-#view-toolbox .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); }
-#view-toolbox .stacked > label { font-weight: 600; }
-#view-toolbox .tburl { overflow-wrap: anywhere; }
-#view-toolbox .tbmanage { align-items: flex-end; }
-#view-toolbox .tbmanage .stacked { margin-bottom: 0; }
+:is(#view-toolbox, #view-rasterfunctions) .profilehead { border-bottom: 1px solid var(--rule); padding-bottom: var(--gap-4); margin-bottom: var(--gap-4); }
+:is(#view-toolbox, #view-rasterfunctions) .profilehead h1 { margin: 0; }
+:is(#view-toolbox, #view-rasterfunctions) .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); }
+:is(#view-toolbox, #view-rasterfunctions) .stacked > label { font-weight: 600; }
+:is(#view-toolbox, #view-rasterfunctions) .tburl { overflow-wrap: anywhere; }
+:is(#view-toolbox, #view-rasterfunctions) .tbmanage { align-items: flex-end; }
+:is(#view-toolbox, #view-rasterfunctions) .tbmanage .stacked { margin-bottom: 0; }
 .toolboxcard .tbtool { border-top: 1px solid var(--rule); padding-top: var(--gap-4); margin-top: var(--gap-4); }
 .toolboxcard .tbtool h3 { margin: 0 0 var(--gap-2); }
 .toolboxcard .tbmanage { align-items: flex-end; gap: var(--gap-3); flex-wrap: wrap; }
@@ -9943,3 +9943,23 @@ html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
 .sourceuses a { display: inline-block; min-block-size: 24px; }
 [data-source-uses] .cardonly { pointer-events: none; }
 .sourceuses a, .sourceuses .rowmeta { overflow-wrap: anywhere; }
+
+/* The registered raster functions (ADR-395). */
+.rfcard h2 { font-size: 16px; margin: 0 0 var(--gap-2); }
+.rfcard .tablewrap { overflow-x: auto; max-inline-size: 100%; }
+.rfcard .rfparams { inline-size: 100%; }
+.rfcard, .rfcard .tbtool, .rfcard .stacked, .rfcard > div { min-inline-size: 0; }
+.rfcard .hint, .rfcard .bad-inline { overflow-wrap: anywhere; }
+.rfcard #rfFile, .rfcard #rfName { inline-size: 100%; max-inline-size: 420px; min-inline-size: 0; box-sizing: border-box; }
+.rfcard .rfparams th[scope="row"] { font-weight: 400; text-align: start; background: none; color: inherit; }
+.rfcard .rfparams tbody tr + tr > * { border-block-start: 1px solid var(--rule); }
+.rfcard .rfparams td { overflow-wrap: break-word; }
+.rfcard .tablewrap + .hint { margin-block-start: var(--gap-3); }
+.rfcard .rfparams td, .rfcard .rfparams th { vertical-align: top; white-space: normal; min-inline-size: 0; padding-inline: var(--gap-2); }
+.rfcard .rfparams { min-inline-size: 0; }
+.rfcard .rfparams th[scope="row"] { overflow-wrap: anywhere; }
+#view-rasterfunctions { grid-template-columns: minmax(0, 1fr); }
+.rfcard .row { flex-wrap: wrap; margin-block-start: var(--gap-3); }
+.rfcard :is(#rfSays, .rfsays):empty { margin: 0; }
+.rfcard .rfparams tbody :is(th, td) { border-block-end: 0; }
+.rfcard [aria-disabled="true"] { opacity: .6; cursor: progress; }

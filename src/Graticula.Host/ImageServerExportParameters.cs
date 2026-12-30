@@ -203,7 +203,7 @@ internal sealed class ImageServerExportParameters
         if (DisplayRule.UnderOf(parameter("renderingRule")) is { } underneath)
         {
             if (!RasterFunction.TryParseRule(RasterFunction.WithDefaults(underneath, info.Bands.Count), out under, out error)
-                || (under is not null && !under.FitsBands(info.Bands.Count, out error)))
+                || (under is not null && !under.FitsBands(info.Bands, out error)))
             {
                 return false;
             }
@@ -411,7 +411,7 @@ internal sealed class ImageServerExportParameters
         }
 
         // A slope or a shade is of one band of measurements, an NDVI of two named bands: each says what it needs.
-        if (function is not null && !function.FitsBands(info.Bands.Count, out error))
+        if (function is not null && !function.FitsBands(info.Bands, out error))
         {
             function = null;
             return false;

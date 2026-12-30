@@ -2054,7 +2054,7 @@ async function wmSetFilter(layer, expression) {
   wmSayIn("layersStatus", clause ? `${layer.title} is filtered.` : `${layer.title} shows every feature.`);
 }
 
-function wmLayerOnChange(event) {
+async function wmLayerOnChange(event) {
   if (wmsyOnChange(event)) return;
   const t = event.target;
 
@@ -2076,6 +2076,7 @@ function wmLayerOnChange(event) {
     if (args.VisibleBandID != null && args.VisibleBandID === args.InfraredBandID) {
       // The select put back to the band still drawn, so what is shown is what the map uses.
       t.value = String(layer.renderingRule.rasterFunctionArguments[t.dataset.arg]);
+      wmRuleSays(layer, "Not applied: choose two different bands for red and infrared.", true);
       wmSayIn("layersStatus", "Not applied: choose two different bands for red and infrared.", true);
       return;
     }
@@ -2087,17 +2088,40 @@ function wmLayerOnChange(event) {
     const layer = wmLayerById(t.dataset.layer);
     const run = layer && wmRuntime.get(layer);
     if (!layer) return;
+    const wanted = t.value;
+    // A later choice, whatever it is of, ends the trying of an earlier one: its answer is about something nobody asks for any more.
+    const ask = wmRuleAsk.set(layer, (wmRuleAsk.get(layer) || 0) + 1).get(layer);
     // ADR-158: a band function starts with its arguments — false colour, NDVI's red and near infrared, an expression.
-    const defaults = wmRuleDefaults(t.value, ((run && run.info) || {}).bandCount || 1);
-    if (t.value) layer.renderingRule = defaults ? { rasterFunction: t.value, rasterFunctionArguments: defaults } : { rasterFunction: t.value };
+    const defaults = wmRuleDefaults(wanted, ((run && run.info) || {}).bandCount || 1);
+    // ADR-395: a registered function is tried on the image before it is shown: one for four bands does not run on one.
+    const own = wanted && !WM_FUNCTIONS_HERE.has(wanted);
+    if (own) {
+      wmRuleSays(layer, `Trying ${wanted} on the image…`);
+      try {
+        await wmFetch(`${layer.url}/exportImage?` + wmParams({ f: "json", size: "1,1", renderingRule: JSON.stringify({ rasterFunction: wanted }) }));
+        if (wmRuleAsk.get(layer) !== ask) return;
+      } catch (e) {
+        if (wmRuleAsk.get(layer) !== ask) return;
+        // The list put back to what the map shows. It may have been drawn again since.
+        const list = document.querySelector(`[data-act="renderingRule"][data-layer="${CSS.escape(t.dataset.layer)}"]`) || t;
+        list.value = (layer.renderingRule || {}).rasterFunction || "";
+        wmRuleSays(layer, `Not applied: ${e.message}`, true);
+        wmSayIn("layersStatus", `Not applied: ${e.message}`, true);
+        return;
+      }
+    }
+    if (run) run.ruleSaid = null;
+    if (wanted) layer.renderingRule = defaults ? { rasterFunction: wanted, rasterFunctionArguments: defaults } : { rasterFunction: wanted };
     else delete layer.renderingRule;
     const source = run && run.ol && run.ol.getSource && run.ol.getSource();
     if (source && source.updateParams) source.updateParams({ RENDERINGRULE: layer.renderingRule ? JSON.stringify(layer.renderingRule) : undefined });
     wmMarkDirty();
     wmDrawLayerList();
     if (run) { run.ruleError = null; run.ruleDraft = undefined; }
-    wmSayIn("layersStatus", t.value === "None" ? `${layer.title} is shown as its raw values.`
-      : t.value ? `${layer.title} is shown as ${t.value === "NDVI" ? "NDVI" : wmFunctionLabel(t.value).toLowerCase()}.`
+    wmRuleSays(layer, "");
+    wmSayIn("layersStatus", wanted === "None" ? `${layer.title} is shown as its raw values.`
+      : own ? `${layer.title} is shown as ${wanted}.`
+      : wanted ? `${layer.title} is shown as ${wanted === "NDVI" ? "NDVI" : wmFunctionLabel(wanted).toLowerCase()}.`
       : `${layer.title} is back to the service default.`);
     return;
   }
@@ -3772,9 +3796,10 @@ function wmPropertiesMarkup(layer, run, key, title, kind, readable) {
       <label class="lkind" for="rule-${k}">Shown as</label>
       <select id="rule-${k}" data-act="renderingRule" data-layer="${k}" data-focus="rule:${k}">
         ${[["", `Service default${run.info.defaultRasterFunction ? ` (${wmFunctionLabel(run.info.defaultRasterFunction)})` : ""}`],
-          ["None", "Raw values (no function)"], ...wmFunctionOptions(run.info)].map(([v, n]) =>
-          `<option value="${v}"${((layer.renderingRule || {}).rasterFunction || "") === v ? " selected" : ""}>${wmEscape(n)}</option>`).join("")}
+          ["None", "Raw values (no function)"], ...wmFunctionOptions(run.info), ...wmFunctionGone(layer, run.info)].map(([v, n, own]) =>
+          `<option value="${wmEscape(v)}"${own ? ` translate="no"` : ""}${((layer.renderingRule || {}).rasterFunction || "") === v ? " selected" : ""}>${wmEscape(n)}</option>`).join("")}
       </select>
+      <p class="lstate${(run.ruleSaid || {}).bad ? " bad" : ""}" data-rule-says="${k}"${run.ruleSaid ? "" : " hidden"}>${wmEscape((run.ruleSaid || {}).text || "")}</p>
       ${wmRuleArgsMarkup(layer, key, run.info)}
       ${wmFunctionKey(wmShownFunction(layer, run.info))}</div>` : ""}
     ${readable && kind === "imagery" && run.classLegend && run.classLegend.length && !layer.renderingRule ? `<ul class="lslegend">${
@@ -5616,8 +5641,19 @@ function wmFunctionOptions(info) {
   if (bands >= 3 && names.has("ExtractBand")) options.push(["ExtractBand", "Band combination"]);
   if (bands >= 4 && names.has("NDVI")) options.push(["NDVI", "NDVI"]);
   if (bands >= 2 && names.has("BandArithmetic")) options.push(["BandArithmetic", "Band arithmetic"]);
+  // ADR-395: those somebody registered, by the names they were given.
+  for (const name of names) if (!WM_FUNCTIONS_HERE.has(name)) options.push([name, name, true]);
   return options;
 }
+
+/** The function a layer names that the image service does not offer now, so that the list says what is set and not something else. */
+function wmFunctionGone(layer, info) {
+  const asked = (layer.renderingRule || {}).rasterFunction;
+  return !asked || asked === "None" || wmFunctionOptions(info).some(([v]) => v === asked) ? [] : [[asked, asked, true]];
+}
+
+/** The functions the server has of its own, which are offered by what the image is; any other is a registered one. */
+const WM_FUNCTIONS_HERE = new Set(["None", "Hillshade", "Slope", "Aspect", "NDVI", "BandArithmetic", "ExtractBand", "Clip", "Remap", "Mask", "Statistics", "Arithmetic"]);
 
 /** A band function's arguments as first chosen: false colour, NDVI from red and near infrared, its expression. */
 function wmRuleDefaults(fn, bands) {
@@ -5655,6 +5691,22 @@ async function wmApplyRuleArgs(layer, args) {
   wmSayIn("layersStatus", rule.rasterFunction === "BandArithmetic"
     ? `${layer.title} is drawn as ${args.BandIndexes}.`
     : `${layer.title} is drawn again with the bands chosen.`);
+}
+
+/** Which choice of *Shown as* is the last of a layer. */
+const wmRuleAsk = new WeakMap();
+
+/** Says, under *Shown as*, what came of a choice: on a phone the Layers panel, which says it too, is not on the screen. */
+function wmRuleSays(layer, text, bad = false) {
+  const run = wmRuntime.get(layer);
+  if (run) run.ruleSaid = text ? { text, bad } : null;
+  for (const line of document.querySelectorAll("[data-rule-says]")) {
+    if (wmLayerById(line.dataset.ruleSays) !== layer) continue;
+    line.textContent = text;
+    line.classList.toggle("bad", bad);
+    line.hidden = !text;
+    if (bad) line.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /** A band function's controls under the layer's Shown as, each sending its change as `ruleArg`. */

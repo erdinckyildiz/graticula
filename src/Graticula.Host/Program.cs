@@ -632,6 +632,12 @@ public static class Program
                 services,
                 services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
 
+        // ADR-395: the raster functions registered here, and the processes they run in.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IRasterFunctionStore>(services =>
+            new PostgresRasterFunctionStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<RasterFunctions.RasterFunctionProcesses>();
+        builder.Services.AddSingleton<RasterFunctions.CustomRasterRegistry>();
+
         // ADR-385: notebooks, each one's process held by a job; its cells and what they answered are in the store.
         builder.Services.AddSingleton(services => Notebooks.NotebookSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddSingleton<Graticula.Platform.Catalog.INotebookStore>(services =>
@@ -1973,6 +1979,15 @@ public static class Program
         // ADR-204: the request's tenant, from its host name — before the request log below, which records the request
         // under it, and before anything reads the catalogue. A value set by an inner middleware never reaches an outer one.
         app.Use((context, next) => TenantRouting.ResolveAsync(context, () => next(context)));
+
+        // ADR-395: the parsers of a renderingRule and of a chain find the organization's own raster functions here. Nothing is read
+        // until one of them meets a name this server does not have.
+        app.Use(async (context, next) =>
+        {
+            using IDisposable scope = Graticula.Coverages.CustomRasterFunctions.Use(
+                context.RequestServices.GetRequiredService<RasterFunctions.CustomRasterRegistry>());
+            await next(context).ConfigureAwait(false);
+        });
 
         // ADR-372 §5.8: a service another organisation reads by the address it was given. Before the request log, which would
         // otherwise write the address's key, and before authentication, whose answer it is.
@@ -3773,6 +3788,7 @@ public static class Program
         // ADR-222: the analysis tools, where a portal's helperServices.analysis says they are.
         AnalysisEndpoints.Map(app);
         ToolboxEndpoints.Map(app);
+        RasterFunctions.RasterFunctionEndpoints.Map(app);
 
         // ADR-322: network analysis services, published from a line layer and served as NAServers.
         Graticula.Host.Network.NetworkServiceEndpoints.Map(app);

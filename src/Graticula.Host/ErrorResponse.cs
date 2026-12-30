@@ -464,6 +464,9 @@ internal static class ErrorResponse
 
     internal static Refusal Explain(Exception exception) => exception switch
     {
+        // ADR-395: what somebody's raster function said, or that it took too long: the function's own words, with no path in them.
+        RasterFunctions.RasterFunctionException other => new(StatusCodes.Status400BadRequest, other.Message, other.Message),
+
         // D-104: the caller's own choice of name, whichever of the ten publishing doors it came through.
         Graticula.Platform.Admin.ServiceOfAnotherException other => new(StatusCodes.Status403Forbidden, other.Message, other.Message),
 

@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(174);
+    public static SchemaVersion ComponentSchemaVersion => new(175);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -202,7 +202,49 @@ public static class PlatformMigrations
         AWorkflowHasJobsV172,
         AGraphHasEntitiesV173,
         ALayerMayBeAGeodatabaseClassV174,
+        ARasterFunctionMayBeRegisteredV175,
     ]);
+
+    /// <summary>
+    /// A raster function may be registered — ADR-395: its files as they were sent, and what it says it takes. Its organization's own,
+    /// and one name in it.
+    /// </summary>
+    /// <remarks><b>Expand</b>: a node older than this refuses such a function's name as one it does not have.</remarks>
+    private static Migration ARasterFunctionMayBeRegisteredV175 => Migration.Expand(
+        new SchemaVersion(175),
+        "A raster function may be registered with the server (ADR-395).",
+
+        """
+        create table if not exists raster_function (
+            id                 uuid        not null primary key,
+            tenant_id          uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name               text        not null,
+            description        text        not null default '',
+            module             text        not null,
+            package_name       text        not null,
+            template_name      text        not null default '',
+            package            bytea       not null,
+            parameters         jsonb       not null,
+            owner_principal_id uuid        references principal (id) on delete set null,
+            revision           integer     not null default 1,
+            created_at         timestamptz not null default now(),
+            updated_at         timestamptz not null default now()
+        )
+        """,
+
+        "alter table raster_function enable row level security",
+
+        "alter table raster_function force row level security",
+
+        "drop policy if exists tenant_floor on raster_function",
+
+        """
+        create policy tenant_floor on raster_function
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create unique index if not exists raster_function_name on raster_function (tenant_id, lower(name))");
 
     /// <summary>
     /// A layer may be a class of an enterprise geodatabase — ADR-389: which of its table's rows are the class's rows now, and

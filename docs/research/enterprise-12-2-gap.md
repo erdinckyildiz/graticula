@@ -78,7 +78,7 @@ Both are band 1.
 | Utility and trace network changes | Not applicable | There is no utility network service (see B) |
 | Linear referencing: Append Calibration Points | ~~Missing on the server~~ **2026-12-29:** with the whole `LRServer` ([ADR-378](../adr/ADR-378-a-hosted-service-may-be-a-linear-referencing-system.md)) | A hosted service may be a linear referencing system |
 | Data store Find, service–data store relationships | Missing | — |
-| Custom raster functions | Missing | Fixed list of raster functions (`ImageServerEndpoints.cs:117`) |
+| Custom raster functions | ~~Missing~~ **2026-12-30:** a Python raster function is registered by zip and named in a `renderingRule`, a chain or `GenerateRaster` ([ADR-395](../adr/ADR-395-a-registered-python-function-is-a-raster-function.md)); numpy only, no multidimensional input | ~~Fixed list of raster functions~~ `src/Graticula.Host/RasterFunctions` |
 | MCP endpoints | Out of scope | v1-scope §3d |
 | Portal Announcements | **Have since 2026-12-29** | [ADR-382](../adr/ADR-382-an-organization-and-the-project-may-say-something-to-whoever-opens-studio.md): the project's announcements at `/portaladmin/system/announcements`, and the organization's banner and access notices at `portals/{id}/settings` |
 | Disaster recovery endpoints (backup stores, restore, validate) | Partly | Take, list, download, delete and schedule (`BackupEndpoints.cs:58-62`). Restore is CLI-only by decision (ADR-193 §5.5). No validate |

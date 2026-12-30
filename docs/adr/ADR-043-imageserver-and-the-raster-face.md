@@ -20,6 +20,8 @@
 
 > **Amended 2026-10-02 by [ADR-136](ADR-136-an-elevation-model-is-shaded-and-sloped.md).** `allowRasterFunction` is true, for Hillshade, Slope and Aspect.
 
+> **Amended 2026-12-30 by [ADR-395](ADR-395-a-registered-python-function-is-a-raster-function.md).** The functions an image service applies are no longer a fixed list: an organization may register its own in Python.
+
 > **Amended 2026-10-03 by [ADR-141](ADR-141-an-image-service-answers-about-an-area.md).** `computeStatisticsHistograms` and `getSamples` are answered.
 
 

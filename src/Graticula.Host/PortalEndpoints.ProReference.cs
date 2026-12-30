@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Platform.Admin;
+using Graticula.Platform.Catalog;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -163,6 +164,11 @@ internal static partial class PortalEndpoints
                 });
             }
 
+            // ADR-395: the raster functions registered with the server, at the addresses ArcGIS Server gives them.
+            case "services/types/customrasterfunctions" or "services/types/customrasterfunctions/register"
+                or "services/types/customrasterfunctions/find":
+                return await CustomRasterFunctionsAsync(context, trimmed, cancellation).ConfigureAwait(false);
+
             case "data/validateDataItem":
                 return Results.Ok(new { status = "success" });
 
@@ -208,6 +214,64 @@ internal static partial class PortalEndpoints
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The custom raster functions as ArcGIS Server's administrator directory lists, registers and finds them — ADR-395 §5.5.
+    /// </summary>
+    private static async Task<IResult> CustomRasterFunctionsAsync(HttpContext context, string what, CancellationToken cancellation)
+    {
+        if (!context.Features.Get<RequestPrincipal>()!.Authorization.Allows(Graticula.Platform.Identity.Privilege.ContentPublishTools))
+        {
+            return AdminError(403, "The raster functions registered here are for who may publish tools (content:publishTools).");
+        }
+
+        IRasterFunctionStore store = context.RequestServices.GetRequiredService<IRasterFunctionStore>();
+
+        if (what.EndsWith("/register", StringComparison.Ordinal))
+        {
+            if (!HttpMethods.IsPost(context.Request.Method))
+            {
+                return AdminError(405, "'register' is a POST.");
+            }
+
+            RasterFunctions.RasterFunctionEndpoints.Outcome outcome =
+                await RasterFunctions.RasterFunctionEndpoints.KeepAsync(context, null, cancellation).ConfigureAwait(false);
+            return outcome.Made is null ? AdminError(outcome.Code, outcome.Why!) : Results.Ok(new { status = "success" });
+        }
+
+        if (what.EndsWith("/find", StringComparison.Ordinal))
+        {
+            string name = ((await AnalysisEndpoints.ParametersOfAsync(context, cancellation).ConfigureAwait(false))("rftName") ?? string.Empty).Trim();
+
+            // By its name, or by its id: ArcGIS's own refusal speaks of an id.
+            return store.List().FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+                    || f.Id.ToString("N").Equals(name.Replace("-", string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase)) is { } found
+                ? Results.Ok(new
+                {
+                    zipFilename = found.PackageName,
+                    portalItemId = found.Id.ToString("N"),
+                    rftName = found.Name,
+                    rftFileName = found.TemplateName,
+                    id = found.Id.ToString("N"),
+                    revision = found.Revision,
+                })
+                : AdminError(500, $"Failed to find registered custom raster function with id '{name}'.");
+        }
+
+        return Results.Ok(new
+        {
+            customRasterFunctions = store.List().Select(f => new
+            {
+                id = f.Id.ToString("N"),
+                rftName = f.Name,
+                created = f.CreatedAt.ToUnixTimeMilliseconds(),
+                updated = f.UpdatedAt.ToUnixTimeMilliseconds(),
+                revision = f.Revision,
+                rftFileName = f.TemplateName,
+                uploadItemId = f.Id.ToString("N"),
+            }),
+        });
     }
 
     /// <summary>Each registered PostgreSQL database as an ArcGIS Server data item.</summary>

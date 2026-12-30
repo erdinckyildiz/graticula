@@ -3981,6 +3981,12 @@ function route() {
     return;
   }
 
+  // The registered raster functions — `#/rasterfunctions` (ADR-395).
+  if (rest[0] === "rasterfunctions") {
+    showRasterFunctions(rest[1] ? decodeURIComponent(rest[1]) : null);
+    return;
+  }
+
   // A member's profile — `#/user/{name}` (2026-10-17), Studio's, as Portal's user page is.
   if (rest[0] === "user" && rest[1]) {
     showProfile(decodeURIComponent(rest[1]));
@@ -5669,6 +5675,8 @@ async function loadMyContent() {
   ]);
   // ADR-223: toolboxes too, optional as the documents are; read here so New item knows whether to offer one.
   toolboxAnswer = await api("/content/toolboxes").catch(() => ({ toolboxes: [], mayPublish: false })) || toolboxAnswer;
+  // ADR-395: the organization's raster functions, optional in the same way.
+  rasterFunctionAnswer = await api("/content/rasterfunctions").catch(() => null) || rasterFunctionAnswer;
   if (docs.accepted) {
     docRules = {
       accepted: docs.accepted, maximumBytes: docs.maximumBytes || docRules.maximumBytes, mayCreate: docs.mayCreate !== false,
@@ -5722,7 +5730,7 @@ function drawMyContentList() {
   const { answer, maps, docs } = contentAnswer;
   const mapItems = (maps.webMaps || []).map(mapAsItem);
   const items = [...(answer.items || []), ...mapItems, ...((docs || {}).documents || []).map(docAsItem),
-    ...(toolboxAnswer.toolboxes || []).map(toolboxAsItem)];
+    ...(toolboxAnswer.toolboxes || []).map(toolboxAsItem), ...(rasterFunctionAnswer.rasterFunctions || []).map(rasterFunctionAsItem)];
   // Counted here, by the same rule the list is filtered by, so a tab's number is what pressing it shows.
   const counts = Object.fromEntries(CONTENT_SCOPES.map(([key]) =>
     [key, items.filter(i => inContentScope(i, key)).length]));
@@ -5927,6 +5935,7 @@ function drawMyContentList() {
           if (i.map) return mapRow(i);
           if (i.doc) return docRow(i);
           if (i.toolbox) return toolboxRow(i);
+          if (i.rasterFunction) return rasterFunctionRow(i);
 
           // The map is driven per layer, and a service's cover layer is the one this row draws and
           // shows. A multi-layer service is opened from its own page for the rest.
@@ -26867,7 +26876,7 @@ function dbconnServerKind(kind) {
 
   $("dcServerHint").innerHTML = kind === "oracle"
     ? "Every table with an <code>SDO_GEOMETRY</code> column and a spatial index can be published, read and "
-      + "edited where it is — no geodatabase is installed or read. It lists the user's own tables and those the "
+      + "edited where it is. A geodatabase that is already there is read and not edited. It lists the user's own tables and those the "
       + "user may select from, and Test is what checks the connection: Oracle names one database, its service."
     : kind === "mysql"
       ? "MySQL 8.0 or later, or MariaDB 10.6 or later — which one is read from the server. Every table whose geometry "
@@ -29598,6 +29607,11 @@ function drawItemKinds() {
         <span class="glyph">${icon("analysis")}</span>
         <span><b>Python toolbox</b>
           <span>Publish tools written against grapy as a geoprocessing service your organization can run.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindRasterFunction">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Raster function</b>
+          <span>Register a Python function that image services apply to their images, as they do slope or NDVI.</span></span>
       </button>` : ""}
       <button type="button" class="newtile" id="kindMcpCatalog">
         <span class="glyph">${icon("analysis")}</span>
@@ -43418,6 +43432,7 @@ function homeHref(i) {
   if (i.map) return `#/map/${encodeURIComponent(i.map.id)}`;
   if (i.doc) return `#/item/${encodeURIComponent(i.doc.id)}`;
   if (i.toolbox) return `#/toolbox/${encodeURIComponent(i.toolbox.name)}`;
+  if (i.rasterFunction) return `#/rasterfunctions/${encodeURIComponent(i.rasterFunction.id)}`;
   return `#/service/${String(i.name).split("/").map(encodeURIComponent).join("/")}`;
 }
 
@@ -43448,7 +43463,7 @@ function homeInitials(text) {
 
 /** One item as a home card: its picture, its title, what it is and whose. */
 function homeCard(i) {
-  const title = i.map || i.doc || i.toolbox ? i.name : titleOfItem(i);
+  const title = i.map || i.doc || i.toolbox || i.rasterFunction ? i.name : titleOfItem(i);
   const kind = i.map ? "Web map" : i.doc ? (DOC_KINDS[i.doc.kind] || i.doc.type || "Document") : itemTypeName(i.kind);
   return `<li class="homecard"><a href="${homeHref(i)}">
       <span class="homecardpic" aria-hidden="true">${homeThumb(i)}</span>
@@ -45950,6 +45965,250 @@ async function drawGroupPartnerCount() {
     slot.textContent = "";
   }
 }
+
+// ---------------------------------------------------------------- raster functions (ADR-395)
+
+/** What `/content/rasterfunctions` last answered. */
+let rasterFunctionAnswer = { rasterFunctions: [], mayRegister: false, refusal: null, fenced: false };
+
+/** A registered function as a Content row's item: the organization's, as everyone in it may use it. */
+function rasterFunctionAsItem(f) {
+  return {
+    rasterFunction: f,
+    name: f.name,
+    bare: f.name,
+    kind: "Raster function",
+    description: f.description || "",
+    tags: [],
+    contentFolder: null,
+    owner: f.owner,
+    sharing: "organization",
+    manages: f.mayChange,
+    updated: f.updated,
+    scope: f.owner && f.owner === signedInAs ? "mine" : "organization",
+  };
+}
+
+function rasterFunctionRow(i) {
+  const open = `#/rasterfunctions/${encodeURIComponent(i.rasterFunction.id)}`;
+  const facts = [
+    pill(i.sharing),
+    i.scope !== "mine" && i.owner ? `<span title="Owner" translate="no">${h(i.owner)}</span>` : "",
+    `<span title="Files last changed">${day(i.updated)}</span>`,
+  ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
+
+  return `<tr class="mediarow">
+    <td class="pick"></td>
+    <td class="thumbcell"><a class="thumblink" tabindex="-1" aria-hidden="true" href="${open}">
+      <div class="thumb doctile" aria-hidden="true">${icon("analysis")}<span>PY</span></div></a></td>
+    <td class="name">
+      <div class="svctitle"><a href="${open}" translate="no">${h(i.name)}</a>
+        <span class="svctype type">Raster function</span></div>
+      <p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>
+      <div class="svcmeta">${facts}</div>
+    </td>
+    <td class="acts"></td>
+  </tr>`;
+}
+
+/** What a function's parameter takes, as its author's `dataType` says it. */
+const rasterParameterKind = p => ({ raster: "Image", rasters: "Images", numeric: "Number", string: "Text", boolean: "Yes or no" })[p.dataType] || p.dataType;
+
+/** The raster functions page `#/rasterfunctions`: what is registered, and for whoever may publish tools, registering another. */
+async function showRasterFunctions(id) {
+  showView("view-rasterfunctions", "content");
+  $("rfSub").textContent = "";
+  $("rfForm").innerHTML = "";
+  $("rfSays").textContent = "";
+  $("rfSays").classList.remove("bad-inline");
+  $("rfList").innerHTML = `<p class="hint">Loading…</p>`;
+  rasterFunctionNotice = null;
+  $("rfTitle").focus({ preventScroll: true });
+
+  try {
+    rasterFunctionAnswer = await api("/content/rasterfunctions");
+  } catch (e) {
+    $("rfList").innerHTML = `<p class="bad-inline">${h(e instanceof TypeError ? "The server could not be reached. Try again." : e.message)}</p>`;
+    return;
+  }
+
+  $("rfForm").innerHTML = !rasterFunctionAnswer.mayRegister ? ""
+    : rasterFunctionAnswer.refusal ? `<p class="bad-inline">${h(rasterFunctionAnswer.refusal)}</p>`
+    : `<section class="tbtool" aria-labelledby="rfNewHead">
+        <h2 id="rfNewHead">Register a function</h2>
+        <div class="stacked"><label for="rfFile">Function</label>
+          <input type="file" id="rfFile" accept=".zip" aria-describedby="rfsays_file rfFileSays">
+          <p class="hint rfsays" id="rfsays_file" role="status" aria-live="polite" translate="no"></p></div>
+        <p class="hint" id="rfFileSays">A zip, up to 2 MB: one Python file and, if you have one, its function template with the same name:
+          <span translate="no"><code>MySlope.py</code>, <code>MySlope.rft.xml</code> / <code>MySlope.rft.json</code></span></p>
+        <div class="stacked"><label for="rfName">Name <span class="hint">(optional)</span></label>
+          <input type="text" id="rfName" maxlength="100" autocomplete="off" spellcheck="false" aria-describedby="rfsays_name rfNameSays">
+          <p class="hint rfsays" id="rfsays_name" role="status" aria-live="polite" translate="no"></p></div>
+        <p class="hint" id="rfNameSays">The name maps and analysis call it by. Left empty, it is the template's name, or the Python file's.</p>
+        <p class="hint">${rasterFunctionAnswer.fenced
+          ? "It runs on this server in a process of its own, with no network and limits on memory and time."
+          : "This server runs it without the sandbox: an operator switched it off for development (Graticula:Tools:UnsafeUnfenced)."}</p>
+        <p class="hint">Everyone who can see an image service can have it applied to the images.</p>
+        <div class="row"><button type="button" class="primary" id="rfRegister">Register</button></div>
+      </section>`;
+  drawRasterFunctions();
+  // Opened from its row in Content.
+  if (id) $(`rf_${id}`)?.focus();
+}
+
+/** The list, drawn again after each change without the form losing what was typed. */
+function drawRasterFunctions() {
+  const all = rasterFunctionAnswer.rasterFunctions || [];
+  $("rfSub").textContent = all.length === 0 ? "" : all.length === 1 ? "1 registered" : `${num(all.length)} registered`;
+  $("rfList").innerHTML = all.length === 0 ? `<p class="empty">No raster functions yet.</p>
+    <p class="hint">${rasterFunctionAnswer.mayRegister
+      ? "Register a zip whose Python file has a class with getParameterInfo and updatePixels, as ArcGIS raster functions do."
+      : "Somebody who may publish tools can register one."}</p>` : all.map(f => `
+    <section class="tbtool" aria-labelledby="rf_${h(f.id)}">
+      <h2 id="rf_${h(f.id)}" tabindex="-1" ${rasterFunctionNotice?.id === f.id ? ` aria-describedby="rfnotice"` : ""}><bdi translate="no">${h(f.name)}</bdi></h2>
+      ${rasterFunctionNotice?.id === f.id ? `<p class="hint" id="rfnotice">${h(rasterFunctionNotice.text)}</p>` : ""}
+      ${f.description ? `<p><bdi translate="no">${h(f.description)}</bdi></p>` : ""}
+      <p class="rowmeta">${[f.owner ? `<bdi translate="no">${h(f.owner)}</bdi>` : "", `<span title="Files last changed">${day(f.updated)}</span>`,
+        `<bdi translate="no">${h(f.file)}</bdi>`].filter(Boolean).join(`<span class="sep" aria-hidden="true"> · </span>`)}</p>
+      <div class="tablewrap" data-rf-table="${h(f.name)}"><table class="rfparams">
+        <thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Default</th></tr></thead>
+        <tbody>${f.parameters.map(p => `<tr>
+          <th scope="row" translate="no"><code>${h(p.name)}</code>${p.displayName && p.displayName !== p.name ? ` <bdi>${h(p.displayName)}</bdi>` : ""}
+            ${p.description ? `<div class="hint"><bdi translate="no">${h(p.description)}</bdi></div>` : ""}</th>
+          <td>${h(rasterParameterKind(p))}${p.domain ? `<div class="hint" translate="no">${p.domain.map(d => `<bdi>${h(d)}</bdi>`).join(", ")}</div>` : ""}</td>
+          <td>${p.dataType.startsWith("raster") ? (!p.required ? "None" : f.parameters.filter(x => x.dataType.startsWith("raster") && x.required).length > 1 ? "Required" : "The image itself")
+            : p.value === null || p.value === undefined ? (p.required ? "Required" : "None")
+            : p.dataType === "boolean" ? (p.value ? "Yes" : "No") : `<bdi translate="no">${h(p.value)}</bdi>`}</td></tr>`).join("")}</tbody></table></div>
+      <p class="hint">${f.listed ? "Image services list it, and Map Viewer offers it under an imagery layer's Shown as."
+        : "It needs more than one image or a value: raster analysis takes it, and a map only when its values are given."}</p>
+      ${f.mayChange ? `<div class="row">
+        <button type="button" data-rf-replace="${h(f.id)}" aria-label="${h(sentence("Replace the files of {0}", f.name))}">Replace files…</button>
+        <button type="button" data-rf-download="${h(f.id)}" aria-label="${h(sentence("Download {0}", f.name))}">Download</button>
+        <span class="fill"></span>
+        <button type="button" class="danger" data-rf-delete="${h(f.id)}" aria-label="${h(sentence("Delete {0}", f.name))}">Delete…</button></div>` : ""}
+      <p class="hint rfsays" id="rfsays_${h(f.id)}" role="status" aria-live="polite" translate="no"></p>
+    </section>`).join("");
+  rasterFunctionTables();
+}
+
+/** What the server had to say of the function that was registered last, under its name: the focus goes there. */
+let rasterFunctionNotice = null;
+
+/** A table wider than its card is scrolled, by the keyboard too; one that fits is no stop on the way. */
+function rasterFunctionTables() {
+  for (const box of document.querySelectorAll("[data-rf-table]")) {
+    const wide = box.scrollWidth > box.clientWidth;
+    if (wide) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", sentence("Parameters of {0}", box.dataset.rfTable));
+    } else {
+      for (const name of ["tabindex", "role", "aria-label"]) box.removeAttribute(name);
+    }
+  }
+}
+window.addEventListener("resize", rasterFunctionTables);
+
+/** Says how something went: under the function it is about, under the form's `file` or `name`, or under the form; `bad` where it did not go. In the reader's language here, so that a
+    function's own words in it — an error of Python's — are not taken for the page's and translated a second time. */
+function rasterFunctionSays(text, bad = false, before = "", id = null) {
+  const say = words => (words && window.GraticulaI18n?.say ? window.GraticulaI18n.say(words) : words);
+  const line = id ? $(`rfsays_${id}`) : $("rfSays");
+  for (const other of document.querySelectorAll("#rfSays, .rfsays")) if (other !== line) other.textContent = "";
+  if (!line) return;
+  line.translate = false;
+  line.classList.toggle("bad-inline", bad);
+  line.textContent = [say(before), say(text)].filter(Boolean).join(" ");
+  if (bad) line.scrollIntoView({ block: "nearest" });
+}
+
+/** Sends a zip, for a new function or in place of one's files, and draws what came of it. */
+async function sendRasterFunction(button, file, id) {
+  if (button.getAttribute("aria-disabled") === "true") return;
+  // Not `disabled`: it keeps the focus while the server runs the function to read what it takes.
+  button.setAttribute("aria-disabled", "true");
+  $("rfName")?.removeAttribute("aria-invalid");
+  rasterFunctionSays("Reading the function: it is run once to list what it takes…", false, "", id);
+  const form = new FormData();
+  form.set("file", file);
+  if (!id && $("rfName").value.trim()) form.set("name", $("rfName").value.trim());
+
+  try {
+    const { rasterFunction: made, notice } = await api(`/content/rasterfunctions${id ? `/${encodeURIComponent(id)}` : ""}`, { method: id ? "PUT" : "POST", body: form });
+    rasterFunctionAnswer = await api("/content/rasterfunctions");
+    rasterFunctionNotice = notice ? { id: made.id, text: notice } : null;
+    drawRasterFunctions();
+    if (!id) { $("rfFile").value = ""; $("rfName").value = ""; rasterFunctionSays(""); }
+    toast(sentence(id ? "The files of {0} are replaced." : "{0} is registered.", made.name), true);
+    $(`rf_${made.id}`)?.focus();
+  } catch (e) {
+    // A name that is taken, which the reader changes or gives.
+    const taken = !id && e.status === 409;
+    if (taken) {
+      $("rfName").setAttribute("aria-invalid", "true");
+      $("rfName").focus();
+    }
+    rasterFunctionSays(e instanceof TypeError ? "The server could not be reached. Try again." : e.message, true,
+      id ? "Not replaced:" : "Not registered:", taken ? "name" : id);
+  } finally {
+    button.removeAttribute("aria-disabled");
+  }
+}
+
+document.addEventListener("click", async event => {
+  const t = event.target instanceof Element ? event.target.closest("#kindRasterFunction, #rfRegister, [data-rf-replace], [data-rf-download], [data-rf-delete]") : null;
+  if (!t) return;
+
+  if (t.id === "kindRasterFunction") {
+    $("addItem").close();
+    location.hash = "#/rasterfunctions";
+    return;
+  }
+
+  if (t.id === "rfRegister") {
+    const file = $("rfFile").files?.[0];
+    if (!file) {
+      $("rfFile").focus();
+      rasterFunctionSays("Not registered: choose the function's zip.", true, "", "file");
+      return;
+    }
+    await sendRasterFunction(t, file, null);
+    return;
+  }
+
+  const f = (rasterFunctionAnswer.rasterFunctions || []).find(x => x.id === (t.dataset.rfReplace || t.dataset.rfDownload || t.dataset.rfDelete));
+  if (!f) return;
+
+  if (t.dataset.rfReplace) {
+    const pick = document.createElement("input");
+    pick.type = "file";
+    pick.accept = ".zip";
+    pick.addEventListener("change", () => { if (pick.files?.[0]) sendRasterFunction(t, pick.files[0], f.id); });
+    pick.click();
+    return;
+  }
+
+  if (t.dataset.rfDownload) {
+    const link = document.createElement("a");
+    link.href = `/content/rasterfunctions/${encodeURIComponent(f.id)}/package`;
+    link.download = f.file;
+    link.click();
+    return;
+  }
+
+  if (!confirm(sentence("Delete {0}? Maps and layers that are shown through it will say that there is no such function. This cannot be undone.", f.name))) return;
+  try {
+    await api(`/content/rasterfunctions/${encodeURIComponent(f.id)}`, { method: "DELETE" });
+    const at = rasterFunctionAnswer.rasterFunctions.findIndex(x => x.id === f.id);
+    rasterFunctionAnswer.rasterFunctions = rasterFunctionAnswer.rasterFunctions.filter(x => x.id !== f.id);
+    const next = rasterFunctionAnswer.rasterFunctions[Math.min(at, rasterFunctionAnswer.rasterFunctions.length - 1)];
+    drawRasterFunctions();
+    toast(sentence("{0} is deleted.", f.name), true);
+    $(next ? `rf_${next.id}` : "rfTitle").focus();
+  } catch (e) {
+    rasterFunctionSays(e instanceof TypeError ? "The server could not be reached. Try again." : e.message, true, "Not deleted:", f.id);
+  }
+});
 
 // ---------------------------------------------------------------- toolboxes (ADR-223 condition 5)
 

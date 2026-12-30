@@ -6,7 +6,7 @@
 | **Confidence** | `MEDIUM` — the REST door is Esri's documented `GenerateRaster` and the arithmetic is the server's own (ADR-136, ADR-151, ADR-156); the job model, the limits and the privilege are this ADR's, and the points marked INFERRED (§5.11) are not settled by any document read |
 | **Decided** | 2026-12-08, **by owner decision**. Asked how band 2's raster analysis should be met, the owner answered *"Sonucu yeni görüntü servisi olarak yaz"* — write the result as a new image service. **That a raster analysis result is saved as a new hosted image service is the owner's. The function set, the door, the job model, the limits and the privilege are this ADR's.** |
 | **Supersedes** | — |
-| **Superseded by** | — |
+| **Superseded by** | — · **Extended by [ADR-395](ADR-395-a-registered-python-function-is-a-raster-function.md)** (2026-12-30): a chain may also name functions that an organization registered |
 | **Reopens** | [ADR-281](ADR-281-owner-decisions-on-what-3d-left-partly-built.md) §5.4's last two sentences: *"A result saved as a new image service is not part of this decision. It would need a raster write path the server does not have."* ADR-281 is amended with a pointer here and is otherwise unchanged. |
 
 > Status values: `DRAFT`, `REQUIRES PROTOTYPE`, `REQUIRES BENCHMARK`,
