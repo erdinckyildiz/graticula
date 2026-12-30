@@ -65,9 +65,9 @@ form now has Survey123's tabs. Nothing is drawn twice and no id exists twice.
 - **Analyze is the summary Results already drew, moved.** Survey123's Analyze has a chart per question with its own
   filter and chart types; this one has counts per choice and the lowest, highest and average of a number, and counts by
   the filter set on Data.
-- **Feature layer is not on New form.** Survey123 offers a form from an existing layer's fields. This server makes one
-  only through the assistant's and MCP's `create_form`; offering it on the page would mean repeating that rule in the
-  browser, so it waits for a route of its own (condition 3).
+- **Feature layer is not on New form.** Survey123 offers a form from an existing layer's fields. This server made one
+  only through the assistant's and MCP's `create_form`; offering it on the page would have meant repeating that rule in
+  the browser, so it waited for a route of its own. It has one since 2026-12-31 (§5.6).
 
 ## 4. Evidence
 
@@ -99,6 +99,13 @@ form now has Survey123's tabs. Nothing is drawn twice and no id exists twice.
    dialog, and the Inbox, which moved there from the Form panel. A reader who does not manage the form has Overview,
    Analyze and Data.
 5. A form's and a dashboard's crumb is its app's gallery.
+6. **A form can start from a layer** (added 2026-12-31, condition 3). `POST /admin/forms` takes `{title, layer: {service,
+   layer}}` beside a workbook and a blank document. Each field a person may fill in becomes a question, the answers go to
+   that layer, and the answer says how many questions were made and which fields were left out and why. The reading of the
+   fields is one piece of code, `FormFromLayer`, that this route, `create_form` and `update_form` share. The layer is read
+   as the caller, so the route gives nothing the caller could not already open. Studio offers it as *Start from a feature
+   layer* in Add a form and as the *Feature layer* tile on New form. The list there holds the hosted layers the person
+   manages, because a form is published onto a layer and publishing needs that right.
 
 ## Conditions
 
@@ -121,7 +128,9 @@ form now has Survey123's tabs. Nothing is drawn twice and no id exists twice.
    `AppGalleryScreenTests`, four tests, green against a fresh local fixture; the form tests that read Results open
    `?tab=data` now.)
 3. *Feature layer* on New form, once the server has a route that makes a form from a layer's fields for the page and for
-   `create_form` alike.
+   `create_form` alike. **DISCHARGED 2026-12-31** — §5.6. The conformance tests of `create_form` and `update_form` pass on
+   the shared code, and the page's own way was walked in a browser on the local fixture: a hosted layer chosen, the form
+   made, its page opened, and the refusal with nothing chosen puts the focus on the list.
 
 ## 6. Consequences
 

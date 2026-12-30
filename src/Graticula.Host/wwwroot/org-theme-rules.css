@@ -21,6 +21,14 @@
 :root :is(#main > header, #studioBar) #brand .mark .m-a { stroke: var(--org-mark-a); }
 :root :is(#main > header, #studioBar) #brand .mark .m-b { stroke: var(--org-mark-b); }
 
+/* The app launcher's dots and every focus ring on the bar: the page's ink and accent may be the bar's own colour
+   (2026-12-31: on Forest the dots were dark on dark). The launcher's sheet, a panel, keeps the page's. */
+:root :is(#main > header, #studioBar) #aplOpen { color: var(--org-bar-ink); }
+:root :is(#main > header, #studioBar) #aplOpen:is(:hover, [aria-expanded="true"]) { background: var(--org-bar-hover); }
+:root :is(#main > header, #studioBar) > :focus-visible,
+:root :is(#main > header, #studioBar) :is(#brand, #tabs a, #studioNav a, #aplOpen, .asstopen, .usermenu > summary, .barbtn, .end > a, .end > button):focus-visible {
+  outline-color: var(--org-bar-ink); }
+
 /* The console's sections across the bar, above 720 pixels; below, they are in the drawer. */
 @media (min-width: 721px) {
   :root #main > header #tabs a[data-tab], :root #main > header #tabs a[data-link] { color: var(--org-bar-muted); }

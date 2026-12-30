@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Graticula.Host.Forms;
 using Graticula.Platform.Identity;
 
 namespace Graticula.Host.Mcp;
@@ -17,14 +18,8 @@ namespace Graticula.Host.Mcp;
 /// </summary>
 internal static partial class McpCatalog
 {
-    /// <summary>The most questions a form made from a layer is given — one per field, so a wide table is cut, and said.</summary>
-    public const int MostDerivedQuestions = 100;
-
     /// <summary>The most layers one web map is made with.</summary>
     public const int MostMapLayers = 25;
-
-    private static readonly string[] SkippedFieldTypes =
-        ["esriFieldTypeOID", "esriFieldTypeGlobalID", "esriFieldTypeGeometry"];
 
     private static readonly string[] Prefixes =
         ["yotta:Y:1", "zeta:Z:1", "exa:E:1", "peta:P:1", "tera:T:1", "giga:G:1", "mega:M:1", "kilo:k:1", "base::1", "deci:d:0", "centi:c:0", "milli:m:0", "micro:µ:0", "nano:n:0"];
@@ -95,8 +90,6 @@ internal static partial class McpCatalog
         string? service = a.Optional("service") is { Length: > 0 } s ? Service(s) : null;
         int layer = a.Integer("layer") ?? 0;
         string? submission = null;
-        JsonObject? fields = null;
-        List<string> said = [];
 
         if (service is not null)
         {
@@ -105,32 +98,33 @@ internal static partial class McpCatalog
                 return McpToolResult.Bad("This server's address is not known here, so a form cannot name a layer to write to.");
             }
 
-            RestAnswer described = await c.Rest.SendAsync(new RestRequest("GET", $"/rest/services/{service}/FeatureServer/{layer}", F()), t).ConfigureAwait(false);
-
-            if (described.Refused || described.Json is not JsonObject json || json["error"] is not null)
-            {
-                return McpToolResult.Refused(described, $"{service}/{layer}");
-            }
-
-            fields = json;
             submission = $"{c.Origin}/rest/services/{service}/FeatureServer/{layer}";
         }
 
-        JsonObject model;
+        JsonObject body = new() { ["title"] = title };
 
         if (a["model"] is JsonObject whole)
         {
-            model = (JsonObject)whole.DeepClone();
+            body["model"] = whole.DeepClone();
         }
         else if (a["questions"] is JsonArray questions)
         {
-            model = FormModel(title, Questions(questions), submission);
+            if (service is not null)
+            {
+                RestAnswer described = await c.Rest.SendAsync(new RestRequest("GET", $"/rest/services/{service}/FeatureServer/{layer}", F()), t).ConfigureAwait(false);
+
+                if (described.Refused || described.Json is not JsonObject json || json["error"] is not null)
+                {
+                    return McpToolResult.Refused(described, $"{service}/{layer}");
+                }
+            }
+
+            body["model"] = FormFromLayer.Model(title, Questions(questions), submission);
         }
-        else if (fields is not null)
+        else if (service is not null)
         {
-            (IReadOnlyList<FormQuestionSpec> derived, IReadOnlyList<string> left) = QuestionsOf(fields);
-            model = FormModel(title, derived, submission);
-            said.AddRange(left);
+            // The route makes the questions from the layer's fields, as it does for Studio's New form (ADR-353 §5.6).
+            body["layer"] = new JsonObject { ["service"] = service, ["layer"] = layer };
         }
         else
         {
@@ -138,7 +132,7 @@ internal static partial class McpCatalog
         }
 
         RestAnswer made = await c.Rest.SendAsync(
-            new RestRequest("POST", "/admin/forms", Json: new JsonObject { ["title"] = title, ["model"] = model }.ToJsonString()), t).ConfigureAwait(false);
+            new RestRequest("POST", "/admin/forms", Json: body.ToJsonString()), t).ConfigureAwait(false);
 
         if (made.Refused || made.Json is not JsonObject answer || answer["id"]?.ToString() is not { Length: > 0 } id)
         {
@@ -149,15 +143,15 @@ internal static partial class McpCatalog
         {
             ["id"] = id,
             ["title"] = title,
-            ["questions"] = (model["sheets"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(sh => sh["name"]?.ToString() == "survey")?["rows"]?.AsArray().Count,
+            ["questions"] = answer["questions"]?.DeepClone(),
             ["writesTo"] = submission,
             ["page"] = $"{c.Origin}/studio/#/item/{id}",
             ["notices"] = answer["notices"]?.DeepClone(),
         };
 
-        if (said.Count > 0)
+        if (answer["leftOut"] is JsonArray { Count: > 0 } left)
         {
-            result["leftOut"] = new JsonArray([.. said.Select(x => (JsonNode)x)]);
+            result["leftOut"] = left.DeepClone();
         }
 
         if (a.Flag("publish") == true)
@@ -177,15 +171,6 @@ internal static partial class McpCatalog
 
         return McpToolResult.Ok(result, id, made.Status);
     }
-
-    /// <summary>One question as the tool writes it into the survey sheet.</summary>
-    /// <param name="Type">Its XLSForm type, without a list name.</param>
-    /// <param name="Name">Its name, the field it is stored in.</param>
-    /// <param name="Label">What it asks.</param>
-    /// <param name="Required">Whether it must be answered.</param>
-    /// <param name="Hint">A hint, or null.</param>
-    /// <param name="Choices">For a select, its choices as (name, label).</param>
-    internal sealed record FormQuestionSpec(string Type, string Name, string Label, bool Required, string? Hint, IReadOnlyList<(string Name, string Label)> Choices);
 
     /// <summary>The questions a model wrote, read and checked enough to be put into sheets.</summary>
     internal static IReadOnlyList<FormQuestionSpec> Questions(JsonArray questions)
@@ -226,131 +211,6 @@ internal static partial class McpCatalog
         }
 
         return read.Count > 0 ? read : throw new McpArgumentException("'questions' is empty.");
-    }
-
-    /// <summary>
-    /// A question for each field of a layer a person fills in, and a location question for its geometry — the form
-    /// Survey123 makes from an existing layer (ADR-345 §5.2). Returns what was left out and why.
-    /// </summary>
-    internal static (IReadOnlyList<FormQuestionSpec> Questions, IReadOnlyList<string> LeftOut) QuestionsOf(JsonObject layer)
-    {
-        List<FormQuestionSpec> questions = [];
-        List<string> left = [];
-        string? geometry = layer["geometryType"]?.ToString() switch
-        {
-            "esriGeometryPoint" => "geopoint",
-            "esriGeometryPolyline" => "geotrace",
-            "esriGeometryPolygon" => "geoshape",
-            null or "" => null,
-            var other => throw new McpArgumentException($"The layer's geometry is {other}, which a form has no question for; name a point, line or polygon layer, or a table."),
-        };
-
-        if (geometry is not null)
-        {
-            questions.Add(new FormQuestionSpec(geometry, "location", "Location", true, null, []));
-        }
-
-        HashSet<string> tracking = new(StringComparer.OrdinalIgnoreCase);
-
-        if (layer["editFieldsInfo"] is JsonObject editing)
-        {
-            foreach (string key in new[] { "creationDateField", "creatorField", "editDateField", "editorField" })
-            {
-                if (editing[key]?.ToString() is { Length: > 0 } f)
-                {
-                    tracking.Add(f);
-                }
-            }
-        }
-
-        foreach (JsonObject field in (layer["fields"] as JsonArray ?? []).OfType<JsonObject>())
-        {
-            string name = field["name"]?.ToString() ?? string.Empty;
-            string type = field["type"]?.ToString() ?? string.Empty;
-
-            if (name.Length == 0 || SkippedFieldTypes.Contains(type) || tracking.Contains(name)
-                || field["editable"]?.GetValueKind() == JsonValueKind.False)
-            {
-                continue;
-            }
-
-            if (questions.Count >= MostDerivedQuestions)
-            {
-                left.Add($"{name}: a form made from a layer has at most {MostDerivedQuestions} questions.");
-                continue;
-            }
-
-            string label = field["alias"]?.ToString() is { Length: > 0 } alias ? alias : name;
-            bool required = field["nullable"]?.GetValueKind() == JsonValueKind.False;
-            List<(string, string)> coded = (field["domain"]?["codedValues"] as JsonArray ?? [])
-                .OfType<JsonObject>()
-                .Select(v => (v["code"]?.ToString() ?? string.Empty, v["name"]?.ToString() ?? v["code"]?.ToString() ?? string.Empty))
-                .Where(v => v.Item1.Length > 0)
-                .ToList();
-
-            string? question = coded.Count > 0 && type is "esriFieldTypeString" or "esriFieldTypeSmallInteger" or "esriFieldTypeInteger"
-                ? "select_one"
-                : type switch
-                {
-                    "esriFieldTypeString" => "text",
-                    "esriFieldTypeSmallInteger" or "esriFieldTypeInteger" or "esriFieldTypeBigInteger" => "integer",
-                    "esriFieldTypeDouble" or "esriFieldTypeSingle" => "decimal",
-                    "esriFieldTypeDate" => "dateTime",
-                    "esriFieldTypeDateOnly" => "date",
-                    _ => null,
-                };
-
-            if (question is null)
-            {
-                left.Add($"{name}: a {type} field has no question that writes it.");
-                continue;
-            }
-
-            questions.Add(new FormQuestionSpec(question, name, label, required, null, coded));
-        }
-
-        return (questions, left);
-    }
-
-    /// <summary>The XLSForm model POST <c>/admin/forms</c> takes: survey, choices and settings sheets.</summary>
-    internal static JsonObject FormModel(string title, IReadOnlyList<FormQuestionSpec> questions, string? submission)
-    {
-        JsonArray survey = [];
-        JsonArray choices = [];
-
-        foreach (FormQuestionSpec q in questions)
-        {
-            string type = q.Type;
-
-            if (q.Type is "select_one" or "select_multiple")
-            {
-                string list = $"{q.Name}_list";
-                type = $"{q.Type} {list}";
-
-                foreach ((string name, string label) in q.Choices)
-                {
-                    choices.Add(new JsonArray(list, name, label));
-                }
-            }
-
-            survey.Add(new JsonArray(type, q.Name, q.Label, q.Required ? "yes" : string.Empty, q.Hint ?? string.Empty));
-        }
-
-        JsonArray sheets =
-        [
-            new JsonObject { ["name"] = "survey", ["columns"] = new JsonArray("type", "name", "label", "required", "hint"), ["rows"] = survey },
-        ];
-
-        if (choices.Count > 0)
-        {
-            sheets.Add(new JsonObject { ["name"] = "choices", ["columns"] = new JsonArray("list_name", "name", "label"), ["rows"] = choices });
-        }
-
-        JsonArray settings = submission is null ? new JsonArray("form_title") : new JsonArray("form_title", "submission_url");
-        JsonArray values = submission is null ? new JsonArray(title) : new JsonArray(title, submission);
-        sheets.Add(new JsonObject { ["name"] = "settings", ["columns"] = settings, ["rows"] = new JsonArray(values) });
-
-        return new JsonObject { ["format"] = "xlsform/1", ["sheets"] = sheets };
     }
 
     // ------------------------------------------------------------------------------------------------------- web map

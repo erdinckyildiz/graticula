@@ -274,7 +274,7 @@ None recorded.
    server's log), not the restore. Of the 44, 22 cannot find the repository root (this build's output is outside the
    tree), 7 are user toolboxes that need Linux's Landlock, and the rest — a wrong password reported *Usable* by a
    cluster that trusts local logins, the request-log tests reading another fixture's log — were read and none touches a
-   restored row; **they were not compared against a run on ae8e76c7**, which is why this is partly.
+   restored row; **they were not compared against a run on ae8e76c7**, so that day proved half of it.
    **DISCHARGED 2026-12-09 — the same suite before and after a restore, failure for failure** (branch n1209-forms, the
    host built from a7d7d8de, whose code this branch did not change; local fixture on port 18683, database `gisn1209f`,
    seeded as CI seeds it, the Conformance tests built in the tree so none looks for the repository root in vain).

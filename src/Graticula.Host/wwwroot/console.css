@@ -8169,6 +8169,23 @@ th.tick .tickword { display: none; }
   :root[data-theme="dark"] #view-groups > .pagehead > #groupScope button:hover { background: rgba(255, 255, 255, .08); }
   #view-groups > .pagehead > #groupScope button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 }
+/* Organization's Members and Settings wear the same band (ADR-360 condition 3): the name at its start, the two pages as its
+   tabs, the settings column under it. Two tabs fit beside the name at every width above a phone's. */
+nav.orgstrip > .orgname { display: none; }
+#formLayerPart:not([hidden]) { margin-top: var(--gap-3); }
+@media (min-width: 721px) {
+  :root .view > nav.orgstrip { display: flex; align-items: stretch; gap: 0; min-height: 60px; margin: 0 0 var(--gap-4); padding: 0;
+    padding-inline-start: 24px; border: 0; border-radius: var(--round-lg); background: var(--band, #1565d8); overflow: hidden; }
+  nav.orgstrip > .orgname { display: flex; align-items: center; margin-inline-end: auto; color: #fff; font-size: 22px; font-weight: 600;
+    white-space: nowrap; }
+  :root nav.orgstrip > a { display: flex; align-items: center; min-height: 60px; margin: 0; padding: 0 18px; border: 0; border-radius: 0;
+    background: none; color: rgba(255, 255, 255, .94); font-size: 14.5px; font-weight: 400; text-decoration: none; }
+  :root nav.orgstrip > a:hover { background: rgba(0, 0, 0, .12); color: #fff; }
+  :root nav.orgstrip > a[aria-current="page"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #fff; }
+  :root nav.orgstrip > a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  :root[data-theme="dark"] nav.orgstrip > a[aria-current="page"] { background: rgba(255, 255, 255, .14); }
+  :root[data-theme="dark"] nav.orgstrip > a:hover { background: rgba(255, 255, 255, .08); }
+}
 /* Below 1,100 pixels the title and the tabs do not fit one row in every language (Content's five are 755 pixels in English,
    791 in Turkish): the title takes the band's first row and the tabs its second, wrapping rather than hiding one. */
 @media (min-width: 721px) and (max-width: 1100px) {

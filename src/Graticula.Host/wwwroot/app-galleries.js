@@ -619,9 +619,8 @@ function agNewItem(tile) {
 }
 
 /**
- * New form: Survey123's New survey page, with the ways this server makes one. Feature layer (a form from a layer's
- * fields) is not offered yet: the server makes it only through the assistant's create_form, and the page would have to
- * repeat that rule (ADR-353 §4).
+ * New form: Survey123's New survey page, with the ways this server makes one. Feature layer sends the layer's name and the
+ * server makes the questions, by the rule the assistant's create_form uses (ADR-353 §5.6).
  */
 function agOpenMake() {
   const assistant = $("asstOpen") && !$("asstOpen").hidden;
@@ -639,6 +638,8 @@ function agOpenMake() {
         <b>Blank form</b><span>Start from nothing and add questions one at a time in the designer.</span></button></li>
       ${assistant ? `<li><button type="button" data-ag-make="assistant">${glyph('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>')}
         <b>With the assistant</b><span>Say what the form is for and the assistant writes the questions for you to approve.</span></button></li>` : ""}
+      <li><button type="button" data-ag-make="layer">${glyph('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5"/>')}
+        <b>Feature layer</b><span>Choose a layer you have. Each field becomes a question, and the answers go to that layer.</span></button></li>
       <li><button type="button" data-ag-make="xlsform">${glyph('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12l4 5M13 12l-4 5"/>')}
         <b>XLSForm workbook</b><span>Upload a form made in Survey123 Connect or any spreadsheet, and publish it as it is.</span></button></li>
     </ul>
@@ -656,11 +657,10 @@ function agCloseMake(focus = true) {
 }
 
 function agMake(how) {
-  if (how === "blank" || how === "xlsform") {
+  if (how === "blank" || how === "xlsform" || how === "layer") {
     agNewItem("kindForm");
     // The form step asks how to start; the choice made here is made there too.
-    const radio = $(how === "blank" ? "formPathBlank" : "formPathUpload") || document.querySelector(
-      `input[name="formPath"][value="${how === "blank" ? "blank" : "upload"}"]`);
+    const radio = $({ blank: "formPathBlank", layer: "formPathLayer", xlsform: "formPathUpload" }[how]);
     if (radio && !radio.checked) radio.click();
     return;
   }

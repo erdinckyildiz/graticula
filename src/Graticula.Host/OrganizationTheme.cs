@@ -178,14 +178,14 @@ internal static class OrganizationTheme
                 ("--org-mark-a", on),
                 ("--org-mark-b", muted.Hex));
 
-            // The action colour replaces the accent on the light theme; the dark theme keeps its own, chosen for a dark
-            // ground.
+            // The action colour is the accent on the light theme; the dark theme's accent is derived from it (DarkAccent).
             css.Append(Studio).Append(":not([data-theme=\"dark\"]) {").Append(bars).Append(Vars(
                 ("--accent", act.Hex),
                 ("--accent-hot", Mix(White, act, 0.12).Hex),
                 ("--accent-soft", soft.Hex),
                 ("--accent-ink", AccentInk(act, soft).Hex),
-                ("--accent-line", Mix(act, White, 0.28).Hex))).Append("}\n");
+                ("--accent-line", Mix(act, White, 0.28).Hex),
+                ("--band", Band(act).Hex))).Append("}\n");
 
             // On the dark theme the organisation's bar is drawn only when it is itself dark: a light bar over a dark page
             // is the glare the dark theme is for. Otherwise the bar's properties are the dark theme's own.
@@ -200,7 +200,7 @@ internal static class OrganizationTheme
                     ("--org-bar-on", "var(--accent)"),
                     ("--org-bar-current", "var(--accent-ink)"),
                     ("--org-mark-a", "#dbe8ff"),
-                    ("--org-mark-b", "#7ea6e6"))).Append("}\n");
+                    ("--org-mark-b", "#7ea6e6"))).Append(DarkAccent(act)).Append("}\n");
             css.Append(Section(rules, "bar"));
         }
 
@@ -228,6 +228,42 @@ internal static class OrganizationTheme
         at += marker.Length;
         int next = rules.IndexOf("/* @", at, StringComparison.Ordinal);
         return rules[at..(next < 0 ? rules.Length : next)].Trim() + "\n";
+    }
+
+    /// <summary>
+    /// The dark theme's accent, from the organisation's action colour — ADR-350 condition 3. A colour chosen for white
+    /// text on a light page is often too dark to see on a dark one, so it is lightened until it stands 3:1 off the
+    /// dark theme's raised surface, while white on it keeps 4.5:1; as text it is lightened until it reads 4.5:1 on the
+    /// lightest ground the dark theme writes on and on its own soft ground.
+    /// </summary>
+    internal static string DarkAccent(Rgb action)
+    {
+        Rgb fill = action;
+        for (double share = 0.02; share <= 0.6 && Contrast(fill, DarkSurface) < 3; share += 0.02)
+        {
+            Rgb tried = Mix(White, action, share);
+            if (Contrast(White, tried) < 4.5)
+            {
+                break;
+            }
+
+            fill = tried;
+        }
+
+        Rgb soft = Mix(fill, DarkPaper, 0.26);
+        Rgb text = fill;
+        for (double share = 0.02; share <= 1 && (Contrast(text, soft) < 4.5 || Contrast(text, DarkLightestGround) < 4.5); share += 0.02)
+        {
+            text = Mix(White, fill, share);
+        }
+
+        return Vars(
+            ("--accent", fill.Hex),
+            ("--accent-hot", Mix(White, fill, 0.12).Hex),
+            ("--accent-soft", soft.Hex),
+            ("--accent-ink", text.Hex),
+            ("--accent-line", Mix(fill, DarkPaper, 0.5).Hex),
+            ("--band", Mix(fill, DarkPaper, 0.42).Hex));
     }
 
     private static string Vars(params (string Name, string Value)[] vars) =>
@@ -348,6 +384,9 @@ internal static class OrganizationTheme
     /// <summary>The dark ink the light theme writes in (<c>--ink</c>).</summary>
     private static readonly Rgb Ink = new(0x10, 0x18, 0x26);
 
+    /// <summary>The dark theme's grounds (<c>--paper</c>, <c>--surface-2</c> and <c>--surface-3</c> in console.css).</summary>
+    internal static readonly Rgb DarkPaper = new(0x0a, 0x11, 0x20), DarkSurface = new(0x14, 0x20, 0x34), DarkLightestGround = new(0x1b, 0x28, 0x40);
+
     internal static bool TryParse(string? hex, out Rgb rgb)
     {
         rgb = default;
@@ -407,6 +446,21 @@ internal static class OrganizationTheme
         }
 
         return ink;
+    }
+
+    /// <summary>
+    /// The page band's ground (Content, Groups, Organization, a form's): the action colour, darkened until white is 7.5:1 on
+    /// it, because the band's resting tabs are white at 82 per cent and have to stay text.
+    /// </summary>
+    internal static Rgb Band(Rgb action)
+    {
+        Rgb band = action;
+        for (double share = 0.02; share < 1 && Contrast(White, band) < 7.5; share += 0.02)
+        {
+            band = Mix(new Rgb(0, 0, 0), action, share);
+        }
+
+        return band;
     }
 
     /// <summary>The action colour as text: itself where it clears 4.5:1 on its own soft ground, darkened until it does.</summary>

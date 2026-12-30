@@ -177,4 +177,7 @@ None recorded.
    list below 1,100 pixels and a 12-pixel sideways scroll from the two-step notice below 760 pixels came before this
    decision and are not its.
 3. **The Organization pages take the band too**, or the owner decides they should not. They have a strip of their own
-   (Members, Settings) that is drawn by `drawSubpages`, and were left as they were.
+   (Members, Settings) that is drawn by `drawSubpages`, and were left as they were. **DISCHARGED 2026-12-31** — they take
+   it. The strip is the band, with the organization's name at its start, and was measured at 1,440 pixels in English and
+   1,000 in Turkish, light and dark, with a themed organization, and on a phone in Arabic: no text is cut, no row
+   overflows and every word meets its contrast.

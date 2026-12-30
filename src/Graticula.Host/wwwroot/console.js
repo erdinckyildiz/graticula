@@ -4501,7 +4501,8 @@ function drawOrgNav(view, screen) {
     view.prepend(strip);
   }
   // Settings opens on General (ADR-221 §5.5), the first page of its column. Members is the administrators'.
-  strip.innerHTML = (orgAdminReader() ? `<a href="#/members"${settings ? "" : ' aria-current="page"'}>Members</a>` : "")
+  // The band's name (ADR-360 §5.6, condition 3) is for the eye: the strip is labelled, and the page keeps its own heading.
+  strip.innerHTML = `<span class="orgname" aria-hidden="true">Organization</span>` + (orgAdminReader() ? `<a href="#/members"${settings ? "" : ' aria-current="page"'}>Members</a>` : "")
     + `<a href="#/general"${settings ? ' aria-current="page"' : ""}>Settings</a>`;
   if (!settings) return;
 
@@ -37455,12 +37456,16 @@ function drawFormUpload() {
   // <b>Two ways to start, chosen first — Survey123's order, the UX review of 2026-11-09.</b> Starting blank was a button
   // under the upload, sharing a title box whose hint spoke of a workbook; now each way shows only what it needs.
   const upload = !!(handedFile && /\.xlsx$/i.test(handedFile.name || ""));
+  formLayers = null;
   $("addItemTitle").textContent = "Add a form";
   $("addItemBody").innerHTML = `
     <fieldset class="formpath"><legend>How do you want to start?</legend>
       <label class="pickrow"><input type="radio" name="formPath" id="formPathBlank" value="blank"${upload ? "" : " checked"}>
         <span><b>Start blank in the designer</b> — questions added one at a time, as Survey123's web designer makes them.
           It downloads as an XLSForm whenever you want the workbook.</span></label>
+      <label class="pickrow"><input type="radio" name="formPath" id="formPathLayer" value="layer">
+        <span><b>Start from a feature layer</b> — a question for each field a person may fill in, and the answers go to
+          that layer.</span></label>
       <label class="pickrow"><input type="radio" name="formPath" id="formPathUpload" value="upload"${upload ? " checked" : ""}>
         <span><b>Upload an XLSForm workbook</b> — its survey, choices and settings sheets, checked first and kept only when
           everything in it can be honoured.</span></label>
@@ -37471,6 +37476,9 @@ function drawFormUpload() {
           aria-describedby="formFileSays formNewSays"></div>
       <p class="hint" id="formFileSays">Up to 16 MB. Survey123's XLSForm columns are read where they mean something here.</p>
     </div>
+    <div id="formLayerPart" class="stacked" hidden><label for="formLayerPick">Feature layer or table</label>
+      <select id="formLayerPick" aria-describedby="formLayerSays"></select>
+      <p class="hint" id="formLayerSays">Hosted layers and tables that you manage.</p></div>
     <div class="stacked"><label for="formNewTitle">Title</label>
       <input type="text" id="formNewTitle" maxlength="250" autocomplete="off" aria-describedby="formNewTitleSays"></div>
     <p class="hint" id="formNewTitleSays"></p>
@@ -37481,14 +37489,20 @@ function drawFormUpload() {
     <span class="fill"></span>
     <button type="button" class="ghost" id="itemCancel">Cancel</button>
     <button type="button" class="primary" id="formAdd">Check and add</button>
+    <button type="button" class="primary" id="formFromLayer">Make the form</button>
     <button type="button" class="primary" id="formBlank">Open the designer</button>`;
   const showPath = () => {
     const blank = $("formPathBlank").checked;
-    $("formUploadPart").hidden = blank;
-    $("formAdd").hidden = blank;
+    const layer = $("formPathLayer").checked;
+    $("formUploadPart").hidden = blank || layer;
+    $("formLayerPart").hidden = !layer;
+    $("formAdd").hidden = blank || layer;
+    $("formFromLayer").hidden = !layer;
     $("formBlank").hidden = !blank;
+    if (layer) formLoadLayers();
     $("formNewTitleSays").innerHTML = blank
       ? "The form's title, and the name its layer is given when it is published."
+      : layer ? "The layer's name until you type another."
       : "The workbook's name until you type another. Its layer is named after the form's <code>form_id</code>, or after this title when it has none.";
     $("formNewSays").textContent = "";
     $("formNewSays").classList.remove("bad-inline");
@@ -37512,8 +37526,82 @@ function drawFormUpload() {
     $("formFile").removeAttribute("aria-invalid");
   });
   $("formNewTitle").addEventListener("input", () => { $("formNewTitle").dataset.typed = "true"; });
+  $("formLayerPick").addEventListener("change", () => {
+    const picked = (formLayers || []).find(l => String(l.id) === $("formLayerPick").value);
+    const title = $("formNewTitle");
+    if (picked && title.dataset.typed !== "true") title.value = picked.name;
+    $("formNewSays").textContent = "";
+    $("formNewSays").classList.remove("bad-inline");
+    $("formLayerPick").removeAttribute("aria-invalid");
+  });
+  $("formFromLayer").addEventListener("click", () => formAddFromLayer($("formFromLayer")));
   $("itemBack").addEventListener("click", () => { itemStep = "item"; handedFile = null; drawAddItem(); });
   $("itemCancel").addEventListener("click", () => $("addItem").close());
+}
+
+/** The hosted layers and tables a form may be made from, read the first time that way is chosen; null before. */
+let formLayers = null;
+
+async function formLoadLayers() {
+  if (formLayers) return;
+  const pick = $("formLayerPick");
+  formLayers = [];
+  pick.disabled = true;
+  pick.innerHTML = `<option value="">Loading your layers…</option>`;
+  try {
+    const got = await api("/admin/layers?mine=true");
+    if (!pick.isConnected) return;
+    formLayers = (got?.layers || []).filter(l => l.hosted && l.manages && l.service && l.keptByServer !== "work")
+      .sort((a, b) => a.service.localeCompare(b.service) || a.layerIndex - b.layerIndex);
+  } catch (e) {
+    if (!pick.isConnected) return;
+    formLayers = null;
+    pick.innerHTML = `<option value="">No layers</option>`;
+    $("formLayerSays").textContent = `Your layers could not be read: ${e.message || String(e)}`;
+    return;
+  }
+  pick.innerHTML = `<option value="">${formLayers.length ? "Choose a layer or table" : "No layers"}</option>` + formLayers.map(l => {
+    const alone = l.name === l.service && formLayers.filter(o => o.service === l.service && o.folder === l.folder).length === 1;
+    const at = l.folder && formLayers.some(o => o.service === l.service && o.folder !== l.folder) ? `${l.folder}/` : "";
+    return `<option value="${h(l.id)}" translate="no">${h(at + (alone ? l.name : `${l.service} › ${l.name}`))}</option>`;
+  }).join("");
+  pick.disabled = formLayers.length === 0;
+  $("formLayerSays").textContent = formLayers.length ? "Hosted layers and tables that you manage."
+    : "You manage no hosted layer yet. Add one to Content first, or start blank: publishing makes the form's own layer.";
+}
+
+/** Makes a form with a question for each field of the chosen layer, and opens its page (ADR-353 §5.6). */
+async function formAddFromLayer(button) {
+  const says = $("formNewSays");
+  const picked = (formLayers || []).find(l => String(l.id) === $("formLayerPick").value);
+  const refuse = text => { says.textContent = text; says.classList.add("bad-inline"); };
+  if (!picked) {
+    refuse("Choose a feature layer or table first.");
+    $("formLayerPick").setAttribute("aria-invalid", "true");
+    $("formLayerPick").focus();
+    return;
+  }
+  button.disabled = true;
+  says.classList.remove("bad-inline");
+  says.textContent = "Making the form…";
+  try {
+    const made = await api("/admin/forms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: $("formNewTitle").value.trim() || picked.name,
+        layer: { service: `${picked.folder ? `${picked.folder}/` : ""}${picked.service}`, layer: picked.layerIndex } }),
+    });
+    if (!$("addItem").open) return;
+    $("addItem").close();
+    const left = (made.leftOut || []).map(one => one.split(":")[0]);
+    docSayNext = `${made.title} is added. It is yours alone until you share it; publish it to open it for answers.${left.length
+      ? ` No question was made for: ${left.join(", ")}.` : ""}`;
+    navigateTo(`#/item/${encodeURIComponent(made.id)}`);
+  } catch (e) {
+    if (!$("addItem").open) return;
+    button.disabled = false;
+    refuse(`The form was not made: ${lowerFirst(e.message || String(e))}`);
+  }
 }
 
 /** Checks the chosen workbook and, only when it is accepted, adds it and opens its page. */
