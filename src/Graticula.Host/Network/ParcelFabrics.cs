@@ -8,6 +8,7 @@ using Graticula.Features;
 using Graticula.Geometries;
 using Graticula.Parcels;
 using Graticula.Platform.Catalog;
+using Graticula.Platform.Postgres;
 using Microsoft.Extensions.Logging;
 
 namespace Graticula.Host.Network;
@@ -73,7 +74,7 @@ internal sealed record ParcelReach
 /// </remarks>
 internal sealed partial class ParcelFabrics(
     IParcelFabricStore store, UtilityNetworks rows, ServiceContexts contexts, SheetWriter sheets, IProjector projector, TimeProvider clock,
-    ILogger<ParcelFabrics> logger)
+    ILogger<ParcelFabrics> logger, SourceBreaker breaker)
 {
     /// <summary>The number the fabric's own document has: no layer can take it.</summary>
     public const int FabricLayerId = 500_000;
@@ -98,16 +99,29 @@ internal sealed partial class ParcelFabrics(
     {
         DateTimeOffset now = clock.GetUtcNow();
 
-        if (!_known.TryGetValue(serviceId, out (DateTimeOffset At, ParcelFabricRecord? Record, ParcelDefinition? Definition) known)
-            || now - known.At > DescriptionLife)
+        bool read = _known.TryGetValue(serviceId, out (DateTimeOffset At, ParcelFabricRecord? Record, ParcelDefinition? Definition) known);
+
+        // Not asked while the store is known to be away: each reading would wait out its own connection.
+        if (!read || (now - known.At > DescriptionLife && !breaker.IsTripped(SourceBreaker.PlatformStore)))
         {
-            ParcelFabricRecord? record = await store.FindAsync(serviceId, cancellation).ConfigureAwait(false);
-            ParcelDefinition? definition = record is null ? null
-                : known.Record?.Definition == record.Definition ? known.Definition : ParcelDefinition.Read(record.Definition);
-            _known[serviceId] = known = (now, record, definition);
+            try
+            {
+                ParcelFabricRecord? record = await store.FindAsync(serviceId, cancellation).ConfigureAwait(false);
+                ParcelDefinition? definition = record is null ? null
+                    : known.Record?.Definition == record.Definition ? known.Definition : ParcelDefinition.Read(record.Definition);
+                known = (now, record, definition);
+            }
+            catch (Exception away) when (read && CatalogFallback.IsUnreachable(away))
+            {
+                // ADR-026: a public service is described while the store is away, by what was last read of it.
+                breaker.Failed(SourceBreaker.PlatformStore, away);
+                known.At = now;
+            }
+
+            _known[serviceId] = known;
         }
 
-        return known is { Record: { } there, Definition: { } read } ? (read, there.ChangedAt) : null;
+        return known is { Record: { } there, Definition: { } described } ? (described, there.ChangedAt) : null;
     }
 
     /// <summary>A service's fabric in the version its layers are read in.</summary>

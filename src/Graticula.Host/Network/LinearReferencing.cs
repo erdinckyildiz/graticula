@@ -9,6 +9,7 @@ using Graticula.Features;
 using Graticula.Geometries;
 using Graticula.Linear;
 using Graticula.Platform.Catalog;
+using Graticula.Platform.Postgres;
 
 namespace Graticula.Host.Network;
 
@@ -40,7 +41,8 @@ internal sealed record LrsInVersion(PublishedService Service, Guid VersionId, Lr
 /// <b>An operation reads the routes it is about as it comes to them</b>, each once, and what it changed is written in one transaction
 /// across the layers, or not at all.
 /// </remarks>
-internal sealed class LinearReferencing(ILrsStore store, UtilityNetworks rows, ServiceContexts contexts, SheetWriter sheets, IProjector projector, TimeProvider clock)
+internal sealed class LinearReferencing(ILrsStore store, UtilityNetworks rows, ServiceContexts contexts, SheetWriter sheets, IProjector projector, TimeProvider clock,
+    SourceBreaker breaker)
 {
     /// <summary>The most rows an operation has in hand at once.</summary>
     public const int MostRead = 500_000;
@@ -63,15 +65,29 @@ internal sealed class LinearReferencing(ILrsStore store, UtilityNetworks rows, S
     {
         DateTimeOffset now = clock.GetUtcNow();
 
-        if (!_known.TryGetValue(serviceId, out (DateTimeOffset At, LrsRecord? Record, LrsDefinition? Definition) known) || now - known.At > DescriptionLife)
+        bool read = _known.TryGetValue(serviceId, out (DateTimeOffset At, LrsRecord? Record, LrsDefinition? Definition) known);
+
+        // Not asked while the store is known to be away: each reading would wait out its own connection.
+        if (!read || (now - known.At > DescriptionLife && !breaker.IsTripped(SourceBreaker.PlatformStore)))
         {
-            LrsRecord? record = await store.FindAsync(serviceId, cancellation).ConfigureAwait(false);
-            LrsDefinition? definition = record is null ? null
-                : known.Record?.Definition == record.Definition ? known.Definition : LrsDefinition.Read(record.Definition);
-            _known[serviceId] = known = (now, record, definition);
+            try
+            {
+                LrsRecord? record = await store.FindAsync(serviceId, cancellation).ConfigureAwait(false);
+                LrsDefinition? definition = record is null ? null
+                    : known.Record?.Definition == record.Definition ? known.Definition : LrsDefinition.Read(record.Definition);
+                known = (now, record, definition);
+            }
+            catch (Exception away) when (read && CatalogFallback.IsUnreachable(away))
+            {
+                // ADR-026: a public service is described while the store is away, by what was last read of it.
+                breaker.Failed(SourceBreaker.PlatformStore, away);
+                known.At = now;
+            }
+
+            _known[serviceId] = known;
         }
 
-        return known is { Record: { } there, Definition: { } read } ? (read, there.ChangedAt) : null;
+        return known is { Record: { } there, Definition: { } described } ? (described, there.ChangedAt) : null;
     }
 
     /// <summary>A service's system in the version its layers are read in.</summary>

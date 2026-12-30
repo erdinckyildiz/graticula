@@ -11,6 +11,7 @@ using Graticula.Features;
 using Graticula.Geometries;
 using Graticula.Network.Utility;
 using Graticula.Platform.Catalog;
+using Graticula.Platform.Postgres;
 using Microsoft.Extensions.Logging;
 
 namespace Graticula.Host.Network;
@@ -81,7 +82,8 @@ internal sealed record ValidationOutcome(DateTimeOffset Moment, bool Full, bool 
 /// So an edit by any door is found, an edit undone is clean again, and nothing has to be told that an edit was made.
 /// </remarks>
 internal sealed partial class UtilityNetworks(
-    IUtilityNetworkStore store, ServiceContexts contexts, LayerConnections connections, TimeProvider clock, ILogger<UtilityNetworks> logger)
+    IUtilityNetworkStore store, ServiceContexts contexts, LayerConnections connections, TimeProvider clock, ILogger<UtilityNetworks> logger,
+    SourceBreaker breaker)
 {
     /// <summary>The most features a network holds here.</summary>
     public const int MaximumElements = 2_000_000;
@@ -123,16 +125,29 @@ internal sealed partial class UtilityNetworks(
     {
         DateTimeOffset now = clock.GetUtcNow();
 
-        if (!_known.TryGetValue(serviceId, out (DateTimeOffset At, UtilityNetworkRecord? Record, UtilityDefinition? Definition) known)
-            || now - known.At > DescriptionLife)
+        bool read = _known.TryGetValue(serviceId, out (DateTimeOffset At, UtilityNetworkRecord? Record, UtilityDefinition? Definition) known);
+
+        // Not asked while the store is known to be away: each reading would wait out its own connection.
+        if (!read || (now - known.At > DescriptionLife && !breaker.IsTripped(SourceBreaker.PlatformStore)))
         {
-            UtilityNetworkRecord? record = await store.FindAsync(serviceId, cancellation).ConfigureAwait(false);
-            UtilityDefinition? definition = record is null ? null
-                : known.Record?.Definition == record.Definition ? known.Definition : UtilityDefinition.Read(record.Definition);
-            _known[serviceId] = known = (now, record, definition);
+            try
+            {
+                UtilityNetworkRecord? record = await store.FindAsync(serviceId, cancellation).ConfigureAwait(false);
+                UtilityDefinition? definition = record is null ? null
+                    : known.Record?.Definition == record.Definition ? known.Definition : UtilityDefinition.Read(record.Definition);
+                known = (now, record, definition);
+            }
+            catch (Exception away) when (read && CatalogFallback.IsUnreachable(away))
+            {
+                // ADR-026: a public service is described while the store is away, by what was last read of it.
+                breaker.Failed(SourceBreaker.PlatformStore, away);
+                known.At = now;
+            }
+
+            _known[serviceId] = known;
         }
 
-        return known is { Record: { } there, Definition: { } read } ? (read, there.ChangedAt) : null;
+        return known is { Record: { } there, Definition: { } described } ? (described, there.ChangedAt) : null;
     }
 
     /// <summary>A service's network in the version its layers are read in.</summary>
