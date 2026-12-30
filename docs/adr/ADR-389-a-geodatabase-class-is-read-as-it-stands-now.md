@@ -131,6 +131,21 @@ ADR-217 (how such a class is recognised), ADR-205 (Oracle), ADR-210 (SQL Server)
 
 1. A branch-versioned, an archived, a traditionally versioned and an `ST_GEOMETRY` class made by ArcGIS are published and compared with what ArcGIS answers.
 2. A branch-versioned class of a million rows is timed: its count, its extent and a query by box.
+   **DISCHARGED 2026-12-31.** A class of 1,000,000 polygons with 1,130,000 states: a tenth of them edited once, 10,000 deleted and
+   20,000 rows of other versions. PostgreSQL 16 on a desktop computer, asked through the feature service. The count was 990,000,
+   as it should be, in every run.
+
+   | Question | With an index on object, branch and moment | Without it |
+   |---|---|---|
+   | count of all | 0.80 s | 0.70 s |
+   | extent and count | 0.92 s | 1.22 s |
+   | features in a box of about 200 | 0.03 s | 0.21 s |
+   | first page of a box of 20,000 | 0.09 s | 0.16 s |
+   | count in a box of 20,000 | 0.07 s | 0.14 s |
+   | one object by its id | 0.02 s | 0.17 s |
+
+   These are medians of 5 to 20 questions; publishing the class took 6.4 s. The table is an imitation by the documented names, as in §4.
+   A geodatabase that ArcGIS made is condition 1.
 
 ## 11. Dissent
 

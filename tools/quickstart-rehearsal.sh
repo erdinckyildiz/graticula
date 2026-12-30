@@ -369,4 +369,17 @@ esac
 
 printf '   DuckDB opens a GeoParquet folder in the image (%s)\n' "$(uname -m)"
 
+# <b>And the image's Python runs one task of each module of the hosted tasks -- ADR-376 condition 3.</b>
+# A module imports what it needs inside its tasks, so a package the image lacks shows only when a task
+# runs. The tests come from the repository; everything they import comes from the image, and the run
+# has no network, as a task's own run has none.
+tasks=$(docker run --rm --network none --tmpfs /tmp:exec,size=1g -v "$ROOT/src/grapy/tests:/app/grapy/tests:ro" \
+  -w /app/grapy/tests --entrypoint /opt/grapy/bin/python "$($COMPOSE images -q server | head -1)" \
+  -B -W ignore -m unittest test_hosted_modules 2>&1) || {
+  printf 'A module of the hosted tasks does not run in the image:\n%s\n' "$tasks"
+  exit 1
+}
+
+printf '   every module of the hosted tasks runs in the image: %s\n' "$(printf '%s' "$tasks" | grep '^Ran')"
+
 printf '\nThe quickstart works, in the order the README gives it.\n'

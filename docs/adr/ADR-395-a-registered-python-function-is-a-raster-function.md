@@ -132,6 +132,21 @@ ADR-043 (image services), ADR-325 (`GenerateRaster`), ADR-223 (tools written in 
 ## 10. Conditions
 
 1. A published image service with a registered function is drawn by twenty people at once on the deployment this project runs, and the time of the built-in functions beside it is measured.
+   **DISCHARGED 2026-12-31.** Measured on the development deployment, a server of 6 cores that other systems share, over an elevation
+   image service of 7,200 by 9,500 cells. Each person asked for one map window of 1,000 by 750 cells after another, at a random place
+   and one of three scales, for 30 s. Every answer was an image. Times are what the client waited, the network included.
+
+   | Who draws | Function | Drawn | Median | 95th percentile |
+   |---|---|---|---|---|
+   | 1 | registered | 9 | 0.90 s | 3.43 s, the start of Python |
+   | 1 | built-in `Hillshade` | 13 | 0.89 s | 1.31 s |
+   | 20 | registered | 311 | 1.89 s | 3.35 s |
+   | 5 | built-in, nobody else | 154 | 0.97 s | 1.84 s |
+   | 5 of 25 | built-in, beside 20 who draw a built-in one | 57 | 2.72 s | 4.54 s |
+   | 5 of 25 | built-in, beside 20 who draw the registered one | 65 | 2.20 s | 5.05 s |
+
+   Twenty people with a registered function slow the built-in ones as much as twenty more people with a built-in one do, and not more:
+   four processes at once keep the rest of the server free. The first drawing of a function took 3.9 s.
 2. A function written by somebody else for ArcGIS Server is registered unchanged and its result compared with ArcGIS's.
 
 ## 11. Dissent

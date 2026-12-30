@@ -150,3 +150,8 @@ ADR-222 (analysis services), ADR-223 (the process and its limits), ADR-224 and A
    `derive_continuous_flow`), a file (`extract_data`), routes (`plan_routes`) and a value (`train_classifier`).
 3. The image built from `deploy/server.Dockerfile` runs one task of each Python module, so that a missing package is found
    before a release.
+   **DISCHARGED 2026-12-31.** `test_hosted_modules.py` runs one task of each of the nine modules to its answer, training a small
+   model included. It passed in the released image 2.0.24 on arm64, whose Dockerfile this branch has not changed, without a network
+   and with nothing but the tests brought in: 9 tests, 12 s. One test fails when a module is added that the file does not know.
+   `tools/quickstart-rehearsal.sh` now runs the file inside the image it has just built. The release workflow runs that script before
+   it publishes anything, so a missing package stops the release.
